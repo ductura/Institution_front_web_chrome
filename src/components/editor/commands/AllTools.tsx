@@ -5,6 +5,7 @@ import { Dialog, type Command } from "@ductura/ui";
 
 import { editorCommandsHr as t } from "./messages.hr";
 import { pushRecent, readRecent, saveRecent, stepTool, toolSections } from "./all-tools-logic";
+import { CHEVRON_GLYPH, commandGlyph, sampleTitle } from "./command-glyphs";
 import styles from "./AllTools.module.css";
 
 type Props = {
@@ -14,6 +15,29 @@ type Props = {
   onRun: (id: string) => void;
   onClose: () => void;
 };
+
+/** The sample's icon: `<svg class="icon" width=18 viewBox="0 0 24 24" stroke-width=1.75>`, decorative. */
+function GlyphSvg({ markup, size = 18 }: { markup: string; size?: number }) {
+  return (
+    <svg className={styles.icon} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: markup }} />
+  );
+}
+
+/** The sample's phone breakpoint (mobile.css `@media(max-width:760px)`), where #modal becomes a bottom sheet. */
+export const NARROW_QUERY = "(max-width: 760px)";
+function useNarrow(open: boolean): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (!open || typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(NARROW_QUERY);
+    const update = () => setNarrow(media.matches);
+    update();
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, [open]);
+  return narrow;
+}
 
 /**
  * ED-OGL-3 §2.1: the sample's "Svi alati" (tools.js palette). Replaces the shared CommandPalette in the student editor:
@@ -34,7 +58,10 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
     setRecent(readRecent());
   }, [open]);
 
-  const sections = useMemo(() => toolSections(commands, query, recent, t.allTools.recent), [commands, query, recent]);
+  const narrow = useNarrow(open);
+  // The sample's own names where the command is the sample's; ours keep their label.
+  const named = useMemo(() => commands.map((command) => ({ ...command, label: sampleTitle(command.id, command.label) })), [commands]);
+  const sections = useMemo(() => toolSections(named, query, recent, t.allTools.recent), [named, query, recent]);
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const found = flat.findIndex((command) => command.id === chosen && !command.disabled);
   const active = found >= 0 ? found : flat.findIndex((command) => !command.disabled);
@@ -68,6 +95,7 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
 
   return (
     <Dialog open={open} sheet wide title={t.allTools.title} closeLabel={t.allTools.close} onClose={onClose} initialFocus={field}>
+      <div className={narrow ? `${styles.root} ${styles.sheet}` : styles.root} data-narrow={narrow || undefined} />
       <label className={styles.field}>
         <span className={styles.label}>{t.allTools.search}</span>
         <input ref={field} className={styles.input} type="search" role="combobox" aria-expanded="true" aria-controls={listId}
@@ -87,7 +115,9 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
                   <div key={command.id} id={`${listId}-${index}`} role="option" className={classes}
                     aria-selected={index === active} aria-disabled={command.disabled || undefined}
                     onMouseMove={() => { if (!command.disabled) setChosen(command.id); }} onClick={() => run(command)}>
+                    <GlyphSvg markup={commandGlyph(command.id)} />
                     <span><b>{command.label}</b>{command.hint ? <small>{command.hint}</small> : null}</span>
+                    <GlyphSvg markup={CHEVRON_GLYPH} size={15} />
                   </div>
                 );
               })}

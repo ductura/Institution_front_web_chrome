@@ -48,14 +48,14 @@ describe("Svi alati", () => {
     expect(document.activeElement).toBe(input());
     expect(input().getAttribute("aria-controls")).toBe(document.querySelector('[role="listbox"]')!.id);
     expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Rad", "Uz tekst", "Oblikovanje"]);
-    expect(options().map((o) => o.textContent)).toEqual(["Povijest rada", "Traži", "Podebljano", "Kurzivsamo uz uređivanje"]);
+    expect(options().map((o) => o.textContent)).toEqual(["Povijest rada", "Pronađi", "Podebljano", "Kurzivsamo uz uređivanje"]);
     expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
   });
 
   it("filters ignoring diacritics, lists chapters and sources for a query only, and says when nothing matches", () => {
     render();
-    type("trazi");
-    expect(options().map((o) => o.textContent)).toEqual(["Traži"]);
+    type("pronadi");
+    expect(options().map((o) => o.textContent)).toEqual(["Pronađi"]);
     type("cuvari");
     expect(options().map((o) => o.textContent)).toEqual(["Čuvari šuma"]);
     type("zzz");
@@ -94,8 +94,50 @@ describe("Svi alati", () => {
     act(() => root!.render(<AllToolsDialog open={false} commands={commands} onRun={onRun} onClose={onClose} />));
     render();
     expect(document.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe("Nedavno");
-    expect(options()[0]!.textContent).toBe("Traži");
-    expect(options().filter((o) => o.textContent === "Traži")).toHaveLength(1);
+    expect(options()[0]!.textContent).toBe("Pronađi");
+    expect(options().filter((o) => o.textContent === "Pronađi")).toHaveLength(1);
+  });
+});
+
+describe("Svi alati: the sample's entry markup and phone sheet", () => {
+  it("draws every entry as decorative icon, name and the hidden chevron, in the sample's svg form", () => {
+    render();
+    for (const option of options()) {
+      const svgs = option.querySelectorAll("svg");
+      expect(svgs).toHaveLength(2);
+      for (const svg of svgs) {
+        expect(svg.getAttribute("aria-hidden")).toBe("true");
+        expect(svg.getAttribute("viewBox")).toBe("0 0 24 24");
+        expect(svg.getAttribute("stroke-width")).toBe("1.75");
+      }
+      expect(svgs[0]!.getAttribute("width")).toBe("18");
+      expect(svgs[1]!.getAttribute("width")).toBe("15");
+      expect(svgs[0]!.innerHTML).not.toBe("");
+      expect(option.querySelector("b")).not.toBeNull();
+    }
+    // Names are not polluted by the icons.
+    expect(options()[0]!.querySelector("b")!.textContent).toBe("Povijest rada");
+  });
+
+  it("has no sheet marker on a wide screen and becomes the bottom sheet under the phone breakpoint", () => {
+    render();
+    expect(document.querySelector("[data-narrow]")).toBeNull();
+    act(() => root!.unmount());
+    const listeners: (() => void)[] = [];
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(max-width: 760px)", media: query,
+      addEventListener: (_: string, fn: () => void) => listeners.push(fn), removeEventListener: () => undefined,
+    })) as unknown as typeof window.matchMedia;
+    root = createRoot(host);
+    render();
+    const marker = document.querySelector("[data-narrow]");
+    expect(marker).not.toBeNull();
+    expect(marker!.className).toMatch(/sheet/);
+    expect(document.querySelector("dialog")!.contains(marker)).toBe(true);
+    // Roles stay: combobox over listbox, options.
+    expect(input().getAttribute("role")).toBe("combobox");
+    expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+    delete (window as { matchMedia?: unknown }).matchMedia;
   });
 });
 

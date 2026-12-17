@@ -44,6 +44,34 @@
 .off { cursor: default; opacity: 0.6; }
 .off:hover b { color: var(--ink); }
 .empty { margin: 10px 0; color: var(--pk-note); line-height: 1.55; }
-@media (max-width: 640px) {
-  .entry { min-height: 40px; }
+/* The sample's icon (workspace.js svg(): 18px, hover and active in the accent) and chevron (hidden in .commands, editor.css r.210). */
+.icon { flex: none; }
+.entry:hover .icon, .on .icon { color: var(--pk-focus); }
+.entry > .icon:last-child { display: none; }
+.root { display: none; }
+.entry { min-height: 44px; }
+
+/*
+ * mobile.css r.40-43 (@media max-width:760px): #modal becomes a bottom sheet. The shared Dialog's own rules are not touched; the
+ * dialog that holds this marker is addressed with :has(), at a specificity above the shell's.
+ */
+:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet) {
+  inset: auto 0 var(--modalBottom, 0px) 0;
+  margin: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(93dvh, var(--vvh, 100dvh));
+  border-radius: 20px 20px 0 0;
 }
+:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet) :global(button) {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+}
+:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet) > :first-child { padding: 11px 15px 11px 18px; }
+:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet) > :nth-child(2) {
+  padding: 15px 17px calc(20px + env(safe-area-inset-bottom));
+}
+:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet) :global(h2) { font-size: 1.1rem; }
+/* A phone's keyboard would zoom a field under 16px (iOS). */
+.sheet ~ .field .input { font-size: 16px; }
