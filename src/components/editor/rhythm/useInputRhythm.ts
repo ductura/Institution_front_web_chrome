@@ -7,6 +7,8 @@ import { createRhythmRecorder, originOfInput, type OriginKind, type RhythmPayloa
 import { onRhythmErased } from "./erased";
 
 const FLUSH_MS = 10_000;
+// A new clock on every render would flush the recorder and re-read the switch.
+const systemClock = () => Date.now();
 
 /**
  * Reads the teacher's switch again and sends `payload` only while it is on (PIL-P1-RITAM-PREKIDAC).
@@ -29,7 +31,7 @@ export async function sendIfOn(port: RhythmPort, documentId: string, payload: Rh
  * the origin is still counted (rhythm is the only part the teacher can turn off). The setting is
  * read when the editor opens and again before each send, so a teacher's "off" holds from then on.
  */
-export function useInputRhythm(dom: HTMLElement | null, documentId: string, port: RhythmPort | null, now: () => number = () => Date.now()): void {
+export function useInputRhythm(dom: HTMLElement | null, documentId: string, port: RhythmPort | null, now: () => number = systemClock): void {
   useEffect(() => {
     if (dom === null || port === null) return;
     const recorder = createRhythmRecorder(now, false);
