@@ -6,6 +6,8 @@ export const tableHr = {
   cells: "Ćelije",
   cellsHint: "Ćelije: svaki redak u novi red, stupci odvojeni znakom |. Prvi redak je zaglavlje.",
   header: "Prvi redak je zaglavlje",
+  rows: "Redaka (1 do 50)",
+  columns: "Stupaca (1 do 10)",
   title: "Naslov (ide iznad prikaza)",
   source: "Izvor (ide ispod prikaza)",
   sourcePlaceholder: "npr. izrada autora",

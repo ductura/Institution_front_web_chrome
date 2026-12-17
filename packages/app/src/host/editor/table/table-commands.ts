@@ -87,3 +87,34 @@ export function insertTable(editor: Editor | null, input: TableInput): boolean {
   if (!editor || editor.isDestroyed) return false;
   return editor.chain().focus().insertTable(input).run();
 }
+
+export const MAX_GRID_ROWS = 50;
+export const MAX_GRID_COLUMNS = 10;
+
+/** The grid the cells text draws (ED-OGL-4): its lines, edge blank ones left out, and the widest line's columns. */
+export function gridSizeOf(text: string): { rows: number; columns: number } {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start]!.trim() === "") start++;
+  while (end > start && lines[end - 1]!.trim() === "") end--;
+  let columns = 0;
+  for (let i = start; i < end; i++) columns = Math.max(columns, lines[i]!.split("|").length);
+  return { rows: end - start, columns };
+}
+
+/** The cells text made `rows` x `columns`: what is in the cells stays, new ones are empty, cut ones are lost. */
+export function resizeGrid(text: string, rows: number, columns: number): string {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let start = 0;
+  let end = lines.length;
+  while (start < end && lines[start]!.trim() === "") start++;
+  while (end > start && lines[end - 1]!.trim() === "") end--;
+  const kept = lines.slice(start, end).map((line) => line.split("|").map((cell) => cell.trim()));
+  const out: string[] = [];
+  for (let r = 0; r < rows; r++) {
+    const row = kept[r] ?? [];
+    out.push(Array.from({ length: columns }, (_, c) => row[c] ?? "").join(" | "));
+  }
+  return out.join("\n");
+}
