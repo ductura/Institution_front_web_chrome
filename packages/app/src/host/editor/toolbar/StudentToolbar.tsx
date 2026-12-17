@@ -16,7 +16,7 @@ import { Button, ContextMenu, Dialog, type MenuEntry, type MenuPoint, type Shell
 import type { Editor } from "@tiptap/core";
 
 import { BLOCK_STYLES, blockStyleOf, stateOf, TOOLS, type ToolbarState as EditorState } from "@/components/editor/EditorToolbarFor";
-import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalEditorIfAny } from "@/components/editor/LocalDocument";
 import { ReadingSlot, TopBarCenterSlot } from "@/components/editor/WorkspaceTopBar";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { addonsMessages } from "@/components/editor/addons/messages.hr";
@@ -399,7 +399,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // The framed workspace owns the compact toolbar, including Više and Fokus.
   const inBar = useContext(TopBarCenterSlot) !== null;
   const readingMode = useContext(ReadingSlot);
-  const editor = useLocalEditor();
+  // ED-OGL-1: a work not started yet has the same bar without a document (no provider, so no editor: every tool that needs one is off).
+  const editor = useLocalEditorIfAny();
   const state = useEditorSnapshot(editor);
   const theme = useSheetTheme();
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog);

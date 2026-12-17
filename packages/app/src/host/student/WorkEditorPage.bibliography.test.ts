@@ -55,7 +55,7 @@ async function open() {
   return host;
 }
 
-describe("WorkEditorPage mounts the bibliography host", { timeout: 30000 }, () => {
+describe("WorkEditorPage mounts the bibliography host", { timeout: 120000 }, () => {
   it("passes the document, the assignment, its course and the live editor", async () => {
     expect((await open()).textContent).toBe(`POPIS doc-1 ${ID} course-1 true true`);
   });

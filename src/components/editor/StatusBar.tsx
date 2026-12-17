@@ -210,7 +210,10 @@ export default function StatusBar({
   said = null,
   zoom,
   profile,
+  idleText,
 }: {
+  /** ED-OGL-1: what the chip says while no journal is open yet (a work not started); absent: that nothing is saved here. */
+  idleText?: string;
   /** STUD-3 (package `bottom()`): the bar as the student package draws it; see PackageBar. Absent: the bar as it was. */
   zoom?: ReactNode;
   /** STUD-3: the faculty's short name for the bar's "<profile> Lekta" label; absent: "Lekta". */
@@ -233,7 +236,7 @@ export default function StatusBar({
   const waitingLine = online === false && waiting ? waiting : undefined;
   if (zoom !== undefined) {
     const chip = readOnly ? <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
-      : save === null ? <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
+      : save === null ? <Chip text={idleText ?? t.workspace.statusNoJournal} dot="local" live={!calm} />
       : <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />;
     return (
       <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
