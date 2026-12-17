@@ -1,8 +1,8 @@
 import { canonicalizeJcs } from "../forensics/jcs";
 
-import type { CanonicalDocument, CanonicalDocumentV4, VersionedDocument } from "./schema";
+import type { CanonicalDocument, CanonicalDocumentV4, CanonicalDocumentV5, VersionedDocument } from "./schema";
 import { validateDocument, validateVersionedDocument } from "./validate";
-import { validateDocumentV4 } from "./validate-v4";
+import { validateDocumentV4, validateDocumentV5 } from "./validate-v4";
 
 /**
  * The cap of one document snapshot in UTF-8 bytes: 2 MiB, the same as the
@@ -62,6 +62,17 @@ export async function verifyDocumentSnapshotV4(
   bytes: Uint8Array,
 ): Promise<DocumentSnapshotV4Verification> {
   return verify(bytes, validateDocumentV4);
+}
+
+export type DocumentSnapshotV5Verification =
+  | { ok: true; document: CanonicalDocumentV5; text: string; sha256: string }
+  | { ok: false; reason: "too_large" | "invalid" };
+
+/** The same check for a v5 document (ED-OGL-POPISI), by `validateDocumentV5` alone: it accepts nothing else. */
+export async function verifyDocumentSnapshotV5(
+  bytes: Uint8Array,
+): Promise<DocumentSnapshotV5Verification> {
+  return verify(bytes, validateDocumentV5);
 }
 
 async function verify<TDocument = VersionedDocument>(
