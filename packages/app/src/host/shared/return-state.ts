@@ -128,6 +128,12 @@ export function useReturnScroll(ready = true) {
     const stop = () => {
       restoring = false;
       observer?.disconnect();
+      // The anchor serves one return only: after it, Back and Forward without a click bring back where the person
+      // last stood, as before M07. A newer anchor (a click on another row) is a different object and stays.
+      if (anchor !== undefined && values.get("anchor") === anchor) {
+        values.delete("anchor");
+        if (entry() === key) values.set("scrollY", window.scrollY);
+      }
     };
     const target = (): number | null => {
       const at = anchor === undefined ? null : place(anchor);

@@ -112,7 +112,7 @@ it("M07: Back brings the same row to the same height in a narrower window, and f
   expect(document.activeElement).toBe(row(6).querySelector("a[href]"));
   expect(row(6).hasAttribute("data-returned")).toBe(true);
 
-  // Forward and Back once more: the same row again.
+  // Forward and Back once more without a click: the anchor served its one return, so only the place comes back.
   const again = history.state;
   history.replaceState({ router: 3 }, "", "/aplikacija/student/radni-prostor/x");
   await draw(session, null);
@@ -121,8 +121,31 @@ it("M07: Back brings the same row to the same height in a narrower window, and f
   scrollY = 0;
   tops.set(id(6), 900);
   await draw(session, ALL);
-  expect(scrollTo).toHaveBeenLastCalledWith({ top: 620, behavior: "instant" });
-  expect(document.activeElement).toBe(row(6).querySelector("a[href]"));
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 1220, behavior: "instant" });
+  expect(document.activeElement).toBe(document.body);
+});
+
+it("M07: after the return the person scrolls on; Forward and Back bring back that place, not the row", async () => {
+  const session = {};
+  const back = await leaveFrom(session, 6);
+  back();
+  scrollY = 0;
+  tops.set(id(6), 1500);
+  await draw(session, ALL);
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 1220, behavior: "instant" });
+  (document.activeElement as HTMLElement | null)?.blur();
+  // The person scrolls further down on their own, then leaves with the browser's Forward (no click on the page).
+  window.dispatchEvent(new Event("wheel"));
+  scrollY = 3100;
+  window.dispatchEvent(new Event("scroll"));
+  const list = history.state;
+  history.replaceState({ router: 7 }, "", "/aplikacija/student/radni-prostor/x");
+  await draw(session, null);
+  history.replaceState(list, "", "/aplikacija/student/moji-zadaci");
+  scrollY = 0;
+  await draw(session, ALL);
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 3100, behavior: "instant" });
+  expect(document.activeElement).toBe(document.body);
 });
 
 it("M07: a row that is gone gives way to its nearest neighbour, and focus goes nowhere", async () => {
@@ -146,6 +169,8 @@ it("M07: a row folded away in its group is not focused", async () => {
   (document.activeElement as HTMLElement | null)?.blur();
   const group = row(6).closest("details")!;
   await act(async () => { group.open = false; group.dispatchEvent(new Event("toggle")); });
+  // The first return used up its anchor; the row is left again (as from a link the list still holds) before the fold is seen.
+  await click(row(6).querySelector("a[href]")!);
   const list = history.state;
   history.replaceState({ router: 4 }, "", "/aplikacija/student/radni-prostor/x");
   await draw(session, null);
