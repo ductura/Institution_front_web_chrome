@@ -1,6 +1,7 @@
 "use client";
 
 // F4-EDI-R14: /rad/<assignmentId>/nastavnik, the student's own published text in the shared teacher reader.
+import { LinkArrow } from "@ductura/ui";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -116,8 +117,8 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
         <h2 id="tv-seen">{t.seen}</h2>
         <p>{t.seenLead}</p>
         <ul>
-          <li><a href={appHref(base, `/student/radni-prostor/${id}/podrijetlo-teksta`)}>{t.origin}</a></li>
-          <li><a href={replayLink(replayHref, "teacherView")}>{t.replay}</a></li>
+          <li><a href={appHref(base, `/student/radni-prostor/${id}/podrijetlo-teksta`)}>{t.origin}<LinkArrow /></a></li>
+          <li><a href={replayLink(replayHref, "teacherView")}>{t.replay}<LinkArrow /></a></li>
         </ul>
       </section>
     </div>

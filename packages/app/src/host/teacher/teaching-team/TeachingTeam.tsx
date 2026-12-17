@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Checkbox, LinkArrow, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -144,7 +144,7 @@ export function TeamRoles({ role, mentorHref }: { role: TeachingTeamView["role"]
       <p>{text.yourRole(role === "holder" ? text.roleHolder : text.roleCollaborator)}</p>
       <ul>
         {text.roles.map((item) => (
-          <li key={item.id}><strong>{item.name}</strong>: {item.can}{item.id === "mentor" && <> <a href={mentorHref}>{text.mentorLink}</a></>}</li>
+          <li key={item.id}><strong>{item.name}</strong>: {item.can}{item.id === "mentor" && <> <a href={mentorHref}>{text.mentorLink}<LinkArrow /></a></>}</li>
         ))}
       </ul>
       {role === "holder" && <p>{text.adminNote}</p>}

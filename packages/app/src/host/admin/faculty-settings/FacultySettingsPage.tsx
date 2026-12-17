@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Card, Dialog, Notice } from "@ductura/ui";
+import { ActionRow, Button, Card, Dialog, LinkArrow, Notice } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -51,7 +51,7 @@ function Panel<T>({ title, read, link, children }: {
   return (
     <Card level={2} title={title}>
       {children(part.value)}
-      {link !== undefined && <p><a href={appHref(base, link.path)}>{link.label}</a></p>}
+      {link !== undefined && <p><a href={appHref(base, link.path)}>{link.label}<LinkArrow /></a></p>}
     </Card>
   );
 }
@@ -179,7 +179,7 @@ export default function FacultySettingsPage() {
       </Panel>
       <Card level={2} title={examTermsTitle}><FacultyExamTermForm /></Card>
       <Card level={2} title={proposalMessages.title}><ExamTermProposals /></Card>
-      <p><a href={appHref(base, "/ustanova/postavke-fakulteta/asistent")}>{t.assistant.title}</a></p>
+      <p><a href={appHref(base, "/ustanova/postavke-fakulteta/asistent")}>{t.assistant.title}<LinkArrow /></a></p>
     </>
   );
 }

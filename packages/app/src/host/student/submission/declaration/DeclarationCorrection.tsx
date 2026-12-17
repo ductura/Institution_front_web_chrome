@@ -4,7 +4,7 @@
 // student may add a note to it, which the teacher sees with the summary; the confirmed declaration
 // itself never changes. Withdrawing and submitting again stays the way to change it while the
 // deadline runs (E-11b). The text waits for legal review, so the section carries that tag.
-import { StepActions, StepPanel } from "@ductura/ui";
+import { LinkArrow, StepActions, StepPanel } from "@ductura/ui";
 import { useState } from "react";
 
 import type { SubmissionNote } from "../../../../../../../src/client/submission.ts";
@@ -56,7 +56,7 @@ export default function DeclarationCorrection({ assignmentId, receiptHref, add =
         )
         : <StepActions><StepLink href="#sb-correction-h" onClick={() => setOpen(true)}>{t.open}</StepLink></StepActions>}
       <p className="note">{t.withdraw}</p>
-      <StepLink href={receiptHref}>{t.toWithdraw}</StepLink>
+      <StepLink href={receiptHref}>{t.toWithdraw}<LinkArrow /></StepLink>
     </StepPanel>
   );
 }
