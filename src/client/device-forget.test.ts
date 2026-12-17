@@ -47,6 +47,7 @@ const NOTES = [
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
+  "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
   // Held while a session was over and read outside the editor, so before anyone is known here.
