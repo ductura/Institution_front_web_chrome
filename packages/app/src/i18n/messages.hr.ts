@@ -90,6 +90,7 @@ export const pageLabelsHr = {
   infrastructure: "Infrastruktura",
   systemEvents: "Događaji sustava",
   operatorLog: "Dnevnik radnji operatera",
+  systemAlarms: "Alarmi i incidenti",
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",
   operatorTools: "Alati za dijagnostiku i popravak",
