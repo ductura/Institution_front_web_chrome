@@ -60,7 +60,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: 'Izmišljeni seminar o vrtovima ' + suffix, title: 'Izmišljeni kišni vrt ' + suffix,
     });
-    await signInDemoStudent(student, 'demo-student-2');
+    await signInDemoStudent(student, 'demo-student-12');
     const path = await enrolAndStartWork(student, code, assignmentId);
     const original = 'Kišni vrt kratko zadržava vodu.';
     const first = await save(student, original);
