@@ -29,6 +29,18 @@ const axe = async (page: Page, within: string) => {
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 };
 
+async function openDeadlines(page: Page, width: number) {
+  // The phone opens deadlines as a subpage. On desktop they are a nested disclosure.
+  if (width === 400) {
+    await page.getByRole("button", { name: "Struktura rada" }).click();
+    await page.getByRole("button", { name: "Rokovi", exact: true }).click();
+    return;
+  }
+  const structure = page.locator('details[data-rail-group="structure"]');
+  await structure.locator("> summary").click();
+  await structure.locator('details[data-rail-section="deadlines"] > summary', { hasText: /^Rokovi$/ }).click();
+}
+
 for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as const) {
   test(`student: ispitni rok u Rokovima, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -37,9 +49,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    // At 400 px the left panel is the drawer „Struktura rada”.
-    if (width < 800) await page.getByRole("button", { name: "Struktura rada" }).click();
-    await page.getByText("Rokovi", { exact: true }).first().click();
+    await openDeadlines(page, width);
     const block = page.locator("[data-faculty-exam-terms]");
     await expect(block).toContainText("Zimski ispitni predrok, 18.–22. 1. 2027.");
     await expect(block).toContainText("U tijeku");
@@ -61,7 +71,7 @@ test("student: nedostupan odgovor se kaže kao nedostupan, ne kao prazno", async
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.getByText("Rokovi", { exact: true }).first().click();
+  await openDeadlines(page, 1440);
   await expect(page.locator("[data-faculty-exam-terms]")).toContainText("Ispitni rokovi nisu dostupni.");
   await expect(page.locator("[data-faculty-exam-terms]")).not.toContainText("Nema ispitnog roka");
 });

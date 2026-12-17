@@ -31,7 +31,12 @@ export { TEXT_READ_DELAY_MS, useEditorRead };
 
 /** Headings, words per chapter, tables, figures and footnotes, as the editor holds them now. */
 export function useWorkSnapshot(): WorkSnapshot {
-  return useEditorRead(useLocalEditor(), snapshotOf, EMPTY);
+  return useWorkSnapshotOf(useLocalEditor());
+}
+
+/** The shared frame also shows an empty outline before a document has been opened. */
+export function useWorkSnapshotOf(editor: Editor | null): WorkSnapshot {
+  return useEditorRead(editor, snapshotOf, EMPTY);
 }
 
 // About nine parts of the page read the snapshot after each transaction; it is worked out once per editor state.

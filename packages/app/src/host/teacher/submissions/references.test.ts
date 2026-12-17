@@ -76,3 +76,36 @@ describe("citations of a submitted v2 document", () => {
     expect(documentBlocks(doc([{ type: "citation", sourceId: 5 }], [book]))).toEqual({ kind: "unreadable" });
   });
 });
+
+describe("submitted version formatting", () => {
+  it("reads a canonical v3 document in its own schema with footnotes, chapters and references", () => {
+    const id = "77777777-7777-4777-8777-777777777777";
+    const nodes = [
+      { type: "heading", id, level: 1, children: [t("Uvod")] },
+      para(1, [
+        { ...t("Primjer"), marks: ["bold"] }, { type: "citation", sourceId: SOURCE },
+        { type: "footnote", text: "Primjer bilješke" }, { type: "crossReference", targetId: id },
+      ]),
+    ];
+    const view = documentBlocks(JSON.stringify({ schemaVersion: 3, nodes, sources: [book] }));
+    if (view.kind !== "v3") throw new Error(view.kind);
+    expect(view.document.schemaVersion).toBe(3);
+    const out = renderToStaticMarkup(createElement(V4Blocks, { document: view.document }));
+    expect(out).toContain("<strong>Primjer</strong>");
+    expect(out).toContain("Izmišljena knjiga o kompostu");
+    expect(out).toContain("Primjer bilješke");
+    expect(out).toContain("poglavlje 1");
+    const wrong = para(2, [{ ...t("Primjer"), marks: ["underline"] }]);
+    expect(documentBlocks(JSON.stringify({ schemaVersion: 3, nodes: [wrong], sources: [] })).kind).toBe("unreadable");
+  });
+
+  it("preserves v4 underline and language without making marked text executable", () => {
+    const out = html(v4([para(1, [{ ...t("<a>"), marks: [
+      "bold", "italic", "underline", { type: "highlight", color: "#ffff00" }, { type: "lang", lang: "hr" },
+    ] }])], []));
+    expect(out).toContain("<u>&lt;a&gt;</u>");
+    expect(out).toContain('lang="hr"');
+    expect(out).toContain('background-color:#ffff00');
+    expect(out).not.toContain("<a>");
+  });
+});

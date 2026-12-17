@@ -78,6 +78,18 @@ describe("v4 editor schema", () => {
     expect(schema.nodes.codeBlock!.spec.code).toBe(true);
   });
 
+  it("renders underline without an automatic HTML parser and toggles only the requested mark", () => {
+    const mark = schema.marks.underline!;
+    expect(mark.spec.toDOM!(mark.create(), true)).toEqual(["u", {}, 0]);
+    expect(mark.spec.parseDOM ?? []).toHaveLength(0);
+    const e = setUp([paragraph("riječ", [{ type: "italic" }, PASTE])]);
+    e.commands.selectAll();
+    expect(e.commands.toggleMark("underline")).toBe(true);
+    expect(e.getJSON().content![0]!.content![0]!.marks).toEqual([{ type: "italic" }, { type: "underline" }, PASTE]);
+    expect(e.commands.toggleMark("underline")).toBe(true);
+    expect(e.getJSON().content![0]!.content![0]!.marks).toEqual([{ type: "italic" }, PASTE]);
+  });
+
   it("makes sup and sub exclude each other", () => {
     const e = setUp([paragraph("x2", [{ type: "sub" }])]);
     e.commands.selectAll();

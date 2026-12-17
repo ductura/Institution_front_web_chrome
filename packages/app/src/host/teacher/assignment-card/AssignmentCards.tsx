@@ -1,7 +1,9 @@
 "use client";
 
+import { Grouped } from "../../shared/Grouped";
+import { useReturnState } from "../../shared/return-state";
 import {
-  Button, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
+  Button, CalmFilters, CalmRow, CalmRows, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
 } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -15,7 +17,7 @@ import { newAssignmentHref } from "../../../../../../src/components/teacher/link
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
 import { courseSlot } from "../../student/home/desk";
-import { leafDate } from "../../student/home/format";
+import { leafDate, rowClock } from "../../student/home/format";
 import { homeText } from "../../student/home/messages.hr";
 import { readTeam } from "../teaching-team/team-read";
 import { followUp, openRevisions } from "../assignment-facts/read";
@@ -183,30 +185,58 @@ export function NewCourseLink() {
   return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a></div>;
 }
 
+// Grouped keeps collapsed cards mounted. Mount the team read only while
+// visible so reopening never reuses a previous enrolment count.
+function CourseEnrollment({ courseId }: { courseId: string }) {
+  const team = useTeam(courseId);
+  const enrolled = team.done ? enrolledText(team.view) : null;
+  return enrolled ? <span>{enrolled}</span> : null;
+}
+
 /**
  * Daniel 9. 12.: one course of N-01 as the student's "Moji kolegiji" card: the next deadline's leaf, the name,
  * one line (year, enrolled, tasks) and "Otvori kolegij", which leads to the course page with everything else.
  */
-export function CourseListCard({ course }: { course: TeacherCourse }) {
+export function CourseListCard({ course, expanded = true }: { course: TeacherCourse; expanded?: boolean }) {
   const { base } = useHost();
-  const team = useTeam(course.id);
+  const [tasksOpen, setTasksOpen] = useReturnState("teacher-courses:tasks:" + course.id, false);
   const now = Date.now();
   const next = nextDeadline(course, now);
-  const time = next === null ? null : timeLeftOf(next.dueAt, now, timeLabels);
-  const date = next === null ? null : leafDate(next.dueAt);
-  const enrolled = team.done ? enrolledText(team.view) : null;
-  const id = `kolegij-${course.id}`;
+  const clock = next === null ? null : rowClock(next.dueAt, now);
   return (
-    <TaskCard as="li" slot={courseSlot(course.name)} title={course.name} heading={{ level: 2, id }} time={time}
-      leaf={date ? { day: date.day, month: homeText.monthsShort[date.month - 1] ?? "", tone: time?.near ? "near" : undefined } : null}
+    <CalmRow title={course.name} headingLevel={2}
+      details={course.assignments.length > 0 ? (
+        <details open={tasksOpen} onToggle={event => setTasksOpen(event.currentTarget.open)}>
+          <summary className={styles.taskToggle}>Zadaci ({course.assignments.length})</summary>
+          {tasksOpen && course.assignments.map(a => (
+            <div key={a.id} className={styles.taskLine}>
+              <span>{a.title} <small>{dueText(a.dueAt)}</small></span>
+              <TaskCardLink tone="secondary" href={appHref(base, taskPaths(a.id).submissions)}
+                aria-label={`Predaje za ${a.title}`}>Predaje</TaskCardLink>
+            </div>
+          ))}
+        </details>
+      ) : undefined}
       meta={<>
         <span>{course.academicYear}</span>
-        {enrolled ? <span>{enrolled}</span> : null}
+        {expanded ? <CourseEnrollment courseId={course.id} /> : null}
         <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
         {next ? <span>{t.nextLine} {next.title}</span> : null}
       </>}
-      action={<TaskCardLink href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />
+      trail={clock === null ? undefined : <><b>{clock.time}</b><span>{clock.day}</span></>}
+      actions={<TaskCardLink tone="secondary" href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />
   );
+}
+
+type CoursesView = "all" | "soon" | "quiet";
+
+/** The views of the list: all, those with a deadline still to come, and those without one; each with its count. */
+export function courseViews(courses: readonly Pick<TeacherCourse, "assignments">[], now: number): { counts: Record<CoursesView, number>; matches: (course: Pick<TeacherCourse, "assignments">, view: CoursesView) => boolean } {
+  const soon = (course: Pick<TeacherCourse, "assignments">) => nextDeadline(course, now) !== null;
+  return {
+    counts: { all: courses.length, soon: courses.filter(soon).length, quiet: courses.filter((c) => !soon(c)).length },
+    matches: (course, view) => view === "all" || (view === "soon") === soon(course),
+  };
 }
 
 /** One course card (N-01): role, enrolled, code state, next deadline, the buttons and the tasks. */
@@ -427,9 +457,36 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
     }
   }, [askCode, base, courses, router]);
   if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />;
+  return <CoursesCalm courses={courses} />;
+}
+
+/**
+ * DIZ-MIRNO-KOLEGIJI: the calm list. Courses are few, so rows on hairlines, not a table; no highlighted
+ * surface, because no course is "the" most important one. The views and their counts show from two courses.
+ */
+function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
+  const [chosenView, setView] = useReturnState<CoursesView>("teacher-courses:deadline", "all");
+  const now = Date.now();
+  const { counts, matches } = courseViews(courses, now);
+  const view = courses.length > 1 && counts[chosenView] ? chosenView : "all";
+  const shown = byNextDeadline(courses, now).filter((course) => matches(course, view));
   return (
-    <TaskCardList label={t.title}>
-      {byNextDeadline(courses, Date.now()).map((course) => <CourseListCard key={course.id} course={course} />)}
-    </TaskCardList>
+    <>
+      <Grouped items={shown} label="Po kolegiju" scope="teacher-courses" by={course=>course.name} identity={course=>course.id}
+        filters={courses.length < 2 ? null : (
+        <CalmFilters label={t.viewsLabel} value={view} onChange={(value) => setView(value as CoursesView)}
+          filters={[
+            { value: "all", label: t.viewAll, count: counts.all },
+            { value: "soon", label: t.viewSoon, count: counts.soon, disabled: counts.soon === 0 },
+            { value: "quiet", label: t.viewQuiet, count: counts.quiet, disabled: counts.quiet === 0 },
+          ]} />
+      )}
+        count={items=>items.reduce((sum,course)=>sum+course.assignments.length,0)}
+        search={course=>[course.name,course.academicYear,...course.assignments.map(task=>task.title)].join(" ")}>
+        {(courses, expanded = true) => <CalmRows label={t.title}>
+        {courses.map((course) => <CourseListCard key={course.id} course={course} expanded={expanded} />)}
+      </CalmRows>}
+      </Grouped>
+    </>
   );
 }

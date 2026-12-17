@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-import { PlaceArt } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
@@ -13,6 +12,7 @@ import { withMentoredAssignments } from "../../../../../../src/components/studen
 import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
+import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
 import { todayLine } from "./format";
 import { useStoredChoice } from "./stored";
@@ -23,30 +23,6 @@ import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../cour
 import { readHomeExtras, serverHistory } from "../courses/read";
 import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
 
-const CLOCK_REFRESH_MS = 30_000;
-
-function useHomeClock(): number | null {
-  // Leave the date unset during server rendering and the first browser render.
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const refresh = () => setNow(Date.now());
-    const refreshVisible = () => {
-      if (document.visibilityState === "visible") refresh();
-    };
-    refresh();
-    const timer = window.setInterval(refreshVisible, CLOCK_REFRESH_MS);
-    document.addEventListener("visibilitychange", refreshVisible);
-    window.addEventListener("focus", refresh);
-    window.addEventListener("pageshow", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refreshVisible);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("pageshow", refresh);
-    };
-  }, []);
-  return now;
-}
 
 /** DIZ-ZADACI-SREDINA (Daniel 13. 12.): one title, today's date under it. */
 function Hero({ now }: { now: number | null }) {
@@ -80,15 +56,18 @@ function Empty() {
  * page; a new course is enrolled at /upis and on Kolegiji.
  */
 function CoursesWithoutTask({ courses }: { courses: readonly MyCourse[] }) {
+  const { base } = useHost();
   return (
     <>
       {courses.length > 1 ? <h2 className={styles.hidden}>{t.coursesWithoutTask}</h2> : null}
       {courses.map((course) => (
-        <div className={styles.course} key={course.id} data-place-art-host>
-          <PlaceArt name="courses" />
+        <div className={styles.course} key={course.id}>
           <span className={styles.eyebrow}>{t.courseLabel}</span>
           <h2>{course.name}</h2>
           <p className={styles.note}>{t.noTask}</p>
+          <a className={styles.openCourse} href={appHref(base, `/student/moji-kolegiji/${encodeURIComponent(course.id)}`)}>
+            {t.openCourse}<span className={styles.hidden}> {course.name}</span>
+          </a>
         </div>
       ))}
     </>

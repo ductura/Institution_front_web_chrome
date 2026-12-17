@@ -125,7 +125,7 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
   const dialog = page.getByRole("dialog", { name: "Prikaz i čitanje" });
   await dialog.getByRole("group", { name: "Razmak redaka" }).getByRole("button", { name: "Veći", exact: true }).click();
-  await dialog.getByRole("group", { name: "Font teksta rada" }).getByRole("button", { name: "Za disleksiju" }).click();
+  await dialog.getByRole("combobox", { name: "Font teksta rada" }).selectOption({ label: "Za disleksiju" });
   await expect(html).toHaveAttribute("data-reading-line-height", "relaxed");
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
   await dialog.getByRole("button", { name: "Gotovo" }).click();

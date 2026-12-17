@@ -1,5 +1,5 @@
 import { Button, Dialog, SegmentedControl, Select, TextArea, TextField, replyKeyAction } from "@ductura/ui";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import {
   changeThreadState, createRevisionComment, createSuggestionComment, replyComment,
@@ -7,23 +7,29 @@ import {
 } from "@/client/comments";
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
 import {
-  BANK_KINDS, insertIntoComment, saveBankEntry, saveEntryMessage, type BankKind, type CommentBankPort,
+  BANK_KINDS, insertIntoComment, saveBankEntry, saveEntryMessage, type BankEntry, type BankKind, type CommentBankPort,
 } from "../comment-bank/model";
 import { commentBankPort } from "../comment-bank/port";
-import { limitBody, type TextAnchor } from "@/domain/collaboration";
+import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, limitBody, type TextAnchor } from "@/domain/collaboration";
 import { messagesHr } from "@/lib/i18n/messages.hr";
-import type { TextRange } from "@/components/teacher/comment-place";
+import { blockText, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { consultationEntries, consultationText, printConsultation } from "@/components/teacher/comments/consultation";
 import printStyles from "@/components/teacher/comments/consultation.module.css";
 import { consultationHr as tp } from "@/components/teacher/comments/messages.hr";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
+import studio from "./studio.module.css";
 
+import { CommentChange } from "./CommentChange";
+import { CommentReplay } from "../../editor/comments/CommentReplay";
 import EarlierPlace from "../../editor/comments/EarlierPlace";
+import { countHr } from "@/lib/i18n/hr";
+import { PlanContext } from "../n06/PlanContext";
+import { workFrameMessages as frame } from "../n06/messages.hr";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
-import { entryWho, revisionLabel, threadTitle } from "./model";
+import { entryWho, revisionLabel, threadKind, threadTitle } from "./model";
 
 /** A bank text to put into the comment being written; `n` grows with every insertion, so the same text can be inserted twice. */
 export type BankInsertion = { readonly n: number; readonly text: string };
@@ -33,13 +39,54 @@ const COMMENT_LIMIT = 2000;
 const c = messagesHr.comments;
 const tt = messagesHr.teacherComments;
 
-function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+const icons = {
+  list: "M8 6h13M8 12h13M8 18h13M3 6h.1M3 12h.1M3 18h.1",
+  pen: "M20 4a5 5 0 0 0-7 0l-8 8-2 9 9-2 8-8a5 5 0 0 0 0-7ZM3 21l11-11M9 15h7",
+  close: "M6 6l12 12M6 18 18 6",
+  people: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M12.5 7.5a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M17 4a3.7 3.7 0 0 1 0 7.2M18 15a4 4 0 0 1 4 4v2",
+  reply: "M20.5 12a8.5 8.5 0 0 1-8.5 8.5 11 11 0 0 1-4.3-.9L3 21l1.4-4.4a9 9 0 0 1-1.1-4.5A8.6 8.6 0 1 1 20.5 12z",
+  check: "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M7.5 12l3 3 6-6",
+  up: "m6 15 6-6 6 6", down: "m6 9 6 6 6-6", plus: "M5 12h14M12 5v14",
+  bookmark: "M6 3.5h12v17L12 16l-6 4.5z",
+  history: "M12 7v5l3 2M4 6a9.5 9.5 0 1 1-1 10 M3 2v5h5",
+  link: "M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7",
+};
+function Icon({ name }: { name: keyof typeof icons }) {
+  return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icons[name]} /></svg>;
+}
+
+function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, current, readOnly, onChanged, onShow, onToast, documentId, selected, locate }: {
+  replayHref?: string;
+  chapter?: string; visible: boolean; active: boolean; onActivate: () => void;
   placed: PlacedThread; current: () => boolean; readOnly: boolean;
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
   const { thread, range, pending } = placed;
   const revision = revisionLabel(thread.revision);
+  const plan = useContext(PlanContext);
+  const included = plan?.included(thread.number);
+  const label = included ? t.removeFromPlan : t.addToPlan;
+  const [history, setHistory] = useState(false);
+  const [showPlaces, setShowPlaces] = useState(false);
+  const [replying, setReplying] = useState(false);
+  const replyInput = useRef<HTMLTextAreaElement>(null);
+  const replyTrigger = useRef<HTMLButtonElement>(null);
+  const writing = replying && active && !readOnly && thread.state !== "resolved";
+  const replies = thread.comments.slice(1);
+  const quote = thread.anchor?.quote ?? "";
+  const quoteLength = active ? 160 : 65;
+  const closeReply = () => {
+    setReplying(false);
+    requestAnimationFrame(() => replyTrigger.current?.focus({ preventScroll: true }));
+  };
+  useEffect(() => {
+    if (!writing || !visible) return;
+    replyInput.current?.focus({ preventScroll: true });
+    replyInput.current?.form?.scrollIntoView?.({ block: "nearest" });
+  }, [writing, visible]);
+  const kind = threadKind(thread);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
@@ -52,6 +99,7 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     setBusy(false);
     if (outcome !== "ok") return setError(outcome);
     setDraft("");
+    setReplying(false);
     setError(null);
     if (toast) onToast(t.added);
     onChanged();
@@ -60,12 +108,37 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
     if (draft.trim() !== "") void act(() => replyComment(thread.id, draft, current), true);
   };
 
+  // Filtering changes visibility only. Keep the component and its unsent reply mounted.
+  if (!visible) return null;
   return (
-    <article className={styles.thread} aria-label={c.number.replace("{n}", String(thread.number))}>
-      <header className={styles.threadHead}>
-        <b>{threadTitle(thread.anchor?.quote ?? null)}</b>
-        {revision === null ? null : <span>{revision}</span>}
-        <span>{c.state[thread.state]}</span>
+    <article className={studio.card} data-kind={kind} data-state={thread.state} data-active={active}
+      tabIndex={0} data-thread-number={thread.number} aria-label={c.number.replace("{n}", String(thread.number))}
+      onFocus={onActivate} onClick={(event) => {
+        onActivate();
+        if (range && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow(range);
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
+        onActivate();
+        if (range) onShow(range);
+      }}>
+      <header>
+        <div className={studio.meta}>
+          <span className={studio.tag}><span>{thread.number}</span>{kind ? bankText.kinds[kind] : t.comment}</span>
+          <span className={studio.place}>{chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)}</span>
+          {plan && thread.state !== "resolved" && thread.comments[0]?.body?.trim() && (
+            <button type="button" className={studio.bookmark} aria-label={label} title={label}
+              aria-pressed={included} onClick={() => plan.toggle(thread.number)}><Icon name="bookmark" /></button>
+          )}
+        </div>
+        {thread.anchor && <b className={studio.quote} title={threadTitle(thread.anchor.quote)}>
+          {quote.length > quoteLength ? quote.slice(0, quoteLength).trimEnd() + "…" : quote}
+          {range && <button type="button" className={studio.locate} title={c.showInText} onClick={() => onShow(range)}>
+            <span className={studio.sr}>{c.showInText}</span>
+          </button>}
+        </b>}
+        {revision !== null && <span className={studio.info}>{revision}</span>}
       </header>
       {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
       {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
@@ -74,13 +147,27 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
           selected={selected} locate={locate} onShow={onShow} />
       )}
       {thread.comments.slice(0, 1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
+        <p key={entry.id} className={studio.feedback}>
+          <span className={entry.isOwn ? studio.sr : undefined}>{entryWho(entry)}</span>{" "}
           {entry.body}
         </p>
       ))}
+      {!pending && <CommentChange thread={thread} />}
+      {thread.also && thread.also.length > 0 && <>
+        <button type="button" className={studio.places} aria-expanded={showPlaces} onClick={() => setShowPlaces(!showPlaces)}>
+          <Icon name="link" />{countHr(thread.also.length + (thread.anchor ? 1 : 0), "povezano mjesto", "povezana mjesta", "povezanih mjesta")}
+        </button>
+        {showPlaces && <ol className={studio.linked}>
+          {[...(thread.anchor ? [thread.anchor] : []), ...thread.also].map((anchor, i) => {
+            const target = locate?.(anchor);
+            return <li key={i}>{target
+              ? <button type="button" onClick={() => onShow(target)}>{anchor.quote}</button>
+              : <span>{anchor.quote}, {c.notPlaced}</span>}</li>;
+          })}
+        </ol>}
+      </>}
       {/* ED-D-PRIJEDLOG (prototype app.js): the proposed text after the comment, before the replies; the student decides. */}
-      {thread.suggestion && thread.anchor && (
+      {active && thread.suggestion && thread.anchor && (
         <div className={styles.sugg} data-suggestion={thread.suggestion.state}>
           <del>{thread.anchor.quote}</del> → <ins>{thread.suggestion.text}</ins>
           {thread.suggestion.state !== "pending" && (
@@ -90,35 +177,54 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
           )}
         </div>
       )}
-      {thread.comments.slice(1).map((entry) => (
-        <p key={entry.id} className={styles.reply}>
+      {!active && replies.length > 0 && <button type="button" className={studio.replyCount} onClick={onActivate}>
+        <Icon name="reply" />{countHr(replies.length, "odgovor", "odgovora", "odgovora")}
+      </button>}
+      {active && replies.map((entry) => (
+        <p key={entry.id} className={studio.reply}>
           <span className={styles.muted}>{entryWho(entry)}</span>{" "}
           {entry.body}
         </p>
       ))}
-      <div className={styles.actions}>
-        {range && <Button tone="quiet" onClick={() => onShow(range)}>{c.showInText}</Button>}
+      {active && history && <div className={studio.info}>
+        {c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}
+      </div>}
+      <div className={studio.actions} hidden={writing}>
+        {active && replayHref && !readOnly && !pending && range && thread.anchor?.nodeId === range.nodeId &&
+          <CommentReplay href={replayHref} paragraph={range.nodeId} thread={thread.id} />}
+        {!readOnly && thread.state !== "resolved" && (
+          <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
+            <Icon name="reply" />{t.reply}
+          </button>
+        )}
         {!readOnly && (thread.state === "resolved" ? (
           <Button tone="quiet" busy={busy}
             onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</Button>
         ) : (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>{t.resolve}</Button>
+          <button type="button" disabled={busy} title={t.resolve}
+            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>
+            <Icon name="check" />{plan ? t.resolveShort : t.resolve}
+          </button>
         ))}
+        <button type="button" title={t.history} className={studio.history} aria-label={t.history}
+          aria-expanded={history} onClick={() => setHistory(!history)}><Icon name="history" /></button>
       </div>
       {!readOnly && thread.state !== "resolved" && (
-        <form className={styles.form} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
-          <TextArea rows={2} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
+        <form className={studio.replyForm} hidden={!writing} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
+          <TextArea ref={replyInput} rows={3} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
             value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
             onKeyDown={(event) => {
               if (busy || event.nativeEvent.isComposing) return;
               const action = replyKeyAction(event.key, event.ctrlKey, event.metaKey);
               if (action === null) return;
               event.preventDefault();
-              if (action === "cancel") setDraft("");
+              if (action === "cancel") { event.stopPropagation(); closeReply(); }
               else send();
             }} />
-          <Button type="submit" busy={busy} disabled={draft.trim() === ""}>{busy ? t.replying : t.reply}</Button>
+          <div className={studio.buttons}>
+            <button type="button" disabled={busy} onClick={closeReply}>{t.cancel}</button>
+            <button type="submit" disabled={busy || draft.trim() === ""}>{busy ? t.replying : t.reply}</button>
+          </div>
         </form>
       )}
       {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
@@ -127,14 +233,20 @@ function ThreadCard({ placed, current, readOnly, onChanged, onShow, onToast, doc
 }
 
 /**
- * The new comment on a marked passage; `anchor` comes from the text on screen
- * and `revision` names that text (INT-15). While the revision is not known no
- * comment is sent: the server takes none from a teacher without it.
+ * The inline form follows a verified selection. The separate dialog starts on
+ * the whole revision and may attach a paragraph. A closed dialog keeps its
+ * private draft only in this work's React tree. Both paths require a revision.
  */
-function NewComment({ documentId, anchor, revision, current, onDone, insert, bank }: {
-  documentId: string; anchor: TextAnchor; revision: number | null; current: () => boolean;
+function NewComment({ documentId, anchor: selection, locate, pick, revision, current, onDone, insert, bank }: {
+  locate?: (anchor: TextAnchor) => TextRange | null;
+  pick?: { open: boolean; blocks: readonly (LiveBlock | { id: string })[] };
+  documentId: string; anchor: TextAnchor | null; revision: number | null; current: () => boolean;
   onDone: (created: boolean) => void; insert: BankInsertion | null; bank: CommentBankPort;
 }) {
+  const [picked, setPicked] = useState<TextAnchor | null>(null);
+  const anchor = selection ?? picked;
+  const misplaced = !!anchor && ((picked !== null && !isTextAnchorInput(picked)) || locate?.(anchor) === null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [body, setBody] = useState("");
   // An insertion that was already there when the form opened is not applied again.
   const applied = useRef(insert?.n ?? 0);
@@ -145,8 +257,27 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
   }, [insert]);
   const [proposal, setProposal] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean } | null>(null);
-  const [bankKind, setBankKind] = useState<BankKind>("sugg");
+  const [error, setError] = useState<{ outcome: Exclude<SuggestionCommentOutcome, "ok">; withProposal: boolean; withKind?: boolean } | null>(null);
+  const plan = useContext(PlanContext);
+  const [inPlan, setInPlan] = useState(false);
+  // The dialog starts on Question. The inline form keeps the existing uncategorized
+  // request until the teacher chooses a kind. Only the bank requires a category.
+  const [kind, setKind] = useState<BankKind | "">(pick ? "q" : "");
+  const [showBank, setShowBank] = useState(false);
+  const [entries, setEntries] = useState<readonly BankEntry[] | null>(null);
+  const [bankFailed, setBankFailed] = useState(false);
+  const bankVisible = !!pick?.open && showBank;
+  useEffect(() => {
+    if (!bankVisible) return;
+    let active = true;
+    const unavailable = () => { if (active) setBankFailed(true); };
+    void bank.read().then((result) => {
+      if (!active || !current()) return;
+      if (result.kind === "ready") setEntries(result.entries);
+      else unavailable();
+    }).catch(unavailable);
+    return () => { active = false; };
+  }, [bank, bankVisible, current]);
   const [bankNote, setBankNote] = useState<{ text: string; saved: boolean } | null>(null);
   const [bankBusy, setBankBusy] = useState(false);
   const titleId = useId();
@@ -154,56 +285,131 @@ function NewComment({ documentId, anchor, revision, current, onDone, insert, ban
   const saveToBank = async () => {
     if (bankBusy || busy || body.trim() === "") return;
     setBankBusy(true);
-    const result = await saveBankEntry(bank, { text: body, kind: bankKind, label: null });
+    const result = await saveBankEntry(bank, { text: body, kind: kind || "sugg", label: null });
     setBankBusy(false);
     if (!current()) return;
     setBankNote({ text: saveEntryMessage(result), saved: result.kind === "saved" });
+    if (result.kind === "saved") setEntries((previous) => previous ? [result.entry, ...previous] : null);
   };
   const publish = async (event: FormEvent) => {
     event.preventDefault();
     // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text. Only blank text
     // counts as no proposal; any other text goes as written, spaces at its ends included.
-    const withProposal = proposal.trim() !== "";
-    if (busy || (body.trim() === "" && !withProposal)) return;
+    const withProposal = !!anchor && proposal.trim() !== "";
+    if (busy || misplaced || (body.trim() === "" && !withProposal)) return;
     if (revision === null) return setError({ outcome: "unavailable", withProposal });
     setBusy(true);
-    const outcome = withProposal
-      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current)
-      : await createRevisionComment(documentId, body, anchor, revision, current);
+    const omit = pick && !inPlan ? plan?.omitCreated : undefined;
+    const creationOptions: [options?: undefined, onCreated?: typeof omit, kind?: BankKind] =
+      kind ? [undefined, omit, kind] : omit ? [undefined, omit] : [];
+    const outcome = withProposal && anchor
+      ? await createSuggestionComment(documentId, body.trim() === "" ? t.suggestion.body : body, anchor, revision, proposal, current, ...creationOptions)
+      : await createRevisionComment(documentId, body, anchor, revision, current, ...creationOptions);
     setBusy(false);
-    if (outcome === "ok") return onDone(true);
-    setError({ outcome, withProposal });
+    if (outcome === "ok") {
+      setBody("");
+      setProposal("");
+      setPicked(null);
+      setInPlan(false);
+      setError(null);
+      setBankNote(null);
+      setShowBank(false);
+      setKind(pick ? "q" : "");
+      return onDone(true);
+    }
+    setError({ outcome, withProposal, withKind: !!kind });
   };
-  const empty = body.trim() === "" && proposal.trim() === "";
-  return (
-    <form className={styles.newComment} onSubmit={(event) => void publish(event)} aria-labelledby={titleId}>
-      <h3 id={titleId}>{t.newTitle}</h3>
-      <p className={styles.quote}>„{anchor.quote}”</p>
-      {revision === null ? null : <p className={styles.muted}>{revisionLabel(revision)}</p>}
-      <TextArea rows={3} label={t.newLabel} value={body} busy={busy}
+  if (pick && !pick.open) return null;
+  const empty = body.trim() === "" && (!anchor || proposal.trim() === "");
+  const close = () => { if (!busy) { setShowBank(false); onDone(false); } };
+  const paragraphs = pick?.blocks.filter((item): item is LiveBlock =>
+    "type" in item && item.type !== "heading" && !!blockText(item).trim()) ?? [];
+  const kindField = <Select label={bankText.kindFilter} value={kind} disabled={busy || bankBusy}
+    placeholder={t.uncategorized}
+    options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
+    onChange={(event) => {
+      setKind(event.target.value as BankKind | "");
+      if (error?.outcome === "invalid" && error.withKind) setError(null);
+    }} />;
+  const saveButton = <Button title={kind ? bankText.saveToBank : t.bankDefault} tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>;
+  const form = (
+    <form className={studio.composer} onSubmit={(event) => void publish(event)}
+      aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
+      {pick ? <>
+        <button type="button" className={studio.close} aria-label={t.close} onClick={close} disabled={busy}><Icon name="close" /></button>
+        <p>{revision !== null && t.version(revision)}{!anchor && revision !== null && ", "}{!anchor && t.wholeWork}</p>
+        {(paragraphs.length > 0 || picked) && <div className={studio.bind}>
+          <span aria-hidden="true"><Icon name="list" />{t.chooseParagraph}</span>
+          <Select label={t.chooseParagraph}
+          value={misplaced ? "missing" : picked?.nodeId ?? ""} disabled={busy}
+          options={[{ value: "", label: t.wholeWork }, ...(misplaced ? [{ value: "missing", label: c.notPlaced }] : []),
+          ...paragraphs.map((block, i) => ({
+            value: block.id, label: `${i + 1}. ${blockText(block).trim().slice(0, 76)}`,
+          }))]}
+          onChange={(event) => {
+            const block = paragraphs.find((item) => item.id === event.target.value);
+            if (!block) {
+              if (!event.target.value) setPicked(null);
+              return;
+            }
+            const nodeText = blockText(block);
+            const start = nodeText.length - nodeText.trimStart().length;
+            const quote = [...nodeText.trim()].slice(0, ANCHOR_QUOTE_MAX).join("").trimEnd();
+            const next = createTextAnchor({ nodeId: block.id, nodeText, start, end: start + quote.length });
+            setPicked(next);
+          }} />
+        </div>}
+        <div className={studio.myComments}>
+          <button type="button" aria-expanded={showBank} disabled={busy} onClick={() => {
+            setEntries(null);
+            setBankFailed(false);
+            setShowBank(!showBank);
+          }}><Icon name="pen" />Moji komentari</button>
+          {showBank && <div>
+            {bankFailed ? <p role="alert">{bankText.bankUnavailable}</p>
+              : !entries ? <p role="status">{bankText.bankLoading}</p>
+              : !entries.length ? <p>{bankText.emptyBank}</p>
+              : <ul>{entries.map((item) => <li key={item.id}>
+                <button type="button" disabled={busy} onClick={() => {
+                  setBody((text) => insertIntoComment(text, item.body, COMMENT_LIMIT));
+                  setKind(item.kind);
+                  setShowBank(false);
+                  inputRef.current?.focus();
+                }}>{item.body}</button>
+              </li>)}</ul>}
+            {saveButton}
+          </div>}
+        </div>
+        <div className={studio.kind}>{kindField}<Icon name="down" /></div>
+      </> : <h3 id={titleId}>{t.newTitle}</h3>}
+      {anchor && <blockquote>{anchor.quote}</blockquote>}
+      {misplaced ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
+      <TextArea ref={inputRef} rows={4} label={pick ? t.wholeLabel : t.newLabel} placeholder={t.newPlaceholder} value={body} busy={busy}
         onChange={(event) => setBody(limitBody(event.target.value))} />
-      <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
-        onChange={(event) => setProposal(limitBody(event.target.value))} />
-      <div className={styles.actions}>
-        <Select label={bankText.saveToBankKind} value={bankKind} busy={bankBusy}
-          options={BANK_KINDS.map((value) => ({ value, label: bankText.kinds[value] }))}
-          onChange={(event) => setBankKind(event.target.value as BankKind)} />
-        <Button tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>
-      </div>
+      {anchor && <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
+        onChange={(event) => setProposal(limitBody(event.target.value))} />}
+      {pick ? plan?.omitCreated && <label className={studio.inPlan}>
+        <input type="checkbox" checked={inPlan} disabled={busy} onChange={(event) => setInPlan(event.target.checked)} />
+        Uvrsti u plan dorade
+      </label>
+        : <div className={studio.bank}>{kindField}{saveButton}</div>}
       {bankNote === null ? null
         : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
-      <div className={styles.actions}>
-        <Button type="submit" busy={busy} disabled={empty}>{busy ? t.newSubmitting : t.newSubmit}</Button>
-        <Button tone="quiet" disabled={busy} onClick={() => onDone(false)}>{t.cancel}</Button>
+      {pick && <p>{t.draftNotice}</p>}
+      <div className={studio.buttons}>
+        <button type="button" disabled={busy} onClick={close}>{pick ? t.keepDraft : t.cancel}</button>
+        <button type="submit" disabled={busy || empty || misplaced}>{busy ? t.newSubmitting : t.newSubmit}</button>
       </div>
       {error ? (
         <p role="alert" className={styles.error}>
           {error.outcome === "conflict" ? t.suggestion.errors.conflict
             : error.outcome === "invalid" && error.withProposal ? t.suggestion.errors.invalid : tt.errors[error.outcome]}
+          {error.outcome === "invalid" && error.withKind && " " + t.retryWithoutKind}
         </p>
       ) : null}
     </form>
   );
+  return pick ? <Dialog open title={t.newTitle} initialFocus={inputRef} dismissible={!busy} onClose={close}>{form}</Dialog> : form;
 }
 
 function ConsultationPrint({ placed, nodeOrder, current }: {
@@ -269,12 +475,14 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
  * Same data and props as the shared `TeacherComments`; the list comes from the server only.
  */
 export default function TeacherCommentsPanel({
-  documentId, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
+  documentId, consultationHref, replayHref, outcome, placed, nodeOrder, draft, revision, current, readOnly = false, insert = null, bank = commentBankPort, textRoot, locate, onReload, onDraftDone, onShow,
 }: {
   documentId: string;
-  outcome: ListOutcome | null;
+  consultationHref?: string;
+  replayHref?: string;
+  outcome: (ListOutcome & { stale?: boolean }) | null;
   placed: PlacedThread[];
-  nodeOrder: readonly { id: string }[];
+  nodeOrder: readonly (LiveBlock | { id: string })[];
   draft: TextAnchor | null;
   /** The revision of the text on screen (INT-15); null while it is not known. */
   revision: number | null;
@@ -292,8 +500,21 @@ export default function TeacherCommentsPanel({
   onDraftDone: () => void;
   onShow: (range: TextRange) => void;
 }) {
+  // Only attach a section name to a verified location in the currently shown text.
+  const sections = useMemo(() => {
+    const byId = new Map<string, string>();
+    let title = "";
+    for (const block of nodeOrder) {
+      if ("type" in block && block.type === "heading") title = blockText(block).trim();
+      if (title) byId.set(block.id, title);
+    }
+    return byId;
+  }, [nodeOrder]);
   const [toast, setToast] = useState("");
   const [along, setAlong] = useState(false);
+  const panel = useRef<HTMLElement>(null);
+  const [filter, setFilter] = useState<keyof typeof t.filters>("open");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const wide = useNarrow(ALONG_WIDE);
   // Only a text drawn with paragraph ids can be followed; another view of the text has no switch.
   const shownText = textRoot?.() ?? null;
@@ -310,6 +531,60 @@ export default function TeacherCommentsPanel({
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // A margin pin can point to a thread outside the active filter. Wait until it is drawn before moving focus.
+  const [pin, setPin] = useState<number | null>(null);
+  useEffect(() => {
+    const target = panel.current;
+    const reveal = (event: Event) => {
+      const match = placed.find((p) => p.thread.number === (event as CustomEvent<number>).detail);
+      if (!match) return;
+      setAlong(false);
+      setFilter((previous) => previous === "all" ? previous : match.thread.state === "resolved" ? "resolved" : "open");
+      setSelectedId(match.thread.id);
+      setPin(match.thread.number);
+    };
+    target?.addEventListener("studio-thread", reveal);
+    return () => target?.removeEventListener("studio-thread", reveal);
+  }, [placed]);
+  useEffect(() => {
+    if (pin === null) return;
+    const card = panel.current?.querySelector<HTMLElement>(`[data-thread-number="${pin}"]`);
+    card?.focus({ preventScroll: true });
+    card?.scrollIntoView?.({ block: "center" });
+    setPin(null);
+  }, [pin]);
+
+  const openCount = listed.filter((p) => p.thread.state !== "resolved").length;
+  const counts = { open: openCount, resolved: listed.length - openCount, all: listed.length };
+  const visible = listed.filter(({ thread }) => filter === "all" || (filter === "resolved") === (thread.state === "resolved"));
+  const visibleIds = new Set(visible.map(({ thread }) => thread.id));
+  const index = Math.max(0, visible.findIndex(({ thread }) => thread.id === selectedId));
+  const step = (direction: number) => {
+    const next = visible[(index + direction + visible.length) % visible.length];
+    if (!next) return;
+    setSelectedId(next.thread.id);
+    panel.current?.querySelector(`[data-thread-number="${next.thread.number}"]`)?.scrollIntoView?.({ block: "center" });
+    if (next.range) onShow(next.range);
+  };
+  const [composing, setComposing] = useState<string | null>(null);
+  useEffect(() => {
+    const target = panel.current;
+    const open = () => target?.querySelector<HTMLButtonElement>("[data-new-comment]")?.click();
+    target?.addEventListener("studio-new-comment", open);
+    return () => target?.removeEventListener("studio-new-comment", open);
+  }, []);
+  const add = () => {
+    if (draft) panel.current?.querySelector<HTMLTextAreaElement>("form[aria-labelledby] textarea")?.focus();
+    else setComposing(documentId);
+  };
+  const done = (created: boolean) => {
+    if (created) { setFilter("open"); setAlong(false); setToast(t.added); onReload(); }
+  };
+
+  const misplaced = draft !== null && locate?.(draft) === null;
+  const paragraphs = new Set(replayHref && !outcome?.stale ? nodeOrder.flatMap(
+    (node) => "type" in node && node.type === "paragraph" ? [node.id] : [],
+  ) : []);
   let list;
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
@@ -317,41 +592,75 @@ export default function TeacherCommentsPanel({
   else if (placed.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
   else list = <>
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
-    {listed.map((p) => (
+    {listed.length > 0 && !visible.length && <p className={styles.muted}>{t.noMatch}</p>}
+    {[...visible, ...placed.filter((p) => !visibleIds.has(p.thread.id))].map((p) => (
       <ThreadCard key={p.thread.id} placed={p} current={current} readOnly={readOnly}
-        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={draft} locate={locate} />
+        replayHref={p.range && paragraphs.has(p.range.nodeId) ? replayHref : undefined}
+        chapter={p.range ? sections.get(p.range.nodeId) : undefined}
+        visible={visibleIds.has(p.thread.id)} active={visible[index]?.thread.id === p.thread.id}
+        onActivate={() => setSelectedId(p.thread.id)}
+        onChanged={onReload} onShow={onShow} onToast={setToast} documentId={documentId} selected={misplaced ? null : draft} locate={locate} />
     ))}
     {root && listed.length < placed.length && (
       <p className={styles.muted}>{t.along.rest.replace("{n}", String(placed.length - listed.length))}</p>
     )}
   </>;
 
-  const titleId = useId();
   return (
-    <section className={styles.comments} aria-labelledby={titleId}>
-      <h2 id={titleId}>{t.title}</h2>
-      <p className={styles.muted}>{t.note}</p>
-      {!readOnly && outcome?.kind === "ok" && (draft ? (
-        <NewComment key={documentId}
-          documentId={documentId} anchor={draft} revision={revision} current={current} insert={insert} bank={bank}
-          onDone={(created) => { onDraftDone(); if (created) { setToast(t.added); onReload(); } }} />
-      ) : <p className={styles.muted}>{t.hint}</p>)}
-      {canAlong && (
-        <div className={styles.actions} data-along>
-          {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
-          <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
-            options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
-            onChange={(value) => setAlong(value === "along")} />
-          <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+    <section ref={panel} data-studio-comments="" className={studio.panel} aria-label={t.title}>
+      <div className={studio.top}>
+        <div className={studio.head}>
+          <h2>{c.title}</h2>
+          {consultationHref && <nav aria-label={frame.linksLabel}>
+            <a href={consultationHref}><Icon name="people" />{frame.linkConsultations}</a>
+          </nav>}
         </div>
-      )}
-      {list}
-      <p role="status" hidden={!toast}>{toast}</p>
-      <div className={styles.actions}>
-        <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
-        {outcome?.kind === "ok" && (
-          <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+        {outcome?.kind === "ok" && <div role="group" aria-label={t.filterLabel} className={studio.filters}>
+          {(["open", "resolved", "all"] as const).map((id) =>
+            <button type="button" key={id} aria-pressed={filter === id}
+              onClick={() => { setSelectedId(null); setFilter(id); }}>
+              {t.filters[id]}<span>{counts[id]}</span>
+            </button>)}
+        </div>}
+      </div>
+      <div className={studio.list}>
+        {outcome?.stale && <p role="status">{t.stale}</p>}
+        {!readOnly && outcome?.kind === "ok" && <>
+          <NewComment key={`whole:${documentId}`} pick={{ open: composing === documentId && !draft, blocks: nodeOrder }} locate={locate}
+            documentId={documentId} anchor={null} revision={revision} current={current} insert={null} bank={bank}
+            onDone={(created) => { setComposing(null); done(created); }} />
+          {draft && <NewComment key={documentId}
+            documentId={documentId} anchor={draft} locate={locate} revision={revision} current={current} insert={insert} bank={bank}
+            onDone={(created) => { onDraftDone(); done(created); }} />}
+        </>}
+        {list}
+        <p className={styles.muted}>{t.note}</p>
+        {!readOnly && outcome?.kind === "ok" && !draft && <p className={styles.muted}>{t.hint}</p>}
+        {canAlong && (
+          <div className={styles.actions} data-along>
+            {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
+            <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
+              options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
+              onChange={(value) => setAlong(value === "along")} />
+            <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+          </div>
         )}
+        <div className={styles.actions}>
+          <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
+          {outcome?.kind === "ok" && (
+            <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+          )}
+        </div>
+      </div>
+      <div className={studio.foot}>
+        <p role="status" hidden={!toast}>{toast}</p>
+        {visible.length > 0 && <>
+          <button type="button" aria-label={t.previous} onClick={() => step(-1)}><Icon name="up" /></button>
+          <button type="button" aria-label={t.next} onClick={() => step(1)}><Icon name="down" /></button>
+          <span>{t.position(index + 1, visible.length)}</span>
+        </>}
+        {!readOnly && outcome?.kind === "ok" &&
+          <button type="button" className={studio.add} data-new-comment="" onClick={add}><Icon name="plus" />{t.comment}</button>}
       </div>
     </section>
   );

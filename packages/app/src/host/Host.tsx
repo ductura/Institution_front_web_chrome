@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useState, type ReactNode } from
 
 import { RouteLoading, ThemeSwitch } from "@ductura/ui";
 
-import { nextPath, type Base } from "../bases";
+import { BASE, nextPath, type Base } from "../bases";
 import { hostRoute, internalRoute, publicPage, type Page } from "../routes";
 import { useLocale } from "../i18n";
 import { HostContext } from "./context";
@@ -14,7 +14,13 @@ import { PageTitleContext } from "./page-title";
 import styles from "./Host.module.css";
 
 // DAN-1571: the shell, the session and the editor's parts load only off the public pages.
-const SignedInHost = lazy(() => import("./SignedInHost"));
+const loadSignedInHost = () => import("./SignedInHost");
+const SignedInHost = lazy(loadSignedInHost);
+// Start fetching the workspace shell alongside the editor on a direct visit.
+// Session reads and route resolution still happen only in the mounted host.
+if (typeof window !== "undefined" && window.location.pathname.startsWith(BASE + "/student/radni-prostor/")) {
+  void loadSignedInHost().catch(() => undefined);
+}
 
 /**
  * The institution front (#2028 c.6993786629 §3.3), as the layout of

@@ -27,7 +27,8 @@ export function Select({ label, options, placeholder, hint, error, busy = false,
         aria-busy={busy || undefined} aria-disabled={busy || undefined} onMouseDown={hold}
         onKeyDown={busy ? (event) => { if (event.key !== "Tab") event.preventDefault(); } : rest.onKeyDown}
         onChange={busy ? undefined : onChange}
-        aria-invalid={error ? true : undefined} aria-describedby={note ? `${id}-note` : undefined}>
+        aria-invalid={error ? true : rest["aria-invalid"]}
+        aria-describedby={[note && `${id}-note`, rest["aria-describedby"]].filter(Boolean).join(" ") || undefined}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>

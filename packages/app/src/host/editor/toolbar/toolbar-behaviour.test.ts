@@ -3,10 +3,10 @@ import type { EditorToolbarGroup } from "@ductura/ui";
 
 import { contextButton, placeFromFlags } from "./context-button";
 import { textMenuEntries } from "./context-menu-model";
-import { keyboardInset, MOBILE_MORE, QUICK_TOOLS, quickBarVisible } from "./quick-tools";
 import { canStep, loadZoom, saveZoom, snapZoom, stepZoom, TEXT_ZOOMS, zoomToast, ZOOM_KEY } from "./text-size";
 import { displayShortcut, showDelay, TOOL_DESCRIPTIONS, tipPlace, toolTip } from "./tool-tip";
 import { keyAction } from "./toolbar-keys";
+import { ALWAYS_MORE_ACTIONS, ALWAYS_MORE_ROW } from "./ToolbarBehaviour";
 import { toolbarGroups, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 import { arrangeToolbar, arrangedIds, customisableIds, loadPrefs, moveTool, PREFS_KEY, resetPrefs, sanitizePrefs, savePrefs, setLook, toggleTool } from "./toolbar-prefs";
 
@@ -62,6 +62,19 @@ describe("toolbar preferences (S.tb)", () => {
     expect(loadPrefs(storage)).toEqual({ look: "both", off: ["quote"], order: ["bold"] });
     expect(() => savePrefs(resetPrefs(), { setItem: () => { throw new Error("quota"); } })).not.toThrow();
     expect(loadPrefs({ getItem: () => { throw new Error("blocked"); } })).toEqual(resetPrefs());
+  });
+});
+
+describe("tools that always sit in Više in the one bar (STUD-3, foldAlways)", () => {
+  it("names Komentar, Pronađi, the counters and the marker, and leaves the package tools on the bar", () => {
+    for (const key of ["row:comment", "row:find", "row:counter:words", "row:counter:pages", "row:hole", "row:edit", "row:view", "row:export", "row:send"]) expect(ALWAYS_MORE_ROW(key)).toBe(true);
+    for (const key of ["row:cite", "row:insert", "row:focus", "bold", "undo"]) expect(ALWAYS_MORE_ROW(key)).toBe(false);
+    expect(ALWAYS_MORE_ACTIONS).toEqual(["marker", "numberedList"]);
+  });
+  it("moves a forced action to Više without touching the others", () => {
+    const out = arrangeToolbar(groups, { look: "icons", off: [], order: [] }, ["bold"]);
+    expect(out.more.map((a) => a.id)).toEqual(["bold"]);
+    expect(out.groups.flatMap((g) => g.actions.map((a) => a.id))).toContain("italic");
   });
 });
 
@@ -141,26 +154,6 @@ describe("text size", () => {
     expect(setItem).toHaveBeenCalledWith(ZOOM_KEY, "1.3");
     expect(loadZoom({ getItem: () => "1.5" })).toBe(1.5);
     expect(loadZoom({ getItem: () => { throw new Error("blocked"); } })).toBe(1);
-  });
-});
-
-describe("quick tools on a phone", () => {
-  it("shows only at 640 px or less, in a work that can be written in, with the focus in the text and no dialog", () => {
-    const base = { width: 600, editable: true, focused: true, dialogOpen: false };
-    expect(quickBarVisible(base)).toBe(true);
-    expect(quickBarVisible({ ...base, width: 641 })).toBe(false);
-    expect(quickBarVisible({ ...base, editable: false })).toBe(false);
-    expect(quickBarVisible({ ...base, focused: false })).toBe(false);
-    expect(quickBarVisible({ ...base, dialogOpen: true })).toBe(false);
-  });
-  it("has the five tools and the phone's Više with everything in one place", () => {
-    expect(QUICK_TOOLS.map((q) => q.label)).toEqual(["Poništi", "Navod", "Komentar", "Za provjeru", "Više"]);
-    expect(MOBILE_MORE.map((m) => m.label)).toEqual(["Umetni", "Uredi", "Posebni znak", "Ponovi", "Podebljano", "Kurziv", "Naredbe"]);
-  });
-  it("measures the keyboard from the visual viewport", () => {
-    expect(keyboardInset(800, { height: 500, offsetTop: 0 })).toBe(300);
-    expect(keyboardInset(800, null)).toBe(0);
-    expect(keyboardInset(800, { height: 900, offsetTop: 0 })).toBe(0);
   });
 });
 

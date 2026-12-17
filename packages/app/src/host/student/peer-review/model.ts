@@ -84,6 +84,10 @@ export const mayWrite = (view: TasksView, task: TasksView["tasks"][number]): boo
 
 /** What a task says about itself: waiting only while the round is open; otherwise the round's state (V19). */
 export function taskStatus(view: TasksView, task: TasksView["tasks"][number]): string {
+  if (task.moderated) {
+    if (task.moderation === "approved" && task.response) return peerReviewText.moderation.answered;
+    if (task.moderation && (task.state === "submitted" || view.state === "open")) return peerReviewText.moderation[task.moderation];
+  }
   if (task.state === "submitted") return peerReviewText.list.submitted;
   if (view.state === "open") return peerReviewText.list.pending;
   return view.state === "closed" ? peerReviewText.list.roundClosed : peerReviewText.list.notOpenYet;

@@ -11,12 +11,15 @@ const workflowText = readFileSync(new URL(`../../${WORKFLOW}`, import.meta.url),
 const wf = readWorkflow(workflowText);
 const running = (w, files) => plan(w, decide(w, files)).filter((j) => j.on).map((j) => j.id).sort().join(',');
 
-// Three kinds of change, as in the PR body.
+// Isolated changes must select the same required jobs locally and in CI.
 const cases = [
   [['docs/x.md'], 'changes'],
   [['src/components/editor/a.tsx'], 'app,build,changes,test,ui'],
   [['catalog/src/a.ts'], 'changes,ui,ui-baselines'],
-  [['src/client/api.ts'], 'app,build,changes,ui'],
+  [['src/client/api.ts'], 'app,build,changes,sistem,ui'],
+  [['e2e/contracts/canonical-server.test.ts'], 'build,changes,sistem,test'],
+  [['packages/app/src/host/SignOut.tsx'], 'app,build,changes,sistem,ui'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'app,build,changes,sistem,ui'],
 ];
 for (const [files, expected] of cases) {
   test(`ci:local: ${files.join(', ')} runs [${expected}]`, () => {

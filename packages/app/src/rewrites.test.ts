@@ -89,11 +89,13 @@ describe("institutionRedirects (F4-STU-R01)", () => {
     expect(institutionRedirects(false).some((r) => r.source === "/")).toBe(false);
   });
 
-  it("on a standalone deployment sends only the exact root to the app, not permanently (WEB-KORIJEN-PREUSMJERI)", () => {
+  it("on a standalone deployment sends the logout return at the root to the public landing, not back into sign-in", () => {
     const rules = institutionRedirects(true);
-    expect(rules).toContainEqual({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+    expect(rules).toContainEqual({ source: "/", destination: "/aplikacija/naslovnica", basePath: false, permanent: false });
     expect(rules.some((r) => /[:*(]/.test(r.source))).toBe(false);
     expect(rules.every((r) => r.permanent === false && r.basePath === false)).toBe(true);
+    // Successful AAI sign-in returns under /aplikacija/, whose host still chooses the role's own workspace.
+    expect(rules.some((r) => r.source === "/aplikacija" || r.source === "/aplikacija/")).toBe(false);
   });
 });
 

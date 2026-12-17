@@ -1,3 +1,4 @@
+import { searchMatcher } from "@ductura/ui";
 import type { MyCourse } from "./assignments";
 import type { WorkState } from "./works";
 
@@ -43,15 +44,12 @@ export function worksOf(courses: readonly MyCourse[], states?: ReadonlyMap<strin
   })));
 }
 
-const fold = (text: string) => text.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase("hr");
-
 /** The items that match every word of `q` and the year; the order of the read is kept. */
 export function filterWorks(items: readonly WorkItem[], { q, year }: WorksFilter): WorkItem[] {
-  const words = fold(q).split(/\s+/u).filter((word) => word !== "");
+  const match = searchMatcher(q);
   return items.filter((item) => {
     if (year !== "" && item.academicYear !== year) return false;
-    const text = fold(`${item.title} ${item.courseName}`);
-    return words.every((word) => text.includes(word));
+    return match(`${item.title} ${item.courseName}`);
   });
 }
 

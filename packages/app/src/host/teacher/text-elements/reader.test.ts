@@ -20,6 +20,13 @@ describe("readVersionedDocument", () => {
   it("accepts exact JCS whose hash is the ETag", async () => {
     expect(await read(reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256))).toMatchObject({ kind: "document" });
   });
+  it("verifies the document even when a proxy marks the digest weak", async () => {
+    const compressed = (hash: string): typeof fetch => async () => new Response(REVISION_ZERO_JCS, {
+      headers: { "content-type": "application/json", etag: `W/"${hash}"` },
+    });
+    expect(await read(compressed(REVISION_ZERO_SHA256))).toMatchObject({ kind: "document" });
+    expect(await read(compressed("0".repeat(64)))).toEqual({ kind: "unavailable" });
+  });
   it("refuses bytes whose hash is not the ETag", async () => {
     expect(await read(reply(200, REVISION_ZERO_JCS, "0".repeat(64)))).toEqual({ kind: "unavailable" });
   });

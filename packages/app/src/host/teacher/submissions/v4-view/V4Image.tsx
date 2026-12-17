@@ -81,7 +81,7 @@ function Picture({ node, attachmentId, expectedHash }: {
 export default function V4Image({ node, number }: { node: ImageNode; number: number }) {
   const { attachmentId, attachmentSha256, crop = NO_CROP } = node;
   return (
-    <figure data-image="true" className={styles.figure}>
+    <figure data-image="true" data-studio-item={node.id} data-kind="figure" data-caption={node.title} className={styles.figure}>
       <figcaption><strong>{v4ViewMessages.imageLabel} {number}.</strong>{node.title && ` ${node.title}`}</figcaption>
       {attachmentId && attachmentSha256
         ? <Picture key={[attachmentId, attachmentSha256, crop.top, crop.right, crop.bottom, crop.left].join(":")}

@@ -58,6 +58,28 @@ describe("submitted version read only", () => {
     expect(answeredPanel({ assignmentId: "a", row: onTime, read: "loading" }, "a", onTime, ready)).toEqual({ assignmentId: "a", row: onTime, read: ready });
   });
 
+  it("never shows a changed submission under the earlier revision", () => {
+    const row = onTime;
+    const pending = { assignmentId: "a", row, read: "loading" } as const;
+    const read = { kind: "ready", version: { ...row, document: "{}", revision: row.revision + 1 } } as const;
+    expect(answeredPanel(pending, "a", row, read)).toEqual({ ...pending, read: "changed" });
+    expect(answeredPanel(pending, "a", { ...row, revision: row.revision - 1 }, read)).toBe(pending);
+    expect(answeredPanel(pending, "a", { ...row, documentId: null }, read)).toBe(pending);
+    const wrongStudent = { ...read, version: { ...read.version, studentId: late.studentId } };
+    expect(answeredPanel(pending, "a", row, wrongStudent)?.read).toEqual({ kind: "nepoznato" });
+    const ready = { ...read, version: { ...read.version, revision: row.revision } };
+    const accepted = answeredPanel(pending, "a", row, ready);
+    expect(accepted?.read).toEqual(ready);
+    expect(answeredPanel(accepted, "a", row, read)).toBe(accepted);
+  });
+
+  it.each([1, 2])("keeps bold and italic in v%i even when only part of the block is marked", (schemaVersion) => {
+    const runs = [{ type: "text", text: "Ime", marks: ["bold", "italic"] }, { type: "text", text: " rada", marks: [] }];
+    const doc = (children: unknown[]) => JSON.stringify({ schemaVersion, nodes: [{ type: "paragraph", children }] });
+    expect(documentBlocks(doc(runs))).toEqual({ kind: "ready", blocks: [{ kind: "paragraph", text: "Ime rada", runs }] });
+    expect(documentBlocks(doc([{ ...runs[0], marks: ["unknown"] }]))).toEqual({ kind: "unreadable" });
+  });
+
   it("shows nothing read for another assignment", () => {
     const list = { assignmentId: "a", read: { kind: "ready", rows: [...FAKE_ROWS] } } as const;
     expect(forAssignment(list, "a")).toBe(list);

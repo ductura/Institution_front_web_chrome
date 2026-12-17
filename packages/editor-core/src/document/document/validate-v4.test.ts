@@ -44,6 +44,7 @@ describe("marks in text blocks (§3, class 50)", () => {
   const all = [
     "bold",
     "italic",
+    "underline",
     "sup",
     { color: "#f2d24b", type: "highlight" },
     { lang: "en", type: "lang" },
@@ -156,6 +157,7 @@ describe("code block (§4.2, class 53)", () => {
   it("refuses a formatting mark, an atom, an unknown language and a long caption", () => {
     for (const marks of [
       ["bold"],
+      ["underline"],
       ["sup"],
       [{ lang: "en", type: "lang" }],
       ["italic", "imported"],

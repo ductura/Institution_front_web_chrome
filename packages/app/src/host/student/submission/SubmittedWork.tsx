@@ -75,7 +75,7 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
 }
 
 /** The real editor with editable false; the same `manuscript` class and ProseMirror styles as the student sheet. */
-function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorContent; assignmentId?: string }) {
+function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedEditorContent; assignmentId?: string; onEditor?: (editor: Editor | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   useEffect(() => {
@@ -99,8 +99,9 @@ function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorConte
       },
     });
     setEditor(editor);
-    return () => { setEditor(null); editor.destroy(); };
-  }, [source]);
+    onEditor?.(editor);
+    return () => { onEditor?.(null); setEditor(null); editor.destroy(); };
+  }, [source, onEditor]);
   // Codex review of 1724e833: the citations show their author, year and locator in the institution's style, as while
   // writing; the node itself renders an empty span.
   // The notes and the list of literature stand under the text, read-only, as on the writing sheet (sheetBottom): in
@@ -114,7 +115,16 @@ function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorConte
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId }: { documentId: string | undefined; revision: number | undefined; assignmentId?: string }) {
+export function SubmittedWork({ documentId, revision, assignmentId, showToolbar = true, onEditor, onWordCount }: {
+  documentId: string | undefined;
+  revision: number | undefined;
+  assignmentId?: string;
+  /** The shared workspace already supplies the locked toolbar. */
+  showToolbar?: boolean;
+  onEditor?: (editor: Editor | null) => void;
+  /** Count the immutable snapshot, including the plain-renderer fallback. */
+  onWordCount?: (words: number | null) => void;
+}) {
   const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
     if (documentId === undefined || revision === undefined) { setShown({ kind: "unavailable" }); return; }
@@ -126,19 +136,20 @@ export function SubmittedWork({ documentId, revision, assignmentId }: { document
   }, [documentId, revision]);
 
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
+  useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   return (
     <div data-submitted-work="">
-      <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
+      {showToolbar && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
         {t.tools.map((label) => <button key={label} type="button" disabled aria-label={label} title={label}>{label}</button>)}
         <span>{t.barNote}</span>
         {words !== null && <span> {t.words.replace("{count}", String(words))}</span>}
-      </div>
+      </div>}
       {shown.kind === "loading" && <p role="status">{t.loading}</p>}
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
       {shown.kind === "text" && (shown.editor
-        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} />
+        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} onEditor={onEditor} />
         : (
-          <article aria-label={t.text} data-submitted-text="">
+          <article aria-label={t.text} data-submitted-text="" tabIndex={0}>
             <Blocks blocks={shown.blocks} />
           </article>
         ))}

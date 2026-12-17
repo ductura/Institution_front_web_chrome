@@ -30,6 +30,25 @@ describe("CourseStudents filters (NZ-11)", () => {
   };
   const shown = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="n04-student"] .title')].map((e) => e.textContent);
 
+  it("combines name fragments with state and restores all students from an empty result", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port }))); });
+    const input = host.querySelector<HTMLInputElement>(`input[aria-label="${t.search}"]`)!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "saric ana");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(shown(host)).toEqual(["Ana Šarić"]);
+    await choose(host, t.stateLabel, "writing");
+    expect(host.textContent).toContain(t.noMatch);
+    act(() => [...host.querySelectorAll("button")].find(b => b.textContent === t.clearFilters)!.click());
+    expect(input.value).toBe("");
+    expect(document.activeElement).toBe(input);
+    expect(shown(host)).toHaveLength(3);
+  });
+
   it("filters by state, orders by state and says how many have not started", async () => {
     const host = document.createElement("div");
     document.body.append(host);

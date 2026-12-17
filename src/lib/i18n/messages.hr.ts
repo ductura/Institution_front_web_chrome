@@ -19,6 +19,8 @@ export const editorPanelLayoutsHr = {
   customize: { left: "Prilagodi panel", right: "Prilagodi desni panel" },
   // Prototype app.js 459 and right.js 122: the close of a side panel drawer.
   closePanel: "Zatvori panel",
+  // STUD-1: the bottom dock on a phone (student package, workspace.js `dock()`).
+  dock: { label: "Dijelovi radnog prostora", contents: "Sadržaj", sources: "Izvori", write: "Piši", mentor: "Mentor", check: "Provjera" },
   layout: "Raspored",
   mobile: "Na mobitelu",
   same: "Kao na računalu",
@@ -61,7 +63,7 @@ export const editorPanelLayoutsHr = {
       c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
     },
     right: {
-      a: "Kartice u jednom redu: Izvori, Komentari, Pregled, Mentor i predaja, Asistent.",
+      a: "Kartice u jednom redu: Mentor, Izvori, Pregled, Rad, Pomoćnik.",
       b: "Bez kartica. Panel prati poglavlje u kojem pišete; ostalo se otvara po potrebi.",
       c: "Uska traka s ikonama. Panel se otvori na klik i zatvori kad ne treba, pa tekst ima više mjesta.",
     },
@@ -73,7 +75,7 @@ export const editorPanelLayoutsHr = {
   /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
   stashCount: (n: number) => `${n} odloženo`,
   leftTabShort: { figures: "Prikazi", thread: "Nit" },
-  structureHeading: "Struktura",
+  structureHeading: "Sadržaj rada",
   allChapters: "‹ Sva poglavlja",
   /** Prototype rail.js `railC` drill. */
   cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,
@@ -90,8 +92,27 @@ export const editorPanelLayoutsHr = {
   foldChapter: (title: string) => `Sklopi ili rasklopi potpoglavlja: ${title}`,
   /** The "…" on a chapter row (prototype rail.js `rmore`): opens the chapter's "Više radnji" menu in the sheet below the list. */
   chapterActions: (title: string) => `Radnje za poglavlje: ${title}`,
-  groups: { sources: "Izvori", comments: "Komentari", review: "Pregled", work: "Mentor", assistant: "Asistent" },
-  workFull: "Mentor i predaja",
+  groups: { sources: "Izvori", comments: "Mentor", review: "Pregled", work: "Rad", assistant: "Pomoćnik" },
+  workFull: "Rad i predaja",
+  /** STUD-4: the Mentor tab's plan row, filters and foot (student package `commentsPane`). */
+  mentorTab: {
+    card: "Mentor rada",
+    heading: "Mentor",
+    name: "Vaš mentor",
+    initials: "M",
+    cardHint: "Komentari i dorade vašeg mentora",
+    more: "Više o komentarima i mentoru",
+    plan: "Plan dorade",
+    planOpen: "Otvori plan dorade",
+    filters: "Prikaz komentara",
+    open: "Otvoreno",
+    solved: "Riješeno",
+    all: "Sve",
+    prev: "Prethodni komentar",
+    next: "Sljedeći komentar",
+    ask: "Pitaj mentora",
+    topics: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "tema" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "teme" : "tema"}`,
+  },
   emptyGroup: "Ovdje još nema sadržaja.",
   wholeWork: "Cijeli rad",
   writingIn: "Pišete u poglavlju",
@@ -416,7 +437,7 @@ export const hr = {
         },
         beforeWriting: {
           q: "Što student zna prije pisanja?",
-          a: "Prvi ekran svakog zadatka kaže što nastavnik vidi i od kada. Student to pročita prije prve rečenice.",
+          a: "Prvi ekran svakog zadatka kaže što nastavnik vidi i od kada. Student to pročita prije prve rečenice. Nastavnik može pratiti pisanje uživo i poslije reproducirati nastanak rada, pa i tekst koji je student kasnije obrisao; u reprodukciji je takav tekst označen kao obrisan, a istu reprodukciju vidi i student.",
         },
         ai: {
           q: "Mora li student koristiti AI?",
@@ -448,6 +469,13 @@ export const hr = {
       forInstitutions: "Za ustanove",
       app: "Aplikacija",
       signIn: "Prijava",
+      // DIZ-JAVNA-DORADE A: the menu of the narrow header (own block).
+      menuOpen: "Otvori izbornik",
+      menuClose: "Zatvori izbornik",
+      quickNav: "Odjeljci naslovnice",
+      tryEditor: "Isprobajte editor",
+      questions: "Česta pitanja",
+      appearance: "Izgled",
     },
     hero: {
       title: "Rad koji pokazuje kako je nastao.",
@@ -617,6 +645,23 @@ export const hr = {
       ],
       statusSubmitted: "predano danas",
       statusSessions: "{n} sesije",
+      // DIZ-JAVNA-DORADE B (example editor): the demonstration starts and stops on request; Vaš text is asked about before it is overwritten.
+      demo: {
+        group: "Vođeni primjer",
+        run: "Pokreni primjer",
+        stop: "Zaustavi primjer",
+        reset: "Vrati početni tekst",
+        confirmTitle: "Zamijeniti tekst koji ste upisali?",
+        confirmRun: "Primjer piše vlastiti tekst umjesto Vašeg. Vaš tekst u ovom primjeru bit će zamijenjen.",
+        confirmReset: "Početni tekst zamijenit će tekst koji ste upisali u ovom primjeru.",
+        keep: "Zadrži izmjene",
+        overwriteRun: "Zamijeni i pokreni",
+        overwriteReset: "Zamijeni i vrati",
+        started: "Primjer je pokrenut.",
+        stopped: "Primjer je zaustavljen.",
+        restored: "Vraćen je početni tekst.",
+        kept: "Vaše izmjene su zadržane.",
+      },
     },
     // "Kako radi": one thesis through a semester as a chart, the work as it was
     // after each session, and three steps. Synthetic example (howSample.ts).
@@ -740,10 +785,10 @@ export const hr = {
     teacher: {
       eyebrow: "ZA NASTAVNIKE",
       titleStart: "Otvorite rad.",
-      titleEnd: "Student to vidi.",
+      titleEnd: "Student vidi da ste ga otvorili.",
       introStart:
         "Uz predani rad nastavnik ima četiri alata. Nijedan ne donosi presudu ni ne računa mjeru o studentu, a ",
-      introBold: "ono što nastavnik otvori ili napiše vidi i student.",
+      introBold: "student vidi tko je otvorio rad, objavljene komentare i isti sažetak procesa. Privatne bilješke nastavnika nisu dio tog prikaza.",
       tools: {
         map: { name: "Karta podrijetla", hint: "gdje je tekst ušao izvana" },
         summary: { name: "Sažetak procesa", hint: "kada se i kako pisalo" },
@@ -820,11 +865,11 @@ export const hr = {
         headphones: "slušalice",
       },
       panes: [
-        { title: "Samo unutar crte.", body: "Kada ste pisali, kako je tekst rastao i što je zalijepljeno. Ništa izvan uređivača." },
+        { title: "Samo unutar crte.", body: "Kada ste pisali, kako je tekst rastao, što je zalijepljeno i što ste kasnije obrisali. Ništa izvan uređivača." },
         { title: "Ostalo je Vaše.", body: "Kamera, mikrofon, zaslon, druge kartice, glazba i poruke. Ništa od toga ne vidimo." },
         {
           title: "Vidite što i nastavnik.",
-          body: "Prije predaje rad vidite točno onako kako će ga on vidjeti. Svako njegovo otvaranje se zapisuje.",
+          body: "Rad i njegovu reprodukciju vidite kao i nastavnik, a svako otvaranje rada upisuje se u dnevnik pristupa koji vidite. Privatne bilješke nastavnika nisu dio tog prikaza.",
         },
       ],
     },
@@ -915,6 +960,7 @@ export const hr = {
       terms: "Uvjeti korištenja",
       accessibility: "Pristupačnost",
       status: "Stanje sustava",
+      imprint: "Impresum",
     },
   },
   // F-6 (DAN-35): text of screen 2 of the design handoff (docs/design/ductura).
@@ -1245,6 +1291,7 @@ export const hr = {
     outcome: {
       confirmed: "Uloga nastavnika je potvrđena. Osoba je sada među potvrđenim nastavnicima.",
       revoked: "Uloga nastavnika je opozvana.",
+      pendingTransfer: "Za prijenos još ostaju: mentorstva {mentorships}, članstva u povjerenstvima {committees}, kolegiji {courses}.",
       notCandidate: "Potvrda nije moguća. Ova osoba više ne čeka potvrdu na vašoj ustanovi. Popis je osvježen.",
       notConfirmed: "Opoziv nije potreban. Ova osoba više nema potvrđenu ulogu na vašoj ustanovi. Popis je osvježen.",
       unknownConfirm: "Ishod nije poznat. Veza s poslužiteljem prekinula se prije odgovora, pa nije sigurno je li uloga potvrđena. Provjerite stanje prije nego što pokušate ponovno.",
@@ -1740,7 +1787,8 @@ export const hr = {
     // WEB-15 (E§3.6 toolbar2): the block style, as the prototype names it.
     blockStyle: "Stil odlomka",
     blockStyleMenu: "Stil odlomka",
-    paragraph: "Odlomak",
+    // STUD-3: the package names the plain style "Tekst".
+    paragraph: "Tekst",
     bulletItem: "Popis",
     quote: "Blok-citat",
     heading1: "Naslov rada",
@@ -2743,6 +2791,9 @@ export const hr = {
       "system-replacement": "zamjena iz preglednika",
       "keyless-input": "unos bez pritiska tipke",
       unattributed: "izvor nije opažen",
+      "citation-form": "uneseno iz obrasca za literaturu",
+      import: "uvezeno",
+      "ai-transfer": "preneseno iz AI pomoćnika",
     },
   },
   support: {

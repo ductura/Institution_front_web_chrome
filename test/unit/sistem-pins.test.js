@@ -45,7 +45,7 @@ test('checkouts prefer given inputs, then the pins, then the branch tip', () => 
   const steps = sistemWorkflow().jobs.sistem.steps;
   assert.equal(
     checkoutOf(steps, 'ductura/Institution_server').with.ref,
-    "${{ inputs.server_ref || steps.pins.outputs.server || 'migracija/kopija-ductus-backend' }}",
+    "${{ inputs.server_ref || steps.pins.outputs.server || 'main' }}",
   );
   assert.equal(
     checkoutOf(steps, 'ductura/Preloader').with.ref,
@@ -60,7 +60,7 @@ test('workflow_call inputs have no default; workflow_dispatch keeps the branches
   for (const name of ['server_ref', 'preloader_ref']) {
     assert.equal(on.workflow_call.inputs[name].default, undefined, `${name} has no workflow_call default`);
   }
-  assert.equal(on.workflow_dispatch.inputs.server_ref.default, 'migracija/kopija-ductus-backend');
+  assert.equal(on.workflow_dispatch.inputs.server_ref.default, 'main');
   assert.equal(on.workflow_dispatch.inputs.preloader_ref.default, 'migracija/nextjs');
   const ci = parseDocument(read('.github/workflows/ci.yml')).toJS();
   assert.equal(ci.jobs.sistem.with?.server_ref, undefined);

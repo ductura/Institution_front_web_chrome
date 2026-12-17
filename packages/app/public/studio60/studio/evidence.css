@@ -1,0 +1,45 @@
+.d30 .ev-top,.d30 .ev-history{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px}
+.d30 .ev-top>.d-field{min-width:min(100%,150px);flex:1}
+.d30 .ev-top .d-field select,.d30 .ev-top .d-field input,.d30 #ev-upload{width:100%;min-width:0;max-width:100%}
+.d30 .ev-part{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:15px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.d30 .ev-well{padding:15px;border-radius:12px;background:var(--bg);border:1px solid var(--line);min-width:0}
+.d30 details .ev-well{margin-top:12px}
+.d30 .ev-mark{color:#382903;background:#f4d18c;padding:1px 3px;border-radius:4px}
+.d30 .ev-table{overflow:auto;max-height:305px;border:1px solid var(--line);border-radius:11px;font-variant-numeric:tabular-nums;min-width:0}
+.d30 .ev-table table{width:100%;border-collapse:collapse;line-height:1.35}
+.d30 .ev-table th,.d30 .ev-table td{padding:8px 11px;text-align:left;overflow-wrap:anywhere;min-width:65px;max-width:230px;border-bottom:1px solid var(--line)}
+.d30 .ev-table th{color:var(--sub);font-size:12px;font-weight:600;position:sticky;top:0;background:var(--bg);z-index:1}
+.d30 .ev-table td{font-size:14px}
+.d30 .ev-table tr:last-child td{border-bottom:0}
+.d30 .d-btn.ev-cell{min-width:48px;min-height:36px;font-weight:650;border:1px solid var(--line2);padding:6px 10px;color:var(--gold);background:var(--panel);font-variant-numeric:tabular-nums}
+.d30 .ev-history{padding:10px 0;border-bottom:1px solid var(--line)}
+.d30 .ev-plot{display:grid;gap:9px;padding:8px 0}
+.d30 .ev-legend{display:grid;grid-template-columns:minmax(0,1fr) auto 64px;gap:12px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.d30 .ev-legend span:last-child{text-align:right;color:var(--sub)}
+.d30 .ev-track{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.d30 .ev-track i{height:100%;display:block;background:var(--gold);border-radius:inherit}
+.d30 .ev-track:last-child i{background:var(--green)}
+.d30 .ev-plot .ev-track:not(:last-child){margin-bottom:10px}
+.d30 .ev-gloss{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:18px;align-items:start}
+.d30 .ev-gloss>.d-stack,.d30 .ev-gloss .d-card{min-width:0;overflow-wrap:anywhere}
+.d30 .ev-list{display:grid;gap:4px;max-height:325px;overflow:auto;grid-template-columns:minmax(0,1fr)}
+.d30 .d-btn.ev-term{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:12px 10px;background:transparent;color:var(--sub);line-height:1.35}
+.d30 .d-btn.ev-term:hover,.d30 .d-btn.ev-cell:hover{background:var(--hover);color:var(--text)}
+.d30 .d-btn.ev-on,.d30 .d-btn.ev-on:hover{background:var(--btn);color:var(--btn-text);border-color:transparent}
+.d30 #ev-preview{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+@media(max-width:770px){
+  .d30 .ev-gloss{grid-template-columns:minmax(0,1fr)}
+  .d30 .ev-list{max-height:148px}
+  .d30 .ev-table td,.d30 .ev-table th{padding:6px;min-width:58px}
+  .d30 .ev-table td{font-size:13px}
+  .d30 .ev-well{padding:12px}
+  .d30 .d-btn.ev-cell{min-width:44px;min-height:40px}
+}
+
+.d30 button.ev-add-table{
+  display:inline;font:inherit;color:inherit;text-decoration:underline;text-underline-offset:3px;
+  min-height:0;padding:5px 0;margin:-5px 0
+}
+@media (max-width:760px), (pointer:coarse){
+  .d30 button.ev-add-table{padding-block:12px;margin-block:-12px}
+}

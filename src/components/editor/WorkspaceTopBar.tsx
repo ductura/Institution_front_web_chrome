@@ -11,7 +11,8 @@ import { appHref } from "../shell/nav";
 import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
-import { requestFocusMode } from "./layout-prefs/focus-mode";
+import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
+import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
@@ -34,7 +35,7 @@ export type WorkspaceTopBarProps = {
   readonly now?: number;
   /** A work that is read only has no "Predaja rada" (the prototype hides it). */
   readonly readOnly?: boolean;
-  /** The work cannot be opened (greška, učitavanje): "Predaja rada" stays but does nothing. */
+  /** No document is open yet: writing modes, mentor view and submission wait for it. */
   readonly inert?: boolean;
   /**
    * WEB-NUZ-PREDAJA-1 (P-17): a hook of the host that counts what is left before the submission
@@ -69,19 +70,32 @@ export const TopBarEndSlot = createContext<ReactNode>(null);
 export const TopBarCenterSlot = createContext<ReactNode>(null);
 
 /** ED-DIZ (gornja traka): 16 px line icons beside the bar's words; the word stays, the icon is decoration. */
-const ICONS = {
+const UTILITY_ICONS = {
   history: <><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2" /><path d="M3.5 2.5v2.5H6" /><path d="M8 5.5V8l1.8 1.2" /></>,
   keys: <><rect x="1.75" y="4" width="12.5" height="8" rx="1.5" /><path d="M4.5 6.75h.01M7 6.75h.01M9.5 6.75h.01M12 6.75h.01M5 9.5h6" /></>,
   sun: <><circle cx="8" cy="8" r="2.75" /><path d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1" /></>,
   moon: <path d="M13 9.6A5.25 5.25 0 0 1 6.4 3a5.25 5.25 0 1 0 6.6 6.6Z" />,
 } as const;
 
+// Lucide drawings from Ductura_Student. See public/ogledni-rad/vendor/lucide-LICENSE.txt.
+const STUDENT_ICONS = {
+  pen: <><path d="M13 21h8" /><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></>,
+  book: <><path d="M12 7v14" /><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" /></>,
+  check: <><path d="M13 5h8" /><path d="M13 12h8" /><path d="M13 19h8" /><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /></>,
+  cloud: <><path d="m17 15-5.5 5.5L9 18" /><path d="M5.516 16.07A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 3.501 7.327" /></>,
+  eye: <><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></>,
+  send: <><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" /><path d="m21.854 2.147-10.94 10.939" /></>,
+} as const;
+
+const ICONS = { ...UTILITY_ICONS, ...STUDENT_ICONS };
 export type TopBarIcon = keyof typeof ICONS;
 
 function Icon({ name }: { name: TopBarIcon }) {
+  const student = name in STUDENT_ICONS;
   return (
-    <svg className={styles.icon} viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{ICONS[name]}</svg>
+    <svg className={styles.icon} viewBox={student ? "0 0 24 24" : "0 0 16 16"} width={student ? 18 : 16} height={student ? 18 : 16}
+      fill="none" stroke="currentColor" strokeWidth={student ? 1.75 : 1.4} strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true" focusable="false">{ICONS[name]}</svg>
   );
 }
 
@@ -93,6 +107,14 @@ export function TopBarButton({ onClick, title, icon, children }: { onClick: () =
     </button>
   );
 }
+
+/** STUD-3: the package's mode tabs and the Mentor toggle (its `renderTop`); the words are the package's. */
+export const ReadingSlot = createContext<{ active: boolean; change: (active: boolean) => void } | null>(null);
+
+export const ReviewSlot = createContext<{ active: boolean; resume: () => void } | null>(null);
+
+const MODES = { label: "Način rada", write: WORK_EXPERIENCE_MODES[0].label, read: WORK_EXPERIENCE_MODES[1].label,
+  check: WORK_EXPERIENCE_MODES[2].label, mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -127,12 +149,16 @@ export function WorkspaceTopBarView({
   const tools = useContext(TopBarToolsSlot);
   const end = useContext(TopBarEndSlot);
   const center = useContext(TopBarCenterSlot);
+  const reading = useContext(ReadingSlot);
+  const review = useContext(ReviewSlot);
+  const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
   if (center !== null) {
     return (
       <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
         <span className={styles.lead}>
-          <a className={styles.mark} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
+          <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
             <DucturaMark className={styles.markIcon} />
+            <span className={styles.wordmark} aria-hidden="true">Ductura</span>
           </a>
           <span className={styles.named}>
             <span className={styles.titleRow}>
@@ -143,13 +169,37 @@ export function WorkspaceTopBarView({
           </span>
         </span>
         <div className={styles.center}>{center}</div>
+        <nav className={styles.tabs} aria-label={MODES.label}>
+          <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+            disabled={inert || readOnly} onClick={review?.resume ?? (() => reading?.change(false))} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
+          <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+            disabled={inert || (!reading && !readOnly)} onClick={() => readOnly ? review?.resume() : reading?.change(true)} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
+          {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
+          <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+            disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { reading?.change(false); requestPanel("review"); }}
+            aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
+            title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
+            <Icon name="check" />{MODES.check}
+          </button>
+        </nav>
         <div className={styles.group}>
+          {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
+          {saved === null ? null : (
+            <span className={styles.cloud} data-cloud={saved.dot} role="img" aria-label={saved.text} title={saved.text}>
+              <Icon name="cloud" />
+            </span>
+          )}
           {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.focusBtn}`} data-tool-bar="focus" title={t.workspace.focusTip}
-              aria-keyshortcuts="Control+Period Meta+Period" onClick={() => requestFocusMode()}>{t.workspace.focus}</button>
-            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} />
+            {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
+            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
+            <i className={styles.rule} aria-hidden="true" />
+            {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
+            {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher} disabled={inert}
+              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} onTab />
             {end}
           </span>
         </div>
@@ -197,24 +247,29 @@ export function WorkspaceTopBarView({
  * the reason beside it, never a link that fails. Nothing on a read only work.
  */
 export function WorkSubmitEntryView({
-  assignmentId, base = "", readOnly = false, inert = false, online, before = null,
-}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null }) {
-  const count = before !== null && before > 0 ? before : null;
-  const things = count === null ? null : beforeCountText(count);
+  assignmentId, base = "", readOnly = false, inert = false, online, before = null, name, onTab = false,
+}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null; name?: string; onTab?: boolean }) {
+  // STUD-3: in the one bar the count sits on the Provjera tab and the button carries the send icon; the name still says it.
+  const things = before !== null && before > 0 ? beforeCountText(before) : null;
+  const count = onTab || before === null || before <= 0 ? null : before;
+  const sendIcon = onTab ? <Icon name="send" /> : null;
   // PR-1 (G-1): the whole name on wide screens, "Predaja" up to 640 px; the name read aloud is always the whole one.
   // When the whole name starts with the short one, "Predaja" is always shown and only the rest is dropped on narrow
   // screens, so the visible text is always a part of the name (axe label-content-name-mismatch).
-  const whole = t.workspace.submitWork;
+  // STUD-3: the one top bar says "Predaj rad" as the package does; the panel and the older bar keep "Predaja rada".
+  const whole = name ?? t.workspace.submitWork;
   const short = rehearsal.submitShort;
-  const label = whole.startsWith(short)
-    ? <span><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
-    : <><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></>;
+  const names = whole.startsWith(short)
+    ? <span className={styles.fullLabel}><span>{short}</span><span className={styles.wide}>{whole.slice(short.length)}</span></span>
+    : <span className={styles.fullLabel}><span className={styles.wide}>{whole}</span><span className={styles.narrow} aria-hidden="true">{short}</span></span>;
+  // STUD-1: on a phone the button is the package's "Predaj rad" with the send icon (the name read aloud stays the whole one).
+  const body = <>{sendIcon}{names}<span className={styles.phoneLabel} aria-hidden="true">{rehearsal.submitPhone}</span></>;
   if (readOnly) return null;
-  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={t.workspace.submitWork}>{label}</button>;
+  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole}>{body}</button>;
   if (!online) {
     return (
       <span className={styles.submit}>
-        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={t.workspace.submitWork} aria-describedby={OFFLINE_NOTE}>{label}</button>
+        <button type="button" className={`${styles.btn} ${styles.pri}`} disabled aria-label={whole} aria-describedby={OFFLINE_NOTE}>{body}</button>
         <span id={OFFLINE_NOTE} className={styles.note}>{t.workspace.submitOffline}</span>
       </span>
     );
@@ -224,8 +279,8 @@ export function WorkSubmitEntryView({
       {/* ED-81 (NF2-P23): like the mark, under the base the app is served under. */}
       <a className={`${styles.btn} ${styles.pri}`} href={appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja`)}
         onClick={openSubmitDialog}
-        aria-label={things === null ? t.workspace.submitWork : `${t.workspace.submitWork}: ${things}`}>
-        {label}
+        aria-label={things === null ? whole : `${whole}: ${things}`}>
+        {body}
         {count === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{count}</b><b className={styles.countN} aria-hidden="true" data-count={count} /></>}
       </a>
       {things === null ? null : <span className={styles.note} aria-hidden="true">{things}</span>}

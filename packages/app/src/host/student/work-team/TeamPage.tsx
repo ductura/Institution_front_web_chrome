@@ -75,9 +75,10 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
   }
 
   // The shared student frame; card titles differ from the page title so the headings stay distinct.
+  const shared = team?.kind === "ok" && team.view.state !== "disabled" && team.view.documentMode === "shared_document";
   const frame = (children: ReactNode) => (
     <section className="page" data-role="student">
-      <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
+      <PageFrame title={t.title} lede={shared ? t.sharedLead : t.lead} back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`), label: t.back }}>{children}</PageFrame>
     </section>
   );
 
@@ -94,6 +95,7 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
   return frame(
     <>
       {note !== null && (note.tone === "alert" ? <LoadAlert body={note.text} /> : <p role="status">{note.text}</p>)}
+      {view.state !== "disabled" && view.documentNotice === "shared_document_members_see_changes" && <p role="note">{t.sharedNotice}</p>}
       {view.state === "disabled" && <Card level={2} title={t.member.title}><p data-testid="team-disabled">{t.disabled}</p></Card>}
       {view.state === "none" && (
         <Card level={2} title={t.none.title}>
@@ -124,10 +126,10 @@ export default function TeamPage({ assignmentId, call = defaultCall }: { assignm
           <p>{plural(view.team.members.length, t.member.memberCount)}</p>
           <ul>{byName(view.team.members).map((m, i) => <li key={`${fullName(m)}-${i}`} data-testid="team-member">{fullName(m)}</li>)}</ul>
           <p>
-            <a className="btn" href={appHref(base, editorPath(assignmentId))}>{t.openWork}</a>{" "}
+            <a className="btn" href={appHref(base, editorPath(assignmentId))}>{shared ? t.openSharedWork : t.openWork}</a>{" "}
             <Button tone="quiet" disabled={busy !== null} onClick={() => setConfirming(true)}>{t.member.leave}</Button>
           </p>
-          <p>{t.member.leaveHint}</p>
+          <p>{shared ? t.member.sharedLeaveHint : t.member.leaveHint}</p>
           <Dialog open={confirming} title={t.confirmLeave.title} onClose={() => { if (busy === null) setConfirming(false); }} dismissible={busy === null}
             actions={(
               <>

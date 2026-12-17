@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NotificationBell, type NotificationArchive } from "./index";
-import { labels } from "./notification-labels.fixture";
+import { labels as baseLabels } from "./notification-labels.fixture";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const labels = baseLabels;
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -48,9 +49,18 @@ const button = (name: string | RegExp) => {
 const views = () => [...document.querySelectorAll('[aria-label="Prikaz obavijesti"] button')].map((b) => b.textContent);
 
 describe("NotificationBell archive", () => {
+  it("returns from a filtered empty view to the inbox and focuses its heading", () => {
+    mount();
+    act(() => button(labels.filterRead).click());
+    expect(document.body.textContent).toContain(labels.noneRead);
+    act(() => button("Sve obavijesti").click());
+    expect(document.activeElement).toBe(document.querySelector('[role="dialog"] h2'));
+    expect(document.body.textContent).toContain("Novi komentar na radu");
+    expect(document.body.textContent).not.toContain(labels.noneRead);
+  });
+
   it("moves a line to its own view and takes it back with Poništi", () => {
     mount();
-    act(() => button("Mogućnosti: Novi komentar na radu").click());
     act(() => button(labels.hideOne).click());
     expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
     expect(document.querySelector('[aria-live="polite"]')?.textContent).toBe("Premješteno u arhivu.");
@@ -65,12 +75,9 @@ describe("NotificationBell archive", () => {
 
   it("takes back only what that action archived, not a restore done after it", () => {
     mount({ two: true });
-    act(() => button("Mogućnosti: Drugi komentar").click());
     act(() => button(labels.hideOne).click());
-    act(() => button("Mogućnosti: Novi komentar na radu").click());
     act(() => button(labels.hideOne).click());
     act(() => button(/^Arhivirano/).click());
-    act(() => button("Mogućnosti: Drugi komentar").click());
     act(() => button(labels.restore).click());
     expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (1)"]);
 
@@ -107,9 +114,7 @@ describe("NotificationBell archive", () => {
     it("asks the host to archive, snooze and mute, and keeps the line until the host confirms", () => {
       const { calls, archive } = store();
       mount({ archive });
-      act(() => button("Mogućnosti: Novi komentar na radu").click());
       act(() => button(labels.hideOne).click());
-      act(() => button("Mogućnosti: Novi komentar na radu").click());
       act(() => button(labels.snooze ?? "").click());
       act(() => button("Mogućnosti: Novi komentar na radu").click());
       act(() => button(labels.muteKind.comment).click());
@@ -124,7 +129,6 @@ describe("NotificationBell archive", () => {
       mount({ archive });
       expect(views()).toEqual(["Sve", "Nepročitane (0)", "Pročitane", "Arhivirano (1)"]);
       act(() => button(/^Arhivirano/).click());
-      act(() => button("Mogućnosti: Novi komentar na radu").click());
       act(() => button(labels.restore).click());
       expect(calls).toEqual(["restore a"]);
     });
@@ -147,7 +151,6 @@ describe("NotificationBell archive", () => {
       const { calls, archive } = store({ muted: new Set(["comment"]) });
       mount({ archive, archivable: false });
       act(() => button(/^Arhivirano/).click());
-      act(() => button("Mogućnosti: Novi komentar na radu").click());
       act(() => button(labels.restore).click());
       expect(calls).toEqual(["mute comment false"]);
     });
@@ -157,13 +160,11 @@ describe("NotificationBell archive", () => {
 
   it("moves the focus to the next line still shown, and to the heading once none is left", async () => {
     mount({ two: true });
-    act(() => button("Mogućnosti: Novi komentar na radu").click());
     act(() => button(labels.hideOne).focus());
     act(() => button(labels.hideOne).click());
     await frame();
     expect(document.activeElement?.textContent).toContain("Drugi komentar");
 
-    act(() => button("Mogućnosti: Drugi komentar").click());
     act(() => button(labels.snooze ?? labels.hideOne).click());
     await frame();
     expect(document.activeElement?.tagName).toBe("H2");
@@ -236,7 +237,6 @@ describe("NotificationBell modal windows", () => {
     act(() => button(labels.popOut).click());
     const live = document.querySelector('[aria-live="polite"]');
     expect(live?.closest("[inert]")).toBeNull();
-    act(() => button("Mogućnosti: Novi komentar na radu").click());
     act(() => button(labels.hideOne).click());
     expect(live?.textContent).toBe("Premješteno u arhivu.");
   });
@@ -266,5 +266,107 @@ describe("NotificationBell modal windows", () => {
     act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
     expect(bell.closest("[inert]")).toBeNull();
     expect(document.activeElement).toBe(bell);
+  });
+});
+
+describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
+  const rich = {
+    ...baseLabels, hideOne: "Arhiviraj", restore: "Vrati", markWord: "Pročitano", rowAction: (word: string, text: string) => `${word}: ${text}`,
+    filterSnoozed: (n: number) => `Odgođeno (${n})`, noneSnoozed: "Nema odgođenih obavijesti.", returnsAt: (time: string) => `Vraća se u ${time}`,
+    snoozedSaid: (time: string) => `Odgođeno, vraća se u ${time}.`, readSaid: "Označeno kao pročitano.", returnedSaid: "Odgođena obavijest se vratila.",
+  };
+  const A = "Novi komentar na radu";
+  const B = "Drugi komentar";
+
+  // A host that keeps the server's state in memory, as ShellNotifications does over the contract.
+  function Harness() {
+    const [snoozed, setSnoozed] = useState<ReadonlyMap<string, number>>(new Map());
+    const [archived, setArchived] = useState<ReadonlySet<string>>(new Set());
+    const [readIds, setReadIds] = useState<ReadonlySet<string>>(new Set());
+    const archive: NotificationArchive = {
+      archived, snoozed, muted: new Set(),
+      archive: (ids) => setArchived((was) => new Set([...was, ...ids])),
+      snooze: (ids, until) => setSnoozed((was) => new Map([...was, ...ids.map((id) => [id, until] as const)])),
+      restore: (ids) => { setArchived((was) => new Set([...was].filter((id) => !ids.includes(id)))); setSnoozed((was) => new Map([...was].filter(([id]) => !ids.includes(id)))); },
+      mute: () => {},
+    };
+    const line = (id: string, text: string) => ({ id, text, when: "3. 11. 2026.", read: readIds.has(id), href: `/student/radni-prostor/${id}`, kind: "comment" as const });
+    const entries = [line("a", A), line("b", B)];
+    return (
+      <NotificationBell entries={entries} unread={entries.filter((e) => !e.read).length} status="ready" labels={rich} defaultOpen archive={archive}
+        onOpenEntry={() => {}} onMarkRead={(e) => setReadIds((was) => new Set([...was, e.id]))} />
+    );
+  }
+  const mountHarness = () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root!.render(<Harness />));
+  };
+  const status = () => document.querySelector('[aria-live="polite"]')?.textContent;
+  const frame = () => act(async () => { await new Promise((done) => requestAnimationFrame(() => done(undefined))); });
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("gives every line its three actions, each named with the line's text, and the view Odgođeno with a count", () => {
+    mountHarness();
+    for (const name of [`Pročitano: ${A}`, `Odgodi 1 h: ${A}`, `Arhiviraj: ${A}`]) expect(button(name)).toBeTruthy();
+    expect(button(`Odgodi 1 h: ${A}`).textContent).toBe("Odgodi 1 h");
+    expect(views()).toEqual(["Sve", "Nepročitane (2)", "Pročitane", "Odgođeno (0)", "Arhivirano (0)"]);
+  });
+
+  it("marks a line read, says so, and keeps the focus on that line", async () => {
+    mountHarness();
+    act(() => button(`Pročitano: ${A}`).click());
+    await frame();
+    expect(status()).toBe("Označeno kao pročitano.");
+    expect(views()[1]).toBe("Nepročitane (1)");
+    expect(document.activeElement?.textContent).toContain(A);
+  });
+
+  it("snoozes for an hour: says when it returns, moves the focus on, lists it under Odgođeno and brings it back by itself", async () => {
+    mountHarness();
+    act(() => button(`Odgodi 1 h: ${A}`).click());
+    await frame();
+    expect(status()).toMatch(/^Odgođeno, vraća se u \d{2}:\d{2}\.$/);
+    expect(document.activeElement?.textContent).toContain(B);
+    expect(views()[3]).toBe("Odgođeno (1)");
+    expect(views()[0]).toBe("Sve");
+
+    act(() => button(/^Odgođeno/).click());
+    expect(document.body.textContent).toMatch(/Vraća se u \d{2}:\d{2}/);
+    expect(button(`Vrati: ${A}`)).toBeTruthy();
+
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], now: Date.now() });
+    // The timer was set under real timers; draw again under the fake ones by snoozing the other line.
+    act(() => button(/^Sve/).click());
+    act(() => button(`Odgodi 1 h: ${B}`).click());
+    act(() => { vi.advanceTimersByTime(3_600_000 + 100); });
+    expect(views()[3]).toBe("Odgođeno (0)");
+    expect(status()).toBe("Odgođena obavijest se vratila.");
+    expect(document.body.textContent).toContain(B);
+  });
+
+  it("archives with Poništi that takes it back", () => {
+    mountHarness();
+    act(() => button(`Arhiviraj: ${A}`).click());
+    expect(status()).toBe("Premješteno u arhivu.");
+    expect(views()[4]).toBe("Arhivirano (1)");
+    act(() => button("Poništi").click());
+    expect(views()[4]).toBe("Arhivirano (0)");
+    expect(button(`Arhiviraj: ${A}`)).toBeTruthy();
+  });
+
+  it("shows an empty note under Odgođeno and takes a snoozed line back with Vrati", () => {
+    mountHarness();
+    act(() => button(/^Odgođeno/).click());
+    expect(document.body.textContent).toContain("Nema odgođenih obavijesti.");
+    act(() => button(/^Sve/).click());
+    act(() => button(`Odgodi 1 h: ${A}`).click());
+    act(() => button(/^Odgođeno/).click());
+    act(() => button(`Vrati: ${A}`).click());
+    expect(views()[3]).toBe("Odgođeno (0)");
   });
 });

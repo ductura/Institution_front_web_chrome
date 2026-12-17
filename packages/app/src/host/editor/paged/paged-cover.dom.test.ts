@@ -28,15 +28,15 @@ describe("pagedCover", () => {
     expect(c).toMatchObject({ study: "Izmišljeni studij", place: "Split", date: "lipanj 2027.", title: "Izmišljeni naslov", unit: "Izmišljeni fakultet" });
   });
 
-  it("keeps the general values for what is not kept", () => {
+  it("keeps the current month without assuming a city or university", () => {
     const c = pagedCover(sheet({ study: "Izmišljeni studij" }), WORK, NOW);
-    expect(c).toMatchObject({ study: "Izmišljeni studij", place: "Zagreb" });
-    expect(c.date).not.toBe("");
+    expect(c).toMatchObject({ study: "Izmišljeni studij", place: "", university: "", unit: WORK.unit, date: "studeni 2026." });
   });
 
   it("uses the general values without a cover or on a sheet that cannot keep one", () => {
     const general = pagedCover(sheet(null), WORK, NOW);
-    expect(general).toMatchObject({ study: "", place: "Zagreb" });
+    expect(general).toMatchObject({ study: "", place: "", university: "", unit: WORK.unit });
+    expect(pagedCover(sheet(null), {}, NOW)).toMatchObject({ place: "", university: "", unit: "" });
     expect(pagedCover(sheet(null, false), WORK, NOW)).toEqual(general);
   });
 });

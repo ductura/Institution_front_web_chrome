@@ -3,17 +3,19 @@
 import { PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { studioSources } from "../n06/studio-sources";
 import { createApi } from "@/client/api";
 import { routerPath } from "../../../bases";
 import { watchSessionEnd } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { readTeacherWorkAccess } from "@/client/teacher-work";
 import { WorkMentorSections } from "@/components/editor/mentor/milestones/WorkMentorSections";
+import { DefenceContext } from "../n06/StudioDefence";
 import { RoundButton } from "./RoundButton";
 import { ReadOnlyMentor } from "@/components/editor/mentor/work-state/ReadOnlyMentor";
 import { appHref } from "@/components/shell/nav";
 import { anchorForSelection, commentBlocks, placeAnchor, placeThreads } from "@/components/teacher/comment-place";
-import LiveText, { liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
+import LiveText, { LiveTextStatus, liveStopped, openMarks, useLiveView } from "@/components/teacher/LiveText";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import RecordLimits from "@/components/teacher/RecordLimits";
 import { selectedRange, selectInBlock } from "@/components/teacher/selection";
@@ -40,13 +42,16 @@ import MobileReview from "../mobile-review/MobileReview";
 import { N12Consultations } from "../n12/N12Consultations";
 import { n12Messages as consultationMessages } from "../n12/messages.hr";
 import WorkFrame from "../n06/WorkFrame";
+import { Icon } from "../n06/StudioIcons";
 import WorkFold from "../n06/WorkFold";
 import ProcessTimeline from "../n06/ProcessTimeline";
 import ParagraphOrigin from "../paragraph-origin/ParagraphOrigin";
 import { workFrameMessages as frameText } from "../n06/messages.hr";
+import { replayLink } from "../n09/entry";
 import ReplayPage from "../n09/ReplayPage";
 import { useTeacherRead } from "../../pages";
 import N11Compare from "../n11/Compare";
+import type { N11Version } from "../n11/model";
 import N11Entry from "../n11/Entry";
 import { n11Messages } from "../n11/messages.hr";
 import { n11Port } from "../n11/port";
@@ -66,6 +71,7 @@ import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
 import { TEACHER_EDIT_WRITABLE, teacherEditPort } from "../direct-edit/port";
 import { WorkMilestones } from "../work-milestones/WorkMilestones";
 import { RubricMarks } from "./rubric/RubricMarks";
+import { WorkGrade } from "./rubric/WorkGrade";
 import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
 import TextChecksCard from "./text-checks/TextChecksCard";
 import { teacherWorkMessages as workText } from "./messages.hr";
@@ -142,7 +148,7 @@ function OpenWork({ documentId, path, view, session }: {
   }
   if (view === "comparison") {
     return <N11Compare key={documentId} port={n11Port} documentId={documentId} signInHref={workHref} workHref={workHref}
-      replayHref={`${workHref}${VIEWS.replay.suffix}`} />;
+      replayHref={replayLink(`${workHref}${VIEWS.replay.suffix}`, "comparison")} />;
   }
   if (view === "summary") {
     // N-10 (WEB-2157): the summary as its own page. Daniel 9. 12.: the curve, the sessions, the origin map and what the
@@ -183,8 +189,9 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
-  return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
+  const replayHref = `${workHref}${VIEWS.replay.suffix}`;
+  return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 
@@ -193,22 +200,32 @@ function KindWorkReview({ documentId, current }: { documentId: string; current: 
   const call = useMemo(() => createApi(), []);
   return <>
     <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={call} />
+    <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={call} />
     <ExerciseRubricPublication key={`publication:${documentId}`} documentId={documentId} call={call} current={current} />
   </>;
 }
 
+// A 204 confirms this live work exists before its first publication. Keep the
+// same private workspace through a tab pause and the arrival of the first text.
+export function emptyStudioDraft(view: ReturnType<typeof useLiveView>["view"]): boolean {
+  return view.empty && view.document === null && view.hash === null && !liveStopped(view)
+    && view.connection !== "loading" && !view.submitted && !view.awaitingPublication;
+}
+
 function LiveWork({ documentId, workHref, session }: { documentId: string; workHref: string; session: SessionMark }) {
   const rubricCall = useMemo(() => createApi(), []);
-  const { view, current } = useLiveView(documentId, session);
+  const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
   const stopped = liveStopped(view);
+  const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
   const comments = useComments(documentId, current, !stopped);
   const textRef = useRef<HTMLDivElement>(null);
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
-  const elementsState = useTextElements(documentId, !stopped && view.document === null && view.connection === "retrying", current);
+  const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";
+  const elementsState = useTextElements(documentId, fallback, current);
   // NAS-R19: a v3 text with citations or footnotes is drawn as elements whenever the shared reader holds it.
   const liveElements = useMemo(() => (stopped ? null : elementsOfLive(view.document)), [stopped, view.document]);
-  const shownElements = liveElements ?? elementsState.elements;
+  const shownElements = liveElements ?? (fallback ? elementsState.elements : null);
   const [draft, setDraft] = useState<TextAnchor | null>(null);
   // WEB-V17-BANK-INSERT: a bank text on its way into the new comment.
   const [insertion, setInsertion] = useState<BankInsertion | null>(null);
@@ -221,14 +238,18 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
     setChecked(null);
   }, [checked]);
   // INT-15: a new comment names the revision of the text on screen.
-  const revision = useShownRevision(documentId, view.hash, view.submitted, current, !stopped && view.document !== null);
+  const revision = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
-  // PRIKAZ-RADA-WEB: the word count of the text on screen, for the bottom bar.
-  const words = useMemo(() => {
+  // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
+  // Use only the verified bytes on the page. A receipt can predate the current draft.
+  const sources = useMemo(() => stopped ? [] : studioSources(view.document), [stopped, view.document]);
+  const { words, paragraphWords } = useMemo(() => {
     const blocks = stopped ? null : textBlocksOfDocument(view.document);
-    return blocks === null ? null : wordsOf(blocks.map((b) => b.text));
+    if (!blocks) return { words: null, paragraphWords: null };
+    const paragraphWords = wordsOf(blocks.filter((b) => !b.heading).map((b) => b.text));
+    return { words: paragraphWords + wordsOf(blocks.filter((b) => b.heading).map((b) => b.text)), paragraphWords };
   }, [stopped, view.document]);
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
@@ -240,26 +261,59 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
 
   return (
     <MobileReview>
-      <WorkFrame documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+      <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
+      <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
+        emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
+        shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
+        reviewDocument={stopped || comments.outcome?.stale || revision === null ? null : view.document} placed={placed} selection={draft}
+        onStudioComment={(id, quote, body, startHint) => {
+          if (stopped || !current() || !view.document || comments.outcome?.kind !== "ok") return false;
+          // Recheck the passage against the verified work. Never retarget an open draft
+          // or attach a comment to a similar passage elsewhere in the paragraph.
+          const block = textBlocksOfDocument(view.document)?.find((item) => item.id === id);
+          if (!block) return false;
+          const start = startHint ?? draft?.startHint ?? (block.text.length - block.text.trimStart().length);
+          const anchor = anchorForSelection(view.document, id, start, start + quote.length);
+          if (!anchor || anchor.quote !== quote || placeAnchor(view.document, anchor)?.start !== start) return false;
+          if (draft) return draft.nodeId === id && draft.quote === quote &&
+            draft.prefix === anchor.prefix && draft.suffix === anchor.suffix;
+          setDraft(anchor);
+          if (body.trim()) setChecked({ n: 1, text: body });
+          return true;
+        }}
+        planRevision={comments.outcome?.stale ? null : revision}
+        changes={stopped ? null : <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort}
+          triggerContent={<><Icon name="pulse" /><span className="visually-hidden">Otvori promjene </span>Od zadnjeg pregleda <span>Pregledaj <Icon name="right" size={15} /></span></>} />}
+        connection={shownElements === null ? <LiveTextStatus view={view} showAge /> : null}
+        comments={stopped ? null : <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
+              ? workHref + VIEWS.replay.suffix : undefined} consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
+              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
+              draft={draft} revision={revision} insert={insertion}
+              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
+              onDraftDone={() => setDraft(null)}
+              onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
+                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
+              }} />}
         text={<>
           {shownElements !== null
             ? <>
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
                 <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
+              {view.awaitingPublication && <p className="note">{workText.awaitingPublication}</p>}
               <div ref={textRef} onMouseUp={select} onKeyUp={select}><TextElementsView elements={shownElements} /></div>
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
-              {elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
-              <LiveText view={view} marks={openMarks(placed)} textRef={textRef} onSelect={select} showAge
-                renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks}
+              {fallback && elementsState.unavailable && <p role="status">{textElementsMessages.unavailable}</p>}
+              <LiveText view={view} pendingReturnNote={view.awaitingPublication ? workText.awaitingPublication : undefined} marks={openMarks(placed)} textRef={textRef} onSelect={select} controlsInShell
+                renderText={(document, marks) => <ReadOnlySheetText insideReader document={document} marks={marks}
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
-          {!stopped && <ul className={linkStyles.links}>
+          {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
             <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
             <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
-            <N11Entry port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
+            <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
         aside={<>
@@ -273,34 +327,26 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               mayEditDue={!view.submitted && (view.document !== null || view.empty)} />
             {/* PM2-R04 (M6.4): direct edits. Hidden while the server has no write route (TEACHER_EDIT_WRITABLE=false, TODO(ugovor)): a dead area is not shown. */}
             {TEACHER_EDIT_WRITABLE ? <TeacherDirectEdit key={`direct:${documentId}`} assignmentId={documentId} port={editPort} segments={[]} writable /> : null}
-            <TeacherComments documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
-              draft={placeAnchor(view.document, draft) ? draft : null} revision={revision} insert={insertion}
-              textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
-              onDraftDone={() => setDraft(null)}
-              onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
-                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
-              }} />
             {/* ED-130: the text checks; a finding becomes a new comment on its words. */}
             {view.document !== null && <TextChecksCard document={view.document} ready={comments.outcome?.kind === "ok"}
               onComment={(anchor, text) => { setDraft(anchor); setChecked((now) => ({ n: (now?.n ?? 0) + 1, text })); }} />}
             {/* The tools used now and then stay closed, so the text and the comments come first. */}
-            <WorkFold summary={frameText.foldTools}>
+            <div data-tool="tools" tabIndex={-1}><WorkFold summary={frameText.foldTools}>
               {/* WEB-1704 (M6.7): deferred comments and the bank; a draft is anchored to the text selected in the work. */}
               <CommentBank key={`bank:${documentId}`} assignmentId={documentId} drafts={draftCommentsPort} bank={commentBankPort}
                 anchor={placeAnchor(view.document, draft) ? draft : null}
                 onInsert={(inserted) => setInsertion((now) => ({ n: (now?.n ?? 0) + 1, text: inserted }))} />
               <RubricMarks key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} />
+              <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
                 documentId={documentId} call={rubricCall} current={current} />
               <WorkMilestones key={`milestones:${documentId}`} documentId={documentId} call={rubricCall} />
               <ProposalsPanel documentId={documentId} send={proposalsPort} current={current} />
-            </WorkFold>
-            {/* WEB-1704 (M6.7): changes since the last review, read from the server; marking only with a route. */}
-            <ChangesSinceReview key={`changes:${documentId}`} documentId={documentId} port={teacherDetailChangesPort} />
+            </WorkFold></div>
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />
+      </DefenceContext.Provider>
     </MobileReview>
   );
 }

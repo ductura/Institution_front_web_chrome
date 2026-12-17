@@ -9,6 +9,7 @@ import { Button, OptionGroup, StepNav, StepPanel, StepPlaces, StepSection } from
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
+import { replayLink } from "../../../teacher/n09/entry";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { createEventDisputes } from "../../../../../../../src/client/event-disputes.ts";
 import { useOnline } from "../../../../../../../src/client/online-status.ts";
@@ -302,7 +303,7 @@ export default function BeforeSubmitStep({
       <DeclarationDialog assignmentId={assignmentId} open={declaring} declarationGate={declarationGate} onSignIn={() => signIn.current()}
         onClose={() => { setDeclaring(false); readGate(); }} />
       <SummaryPanel summary={summary} notes={notes} submitted={submitted} confirmed={confirmed} kind={kind}
-        online={online} workHref={workHref} onRetry={retry} replayHref={hrefOf(`/student/radni-prostor/${assignmentId}/reprodukcija`)}
+        online={online} workHref={workHref} onRetry={retry} replayHref={replayLink(hrefOf(`/student/radni-prostor/${assignmentId}/reprodukcija`), "submission")}
         assignmentId={assignmentId} declarationKey={gate} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }} noteOpen={noteOpen} onNoteOpen={showNote}
         onAddNote={(text) => saveNote(NOTES, assignmentId, text)}
         onNoteAdded={(note) => setNotes((now) => now.kind === "ready" ? { kind: "ready", notes: [...now.notes, note] } : now)} />

@@ -8,8 +8,8 @@ const KEY = "ductura:editor:paged";
 const EVENT = "ductura:paged";
 const PT_CM = 0.03528;
 
-export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean };
-export type Break = { readonly pos: number; readonly page: number };
+export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean; readonly intro?: boolean; readonly manual?: boolean };
+export type Break = { readonly pos: number; readonly page: number; readonly fill?: number };
 
 export type Geometry = {
   /** Pixels in a centimetre of the sheet as it is drawn now. */
@@ -33,42 +33,47 @@ export function geometryOf(format: PageFormat, textWidthPx: number): Geometry {
   };
 }
 
-/**
- * Where page 2, 3, ... begin: before the first block that does not fit on the page. A heading at the end
- * of a page goes over with the block after it. A block taller than a page fills the pages it needs.
- */
-export function pageBreaks(blocks: readonly Block[], pageHeight: number): { breaks: Break[]; pages: number } {
+/** Break only between blocks. A large image or table extends a page without introducing phantom numbers.
+ * Include the non-editable masthead on the first sheet. Leave actual empty paper above each footer. */
+export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?: {
+  firstUsed: number; fromIntro: boolean;
+}): { breaks: Break[]; pages: number; endFill?: number; introPage?: number } {
   const breaks: Break[] = [];
   if (!(pageHeight > 0)) return { breaks, pages: 1 };
-  let used = 0;
-  let page = 1;
+  let used = layout?.firstUsed ?? 0;
+  let introPage: number | undefined;
+  const fill = () => Math.max(0, Math.round(pageHeight - used));
   blocks.forEach((block, i) => {
-    if (used > 0 && used + block.height > pageHeight + 0.5) {
-      const prev = blocks[i - 1];
-      const keep = prev?.heading && used - prev.height > 0 && breaks[breaks.length - 1]?.pos !== prev.pos;
-      page += 1;
-      breaks.push({ pos: keep ? prev.pos : block.pos, page });
-      used = keep ? prev.height : 0;
+    const intro = layout?.fromIntro && block.intro && introPage === undefined;
+    const next = blocks[i + 1];
+    const pair = block.heading && next && !next.heading && !next.manual && next.height <= pageHeight;
+    const needed = block.height + (pair ? next.height : 0);
+    const headingAtTop = blocks[i - 1]?.heading && !block.heading && (i === 1 || breaks.at(-1)?.pos === blocks[i - 1]?.pos);
+    if (i > 0 && (blocks[i - 1]?.manual || intro || (!headingAtTop && !block.manual && used + needed > pageHeight + 0.5))) {
+      breaks.push({ pos: block.pos, page: breaks.length + 2, ...(layout && { fill: fill() }) });
+      used = 0;
     }
+    if (intro) introPage = breaks.length + 1;
     used += block.height;
-    while (used > pageHeight + 0.5) { used -= pageHeight; page += 1; }
   });
-  return { breaks, pages: page };
+  return { breaks, pages: breaks.length + 1, ...(layout && { endFill: fill(), introPage }) };
 }
 
-/** On unless the person turned it off (prototype: `S.pgView !== false`). */
-export function readPaged(): boolean {
-  try { return window.localStorage.getItem(KEY) !== "0"; } catch { return true; }
+/** Keep explicit continuous (0) and A4 (1) preferences. New writers see the readable manuscript split into sheets. */
+export type PageView = "continuous" | "paper" | "a4";
+export function readPageView(): PageView {
+  let stored: string | null = null;
+  try { stored = window.localStorage.getItem(KEY); } catch { /* use the default */ }
+  return stored === "0" ? "continuous" : stored === "1" ? "a4" : "paper";
 }
 
-export function keepPaged(on: boolean): void {
-  try { window.localStorage.setItem(KEY, on ? "1" : "0"); } catch { /* the choice lasts this visit */ }
-  window.dispatchEvent(new CustomEvent<boolean>(EVENT, { detail: on }));
+export function keepPageView(view: PageView): void {
+  try { window.localStorage.setItem(KEY, view === "continuous" ? "0" : view === "a4" ? "1" : "paper"); } catch { /* this visit only */ }
+  window.dispatchEvent(new CustomEvent<PageView>(EVENT, { detail: view }));
 }
 
-/** Follows the choice made in the view menu; returns the function that stops following. */
-export function watchPaged(on: (value: boolean) => void): () => void {
-  const heard = (event: Event) => on((event as CustomEvent<boolean>).detail);
+export function watchPageView(on: (value: PageView) => void): () => void {
+  const heard = (event: Event) => on((event as CustomEvent<PageView>).detail);
   window.addEventListener(EVENT, heard);
   return () => window.removeEventListener(EVENT, heard);
 }

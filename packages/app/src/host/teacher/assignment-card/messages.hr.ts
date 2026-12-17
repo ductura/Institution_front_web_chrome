@@ -3,7 +3,7 @@
 import { oneDot } from "../../../i18n/date-dot";
 export const assignmentCardMessages = {
   title: "Moji kolegiji",
-  lead: "Kolegiji u kojima predajete, akademska godina 2026./2027. Otvorite kolegij za njegove zadatke, studente i zbirni pregled.",
+  lead: "Akademska godina 2026./2027.",
   loading: "Učitavanje kolegija…",
   unavailable: "Popis kolegija trenutačno nije dostupan. Pokušajte ponovno; popis se ne prikazuje prazan dok se ne učita.",
   retry: "Pokušaj ponovno",
@@ -55,6 +55,11 @@ export const assignmentCardMessages = {
   more: "Više za kolegij",
   // Daniel 9. 12.: the compact card of one course on "Moji kolegiji" and its page.
   openCourse: "Otvori kolegij",
+  // DIZ-MIRNO-KOLEGIJI: the views of the calm list, each with its count.
+  viewsLabel: "Prikaz kolegija",
+  viewAll: "Svi",
+  viewSoon: "S rokom",
+  viewQuiet: "Bez roka",
   taskForms: ["zadatak", "zadatka", "zadataka"] as readonly [string, string, string],
   noTasksLine: "bez objavljenih zadataka",
   nextLine: "Sljedeći rok:",

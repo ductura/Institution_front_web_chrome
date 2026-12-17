@@ -15,7 +15,18 @@ export const SHEET_MAX_WIDTH = 820;
  * With the narrow columns (248 + 300 px) and the stage's padding, the sheet is about 612 px narrower than the window
  * while both stand, and about 363 px narrower once the rail is a drawer: above 1410 and above 1160 it keeps 794 px.
  */
-export const BREAKPOINTS = { rail: 1410, panel: 1160, grid: 760, phone: 640 } as const;
+export const BREAKPOINTS = { rail: 1090, panel: 1160, grid: 760, phone: 640 } as const;
+
+/** STUD-3 (Ductura_Student): the true width of the sheet (A4 at 96 dpi); a narrower stage draws it scaled down to fit. */
+export const SHEET_TRUE_WIDTH = 794;
+/** The scale never goes below this: under it the type is too small to read, and the zoom steps are the writer's. */
+export const SHEET_FIT_MIN = 0.6;
+
+/** The scale that fits the sheet into a stage of this inner width (1 when it already fits, rounded to hundredths). */
+export function sheetFit(innerWidth: number): number {
+  if (!(innerWidth > 0) || innerWidth >= SHEET_TRUE_WIDTH) return 1;
+  return Math.max(SHEET_FIT_MIN, Math.round((innerWidth / SHEET_TRUE_WIDTH) * 100) / 100);
+}
 
 export const RAIL_WIDTHS = { narrow: 248, medium: 288, wide: 340 } as const;
 export const PANEL_WIDTHS = { narrow: 300, medium: 340, wide: 400 } as const;

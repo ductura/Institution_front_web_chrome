@@ -208,15 +208,18 @@ describe("N09Player: the replay's own window", () => {
 
     // The session's row in the fold of sessions.
     host = await mount();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')!.click());
+    act(() => host.querySelector<HTMLElement>("#rp-details > details > summary")!.click());
+    act(() => host.querySelector<HTMLElement>("#replay-sessions")!.click());
     const row = byText(host, m.sessionGo(1));
     row.focus();
     act(() => row.click());
     expect(win(host).hidden).toBe(false);
     expect(said(host)).toBe(m.sliderValue(1, 2));
-    // The session the replay stands in has no such button: the one pressed is gone, so the focus goes to the page's main button.
+    // The session row stays mounted for an exact return.
     act(() => byText(win(host), m.popClose).click());
-    expect(row.isConnected).toBe(false);
-    expect(document.activeElement).toBe(byText(host, m.popOpen));
+    expect(row.isConnected).toBe(true);
+    expect(document.activeElement).toBe(row);
     act(() => root?.unmount());
     document.body.innerHTML = "";
 
@@ -229,6 +232,7 @@ describe("N09Player: the replay's own window", () => {
 
   it("opens the window from the gap's own button on the page", async () => {
     const host = await mount(true);
+    act(() => host.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.click());
     const go = [...host.querySelectorAll<HTMLButtonElement>("#replay-gaps button, section button")].find((b) => b.textContent === messagesHr.replay.goTo.replace("{n}", "2"));
     if (go === undefined) throw new Error("the gap's button is not on the page");
     act(() => byText(host, m.previous).click());
@@ -249,7 +253,7 @@ describe("N09Player: the replay's own window", () => {
     const notes = [...host.querySelectorAll<HTMLElement>("[role=note]")];
     expect(notes).toHaveLength(1);
     expect(notes[0]!.closest("[role=dialog]")).toBe(win(host));
-    expect(notes[0]!.closest(`[role=group][aria-label="${m.controlsLabel}"]`)).not.toBeNull();
+    expect(notes[0]!.closest(`aside[aria-label="${m.sideLabel}"]`)).not.toBeNull();
     expect(notes[0]!.textContent).toContain(messagesHr.replay.gapTitle);
     expect(win(host).querySelector("[role=status]")!.textContent).toContain(m.sourceGap);
   });

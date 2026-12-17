@@ -109,7 +109,7 @@ jobs:
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
           a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
           b="$(hit '^(catalog/|packages/ui/)')"
-          s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
+          s="$(hit '^(packages/app/src/|e2e/(sistem|staging-smoke|contracts)/|playwright\.(sistem|staging-smoke)\.config\.ts$|src/client/|src/components/(auth|shell)/|src/middleware\.ts$|src/lib/security/)')"
           # A train pull request (branch vlak/*) always runs the system pass,
           # whatever paths it changes: a train carries many changes, and a
           # skipped sistem on it left the base red (train #1166). head_ref is
@@ -245,12 +245,31 @@ jobs:
       # instaliraju se kao i prije.
       - name: Playwright version
         id: pw
-        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Browser cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-root-${{ github.event_name == 'pull_request' && 'engines' || 'matrix' }}
+      # The root suite also needs Firefox and WebKit. Seed a cold cache
+      # from Chromium on the same runner image, then save the larger set separately.
+      - name: System package cache
+        id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+      - name: System packages from the cache
+        run: |
+          set -euo pipefail
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
+          mkdir -p ~/.cache/apt-debs
+          n=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)
+          find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' -exec sudo cp -t /var/cache/apt/archives/ {} +
+          echo "apt cache: $n package file(s)"
       # e2e matrica (DAN-755): svi preglednici matrice; chrome i msedge su
       # pravi Google Chrome i Microsoft Edge, obvezni u CI-ju. Na pull
       # requestu chromium, firefox i webkit (PM2-R13, plan M0.3); chrome, edge i
@@ -261,6 +280,19 @@ jobs:
       - name: Instalacija preglednika (pull request, chromium, firefox, webkit)
         if: ${{ github.event_name == 'pull_request' }}
         run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium firefox webkit
+      - name: Keep the fetched system packages
+        id: apt-keep
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          find /var/cache/apt/archives -maxdepth 1 -type f -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
+          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Save the system package cache
+        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
@@ -756,15 +788,23 @@ jobs:
           list="$(mktemp)"
           node scripts/ci/pw-shard-plan.mjs "$SHARD" > "$list"
           pnpm --filter @ductura/app run test:e2e --test-list="$list"
+      - name: Save student editor screenshots from the assigned shard
+        if: ${{ !cancelled() && github.head_ref == 'codex/student-editor-20261213' && hashFiles('packages/app/test-results/student-editor-preview/*.jpg') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: student-editor-preview
+          path: packages/app/test-results/student-editor-preview/*.jpg
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: "app-report-${{ strategy.job-index }}", path: packages/app/test-results/ }
 
   # The system pass on the real stack (INT-08, INT-10): sistem.yml as a
   # reusable workflow (Daniel 25. 11. 2026, option 1 on WEB#682). It runs on
-  # every push to the base, on a pull request that changes the editor host,
-  # e2e/sistem/ or its config, the contract extract src/client/migration-contract*
-  # (ZEL-WEB-SISTEM-2711: a stale extract broke sistem unseen), and on
+  # every push to the base, and on changes to host callers, client contracts,
+  # public authentication, session handling, CSP or the system/staging tests.
+  # An auth-only change must exercise the actual stack. Also runs on
   # everything that runs every job.
   # ci-ok needs it.
   sistem:

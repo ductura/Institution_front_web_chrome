@@ -152,8 +152,7 @@ function Figures({ items, note }: { items: readonly { label: string; value: stri
  * text for the student and the teacher (PRODUCT §5 rule 5); nothing here holds the submission (rule 11).
  */
 export default function SummaryPanel(props: SummaryPanelProps) {
-  const { summary, submitted, confirmed, workHref, kind } = props;
-  const notes = <Notes {...props} />;
+  const { summary, kind } = props;
   if (summary.kind !== "ready") {
     return (
       <StepPanel id="sb-sum-h" level={2} title={t.title} tag={kind} busy={summary.kind === "loading"}>
@@ -163,10 +162,17 @@ export default function SummaryPanel(props: SummaryPanelProps) {
           <StepActions><Button tone="secondary" onClick={props.onRetry}>{t.retry}</Button></StepActions>
         </>}
         {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
-        {summary.kind !== "loading" && notes}
+        {summary.kind !== "loading" && <Notes {...props} />}
       </StepPanel>
     );
   }
+  return <ReadySummary {...props} summary={summary} />;
+}
+
+// Mount the extra reads only once the summary is ready. A retry unmounts them and cancels stale updates.
+function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead, { kind: "ready" }> }) {
+  const { summary, submitted, confirmed, workHref, kind } = props;
+  const notes = <Notes {...props} />;
   const raw = summary.summary;
   const s = panelSections(raw, { submitted });
   const { disputes } = props;

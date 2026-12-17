@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createApi, signInHref } from "../../../../../../src/client/api";
 import { HostContext, type HostValue } from "../../context";
+import { ReturnContext } from "../../shared/return-state";
 import TeacherCalendarPage from "./TeacherCalendarPage";
 import { calendarText as t } from "./messages.hr";
 
@@ -43,8 +44,13 @@ describe("TeacherCalendarPage in the browser", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherCalendarPage, { client, today: "2026-12-10", leave: (href: string) => left.push(href) }))); });
-    return { host, urls, left };
+    const visits = new Map();
+    const render = async (key: string) => act(async () => {
+      root?.render(h(ReturnContext.Provider, { value: visits }, h(HostContext.Provider, { value: HOST },
+        h(TeacherCalendarPage, { key, client, today: "2026-12-10", leave: (href: string) => left.push(href) }))));
+    });
+    await render("initial");
+    return { host, urls, left, render };
   };
   const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
   const pick = async (host: HTMLElement, label: string, value: string) => {
@@ -80,6 +86,35 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(urls.at(-1)).toContain("from=2026-12-07&to=2027-01-31");
     await click([...host.querySelectorAll("button")].find((b) => b.textContent === t.nav.next));
     expect(urls.at(-1)).toContain("from=2027-02-01");
+  });
+
+  it("returns directly to the chosen period, mode and filters with fresh data", async () => {
+    const { host, urls, render } = await mount([{ status: 200, body: { items: ITEMS } }]);
+    const button = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent === text);
+    await click(button(t.views.list));
+    await click(button(t.nav.next));
+    await pick(host, t.filters.course, C2);
+    await pick(host, t.filters.kind, "consultation");
+    const previous = urls.at(-1);
+    await render("back");
+    expect(urls).toHaveLength(4);
+    expect(urls.at(-1)).toBe(previous);
+    expect(button(t.views.list)?.getAttribute("aria-pressed")).toBe("true");
+    expect([...host.querySelectorAll("select")].map(s => s.value)).toEqual([C2, "consultation"]);
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+  });
+
+  it("keeps a course filter visible even in a period without that course", async () => {
+    const { host } = await mount([
+      { status: 200, body: { items: ITEMS } },
+      { status: 200, body: { items: [row({})] } },
+    ]);
+    await pick(host, t.filters.course, C2);
+    await click([...host.querySelectorAll("button")].find(b => b.textContent === t.nav.next));
+    expect(host.querySelector("select")?.value).toBe(C2);
+    expect(host.textContent).toContain(t.emptyFiltered);
+    await pick(host, t.filters.course, "");
+    expect(titles(host)).toEqual(["Izmišljeni zadatak"]);
   });
 
   it("says an empty period is empty", async () => {

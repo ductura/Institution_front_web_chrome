@@ -196,7 +196,7 @@ export function DeclarationStepPage({ assignmentId, ports: given }: { assignment
       {({ checked, id: assignment, requestedAt }) => (
         <StepsShell step="declaration" work={checked} workHref={workHref} label={stepsText.declarationTitle}
           receiptHref={hrefOf(stepPath(assignment, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
-          revision={<RevisionNotice assignmentId={assignment} onDeclaration />}
+          revision={<RevisionNotice workHref={workHref} assignmentId={assignment} onDeclaration resubmitHref={hrefOf(stepPath(assignment, "slanje"))} />}
           submittedExtra={<DeclarationCorrection assignmentId={assignment} receiptHref={hrefOf(stepPath(assignment, "potvrda"))} />}>
           {checked.kind === "ready"
             ? <DeclarationStep assignmentId={assignment} workState={checked.workState} ports={ports} hrefOf={hrefOf}
@@ -222,7 +222,7 @@ export function BeforeSubmitStepPage({ assignmentId, declaredFor }: { assignment
       {({ checked, id, requestedAt, timing }) => (
         <StepsShell step="beforeSubmit" work={checked} workHref={workHref} label={stepsText.beforeSubmitTitle} wide
           receiptHref={hrefOf(stepPath(id, "potvrda"))} requestedAt={requestedAt} onRetry={shown.reload}
-          revision={<RevisionNotice assignmentId={id} />}>
+          revision={<RevisionNotice workHref={workHref} assignmentId={id} resubmitHref={hrefOf(stepPath(id, "slanje"))} />}>
           <BeforeSubmitStep assignmentId={id} declaredFor={declaredFor} hrefOf={hrefOf} workHref={workHref} timing={timing}
             stage={checked.kind === "ready" ? checked.stage : { kind: "unavailable" }} kind={checked.kind === "ready" ? checked.kindLabel : undefined}
             onSignIn={() => goToSignIn(appHref(base, stepPath(id, "pregled")))} />
@@ -250,7 +250,7 @@ export function SubmitStepPage({ assignmentId }: { assignmentId: string }) {
       {({ checked, id, timing }) => (
         <StepsShell step="submit" work={checked} workHref={workHref} label={stepsText.panelLabel}
           receiptHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload}
-          revision={<RevisionNotice assignmentId={id} />}>
+          revision={<RevisionNotice workHref={workHref} assignmentId={id} resubmitHref={null} />}>
           {/* WEB-V13-PREDAJA: a slides work is submitted by its own step; every other work by the text step. */}
           {checked.kind === "ready" && checked.slides
             ? <SlidesSubmit assignmentId={id} title={checked.title} dueAt={checked.dueAt}
@@ -292,7 +292,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
               in the pilot the student saves only the PDF with the QR code, so neither the package for the
               registrar nor the portable record is shown here. */}
           {receipt.kind === "potvrdeno"
-            ? <SubmittedReceipt read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
+            ? <SubmittedReceipt key={receipt.receipt.payload.submissionId} title={title} course={course} read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} onSignIn={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />
             : <ReceiptScreen read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} withdrawn={withdrawn} />}

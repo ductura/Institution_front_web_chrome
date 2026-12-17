@@ -38,6 +38,7 @@ async function fakeServer(page: Page, rubrics: Map<string, { version: number; cr
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: { ...profile, roles: ["teacher"] } }));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: courses }));
   await page.route(`**/api/v1/institution/assignments/${EDITED}`, (route) => route.fulfill({ json: current }));
+  await page.route(`**/api/v1/teacher/assignments/${NEW_ID}/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, (route) => route.fulfill({ status: 201, json: { id: NEW_ID } }));
   await page.route("**/api/v1/teacher/assignments/*/rubric", async (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-2)!;

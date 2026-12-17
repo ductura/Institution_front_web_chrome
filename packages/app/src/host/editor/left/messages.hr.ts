@@ -5,6 +5,19 @@
 const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 
 export const leftHr = {
+  addChapter: {
+    title: "Dodaj poglavlje",
+    name: "Naslov",
+    level: "Razina",
+    subheading: "Podnaslov",
+    position: "Položaj",
+    end: "Na kraju rada",
+    before: (heading: string) => `Prije · ${heading}`,
+    add: "Dodaj",
+    cancel: "Odustani",
+    required: "Upišite naslov.",
+    unavailable: "Nije moguće dodati poglavlje na odabrano mjesto.",
+  },
   chapter: {
     label: "Poglavlje",
     none: "Kursor nije u poglavlju.",
@@ -132,6 +145,9 @@ export const leftHr = {
   },
   progress: {
     scope: "Opseg",
+    /** STUD-2 (package `.goal`): while a writing session with a word goal runs. */
+    today: "Današnji cilj",
+    todayWords: (written: number, goal: number) => `${spaced(written)} od ${spaced(goal)} riječi`,
     words: (n: number) => `${n} riječi u radu`,
     session: (n: number) => `Ova sesija: ${n >= 0 ? "+" : ""}${n} riječi`,
     pages: (n: number) => `oko ${n} str.`,
@@ -143,10 +159,32 @@ export const leftHr = {
     goalsSum: (n: number) => `Zbroj ciljeva poglavlja: ${spaced(n)}`,
     byChapter: "Po poglavljima",
     footer: (words: number, min: number | null, max: number | null) =>
-      min !== null ? `${spaced(words)} / ${spaced(min)} riječi`
-        : max !== null ? `${spaced(words)} / ${spaced(max)} riječi` : `${spaced(words)} riječi`,
+      min !== null ? `${spaced(words)} od ${spaced(min)} riječi`
+        : max !== null ? `${spaced(words)} od ${spaced(max)} riječi` : `${spaced(words)} riječi`,
     daysLeft: (n: number) => `još ${n} ${n % 10 === 1 && n % 100 !== 11 ? "dan" : "dana"}`,
   },
+  /** STUD-2 (package `.leftRows`, `.preferences`): the palette row and the shortcut list from the rail. */
+  tools: {
+    find: "Pronađi alat",
+    findKeys: "Ctrl K",
+    shortcuts: "Prečaci",
+    /** The row under the chapters that takes the reader to the list of sources on the sheet. */
+    literature: "Literatura",
+    /** STUD-2 (package `.preferences`): the column's last row opens the way of listing and "Prilagodi panel". */
+    view: "Prikaz",
+    /** The work's start, from the "Sadržaj rada" head (the work's name stands in the title). */
+    toTop: (title: string) => (title === "" ? "Na početak rada" : `Na početak rada: ${title}`),
+  },
+  /** STUD-2 (package `.leftRows`): the three rows under the chapters that hold every lower part of the column. */
+  groups: {
+    structure: "Struktura rada",
+    notes: "Moje bilješke",
+    history: "Povijest rada",
+  },
+  /** STUD-2: the faculty card; it opens the student's works. */
+  faculty: (title: string) => `${title}, moji radovi`,
+  /** STUD-2 (coordinator 13. 12., no dots): the card's second line, "<kind>, <course>", or whichever of the two is known. */
+  facultySub: (kind?: string, program?: string) => [kind, program].filter(Boolean).join(", "),
   deadlines: {
     submission: "Rok predaje",
     submissionUnavailable: "Rok predaje nije dostupan.",

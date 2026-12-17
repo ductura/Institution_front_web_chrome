@@ -77,9 +77,37 @@ const press = (el: Element, key: string): boolean => {
 };
 
 describe("N09Player: a session played alone that ends on a mark", () => {
+  it("plays through a pasted session end by default and pauses only when requested", async () => {
+    const host = await mount();
+    vi.useFakeTimers();
+    act(() => [...host.querySelectorAll("button")].find(b => b.textContent === m.popOpen)!.click());
+    const big = host.querySelector<HTMLButtonElement>("[data-play]")!;
+    expect(host.querySelector<HTMLInputElement>("input[role=switch]")!.checked).toBe(false);
+    await run();
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+    act(() => host.querySelector<HTMLButtonElement>(`button[aria-label="${m.options}"]`)!.click());
+    const modal = host.querySelector("#rp-legend")!;
+    const pause = [...modal.querySelectorAll("label")].find(l => l.textContent === m.pauseBetweenSessions)!.querySelector("input")!;
+    expect(pause.checked).toBe(false);
+    act(() => pause.click());
+    act(() => modal.querySelector("button")!.click());
+    const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
+    act(() => { speed.value = "128"; speed.dispatchEvent(new Event("change", { bubbles: true })); });
+    const mode = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.mode}"]`)!;
+    act(() => { mode.value = "steady"; mode.dispatchEvent(new Event("change", { bubbles: true })); });
+    act(() => big.click());
+    await run();
+    expect(shown(host)).toBe(m.sliderValue(2, 3));
+    expect(big.getAttribute("aria-pressed")).toBe("false");
+    act(() => big.click());
+    await run();
+    expect(shown(host)).toBe(m.sliderValue(3, 3));
+  });
+
   it("stops on the paste at the session's end, and \"Nastavi\" plays on through the rest of the work", async () => {
     const host = await mount();
     await open(host);
+    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
     show(host, 1);
     expect(tab(host, 1).getAttribute("aria-current")).toBe("true");
     expect(lane(host, 2)).toBeUndefined();
