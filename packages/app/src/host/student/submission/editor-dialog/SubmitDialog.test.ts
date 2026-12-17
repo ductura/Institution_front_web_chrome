@@ -59,7 +59,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { timing?: Timing; places?: readonly string[] } = {}) {
+async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[] } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -67,7 +67,7 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing; pl
   await act(async () => {
     root!.render(h(SubmitDialog, {
       assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
-      timing: options.timing ?? OPEN, open: true, onClose, declarationGate: s.gate, ports: s.ports,
+      timing: options.timing === undefined ? OPEN : options.timing, open: true, onClose, declarationGate: s.gate, ports: s.ports,
       attachedConversations: async () => null, sessionMark: async () => null,
       checks: { places: options.places ?? [], advice: [] },
     }));
@@ -231,5 +231,28 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     await click(button(t.confirmSubmit));
     await click(button(st.submit));
     expect(submitWork).toHaveBeenCalledTimes(1);
+  });
+
+  it("while the work is sent, the sheet's close X is disabled and neither it nor Escape closes the dialog", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    submitWork.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const view = await show(server(CONFIRMED));
+    const closeX = () => dialog().querySelector<HTMLButtonElement>(":scope > header button")!;
+    expect(closeX().disabled).toBe(false);
+    await click(button(t.confirmSubmit));
+    await click(button(st.submit));
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect(closeX().disabled).toBe(true);
+    await click(closeX());
+    await act(async () => { dialog().dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(view.onClose).not.toHaveBeenCalled();
+    await act(async () => { finish({ kind: "nepoznato" }); });
+    await settle();
+    expect(closeX().disabled).toBe(false);
+  });
+
+  it("while the work is read, the focus starts on Odustani, not on the sheet's close X", async () => {
+    await show(server(CONFIRMED), { timing: null });
+    expect(document.activeElement?.textContent).toBe(t.cancel);
   });
 });

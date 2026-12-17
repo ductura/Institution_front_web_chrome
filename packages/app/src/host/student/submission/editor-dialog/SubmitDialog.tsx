@@ -9,7 +9,7 @@
 // (PRODUCT §5 rule 11); the declaration is confirmed on the server and sending stays closed until the
 // gate opens it; "Potvrda" is PD-3's explicit confirmation, the receipt is the page /predaja/potvrda.
 import { Button, Dialog, StepCheck, StepKv, StepLoading, StepSpinner } from "@ductura/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
@@ -31,7 +31,7 @@ import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
-import { Glyph, INFO } from "../../../editor/dialogs-b/Glyph";
+import { Glyph } from "../../../editor/dialogs-b/Glyph";
 import styles from "./SubmitDialog.module.css";
 
 export type SubmitDialogProps = {
@@ -60,15 +60,30 @@ const CONFIRM_LINE_ID = "sb-editor-confirm-line";
 export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
   // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
   if (!open) return null;
-  if (props.timing === null) {
-    return (
-      <Dialog open sheet wide title={t.checkTitle} onClose={props.onClose}
-        actions={<Button tone="secondary" onClick={props.onClose}>{t.cancel}</Button>}>
-        <StepLoading message={st.loading} />
-      </Dialog>
-    );
-  }
+  if (props.timing === null) return <Loading onClose={props.onClose} />;
   return <Opened {...props} timing={props.timing} />;
+}
+
+// While the work is read, the focus starts on "Odustani" as before the sheet, not on the sheet's close X.
+function Loading({ onClose }: { readonly onClose: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog open sheet wide title={t.checkTitle} onClose={onClose} initialFocus={cancel}
+      actions={<Button ref={cancel} tone="secondary" onClick={onClose}>{t.cancel}</Button>}>
+      <StepLoading message={st.loading} />
+    </Dialog>
+  );
+}
+
+// While the work is being sent, the sheet's close X is held as Escape and the backdrop are (`dismissible`).
+// @ductura/ui's Dialog has no prop for that yet, so the X of this dialog's own header is disabled here.
+function useHeldClose(anchor: RefObject<HTMLElement | null>, held: boolean, step: Step) {
+  useEffect(() => {
+    const x = anchor.current?.closest("dialog")?.querySelector<HTMLButtonElement>(":scope > header button");
+    if (!x) return;
+    x.disabled = held;
+    return () => { x.disabled = false; };
+  }, [anchor, held, step]);
 }
 
 type Step = 0 | 2;
@@ -77,6 +92,8 @@ type Step = 0 | 2;
 // a warning Info, as the sample marks `ok===false` and `ok===null`. The way to the place stays its own button.
 // Lucide CircleAlert and Send as the sample's vendor/icons.js draws them, joined into one path each.
 const CIRCLE_ALERT = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4M12 16h.01";
+// Warnings take Lucide TriangleAlert from the same vendor set, so a stop and a warning differ by shape, not only colour.
+const TRIANGLE_ALERT = "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01";
 const SEND = "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zM21.854 2.147l-10.94 10.939";
 
 function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
@@ -84,7 +101,7 @@ function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckG
   const block = row.severity === "block";
   return (
     <div className={styles.entry} data-severity={row.severity}>
-      <span className={`${styles.icon} ${block ? styles.block : styles.warn}`}><Glyph d={block ? CIRCLE_ALERT : INFO} /></span>
+      <span className={`${styles.icon} ${block ? styles.block : styles.warn}`}><Glyph d={block ? CIRCLE_ALERT : TRIANGLE_ALERT} /></span>
       <span className={styles.text}>
         <b><span className={styles.srOnly}>{block ? t.blocks : t.warns}</span>{row.title}</b>
         <small>{row.detail}</small>
@@ -132,6 +149,10 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { blocks, warns } = checkRows({ online: !s.offline, work: s.work, timing: s.timing, stageUnavailable: stage.kind === "unavailable", editor: checks });
+  const held = s.sending || (step === 0 && decl.confirm === "sending");
+  // A hidden mark in each of the dialog's bodies finds that dialog's own header (the intro stands on "Izjava" only).
+  const anchor = useRef<HTMLSpanElement>(null);
+  useHeldClose(anchor, held, step);
   const close = () => {
     if (s.sending) return;
     s.closeDialog();
@@ -167,13 +188,14 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
     const blockedNow = held || !proceed;
     return (
-      <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={decl.confirm !== "sending"}
+      <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={!held}
         actions={(
           <>
             <Button tone="secondary" onClick={close}>{t.cancel}</Button>
             <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}><Glyph d={SEND} />{t.confirmSubmit}</Button>
           </>
         )}>
+        <span ref={anchor} hidden />
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span>
@@ -241,6 +263,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             <Button ref={s.latestButton} busy={s.sending} onClick={() => s.pick("latest")}>{st.newer.latest}</Button>
           </>
         )}>
+        <span ref={anchor} hidden />
         <p className="note">{st.newer.text}</p>
         {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
         {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
@@ -249,8 +272,9 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   }
   if (s.next !== null && !s.next.retry) {
     return (
-      <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro}
+      <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!held}
         actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
+        <span ref={anchor} hidden />
         {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
         <div className={styles.infoBox}><b>{title}</b><span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span></div>
         <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
@@ -272,6 +296,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             onClick={() => { if (!s.lateHold && s.canConfirm) void submit(); }}>{s.sending ? st.inProgress : st.submit}</Button>
         </>
       )}>
+      <span ref={anchor} hidden />
       {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
       <p className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
       <p className="note">{st.noLonger}</p>
