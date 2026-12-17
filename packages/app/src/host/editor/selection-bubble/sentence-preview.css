@@ -1,0 +1,2 @@
+/* ED-ODABIR-KRATKI: while the pointer rests on the plus beside the caret, the sentence it would comment is shaded. */
+::highlight(ductura-sentence-preview) { background-color: var(--accent-soft); }
