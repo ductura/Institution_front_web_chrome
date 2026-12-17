@@ -5,6 +5,8 @@ export const linkHr = {
   title: "Poveznica",
   open: "Otvori",
   edit: "Uredi",
+  text: "Tekst",
+  textHint: "Tekst poveznice kako ga čitatelj vidi.",
   address: "Adresa",
   placeholder: "https://primjer.hr/stranica",
   hint: "Adresa počinje s https://, http:// ili mailto:. Bez toga se doda https://.",

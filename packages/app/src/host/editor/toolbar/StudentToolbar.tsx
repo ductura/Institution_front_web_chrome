@@ -51,6 +51,7 @@ import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
+import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
@@ -96,7 +97,7 @@ import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { listenCommentKey } from "./comment-key";
 import { listenLinkKey } from "./link-key";
-import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
+import { applyLink, linkActive, linkAvailable, linkTextOf, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
@@ -448,7 +449,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     setDialog("parts");
   }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
-  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string } | null>(null);
+  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   const [pageView, setPageView] = useState<PageView>("paper");
@@ -587,11 +588,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [writeOk, editor, toast]);
   // ED-127: the link dialog for the selection (or the link at the caret), from Umetni and from Ctrl+Shift+K (ED-T2).
   const startLink = useCallback((on: Editor) => {
-    if (linkActive(on)) on.commands.extendMarkRange("link");
+    const onLink = linkActive(on);
+    if (onLink) on.commands.extendMarkRange("link");
     const { from, to } = on.state.selection;
-    if (from === to) toast(linkHr.noSelection, "error");
-    else setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "" });
-  }, [toast]);
+    // ED-OGL-4: with nothing selected the dialog asks for the link's text too (the sample's "Tekst").
+    setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
+  }, []);
   useEffect(() => {
     if (!writeOk || !editor || !linkAvailable(editor)) return;
     return listenLinkKey(editor, () => startLink(editor));
@@ -605,6 +607,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
     { id: "table", label: t.toolbar.insertItems.table, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
+    // ED-OGL-4: the sample's "Uredi tablicu"; whether the caret is in a table is read on the click.
+    { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
     // Switched off in "Dodaci editora" (or not offered by the assignment): hidden, as in the prototype.
@@ -737,6 +741,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
+        else if (id === "editTable" && writeOk) { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
         else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
         else if (id === "pageBreak") blocks.run(id);
@@ -942,9 +947,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }}>{label}</button>)}
         </div>
       </Dialog>
-      {linkAt && editor && <LinkDialog initial={linkAt.href} onClose={() => setLinkAt(null)}
-        onSave={(href) => {
-          const done = applyLink(editor, href, linkAt);
+      {linkAt && editor && <LinkDialog initial={linkAt.href} initialText={linkAt.text} onClose={() => setLinkAt(null)}
+        onRemove={linkAt.onLink ? () => { setLinkAt(null); if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); } : undefined}
+        onSave={(href, text) => {
+          const done = applyLink(editor, href, linkAt, text);
           if (done === "invalid") return false;
           setLinkAt(null);
           if (done === "done") toast(linkHr.done); else toast(linkHr[done], "error");

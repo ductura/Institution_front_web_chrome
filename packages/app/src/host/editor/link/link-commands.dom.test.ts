@@ -56,4 +56,21 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(applyLink(e, "primjer.invalid", { from: 12, to: 17 })).toBe("unavailable");
     expect(removeLink(e)).toBe(false);
   });
+  it("ED-OGL-4: the typed text replaces the selection and carries the link", () => {
+    const e = make();
+    expect(applyLink(e, "primjer.invalid", { from: 12, to: 17 }, "novi izvor")).toBe("done");
+    expect(e.getText()).toBe("Izmišljeni novi izvor na mreži.");
+    expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
+  });
+  it("ED-OGL-4: with nothing selected the typed text is written at the caret as a link", () => {
+    const e = make();
+    expect(applyLink(e, "primjer.invalid", { from: 5, to: 5 }, "poveznica")).toBe("done");
+    expect(e.getText()).toContain("poveznica");
+    expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
+  });
+  it("ED-OGL-4: a refused address leaves the text untouched", () => {
+    const e = make();
+    expect(applyLink(e, "javascript:alert(1)", { from: 12, to: 17 }, "novi izvor")).toBe("invalid");
+    expect(e.getText()).toBe("Izmišljeni izvor na mreži.");
+  });
 });
