@@ -83,7 +83,7 @@ import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
-import { leftSectionsFor, RailFooter, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
 import { startWorkText } from "./start-work/messages.hr";
@@ -275,6 +275,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
+                {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
+                <ResumeEntry workId={assignmentId} editor={editor} />
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
                   replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "mentor")}
                   onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />

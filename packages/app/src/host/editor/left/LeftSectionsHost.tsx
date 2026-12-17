@@ -48,6 +48,8 @@ import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
 import { useSessionGoal } from "../writing-session/session-goal";
+import { Entry } from "../../../../../../src/components/editor/panels/parts";
+import type { Editor } from "@tiptap/core";
 import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
@@ -470,6 +472,16 @@ const readNotes = (workId: string): WorkNotes => {
 };
 function loadNotesAt(workId: string): WorkNotes {
   try { return parseNotes(noteStorage()?.getItem(ownKey(workId))); } catch { return EMPTY_NOTES; }
+}
+
+/** ED-OGL-5 (sample `entry resume`): "Nastavi gdje si stao/la" at the top of the Rad panel; nothing when there is no place to go back to. */
+export function ResumeEntry({ workId, editor }: { workId: string; editor: Editor | null }) {
+  const chapters = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP).chapters;
+  // The place is read when the panel opens: moving on only updates what the next visit will find.
+  const [at] = useState(() => readNotes(workId).lastChapterId);
+  const chapter = chapters.find((c) => c.id === at) ?? null;
+  if (!chapter || !editor) return null;  return <Entry title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
+    onClick={() => { if (!editor.isDestroyed) goToHeading(editor, chapter.id); }} />;
 }
 
 /** The student's own writing-help notes of the work (device only), read again when ChapterPanel or another tab writes them. */
