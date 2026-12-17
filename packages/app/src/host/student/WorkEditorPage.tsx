@@ -96,6 +96,7 @@ import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
+import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
@@ -340,6 +341,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
+              <ExportDialog title={read.title} />
               <ImportHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
