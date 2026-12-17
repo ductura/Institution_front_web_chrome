@@ -1,0 +1,50 @@
+/* ED-OGL-4: the inside of the sample editor's #modal (editor.css .field, .grid2, .entry, .commands, .palette, .note, .check, .infoBox),
+   shared by the editor's dialogs. The frame (header, X, 528/690 px, radius, backdrop) is Dialog's `sheet`. Sizes are the sample's rem at 16 px. */
+.field { display: block; margin: 0 0 14px; }
+.field > span { display: block; margin: 0 0 7px; font-size: 13.92px; font-weight: 550; }
+.field :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+  display: block; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 10px 12px;
+  color: var(--ink); background: var(--pk-field, transparent); border: 1px solid var(--pk-edge, var(--rule)); border-radius: 9px;
+  font: inherit; font-size: 15.2px; line-height: 1.45; text-overflow: ellipsis;
+}
+.field textarea { min-height: 85px; resize: vertical; }
+.field :is(input, textarea, select):focus-visible { outline: 2px solid var(--pk-focus, var(--accent)); outline-offset: 1px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.grid2 > * { min-width: 0; }
+.check { display: flex; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; }
+.check input { width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--accent); }
+.note { display: block; margin: 10px 0 15px; font-size: 13.68px; line-height: 1.52; color: var(--pk-note, var(--ink-2)); }
+.note svg { margin-inline-end: 7px; vertical-align: -2px; }
+.infoBox {
+  margin: 10px 0 14px; padding: 15px 16px; overflow-wrap: anywhere; background: var(--pk-soft, transparent);
+  border: 1px solid var(--pk-line, var(--rule)); border-radius: 13px;
+}
+.infoBox p { margin: 4px 0; font-size: 14.4px; line-height: 1.5; color: var(--pk-note, var(--ink-2)); white-space: pre-wrap; }
+.empty { padding: 28px 10px; text-align: center; color: var(--pk-note, var(--ink-2)); }
+.error { margin: 10px 0; color: var(--danger, #94452e); }
+.soft {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 8px 14px; cursor: pointer;
+  color: inherit; background: var(--pk-soft, transparent); border: 1px solid var(--pk-edge, var(--rule)); border-radius: 8px;
+  font: inherit; font-size: 14.5px; font-weight: 550; line-height: 1.3;
+}
+.soft:hover:enabled { background: var(--hover); }
+.soft:focus-visible, .entry:focus-visible { outline: 2px solid var(--pk-focus, var(--accent)); outline-offset: -2px; }
+.palette { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 12px; }
+.palette .soft { min-height: 36px; min-width: 38px; padding: 6px 10px; }
+.entry {
+  display: flex; align-items: center; gap: 13px; width: 100%; max-width: 100%; padding: 13px 6px; text-align: start; cursor: pointer;
+  color: var(--pk-note, var(--ink-2)); background: transparent; border: 0; border-bottom: 1px solid var(--pk-line, var(--rule));
+  border-radius: 0; font: inherit; line-height: 1.38;
+}
+.entry > span { display: grid; flex: 1; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.entry b { color: var(--ink); font-size: 15.04px; font-weight: 540; }
+.entry small { font-size: 13.68px; font-weight: 400; line-height: 1.35; }
+.entry svg { flex: none; color: var(--pk-icon, currentColor); }
+.entry:hover:enabled b { color: var(--accent); }
+.entry:disabled { cursor: default; opacity: 0.62; }
+.commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr)); gap: 8px; margin: 12px 0 22px; }
+.commands .entry { height: 100%; padding: 13px; border: 1px solid var(--pk-line, var(--rule)); border-radius: 8px; }
+.commands .entry svg:last-child { display: none; }
+.commands .entry > span { font-size: 14.4px; }
+.group { margin: 15px 0 8px; font-size: 16.5px; font-weight: 600; }
+.search { margin-bottom: 4px; }

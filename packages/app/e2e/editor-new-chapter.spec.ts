@@ -26,7 +26,7 @@ for (const width of [1440, 390]) {
     const subheading = "Izmišljeni uvjeti mjerenja";
     const intro = "Izmišljeni uvodni pregled";
     await clickBarTool(page, "insert", /^Umetni ›/u);
-    await page.getByRole("menuitem", { name: "Dodaj poglavlje" }).click();
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Dodaj poglavlje/u }).click();
     await add.click();
     await expect(dialog.getByText("Upišite naslov.")).toBeVisible();
     await title.fill(chapter);

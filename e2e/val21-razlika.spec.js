@@ -70,7 +70,9 @@ async function signedInPage(browser, account) {
 /** Opens a menu of the toolbar ("Umetni") and chooses an item. */
 async function chooseFromMenu(page, menu, item) {
   await toolbarOf(page).getByRole('button', { name: menu, exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  // ED-OGL-4: Umetni is the sample's palette dialog, its commands are buttons.
+  if (menu === 'Umetni') await page.getByRole('dialog', { name: 'Umetni', exact: true }).getByRole('button', { name: item }).click();
+  else await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
 /**

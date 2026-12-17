@@ -101,6 +101,7 @@ import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
 import { ToolbarMenuLayer } from "./ToolbarBehaviour";
+import { InsertPalette } from "./InsertPalette";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
@@ -317,8 +318,10 @@ export function withPendingInserts(items: readonly Item[]): MenuRow[] {
 }
 
 /** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
-function Menu({ label, tool, items, onSelect }: {
+function Menu({ label, tool, items, onSelect, onOpen }: {
   label: string; tool: string; items: readonly MenuRow[]; onSelect: (id: string) => void;
+  /** ED-OGL-4: the tool opens a dialog (the sample's Umetni palette) instead of a menu. */
+  onOpen?: () => void;
 }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const layer = useContext(ToolbarMenuLayer);
@@ -327,7 +330,7 @@ function Menu({ label, tool, items, onSelect }: {
   const menu = <ContextMenu anchor={anchor} entries={entries} label={label} followAnchor={Boolean(layer)} onClose={close} onSelect={onSelect} />;
   return (
     <>
-      <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
+      <Button tone="quiet" aria-haspopup={onOpen ? "dialog" : "menu"} aria-expanded={onOpen ? undefined : anchor !== null} aria-label={onOpen ? label : `${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
         // When the menu flips left, its opening animation still needs to overlap Više.
@@ -335,8 +338,9 @@ function Menu({ label, tool, items, onSelect }: {
           const b = anchorBox(e.currentTarget);
           const folded = e.currentTarget.hasAttribute("data-folded");
           e.currentTarget.focus({ preventScroll: true });
+          if (onOpen) { onOpen(); return; }
           setAnchor({ x: folded ? b.left + b.width / 2 : b.left, y: b.bottom });
-        }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
+        }}>{label}{onOpen ? null : <span data-menu-caret="" aria-hidden="true"> ▾</span>}</Button>
       {layer ? createPortal(menu, layer) : menu}
     </>
   );
@@ -592,6 +596,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return listenLinkKey(editor, () => startLink(editor));
   }, [writeOk, editor, startLink]);
 
+  const [insertOpen, setInsertOpen] = useState(false);
   const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
@@ -716,8 +721,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       {!inBar && <span data-tool-sep="" aria-hidden="true" />}
-      <Menu label={t.toolbar.insert} tool="insert"
-        items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
+      <Menu label={t.toolbar.insert} tool="insert" onOpen={() => setInsertOpen(true)}
+        items={[]} onSelect={() => {}} />
+      <InsertPalette open={insertOpen} title={t.toolbar.insert} onClose={() => setInsertOpen(false)}
+        entries={insert.filter((r): r is Item => !("kind" in r))} onPick={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "chapter" && writeOk) requestDialog("chapter");
         else if (id === "footnote") v3.openInsert?.("footnote");

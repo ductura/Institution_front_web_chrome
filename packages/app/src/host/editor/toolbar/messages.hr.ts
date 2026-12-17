@@ -83,6 +83,10 @@ export const toolbarBehaviourHr = {
   quickHole: "Za provjeru",
   menuPlace: "Na ovom mjestu",
   menuUnavailable: "nedostupno",
+  // ED-OGL-4: the sample's Umetni dialog (tools.js palette(true)).
+  insertSearch: "Pretraži naredbe",
+  insertGroup: "Dodaj u tekst",
+  insertNone: "Nema rezultata.",
   // ED-44 (P2-16): the prototype's Prikaz (menu-view): the app's own light or dark, and its "Prikaz" group.
   viewShellDark: "Tamna",
   viewShellLight: "Svijetla",

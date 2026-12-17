@@ -282,7 +282,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await editor.getByText("„Primjer citata”").click();
   await surface.getByRole("button", { name: /^Umetni\b/u }).click();
-  await page.getByRole("menuitem", { name: /inačic/iu }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /inačic/iu }).click();
   await expect(editor.locator("[data-variant-group]")).toHaveCount(2);
   await edit.click();
   await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();

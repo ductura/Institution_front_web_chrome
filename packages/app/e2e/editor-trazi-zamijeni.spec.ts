@@ -127,7 +127,7 @@ test("a match inside a footnote is found and replaced, and Ctrl+Z gives the note
   await typeBody(page, BODY);
   await page.keyboard.press("End");
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
   await dialog.getByLabel("Tekst fusnote").fill(NOTE);
   await dialog.getByRole("button", { name: "Umetni" }).click();
