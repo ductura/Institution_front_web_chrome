@@ -21,7 +21,8 @@ import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../courses/enrollments";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { coursesWithoutTask, flatRows, ORDERS, type Extras, type Order, type RowKind } from "./model";
+import { coursesWithoutTask, flatRows, nextStep, ORDERS, type Extras, type NextStep, type Order, type ReturnedWork, type RowKind, type UnreadNotice } from "./model";
+import { readReturns, readUnread } from "./next-read";
 
 
 /** DIZ-ZADACI-SREDINA (Daniel 13. 12.): one title, today's date under it. */
@@ -31,6 +32,22 @@ function Hero({ now }: { now: number | null }) {
       <h1>{t.heading}</h1>
       {now === null ? null : <p className={styles.today}>{todayLine(now)}</p>}
     </div>
+  );
+}
+
+/**
+ * IDE-F3-WEB-POCETNA-SLJEDECE (idea 19): the one main action, "što mi je sljedeće". Only the logic is wired
+ * here; the look is Design Studio's.
+ */
+function Next({ step }: { step: NextStep }) {
+  const { base } = useHost();
+  return (
+    <section className={styles.card} aria-labelledby="home-next" data-next-step={step.reason}>
+      <h2 id="home-next">{t.next.heading}</h2>
+      {step.row === null ? null : <p>{step.row.title}<span className={styles.meta}> · {step.row.course}</span></p>}
+      <p className={styles.note}>{t.next.reasons[step.reason]}</p>
+      {step.route === null || step.label === null ? null : <a className="btn" href={appHref(base, step.route)}>{step.label}</a>}
+    </section>
   );
 }
 
@@ -114,6 +131,19 @@ export function HomePage() {
     return () => { live = false; };
   }, [read]);
 
+  // IDE-F3-WEB-POCETNA-SLJEDECE: the returns and the bell, read once the works are; either failing stays null.
+  const [returns, setReturns] = useState<ReadonlyMap<string, ReturnedWork> | null>(null);
+  const [unread, setUnread] = useState<UnreadNotice[] | null>(null);
+  useEffect(() => {
+    setReturns(null);
+    setUnread(null);
+    if (read === null || read.kind !== "ready") return;
+    let live = true;
+    void readReturns().then((result) => { if (live) setReturns(result); }).catch(() => undefined);
+    void readUnread(Date.now()).then((result) => { if (live) setUnread(result); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [read]);
+
   let body;
   if (read === null || now === null) {
     body = (
@@ -135,8 +165,11 @@ export function HomePage() {
   else {
     const rows = flatRows(read.courses, read.states, extras);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
+      <>
+      <Next step={nextStep({ rows, now, returns, unread })} />
       <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}
         onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
+      </>
     );
   }
   return (

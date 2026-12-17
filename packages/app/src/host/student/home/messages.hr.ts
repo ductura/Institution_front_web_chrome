@@ -7,6 +7,22 @@ export const homeText = {
   heading: "Moji zadaci",
   lede: "Zadaci na kolegijima.",
   nextHeading: "Sljedeći rok",
+  // IDE-F3-WEB-POCETNA-SLJEDECE (idea 19): the one main action, "što mi je sljedeće".
+  next: {
+    heading: "Sljedeće",
+    revise: "Nastavi doradu",
+    notifications: "Pročitaj obavijesti",
+    reasons: {
+      dorada: "Rad je vraćen na doradu.",
+      rokProsao: "Rok je prošao, a rad nije predan.",
+      uskoro: "Ovo je najbliži rok.",
+      obavijesti: "Imate nepročitane obavijesti.",
+      kasnije: "Najbliži rok je kasnije.",
+      nepoznato: "Stanje rada trenutno nije poznato.",
+      svePredano: "Svi radovi su predani.",
+      nema: "Još nemate zadataka.",
+    },
+  },
   // DIZ-ZADACI-SREDINA (DAN-1623): the state in the tag of the next deadline, short.
   leadState: { rad: "U izradi", zadatak: "Nije započet", obavijest: "Obavijest", unknown: "Stanje nepoznato" },
   resume: "Nastavi",
