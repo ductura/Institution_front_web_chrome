@@ -12,13 +12,15 @@ export const homeText = {
     heading: "Sljedeće",
     revise: "Nastavi doradu",
     notifications: "Pročitaj obavijesti",
+    // The list repeats the same action and title: the link's name starts with the heading, so both stay distinct.
+    linkName: (label: string, title: string | null) => (title === null ? `Sljedeće: ${label}` : `Sljedeće: ${label}: ${title}`),
     reasons: {
-      dorada: "Rad je vraćen na doradu.",
+      dorada: "Nastavnik je vratio rad na doradu.",
       rokProsao: "Rok je prošao, a rad nije predan.",
       uskoro: "Ovo je najbliži rok.",
       obavijesti: "Imate nepročitane obavijesti.",
       kasnije: "Najbliži rok je kasnije.",
-      nepoznato: "Stanje rada trenutno nije poznato.",
+      nepoznato: "Za ovaj rad stanje se trenutno ne zna.",
       svePredano: "Svi radovi su predani.",
       nema: "Još nemate zadataka.",
     },

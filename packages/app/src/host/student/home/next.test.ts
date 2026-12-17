@@ -114,3 +114,14 @@ describe("IDE-F3-WEB-POCETNA-SLJEDECE reads", () => {
     expect(await readUnread(NOW, { list: async () => ({ ok: false as const, status: 503 }), markRead: async () => ({ ok: true as const, body: undefined }) })).toBeNull();
   });
 });
+
+describe("IDE-F3-WEB-POCETNA-SLJEDECE texts", () => {
+  it("names the link apart from the list's own link, keeping the visible label in the name", () => {
+    expect(t.next.linkName(t.openTask, "Rad x")).toBe("Sljedeće: Otvori zadatak: Rad x");
+    expect(t.next.linkName(t.next.notifications, null)).toBe("Sljedeće: Pročitaj obavijesti");
+    expect(t.next.linkName(t.openTask, "Rad x").startsWith(t.openTask)).toBe(false);
+  });
+  it("never repeats a text of the list", () => {
+    for (const text of Object.values(t.next.reasons)) expect(text).not.toBe(t.stateUnknown);
+  });
+});

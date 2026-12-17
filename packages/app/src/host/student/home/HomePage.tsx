@@ -44,9 +44,10 @@ function Next({ step }: { step: NextStep }) {
   return (
     <section className={styles.card} aria-labelledby="home-next" data-next-step={step.reason}>
       <h2 id="home-next">{t.next.heading}</h2>
-      {step.row === null ? null : <p>{step.row.title}<span className={styles.meta}> · {step.row.course}</span></p>}
       <p className={styles.note}>{t.next.reasons[step.reason]}</p>
-      {step.route === null || step.label === null ? null : <a className="btn" href={appHref(base, step.route)}>{step.label}</a>}
+      {step.route === null || step.label === null ? null : (
+        <a className="btn" href={appHref(base, step.route)} aria-label={t.next.linkName(step.label, step.row === null ? null : step.row.title)}>{step.label}</a>
+      )}
     </section>
   );
 }
