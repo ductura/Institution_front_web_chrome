@@ -108,6 +108,12 @@ describe("the top bar's save chip", () => {
     expect(view()).not.toContain('aria-haspopup="dialog"');
   });
 
+  it("names the action and the state in the button's accessible name; the display chip keeps the state only", () => {
+    expect(view(() => {})).toContain('aria-label="Stanje spremanja: Spremljeno na uređaju"');
+    expect(view()).not.toContain("Stanje spremanja");
+    expect(view()).toContain('aria-label="Spremljeno na uređaju"');
+  });
+
   it("leads to the conflict dialog only when one is on the page", () => {
     expect(requestConflictDialog()).toBe(false);
     const taken = (e: Event) => e.preventDefault();

@@ -16,6 +16,7 @@ import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { SaveStateDialog } from "./save-state/SaveStateDialog";
 import { requestConflictDialog, useSaveStateShown } from "./save-state/save-state-store";
+import { saveStateHr } from "./save-state/save-state-view";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
 
@@ -189,7 +190,7 @@ export function WorkspaceTopBarView({
           {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
           {/* ED-OGL-6 §12: with a live status bar it is the sample's `saveState` button that opens "Spremanje". */}
           {saved === null ? null : onSaveState ? (
-            <button type="button" className={`${styles.cloud} ${styles.chipBtn}`} data-cloud={saved.dot} aria-label={saved.text} title={saved.text}
+            <button type="button" className={`${styles.cloud} ${styles.chipBtn}`} data-cloud={saved.dot} aria-label={`${saveStateHr.open}: ${saved.text}`} title={saved.text}
               aria-haspopup="dialog" onClick={onSaveState}>
               <Icon name="cloud" />
             </button>
@@ -204,7 +205,7 @@ export function WorkspaceTopBarView({
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
             {/* ED-OGL-6 §12: with a live status bar the chip is the sample's `.saved` button that opens "Spremanje". */}
             {saved === null ? null : onSaveState
-              ? <button type="button" className={`${styles.savedChip} ${styles.chipBtn}`} data-save={saved.dot} title={saved.text} aria-label={saved.text} aria-haspopup="dialog" onClick={onSaveState}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></button>
+              ? <button type="button" className={`${styles.savedChip} ${styles.chipBtn}`} data-save={saved.dot} title={saved.text} aria-label={`${saveStateHr.open}: ${saved.text}`} aria-haspopup="dialog" onClick={onSaveState}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></button>
               : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
