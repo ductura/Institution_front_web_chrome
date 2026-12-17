@@ -31,7 +31,7 @@
 
 /* #modal h2/h3, .modalBody, text, .foot */
 /* .modalBody's own padding is the sheet body of Dialog (its frame), so only the h3 rule of .modalBody is carried here. */
-:global([data-editor-look]) .group { font-size: 16.48px; margin: 15px 0 8px; }
+:global([data-editor-look]) .group { font-family: inherit; font-weight: 600; font-size: 16.48px; letter-spacing: normal; margin: 15px 0 8px; }
 :global([data-editor-look]) .note { display: block; line-height: 1.52; margin: 10px 0 15px; color: var(--muted); font-size: 13.68px; }
 :global([data-editor-look]) .note svg { margin-right: 7px; vertical-align: -2px; }
 :global([data-editor-look]) .excerpt {

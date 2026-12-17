@@ -27,7 +27,7 @@ export function filterInsertEntries<T extends InsertEntry>(entries: readonly T[]
  * has no key for (Uredi tablicu is its tools.js `tables`, the rest are ours) keep their own name and go after their kin.
  */
 const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }> = {
-  chapter: { icon: "Plus", order: 1 },
+  chapter: { icon: "Plus", label: "Novo poglavlje", order: 1 },
   cite: { icon: "AtSign", label: "Navod", order: 2 },
   newSource: { icon: "BookOpen", label: "Novi izvor", order: 3 },
   table: { icon: "Table2", label: "Tablica", order: 4 },
@@ -80,7 +80,7 @@ export function InsertPalette({ open, title, entries, onClose, onPick }: {
     <Dialog open={open} sheet wide title={title} onClose={close} initialFocus={search}>
       <label className={`${styles.field} ${styles.search}`}>
         <span>{hr.insertSearch}</span>
-        <input ref={search} type="search" value={query} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+        <input ref={search} type="search" value={query} placeholder={hr.insertPlaceholder} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
       </label>
       {shown.length === 0 ? <div className={styles.empty}>{hr.insertNone}</div> : (
         <>
