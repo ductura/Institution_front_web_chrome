@@ -21,7 +21,6 @@ import { readAloudRate } from "../reading-settings/rate-store";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { listProofs } from "../../../../../../src/client/source-proofs";
 import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
-import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5.ts";
 import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
@@ -134,7 +133,7 @@ function QuoteCheck({ editor, pmDoc, assignmentId }: { editor: Editor; pmDoc: Ed
   const doc = useMemo(() => {
     const read = isEditorV5(editor) ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     // A v5 text has the v4 blocks the check reads; its list level, alignment and strike do not change a quote.
-    return read.ok ? read.doc as unknown as CanonicalDocumentV4 : null;
+    return read.ok ? read.doc : null;
   }, [editor, pmDoc]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = doc === null ? "" : quotedSources(doc).join(",");
   const [evidence, setEvidence] = useState<{ for: string; read: EvidenceBySource | null } | null>(null);
