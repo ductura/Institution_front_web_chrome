@@ -223,13 +223,15 @@ function RehearsalDialog({
     (next ? packageIntro : packageButton).current?.focus();
   }
 
-  return <Dialog open title={showPackage ? packageText.title : t.title} initialFocus={intro} onClose={close} actions={<>
+  // ED-OGL-6: the sample editor's sheet (#modal) with its .entry rows and #modal h3 headings; what is read stays the same.
+  return <Dialog open sheet wide title={showPackage ? packageText.title : t.title} initialFocus={intro} onClose={close} closeLabel={t.close} actions={<>
     {showPackage ? <Button tone="quiet" onClick={() => switchView(false)}>{t.backToRehearsal}</Button> : <>
       {onPrintPreview && <Button tone="quiet" onClick={() => leaveFor(onPrintPreview)}>{t.print}</Button>}
       <Button ref={packageButton} tone="quiet" onClick={() => switchView(true)}>{packageText.title}</Button>
     </>}
     <Button onClick={close}>{t.close}</Button>
   </>}>
+    <div className={styles.sheet}>
     {showPackage ? <>
       <p ref={packageIntro} tabIndex={-1}>{packageText.lead}</p>
       <dl className={styles.rows}>{rows.map((row) =>
@@ -288,5 +290,6 @@ function RehearsalDialog({
       if (finding && !editor.isDestroyed && editor.state.doc === doc) jumpInDocument(() => { jumpTo(editor, finding); });
     }} />
     </>}
+    </div>
   </Dialog>;
 }

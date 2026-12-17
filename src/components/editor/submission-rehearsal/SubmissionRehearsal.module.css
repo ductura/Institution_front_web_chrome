@@ -1,15 +1,49 @@
+/* ED-OGL-6: the sample editor's #modal (public/ogledni-rad editor.css: #modal h3, .entry, .note), drawn with
+   the sheet's --pk-* tokens. The shared CheckActionList keeps its own look; only its frame is set here. */
+.sheet {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.sheet h3 {
+  margin: 14px 0 9px;
+  font-size: 1.03rem;
+  font-weight: 540;
+}
+
+.sheet > p {
+  margin: 0 0 10px;
+  color: var(--pk-note, inherit);
+}
+
+.sheet > p:focus {
+  outline: none;
+}
+
+.sheet > p:focus-visible {
+  outline: 2px solid var(--pk-focus, var(--focus-ring));
+  outline-offset: 2px;
+}
+
 .rows {
   margin: 0;
   min-width: 0;
 }
 
+/* Package .entry: the title over its detail, the way to the place at the end. */
 .row {
-  padding: 8px 0;
-  border-block-start: 1px solid var(--rule-2);
+  padding: 13px 6px;
+  border-block-end: 1px solid var(--pk-line, var(--rule-2));
+}
+
+.row:last-child {
+  border-block-end: 0;
 }
 
 .row dt {
-  font-weight: 600;
+  font-size: 15.04px;
+  font-weight: 540;
+  line-height: 20.7px;
 }
 
 .row dd {
@@ -18,6 +52,9 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 4px 8px;
-  margin: 0;
+  margin: 4px 0 0;
+  font-size: 13.68px;
+  line-height: 18.468px;
+  color: var(--pk-note, inherit);
   overflow-wrap: anywhere;
 }

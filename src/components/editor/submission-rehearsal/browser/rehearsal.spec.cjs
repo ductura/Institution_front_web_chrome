@@ -127,6 +127,9 @@ test("keeps the drawer on Escape and leaves it when jumping to the work", async 
   const opener = drawer.getByRole("button", { name: "Proba predaje" });
   const rehearsal = page.getByRole("dialog", { name: "Proba predaje" });
   await opener.click();
+  // ED-OGL-6: the sheet's close X stands first in the dialog, then the first place that blocks.
+  await page.keyboard.press("Tab");
+  await expect(rehearsal.getByRole("button", { name: "Zatvori" }).first()).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(rehearsal.getByRole("list", { name: "Blokira predaju" }).getByRole("button")).toBeFocused();
   await page.keyboard.press("Escape");
