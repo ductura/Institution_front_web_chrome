@@ -81,14 +81,16 @@ export function SentencePlus({ editor, workId, version }: Props) {
       away();
     };
     dom.addEventListener("pointerup", release);
-    dom.addEventListener("keydown", away);
+    // Tab must reach the plus by keyboard, so it does not take it away; typing does.
+    const key = (event: KeyboardEvent) => { if (event.key !== "Tab") away(); };
+    dom.addEventListener("keydown", key);
     editor.on("selectionUpdate", moved);
     editor.on("blur", blur);
     window.addEventListener("resize", away);
     document.addEventListener("scroll", away, true);
     return () => {
       dom.removeEventListener("pointerup", release);
-      dom.removeEventListener("keydown", away);
+      dom.removeEventListener("keydown", key);
       editor.off("selectionUpdate", moved);
       editor.off("blur", blur);
       window.removeEventListener("resize", away);

@@ -69,6 +69,8 @@ describe("SentencePlus", () => {
     await mount();
     await click(8);
     await vi.waitFor(() => expect(plus()).not.toBeNull());
+    await act(async () => { editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })); });
+    expect(plus()).not.toBeNull();
     await act(async () => { editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true })); });
     expect(plus()).toBeNull();
   });
