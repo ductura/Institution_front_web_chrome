@@ -16,7 +16,7 @@ describePageOnFailure();
 
 const AUTHOR = { family: 'Horvatić', given: 'Ana' };
 const BIBTEX = (key: string) =>
-  `@book{${key},\n  author = {Kovačić, Iva},\n  title = {Izmišljeni priručnik o kišnim vrtovima},\n  year = {2019},\n  publisher = {Izmišljena naklada},\n  address = {Split}\n}`;
+  `@book{${key},\n  author = {Kovačić, Iva},\n  title = {Probni priručnik o kišnim vrtovima},\n  year = {2019},\n  publisher = {Probna naklada},\n  address = {Split}\n}`;
 
 const statusBar = (page: Page) => page.locator('footer[aria-label="Stanje rada"] [data-tone]').first();
 const sheet = (page: Page) => page.getByRole('textbox', { name: 'Tekst rada', exact: true });
@@ -58,7 +58,7 @@ async function freshWork(browser: Browser, student: Page, account: 'demo-student
     await signInThroughPreloader(teacher, 'demo-teacher');
     const suffix = randomUUID().slice(0, 8);
     const { assignmentId, code } = await createFreshAssignment(teacher, {
-      courseName: 'Izmišljeni seminar o citiranju ' + suffix, title: 'Izmišljeni gradski vrtovi ' + suffix,
+      courseName: 'Probni seminar o citiranju ' + suffix, title: 'Probni gradski vrtovi ' + suffix,
     });
     await signInDemoStudent(student, account);
     return await enrolAndStartWork(student, code, assignmentId);
@@ -86,7 +86,7 @@ async function addSource(page: Page, title: string) {
   await dialog.getByLabel('Godina izdanja').fill('2021');
   await dialog.getByLabel('Naslov', { exact: true }).fill(title);
   await dialog.getByLabel('Mjesto izdanja').fill('Zagreb');
-  await dialog.getByLabel('Nakladnik').fill('Izmišljena naklada');
+  await dialog.getByLabel('Nakladnik').fill('Probna naklada');
   await dialog.getByRole('button', { name: 'Dodaj izvor' }).last().click();
   await expect(page.getByText('Izvor je dodan.')).toBeVisible();
   await openPart(page, 'Piši');
@@ -129,7 +129,7 @@ async function styledList(page: Page) {
 
 test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (desktop)', async ({ browser, page }) => {
   test.setTimeout(180_000);
-  const title = 'Izmišljena knjiga o gradskim vrtovima ' + randomUUID().slice(0, 6);
+  const title = 'Probna knjiga o gradskim vrtovima ' + randomUUID().slice(0, 6);
   const path = await freshWork(browser, page, 'demo-student');
   await addSource(page, title);
   await citeByMention(page);
@@ -141,7 +141,7 @@ test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (
   // FPZG, the institution's default.
   let { literature, styled } = await styledList(page);
   await expect(styled).toContainText('Stil: FPZG');
-  await expect(styled).toContainText(`${AUTHOR.family}, ${AUTHOR.given} (2021) ${title}. Zagreb: Izmišljena naklada.`);
+  await expect(styled).toContainText(`${AUTHOR.family}, ${AUTHOR.given} (2021) ${title}. Zagreb: Probna naklada.`);
   await expect(styled).not.toContainText('[1]');
 
   // Import: a BibTeX record of another invented book joins the sources once; a second import skips it.
@@ -155,7 +155,7 @@ test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (
     await dialog.getByRole('button', { name: 'Zatvori', exact: true }).click();
   };
   await importOnce('Uvezeno: 1, preskočeno duplikata: 0.');
-  await expect(literature).toContainText('Izmišljeni priručnik o kišnim vrtovima');
+  await expect(literature).toContainText('Probni priručnik o kišnim vrtovima');
   await importOnce('Uvezeno: 0, preskočeno duplikata: 1.');
   await expect(statusBar(page)).toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
 
@@ -183,7 +183,7 @@ test.describe('na mobitelu', () => {
 
   test('Citiranje i bibliografija na stvarnom stogu: izvor i navod (mobitel)', async ({ browser, page }) => {
     test.setTimeout(150_000);
-    const title = 'Izmišljena knjiga o školskim vrtovima ' + randomUUID().slice(0, 6);
+    const title = 'Probna knjiga o školskim vrtovima ' + randomUUID().slice(0, 6);
     const path = await freshWork(browser, page, 'demo-student-12');
     await addSource(page, title);
     await citeByMention(page);
@@ -191,6 +191,6 @@ test.describe('na mobitelu', () => {
     await openPart(page, 'Izvori');
     const { styled } = await styledList(page);
     await expect(styled).toContainText('Stil: FPZG');
-    await expect(styled).toContainText(`${AUTHOR.family}, ${AUTHOR.given} (2021) ${title}. Zagreb: Izmišljena naklada.`);
+    await expect(styled).toContainText(`${AUTHOR.family}, ${AUTHOR.given} (2021) ${title}. Zagreb: Probna naklada.`);
   });
 });
