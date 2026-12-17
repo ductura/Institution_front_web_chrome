@@ -74,17 +74,7 @@
     border-bottom: 1px solid var(--hairline);
   }
   .byline .details { flex-basis: 100%; min-width: 0; }
-  .byline span + span::before {
-    content: "";
-    display: inline-block;
-    vertical-align: middle;
-    margin-inline-end: 9px;
-    width: 3px;
-    height: 3px;
-    background: currentColor;
-    border-radius: 50%;
-    opacity: .8;
-  }
+  .byline span + span { margin-inline-start: 9px; }
   .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
     font-family: var(--writing, var(--ff-manuscript));
     font-size: calc(clamp(1.09rem, 2.77cqw, 1.32rem) * var(--tz, 1));
@@ -166,7 +156,7 @@
     letter-spacing: -.036em;
   }
   .paper:not([data-paged]) .byline { font-size: .805rem; gap: 5px; padding-bottom: 24px; margin-bottom: 28px; }
-  .byline span + span::before { margin-inline-end: 5px; }
+  .byline span + span { margin-inline-start: 5px; }
   .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
     font-size: calc(clamp(1.1rem, 4.58cqw, 1.22rem) * var(--tz, 1));
     min-height: 55dvh;
@@ -180,7 +170,7 @@
 
 @media screen and (max-width: 382px) {
   .paper:not([data-paged]) .byline { display: grid; gap: 2px; }
-  .byline span + span::before { display: none; }
+  .byline span + span { margin-inline-start: 0; }
 }
 
 @media screen and (max-width: 920px) and (max-height: 540px) {
