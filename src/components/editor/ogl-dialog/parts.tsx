@@ -5,7 +5,7 @@
 //   entry(...)    = button.entry > svg + span(b, small) + svg(ChevronRight, 15)
 //   infoBox(t, b) = div.infoBox > b + p
 //   empty(t)      = div.empty
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 
 import { OGL_GLYPHS, type OglGlyph } from "./glyphs";
 import styles from "./ogl-dialog.module.css";
@@ -19,8 +19,8 @@ export function OglIcon({ name, size = 18 }: { name: OglGlyph; size?: number }) 
   );
 }
 
-export function OglNote({ children }: { children: ReactNode }) {
-  return <p className={styles.note}><OglIcon name="Info" size={15} />{children}</p>;
+export function OglNote({ children, ...rest }: { children: ReactNode } & Omit<HTMLAttributes<HTMLParagraphElement>, "className">) {
+  return <p className={styles.note} {...rest}><OglIcon name="Info" size={15} />{children}</p>;
 }
 
 export function OglEntry({ icon, title, small, ...rest }: { icon: OglGlyph; title: ReactNode; small?: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>) {

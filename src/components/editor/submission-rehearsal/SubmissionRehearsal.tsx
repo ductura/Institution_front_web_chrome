@@ -22,6 +22,7 @@ import { packageRows, type PackageInput } from "../submission-package/package-ro
 import styles from "./SubmissionRehearsal.module.css";
 import { beforeSubmission, declarationText, useDeclarationGate, type GateRead } from "./declaration-gate";
 import { rehearsalMessagesHr as t } from "./messages.hr";
+import { OglIcon } from "../ogl-dialog/parts";
 import { loadRequirements, rangeDetail, readRehearsal, wordsLabel, type Requirements } from "./rehearsal-model";
 
 export type ConsentRead =
@@ -226,10 +227,11 @@ function RehearsalDialog({
   // ED-OGL-6: the sample editor's sheet (#modal) with its .entry rows and #modal h3 headings; what is read stays the same.
   return <Dialog open sheet wide title={showPackage ? packageText.title : t.title} initialFocus={intro} onClose={close} closeLabel={t.close} actions={<>
     {showPackage ? <Button tone="quiet" onClick={() => switchView(false)}>{t.backToRehearsal}</Button> : <>
-      {onPrintPreview && <Button tone="quiet" onClick={() => leaveFor(onPrintPreview)}>{t.print}</Button>}
       <Button ref={packageButton} tone="quiet" onClick={() => switchView(true)}>{packageText.title}</Button>
     </>}
-    <Button onClick={close}>{t.close}</Button>
+    {/* The sample's `submit(true)`: primary("export", "Pregledaj izvoz", "FileDown") leads to the export preview. */}
+    {onPrintPreview && !showPackage ? <Button onClick={() => leaveFor(onPrintPreview)}><OglIcon name="FileDown" />{t.print}</Button> : null}
+    <Button tone={onPrintPreview && !showPackage ? "quiet" : undefined} onClick={close}>{t.close}</Button>
   </>}>
     <div className={styles.sheet}>
     {showPackage ? <>

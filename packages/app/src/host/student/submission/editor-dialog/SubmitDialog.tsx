@@ -31,7 +31,7 @@ import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
-import { Glyph } from "../../../editor/dialogs-b/Glyph";
+import { OglIcon, OglNote, oglStyles as og } from "../../../../../../../src/components/editor/ogl-dialog/parts";
 import styles from "./SubmitDialog.module.css";
 
 export type SubmitDialogProps = {
@@ -88,26 +88,22 @@ function useHeldClose(anchor: RefObject<HTMLElement | null>, held: boolean, step
 
 type Step = 0 | 2;
 
-// ED-OGL-6: the sample's `.entry` rows of `submit()` (ogledni-rad review.js): a stop carries CircleAlert,
-// a warning Info, as the sample marks `ok===false` and `ok===null`. The way to the place stays its own button.
-// Lucide CircleAlert and Send as the sample's vendor/icons.js draws them, joined into one path each.
-const CIRCLE_ALERT = "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 8v4M12 16h.01";
-// Warnings take Lucide TriangleAlert from the same vendor set, so a stop and a warning differ by shape, not only colour.
-const TRIANGLE_ALERT = "m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3M12 9v4M12 17h.01";
-const SEND = "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11zM21.854 2.147l-10.94 10.939";
-
+// ED-OGL-6: the sample's `entry(act, ok ? 'Check' : ok === false ? 'CircleAlert' : 'Info', title, desc)` rows of
+// `submit()` (ogledni-rad review.js): the whole row is one button.entry with ChevronRight, a stop carries CircleAlert,
+// a warning Info. Where the row leads ("Idi na mjesto u radu" ...) stays in its name for assistive technology.
 function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
   const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
   const block = row.severity === "block";
   return (
-    <div className={styles.entry} data-severity={row.severity}>
-      <span className={`${styles.icon} ${block ? styles.block : styles.warn}`}><Glyph d={block ? CIRCLE_ALERT : TRIANGLE_ALERT} /></span>
-      <span className={styles.text}>
+    <button type="button" className={`${og.entry} ${block ? styles.block : ""}`} data-severity={row.severity} data-go={row.go.kind}
+      title={label} onClick={() => onGo(row.go)}>
+      <OglIcon name={block ? "CircleAlert" : "Info"} />
+      <span>
         <b><span className={styles.srOnly}>{block ? t.blocks : t.warns}</span>{row.title}</b>
-        <small>{row.detail}</small>
+        <small>{row.detail}<span className={styles.srOnly}>{`, ${label}`}</span></small>
       </span>
-      <button type="button" className={styles.go} onClick={() => onGo(row.go)}>{label}</button>
-    </div>
+      <OglIcon name="ChevronRight" size={15} />
+    </button>
   );
 }
 
@@ -192,13 +188,13 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         actions={(
           <>
             <Button tone="secondary" onClick={close}>{t.cancel}</Button>
-            <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}><Glyph d={SEND} />{t.confirmSubmit}</Button>
+            <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}><OglIcon name="Send" />{t.confirmSubmit}</Button>
           </>
         )}>
         <span ref={anchor} hidden />
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
-          <span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span>
+          <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro}>
           {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
@@ -216,7 +212,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             <Button tone="secondary" size="small" onClick={decl.reload}>{dt.retry}</Button>
           </>
         )}
-        {ready !== null && (ready.declared === null ? <p className={styles.muted}>{dt.emptyDeclared}</p> : (
+        {ready !== null && (ready.declared === null ? <OglNote>{dt.emptyDeclared}</OglNote> : (
           <div className={styles.q}>
             <StepKv label={dt.tools}>{ready.declared.tools}</StepKv>
             <StepKv label={dt.purpose}>{ready.declared.purpose}</StepKv>
@@ -229,7 +225,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         )}
         <p className={styles.ptitle}>{t.authorship}</p>
         {!notRequired && decl.again && <p className="note" role="status">{dt.staleNotice}</p>}
-        {notRequired && <p className={styles.muted}>{s.declarationWhy}</p>}
+        {notRequired && <OglNote>{s.declarationWhy}</OglNote>}
         {ready !== null && (
           <>
             <label className={styles.check} htmlFor={EDITOR_CONFIRM_ID}>
@@ -238,11 +234,11 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
                 onChange={(event) => void decl.send(event.target.checked)} />
               <span id={CONFIRM_LINE_ID}>{decl.again ? dt.confirmAgain : dt.confirm}</span>
             </label>
-            {ready.declared === null && <p className={styles.muted} id={CONFIRM_WHY_ID}>{dt.fillFirst}</p>}
+            {ready.declared === null && <OglNote id={CONFIRM_WHY_ID}>{dt.fillFirst}</OglNote>}
             {decl.line !== null && <p className="note" role={decl.line.role}>{decl.line.text}</p>}
           </>
         )}
-        {why !== null && !s.canSend && <p className={styles.muted} id={WHY_ID}>{why}</p>}
+        {why !== null && !s.canSend && <OglNote id={WHY_ID}>{why}</OglNote>}
         {!s.offline && s.gate.kind === "unavailable" && (
           <Button tone="secondary" size="small" onClick={() => { s.readGate(); decl.reload(); }}>{st.declarationRetry}</Button>
         )}
@@ -276,7 +272,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
         <span ref={anchor} hidden />
         {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
-        <div className={styles.infoBox}><b>{title}</b><span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span></div>
+        <div className={styles.infoBox}><b>{title}</b><p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p></div>
         <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
           onReload={() => void s.load()} onRetry={() => void s.load()} onCheck={() => void s.check()} checking={s.checking}
           recheck={s.recheck.state} saved={s.saved} />

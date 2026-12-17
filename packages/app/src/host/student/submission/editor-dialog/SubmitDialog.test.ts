@@ -153,11 +153,14 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(text).toContain(t.warnsGroup);
     expect(text.indexOf(t.blocksGroup)).toBeLessThan(text.indexOf(t.warnsGroup));
     // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
-    const iconOf = (severity: string) => dialog().querySelector(`[data-severity="${severity}"] svg[aria-hidden="true"] path`)?.getAttribute("d");
+    const iconOf = (severity: string) => dialog().querySelector(`[data-severity="${severity}"] svg[aria-hidden="true"]`)?.innerHTML;
     expect(iconOf("block")).toBeTruthy();
     expect(iconOf("warn")).toBeTruthy();
     expect(iconOf("block")).not.toBe(iconOf("warn"));
-    await click(button(t.goToPlace));
+    // The sample's whole-row button.entry; its name still says where it leads.
+    const place = dialog().querySelector<HTMLButtonElement>('button[data-go="pos"]');
+    expect(place?.textContent).toContain(t.goToPlace);
+    await click(place);
     expect(onGoToPos).toHaveBeenCalledWith(42);
   });
 

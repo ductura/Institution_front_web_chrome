@@ -1,13 +1,5 @@
-/* ED-OGL-6 §12: the sample editor's `saveState` sheet (public/ogledni-rad editor.css: .infoBox, #modal h3,
-   .preview with its ins/del), drawn with the sheet's --pk-* tokens. */
-.infoBox {
-  margin: 0 0 4px;
-  padding: 15px 16px;
-  border: 1px solid var(--pk-edge, var(--rule-2));
-  border-radius: 13px;
-  background: var(--pk-soft, transparent);
-}
-
+/* ED-OGL-6 §12: the sample editor's `saveState` sheet (public/ogledni-rad editor.css: #modal h3,
+   .preview with its ins/del; the infoBox is the shared ogl-dialog layer), drawn with the sheet's --pk-* tokens. */
 .heading {
   margin: 14px 0 9px;
   font-size: 1.03rem;
