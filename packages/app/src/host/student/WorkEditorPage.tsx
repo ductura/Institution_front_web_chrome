@@ -65,6 +65,7 @@ import { courseIdOf } from "../editor/sources-mention/required-literature";
 import { MarksHost } from "../editor/marks/MarksHost";
 import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
+import { ResumePositionHost } from "../editor/resume/ResumePositionHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
 import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
@@ -351,6 +352,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ReadAloudHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
+              {/* ED-STUD-OTVORI-ZADNJE: the work opens where the student last wrote; kept on this device only. */}
+              <ResumePositionHost workId={assignmentId} />
             </>} />,
         });
       }

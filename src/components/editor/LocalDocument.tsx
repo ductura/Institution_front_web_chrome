@@ -205,6 +205,11 @@ export function useLocalWordsIfAny(): number | null {
   return value && value.phase !== "loading" ? value.words : null;
 }
 
+/** True once the provider has read the saved text into the editor (phase "ready"); false while loading or outside one. */
+export function useLocalReadyIfAny(): boolean {
+  return useContext(LocalDocumentContext)?.phase === "ready";
+}
+
 /** The id of the document of this provider, for what the work keeps beside its text (chapter deadlines); "" outside one. */
 export function useLocalDocumentId(): string {
   return useContext(LocalDocumentContext)?.documentId ?? "";
