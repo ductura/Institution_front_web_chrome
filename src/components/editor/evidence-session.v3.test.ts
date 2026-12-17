@@ -151,7 +151,7 @@ describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
 describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
   it("ordinary signed typing checks restore intents without reading unrelated timing history", async () => {
     const journal = openJournal();
-    const recordRestore = vi.fn(async () => true);
+    const recordRestore = vi.fn(async () => "recorded" as const);
     const session = sessionFor(journal, 3, revisionZero(3), {
       network: { online: () => true, onOnline: () => () => {} }, recordRestore,
     });

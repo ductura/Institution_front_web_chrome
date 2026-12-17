@@ -44,7 +44,7 @@ describe("recording the exact confirmed restore revision", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it.each([[401, "unauthorized", "signedOut"], [404, "not_found", "unavailable"], [503, "unavailable", "unavailable"]] as const)(
+  it.each([[401, "unauthorized", "signedOut"], [404, "not_found", "rejected"], [422, "invalid_input", "rejected"], [400, "bad_request", "unavailable"], [503, "unavailable", "unavailable"]] as const)(
     "maps HTTP %s without claiming a recorded label", async (status, code, kind) => {
       expect(await postRevisionRestore("rad-1", 2, 5, reply({ code }, status).api)).toEqual({ kind });
     },

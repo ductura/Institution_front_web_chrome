@@ -55,7 +55,7 @@ export default function RestoreHost({ documentId, history, port, onRestored }: {
     return () => { active = false; };
   }, [documentId, history, round]);
 
-  const record = (from: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting">) => {
+  const record = (from: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting" | "refused">) => {
     const at = next.current++;
     setRestored((labels) => recordRestored(labels, at, from, confirmed));
     setAnnounced(confirmed ? null : text.pending);
@@ -65,6 +65,7 @@ export default function RestoreHost({ documentId, history, port, onRestored }: {
     // Pending: the label turns confirmed when the server's receipt comes, and the list is read again.
     // No upper bound on purpose: each operation's receipt waits on its own, and the text
     // stays in the sheet and the journal, so the page keeps asking while it is open.
+    // Only a label the server refused for good ends the wait; it then stays unconfirmed.
     void awaitRestoreReceipt(receipt === undefined ? real : { ...real, receipt }, active).then((ok) => {
       if (!ok || !active()) return;
       setRestored((labels) => confirmRestored(labels, at));

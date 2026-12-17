@@ -112,7 +112,7 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
   it("sends no restore annotation once the sign-in ended", async () => {
     const fetchImpl = vi.fn<FetchLike>(async () => Response.json({ outcome: "recorded", revision: 5 }));
     const built = restoreDeps(fetchImpl, () => false);
-    expect(await built.recordRestore!(2, 5)).toBe(false);
+    expect(await built.recordRestore!(2, 5)).toBe("retry");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -126,7 +126,7 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledOnce());
     signedIn = false;
     respond(Response.json({ outcome: "recorded", revision: 5 }));
-    expect(await recording).toBe(false);
+    expect(await recording).toBe("retry");
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
@@ -134,12 +134,30 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
     const fetchImpl = vi.fn<FetchLike>(async () => Response.json({ outcome: "already_recorded", revision: 5 }));
     const built = restoreDeps(fetchImpl, () => true);
     expect(built.schemaVersion).toBe(4);
-    expect(await built.recordRestore!(2, 5)).toBe(true);
+    expect(await built.recordRestore!(2, 5)).toBe("recorded");
     expect(fetchImpl).toHaveBeenCalledOnce();
     const [url, init] = fetchImpl.mock.calls[0]!;
     expect(url).toBe(restoreUrl);
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({ fromRevision: 2, revision: 5 });
+  });
+
+  it.each([
+    ["no matching revision", () => Response.json({ outcome: "no_matching_revision" })],
+    ["404", () => Response.json({ error: "not_found" }, { status: 404 })],
+    ["422", () => Response.json({ error: "invalid_input" }, { status: 422 })],
+  ])("a label the server will never take (%s) is final, not asked again", async (_name, answer) => {
+    const fetchImpl = vi.fn<FetchLike>(async () => answer());
+    expect(await restoreDeps(fetchImpl, () => true).recordRestore!(2, 5)).toBe("final");
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["503", () => Response.json({ error: "unavailable" }, { status: 503 })],
+    ["a revision other than the asked one", () => Response.json({ outcome: "recorded", revision: 6 })],
+  ])("a label the server could not take now (%s) is asked again", async (_name, answer) => {
+    const fetchImpl = vi.fn<FetchLike>(async () => answer());
+    expect(await restoreDeps(fetchImpl, () => true).recordRestore!(2, 5)).toBe("retry");
   });
 
   it("bounds an annotation whose transport ignores abort, then allows the same exact target to retry", async () => {
@@ -149,7 +167,7 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
       const stalled = new Promise<Response>((resolve) => { respond = resolve; });
       const fetchImpl = vi.fn<FetchLike>(() => stalled);
       const built = restoreDeps(fetchImpl, () => true);
-      let answer: boolean | undefined;
+      let answer: string | undefined;
       const recording = built.recordRestore!(2, 5).then((value) => { answer = value; return value; });
       await vi.advanceTimersByTimeAsync(RESTORE_LABEL_TIMEOUT_MS - 1);
       expect(fetchImpl).toHaveBeenCalledOnce();
@@ -158,12 +176,12 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
       expect(firstSignal.aborted).toBe(false);
 
       await vi.advanceTimersByTimeAsync(1);
-      expect(await recording).toBe(false);
+      expect(await recording).toBe("retry");
       expect(firstSignal.aborted).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
 
       fetchImpl.mockResolvedValueOnce(Response.json({ outcome: "already_recorded", revision: 5 }));
-      expect(await built.recordRestore!(2, 5)).toBe(true);
+      expect(await built.recordRestore!(2, 5)).toBe("recorded");
       expect(fetchImpl).toHaveBeenCalledTimes(2);
       expect(fetchImpl.mock.calls.map(([url, init]) => ({ url, method: init.method, body: JSON.parse(String(init.body)) })))
         .toEqual(Array.from({ length: 2 }, () => ({ url: restoreUrl, method: "POST", body: { fromRevision: 2, revision: 5 } })));
@@ -174,7 +192,7 @@ describe("browserEvidenceSessionDeps: exact restore annotations under the same s
       // stays unsuccessful; only the later exact attempt may release its durable intent.
       respond(Response.json({ outcome: "recorded", revision: 5 }));
       await vi.advanceTimersByTimeAsync(0);
-      expect(answer).toBe(false);
+      expect(answer).toBe("retry");
     } finally { vi.useRealTimers(); }
   });
 });

@@ -187,7 +187,7 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
     journal: input.journal,
     documentId: input.documentId,
     recordRestore: async (fromRevision, revision) => {
-      if (!input.current()) return false;
+      if (!input.current()) return "retry";
       const controller = new AbortController();
       const api = createApi({ fetchImpl: (request, init) => fetchImpl(String(request), { ...init, signal: controller.signal }) });
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -198,7 +198,10 @@ export function browserEvidenceSessionDeps(input: BrowserEvidenceInput): Evidenc
             timer = setTimeout(() => { controller.abort(); resolve(null); }, RESTORE_LABEL_TIMEOUT_MS);
           }),
         ]);
-        return input.current() && result?.kind === "recorded";
+        if (!input.current() || result === null) return "retry";
+        if (result.kind === "recorded") return "recorded";
+        // The server will never take this label (no matching revision, no such work, an input it refuses).
+        return result.kind === "notMatched" || result.kind === "rejected" ? "final" : "retry";
       } finally { clearTimeout(timer); }
     },
     open,

@@ -14,7 +14,7 @@ import { canonicalToTiptapV4, createEditorExtensionsV4 } from "@/editor";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
 import { DOC, DOMAIN, PROFILE, journalKit, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
-import { EvidenceSession } from "./evidence-session";
+import { EvidenceSession, type RestoreLabelAnswer } from "./evidence-session";
 import { createIsolatedEdit, type IsolatedEditContext } from "./isolated-edit";
 import { sheetCandidate } from "./LocalDocument";
 import { appChange } from "./origin/origin-tracker";
@@ -48,7 +48,7 @@ function nextDecisionDeadline() {
   };
 }
 
-async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: number, revision: number) => Promise<boolean>) {
+async function setup(net = server(0), withinMs = 1000, recordRestore?: (from: number, revision: number) => Promise<RestoreLabelAnswer>) {
   const journal = openJournal();
   const work: OpenedWork = {
     documentId: DOC, evidenceProfileId: PROFILE, currentRevision: 0, documentHash: REVISION_ZERO_V4_SHA256,
@@ -679,7 +679,7 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
   });
 
   it("saves an applied restore and its durable intent before a synchronous preview hold releases the editor", async () => {
-    const s = await setup(server(0), 1000, async () => false);
+    const s = await setup(server(0), 1000, async () => "retry" as const);
     s.type("Prva verzija"); await s.flush(); await s.evidence.settled();
     s.type(" novije"); await s.flush(); await s.evidence.settled();
     const result = await s.isolated.run(async (context) => {
@@ -718,7 +718,7 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
 
   it.each([undefined, 1])("keeps an isolated edit separate after the first local read aborts (restore source %s)", async (restoreFromRevision) => {
     const labels: number[][] = [];
-    const s = await setup(server(0), 1000, async (from, revision) => { labels.push([from, revision]); return true; });
+    const s = await setup(server(0), 1000, async (from, revision) => { labels.push([from, revision]); return "recorded" as const; });
     s.type("Ranija verzija"); await s.flush(); await s.evidence.settled();
     s.type(" novije"); await s.flush(); await s.evidence.settled();
     const read = s.journal.readEvidence.bind(s.journal);
@@ -747,7 +747,7 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
 
   it("recovers a verified restore label after the page closes without writing the document again", async () => {
     const calls: number[][] = [];
-    const s = await setup(server(0), 1000, async (from, revision) => { calls.push([from, revision]); return false; });
+    const s = await setup(server(0), 1000, async (from, revision) => { calls.push([from, revision]); return "retry" as const; });
     s.type("Ranija verzija");
     await s.flush(); await s.evidence.settled();
     s.type(" s izmjenom");
@@ -772,7 +772,7 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
         journal: drainJournalFor(s.journal, verified!), transport: createEvidenceTransport(s.net.fetchImpl, undefined, verified),
         verifyFor: evidenceVerifierFor(opened),
       }),
-      recordRestore: async (from, revision) => { calls.push([from, revision]); return true; },
+      recordRestore: async (from, revision) => { calls.push([from, revision]); return "recorded" as const; },
       network: { online: () => true, onOnline: () => () => {} },
     });
     sessions.push(reopened);
@@ -784,6 +784,49 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
     expect(await reopened.heldRows()).toBe(0);
   });
 
+  it("lets go of a label the server will never take, so later labels go on and sign-out holds no work", async () => {
+    const calls: number[][] = [];
+    // The first label is refused for good (no matching revision, 404, 422); every later one is taken.
+    const s = await setup(server(0), 1000, async (from, revision) => {
+      calls.push([from, revision]);
+      return revision === 3 ? "final" as const : "recorded" as const;
+    });
+    s.type("Prva verzija"); await s.flush(); await s.evidence.settled();
+    s.type(" novije"); await s.flush(); await s.evidence.settled();
+    const a = await s.isolated.run(async (context) => context.apply(s.replace("Prva verzija")), { restoreFromRevision: 1 });
+    expect(a.kind).toBe("confirmed");
+    if (a.kind !== "confirmed") throw Error(a.kind);
+    // Not taken, so never reported as recorded; the intent is let go and the answer is final, not "waiting".
+    expect(await a.recordRestore?.()).toBe("refused");
+    await expect.poll(async () => s.journal.readRestoreIntents(DOC, (await s.journal.readVerifiedWork(DOC))!)).toEqual([]);
+    expect(await s.evidence.heldRows()).toBe(0);
+    const b = await s.isolated.run(async (context) => context.apply(s.replace("Prva verzija novije")), { restoreFromRevision: 2 });
+    expect(b.kind).toBe("confirmed");
+    if (b.kind !== "confirmed") throw Error(b.kind);
+    expect(await b.recordRestore?.()).toBe("confirmed");
+    expect(calls.filter(([, revision]) => revision === 3)).toHaveLength(1);
+    expect(calls).toContainEqual([2, 4]);
+    expect(await s.evidence.heldRows()).toBe(0);
+    s.evidence.close();
+    await expect(s.journal.destroyForLogout()).resolves.toBeUndefined();
+  });
+
+  it("keeps asking a label the server could not answer now (control)", async () => {
+    const s = await setup(server(0), 1000, async () => "retry" as const);
+    s.type("Prva verzija"); await s.flush(); await s.evidence.settled();
+    s.type(" novije"); await s.flush(); await s.evidence.settled();
+    const a = await s.isolated.run(async (context) => context.apply(s.replace("Prva verzija")), { restoreFromRevision: 1 });
+    expect(a.kind).toBe("confirmed");
+    if (a.kind !== "confirmed") throw Error(a.kind);
+    expect(await a.recordRestore?.()).toBe("waiting");
+    expect(await s.journal.readRestoreIntents(DOC, (await s.journal.readVerifiedWork(DOC))!)).toMatchObject([
+      { fromRevision: 1, confirmedRevision: 3 },
+    ]);
+    expect(await s.evidence.heldRows()).toBe(1);
+    s.evidence.close();
+    await expect(s.journal.destroyForLogout()).rejects.toMatchObject({ code: "unsynced_work" });
+  });
+
   it("drains a second verified restore arriving while the first annotation is in flight without another UI trigger", async () => {
     const calls: number[][] = [];
     let releaseFirst!: () => void;
@@ -791,7 +834,7 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
     const s = await setup(server(0), 1000, async (from, revision) => {
       calls.push([from, revision]);
       if (revision === 3) await first;
-      return true;
+      return "recorded" as const;
     });
     s.type("Prva verzija"); await s.flush(); await s.evidence.settled();
     s.type(" novije"); await s.flush(); await s.evidence.settled();
@@ -812,7 +855,7 @@ describe("isolated special edits through real v4 evidence and signed receipts", 
     const calls: number[][] = [];
     const net = server(0, (body, accept) => accept(body), (body, accept) => accept(body),
       (body, accept) => accept(body, { segmentHash: "a".repeat(64) }));
-    const s = await setup(net, 20, async (from, revision) => { calls.push([from, revision]); return true; });
+    const s = await setup(net, 20, async (from, revision) => { calls.push([from, revision]); return "recorded" as const; });
     s.type("Prva verzija"); await s.flush(); await s.evidence.settled();
     s.type(" novije"); await s.flush(); await s.evidence.settled();
     const result = await s.isolated.run(async (context) => context.apply(s.replace("Prva verzija")), { restoreFromRevision: 1 });

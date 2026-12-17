@@ -269,6 +269,24 @@ describe("restore real port (PIL-D7-OBNOVA)", () => {
     expect(records(fetchImpl)).toEqual([{ fromRevision: 1, revision: 4 }, { fromRevision: 1, revision: 4 }]);
   });
 
+  it.each([
+    ["no matching revision", () => Response.json({ outcome: "no_matching_revision" })],
+    ["404", () => Response.json({ code: "not_found" }, { status: 404 })],
+    ["422", () => Response.json({ code: "invalid_input" }, { status: 422 })],
+  ] as const)("a label the server will never take (%s) is refused once and never asked again", async (_name, answer) => {
+    vi.useFakeTimers();
+    const fetchImpl = serving([3], { record: () => answer() });
+    const editor = fakeEditor();
+    const result = await clientRestorePort(editor, createApi({ baseUrl, fetchImpl })).restore("rad-1", 1, 3);
+    expect(result.kind).toBe("pending");
+    if (result.kind !== "pending" || !result.receipt) throw new Error("no pending label");
+    expect(await result.receipt()).toBe("refused");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await result.receipt()).toBe("refused");
+    expect(records(fetchImpl)).toEqual([{ fromRevision: 1, revision: 4 }]);
+    expect(editor.applied).toHaveLength(1);
+  });
+
   it.each(["recorded", "already_recorded", "no_matching_revision"])("does not confirm an unrelated %s response", async (outcome) => {
     const fetchImpl = serving([3], { record: () => Response.json(outcome === "no_matching_revision" ? { outcome } : { outcome, revision: 2 }) });
     expect(await clientRestorePort(fakeEditor(), createApi({ baseUrl, fetchImpl })).restore("rad-1", 1, 3)).toMatchObject({ kind: "pending" });

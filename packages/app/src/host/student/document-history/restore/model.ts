@@ -12,7 +12,7 @@ export type RestoreOutcome =
   | { readonly kind: "saved" }
   | { readonly kind: "stale"; readonly currentRevision: number }
   /** The text is in the sheet; its exact revision or its persistent restore label still awaits confirmation. */
-  | { readonly kind: "pending"; readonly receipt?: () => Promise<"confirmed" | "signedOut" | "waiting"> }
+  | { readonly kind: "pending"; readonly receipt?: () => Promise<"confirmed" | "signedOut" | "waiting" | "refused"> }
   | { readonly kind: "signedOut" | "unavailable" | "unchanged" };
 
 export interface RestorePort {
@@ -22,7 +22,7 @@ export interface RestorePort {
    * Legacy/test ports may expose their pending receipt here. The real port returns one on each pending
    * outcome so two restores never share another operation's confirmation.
    */
-  receipt?(): Promise<"confirmed" | "signedOut" | "waiting">;
+  receipt?(): Promise<"confirmed" | "signedOut" | "waiting" | "refused">;
 }
 
 /** A restore made on this page: "vraćeno iz verzije N", confirmed or still waiting for the receipt. */
@@ -46,13 +46,14 @@ export function confirmRestored(labels: readonly RestoredLabel[], at: number): r
 export async function awaitRestoreReceipt(port: RestorePort, active: () => boolean): Promise<boolean> {
   if (port.receipt === undefined) return false;
   while (active()) {
-    let answer: "confirmed" | "signedOut" | "waiting";
+    let answer: "confirmed" | "signedOut" | "waiting" | "refused";
     try {
       answer = await port.receipt();
     } catch {
       return false;
     }
-    if (!active() || answer === "signedOut") return false;
+    // A refused label stays unconfirmed for good: stop asking.
+    if (!active() || answer === "signedOut" || answer === "refused") return false;
     if (answer === "confirmed") return true;
   }
   return false;

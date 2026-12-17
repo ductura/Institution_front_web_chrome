@@ -24,7 +24,7 @@ export default function RestoreVersion({
   /** ED-17: the history's comparison (`work.compare.get`), for the preview before "Da, vrati". */
   compare?: (from: number, to: number) => Promise<CompareRead>;
   /** A restore is in the sheet, confirmed or waiting for the receipt; the caller keeps its label (INT-21). */
-  onRecorded?: (fromRevision: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting">) => void;
+  onRecorded?: (fromRevision: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting" | "refused">) => void;
   /** The list is older than the server's head: the caller reads it again (PIL-D7-OBNOVA). */
   onStale?: () => void;
 }) {

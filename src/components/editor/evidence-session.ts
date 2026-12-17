@@ -87,6 +87,9 @@ export type NetworkSignal = {
   onOffline?(listener: () => void): () => void;
 };
 
+/** The server's answer to one restore label: taken, worth asking again, or never to be taken. */
+export type RestoreLabelAnswer = "recorded" | "retry" | "final";
+
 export type EvidenceSessionDeps = {
   journal: EvidenceJournal;
   documentId: string;
@@ -139,8 +142,11 @@ export type EvidenceSessionDeps = {
   newId?: () => string;
   setTimer?: (run: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
-  /** Records only an exact revision whose receipt the journal already verified. */
-  recordRestore?: (fromRevision: number, revision: number) => Promise<boolean>;
+  /**
+   * Records only an exact revision whose receipt the journal already verified. `final`: the server will never take
+   * this label; the restored text is signed and saved already, so the intent is let go instead of asked forever.
+   */
+  recordRestore?: (fromRevision: number, revision: number) => Promise<RestoreLabelAnswer>;
 };
 
 /** The session's snapshot; `closedBy` tells the editor to turn read-only (3d-2c2b). */
@@ -248,6 +254,8 @@ export class EvidenceSession {
   private restoreTimer: unknown = null;
   private restoreRetryMs = 1000;
   private readonly recordedRestores = new Map<string, number>();
+  /** Labels the server answered it will never take: their intents are gone, so the UI must stop waiting. */
+  private readonly refusedRestores = new Map<string, number>();
   private saving = false;
   /** `adoptServer` runs: no write or drain step starts until the journal answered. */
   private adopting = false;
@@ -449,11 +457,13 @@ export class EvidenceSession {
     return applied;
   }
 
-  /** UI and recovery share this idempotent worker; success belongs to this segment and revision only. */
-  async recordRestore(target: EditBoundary): Promise<boolean> {
-    if (target.segmentHash === null || this.closed || this.paused) return false;
+  /** UI and recovery share this idempotent worker; an answer belongs to this segment and revision only. */
+  async recordRestore(target: EditBoundary): Promise<"recorded" | "refused" | "waiting"> {
+    if (target.segmentHash === null || this.closed || this.paused) return "waiting";
     await this.retryRestores();
-    return !this.closed && this.recordedRestores.get(target.segmentHash) === target.revision;
+    if (this.closed) return "waiting";
+    if (this.recordedRestores.get(target.segmentHash) === target.revision) return "recorded";
+    return this.refusedRestores.get(target.segmentHash) === target.revision ? "refused" : "waiting";
   }
 
   private clearRestoreTimer(): void {
@@ -477,10 +487,13 @@ export class EvidenceSession {
           for (const intent of intents) {
             if (this.closed || this.paused || !this.deps.network.online()) return;
             if (intent.confirmedRevision === null) continue;
-            if (!await recordRestore(intent.fromRevision, intent.confirmedRevision)) { failed = true; break; }
+            const answer = await recordRestore(intent.fromRevision, intent.confirmedRevision);
+            if (answer === "retry") { failed = true; break; }
             if (this.closed || this.paused) return;
+            // A final refusal ends the intent too: it holds no text of the work, and kept it would block the
+            // later intents of this work and count as unsynced work at sign-out forever.
             await journal.completeRestoreIntent!(this.id, intent.segmentHash, intent.confirmedRevision);
-            this.recordedRestores.set(intent.segmentHash, intent.confirmedRevision);
+            (answer === "recorded" ? this.recordedRestores : this.refusedRestores).set(intent.segmentHash, intent.confirmedRevision);
           }
         } while (this.restoreAgain && !failed);
       } catch { failed = true; }

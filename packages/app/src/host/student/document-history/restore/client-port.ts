@@ -86,10 +86,12 @@ export function clientRestorePort(editor: RestoreEditor, call: Call = createApi(
     const sameOperation = saved.value.current;
     let verified = saved.kind === "confirmed";
     let recorded = false;
-    const finish = async (): Promise<"confirmed" | "signedOut" | "waiting"> => {
+    let refused = false;
+    const finish = async (): Promise<"confirmed" | "signedOut" | "waiting" | "refused"> => {
       if (editor.signedOut()) return "signedOut";
       if (!sameOperation()) return "waiting";
       if (recorded) return "confirmed";
+      if (refused) return "refused";
       if (!verified && saved.kind === "pending") {
         const answer = await saved.receipt();
         if (answer !== "confirmed") return answer;
@@ -104,21 +106,24 @@ export function clientRestorePort(editor: RestoreEditor, call: Call = createApi(
         if (editor.signedOut()) return "signedOut";
         if (!sameOperation()) return "waiting";
         recorded = answer === "confirmed";
+        refused = answer === "refused";
         return answer;
       }
       const label = await postRevisionRestore(documentId, fromRevision, target.revision, call);
       if (editor.signedOut() || label.kind === "signedOut") return "signedOut";
       if (!sameOperation()) return "waiting";
       recorded = label.kind === "recorded";
-      return recorded ? "confirmed" : "waiting";
+      // No matching revision, no such work or an input it never takes: asking again gets the same answer.
+      refused = label.kind === "notMatched" || label.kind === "rejected";
+      return recorded ? "confirmed" : refused ? "refused" : "waiting";
     };
     let retryMs = 1_000;
-    let inFlight: Promise<"confirmed" | "signedOut" | "waiting"> | null = null;
+    let inFlight: Promise<"confirmed" | "signedOut" | "waiting" | "refused"> | null = null;
     // A pending operation keeps its own target. Backoff also prevents a failed annotation endpoint
     // from turning RestoreHost's waiting loop into a tight request loop.
     const receipt = () => inFlight ??= (async () => {
       try {
-        if (!recorded) await new Promise<void>((resolve) => setTimeout(resolve, retryMs));
+        if (!recorded && !refused) await new Promise<void>((resolve) => setTimeout(resolve, retryMs));
         retryMs = Math.min(retryMs * 2, 30_000);
         return await finish();
       } finally { inFlight = null; }

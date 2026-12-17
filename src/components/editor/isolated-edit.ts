@@ -27,12 +27,12 @@ export type IsolatedEditContext = {
 
 export type IsolatedEditResult<T> =
   | { kind: "confirmed"; value: T; before: EditBoundary; after: EditBoundary;
-      recordRestore?(): Promise<"confirmed" | "waiting" | "signedOut"> }
+      recordRestore?(): Promise<"confirmed" | "waiting" | "signedOut" | "refused"> }
   | { kind: "unchanged"; value: T; before: EditBoundary }
   | { kind: "pending"; value: T; before: EditBoundary; target: EditBoundary;
       /** Tracks only this segment, even if later edits have been made. */
       receipt(): Promise<"confirmed" | "waiting" | "signedOut">;
-      recordRestore?(): Promise<"confirmed" | "waiting" | "signedOut"> }
+      recordRestore?(): Promise<"confirmed" | "waiting" | "signedOut" | "refused"> }
   | { kind: "unavailable" | "conflict" | "signedOut"; applied: boolean };
 
 export type IsolatedEdit = {
@@ -253,10 +253,12 @@ export function createIsolatedEdit(deps: {
         const answer = await receipt();
         const captured = target;
         const restore = options.restoreFromRevision === undefined ? {} : {
-          recordRestore: async (): Promise<"confirmed" | "waiting" | "signedOut"> => {
+          recordRestore: async (): Promise<"confirmed" | "waiting" | "signedOut" | "refused"> => {
             if (!run.current()) return run.signedOut() ? "signedOut" : "waiting";
             const recorded = await evidence.recordRestore(captured);
-            return !run.current() ? run.signedOut() ? "signedOut" : "waiting" : recorded ? "confirmed" : "waiting";
+            if (!run.current()) return run.signedOut() ? "signedOut" : "waiting";
+            // "refused": the server will never take this label; the restored text itself is saved.
+            return recorded === "recorded" ? "confirmed" : recorded;
           },
         };
         if (answer === "confirmed") return { kind: "confirmed", value, before, after: target, ...restore };
