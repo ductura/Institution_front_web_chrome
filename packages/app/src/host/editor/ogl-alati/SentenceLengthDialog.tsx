@@ -3,14 +3,11 @@
 // ED-OGL-7: the sample's "Duljina rečenica" (tools.js `shape`): the selection, or else the paragraph at the cursor, as a
 // bar for every sentence with its word count. It only reads; nothing here edits the document.
 import { useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
 
+import { OglInfoBox, OglModal, OglNote, oglStyles } from "@/components/editor/ogl-modal/OglModal";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
-import { INFO, Glyph } from "../dialogs-b/Glyph";
-import dialogStyles from "../dialogs-b/DialogsB.module.css";
 import { oglAlatiHr } from "./messages.hr";
-import styles from "./ogl-alati.module.css";
 import { sentenceCountLabel, sentenceStats, wordCountLabel } from "./sentence-length";
 
 const t = oglAlatiHr.sentence;
@@ -24,24 +21,21 @@ export function SentenceLengthDialog() {
     setText(empty ? $from.parent.textContent : editor.state.doc.textBetween(from, to, " "));
   }, !!editor);
   const stats = sentenceStats(text ?? "");
+  if (text === null) return null;
   return (
-    <Dialog open={text !== null} sheet title={t.title} onClose={() => setText(null)}
-      actions={<Button tone="primary" onClick={() => setText(null)}>{t.close}</Button>}>
-      {stats.sentences.length === 0 ? <p className={dialogStyles.note}>{t.empty}</p> : (
+    <OglModal title={t.title} onClose={() => setText(null)}>
+      {stats.sentences.length === 0 ? <OglNote>{t.empty}</OglNote> : (
         <>
-          <div className={dialogStyles.box}>
-            <strong>{t.source}</strong>
-            <span>{`${sentenceCountLabel(stats.sentences.length)}, ${wordCountLabel(stats.totalWords)}`}</span>
-          </div>
+          <OglInfoBox title={t.source} body={`${sentenceCountLabel(stats.sentences.length)}, ${wordCountLabel(stats.totalWords)}`} />
           {stats.sentences.map((s, i) => (
-            <div key={i} className={styles.sentence}>
-              <div className={styles.sentenceHead}><i className={styles.meter}><i style={{ width: `${s.width}%` }} /></i><b>{s.words}</b></div>
+            <div key={i} className={oglStyles.sentence}>
+              <div className={oglStyles.flex}><i className={oglStyles.meter}><i style={{ width: `${s.width}%` }} /></i><b>{s.words}</b></div>
               <p>{s.text}</p>
             </div>
           ))}
-          <p className={dialogStyles.note}><Glyph d={INFO} />{t.note}</p>
+          <OglNote>{t.note}</OglNote>
         </>
       )}
-    </Dialog>
+    </OglModal>
   );
 }

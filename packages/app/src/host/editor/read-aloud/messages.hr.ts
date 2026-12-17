@@ -9,6 +9,7 @@ export const readAloudHr = {
   stop: "Zaustavi čitanje",
   voice: {
     menu: "Glas čitanja",
+    dialogTitle: "Čitanje naglas",
     label: "Glas",
     standard: "Zadani glas preglednika",
     noVoices: "Ovaj preglednik ne nudi glasove za čitanje. Možeš koristiti i čitač zaslona svojeg uređaja.",

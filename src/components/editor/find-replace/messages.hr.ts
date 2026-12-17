@@ -23,7 +23,7 @@ export const findReplaceHr = {
     wholeWord: "Cijela riječ",
     hint: "Upiši riječ ili izraz.",
     none: "Nema podudaranja.",
-    found: (count: number) => `Pronađeno: ${count}`,
+    found: (count: number) => `Pronađeno ${count}`,
     hitsLabel: "Pronađene pojave",
     inNote: "Pojava u bilješci ili tablici",
     replace: "Zamijeni",

@@ -2,33 +2,19 @@
 
 // ED-OGL-7: the sample's "Izvoz rada" dialog (tools.js `export`): a row for every way out of the editor. The Word file
 // and the print preview (with our server PDF inside) are the page's own; the plain text and the copy are made here.
-import { useState, type ReactNode } from "react";
-import { Button, Dialog } from "@ductura/ui";
+import { useState } from "react";
 
+import { OglEntry, OglInfoBox, OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
 import { useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { askPrintPreview, askWordDownload } from "../../../../../../src/components/editor/print-export/print-event";
 import { useStudentToast } from "../../student/toast/StudentToasts";
-import { CHEVRON, FILE, FILE_CHECK, Glyph } from "../dialogs-b/Glyph";
-import styles from "../dialogs-b/DialogsB.module.css";
 import { copyText } from "./copy-text";
 import { docParts } from "./doc-parts";
 import { oglAlatiHr } from "./messages.hr";
 import { downloadPlainText, plainTextFileName, workToPlainText } from "./plain-text";
 
 const t = oglAlatiHr.export;
-
-function Row({ icon, title, note, onClick }: { icon: string; title: string; note: string; onClick: () => void }): ReactNode {
-  return (
-    <li>
-      <button type="button" className={styles.row} onClick={onClick}>
-        <Glyph d={icon} />
-        <span className={styles.rowText}><strong>{title}</strong><small>{note}</small></span>
-        <Glyph d={CHEVRON} />
-      </button>
-    </li>
-  );
-}
 
 export function ExportDialog({ title }: { title: string }) {
   const [open, setOpen] = useState(false);
@@ -66,25 +52,24 @@ export function ExportDialog({ title }: { title: string }) {
     close();
   };
 
+  if (!open) return null;
   return (
-    <Dialog open={open} sheet title={manual === null ? t.title : t.manualTitle} onClose={close}
-      actions={<Button tone="primary" onClick={close}>{t.close}</Button>}>
+    <OglModal title={manual === null ? t.title : t.manualTitle} onClose={close}>
       {manual !== null ? (
         <>
-          <p className={styles.note}>{t.manualNote}</p>
-          <textarea className={styles.field} readOnly autoFocus value={manual} onFocus={(e) => e.currentTarget.select()} aria-label={t.manualTitle} />
+          <OglNote>{t.manualNote}</OglNote>
+          <textarea readOnly autoFocus value={manual} onFocus={(e) => e.currentTarget.select()} aria-label={t.manualTitle} />
         </>
       ) : (
         <>
-          <ul className={styles.list}>
-            <Row icon={FILE_CHECK} title={t.docx.title} note={t.docx.note} onClick={() => { close(); askWordDownload(); }} />
-            <Row icon={FILE} title={t.print.title} note={t.print.note} onClick={() => { close(); askPrintPreview(); }} />
-            {live && <Row icon={FILE} title={t.txt.title} note={t.txt.note} onClick={saveText} />}
-            {live && <Row icon={FILE} title={t.copy.title} note={t.copy.note} onClick={() => { void copy(); }} />}
-          </ul>
-          <p className={styles.note}>{t.note}</p>
+          <OglInfoBox title={title} />
+          <OglEntry icon="FileDown" title={t.docx.title} small={t.docx.note} onClick={() => { close(); askWordDownload(); }} />
+          <OglEntry icon="Printer" title={t.print.title} small={t.print.note} onClick={() => { close(); askPrintPreview(); }} />
+          {live && <OglEntry icon="FileText" title={t.txt.title} small={t.txt.note} onClick={saveText} />}
+          {live && <OglEntry icon="Copy" title={t.copy.title} small={t.copy.note} onClick={() => { void copy(); }} />}
+          <OglNote>{t.note}</OglNote>
         </>
       )}
-    </Dialog>
+    </OglModal>
   );
 }

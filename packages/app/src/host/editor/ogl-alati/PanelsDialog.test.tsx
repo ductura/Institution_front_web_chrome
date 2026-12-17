@@ -38,10 +38,10 @@ describe("Prilagodi panele", () => {
   it("keeps Rad on, turns others on and saves the layout", () => {
     mount();
     const boxes = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-    const rad = boxes.find((b) => b.closest("li")?.textContent?.includes(t.rightNames.work));
+    const rad = boxes.find((b) => b.closest("[data-key]")?.textContent?.includes(t.rightNames.work));
     expect(rad?.checked).toBe(true);
     expect(rad?.disabled).toBe(true);
-    const progress = boxes.find((b) => b.closest("li")?.textContent?.includes(t.leftNames.progress));
+    const progress = boxes.find((b) => b.closest("[data-key]")?.textContent?.includes(t.leftNames.progress));
     expect(progress?.checked).toBe(false);
     act(() => { progress?.click(); });
     act(() => { button(t.save).click(); });
