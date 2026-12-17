@@ -156,7 +156,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
                 {replay}
               </div>
               {comparing ? (
-                <section className={styles.section} aria-labelledby="work-history-compare">
+                <section className={`${styles.section} ${styles.compare}`} aria-labelledby="work-history-compare">
                   <h3 id="work-history-compare">{t.compareTitle}</h3>
                   <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
                 </section>
@@ -207,7 +207,7 @@ function CurrentComparisonView({ compared }: { compared: Compared }) {
   if (result === "failed") return <p role="alert">{t.compareCurrentFailed}</p>;
   if (result === "unreadable") return <p role="alert">{t.unreadable}</p>;
   return (
-    <article aria-label={t.compareCurrentTitle(compared.row.name)} data-current-comparison={compared.row.revision}>
+    <article className={styles.compare} aria-label={t.compareCurrentTitle(compared.row.name)} data-current-comparison={compared.row.revision}>
       <Notice>{compared.row.day}</Notice>
       {result.changed ? (
         <>

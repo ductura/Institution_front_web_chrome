@@ -6,6 +6,28 @@
   color: var(--pk-note, var(--ink-3));
 }
 
+/* ED-OGL-6 §8: the sample's `.preview` (editor.css) for the differences the student's history shows, only
+   under the editor look. VersionComparison and DiffView are shared with teacher screens and stay as they are there. */
+:global([data-editor-look]) .compare [role="group"] > p:not([aria-hidden]) {
+  margin-block: 12px;
+  padding: 15px;
+  border-radius: 10px;
+  background: var(--pk-paper, var(--paper));
+  color: var(--work-ink, inherit);
+  font: 1.08rem/1.5 Newsreader, Georgia, serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:global([data-editor-look]) .compare ins {
+  background: #66bd844d;
+  text-decoration: none;
+}
+
+:global([data-editor-look]) .compare del {
+  background: #da806b4d;
+}
+
 .list {
   list-style: none;
   margin: 0;
