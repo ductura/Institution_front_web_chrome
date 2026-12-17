@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
 import styles from "./Panels.module.css";
 
@@ -14,8 +14,8 @@ export function TitleRow({ title, children }: { title: string; children?: ReactN
   return <div className={styles.titleRow}><h3>{title}</h3>{children}</div>;
 }
 
-export function InfoBox({ title, children }: { title?: string; children: ReactNode }) {
-  return <section className={styles.infoBox}>{title ? <b>{title}</b> : null}{children}</section>;
+export function InfoBox({ title, children, ...rest }: { title?: string; children: ReactNode } & HTMLAttributes<HTMLElement>) {
+  return <section className={styles.infoBox} {...rest}>{title ? <b>{title}</b> : null}{children}</section>;
 }
 
 /** A row of a panel: the name, a small line under it and something at the end. A button when it has a handler. */

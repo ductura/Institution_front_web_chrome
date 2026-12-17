@@ -6,6 +6,7 @@
 import { useMemo } from "react";
 
 import { requestDialog, useDialogOffered } from "@/components/editor/commands/dialog-request";
+import { InfoBox, TitleRow } from "../../../../../../src/components/editor/panels/parts";
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { holePositions } from "../praznine/holes";
@@ -89,10 +90,11 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
   const open = rows.filter((row) => row.ok === false).length;
   return (
     <div className={styles.root} data-provjera="">
-      <div className={styles.head}><h3>{p.title}</h3>{lekta
+      {/* ED-OGL-5: the sample's title row and infoBox (panels/parts). */}
+      <TitleRow title={p.title}>{lekta
         ? <button type="button" className={styles.cap} data-bare="" aria-haspopup="dialog" onClick={() => requestDialog("lekta")}><Cap /> Lekta</button>
-        : <span title={p.rules} className={styles.cap}><Cap /></span>}</div>
-      <div className={styles.card} data-provjera-count={open}><b>{open > 0 ? p.toReview(open) : p.nothingOpen}</b><p>{p.cardText}</p></div>
+        : <span title={p.rules} className={styles.cap}><Cap /></span>}</TitleRow>
+      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}><p>{p.cardText}</p></InfoBox>
       <ul className={styles.list}>
         {rows.map((row) => (
           <li key={row.id}>
