@@ -56,6 +56,24 @@ describe("ekran učitavanja ustanove sa znakom s poslužitelja", () => {
     expect(host!.textContent).not.toContain("Invented University");
   });
 
+  it("zadržava mjesta za znak i naziv sveučilišta dok čeka odgovor i nakon pogreške slike", async () => {
+    let respond!: (response: Response) => void;
+    stubFetch(() => new Promise<Response>((resolve) => { respond = resolve; }));
+    await mount({ context, locale: "hr" });
+    const heading = host!.querySelector("h1")!;
+    const mark = heading.previousElementSibling!;
+    const university = heading.nextElementSibling!;
+    expect(mark.textContent).toBe("D");
+    expect(university.textContent).toBe("");
+    await act(async () => { respond(Response.json(answer)); });
+    await settle();
+    expect(heading.nextElementSibling).toBe(university);
+    expect(university.textContent).toBe(answer.universityNameHr);
+    act(() => { mark.querySelector("img")!.dispatchEvent(new Event("error")); });
+    expect(heading.previousElementSibling).toBe(mark);
+    expect(mark.textContent).toBe(answer.shortLabel);
+  });
+
   it("uspjeh na engleskom ne pokazuje hrvatski naziv", async () => {
     stubFetch(async () => Response.json({ ...answer, logo: null }));
     await mount({ context, locale: "en" });

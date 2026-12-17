@@ -124,6 +124,25 @@ describe("onWake", () => {
     expect(wake).toHaveBeenCalledTimes(3);
   });
 
+  it("updates the clock on staging return without duplicating a pending poll", () => {
+    const win = new EventTarget();
+    const doc = Object.assign(new EventTarget(), { visibilityState: "hidden" });
+    const read = vi.fn();
+    const clock = vi.fn();
+    const stop = onWake(win, doc, read, clock);
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(clock).not.toHaveBeenCalled();
+    doc.visibilityState = "visible";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(clock).toHaveBeenCalledTimes(1);
+    expect(read).not.toHaveBeenCalled();
+    win.dispatchEvent(new Event("online"));
+    expect(read).toHaveBeenCalledTimes(1);
+    stop();
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(clock).toHaveBeenCalledTimes(1);
+  });
+
   it("stops listening once stopped", () => {
     const { win, doc, wake, stop } = setup();
     stop();

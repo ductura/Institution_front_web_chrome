@@ -19,6 +19,11 @@ export const readingSettingsHr = {
     faster: "Najbrže",
     note: "Nova brzina vrijedi od sljedeće rečenice.",
   },
+  view: {
+    shell: "Sučelje", dark: "Grafit", light: "Bjelokost",
+    sheet: "Papir", sheetLight: "Svijetli", sheetDark: "Tamni",
+    size: (percent: number) => `Veličina teksta ${percent} %`, smaller: "Manji", larger: "Veći",
+  },
   reset: "Vrati na zadano",
   resetDone: "Prikaz i čitanje vraćeni su na zadano.",
   done: "Gotovo",

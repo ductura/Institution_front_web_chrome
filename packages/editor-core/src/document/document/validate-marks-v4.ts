@@ -18,7 +18,7 @@ import type { ValidationError } from "./validate";
 
 type Raw = Record<string, unknown>;
 
-export const STRING_MARKS = new Set(["bold", "italic", "sup", "sub", "imported"]);
+export const STRING_MARKS = new Set(["bold", "italic", "underline", "sup", "sub", "imported"]);
 /** Each mark with attributes: its required and optional attributes (§3). */
 export const OBJECT_MARKS: ReadonlyMap<string, { required: string[]; optional: string[] }> = new Map([
   ["highlight", { required: ["color"], optional: [] }],

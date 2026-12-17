@@ -79,12 +79,14 @@ function markAll(editor: Editor, marks: readonly TextRange[]) {
   editor.view.dispatch(editor.state.tr.setMeta(MARKS, DecorationSet.create(doc, decorations)).setMeta("addToHistory", false));
 }
 
-export function ReadOnlySheetText({ document, marks, onRange, label }: {
+export function ReadOnlySheetText({ document, marks, onRange, label, insideReader = false }: {
   document: LiveTextDocument;
   marks: readonly TextRange[];
   /** The teacher's selection as a comment place (B-10); absent where nobody comments. */
   onRange?: (range: TextRange) => void;
   label?: string;
+  /** One tab stop when a keyboard-accessible reading region owns scrolling and delegates focus. */
+  insideReader?: boolean;
 }) {
   const source = useMemo(() => editorOf(document), [document]);
   const content = source.content;
@@ -111,7 +113,7 @@ export function ReadOnlySheetText({ document, marks, onRange, label }: {
           "aria-multiline": "true",
           "aria-readonly": "true",
           "aria-label": label ?? messagesHr.liveView.documentLabel,
-          tabindex: "0",
+          tabindex: insideReader ? "-1" : "0",
           spellcheck: "false",
           class: "manuscript",
         },
@@ -124,7 +126,7 @@ export function ReadOnlySheetText({ document, marks, onRange, label }: {
     shown.current = start.content;
     setEditor(made);
     return () => { setEditor(null); made.destroy(); };
-  }, [label, source.version]);
+  }, [label, source.version, insideReader]);
 
   // A new verified copy replaces the text, and the marks are laid again over it.
   useEffect(() => {

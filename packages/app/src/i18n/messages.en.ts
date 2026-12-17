@@ -1,6 +1,6 @@
 import type { StageVersionsText } from "../host/shared/milestone-versions/messages.hr";
 import type { ExerciseRubricDefaults } from "../host/exercise-rubric/publication";
-import type { publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
+import type { publishedAssessmentHr, publishedExerciseRubricHr } from "../host/student/rubric/messages.hr";
 import type { exercisePublicationHr } from "../host/teacher/work/rubric/messages.hr";
 import type { InterviewSuggestMessages } from "../host/teacher/interview/suggest-messages";
 import type { ProfileMessages } from "./messages.hr";
@@ -90,6 +90,7 @@ export const pageLabelsEn = {
   receiptCheck: "Receipt check",
   originThresholds: "Thresholds per origin kind",
   pilotMetrics: "Pilot measures",
+  consumption: "Consumption by institution",
   actionLog: "Log of actions",
   problemReports: "Problem reports",
   institutionBranding: "Institution mark",
@@ -97,21 +98,29 @@ export const pageLabelsEn = {
   infrastructure: "Infrastructure",
   systemEvents: "System events",
   consoleLog: "Console action log",
+  operatorLog: "Operator action log",
+  systemAlarms: "Alarms and incidents",
   securityKey: "Security key",
   liveSessions: "Live sessions",
   operatorTools: "Diagnostic and repair tools",
   operatorSettings: "Settings",
   operatorGuide: "Guide",
   appSwitch: "Application switch",
+  infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",
   courseOpenings: "Opened courses",
+  newYear: "New academic year",
   usageMetrics: "System use",
   profileCoverage: "Lekta profile coverage",
   mentorWorkload: "Mentor workload",
+  thesisReport: "Report for the dean's office",
   workAccess: "Access trail",
   lektaTools: "Lekta tools",
   lektaSources: "Check against your own sources",
+  lektaReport: "Lekta report of your work",
+  lektaRepair: "Lekta repair of your work's format",
+  lektaHistory: "Progress across versions of your work",
   milestoneTemplate: "Milestone template",
   thesisOverview: "Final and graduate theses",
   workTemplate: "Work template",
@@ -124,6 +133,7 @@ export const pageLabelsEn = {
   infoContact: "Contact",
   infoTerms: "Terms of use",
   infoPrivacy: "Privacy",
+  infoImprint: "Legal notice",
   studomatEntry: "Entry from Studomat",
   myCourse: "My course",
   enrolChosenCourse: "Enrol in the chosen course",
@@ -154,6 +164,8 @@ export const hostTextEn = {
   signInNoRoleTitle: "Signed in",
   signInNoRoleBody: "This account has no role yet, so your space cannot be opened.",
   signOutFailed: "Signing out did not work. Please try again.",
+  signOutConfirmedTitle: "You are signed out of Ductura",
+  signOutProviderPending: "Finishing sign-out of AAI@EduHr.",
   signOutAll: "Sign out of all sessions",
   signIn: "Sign in",
   deadlineExtensions: "Deadline extension",
@@ -171,6 +183,7 @@ export const hostTextEn = {
   questionnaireExport: "Questionnaire export",
   mentorPracticeJournal: "Students' practice journals",
   workTeam: "My team",
+  addinWord: "Link a document from Word",
   workTeams: "Teams on the assignment",
   teacherPeerReview: "Peer review among students",
   teacherCodeTests: "Tests for the assignment",
@@ -196,6 +209,7 @@ export const noticeReadEn = {
 export const teacherWorkEn = {
   loading: "Checking access to the work…",
   unavailable: "Access to the work cannot be checked right now.",
+  awaitingPublication: "The work was returned for revision. You’ll see the last submission until the student shares an updated draft.",
   liveUnavailable: "The text of the work is not available right now. Ductura is trying to reconnect.",
 };
 
@@ -300,6 +314,24 @@ export const stageVersionsEn: StageVersionsText = {
   onlyChanged: "Only changed",
   compareSame: "Choose two different versions.",
   versionOption: (format: string, when: string) => `${format}, uploaded ${when}`,
+  facts: {
+    title: "Data from the file",
+    note: "This information is stated by the file itself. It may be inaccurate or altered and is not proof of authorship.",
+    loading: "Loading data from the file…",
+    notFound: "This version has no data from the file.",
+    unavailable: "Data from the file is not available right now.",
+    notStated: "The file does not state this",
+    createdAt: "The file states: created",
+    modifiedAt: "The file states: last modified",
+    editingMinutes: "The file states: editing time",
+    revisionCount: "The file states: number of revisions",
+    application: "The file states: program",
+    applicationVersion: "The file states: program version",
+    trackedChangeCount: "The file states: number of tracked changes",
+    rsidCount: "The file states: number of rsid marks",
+    minutes: (n: number) => `${n} min`,
+    otherApplication: "Another program",
+  },
   cloud: {
     open: "Import version history from OneDrive / Google Drive",
     openFor: (stage: string) => `Import version history from OneDrive / Google Drive for the stage: ${stage}`,
@@ -396,3 +428,17 @@ export const interviewSuggestEn: InterviewSuggestMessages = {
   failed: "The suggestion is not available right now. Try again or add a question yourself.",
   saveFailed: "The question was not saved on the server. Try again.",
 };
+
+export const publishedAssessmentEn = {
+  heading: "Teacher's assessment",
+  loading: "Loading the assessment…",
+  empty: "The assessment has not been published yet.",
+  unavailable: "The assessment is unavailable right now.",
+  retry: "Try again",
+  gone: "The assessment is not available for this work.",
+  published: "Published: {date}.",
+  corrected: "This is a correction: it replaces an assessment published earlier.",
+  levelOf: "Level {n} of 3",
+  noDescriptor: "No description.",
+  feedbackHeading: "Teacher's explanation",
+} satisfies Record<keyof typeof publishedAssessmentHr, string>;

@@ -5,11 +5,11 @@
  * only "change n of N" (D-143, D-239).
  */
 
-import type { DocumentNodeV3, InlineNodeV3 } from "@/domain/document";
+import { isMark, type CoverV4, type DocumentNodeV3, type DocumentNodeV4, type InlineNode, type InlineNodeV3, type InlineNodeV4, type TextNodeV4 } from "@/domain/document";
 import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
-import type { ReplayChangeKind } from "@/client/replay-record/replay-timeline";
-import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
-import { tiptapToCanonical, tiptapToCanonicalV3 } from "@/editor";
+import type { ReplayAnnotation, ReplayChangeKind } from "@/client/replay-record/replay-timeline";
+import type { EvidenceSourceV4 } from "@/domain/forensics/evidence-segment-v2";
+import { tiptapToCanonical, tiptapToCanonicalV3, tiptapToCanonicalV4 } from "@/editor";
 import { pluralHr } from "@/lib/i18n/hr";
 import { groupHr } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -33,12 +33,57 @@ function v3Sources(json: unknown): unknown[] | null {
   return Array.isArray(json.attrs.sources) ? json.attrs.sources : [];
 }
 
-/**
- * The blocks of the replayed document, or null when the editor's JSON is no
- * canonical document. A document of v3 (INT-23) is read as v3, so its
- * citations, footnotes and cross references stay in it; a v1 document as before.
- */
+// Keep rich data with each projected snapshot, never by id: two steps can have
+// the same ids but different text, marks, table cells or cover fields.
+const richBlocks = new WeakMap<DocumentNodeV3, DocumentNodeV4>();
+const covers = new WeakMap<readonly DocumentNodeV3[], CoverV4>();
+export const replayRichBlock = (node: DocumentNodeV3) => richBlocks.get(node);
+export const replayCover = (nodes: readonly DocumentNodeV3[]) => covers.get(nodes);
+
+function projectText(child: TextNodeV4): InlineNode {
+  return { type: "text", text: child.text, marks: child.marks.filter(isMark) };
+}
+
+function projectInline(child: InlineNodeV4): InlineNodeV3 {
+  if (child.type === "text") return projectText(child);
+  // Like all inline atoms a formula contributes no characters to ProseMirror
+  // textContent. Retain its slot so selections and note numbers stay aligned.
+  if (child.type === "inlineFormula") return { type: "text", text: "", marks: [] };
+  return child;
+}
+
+function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
+  const { id } = block;
+  switch (block.type) {
+    case "heading": return { type: "heading", id, level: block.level, children: block.children.map(projectText) };
+    case "quote":
+    case "bulletItem":
+    case "paragraph": return { type: block.type, id, children: block.children.map(projectInline) };
+    case "orderedItem":
+    case "codeBlock": return { type: "paragraph", id, children: block.children.map(projectInline) };
+    // Step ranges and paragraph history both address the top-level box.
+    case "box": return { type: "paragraph", id, children: block.children.flatMap(p => p.children.map(projectInline)) };
+    case "formula":
+    case "pageBreak":
+    case "image":
+    case "table": return { type: "paragraph", id, children: [] };
+  }
+}
+
+/** Read the schema selected by the editor. V4 includes a cover attribute even
+ * when null. Do not retry malformed v4 data with a more permissive reader. */
 export function replayBlocks(json: unknown): DocumentNodeV3[] | null {
+  if (isObject(json) && isObject(json.attrs) && Object.hasOwn(json.attrs, "cover")) {
+    const result = tiptapToCanonicalV4(json);
+    if (!result.ok) return null;
+    const nodes = result.doc.nodes.map(block => {
+      const node = projectBlock(block);
+      richBlocks.set(node, block);
+      return node;
+    });
+    if (result.doc.cover) covers.set(nodes, result.doc.cover);
+    return nodes;
+  }
   if (v3Sources(json) !== null) {
     const result = tiptapToCanonicalV3(json);
     return result.ok ? result.doc.nodes : null;
@@ -80,7 +125,19 @@ export function atomLabel(child: InlineNodeV3, sources: readonly unknown[]): str
 /** Characters as a reader counts them: code points, so one emoji is one. */
 export const characters = (text: string): number => Array.from(text).length;
 
-export const sourceLabel = (source: EvidenceSourceV2): string => t.sources[source];
+export const sourceLabel = (source: EvidenceSourceV4): string => t.sources[source];
+
+/** The server names the action, not the person or any quoted text. */
+export function annotationLabel({ restore, suggestion }: ReplayAnnotation = {}): string | null {
+  const labels = [];
+  if (restore) labels.push(fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision }));
+  if (suggestion) labels.push("Prihvaćen prijedlog nastavnika");
+  return labels.length === 0 ? null : labels.join("; ");
+}
+
+export function changeSourceLabel(change: ReplayAnnotation & { source: EvidenceSourceV4 }): string {
+  return annotationLabel(change) ?? sourceLabel(change.source);
+}
 
 function counted(n: number, forms: { one: string; few: string; many: string }): string {
   return fill(pluralHr(n, forms.one, forms.few, forms.many), { count: n });
@@ -93,7 +150,13 @@ function counted(n: number, forms: { one: string; few: string; many: string }): 
 export type ChangePart = { ordinal: number | null; removed: string; inserted: string };
 
 /** The line read out for change `index`: "Promjena 12: umetnut 1 znak u odlomku 2." */
-export function describeChange(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[]): string {
+export function describeChange(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[], annotation?: ReplayAnnotation): string {
+  const label = annotationLabel(annotation);
+  const description = describeParts(index, kind, parts);
+  return label === null ? description : `${label}. ${description}`;
+}
+
+function describeParts(index: number, kind: ReplayChangeKind, parts: readonly ChangePart[]): string {
   if (parts.length === 0) return fill(t.changeBare, { n: index });
   const said = parts.map(({ ordinal, removed, inserted }) => {
     const out = characters(removed);
@@ -218,7 +281,7 @@ export function historyRows(history: readonly ParagraphHistoryEntry[], at: numbe
       label: fill(label, { n: entry.index }),
       text: versionText(entry.after),
       replacedBy: replacedInGap ? t.historyInGap : next === undefined ? t.historyNotYet : fill(t.historyBy, { n: next.index }),
-      source: sourceLabel(entry.source),
+      source: changeSourceLabel(entry),
     });
     const before = resumedText(entry);
     if (before !== undefined) {
@@ -302,12 +365,18 @@ export function editOf(before: string | null, after: string | null, shown: strin
  * keeps every key as a change, and one key alone would mark a single letter.
  */
 export function runEditOf(history: readonly ParagraphHistoryEntry[], n: number, shown: string): ParagraphEdit | null {
-  const changes = history.flatMap((e) => (e.entry === "change" ? [e] : []));
-  let i = changes.findIndex((e) => e.index === n);
-  if (i < 0) return null;
-  const last = changes[i]!;
-  while (i > 0 && changes[i - 1]!.index === changes[i]!.index - 1 && changes[i - 1]!.source === last.source) i--;
-  return editOf(changes[i]!.before, last.after, shown);
+  let i = history.findIndex((e) => e.entry === "change" && e.index === n);
+  const last = history[i];
+  if (last?.entry !== "change") return null;
+  let first = last;
+  // Consecutive indices can straddle a gap. Never highlight unobserved edits as part of this run.
+  while (i > 0 && !last.restore && !last.suggestion) {
+    const previous = history[--i]!;
+    if (previous.entry !== "change" || previous.index !== first.index - 1
+      || previous.source !== last.source || previous.restore || previous.suggestion) break;
+    first = previous;
+  }
+  return editOf(first.before, last.after, shown);
 }
 
 /** Where each paragraph touched by change `n` was changed, for the word by word marking. */

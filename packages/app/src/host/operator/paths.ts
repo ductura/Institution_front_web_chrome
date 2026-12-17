@@ -12,7 +12,11 @@ export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
 /** KONZ-PRIKAZ-WEB: the console's log of actions (ops.action-log.get), for the operator and the network engineer. */
 export const CONSOLE_LOG = "/operater/dnevnik-konzole";
+/** NF-O-DNEVNIK-WEB: the operator's log of the system's actions (ops.action-log.get), with filters by institution, action and period. */
+export const OPERATOR_LOG = "/operater/dnevnik-operatera";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
+/** NF-O-ALARMI-WEB: the open alarms and the incidents, linked from the state of the system. */
+export const ALARMS = "/operater/alarmi";
 /** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-ALATI-WEB: the audited diagnostic and repair tools, for the network engineer and the faculty's administrator. */
@@ -27,6 +31,8 @@ export const OPERATOR_SETTINGS = "/operater/postavke";
 export const OPERATOR_GUIDE = "/operater/upute";
 /** OPER-PREKIDAC: the one switch of the whole system (ops.app-state), for the operator alone. */
 export const APP_SWITCH = "/operater/prekidac-aplikacije";
+/** OPER-INFRA-DODJELA: the operator grants and revokes the permission "infrastruktura" (ops.infrastructure-permissions). */
+export const INFRASTRUCTURE_PERMISSION = "/operater/dopustenje-infrastruktura";
 
 /**
  * Old /operater addresses: the three faculty pages that moved to /ustanova, and the topology, now a section of

@@ -45,6 +45,9 @@ async function openDrawer(page, name) {
 }
 
 async function selectLayout(page, panel, name, layout) {
+  // STUD-2: on the left the settings sit in the menu that the last row "Prikaz" opens.
+  const view = panel.locator('details[data-rail-view]');
+  if (await view.count() && !(await view.evaluate((d) => d.open))) await view.locator('> summary').click();
   await button(panel, name).click();
   const settings = dialog(page, name);
   const option = settings.getByRole('group', { name: 'Raspored', exact: true })
@@ -84,7 +87,9 @@ if (process.env.DUCTURA_STOG === '1') {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
         const pinnedPanel = page.getByRole('complementary', { name: PANEL, exact: true });
-        await expect(button(page, RAIL)).toHaveAttribute('aria-expanded', 'false');
+        // STUD-3: the rail stands pinned down to 1090 px (BREAKPOINTS.rail, as in the package), a drawer below it.
+        const railPinned = width > 1090;
+        await expect(button(page, RAIL)).toHaveAttribute('aria-expanded', railPinned ? 'true' : 'false');
         await expect(dialog(page, RAIL)).toBeHidden();
         if (width === 1250) {
           await expect(pinnedPanel).toHaveCSS('width', '340px');
@@ -95,22 +100,25 @@ if (process.env.DUCTURA_STOG === '1') {
         }
         await axe(page);
 
-        const rail = await openDrawer(page, RAIL);
-        await expect(rail).toHaveCSS('position', 'fixed');
-        await expect(rail).toHaveCSS('width', '320px');
-        await expect(rail.getByText(width === 640 ? 'Dvije razine' : 'Popis', { exact: true })).toBeVisible();
-        await axe(page);
-        await page.keyboard.press('Escape');
-        await expect(rail).toBeHidden();
-        await expect(button(page, RAIL)).toBeFocused();
+        if (!railPinned) {
+          const rail = await openDrawer(page, RAIL);
+          await expect(rail).toHaveCSS('position', 'fixed');
+          await expect(rail).toHaveCSS('width', '320px');
+          await expect(rail.getByText(width === 640 ? 'Dvije razine' : 'Popis', { exact: true })).toBeVisible();
+          await axe(page);
+          await page.keyboard.press('Escape');
+          await expect(rail).toBeHidden();
+          await expect(button(page, RAIL)).toBeFocused();
+        }
 
         if (width <= 1050) {
           const panel = await openDrawer(page, PANEL);
-          await expect(panel).toHaveCSS('width', '380px');
+          // STUD-1: at 760 px and below the panel is the phone's bottom sheet across the whole width.
+          await expect(panel).toHaveCSS('width', width <= 760 ? `${width}px` : '380px');
           await expect(panel.getByRole('tab', { name: 'Izvori', exact: true })).toHaveAttribute('aria-selected', 'true');
           await axe(page);
-          // Click the part of the backdrop outside the right drawer.
-          await page.mouse.click(12, HEIGHT / 2);
+          // Click the part of the backdrop outside the drawer: left of the side drawer, above the bottom sheet.
+          await page.mouse.click(12, width <= 760 ? 12 : HEIGHT / 2);
           await expect(panel).toBeHidden();
           await expect(button(page, PANEL)).toBeFocused();
         }
@@ -135,13 +143,13 @@ if (process.env.DUCTURA_STOG === '1') {
       await selectLayout(page, right, 'Prilagodi desni panel', /^Uz tekst/);
       await expect(right.getByRole('heading', { name: 'Komentari ovdje', exact: true })).toBeVisible();
       await selectLayout(page, right, 'Prilagodi desni panel', /^Ikone uz rub/);
-      await button(right, 'Komentari').click();
-      await expect(button(right, 'Komentari')).toHaveAttribute('aria-pressed', 'true');
-      await expect(right.getByRole('heading', { name: 'Komentari', exact: true })).toBeVisible();
+      await button(right, 'Mentor').click();
+      await expect(button(right, 'Mentor')).toHaveAttribute('aria-pressed', 'true');
+      await expect(right.getByRole('heading', { name: 'Mentor', exact: true })).toBeVisible();
 
       await openWork(page, workUrl);
       await expect(left.getByText('Dvije razine', { exact: true })).toBeVisible();
-      await expect(button(right, 'Komentari')).toBeVisible();
+      await expect(button(right, 'Mentor')).toBeVisible();
       await page.setViewportSize({ width: 1050, height: HEIGHT });
       const bottom = await openDrawer(page, PANEL);
       await expect(bottom).toHaveCSS('height', `${HEIGHT * 0.76}px`);

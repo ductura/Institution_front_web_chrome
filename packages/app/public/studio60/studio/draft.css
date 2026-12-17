@@ -1,0 +1,43 @@
+#app { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#app #head, #draft-bar, #app #dock {
+  display: flex; align-items: center; gap: 12px; padding: 10px max(16px, calc((100% - 824px)/2));
+}
+#app #head { min-height: 64px; justify-content: space-between; }
+#head .brand { display: flex; align-items: center; text-decoration: none; color: var(--text); }
+#app button { padding: 6px 9px; min-height: 36px; }
+#app button:hover:not(:disabled) { background: var(--hover); }
+#draft-bar { color: var(--sub); font-size: .88rem; flex-wrap: wrap; }
+#draft-bar #edition { color: var(--gold); }
+#draft-bar #saved { margin-right: auto; }
+#app #scroll { width: min(100%, 824px); margin-inline: auto; }
+#writing { counter-reset: chapter; }
+#paper #writing h2 { margin: 6cqw 0 2cqw; counter-increment: chapter; }
+#paper #writing h2:first-child { margin-top: 0; }
+#writing h2::before { content: counter(chapter) ". "; color: var(--paperaccent); }
+#writing p { margin: 0 0 1.15em; }
+#writing [contenteditable] { min-height: 1.5em; white-space: pre-wrap; overflow-wrap: anywhere; scroll-margin-block: 20px; }
+#writing [contenteditable]:focus { outline: none; box-shadow: -3px 0 var(--etched); padding-left: 8px; margin-left: -8px; }
+#writing [data-bold] { font-weight: 600; }
+#writing [data-italic] { font-style: italic; }
+#writing [data-highlight] { background-color: #fae7bc; }
+#writing table { font: 400 .96rem/1.5 var(--ui); width: 100%; margin: 1em 0; border-collapse: collapse; table-layout: fixed; }
+#writing table caption { caption-side: top; font-weight: 600; margin-bottom: 8px; }
+#writing table td { border: 1px solid var(--linepaper); padding: 8px 10px; }
+#writing table [contenteditable]:focus { outline: 1px solid var(--etched); margin: 0; padding: 0; box-shadow: none; }
+#app #dock { display: none; }
+#restore { max-width: min(95vw, 430px); padding: 24px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+#restore p { margin: 13px 0 20px; }
+#restore button { padding: 10px 16px; }
+#restore::backdrop { background: #0008; }
+@media (max-width:760px) {
+  #app #dock:not(:empty) { display: flex; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); gap: 1px; min-height: 49px; justify-content: space-evenly; }
+  #app #dock button { padding-inline: 5px; flex: 1; min-height: 42px; }
+  #app #head, #draft-bar, #app .head-actions { gap: 3px; font-size: .82rem; }
+  #app #head, #draft-bar { padding: 5px 10px; }
+  #app #head .brand span { display: none; }
+  #app #head button { padding-inline: 6px; }
+  #draft-bar #saved { flex: 1 1 100%; order: 2; font-size: .76rem; }
+  #draft-bar #edition { margin-right: auto; }
+  #draft-bar button { padding-inline: 3px; }
+}
+#app #dock button[hidden] { display: none; }

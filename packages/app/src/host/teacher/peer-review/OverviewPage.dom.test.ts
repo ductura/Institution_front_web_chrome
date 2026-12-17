@@ -178,6 +178,125 @@ describe("the teacher's peer-review page in the browser", () => {
     });
   });
 
+  describe("optional moderation", () => {
+    const m = t.moderation;
+    const pending = { reviewId: R1, reviewer: p("Ana", "Babić"), author: p("Iva", "Čović"),
+      moderated: true, moderation: "awaiting", state: "submitted" };
+    const detail = { reviewId: R1, moderation: "awaiting", submittedAt: "2026-12-03T10:00:00.000Z",
+      byRubric: [{ key: "argument", label: "Argument", text: "Jasan je drugi odlomak." }],
+      general: "Opći zaključak.", reason: null, response: null };
+    const setup = (decide: (body?: unknown) => Answer, state = "open", get = () => ok(detail)) => apiOf({
+      "peer-review.round.get": () => roundView(state, { ...ROUND, moderated: true, allocatedAt: "2026-12-02T10:00:00.000Z" }),
+      "peer-review.teacher-overview.get": () => ok({ allocations: [pending] }),
+      "peer-review.review.get": get,
+      "peer-review.moderation.post": decide,
+    });
+
+    it("opts in at creation only, with the three prompts available in Studio", async () => {
+      let saved = false;
+      const { call, calls } = apiOf({
+        "peer-review.round.get": () => saved ? roundView("not_allocated", { ...ROUND, moderated: true }) : roundView("none", null),
+        "peer-review.round.put": () => { saved = true; return ok({ round: { ...ROUND, moderated: true } }); },
+        ...idle,
+      });
+      await render(h(OverviewPage, { assignmentId: A, call }));
+      expect(host.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(false);
+      await click(field(t.round.moderated));
+      await click(button(t.round.preset));
+      await type(field(t.round.opensAt), "1. 12. 2026. 09:00");
+      await type(field(t.round.dueAt), "10. 12. 2026. 18:30");
+      await submit();
+      expect(calls.find(c => c.id === "peer-review.round.put")!.input.body).toMatchObject({
+        moderated: true, rubrics: t.round.prompts.map(label => ({ label })),
+      });
+      expect(host.querySelector("input[type=checkbox]")).toBeNull();
+      expect(text()).toContain(t.round.moderatedSaved);
+      expect(text()).not.toContain(t.overview.unreadable);
+      await submit();
+      expect(calls.filter(c => c.id === "peer-review.round.put").at(-1)!.input.body).not.toHaveProperty("moderated");
+    });
+
+    it("fetches only the requested attempt, validates a private reason and refreshes the state on return", async () => {
+      const { call, calls } = setup(() => ok({ reviewId: R1 }, 201));
+      await render(h(OverviewPage, { assignmentId: A, call }));
+      expect(button(t.overview.withdraw)).toBeUndefined();
+      expect(calls.some(c => c.id === "peer-review.review.get")).toBe(false);
+      await click(button(m.open));
+      expect(calls.find(c => c.id === "peer-review.review.get")!.input.params).toEqual({ assignmentId: A, reviewId: R1 });
+      expect(text()).toContain("Jasan je drugi odlomak.");
+      expect(text()).toContain("Opći zaključak.");
+      await click(host.querySelector("summary"));
+      await click(button(m.request));
+      expect(text()).toContain(m.empty);
+      await type(field(m.reason), "x".repeat(601));
+      await click(button(m.request));
+      expect(text()).toContain(t.withdraw.errors.tooLong);
+      expect(calls.some(c => c.id === "peer-review.moderation.post")).toBe(false);
+      await type(field(m.reason), "  Objasni zaključak. ");
+      expect(button(m.approve)?.disabled).toBe(true);
+      await click(button(m.request));
+      expect(calls.filter(c => c.id === "peer-review.moderation.post").map(c => c.input)).toEqual([{
+        params: { assignmentId: A, reviewId: R1 }, query: undefined, body: { action: "return", reason: "Objasni zaključak." },
+      }]);
+      expect(text()).toContain(m.sentBack);
+      expect(calls.filter(c => c.id === "peer-review.teacher-overview.get")).toHaveLength(2);
+    });
+
+    it("allows approval after the deadline, without a return or a reason", async () => {
+      const { call, calls } = setup(() => ok({ reviewId: R1 }, 201), "closed");
+      await render(h(OverviewPage, { assignmentId: A, call }));
+      await click(button(m.open));
+      expect(button(m.request)).toBeUndefined();
+      expect(text()).toContain(m.afterDeadline);
+      await click(button(m.approve));
+      expect(calls.find(c => c.id === "peer-review.moderation.post")!.input.body).toEqual({ action: "approve" });
+      expect(text()).toContain(m.shared);
+    });
+
+    it("shows a returned or approved review read-only, with its own reason or author response", async () => {
+      for (const [moderation, state, message] of [["returned", "pending", "Pritom pojasni postupak."],
+        ["approved", "submitted", "Dopunit ću postupak."]] as const) {
+        const { call } = apiOf({
+          "peer-review.round.get": () => roundView("open", { ...ROUND, moderated: true }),
+          "peer-review.teacher-overview.get": () => ok({ allocations: [{ ...pending, moderation, state }] }),
+          "peer-review.review.get": () => ok({ ...detail, moderation,
+            reason: moderation === "returned" ? message : null, response: moderation === "approved" ? message : null }),
+        });
+        await render(h(OverviewPage, { assignmentId: A, call }));
+        expect(!!button(t.overview.withdraw)).toBe(moderation === "approved");
+        await click(button(m.read));
+        expect(text()).toContain(message);
+        expect(button(m.request)).toBeUndefined();
+        expect(button(m.approve)).toBeUndefined();
+        await click(button(m.close));
+        expect(text()).not.toContain(message);
+      }
+    });
+
+    it("never shows a mismatched review or publishes an unread or refused attempt", async () => {
+      const { call, calls } = setup(() => fail(409, "conflict"), "open", () => ok({ ...detail, reviewId: "other" }));
+      await render(h(OverviewPage, { assignmentId: A, call }));
+      await click(button(m.open));
+      expect(text()).not.toContain("Opći zaključak.");
+      expect(button(m.approve)).toBeUndefined();
+      expect(calls.some(c => c.id === "peer-review.moderation.post")).toBe(false);
+      await render(h(OverviewPage, { assignmentId: A, call: setup(() => fail(409, "conflict")).call }));
+      await click(button(m.open));
+      await click(button(m.approve));
+      expect(text()).toContain(m.conflict);
+      expect(text()).not.toContain(m.shared);
+    });
+
+    it("discards the overview if the review read loses permission", async () => {
+      const { call } = setup(() => ok({}), "open", () => fail(403, "forbidden"));
+      await render(h(OverviewPage, { assignmentId: A, call }));
+      await click(button(m.open));
+      expect(text()).not.toContain("Ana Babić");
+      expect(text()).not.toContain("Opći zaključak.");
+      expect(host.querySelector("form")).toBeNull();
+    });
+  });
+
   describe("the overview", () => {
     const rows = [
       { reviewId: R1, reviewer: p("Petra", "Zorić"), author: p("Ana", "Babić"), state: "submitted" },

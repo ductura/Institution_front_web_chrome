@@ -474,7 +474,7 @@
 /* The tick and the "…" of a line, on its right; they show on hover or focus (always on a touch screen). */
 .actions {
   position: absolute;
-  top: 50%;
+  top: 24px;
   right: 6px;
   display: flex;
   gap: 2px;
@@ -528,11 +528,62 @@
   }
 }
 
-/* What the "…" offers: hide this line, stop showing its kind, or show it again. */
+/* The words under a line (DIZ-OBAVIJESTI-RADNJE): mark read, snooze for an hour, archive, or take it back; quiet, no box, no colour. */
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  padding: 0 12px 6px 46px;
+}
+
+.rowActions:empty {
+  display: none;
+}
+
+.rowAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: 500 12px / 1.2 var(--ff-ui);
+  cursor: pointer;
+}
+
+.rowAction .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.rowAction:hover {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+.rowAction:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+/* Under a snoozed line: when it comes back. */
+.returns {
+  margin-right: auto;
+  padding-left: 8px;
+  color: var(--ink-2);
+  font: 400 12px / 1.2 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What the "…" offers: stop showing the kind of this line. */
 .menu {
   position: absolute;
   z-index: 2;
-  top: calc(50% + 16px);
+  top: 42px;
   right: 6px;
   display: grid;
   min-width: 200px;
@@ -611,6 +662,38 @@
   overflow-x: auto;
   scrollbar-width: none;
   font-variant-numeric: tabular-nums;
+  /* On a narrow screen the five views do not fit one row: they wrap onto a second row, each fully readable
+     (the calmer choice than a strip that scrolls and hides one). The pill keeps its look on one row. */
+  flex-wrap: wrap;
+  border-radius: 20px;
+}
+
+/* Four filters use two equal rows. With five, give the short “Sve” less room than “Nepročitane”. */
+@media (max-width: 480px) {
+  .views.views {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  .views.views > button {
+    grid-column: span 4;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+    justify-content: center;
+    padding: 4px;
+    font-size: 13px;
+    text-align: center;
+    /* "Nepročitane (3)" may take two lines on the narrowest screens rather than be cut. */
+    white-space: normal;
+  }
+
+  .views.views:has(> button:nth-of-type(5)) > button:first-of-type {
+    grid-column: span 2;
+  }
+
+  .views.views:has(> button:nth-of-type(5)) > button:nth-of-type(n + 2):nth-of-type(-n + 3) {
+    grid-column: span 3;
+  }
 }
 
 /* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
@@ -650,6 +733,8 @@
   width: 16px;
   height: 16px;
 }
+
+.empty .markAll { margin-inline: auto; min-height: 44px; }
 
 .markAll:hover {
   background: color-mix(in oklch, var(--ink) 7%, transparent);
@@ -878,6 +963,15 @@
   .label {
     display: none;
   }
+}
+
+@media (max-width: 640.98px) and (min-height: 480px) {
+  .iconButton, .more, .tab { min-width: 44px; }
+  .iconButton, .more, .tab, .rowAction, .menuItem, .rest, .markAll { min-height: 44px; }
+  .menu { top: 46px; }
+  .rest { margin-top: 0; }
+  .meta { flex-wrap: wrap; gap: 2px 8px; }
+  .foot { white-space: normal; overflow-wrap: anywhere; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

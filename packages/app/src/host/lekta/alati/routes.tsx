@@ -9,7 +9,7 @@ export default function AlatiRoute() {
   const { base, page, role } = useHost();
   return (
     <section className="page" data-role={role ?? undefined}>
-      <AlatiPage title={page.label} sourcesHref={appHref(base, "/student/lektini-alati/izvori")} />
+      <AlatiPage title={page.label} sourcesHref={appHref(base, "/student/lektini-alati/izvori")} reportHref={appHref(base, "/student/lektini-alati/izvjestaj")} repairHref={appHref(base, "/student/lektini-alati/popravak")} historyHref={appHref(base, "/student/lektini-alati/povijest")} />
     </section>
   );
 }

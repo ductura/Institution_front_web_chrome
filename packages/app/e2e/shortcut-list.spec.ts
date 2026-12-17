@@ -65,7 +65,7 @@ async function serverV4(page: Page) {
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
     const result = JSON.parse(response.body ?? "{}");
     delete result.schemaVersion;
-    return route.fulfill({ json: {
+    return route.fulfill({ headers: { "ductura-underline": "v4" }, json: {
       ...result, workKind: "text", workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256,
       documentHash: createHash("sha256").update(jcs).digest("hex"),
       document: Buffer.from(jcs).toString("base64"),
@@ -114,6 +114,14 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Control+I");
     await page.keyboard.type("Koso");
     await expect(page.locator(".ProseMirror em", { hasText: "Koso" })).toBeVisible();
+  },
+  underline: async (page) => {
+    await page.keyboard.press("Control+/");
+    await expect(list(page).getByText("Podcrtano", { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+U");
+    await page.keyboard.type("PodcrtaniPrimjer");
+    await expect(page.locator(".ProseMirror u", { hasText: "PodcrtaniPrimjer" })).toBeVisible();
   },
   heading1: async (page) => heading(page, 1),
   heading2: async (page) => heading(page, 2),

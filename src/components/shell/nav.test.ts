@@ -33,7 +33,8 @@ describe("navFor", () => {
 
   it("gives a student her assignments and, from DAN-344 (S02), her courses", () => {
     const student = navFor("student").map((item) => item.href);
-    expect(student.slice(0, 2)).toEqual(["/student/moji-zadaci", "/student/moji-kolegiji"]);
+    // FUN-MOJ-TJEDAN: the week plan sits right after the assignments.
+    expect(student.slice(0, 3)).toEqual(["/student/moji-zadaci", "/student/moj-tjedan", "/student/moji-kolegiji"]);
   });
 
   it("gives a teacher, from DAN-492 (N-16), the works the teacher mentors", () => {
@@ -66,7 +67,7 @@ describe("navFor", () => {
 
   it("gives a student, from DAN-309 (B2), her works right after her courses", () => {
     const student = navFor("student").map((item) => item.href);
-    expect(student.slice(0, 3)).toEqual(["/student/moji-zadaci", "/student/moji-kolegiji", "/student/moji-radovi"]);
+    expect(student.slice(0, 4)).toEqual(["/student/moji-zadaci", "/student/moj-tjedan", "/student/moji-kolegiji", "/student/moji-radovi"]);
     expect(student).toContain("/student/nastavi-pisati");
     expect(student).toContain("/student/upis-u-kolegij");
   });
@@ -75,7 +76,7 @@ describe("navFor", () => {
   it("shows the mentorship request as a main place only when the student may ask for a mentor", () => {
     expect(navFor("student").some((item) => item.href === "/student/zahtjev-za-mentorstvo")).toBe(false);
     const open = navFor("student", undefined, { mentorship: true });
-    expect(open.map((item) => item.href).slice(0, 5)).toEqual(["/student/moji-zadaci", "/student/moji-kolegiji", "/student/moji-radovi", "/student/nastavi-pisati", "/student/zahtjev-za-mentorstvo"]);
+    expect(open.map((item) => item.href).slice(0, 6)).toEqual(["/student/moji-zadaci", "/student/moj-tjedan", "/student/moji-kolegiji", "/student/moji-radovi", "/student/nastavi-pisati", "/student/zahtjev-za-mentorstvo"]);
     expect(open.find((item) => item.href === "/student/zahtjev-za-mentorstvo")).toMatchObject({ label: "Zahtjev za mentorstvo" });
     expect(open.find((item) => item.href === "/student/zahtjev-za-mentorstvo")?.group).toBeUndefined();
     expect(navFor("teacher", undefined, { mentorship: true }).some((item) => item.href === "/student/zahtjev-za-mentorstvo")).toBe(false);
@@ -131,6 +132,7 @@ describe("navFor", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
+      { href: "/operater/dnevnik-operatera", label: "Dnevnik radnji operatera" },
       { href: "/operater/dnevnik-konzole", label: "Dnevnik radnji konzole" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
@@ -168,6 +170,7 @@ describe("navFor", () => {
       { href: "/ustanova/znak-ustanove", label: "Znak ustanove", group: "more" },
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota", group: "more" },
       { href: "/operater/dogadaji", label: "Događaji sustava", group: "more" },
+      { href: "/operater/dnevnik-operatera", label: "Dnevnik radnji operatera", group: "more" },
       { href: "/operater/dnevnik-konzole", label: "Dnevnik radnji konzole", group: "more" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ", group: "more" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava", group: "more" },

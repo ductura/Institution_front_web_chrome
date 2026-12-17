@@ -4,6 +4,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c60";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d50";
@@ -68,9 +69,20 @@ async function server(page: Page, notice: unknown, replies: Reply[]): Promise<Se
   return state;
 }
 
-async function skipGuide(page: Page) {
-  const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
+async function selectAssistant(page: Page) {
+  const mobile = (page.viewportSize()?.width ?? 1280) <= 760;
+  const drawer = page.getByRole("dialog", { name: "Bočni panel" });
+  if (mobile) {
+    const toggle = page.getByRole("button", { name: "Bočni panel" });
+    await toggle.focus();
+    await page.keyboard.press("Enter");
+    await expect(drawer).toBeVisible();
+  }
+  const tab = (mobile ? drawer : page).getByRole("tab", { name: /^Pomoćnik/ });
+  await expect(tab).toBeVisible();
+  await tab.focus();
+  await page.keyboard.press("Enter");
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = [], pick: string | null = "formatting") {
@@ -78,14 +90,7 @@ async function openChat(page: Page, notice: unknown = noticeBody(), replies: Rep
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  if ((page.viewportSize()?.width ?? 1280) <= 640) {
-    const drawer = page.getByRole("button", { name: "Bočni panel" });
-    await drawer.focus();
-    await page.keyboard.press("Enter");
-  }
-  const tab = page.getByRole("tab", { name: "Asistent" });
-  await tab.focus();
-  await page.keyboard.press("Enter");
+  await selectAssistant(page);
   const chat = page.locator("[data-assistant-chat]");
   await expect(chat).toBeVisible({ timeout: 15_000 });
   // ED-D-SVRHE-PREKIDACI: nothing is picked for the student; the tests pick a purpose on the grid.
@@ -231,12 +236,7 @@ test.describe("ED-10 Asistent", () => {
     await expect(chat.getByRole("alert")).toContainText("Asistent trenutačno ne odgovara.");
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-assistant-chat]")).toHaveCount(0);
-    const drawer = page.getByRole("button", { name: "Bočni panel" });
-    await drawer.focus();
-    await page.keyboard.press("Enter");
-    const tab = page.getByRole("tab", { name: "Asistent" });
-    await tab.focus();
-    await page.keyboard.press("Enter");
+    await selectAssistant(page);
     const again = page.locator("[data-assistant-chat]");
     await expect(again.getByLabel("Upit Asistentu")).toHaveValue("Drugo izmišljeno pitanje koje ne stigne");
     await again.getByRole("button", { name: "Pošalji Asistentu" }).click();

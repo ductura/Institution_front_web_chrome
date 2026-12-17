@@ -1,6 +1,7 @@
 export const citationMessagesHr = {
   cite: "Navod",
   insert: "Umetni navod",
+  insertShort: "Umetni",
   sources: "Izvori za navod",
   chooseAgain: "Odaberi drugi izvor",
   noSources: "Dodajte izvor u Literaturu.",

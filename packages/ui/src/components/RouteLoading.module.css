@@ -83,3 +83,12 @@
     padding: var(--space-5) var(--gutter-r) var(--space-8) var(--gutter-l);
   }
 }
+
+/* Reserve the layout and expose the status immediately. Only the decorative
+   panel waits, so a quick route change does not flash a skeleton. */
+@media (prefers-reduced-motion: no-preference) {
+  .column { transition: opacity 90ms ease-out 100ms; }
+  @starting-style {
+    .column { opacity: 0; }
+  }
+}

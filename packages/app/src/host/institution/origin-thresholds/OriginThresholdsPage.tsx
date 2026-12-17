@@ -41,7 +41,15 @@ const initialDrafts = (rows: readonly OriginThreshold[]) =>
 /** One form for all six kinds: one "Spremi" at the bottom writes every changed kind, one message answers. */
 function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
   const [drafts, setDrafts] = useState<Record<OriginKind, Draft>>(() => initialDrafts(rows));
+  const form = useRef<HTMLDivElement>(null);
   const [errors, setErrors] = useState<Partial<Record<OriginKind, FieldErrors>>>({});
+  useEffect(() => {
+    if (Object.keys(errors).length) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [errors]);
+  const edit = (origin: OriginKind, field: keyof Draft, value: string) => {
+    setNote("");
+    setDrafts(current => ({ ...current, [origin]: { ...current[origin], [field]: value } }));
+  };
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<Failure | undefined>();
   const [note, setNote] = useState("");
@@ -112,7 +120,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
   };
 
   return (
-    <div className={fields.fields} aria-busy={busy}>
+    <div ref={form} className={fields.fields} aria-busy={busy}>
       {stale && (
         <>
           <Notice tone="warn">{t.stale}</Notice>
@@ -123,16 +131,19 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
         const row = rowOf(origin);
         const name = t.kinds[origin];
         const draft = drafts[origin];
+        const original = draftOf(row);
+        const problems = errors[origin] && (original.percent !== draft.percent || original.strictness !== draft.strictness)
+          ? checkDraft(draft) : undefined;
         return (
           <Card key={origin} level={2} title={name}>
             <div className={fields.fields}>
               <SummaryList rows={[{ id: "current", label: t.current, value: row === undefined ? t.none : t.shown(row.thresholdPercent, row.strictness) }]} />
               <FieldGrid>
-                <TextField label={t.percent} hint={t.percentHint} error={errors[origin]?.percent} inputMode="numeric" busy={busy}
-                  value={draft.percent} onChange={(event) => setDrafts({ ...drafts, [origin]: { ...draft, percent: event.target.value } })} />
-                <Select label={t.strictnessLabel} placeholder={t.strictnessPick} hint={t.strictnessHint} error={errors[origin]?.strictness} busy={busy}
+                <TextField label={t.percent} hint={t.percentHint} error={problems?.percent} inputMode="numeric" busy={busy}
+                  value={draft.percent} onChange={(event) => edit(origin, "percent", event.target.value)} />
+                <Select label={t.strictnessLabel} placeholder={t.strictnessPick} hint={t.strictnessHint} error={problems?.strictness} busy={busy}
                   options={STRICTNESS.map((value) => ({ value, label: t.strictness[value] }))}
-                  value={draft.strictness} onChange={(event) => setDrafts({ ...drafts, [origin]: { ...draft, strictness: event.target.value } })} />
+                  value={draft.strictness} onChange={(event) => edit(origin, "strictness", event.target.value)} />
               </FieldGrid>
               {row !== undefined && (
                 <div className={fields.actions}>

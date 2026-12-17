@@ -10,6 +10,7 @@ import { buildRecordV3, citeAndFootnote, pasteAt, typeAt, V3_START_JCS } from "@
 
 import { N09Player } from "./ReplayPage";
 import { n09Messages as m } from "./messages.hr";
+import { panelMessages as pm } from "./panel.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
@@ -64,6 +65,7 @@ describe("N09Player marks", () => {
 
   it("stops playback on the paste, and plays past it when pausing is off", async () => {
     const host = await mount();
+    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
     // The frame waited for moves the focus into the window.
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();
@@ -117,5 +119,17 @@ describe("N09Player sheet", () => {
     expect(host.querySelector("[role=document] ins[data-origin=pasted]")).toBeNull();
     expect(host.querySelector("[role=document] mark[data-origin=pasted]")).not.toBeNull();
     expect(pastedText()).toBe(PASTED);
+  });
+
+  it("reads the provenance of the revision that \"Prije\" shows, not of the one after the change", async () => {
+    const host = await mount();
+    const pasted = () => host.querySelectorAll("[role=document] [data-origin=pasted]");
+    // The paste goes in before the typed "A": read against the text after it, "A" would show as pasted in the before view.
+    act(() => marks(host)[0]!.click());
+    expect(pasted().length).toBeGreaterThan(0);
+    act(() => host.querySelector<HTMLButtonElement>(`button[aria-label="${pm.beforeLabel}"]`)!.click());
+    expect(host.querySelector(`button[aria-label="${pm.afterLabel}"]`)?.getAttribute("aria-pressed")).toBe("true");
+    expect(host.querySelector("[role=document]")!.textContent).not.toContain(PASTED);
+    expect(pasted().length).toBe(0);
   });
 });

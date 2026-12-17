@@ -67,6 +67,7 @@ export const hr = {
       codingSection: "Kodiranje",
       practiceJournal: "Dnevnik prakse",
       deadlinesCalendar: "Rokovi u kalendar",
+      weekPlan: "Moj tjedan",
       lektaTools: "Lektini alati",
       guideAgain: "Ponovi vodič kroz Ducturu",
       // WEB-1404: the student's request for a mentor, until 3. 12. reached only by its path.
@@ -85,6 +86,7 @@ export const hr = {
       pilotMetrics: "Mjerila pilota",
       systemEvents: "Događaji sustava",
       consoleLog: "Dnevnik radnji konzole",
+      operatorLog: "Dnevnik radnji operatera",
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
       infrastructure: "Infrastruktura",

@@ -1,0 +1,8 @@
+.block { max-width:100%; min-width:0; overflow-x:auto; margin:1em 0; }
+.block table { border-collapse:collapse; font:inherit; width:100%; }
+.block caption { text-align:start; font-weight:600; }
+.block td, .block th { padding:.35em .6em; border:1px solid color-mix(in srgb,currentColor 25%,transparent); white-space:pre-wrap; min-width:4em; }
+.block table[data-stripes=true] tbody tr:nth-child(even) { background:color-mix(in srgb,currentColor 5%,transparent); }
+.block hr { border:0; border-top:1px dashed currentColor; opacity:.4; }
+.block aside { border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:6px; padding:1em; }
+.block pre { white-space:pre-wrap; overflow-wrap:anywhere; }

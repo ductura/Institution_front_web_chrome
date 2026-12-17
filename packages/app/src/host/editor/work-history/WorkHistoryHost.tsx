@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
+import { commentReturn } from "../../teacher/n09/entry";
+import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../../../../../../src/components/editor/commands/work-history-event.ts";
 import type { ComparisonApi } from "../../../../../../src/components/editor/diff/comparison-read.ts";
 import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor/LocalDocument";
@@ -33,13 +35,23 @@ export function WorkHistoryHost({ documentId, replayHref, port, client, canSave,
   const known = documentId !== "";
   useEffect(() => {
     if (!known) return undefined;
+    const search = new URLSearchParams(window.location.search);
+    if (search.get("povijest") === "1") setOpen(true);
+    // The Mentor card may not be mounted until its drawer opens on phones.
+    const group = commentReturn(window.location.search) ? "comments"
+      : search.get("usporedi") === "1" && !search.has("povijest") ? "work" : null;
+    const frame = group ? window.requestAnimationFrame(() => requestPanel(group)) : null;
     const asked = (event: Event) => {
       event.preventDefault();
       setOpen(true);
     };
     document.addEventListener(WORK_HISTORY_EVENT, asked);
     const withdraw = offerWorkHistory();
-    return () => { withdraw(); document.removeEventListener(WORK_HISTORY_EVENT, asked); };
+    return () => {
+      if (frame !== null) window.cancelAnimationFrame(frame);
+      withdraw();
+      document.removeEventListener(WORK_HISTORY_EVENT, asked);
+    };
   }, [known]);
   const editor = useLocalEditorIfAny();
   // The text now in the editor, in the shape of a saved version's text, read when a comparison is asked for.

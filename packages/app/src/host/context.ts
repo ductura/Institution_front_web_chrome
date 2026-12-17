@@ -17,7 +17,10 @@ export type HostValue = {
   readonly base: Base;
   readonly page: Page;
   readonly role: ShellRole | null;
+  /** Student display name from the current session, omitted if unavailable. */
+  readonly displayName?: string | null;
   readonly institution: string | null;
+  readonly institutionSlug?: string | null;
   readonly accounts?: readonly SessionRole[];
 };
 

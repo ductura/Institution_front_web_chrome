@@ -6,7 +6,8 @@
  */
 export const DRAFT_PLAN_UNSAVED_KEY = "ductura.draft-plan-unsaved";
 
-const SIGNED_OUT_KEYS: readonly string[] = [DRAFT_PLAN_UNSAVED_KEY];
+export const REVISION_NOTES_KEY = "ductura.revision-plan-notes";
+const SIGNED_OUT_KEYS: readonly string[] = [DRAFT_PLAN_UNSAVED_KEY, REVISION_NOTES_KEY];
 
 type TabStore = Pick<Storage, "removeItem">;
 

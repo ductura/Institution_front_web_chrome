@@ -57,3 +57,24 @@ describe("N-17 accommodation mark (F4-PM2-R08)", () => {
     expect(page.textContent).not.toContain(text.accommodation);
   });
 });
+
+it("counts each filter within the other selection and keeps an empty group until cleared", async () => {
+  const page = await show([card([
+    row("s1", "Ana Izmišljenić", { group: "A", phase: "writing" }),
+    row("s2", "Iva Izmišljenić", { group: "B", submitted: true }),
+  ])]);
+  const selects = page.querySelectorAll<HTMLSelectElement>('[data-testid="n17-filters"] select');
+  const change = (select: HTMLSelectElement, value: string) => act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  change(selects[1]!, "A");
+  expect(selects[0]!.textContent).toContain("Predano (0)");
+  change(selects[0]!, "submitted");
+  expect(selects[1]!.value).toBe("A");
+  expect(selects[1]!.textContent).toContain("A (0)");
+  expect(selects[1]!.textContent).toContain("B (1)");
+  expect(page.textContent).toContain(text.filters.noMatch);
+  act(() => [...page.querySelectorAll("button")].find(b => b.textContent === text.filters.clear)!.click());
+  expect(page.querySelectorAll('[data-testid="n17-row-card"]')).toHaveLength(2);
+});

@@ -126,7 +126,7 @@ if (process.env.DUCTURA_STOG === '1') {
         });
 
         await test.step('Student se upisuje, potvrđuje obavijest i započinje rad: otvara se uređivač slajdova', async () => {
-          await signInDemoStudent(student, 'demo-student-2');
+          await signInDemoStudent(student, 'demo-student-12');
           await student.goto(app('/student/upis-u-kolegij'));
           await student.getByLabel('Kod kolegija').fill(code);
           await student.getByRole('button', { name: 'Upiši', exact: true }).click();
@@ -161,7 +161,7 @@ if (process.env.DUCTURA_STOG === '1') {
 
         await test.step('Sinkronizacija: svjež kontekst bez lokalnog dnevnika čita isti naslov s poslužitelja; axe', async () => {
           const fresh = await freshContext.newPage();
-          await signInDemoStudent(fresh, 'demo-student-2');
+          await signInDemoStudent(fresh, 'demo-student-12');
           await fresh.goto(app(`/student/radni-prostor/${assignmentId}`));
           await expect(fresh.getByRole('textbox', { name: 'Naslov', exact: true }).first()).toHaveValue(title, { timeout: 30_000 });
           await axe(fresh);

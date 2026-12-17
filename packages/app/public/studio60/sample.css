@@ -1,0 +1,20 @@
+/* Shared reference dividers for teacher reviews and the sample workbook. */
+.d30 .d-quote {
+  border: solid var(--gold);
+  border-width: 0 0 0 2px;
+  padding-inline-start: 15px;
+}
+.d30 .d-card.sc-entry, .d30 .d-card.lit-edge {
+  border-width: 1px 1px 1px 3px;
+  border-color: var(--line) var(--line) var(--line) var(--lit-tone, var(--gold));
+  padding-inline-start: clamp(15px,1.55vw,24px);
+}
+.d30 .cc-if { border: solid var(--paperaccent); border-width: 0 0 0 2px; padding-left: 16px; }
+.d30 .mn-context { border: solid var(--linepaper); border-width: 0 0 0 2px; padding-left: 12px; }
+.d30 .mn-alert { border: solid var(--danger); border-width: 0 0 0 3px; padding: 10px 15px; }
+.d30 .rg-leaf details p { border: solid #81602b4a; border-width: 0 0 0 2px; padding-left: 13px; }
+.d30 .wt-card .wt-source { border: solid var(--gold); border-width: 0 0 0 2px; padding: 9px 8px 10px 18px; }
+.paragraph.spotlight:before,.paragraph.comp-here:before,.playing-para { border: solid var(--etched); border-width: 0 0 0 3px; }
+.modal-body blockquote { border: solid var(--gold); border-width: 0 0 0 2px; }
+.stacked p { border: solid #ca8272; border-width: 0 0 0 2px; }
+.pair-box section { border: solid currentColor; border-width: 0 0 0 2px; }

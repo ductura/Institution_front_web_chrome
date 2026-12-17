@@ -17,6 +17,10 @@ export type CommandPaletteProps = {
   title?: string;
   /** The line shown when nothing matches the query. */
   emptyText?: string;
+  clearQueryLabel?: string;
+  status?: string | undefined;
+  rememberRecent?: boolean;
+  onQueryChange?: (query: string) => void;
   /** Runs the chosen command; the palette closes first. */
   onRun: (id: string) => void;
   onClose: () => void;
@@ -26,41 +30,87 @@ export type CommandPaletteProps = {
  * Command palette (Ctrl+K), on the shared Dialog: search field, listbox moved with
  * Up/Down/Enter, groups, disabled items shown. Recent commands are kept locally.
  */
-export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", onRun, onClose }: CommandPaletteProps) {
+export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi", placeholder = "Upišite naredbu", title = "Naredbe", emptyText = "Nema takve naredbe.", rememberRecent = true, clearQueryLabel, status, onQueryChange, onRun, onClose }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<string[]>([]);
-  const [active, setActive] = useState(-1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const keyboardSelection = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
   const listId = useId();
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setQuery("");
-    setRecent(readRecent());
-  }, [open]);
+    setSelectedId(null);
+    setRecent(rememberRecent ? readRecent() : []);
+  }, [open, rememberRecent]);
 
   const items = useMemo(() => visibleCommands(commands, query, recent), [commands, query, recent]);
   const groups = useMemo(() => sections(items, query, recent), [items, query, recent]);
   // Display order follows the groups, so keyboard order does too.
   const flat = useMemo(() => groups.flatMap((g) => g.items), [groups]);
-  useEffect(() => setActive(flat.findIndex((c) => !c.disabled)), [flat]);
+  // Late results can insert a group before the option the user chose.
+  const selected = flat.findIndex((c) => c.id === selectedId && !c.disabled);
+  const active = selected >= 0 ? selected : flat.findIndex((c) => !c.disabled);
+
+  useEffect(() => {
+    keyboardSelection.current = false;
+    if (list.current) list.current.scrollTop = 0;
+  }, [query, open]);
+
+  useEffect(() => {
+    if (keyboardSelection.current && active >= 0) {
+      document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [active, listId]);
+
+  useEffect(() => {
+    if (!open || !list.current) return;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    // Mobile keyboards often resize the visual viewport without changing dvh.
+    const element = list.current.closest("dialog");
+    if (!element || document.documentElement.hasAttribute("data-editor-look")) return;
+    const resize = () => {
+      // The keyboard may also pan the viewport. Leave pinch zoom to the browser.
+      if (viewport.scale > 1 || !viewport.height) return;
+      element.style.setProperty("--palette-height", `${viewport.height}px`);
+      element.style.setProperty("--palette-top", `${viewport.offsetTop || 0}px`);
+    };
+    resize();
+    viewport.addEventListener("resize", resize);
+    viewport.addEventListener("scroll", resize);
+    return () => {
+      viewport.removeEventListener("resize", resize);
+      viewport.removeEventListener("scroll", resize);
+    };
+  }, [open]);
+
+  const changeQuery = (value: string) => {
+    setSelectedId(null);
+    setQuery(value);
+    onQueryChange?.(value);
+  };
 
   const run = (command: Command | undefined) => {
     if (!command || command.disabled) return;
-    const next = pushRecent(recent, command.id);
-    saveRecent(next);
+    if (rememberRecent) saveRecent(pushRecent(recent, command.id));
     onClose();
     onRun(command.id);
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") {
       // Search inputs otherwise consume Escape to clear their text before the dialog handles it.
       event.preventDefault();
       onClose();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActive(moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1));
+      const next = moveIndex(flat, active, event.key === "ArrowDown" ? 1 : -1);
+      keyboardSelection.current = true;
+      setSelectedId(flat[next]?.id ?? null);
     } else if (event.key === "Enter") {
       event.preventDefault();
       run(flat[active]);
@@ -70,14 +120,27 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
   return (
     <Dialog open={open} title={title} onClose={onClose} initialFocus={field}
       actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
-      <div onKeyDown={onKeyDown}>
-        <input ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
-          aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
-          aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-          placeholder={placeholder} autoComplete="off" value={query}
-          onChange={(e) => setQuery(e.target.value)} />
-        <div id={listId} role="listbox" aria-label={title} className={styles.list}>
-          {flat.length === 0 ? <p className={styles.empty}>{emptyText}</p> : null}
+      <div className={styles.content}>
+        <div className={styles.search}>
+          <input onKeyDown={onKeyDown} ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
+            aria-controls={listId} aria-autocomplete="list" aria-label={inputLabel}
+            aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            placeholder={placeholder} autoComplete="off" value={query}
+            onChange={(e) => changeQuery(e.target.value)} />
+          <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>
+        </div>
+        {status && flat.length > 0 ? <p className={styles.empty} role="status">{status}</p> : null}
+        {flat.length === 0 && clearQueryLabel ? (
+          <div className={styles.recovery}>
+            <p className={styles.empty} role="status">{emptyText}</p>
+            {query.trim() && <button type="button" className={styles.reset} onClick={() => {
+              changeQuery("");
+              field.current?.focus();
+            }}>{clearQueryLabel}</button>}
+          </div>
+        ) : null}
+        <div ref={list} id={listId} role="listbox" aria-label={title} className={styles.list}>
+          {flat.length === 0 && !clearQueryLabel ? <p className={styles.empty}>{emptyText}</p> : null}
           {groups.map((g) => (
             <div key={g.title} role="group" aria-label={g.title}>
               <div className={styles.group} aria-hidden="true">{g.title}</div>
@@ -86,7 +149,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
                 return (
                   <div key={c.id} id={`${listId}-${i}`} role="option" className={styles.item}
                     aria-selected={i === active} aria-disabled={c.disabled || undefined}
-                    onMouseMove={() => { if (!c.disabled) setActive(i); }}
+                    onMouseMove={() => { if (!c.disabled) { keyboardSelection.current = false; setSelectedId(c.id); } }}
                     onClick={() => run(c)}>
                     <span>{c.label}</span>{c.hint ? <small>{c.hint}</small> : null}
                   </div>
@@ -104,7 +167,7 @@ export function CommandPalette({ open, commands, inputLabel = "Pretraga naredbi"
 export function usePaletteShortcut(toggle: () => void): void {
   useEffect(() => {
     const on = (e: globalThis.KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (!e.defaultPrevented && !e.repeat && !e.isComposing && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         toggle();
       }

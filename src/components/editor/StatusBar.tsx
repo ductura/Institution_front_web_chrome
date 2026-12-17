@@ -1,9 +1,14 @@
+"use client";
+
 import { saveStateContent, type SaveStateName } from "@ductura/ui";
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { pluralHr } from "../../lib/i18n/hr";
 import { messagesHr as t } from "../../lib/i18n/messages.hr";
 
+import { requestDialog, useDialogOffered } from "./commands/dialog-request";
+import { editorCommandsHr } from "./commands/messages.hr";
+import packageStyles from "./PackageBar.module.css";
 import { SaveChipMirror } from "./save-chip";
 import { ScopeAnnounce } from "./ScopeAnnounce";
 import styles from "./StatusBar.module.css";
@@ -203,7 +208,13 @@ export default function StatusBar({
   online,
   waiting = null,
   said = null,
+  zoom,
+  profile,
 }: {
+  /** STUD-3 (package `bottom()`): the bar as the student package draws it; see PackageBar. Absent: the bar as it was. */
+  zoom?: ReactNode;
+  /** STUD-3: the faculty's short name for the bar's "<profile> Lekta" label; absent: "Lekta". */
+  profile?: string | null;
   save: StatusSave | null;
   readOnly?: boolean;
   length?: { readonly words: number | null; readonly range: ScopeRange };
@@ -220,6 +231,15 @@ export default function StatusBar({
   const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
+  if (zoom !== undefined) {
+    const chip = readOnly ? <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
+      : save === null ? <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
+      : <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />;
+    return (
+      <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
+        scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
+    );
+  }
   return (
     <footer className={styles.bar} aria-label={t.workspace.status}>
       {readOnly ? (
@@ -235,6 +255,92 @@ export default function StatusBar({
       {length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}
       {children}
       {trailing === undefined || trailing === null ? null : <span className={styles.trailing}>{trailing}</span>}
+    </footer>
+  );
+}
+
+const words = (n: number) => `${n} ${pluralHr(n, "riječ", "riječi", "riječi")}`;
+const MORE = "Više o stanju rada";
+
+/** Package icons (lucide, ISC): a bar chart and a graduation cap, 16 px. */
+const Icon = ({ d }: { d: readonly string[] }) => (
+  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    {d.map((path) => <path key={path} d={path} />)}
+  </svg>
+);
+
+/** Display plain status text in hosts that don't provide the corresponding dialog. */
+function StatusShortcut({ dialog, label, icon, children }: {
+  dialog: "stats" | "rules" | "lekta";
+  label: string;
+  icon: ReactNode;
+  children?: ReactNode;
+}) {
+  const available = useDialogOffered(dialog);
+  const title = dialog === "stats" ? "Statistika rada" : dialog === "lekta" ? "Alati za pisanje" : editorCommandsHr.rules;
+  const content = <>{icon}<span className={packageStyles.statText}>{children ?? label}</span></>;
+  if (!available) return <span className={packageStyles.stat}>{content}</span>;
+  return (
+    <button type="button" className={packageStyles.stat} title={title} aria-haspopup="dialog"
+      aria-label={label ? `${label}, ${title}` : title} data-status-act={dialog} onClick={() => requestDialog(dialog)}>
+      {content}
+    </button>
+  );
+}
+
+/**
+ * STUD-3 (package `bottom()`): the status bar as the student package draws it. At the left the word count with its bar
+ * icon, a rule and the profile label; at the right `zoom` (text size, theme and export, supplied by the host); the rest
+ * (save state, "Što se bilježi", "Poruka sebi", what is left to check, the range, the selection) is in "..." at the very end.
+ */
+function PackageBar({ words: count, chip, said, zoom, profile, afterSave, trailing, scope, announce, children }: {
+  words: number | null;
+  chip: ReactNode;
+  said: string | null;
+  zoom: ReactNode;
+  profile: string | null;
+  afterSave?: ReactNode;
+  trailing?: ReactNode;
+  scope: string | null;
+  announce: ReactNode;
+  children?: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const lekta = useDialogOffered("lekta");
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
+  }, [open]);
+  return (
+    <footer className={packageStyles.bar} aria-label={t.workspace.status} data-status-bar="package">
+      <StatusShortcut dialog="stats" label={count === null ? "" : words(count)}
+        icon={<Icon d={["M5 21v-6", "M12 21V3", "M19 21V9"]} />} />
+      <i className={packageStyles.rule} aria-hidden="true" />
+      <StatusShortcut dialog={lekta ? "lekta" : "rules"} label={profile ? `${profile} Lekta` : "Lekta"}
+        icon={<Icon d={["M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z", "M22 10v6", "M6 12.5V16a6 3 0 0 0 12 0v-3.5"]} />}>
+        {profile ? <><span className={packageStyles.profile}>{profile}</span> Lekta</> : null}
+      </StatusShortcut>
+      {said === null ? null : <span className={packageStyles.said} role="status">{said}</span>}
+      {announce}
+      {scope === null ? null : <span className={packageStyles.scope}>{scope}</span>}
+      <span className={packageStyles.grow} />
+      <span className={packageStyles.right}>{zoom}</span>
+      <div className={packageStyles.more} ref={root}>
+        <button type="button" className={packageStyles.moreButton} aria-haspopup="true" aria-expanded={open} aria-label={MORE} title={MORE} onClick={() => setOpen(!open)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+        </button>
+        <div className={packageStyles.pop} hidden={!open}>
+          {chip}
+          {children}
+          {afterSave}
+          {trailing}
+        </div>
+      </div>
     </footer>
   );
 }

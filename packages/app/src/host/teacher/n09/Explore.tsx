@@ -1,0 +1,184 @@
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
+import type { ParagraphHistoryEntry, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import type { Bookmarks } from "./bookmarks";
+import { changeTexts, excerpt, groupChanges, groupIndexAt, type ChangeGroup, type PinKind } from "./panel-model";
+import { groupTitle } from "./PanelChanges";
+import { panelMessages as pm } from "./panel.messages.hr";
+import type { SessionSpan } from "./model";
+import type { Histories } from "./video";
+import { normalizeQuery, snippet, type SearchHit, type SearchIndex } from "./search";
+import css from "./Explore.module.css";
+
+type Props = {
+  changes: readonly ReplayPlayerChange[];
+  histories: Histories;
+  spans: readonly SessionSpan[];
+  bookmarks: Bookmarks;
+  initial: number;
+  searchIndex: SearchIndex;
+  cursor: { index: number } | null;
+  onSelection: (step: number) => void;
+  onClose: () => void;
+  onOpen: (button: HTMLElement, step: number) => void;
+};
+
+const kinds: PinKind[] = ["type", "delete", "replace", "paste", "format"];
+const batch = 30;
+const title = (g: ChangeGroup) => g.annotation ?? groupTitle(g.kind);
+function passage(edit: Extract<ParagraphHistoryEntry, { entry: "change" }>, after: boolean) {
+  const before = edit.before ?? "", next = edit.after ?? "";
+  const text = after ? next : before;
+  const delta = after ? edit.inserted : edit.removed;
+  if (!text) return "—";
+  if (!delta) return text;
+  let start = 0;
+  while (start < before.length - edit.removed.length && before[start] === next[start]) start++;
+  if (start && /[\uD800-\uDBFF]/.test(next[start - 1]!)) start--;
+  // Do not infer a position when the recorded edit cannot reconstruct the paragraph.
+  if (before.slice(start, start + edit.removed.length) !== edit.removed ||
+      before.slice(0, start) + edit.inserted + before.slice(start + edit.removed.length) !== next) return text;
+  return <>{text.slice(0, start)}{after ? <ins>{delta}</ins> : <del>{delta}</del>}{text.slice(start + delta.length)}</>;
+}
+
+export function Explore({ changes, histories, spans, bookmarks, initial, cursor, searchIndex, onSelection, onClose, onOpen }: Props) {
+  const texts = useMemo(() => changeTexts(histories), [histories]);
+  const groups = useMemo(() => groupChanges(changes, texts, spans), [changes, texts, spans]);
+  const [query, setQuery] = useState("");
+  const [session, setSession] = useState("");
+  const [kind, setKind] = useState("");
+  const [marked, setMarked] = useState(false);
+  const [chosen, setChosen] = useState(initial);
+  const needle = normalizeQuery(query);
+  const matches = useMemo(() => {
+    const byStep = new Map<number, SearchHit>();
+    if (!needle) return byStep;
+    for (const hit of searchIndex.search(needle, Infinity).hits) {
+      if (byStep.has(hit.index)) continue;
+      byStep.set(hit.index, hit);
+    }
+    return byStep;
+  }, [needle, searchIndex]);
+  const preview = (group: ChangeGroup) => {
+    const hit = matches.get(group.first);
+    if (!hit) return excerpt(group.inserted || group.removed, 74);
+    const part = snippet(hit);
+    return (part.cutBefore ? "…" : "") + part.before + part.match + part.after + (part.cutAfter ? "…" : "");
+  };
+  const filtered = useMemo(() => {
+    const exact = (index: number) => {
+      const group = groups[groupIndexAt(groups, index)];
+      return group ? [{ ...group, ...texts.get(index), first: index, last: index }] : [];
+    };
+    // A word can span several keystrokes. The shared index knows the exact
+    // change that completed it or removed it, even within a long typing group.
+    const source = marked ? bookmarks.items.flatMap(exact)
+      : needle && matches.size ? Array.from(matches.keys()).flatMap(exact) : groups;
+    return source.filter(g => (!session || String(g.session) === session) && (!kind || g.kind === kind)
+      && (!needle || (matches.size ? matches.has(g.first) : normalizeQuery(title(g)).includes(needle))));
+  }, [groups, session, kind, needle, marked, bookmarks.items, texts, matches]);
+  const [external, setExternal] = useState<number | null>(null);
+  const seen = useRef(cursor);
+  useLayoutEffect(() => {
+    if (!cursor || cursor === seen.current) return;
+    seen.current = cursor;
+    if (groupIndexAt(filtered, cursor.index) >= 0) {
+      setChosen(cursor.index);
+      setExternal(null);
+    } else setExternal(cursor.index);
+  }, [cursor, filtered]);
+  const pick = (index: number) => { setExternal(null); setChosen(index); };
+  const outside = external === null ? undefined : groups[groupIndexAt(groups, external)];
+  const position = groupIndexAt(filtered, chosen);
+  const current = outside ?? filtered[Math.max(0, position)];
+  const step = outside ? external! : position < 0 ? current?.last ?? 0 : chosen;
+  useLayoutEffect(() => { if (step > 0) onSelection(step); }, [step, onSelection]);
+  const offset = Math.floor(Math.max(0, position) / batch) * batch;
+  const active = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const item = active.current, list = item?.parentElement;
+    if (!item || !list) return;
+    const rect = item.getBoundingClientRect(), box = list.getBoundingClientRect();
+    if (rect.top < box.top || rect.bottom > box.bottom) list.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
+  }, [current, offset]);
+  const change = changes.find(c => c.index === step);
+  const edits = useMemo(() => (change?.blockIds ?? []).flatMap(id => {
+    const e = histories.get(id)?.find(entry => entry.entry === "change" && entry.index === step);
+    return e?.entry === "change" ? [e] : [];
+  }), [change, histories, step]);
+  const diff = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = diff.current;
+    if (!box) return;
+    const target = box.querySelector("ins, del");
+    box.scrollTop = target ? target.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight / 2 : 0;
+  }, [step, current]);
+  const reset = () => { setExternal(null); setQuery(""); setSession(""); setKind(""); setMarked(false); };
+  return <section className={css.explore} aria-labelledby="rp-explore-title" data-explore="">
+    <div className={css.heading}>
+      <h2 id="rp-explore-title" tabIndex={-1}>Pregled promjena</h2>
+      <div className={css.actions}><button type="button" aria-pressed={marked} onClick={() => { setExternal(null); setMarked(!marked); }}>{pm.tabBookmarks} ({bookmarks.items.length})</button>
+        <button type="button" onClick={onClose}>Zatvori pregled</button></div>
+    </div>
+    <div className={css.filters} onChange={() => { if (step > 0) pick(step); else setExternal(null); }}>
+      <input type="search" aria-label="Pretraži promjene" placeholder="Pretraži uneseni ili obrisani tekst" value={query} onChange={e => setQuery(e.target.value)} />
+      <select aria-label="Filtriraj po sesiji" value={session} onChange={e => setSession(e.target.value)}>
+        <option value="">Sve sesije</option>
+        {spans.map(s => <option value={s.number} key={s.number}>{pm.session(s.number)}</option>)}
+      </select>
+      <select aria-label="Vrsta promjene" value={kind} onChange={e => setKind(e.target.value)}>
+        <option value="">Sve promjene</option>
+        {kinds.map(k => <option value={k} key={k}>{groupTitle(k)}</option>)}
+      </select>
+    </div>
+    {outside && <p role="status">Promjena {step} je izvan odabranih filtara.{" "}
+      <button type="button" onClick={() => setExternal(null)}><u>Vrati rezultate</u></button></p>}
+    {!current ? <div className={css.empty} role="status">
+      <p>{marked && !bookmarks.items.length ? pm.bookmarksEmpty : "Nema promjena za odabrane uvjete."}</p>
+      <button type="button" onClick={reset}>Prikaži sve promjene</button>
+    </div> : <div className={css.columns}>
+      <div className={css.index}>
+        <div className={css.list} role="group" aria-label="Rezultati pretrage">
+          {filtered.slice(offset, offset + batch).map(g => <button key={g.first} type="button" ref={g === current ? active : null}
+            aria-current={g === current ? "true" : undefined} onClick={() => pick(g.last)}>
+            <span>{g.session !== null && pm.session(g.session)}<small>{pm.range(g.first, g.last)}</small></span>
+            <strong>{title(g)}</strong>
+            <span>{preview(g)}</span>
+          </button>)}
+        </div>
+        {filtered.length > batch && <div className={css.pages}>
+          <button type="button" disabled={!offset} onClick={() => pick(filtered[offset - batch]!.first)}>Prethodno</button>
+          <span>{offset + 1}–{Math.min(filtered.length, offset + batch)} / {filtered.length}</span>
+          <button type="button" disabled={offset + batch >= filtered.length} onClick={() => pick(filtered[offset + batch]!.first)}>Sljedeće</button>
+        </div>}
+      </div>
+      <div className={css.paper}>
+        <div className={css.heading}>
+          <span aria-live="polite">{current.session !== null && pm.session(current.session) + ", "}promjena {step}</span>
+          <button type="button" aria-pressed={bookmarks.has(step)} onClick={() => bookmarks.toggle(step)}>
+            {bookmarks.has(step) ? pm.removeBookmark : pm.addBookmark}
+          </button>
+        </div>
+        <h3>{title(current)}</h3>
+        <div ref={diff} className={css.diff} tabIndex={0} role="region" aria-label="Usporedba teksta">
+          {edits.some(e => e.before !== e.after) ? <>
+            <b>{pm.before}</b>
+            {edits.map((e, i) => <p key={i}>{passage(e, false)}</p>)}
+            <b>{pm.after}</b>
+            {edits.map((e, i) => <p key={i}>{passage(e, true)}</p>)}
+          </> : <p>Za ovu promjenu nema tekstualne razlike. Pogledajte je u radu.</p>}
+        </div>
+        {current.last > current.first && <div className={css.range}>
+          <span>{current.first}</span>
+          <input aria-label="Promjena unutar skupine" type="range" min={current.first} max={current.last} value={step} onChange={e => {
+            const index = Number(e.target.value);
+            if (outside && groupIndexAt(filtered, index) < 0) setExternal(index);
+            else pick(index);
+          }} />
+          <span>{current.last}</span>
+        </div>}
+        <button type="button" className={css.open} onClick={e => onOpen(e.currentTarget, step)}>Otvori u reprodukciji</button>
+      </div>
+    </div>}
+    {marked && current && <p>{pm.bookmarksLead}</p>}
+  </section>;
+}

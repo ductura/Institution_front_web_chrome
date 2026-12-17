@@ -11,7 +11,7 @@ import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE }
 import { BLOCK_STYLES, stateOf, TOOLS } from "../../../../../../src/components/editor/EditorToolbarFor.tsx";
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import {
-  copyToastText, exportMenuItems, hasNumberedList, inNumberedList, KEPT_LABELS, KEPT_TOOLBAR_LABEL, omittedTools, PENDING_INSERTS,
+  copyToastText, evidenceMenuItem, exportMenuItems, hasNumberedList, inNumberedList, KEPT_LABELS, KEPT_TOOLBAR_LABEL, omittedTools, PENDING_INSERTS,
   toolbarCommands, toolbarStateOf, withPendingInserts,
 } from "./StudentToolbar";
 import { toolbarGroups } from "./toolbar-model";
@@ -110,8 +110,16 @@ describe("student toolbar over the editor", () => {
     const e = editorWith();
     expect(exportMenuItems(e).map((i) => [i.id, i.label, i.hint, !!i.disabled])).toEqual([
       ["docx", "Word (.docx)", "kućni stil FPZG", false], ["print", "Pregled ispisa", "A4 po FPZG-u", false], ["copy", "Stavi tekst rada u međuspremnik", undefined, false],
+      ["txt", "Obični tekst (.txt)", undefined, false],
     ]);
+    expect(exportMenuItems(null).find((i) => i.id === "txt")!.disabled).toBe(true);
     expect(exportMenuItems(null).find((i) => i.id === "copy")!.disabled).toBe(true);
+  });
+
+  // NF-S-EVID-IZVOZ-WEB: Izvezi offers the student's own evidence, before submission too; off until the document is known.
+  it("offers Preuzmi svoju evidenciju in Izvezi once the work's document is known", () => {
+    expect(evidenceMenuItem("rad-1")).toEqual({ id: "evidence", label: "Preuzmi svoju evidenciju", hint: "nije predaja", disabled: false });
+    expect(evidenceMenuItem(undefined).disabled).toBe(true);
   });
 
   // ED-44 (P2-16): every "Umetni" item of the prototype is there; those the host cannot do yet are off, never hidden.

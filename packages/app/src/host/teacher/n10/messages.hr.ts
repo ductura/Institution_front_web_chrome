@@ -16,6 +16,8 @@ export const n10Messages = {
   periodLast: "Posljednji zabilježeni događaj",
   sessionsTitle: "Sesije",
   sessionsLabel: "Sesije iz primljenih odsječaka",
+  replay: "Reprodukcija",
+  replayLabel: (line: string) => `Reprodukcija, ${line}`,
   sessionsList: "Popis sesija",
   activeTitle: "Aktivno vrijeme uređivanja",
   activeNote: "Vrijeme uređivanja nije mjera truda ni vremena razmišljanja.",
@@ -45,6 +47,8 @@ export const n10Messages = {
   rulesInLine: "u skladu",
   rulesForReview: "za pregled",
   rulesExceeded: "prekoračeno",
+  /** NF-NAS-6B (Daniel 8. 12.): X and Y of work.origin-thresholds.get beside the label. */
+  rulesMeasured: (measured: string, rule: string): string => `izmjereno ${measured} prema pravilu ${rule}`,
   /** A part of the summary the server does not give (or did not give now): said plainly, never guessed. */
   unavailable: "Trenutačno nije dostupno.",
   sessionsMeta: (minutes: string, gaps: boolean): string =>

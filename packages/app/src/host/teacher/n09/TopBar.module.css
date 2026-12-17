@@ -1,0 +1,124 @@
+/* The replay window's top bar (REP-1). Colours come from the custom properties of .pop, so a light frame can be added later. */
+.top {
+  background: color-mix(in srgb, var(--rp-bar) 90%, var(--rp-bg));
+  border-bottom: 1px solid var(--rp-border);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.2vw, 30px);
+  min-height: clamp(64px, 8.2vh, 78px);
+  max-width: 1750px;
+  margin: 0 auto;
+  padding: 0 var(--rp-gutter);
+}
+.note {
+  margin: 0;
+  padding: 0 var(--rp-gutter) 8px;
+  color: var(--rp-mid);
+  font: 500 0.875rem/1.3 var(--rp-ui);
+  text-align: center;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--rp-serif);
+  font-size: 1.86rem;
+  font-weight: 500;
+  color: var(--rp-ink);
+  line-height: 1;
+}
+.brand { letter-spacing: -0.052em; }
+.brand > span { padding-top: 6px; }
+.mark { width: 37px; height: 36px; color: var(--rp-accent); }
+.dot { font-style: normal; color: var(--rp-accent); }
+.title {
+  margin: 0;
+  font: 500 1rem/1.2 var(--rp-ui);
+  color: var(--rp-mid);
+}
+.tools {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--rp-mid);
+  font: 500 0.9rem/1 var(--rp-ui);
+  cursor: pointer;
+}
+.btn:hover { background: var(--rp-hover); color: var(--rp-ink); }
+.btn[aria-pressed="true"] { background: var(--rp-raised); border-color: var(--rp-border); color: var(--rp-ink); }
+.btn:focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 2px; }
+.icon { width: 40px; padding: 0; }
+.type > span { font: 500 1.28rem/1 var(--rp-serif); }
+.search { gap: 9px; color: var(--rp-dim); }
+.search kbd {
+  font: 500 0.72rem/1 var(--rp-mono);
+  color: var(--rp-dim);
+  border: 1px solid var(--rp-border);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.theme { margin: 0 4px; }
+.close { border-color: var(--rp-border); background: var(--rp-surface); color: var(--rp-ink); }
+
+@media (max-width: 1110px) {
+  .text, .search kbd { display: none; }
+  .search, .btn:has(> .text) { width: 40px; padding: 0; }
+}
+@media (max-width: 900px) {
+  .row { min-height: 60px; }
+}
+@media (max-width: 620px) {
+  .row { min-height: 54px; gap: 10px; }
+  .brand { font-size: 1.55rem; }
+  .mark { width: 30px; height: 29px; }
+  .title { display: none; }
+  .tools { gap: 3px; }
+  /* On a phone the sheet colour is chosen under "Aa", so the bar keeps one row. */
+  .theme { display: none; }
+}
+.close svg { display: none; }
+@media (max-width: 620px) {
+  .row { gap: 4px; }
+  .tools { gap: 0; }
+  .brand { gap: 5px; font-size: 1.55rem; }
+  .tools .btn { width: 44px; min-height: 44px; padding: 0; }
+  .close { border-color: transparent; background: transparent; }
+  .close svg { display: block; }
+  .close > span { display: none; }
+}
+@media (max-width: 379px) {
+  .row { gap: 6px; }
+  .brand > span { display: none; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .row { min-height: 44px; }
+}
+
+@media (max-width: 430px) {
+  .row:has(.compare) .brand > span { display: none; }
+}
+@media (max-width: 349px) {
+  .row:has(.compare) .brand { display: none; }
+  .tools { margin-inline: auto; }
+}
+@media (min-width: 390px) and (max-width: 430px), (min-width: 490px) and (max-width: 620px) {
+  .tools .btn.compare { width: auto; padding-inline: 8px; }
+  .compare .text { display: inline; font-size: 0.8rem; }
+}

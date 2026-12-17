@@ -54,6 +54,7 @@ export function commentOf(thread: CommentThread, deps: CommentsPortDeps, anchors
     general: thread.anchor === null,
     also: (thread.also ?? []).map(placeOf),
     resolved: thread.state === "resolved",
+    answered: thread.state === "answered",
     // The server says only whether the mentor confirmed; "not yet" is null, as the card expects.
     confirmed: thread.confirmed ? true : null,
     // The round as the server derives it; a thread with none (no revision) counts as round 1.
@@ -88,7 +89,7 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
   /** After a write the route confirmed: the thread as the server now holds it, or unknown. */
   const after = async (documentId: string, pick: (threads: readonly CommentThread[]) => CommentThread | undefined): Promise<Write> => {
     const read = await list(documentId);
-    if (read.kind === "signedOut") return { kind: "signedOut" };
+    if (!current() || read.kind === "signedOut") return { kind: "signedOut" };
     const thread = read.kind === "ok" ? pick(read.threads) : undefined;
     return thread ? { kind: "ok", comment: commentOf(thread, deps, anchors) } : { kind: "unknown" };
   };
@@ -112,16 +113,18 @@ export function commentsPort(deps: CommentsPortDeps = {}): CommentsPort & {
     },
     async read(documentId): Promise<Read> {
       const read = await list(documentId);
+      if (!current()) return { kind: "signedOut" };
       if (read.kind === "ok" && !deps.withRounds) return { kind: "ready", comments: read.threads.map((t) => commentOf(t, deps, anchors)), round: 1, templates: [] };
       if (read.kind === "ok") {
         // The round of each card comes from the list itself; only the open round is read (revision-due),
         // and when that read fails the card falls back to the highest round of its comments.
         const due = await readRevisionDue(documentId, createApi(deps.options));
+        if (!current() || due.kind === "signedOut") return { kind: "signedOut" };
         const comments = read.threads.map((t) => commentOf(t, deps, anchors));
         const open = due.kind === "ready" && due.returned ? due.returned.round : 1;
         return { kind: "ready", comments, round: Math.max(open, ...comments.map((c) => c.round)), templates: [] };
       }
-      return read.kind === "signedOut" ? { kind: "signedOut" } : { kind: "unavailable" };
+      return { kind: read.kind };
     },
     reply: (documentId, threadId, body) =>
       write(documentId, () => replyComment(threadId, body, current, deps.options), (ts) => ts.find((t) => t.id === threadId)),

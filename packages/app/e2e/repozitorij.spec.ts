@@ -51,7 +51,7 @@ async function panel(page: Page, width = 1250) {
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-  const tab = page.getByRole("tab", { name: "Mentor" });
+  const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await page.keyboard.press("Enter");
 }

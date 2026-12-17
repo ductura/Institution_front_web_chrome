@@ -21,25 +21,25 @@ export type Cover = {
   readonly date: string;
 };
 
-export const DEFAULT_COVER_FIELDS: CoverFields = { student: "", mentor: "", study: "", place: "Zagreb", date: "" };
+export const DEFAULT_COVER_FIELDS: CoverFields = { student: "", mentor: "", study: "", place: "", date: "" };
 
 const MONTHS = ["siječanj", "veljača", "ožujak", "travanj", "svibanj", "lipanj", "srpanj", "kolovoz", "rujan", "listopad", "studeni", "prosinac"];
 
 export const monthYear = (now: Date) => `${MONTHS[now.getMonth()]} ${now.getFullYear()}.`;
 
-export type CoverWork = { title?: string; kind?: string; unit?: string };
+export type CoverWork = { title?: string; kind?: string; university?: string; unit?: string };
 
 export function buildCover(fields: Partial<CoverFields>, work: CoverWork, now: Date): Cover {
   const text = (value: string | undefined) => (value ?? "").trim();
   return {
-    university: "Sveučilište u Zagrebu",
-    unit: text(work.unit) || "Fakultet političkih znanosti",
+    university: text(work.university),
+    unit: text(work.unit),
     study: text(fields.study),
     kind: text(work.kind) || "Rad",
     title: text(work.title) || "Naslov rada",
     student: text(fields.student) || "Ime i prezime studenta",
     mentor: text(fields.mentor),
-    place: text(fields.place) || "Zagreb",
+    place: text(fields.place),
     date: text(fields.date) || monthYear(now),
   };
 }

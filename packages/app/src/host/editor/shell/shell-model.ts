@@ -24,6 +24,10 @@ export function withWidth(view: ShellView, side: Side, size: (typeof WIDTH_KEYS)
 
 export const withOutline = (view: ShellView, outlineOnly: boolean): ShellView => ({ ...view, outlineOnly });
 
+/** STUD-2 (Daniel 13. 12.): the student package's left column is 263 px at its default; the wider choices stay the editor's own. */
+export const STUDENT_RAIL_NARROW_PX = 263;
+export const shellRailPx = (size: RailSize): number => (size === "narrow" ? STUDENT_RAIL_NARROW_PX : widthPx("rail", size));
+
 /**
  * The rules that apply the view to the panel layout and the editor. The layout
  * sets `--rail-w`/`--panel-w` inline, so the choice is made with !important
@@ -32,7 +36,7 @@ export const withOutline = (view: ShellView, outlineOnly: boolean): ShellView =>
  */
 export function shellCss(view: ShellView): string {
   const rules = [
-    `[style*="--rail-w"] { --rail-w: ${widthPx("rail", view.widths.rail)}px !important; }`,
+    `[style*="--rail-w"] { --rail-w: ${shellRailPx(view.widths.rail)}px !important; }`,
     `@media (min-width: ${BREAKPOINTS.panel + 1}px) { [style*="--panel-w"] { --panel-w: ${widthPx("panel", view.widths.panel)}px !important; } }`,
   ];
   if (view.outlineOnly) rules.push(`.ProseMirror > :not(h1):not(h2):not(h3) { display: none !important; }`);

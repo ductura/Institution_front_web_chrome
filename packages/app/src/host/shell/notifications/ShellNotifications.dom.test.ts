@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
-import ShellNotifications, { removeLegacyKeys } from "./ShellNotifications";
+import ShellNotifications, { POLL_MS, removeLegacyKeys } from "./ShellNotifications";
 import type { InboxAnswer, InboxTransport } from "./inbox";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,25 +59,168 @@ function gate() {
 }
 const VERSION_ROW = { ...row, id: "00000000-0000-4000-8000-000000002002", kind: "assignment_version" };
 
+describe("ShellNotifications refresh batches", () => {
+  it("reads each route once during mount replay and overlapping visibility and timer events", async () => {
+    const delay = gate();
+    const { transport } = server(204);
+    const page = async (): Promise<InboxAnswer> => ({ ok: true, body: { notifications: [], nextBefore: null } });
+    const routes = {
+      list: vi.fn(transport.list).mockImplementationOnce(transport.list).mockImplementationOnce(async () => {
+        await delay.held;
+        return transport.list();
+      }),
+      listQuestionnaires: vi.fn(page), listMentorship: vi.fn(page), listWorkEvents: vi.fn(page),
+      listAnnouncements: vi.fn(page), mutedKinds: vi.fn(transport.mutedKinds!),
+    };
+    const batches = (count: number) => {
+      for (const route of Object.values(routes)) expect(route).toHaveBeenCalledTimes(count);
+    };
+    vi.useFakeTimers();
+    try {
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => root!.render(createElement(StrictMode, null, createElement(ShellNotifications, {
+        base: "/aplikacija", transport: { ...transport, ...routes },
+      }))));
+      batches(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(POLL_MS - 100);
+        document.dispatchEvent(new Event("visibilitychange"));
+        document.dispatchEvent(new Event("visibilitychange"));
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      batches(2);
+      await act(async () => delay.release());
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+      batches(3);
+    } finally {
+      act(() => root?.unmount());
+      root = null;
+      vi.useRealTimers();
+    }
+  });
+
+  it("starts a separate read for a new owner and ignores the former owner's late answer", async () => {
+    const delay = gate();
+    const { transport } = server(204);
+    const list = vi.fn(transport.list).mockImplementationOnce(async () => {
+      await delay.held;
+      return transport.list();
+    }).mockResolvedValue({ ok: true, body: { notifications: [], nextBefore: null } });
+    const inbox = { ...transport, list };
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    const render = (owner: string) => act(async () => root!.render(createElement(ShellNotifications, {
+      base: "/aplikacija", transport: inbox, owner,
+    })));
+    await render("p1");
+    await render("p2");
+    expect(list).toHaveBeenCalledTimes(2);
+    await act(async () => delay.release());
+    expect(document.querySelector('[aria-label="Obavijesti, nepročitanih: 1"]')).toBeNull();
+  });
+});
+
 describe("ShellNotifications over the server's archive", () => {
+  it("finishes an archive while hidden and verifies the change exactly once upon return", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const { transport, calls } = server(204);
+    const list = vi.fn(transport.list);
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      await mount({ ...transport, list, archive: async (id) => {
+        await delay.held;
+        return transport.archive!(id);
+      } });
+      act(() => button("Arhiviraj").click());
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(calls).toEqual([`archive ${ID}`]);
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(views()[4]).toBe("Arhivirano (1)");
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
+  it("verifies a user archive that completes during visible idle without restarting the timer", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const { transport } = server(204);
+    const list = vi.fn(transport.list);
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      vi.useFakeTimers();
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      const delayed: InboxTransport = { ...transport, list, archive: async (id) => {
+        await delay.held;
+        return transport.archive!(id);
+      } };
+      await act(async () => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport: delayed })));
+      act(() => button("Obavijesti, nepročitanih: 1").click());
+      await act(async () => button("Arhiviraj").click());
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      const before = list.mock.calls.length;
+      await act(async () => delay.release());
+      expect(list).toHaveBeenCalledTimes(before + 1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+      expect(list).toHaveBeenCalledTimes(before + 1);
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
   it("archives through the server, reads again on 204 and shows the line under Arhivirano", async () => {
     const { transport, calls } = server(204);
     await mount(transport);
-    act(() => button("Mogućnosti: Novi komentar uz rad").click());
-    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Arhiviraj").click());
     await flush();
     expect(calls).toEqual([`archive ${ID}`]);
-    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(views()[4]).toBe("Arhivirano (1)");
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("snoozes for one hour through the server and lists the line under Odgođeno with the time it returns", async () => {
+    const { transport } = server(204);
+    const sent: { id: string; until: string }[] = [];
+    let until: string | null = null;
+    const before = Date.now();
+    await mount({
+      ...transport,
+      list: async () => ({ ok: true, body: { notifications: [{ ...row, archivedAt: null, snoozedUntil: until }], nextBefore: null } }),
+      snooze: async (id, at) => { sent.push({ id, until: at }); until = at; return { ok: true, body: undefined }; },
+    });
+    act(() => button("Odgodi 1 h: Novi komentar uz rad").click());
+    await flush();
+    expect(sent).toHaveLength(1);
+    const hour = Date.parse(sent[0]!.until) - before;
+    expect(hour).toBeGreaterThanOrEqual(3_600_000 - 1000);
+    expect(hour).toBeLessThan(3_600_000 + 60_000);
+    expect(views()[3]).toBe("Odgođeno (1)");
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toMatch(/^Obavijest je odgođena, vraća se u \d{2}:\d{2}\.$/);
+    act(() => button(/^Odgođeno/).click());
+    expect(document.body.textContent).toMatch(/Vraća se u \d{2}:\d{2}/);
     expect(localStorage.length).toBe(0);
   });
 
   it.each([401, 404, 422, 503])("goes back to the last confirmed state when the server answers %i", async (status) => {
     const { transport } = server(status);
     await mount(transport);
-    act(() => button("Mogućnosti: Novi komentar uz rad").click());
-    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Arhiviraj").click());
     await flush();
-    expect(views()[3]).toBe("Arhivirano");
+    expect(views()[4]).toBe("Arhivirano");
   });
 
   it("keeps a muted kind on the server", async () => {
@@ -87,7 +230,7 @@ describe("ShellNotifications over the server's archive", () => {
     act(() => button("Ne prikazuj komentare").click());
     await flush();
     expect(calls).toEqual(["mute comment_posted"]);
-    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(views()[4]).toBe("Arhivirano (1)");
   });
 
   it("does not replace the muted kinds when the server's set cannot be read first", async () => {
@@ -97,7 +240,7 @@ describe("ShellNotifications over the server's archive", () => {
     act(() => button("Ne prikazuj komentare").click());
     await flush();
     expect(calls).toEqual([]);
-    expect(views()[3]).toBe("Arhivirano");
+    expect(views()[4]).toBe("Arhivirano");
   });
 
   it("sends archive and restore of the same line one after the other", async () => {
@@ -110,8 +253,7 @@ describe("ShellNotifications over the server's archive", () => {
       archive: async () => { order.push("archive start"); await gate; order.push("archive end"); return { ok: true, body: undefined }; },
       restore: async () => { order.push("restore"); return { ok: true, body: undefined }; },
     });
-    act(() => button("Mogućnosti: Novi komentar uz rad").click());
-    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Arhiviraj").click());
     act(() => button("Poništi").click());
     await flush();
     expect(order).toEqual(["archive start"]);
@@ -160,27 +302,28 @@ describe("ShellNotifications over the server's archive", () => {
       archive: async () => { calls.push("archive"); await gate; archivedAt = "2026-12-04T08:00:00.000Z"; return { ok: true, body: undefined }; },
       restore: async () => { calls.push("restore"); archivedAt = null; return { ok: true, body: undefined }; },
     });
-    act(() => button("Mogućnosti: Novi komentar uz rad").click());
-    act(() => button("Arhiviraj obavijest").click());
-    expect(views()[3]).toBe("Arhivirano (1)");
+    act(() => button("Arhiviraj").click());
+    expect(views()[4]).toBe("Arhivirano (1)");
     // The tab becomes visible again: the list is read while the server still shows the line as not archived.
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
     await flush();
-    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(views()[4]).toBe("Arhivirano (1)");
     act(() => button("Poništi").click());
     release();
     await flush();
     expect(calls).toEqual(["archive", "restore"]);
-    expect(views()[3]).toBe("Arhivirano");
+    expect(views()[4]).toBe("Arhivirano");
   });
 
   it("does not bring an archived line back when a refresh started before the archive lands after it", async () => {
     let archivedAt: string | null = null;
     let hold: Promise<void> | null = null;
+    let reads = 0;
     const { transport } = server(204);
     await mount({
       ...transport,
       list: async () => {
+        reads++;
         const seen = { ...row, archivedAt };
         const wait = hold;
         hold = null;
@@ -193,13 +336,13 @@ describe("ShellNotifications over the server's archive", () => {
     hold = stale.held;
     // The tab becomes visible: this read sees the line before the archive and is held back.
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
-    act(() => button("Mogućnosti: Novi komentar uz rad").click());
-    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Arhiviraj").click());
     await flush();
-    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(views()[4]).toBe("Arhivirano (1)");
+    expect(reads).toBe(3); // mount, held poll, independent archive confirmation
     stale.release();
     await flush();
-    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(views()[4]).toBe("Arhivirano (1)");
   });
 
   it("shows the line again when both the archive and its Poništi fail, before any new read of the lists answers", async () => {
@@ -214,12 +357,11 @@ describe("ShellNotifications over the server's archive", () => {
       restore: async () => ({ ok: false, status: 503 }),
     });
     down = true;
-    act(() => button("Mogućnosti: Novi komentar uz rad").click());
-    act(() => button("Arhiviraj obavijest").click());
+    act(() => button("Arhiviraj").click());
     act(() => button("Poništi").click());
     archiving.release();
     await flush();
-    expect(views()[3]).toBe("Arhivirano");
+    expect(views()[4]).toBe("Arhivirano");
     expect(() => button("Mogućnosti: Novi komentar uz rad")).not.toThrow();
   });
 
@@ -245,11 +387,11 @@ describe("ShellNotifications over the server's archive", () => {
     act(() => button("Ne prikazuj verzije").click());
     act(() => { document.dispatchEvent(new Event("visibilitychange")); });
     await flush();
-    expect(views()[3]).toBe("Arhivirano (2)");
+    expect(views()[4]).toBe("Arhivirano (2)");
     first.release();
     await flush();
     expect(kept).toEqual(["comment_posted", "assignment_version"]);
-    expect(views()[3]).toBe("Arhivirano (2)");
+    expect(views()[4]).toBe("Arhivirano (2)");
   });
 
   it("shows Poništi at once while the mute's PUT waits, and a failed PUT does not mute the kind afterwards", async () => {
@@ -269,14 +411,14 @@ describe("ShellNotifications over the server's archive", () => {
     });
     act(() => button("Mogućnosti: Novi komentar uz rad").click());
     act(() => button("Ne prikazuj komentare").click());
-    expect(views()[3]).toBe("Arhivirano (1)");
+    expect(views()[4]).toBe("Arhivirano (1)");
     act(() => button("Poništi").click());
-    expect(views()[3]).toBe("Arhivirano");
+    expect(views()[4]).toBe("Arhivirano");
     first.release();
     await flush();
     expect(puts).toEqual(["comment_posted", "-"]);
     expect(kept).toEqual([]);
-    expect(views()[3]).toBe("Arhivirano");
+    expect(views()[4]).toBe("Arhivirano");
   });
 
   it("removes the old notification keys from the browser and leaves the others", () => {
@@ -308,6 +450,72 @@ describe("a recorded submission that was withdrawn", () => {
     await flush();
     act(() => button("Obavijesti, nepročitanih: 1").click());
   };
+
+  it("does not start history reads from a response received while staging is hidden", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const historyCall = vi.fn(historyOf([sub]));
+    const transport: InboxTransport = {
+      ...server(204).transport,
+      list: async () => {
+        await delay.held;
+        return { ok: true, body: { notifications: [recorded], nextBefore: null } };
+      },
+    };
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, historyCall: historyCall as never })));
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(historyCall).not.toHaveBeenCalled();
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
+
+  it("defers history reads for a failed archive rollback until the staging tab returns", async () => {
+    const dom = (globalThis as unknown as { jsdom: { reconfigure(options: { url: string }): void } }).jsdom;
+    const url = location.href;
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const delay = gate();
+    const historyCall = vi.fn(historyOf([sub]));
+    const transport: InboxTransport = {
+      ...server(503).transport,
+      list: async () => ({ ok: true, body: { notifications: [recorded], nextBefore: null } }),
+      archive: async () => { await delay.held; return { ok: false, status: 503 }; },
+    };
+    try {
+      dom.reconfigure({ url: "https://ductura-staging.vercel.app" });
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport, historyCall: historyCall as never })));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+      act(() => button("Obavijesti, nepročitanih: 1").click());
+      act(() => button("Arhiviraj").click());
+      hidden.mockReturnValue(true);
+      document.dispatchEvent(new Event("visibilitychange"));
+      delay.release();
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flush();
+      expect(historyCall).toHaveBeenCalledTimes(2);
+    } finally {
+      hidden.mockRestore();
+      dom.reconfigure({ url });
+    }
+  });
 
   it("does not say the submission is recorded once the latest event is a withdrawal", async () => {
     await mountWith([sub, wd]);

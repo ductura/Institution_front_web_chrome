@@ -10,7 +10,7 @@ import { watchSessionEnd } from "@/client/session-end";
 import { browserMarkStore, hasEnded, type SessionMark } from "@/client/session-marks";
 
 import type { Base } from "../../../bases";
-import { copyStorage, dropExpiredExitCopies, hasExitCopies, readExitCopies } from "./recovery";
+import { copyStorage, dropExpiredExitCopies, readExitCopies } from "./recovery";
 import { exitCopyHr as t } from "./messages.hr";
 
 type Offer = { session: SessionMark; copies: ReturnType<typeof readExitCopies> };
@@ -25,15 +25,35 @@ export function RecoveryOffer({ base }: { base: Base }) {
     if (!store || dropExpiredExitCopies(store) === 0) return;
     let live = true;
     let watch: ReturnType<typeof watchSessionEnd> | undefined;
-    const startedAt = Date.now();
-    void readJournalScope({ now: () => startedAt }).then((read) => {
-      // Only the person's own journal scope counts: copies of another scope never draw the offer.
-      if (!live || read.kind !== "scope" || hasEnded(store, read.session) || !hasExitCopies(store, read.scope)) return;
-      watch = watchSessionEnd(read.session, () => setOffer(null));
-      if (!watch.ended()) setOffer({ session: read.session, copies: readExitCopies(store, read.scope) });
-    }).catch(() => {});
+    let reading = false;
+    let reconnected = false;
+    // A reconnect may precede the failure of the original request. Keep one
+    // pending retry in that case, without polling or overlapping requests.
+    const load = () => {
+      if (reading) { reconnected = true; return; }
+      reading = true;
+      reconnected = false;
+      const startedAt = Date.now();
+      void readJournalScope({ now: () => startedAt }).catch(() => null).then((read) => {
+        if (!live) return;
+        reading = false;
+        if (!read || read.kind === "unavailable") {
+          if (reconnected) load();
+          return;
+        }
+        window.removeEventListener("online", load);
+        if (read.kind !== "scope" || hasEnded(store, read.session)) return;
+        const copies = readExitCopies(store, read.scope);
+        if (!copies.length) return;
+        watch = watchSessionEnd(read.session, () => setOffer(null));
+        if (!watch.ended()) setOffer({ session: read.session, copies });
+      }).catch(() => { /* Without a working session observer, keep the offer closed. */ });
+    };
+    window.addEventListener("online", load);
+    load();
     return () => {
       live = false;
+      window.removeEventListener("online", load);
       watch?.close();
     };
   }, []);

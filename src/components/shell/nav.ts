@@ -41,6 +41,7 @@ export const GUIDE_AGAIN = "vodic";
 const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/mjerila-pilota", label: t.shell.nav.pilotMetrics },
   { href: "/operater/dogadaji", label: t.shell.nav.systemEvents },
+  { href: "/operater/dnevnik-operatera", label: t.shell.nav.operatorLog },
   { href: "/operater/dnevnik-konzole", label: t.shell.nav.consoleLog },
   { href: "/operater/sigurnosni-kljuc", label: t.shell.nav.securityKey },
   { href: "/operater/stanje-sustava", label: t.shell.nav.systemHealth },
@@ -71,6 +72,8 @@ const nav = (t: Messages): Record<NavBar, readonly NavItem[]> => ({
   ],
   student: [
     { href: "/student/moji-zadaci", label: t.shell.nav.assignments },
+    // FUN-MOJ-TJEDAN: the week by day, the deadlines and the student's own planned steps.
+    { href: "/student/moj-tjedan", label: t.shell.nav.weekPlan },
     // DAN-344 (Archivum S02): the student's own courses, from the same read as /zadaci.
     { href: "/student/moji-kolegiji", label: t.shell.nav.courses },
     // DAN-309 (B2): the student's own works across courses, from app.student_workspace().

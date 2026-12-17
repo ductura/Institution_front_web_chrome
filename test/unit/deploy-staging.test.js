@@ -1,4 +1,4 @@
-// CD-STAGING-AUTO: after a merge into main the staging gets exactly the head
+// An explicit dispatch can publish only the current main head
 // whose ci-ok is green; never production, never a migration, seed or reset.
 // The gate and deploy scripts of .github/workflows/deploy-staging.yml run here
 // against a fake `gh` and a fake `curl`. Run with pnpm test:helpers (CI job test).
@@ -319,25 +319,23 @@ test('deploy: the health check waits for the new build to answer', () => {
 
 // ---------- the workflow ----------
 
-test('runs after CI on main ends, and by hand without inputs; never on a pull request or push', () => {
-  assert.deepEqual(Object.keys(wf.on).sort(), ['workflow_dispatch', 'workflow_run']);
-  assert.deepEqual(wf.on.workflow_run, { workflows: ['CI'], types: ['completed'], branches: ['main'] });
-  assert.equal(wf.on.workflow_dispatch, null);
+test('staging deploys only on manual dispatch from main, with no ref input', () => {
+  assert.deepEqual(wf.on, { workflow_dispatch: null });
+  assert.equal(wf.jobs.gate.if, "${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}");
+  assert.equal(wf.jobs.gate.steps[0].env.SHA, '${{ github.sha }}');
 });
 
-test('the workflow it waits for is ci.yml, named CI, with the job ci-ok', () => {
+test('Vercel Git integration has no branch exception for automatic deployments', () => {
+  const config = JSON.parse(read('packages/app/vercel.json'));
+  assert.deepEqual(config.git.deploymentEnabled, { '**': false });
+});
+
+test('CI still runs on main pushes and pull requests and publishes ci-ok', () => {
   const ci = parse(read('.github/workflows/ci.yml'));
   assert.equal(ci.name, 'CI');
   assert.equal(ci.jobs['ci-ok'].name, 'ci-ok');
-  const cond = wf.jobs.gate.if.replace(/\s+/g, ' ');
-  for (const part of [
-    "github.event.workflow_run.event == 'push'",
-    "github.event.workflow_run.head_branch == 'main'",
-    "github.event.workflow_run.path == '.github/workflows/ci.yml'",
-    'github.event.workflow_run.head_repository.full_name == github.repository',
-    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'",
-  ])
-    assert.ok(cond.includes(part), part);
+  assert.ok(ci.on.push.branches.includes('main'));
+  assert.ok(Object.hasOwn(ci.on, 'pull_request'));
 });
 
 test('deploy needs the gate, runs only on its yes, in the environment staging', () => {

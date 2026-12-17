@@ -211,6 +211,23 @@ describe("F-3 3b: drain runner", () => {
     expect((await journal.read(ID)).meta?.awaitingReceipt).toMatchObject({ localSeq: 1 });
   });
 
+  it("a clock correction while offline cannot hide another device's changes on reconnect", async () => {
+    const journal = open();
+    await queue(journal, "tx-1");
+    let clock = Date.parse(UTC);
+    const { sent, transport } = scripted(new Error("offline"), { status: "stale_base", currentRevision: 9 });
+    const runner = createDrainRunner({ journal, transport, verify: trusted, now: () => clock, jitter: () => 0.5 });
+    expect(await runner.step(ID)).toMatchObject({ kind: "sent", state: "ERROR" });
+    await queue(journal, "tx-2");
+    expect(await runner.step(ID)).toEqual({ kind: "waiting", notBefore: clock + 1_000 });
+
+    clock -= 3_600_000;
+    expect(await runner.step(ID)).toEqual({ kind: "sent", state: "CONFLICT", ackedRevision: null });
+    expect(await runner.step(ID, { manual: true })).toEqual({ kind: "stalled", state: "CONFLICT" });
+    expect(sent.map((row) => row.clientTransactionId)).toEqual(["tx-1", "tx-1"]);
+    expect((await journal.read(ID)).pending.map((row) => row.tx.clientTransactionId)).toEqual(["tx-1", "tx-2"]);
+  });
+
   it("stale_base and txid_reused stop the drain until the author decides", async () => {
     const conflict = open();
     await queue(conflict, "tx-1");

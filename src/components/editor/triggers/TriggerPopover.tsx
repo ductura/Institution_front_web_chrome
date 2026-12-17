@@ -12,7 +12,7 @@ import styles from "./TriggerPopover.module.css";
 type Menu = { trigger: Trigger; items: readonly Item[]; active: number };
 type Props = { editor: Editor | null; sources?: readonly Source[]; actions?: Actions };
 const emptySources: readonly Source[] = [];
-const CITE_REQUEST = "ductura:editor-cite";
+export const CITE_REQUEST = "ductura:editor-cite";
 
 /** ED-82: asks the open editor's source list at the caret; false when no list took it. */
 export function requestCiteAtCaret(editor: Editor, target: EventTarget = document): boolean {

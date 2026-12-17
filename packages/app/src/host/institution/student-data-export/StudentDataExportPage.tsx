@@ -1,5 +1,6 @@
 "use client";
 
+import { Grouped } from "../../shared/Grouped";
 import { PageFrame, StudentDataExportList, StudentDataExportRequest, formatDateTime, type StudentDataExportListState } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -57,12 +58,20 @@ function AdminList({ call }: { call: StudentDataExportCall }) {
     setBusy(false);
   };
 
+  const renderList = (value: StudentDataExportListState) => (
+    <StudentDataExportList
+      labels={t.labels} state={value} busy={busy}
+      onApprove={(id, reference) => { void approve(id, reference); }} onRetry={load}
+    />
+  );
   return (
     <>
-      <StudentDataExportList
-        labels={t.labels} state={state} busy={busy} actionError={actionError}
-        onApprove={(id, reference) => { void approve(id, reference); }} onRetry={load}
-      />
+      {actionError === undefined ? null : <p role="alert">{actionError}</p>}
+      {state.kind === "ready" ? (
+        <Grouped scope="admin-data-exports" label="Po statusu" items={state.exports} by={item => t.labels.states[item.state]}>
+          {items => renderList({ kind: "ready", exports: items })}
+        </Grouped>
+      ) : renderList(state)}
       <p>{t.statesNote}</p>
       <p role="status">{note}</p>
     </>
