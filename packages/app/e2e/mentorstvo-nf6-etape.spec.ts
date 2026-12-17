@@ -32,7 +32,7 @@ type Sent = { method: string; path: string; body: unknown };
 const K1 = "00000000-0000-4000-8000-00000000e6c1";
 const S1 = "00000000-0000-4000-8000-00000000e6d1";
 const M1 = "00000000-0000-4000-8000-00000000e6e1";
-const ROSTER = { students: [{ studentId: S1, givenName: "Lana", familyName: "Probna", groupName: null, assignments: [] }] };
+const ROSTER = { students: [{ studentId: S1, givenName: "Lana", familyName: "Izmišljena", groupName: null, assignments: [] }] };
 
 async function serveTeacher(page: Page, open: { status: number; json: unknown } = { status: 201, json: { mentorshipId: M1 } }) {
   const server = generatedServer("puno");
@@ -73,7 +73,7 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   await expect(first.getByText("Probni dogovor: dovršiti uvod do idućeg tjedna.")).toBeVisible();
   await expect(first.getByRole("heading", { name: t.agreed.taskList.title })).toBeVisible();
   // F4-MEN-R01: the card offers the students of the teacher's courses; nothing is sent before the click.
-  await expect(page.getByLabel(t.open.student).locator("option", { hasText: "Lana Probna" })).toHaveCount(1);
+  await expect(page.getByLabel(t.open.student).locator("option", { hasText: "Lana Izmišljena" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: t.open.button })).toBeEnabled();
   for (const theme of ["dark", "light"] as const) {
     await setTheme(page, theme);
@@ -152,7 +152,7 @@ test("on a phone the mentor's plan has no sideways scroll and no axe findings", 
   }
 });
 
-const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Probni" }, department: null };
+const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Izmišljeni" }, department: null };
 const base = { teacherId: TEACHER.teacherId, teacherName: TEACHER.name, requestedAt: "2026-11-01T10:00:00.000Z" };
 const REQUESTS = { requests: [
   { ...base, requestId: "00000000-0000-4000-8000-0000000000b1", workType: "master_thesis", state: "approved", endedAt: "2026-11-03T10:00:00.000Z", mentorshipId: "00000000-0000-4000-8000-0000000000c1" },
@@ -161,7 +161,7 @@ const REQUESTS = { requests: [
 
 const OPENED = { nextBefore: null, notifications: [{
   id: "00000000-0000-4000-8000-00000000e6f1", targetId: M1, workType: "doctoral_thesis", topic: "Izmišljena tema doktorata",
-  mentorName: { givenName: "Vesna", familyName: "Probna" }, createdAt: "2026-11-20T10:00:00.000Z", readAt: null,
+  mentorName: { givenName: "Vesna", familyName: "Izmišljena" }, createdAt: "2026-11-20T10:00:00.000Z", readAt: null,
 }] };
 
 for (const width of [1280, 390]) {
@@ -179,7 +179,7 @@ for (const width of [1280, 390]) {
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
-    await expect(page.getByTestId("my-mentorship")).toHaveText(/Doktorski rad: mentor Vesna Probna/);
+    await expect(page.getByTestId("my-mentorship")).toHaveText(/Doktorski rad: mentor Vesna Izmišljena/);
     await expect(page.getByTestId("my-mentorship")).toContainText(s.mine.openedNew);
     await expect(page.getByText(s.mine.openedOn.replace("{date}", "20. studenoga 2026."))).toBeVisible();
     await expect(page.getByText("Tema: Izmišljena tema doktorata")).toBeVisible();
@@ -206,7 +206,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
     await expect(page.getByText(s.mine.openedUnavailable)).toBeVisible();
-    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Probni/);
+    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Izmišljeni/);
   });
 }
 
@@ -227,7 +227,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
     await expect(page.getByRole("heading", { name: s.mine.title })).toBeVisible();
-    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Probni/);
+    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Izmišljeni/);
     await expect(page.getByText(s.mine.openedOn.replace("{date}", "3. studenoga 2026."))).toBeVisible();
     await expect(page.getByText(s.declinedReason)).toBeVisible();
     await page.getByLabel(s.fieldTeacher).selectOption(TEACHER.teacherId);

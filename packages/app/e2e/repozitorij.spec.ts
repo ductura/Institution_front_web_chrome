@@ -12,7 +12,7 @@ const PACKAGE = {
   standard: "dublin-core",
   metadata: {
     title: "Izmišljena tema završnog rada", creator: "Probni Student", advisor: "Izmišljena Mentorica",
-    committee: [{ name: { givenName: "Ivana", familyName: "Probna" }, role: "chair" }, { name: null, role: "member" }],
+    committee: [{ name: { givenName: "Ivana", familyName: "Izmišljena" }, role: "chair" }, { name: null, role: "member" }],
     date: "2026-12-01T09:00:00.000Z", type: "master_thesis", publisher: "Izmišljeni fakultet", language: null, subject: [], description: "Izmišljeni sažetak.",
   },
   licence: null,
@@ -30,7 +30,7 @@ async function serve(page: Page, stage: string, pkgStatus: number, asked: string
     const json = (data: unknown, status = 200) => route.fulfill({ status, json: data });
     if (m === "GET" && path === "/api/v1/student/mentored-assignments") {
       return json({ assignments: [{ id: T1, mentorshipId: "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2901", title: "Izmišljeni diplomski rad", dueAt: "2027-06-15T21:59:00.000Z",
-        noticeFirst: false, workType: "master_thesis", mentor: { id: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b01", givenName: "Probna", familyName: "Mentorica" }, extendedDueAt: null }] });
+        noticeFirst: false, workType: "master_thesis", mentor: { id: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b01", givenName: "Izmišljena", familyName: "Mentorica" }, extendedDueAt: null }] });
     }
     const work = /^\/api\/v1\/works\/([^/]+)\/(.*)$/.exec(path);
     if (work && work[2]!.startsWith("repository-package")) {

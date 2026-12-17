@@ -17,7 +17,7 @@ test.use({ hasTouch: true, isMobile: true });
 
 for (const role of ["student", "teacher"] as const) {
   test(`${role}: open an exact change and rotate the same replay without losing the position`, async ({ page }) => {
-    const record = await buildRecordV4([[typeAtV4(1, "Sintetična"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Još jedna.")]]);
+    const record = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Još jedna.")]]);
     const profile = vectors.find(v => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
     await page.route("**/api/v1/me", r => r.fulfill({ json: role === "teacher" ? { ...profile, roles: [role] }
       : { role, institution: { displayName: "Izmišljeni fakultet" } } }));

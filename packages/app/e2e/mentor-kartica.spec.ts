@@ -86,7 +86,7 @@ test("MK-1: an open revision request says dorada with the mentor's instruction",
     ...nulls, request_id: "00000000-0000-4000-8000-0000000000c1", request_state: "open", request_version: 1, request_row_seq: 1,
     version: 1, instruction: "Izmišljena uputa: dopunite prvo poglavlje.", requested_revision: 1, opened_is_own: false,
     opened_window: "2026-11-03T10:00:00.000Z",
-    anchor: { nodeId: "00000000-0000-4000-8000-0000000000d1", quote: "probni", prefix: "", suffix: "", startHint: 0, endHint: 10 },
+    anchor: { nodeId: "00000000-0000-4000-8000-0000000000d1", quote: "izmišljeni", prefix: "", suffix: "", startHint: 0, endHint: 10 },
   };
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { requests: { requests: [row] } });

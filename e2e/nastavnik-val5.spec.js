@@ -119,7 +119,7 @@ function Mentorship() {
     const result = await window.decideFixtureMentorship(id, input);
     if (result.ok && result.body.decision === 'approve' && result.body.requestId === request.requestId) {
       setWorks([{ mentorshipId: request.requestId, assignmentId, documentId: null,
-        student: { givenName: 'Probna', familyName: 'Podnositeljica' },
+        student: { givenName: 'Izmišljena', familyName: 'Podnositeljica' },
         title: request.title, workType: request.workType, workState: 'not_started' }]);
     }
     return result;
@@ -170,7 +170,7 @@ async function screen() {
       return <Mentorship />;
     case paths.accessLog: {
       const days = accessLogDaysOf([{ id: 'izmisljeni-pristup', at: '2026-12-20T21:10:00.000Z', role: 'teacher',
-        surface: 'live_view', reader: { givenName: 'Probni', familyName: 'Nastavnik' } }]);
+        surface: 'live_view', reader: { givenName: 'Izmišljeni', familyName: 'Nastavnik' } }]);
       return <><h1>Dnevnik pristupa</h1><AccessLogDays days={days} olderHref={null} /></>;
     }
     default:

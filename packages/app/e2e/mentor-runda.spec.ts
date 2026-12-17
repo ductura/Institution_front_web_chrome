@@ -144,7 +144,7 @@ test("MK-8: a failed read of the returns says unavailable and reads again on req
 
 const WORK = {
   mentorshipId: "00000000-0000-4000-8000-000000000101", assignmentId: "00000000-0000-4000-8000-000000000102",
-  documentId: "izmisljeni-rad-0001", student: { givenName: "Iva", familyName: "Probna" },
+  documentId: "izmisljeni-rad-0001", student: { givenName: "Iva", familyName: "Izmišljena" },
   title: "Izmišljeni završni rad", workType: "bachelor_thesis", workState: "in_progress",
 };
 

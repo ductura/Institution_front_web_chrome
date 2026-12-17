@@ -303,7 +303,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-PROTO-JEDNAKO (L4): "Traži naslov" filters the rows.
     await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("nepostojeći izraz");
     await expect(rail.locator(".outline__item")).toHaveCount(0);
-    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("Probni");
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("Izmišljeni");
     await expect(rail.locator(".outline__item")).toHaveCount(1);
     await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("");
 

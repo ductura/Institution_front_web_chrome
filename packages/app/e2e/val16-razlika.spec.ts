@@ -24,7 +24,7 @@ const MILESTONE = "00000000-0000-4000-8000-00000000f161";
 const CHAIR = "00000000-0000-4000-8000-0000000000c1";
 const MEMBER = "00000000-0000-4000-8000-0000000000c2";
 const TEACHERS = [
-  { personId: CHAIR, name: { givenName: "Ivana", familyName: "Probna" } },
+  { personId: CHAIR, name: { givenName: "Ivana", familyName: "Izmišljena" } },
   { personId: MEMBER, name: { givenName: "Petar", familyName: "Zamišljeni" } },
 ];
 const OTHER_DOC = "izmisljeni-rad-0003"; // the second mentored work of the scenario: not this mentor's to see
@@ -87,7 +87,7 @@ async function serve(page: Page, w: World) {
     // The student's mentored work is this one (otherwise the editor hides the thesis panel, DEMO-POP-3).
     if (m === "GET" && path === "/api/v1/student/mentored-assignments") {
       return json({ assignments: [{ id: T1, mentorshipId: "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2901", title: "Izmišljeni diplomski rad", dueAt: "2027-06-15T21:59:00.000Z",
-        noticeFirst: false, workType: "master_thesis", mentor: { id: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b01", givenName: "Probna", familyName: "Mentorica" }, extendedDueAt: null }] });
+        noticeFirst: false, workType: "master_thesis", mentor: { id: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b01", givenName: "Izmišljena", familyName: "Mentorica" }, extendedDueAt: null }] });
     }
     const work = /^\/api\/v1\/works\/([^/]+)\/(.*)$/.exec(path);
     if (work) {
@@ -173,8 +173,8 @@ async function serve(page: Page, w: World) {
     // The faculty's list of theses and the teachers it chooses the committee from (administrator only).
     if (m === "GET" && path === "/api/v1/institution/thesis-overview") {
       if (w.role !== "institution_admin") return json({ code: "forbidden" }, 403);
-      return json({ works: [{ documentId: DOKUMENT_T1, workType: "master_thesis", mentorName: { givenName: "Probna", familyName: "Mentorica" },
-        studentName: { givenName: "Probni", familyName: "Student" }, stage: "none", defenseAt: null, topicState: "approved", committeeSize: w.committee.members.length }], next: null });
+      return json({ works: [{ documentId: DOKUMENT_T1, workType: "master_thesis", mentorName: { givenName: "Izmišljena", familyName: "Mentorica" },
+        studentName: { givenName: "Izmišljeni", familyName: "Student" }, stage: "none", defenseAt: null, topicState: "approved", committeeSize: w.committee.members.length }], next: null });
     }
     if (m === "GET" && path === "/api/v1/institution/teachers") {
       if (w.role !== "institution_admin") return json({ code: "forbidden" }, 403);
