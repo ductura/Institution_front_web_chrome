@@ -58,6 +58,12 @@ export function SubmitDialogHost({ assignmentId, title, workState, dueAt, extend
   const stage = submitStageOf(workState, dueAt, extendedDueAt, Date.now());
   return (
     <SubmitDialog assignmentId={assignmentId} title={title} stage={stage} dueAt={dueAt} open={shown.open}
-      timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close} />
+      timing={shown.open ? shown.timing : null} checks={shown.open ? shown.checks : null} onClose={close}
+      onGoToPos={(pos) => {
+        if (editor === null || editor.isDestroyed) return;
+        const at = Math.min(Math.max(pos, 0), editor.state.doc.content.size);
+        editor.chain().setTextSelection(at).scrollIntoView().run();
+        editor.view.focus();
+      }} />
   );
 }

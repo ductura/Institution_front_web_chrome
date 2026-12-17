@@ -123,10 +123,40 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
 
   it("places left for later are a warning and do not hold the submission (PRODUCT §5 rule 11)", async () => {
     await show(server(CONFIRMED), { places: ["Izmišljeno mjesto za provjeru."] });
-    expect(dialog().textContent).toContain(t.nothingBlocks);
-    expect(dialog().textContent).toContain(t.warningsDontBlock);
+    expect(dialog().textContent).toContain(t.canWithWarnings);
+    expect(dialog().textContent).not.toContain(t.blocked);
+    expect(dialog().textContent).toContain(t.warnsGroup);
+    expect(dialog().textContent).not.toContain(t.blocksGroup);
     expect(dialog().textContent).toContain("Izmišljeno mjesto za provjeru.");
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("a blocking item and a warning stand in separate groups with different icons, and each leads to its place", async () => {
+    net.online = false;
+    const onGoToPos = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SubmitDialog, {
+        assignmentId: ASSIGNMENT, title: "Rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
+        timing: OPEN, open: true, onClose: vi.fn(), declarationGate: server(CONFIRMED).gate, ports: server(CONFIRMED).ports,
+        attachedConversations: async () => null, sessionMark: async () => null,
+        checks: { places: ["Mjesto."], placePos: [42], advice: [] }, onGoToPos,
+      }));
+    });
+    await settle();
+    const text = dialog().textContent ?? "";
+    expect(text).toContain(t.blocked);
+    expect(text).not.toContain(t.nothingBlocks);
+    expect(text).toContain(t.blocksGroup);
+    expect(text).toContain(t.warnsGroup);
+    expect(text.indexOf(t.blocksGroup)).toBeLessThan(text.indexOf(t.warnsGroup));
+    const icons = [...dialog().querySelectorAll('span[aria-hidden="true"]')].map((el) => el.textContent);
+    expect(icons).toContain("×");
+    expect(icons).toContain("!");
+    await click(button(t.goToPlace));
+    expect(onGoToPos).toHaveBeenCalledWith(42);
   });
 
   it("an optional declaration with an available form does not block explicit submission", async () => {

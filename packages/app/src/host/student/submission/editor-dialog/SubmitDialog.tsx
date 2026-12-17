@@ -30,7 +30,7 @@ import { dialogSentence } from "../submit/SubmitStep";
 import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import { editorSubmitText as t } from "./messages.hr";
-import { checkRows, type CheckRow, type EditorChecks } from "./model";
+import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
 import styles from "./SubmitDialog.module.css";
 
 export type SubmitDialogProps = {
@@ -44,6 +44,8 @@ export type SubmitDialogProps = {
   readonly onClose: () => void;
   /** The editor's own checks (places, advice), read when the dialog opened; null without a text editor. */
   readonly checks: EditorChecks | null;
+  /** Takes the editor's selection to a position in the text; the dialog closes after it. */
+  readonly onGoToPos?: (pos: number) => void;
   readonly declarationGate?: GateRead;
   readonly ports?: StepPorts;
   readonly attachedConversations?: AttachedCountRead;
@@ -70,19 +72,31 @@ export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
 
 type Step = 0 | 2;
 
-function Row({ row }: { readonly row: CheckRow }) {
+function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
+  const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
   return (
     <div className={styles.fx}>
-      <span className={`${styles.s} ${row.severity === "block" ? styles.block : styles.warn}`} aria-hidden="true">!</span>
+      <span className={`${styles.s} ${row.severity === "block" ? styles.block : styles.warn}`} aria-hidden="true">{row.severity === "block" ? "×" : "!"}</span>
       <span>
         <b><span className={styles.srOnly}>{row.severity === "block" ? t.blocks : t.warns}</span>{row.title}</b>
         <span className={styles.d}>{row.detail}</span>
+        <button type="button" className={styles.go} onClick={() => onGo(row.go)}>{label}</button>
       </span>
     </div>
   );
 }
 
-function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, declarationGate = serverGate, ports, attachedConversations, sessionMark }:
+function Group({ title, rows, onGo }: { readonly title: string; readonly rows: readonly CheckRow[]; readonly onGo: (go: CheckGo) => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-label={title}>
+      <p className={styles.ptitle}>{title}</p>
+      {rows.map((row) => <Row key={row.id} row={row} onGo={onGo} />)}
+    </section>
+  );
+}
+
+function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, onGoToPos, declarationGate = serverGate, ports, attachedConversations, sessionMark }:
   Omit<SubmitDialogProps, "open" | "timing"> & { readonly timing: Timing }) {
   const s = useSubmit({ assignmentId, title, stage, dueAt, timing, declarationGate, attachedConversations, sessionMark });
   const { submit } = s;
@@ -135,6 +149,12 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
   if (step === 0) {
     const loading = s.work.kind === "loading";
     const held = blocks.length > 0 || loading;
+    const verdict = verdictOf(blocks, warns, loading);
+    const go = (target: CheckGo) => {
+      if (target.kind === "reload") void s.load();
+      else if (target.kind === "pos" && onGoToPos) { onGoToPos(target.pos); close(); }
+      else intro.current?.parentElement?.querySelector<HTMLElement>(`.${styles.infoBox}`)?.focus();
+    };
     const ready = notRequired && decl.ready?.declared === null ? null : decl.ready;
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
     const blockedNow = held || !proceed;
@@ -146,17 +166,17 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, de
             <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}>{t.confirmSubmit}</Button>
           </>
         )}>
-        <div className={styles.infoBox}>
+        <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span>
         </div>
         <p ref={intro} tabIndex={-1} className={styles.intro}>
-          {blocks.length > 0 ? <><b>{t.blocked}</b> {t.blockedRest}</> : loading ? null : t.nothingBlocks}
+          {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
         </p>
         {loading && <StepLoading message={st.loading} />}
-        {[...blocks, ...warns].map((row) => <Row key={row.id} row={row} />)}
+        <Group title={t.blocksGroup} rows={blocks} onGo={go} />
+        <Group title={t.warnsGroup} rows={warns} onGo={go} />
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
-        {warns.length > 0 && <p className={styles.muted}>{t.warningsDontBlock}</p>}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
         <p className={styles.ptitle}>{t.tools}</p>
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
