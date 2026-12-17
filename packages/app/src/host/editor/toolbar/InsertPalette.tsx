@@ -51,7 +51,7 @@ const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }>
   phrase: { icon: "BookMarked", label: "Vlastite fraze", order: 21 },
   // The sample's variant and chars keys (workspace.js, tools.js).
   variant: { icon: "CopyPlus", label: "Varijante odlomka", order: 22 },
-  characters: { icon: "Omega", label: "Znakovi", order: 23 },
+  characters: { icon: "Omega", label: "Znakovi", order: 14 },
   // Ours, with no sample key: icons from the sample's own set, never the empty circle.
   box: { icon: "Square", order: 24 },
   language: { icon: "Globe", order: 25 },
