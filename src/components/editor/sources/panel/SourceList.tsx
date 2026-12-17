@@ -12,6 +12,7 @@ import { SearchField } from "@ductura/ui";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { QuietButton } from "../../panels/parts";
 import { SourceExtrasContext } from "./source-extras";
 import styles from "./SourceList.module.css";
 import { filterSources, splitByCitation, summarize, type ListedSource } from "./source-list";
@@ -64,17 +65,16 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
             <h4>{head}</h4>
             {rest ? <p>{rest}</p> : null}
             <div className={styles.sourceActions}>
-              <button
-                type="button"
-                className={styles.quiet}
+              <QuietButton
+                icon="AtSign"
                 aria-label={`${t.insertCite}: ${item.entry}`}
                 aria-disabled={editable ? undefined : "true"}
                 // A script's click writes nothing (contract on #866).
                 onClick={(event) => { if (event.isTrusted) onCite(item); }}
               >
                 {t.insertCite}
-              </button>
-              <button type="button" className={styles.quiet} aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>{t.details}</button>
+              </QuietButton>
+              <QuietButton icon="ChevronRight" aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>{t.details}</QuietButton>
             </div>
             {on ? (
               <div className={styles.rpsX}>

@@ -41,8 +41,8 @@ describe("the sources card as the prototype draws it", () => {
     const host = await mount();
     // The shared search field carries its own clear button; it belongs to the field, not to the card's order.
     const order = [...host.querySelectorAll("input[type=search], button:not([aria-label='Obriši upit'])")].map((e) => (e.tagName === "INPUT" ? "search" : e.textContent));
-    // ED-OGL-5: the sample's order, the stack of actions first, then the search and the scope switch.
-    expect(order.slice(0, 5)).toEqual(["Novi izvor", "Uvezi BibTeX ili RIS", "search", "Ovo poglavlje", "Cijeli rad"]);
+    // ED-OGL-5: the sample's order, the title row's plus button (no text), the stack of actions, then the search and the scope switch.
+    expect(order.slice(0, 6)).toEqual(["", "Novi izvor", "Uvezi BibTeX ili RIS", "search", "Ovo poglavlje", "Cijeli rad"]);
     expect(host.querySelector("h3")?.textContent).toBe("Izvori");
     expect(host.querySelector("input[type=search]")?.getAttribute("aria-label")).toBe("Traži među izvorima (1)");
     expect(host.textContent).not.toContain("Obvezna literatura kolegija");

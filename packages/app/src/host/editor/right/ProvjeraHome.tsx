@@ -94,7 +94,7 @@ export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGrou
       <TitleRow title={p.title}>{lekta
         ? <button type="button" className={styles.cap} data-bare="" aria-haspopup="dialog" onClick={() => requestDialog("lekta")}><Cap /> Lekta</button>
         : <span title={p.rules} className={styles.cap}><Cap /></span>}</TitleRow>
-      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}><p>{p.cardText}</p></InfoBox>
+      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
       <ul className={styles.list}>
         {rows.map((row) => (
           <li key={row.id}>

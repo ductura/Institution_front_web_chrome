@@ -40,10 +40,9 @@ function render(node: Parameters<Root["render"]>[0]) {
 const editorOf = (content: object) => new Editor({ extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS, content });
 
 describe("AssistantHead", () => {
-  it("shows the title and the note without dots", () => {
+  it("shows the title without dots", () => {
     const text = render(h(AssistantHead)).textContent ?? "";
     expect(text).toContain("Pomoćnik");
-    expect(text).toContain("Pišeš vlastitim riječima.");
     expect(text).not.toContain("·");
   });
 });
@@ -55,6 +54,8 @@ describe("AssistantGuidance", () => {
     const root = render(h(AssistantGuidance, { editor, assignmentId: "a-1" }));
     expect(root.textContent).toContain(t.instructions);
     expect(root.textContent).toContain("Napiši esej o gradu.");
+    expect(root.textContent).toContain("Pišeš vlastitim riječima.");
+    expect(root.querySelector("[data-entry=outline] svg")).not.toBeNull();
     expect(root.querySelector("[data-entry=outline]")).not.toBeNull();
     expect(root.textContent).not.toContain("·");
     const seen: unknown[] = [];

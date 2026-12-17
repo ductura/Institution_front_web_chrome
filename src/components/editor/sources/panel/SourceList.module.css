@@ -6,17 +6,13 @@
 .toolbar .search { flex: 1 1 7rem; min-width: 7rem; }
 .actions { display: flex; gap: 8px; }
 .group { margin: 16px 0 8px; } /* `.ptitle` in the panel (editor.css 147): no side margin */
-/* ED-OGL-5: the sample's `.sources > .source` (editor.css 82, 152-153, 189), tokens mapped as in panels/Panels.module.css. */
-.sources { display: grid; gap: 13px; grid-template-columns: minmax(0, 1fr); }
-.source { padding: 15px 16px; background: var(--card, var(--chrome)); border: 1px solid var(--rule-2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; }
-.source small { font-size: .78rem; color: var(--ink-3); }
-.source h4 { margin: 6px 0; font-size: .95rem; font-weight: 600; color: var(--ink); }
-.source p { margin: 4px 0; font-size: .9rem; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; }
-.sourceActions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.quiet { min-height: 39px; padding: 8px 7px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-3); font: inherit; font-size: .86rem; font-weight: 550; cursor: pointer; }
-.quiet:hover { background: var(--hover); color: var(--accent); }
-.quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.quiet[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+/* ED-OGL-5: the sample's `.sources` and `.sources .source` (editor.css 82, 152, 153, 189), tokens mapped as in panels/Panels.module.css. */
+:global(:root[data-editor-look]) .sources { display: grid; gap: 13px; grid-template-columns: minmax(0, 1fr); }
+:global(:root[data-editor-look]) .sources .source { padding: 15px 16px; background: var(--card, var(--chrome)); border: 1px solid var(--rule-2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; }
+:global(:root[data-editor-look]) .sources .source small { color: var(--ink-3); font-size: .855rem; }
+:global(:root[data-editor-look]) .sources .source h4 { margin: 6px 0; font-weight: 600; }
+:global(:root[data-editor-look]) .sources .source p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
+:global(:root[data-editor-look]) .sourceActions { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; }
 .rpsX { padding-top: 6px; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 /* ED-132: the card "Pokaži u literaturi" brought into view, marked for a moment. */
 .source[data-flash] { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }

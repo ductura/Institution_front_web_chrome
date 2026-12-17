@@ -23,7 +23,8 @@ import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { useInstitutionStyle } from "../citation-styles/use-institution-style";
-import { Entry, Stack, TitleRow } from "@/components/editor/panels/parts";
+import { IconButton, Row, Stack, TitleRow } from "@/components/editor/panels/parts";
+import { PanelIcon } from "@/components/editor/panels/icons";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
@@ -39,7 +40,7 @@ function useDoc(): Doc | null {
 /** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
 function StyleRow({ assignmentId }: { assignmentId: string }) {
   const shown = effectiveStyle(useInstitutionStyle(assignmentId));
-  return <Entry title={t.citationStyle} hint={shown.label ?? shown.note ?? undefined} />;
+  return <Row icon="Quote" title={t.citationStyle} small={(shown.label ?? shown.note ?? "").toUpperCase()} />;
 }
 
 /**
@@ -105,10 +106,10 @@ export function LiteratureList({ assignmentId }: { assignmentId?: string } = {})
 
   return <div ref={anchor}>
     {/* ED-OGL-5 (sample `sourcesPane`): the title row, the citation style and the stack of actions above the list. */}
-    <TitleRow title={t.title} />
+    <TitleRow title={t.title}>{editable && <IconButton icon="Plus" label={t.addSource} onClick={() => setOpen({ kind: "new" })} />}</TitleRow>
     {assignmentId !== undefined && <StyleRow assignmentId={assignmentId} />}
     {editable && <Stack>
-      <Button tone="primary" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
+      <Button tone="primary" onClick={() => setOpen({ kind: "new" })}><PanelIcon name="Plus" />{t.newSource}</Button>
       <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
     </Stack>}
     <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}

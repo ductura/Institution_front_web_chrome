@@ -480,7 +480,7 @@ export function ResumeEntry({ workId, editor }: { workId: string; editor: Editor
   // The place is read when the panel opens: moving on only updates what the next visit will find.
   const [at] = useState(() => readNotes(workId).lastChapterId);
   const chapter = chapters.find((c) => c.id === at) ?? null;
-  if (!chapter || !editor) return null;  return <Entry title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
+  if (!chapter || !editor) return null;  return <Entry icon="BookmarkCheck" title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
     onClick={() => { if (!editor.isDestroyed) goToHeading(editor, chapter.id); }} />;
 }
 
