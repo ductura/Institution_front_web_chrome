@@ -508,9 +508,9 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           </div>
         </Popover>
       ) : null}
-      {linkEdit ? <LinkDialog initial={linkEdit.href} onClose={() => setLinkEdit(null)}
-        onSave={(href) => {
-          const done = applyLink(editor, href, linkEdit);
+      {linkEdit ? <LinkDialog initial={linkEdit.href} initialText={editor.state.doc.textBetween(linkEdit.from, linkEdit.to, " ")} onClose={() => setLinkEdit(null)}
+        onSave={(href, text) => {
+          const done = applyLink(editor, href, linkEdit, text);
           if (done === "invalid") return false;
           setLinkEdit(null);
           return true;
