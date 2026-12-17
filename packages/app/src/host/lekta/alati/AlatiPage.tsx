@@ -1,12 +1,13 @@
 "use client";
 
+import styles from "./tools.module.css";
 import { Button, Card, FieldGrid, Notice, PageFrame, PanelTabs, Select, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { lookUpDoi, type DoiLookup } from "./data";
 import { izvjestajMessages } from "../izvjestaj/messages.hr";
 import { izvoriMessages } from "../izvori/messages.hr";
-import { povijestMessages } from "../povijest/messages.hr";
+import { popravakMessages } from "../popravak/messages.hr";
 import { alatiMessages as t } from "./messages.hr";
 import {
   CITATION_STYLES, LEVELS, SOURCE_TYPES, STATEMENT_KINDS, asKind, asLevel, asSort, asSourceType, asStyle, bibliographyText,
@@ -224,19 +225,21 @@ function CounterTool() {
 }
 
 /** WEB-LEKTA-ALATI: Lekta's tools of the reading, computed in the browser by Lekta's own logic. */
-export default function AlatiPage({ title = t.title, sourcesHref, reportHref, historyHref }: { title?: string; sourcesHref?: string; reportHref?: string; historyHref?: string }) {
+export default function AlatiPage({ title = t.title, sourcesHref, reportHref, repairHref }: { title?: string; sourcesHref?: string; reportHref?: string; repairHref?: string }) {
   return (
     <PageFrame title={title} lede={t.lead}>
       {reportHref ? <p><a href={reportHref}>{izvjestajMessages.toolsLink}</a></p> : null}
+      {repairHref ? <p><a href={repairHref}>{popravakMessages.toolsLink}</a></p> : null}
       {sourcesHref ? <p><a href={sourcesHref}>{izvoriMessages.toolsLink}</a></p> : null}
-      {historyHref ? <p><a href={historyHref}>{povijestMessages.toolsLink}</a></p> : null}
-      <PanelTabs label={t.tabsLabel} tabs={[
-        { id: "citation", label: t.tabs.citation, content: <CitationTool /> },
-        { id: "bibliography", label: t.tabs.bibliography, content: <BibliographyTool /> },
-        { id: "titlePage", label: t.tabs.titlePage, content: <TitlePageTool /> },
-        { id: "statement", label: t.tabs.statement, content: <StatementTool /> },
-        { id: "counter", label: t.tabs.counter, content: <CounterTool /> },
-      ]} />
+      <div className={styles.tools}>
+        <PanelTabs label={t.tabsLabel} tabs={[
+          { id: "citation", label: t.tabs.citation, content: <CitationTool /> },
+          { id: "bibliography", label: t.tabs.bibliography, content: <BibliographyTool /> },
+          { id: "titlePage", label: t.tabs.titlePage, content: <TitlePageTool /> },
+          { id: "statement", label: t.tabs.statement, content: <StatementTool /> },
+          { id: "counter", label: t.tabs.counter, content: <CounterTool /> },
+        ]} />
+      </div>
     </PageFrame>
   );
 }
