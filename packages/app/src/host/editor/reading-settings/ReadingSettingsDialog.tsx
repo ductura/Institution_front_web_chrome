@@ -5,6 +5,8 @@
 // Everything stays in this browser (localStorage); nothing here reads or writes the document or calls the server.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button, Checkbox, Dialog, SegmentedControl, Select } from "@ductura/ui";
+import { PanelsDialog } from "../ogl-alati/PanelsDialog";
+import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
@@ -73,11 +75,14 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
   const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
   const [resetDone, setResetDone] = useState(false);
+  const [panelsOpen, setPanelsOpen] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
   useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter)) setResetDone(false); }, [prefs, rate, typewriter]);
   return (
+    <>
     <Dialog open={open} sheet title={t.title} onClose={onClose} wide
       actions={<>
+        <Button tone="quiet" onClick={() => setPanelsOpen(true)}>{oglAlatiHr.panels.menuEntry}</Button>
         <Button tone="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</Button>
         <Button onClick={onClose}>{t.done}</Button>
       </>}>
@@ -134,5 +139,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
       <p>{t.rate.note}</p>
       <p className={dialogStyles.note}><Glyph d={INFO} />{t.intro}</p>
     </Dialog>
+      {panelsOpen && <PanelsDialog open onClose={() => setPanelsOpen(false)} />}
+    </>
   );
 }
