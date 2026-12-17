@@ -4,6 +4,9 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
 
+import { requestFocusMode } from "../layout-prefs/focus-mode";
+import { requestPanel } from "../layout-prefs/open-panel";
+import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
@@ -54,6 +57,14 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         const studentStop = stop && stop.getClientRects().length > 0 ? stop
           : firstVisible(student?.querySelectorAll<HTMLElement>("button:enabled, select:enabled"));
         (studentStop ?? toolbar.current?.querySelector<HTMLElement>("[data-roving][tabindex='0']:enabled, [data-command-trigger]:enabled"))?.focus();
+        return;
+      }
+      // ED-OGL-3: Alt+M asks for a comment on the selected text, Alt+F switches the focus mode, as the palette does.
+      if (action === "comment" || action === "focus") {
+        if (dialog !== null || (action === "comment" && (!editor.isEditable || editor.state.selection.empty))) return;
+        event.preventDefault();
+        if (action === "focus") requestFocusMode();
+        else { requestPanel("comments"); askComment(""); }
         return;
       }
       if (action === "find") {
