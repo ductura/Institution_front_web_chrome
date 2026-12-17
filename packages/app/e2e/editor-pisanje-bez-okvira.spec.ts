@@ -1,10 +1,10 @@
-// ED-PISANJE-BEZ-OKVIRA (Daniel 12. 12.): writing shows no frame around the text; the focus ring stays for Tab.
+// ED-PISANJE-BEZ-OKVIRA (Daniel 12. 12.): the keyboard entry cue belongs in the margin.
 import { expect, test } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { skipGuide } from "./fixtures/guide";
 import { generatedServer } from "./viz/server";
 
-test("the text has no frame while writing, and the ring is back after Tab", async ({ page }) => {
+test("the text has no frame while writing and Tab shows a cue in the margin", async ({ page }) => {
   test.setTimeout(180_000);
   const server = generatedServer("puno");
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
@@ -29,5 +29,13 @@ test("the text has no frame while writing, and the ring is back after Tab", asyn
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
   await expect(text).toBeFocused();
-  await expect.poll(ring).toBe("solid");
+  await expect.poll(ring).toBe("none");
+  await expect(text).toHaveAttribute("data-manuscript-entry", "keyboard");
+  await expect.poll(() => text.evaluate((el) => {
+    const css = getComputedStyle(el);
+    return css.boxShadow.includes(css.color) && css.boxShadow.includes("-3px 0px 0px 0px");
+  })).toBe(true);
+  await page.keyboard.type("b");
+  await expect(text).toHaveCSS("box-shadow", "none");
+  await expect.poll(ring).toBe("none");
 });

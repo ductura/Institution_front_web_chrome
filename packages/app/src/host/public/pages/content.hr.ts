@@ -30,6 +30,9 @@ export type InfoPageContent = {
 const AAI_HELP = { href: "https://www.aaiedu.hr/kontakt", label: "Službena pomoć AAI@EduHr" } as const;
 
 const DUCTURA_CONTACT = { href: "mailto:kontakt@ductura.org", label: "kontakt@ductura.org" } as const;
+// PRAVO-KONTAKT: the addresses SECURITY.md already publishes for security reports and personal data requests.
+const SECURITY_CONTACT = { href: "mailto:sigurnost@ductura.org", label: "sigurnost@ductura.org" } as const;
+const PRIVACY_CONTACT = { href: "mailto:privatnost@ductura.org", label: "privatnost@ductura.org" } as const;
 
 export const DOWNLOADS_PATH = "/preuzimanja";
 export const HELP_PATH = "/pomoc";
@@ -182,6 +185,24 @@ export const contactPage: InfoPageContent = {
       title: "Ustanove",
       blocks: [
         { kind: "p", text: ["Za uvođenje Ducture na ustanovi javite se na ", DUCTURA_CONTACT, ". U upitu navedite naziv ustanove, želite li Ducturu koristiti za kolegij ili mentorstvo te službeni kontakt za odgovor."] },
+      ],
+    },
+    {
+      // PRAVO-KONTAKT: the contact point and the security report address; the addresses are those of SECURITY.md.
+      id: "prijave",
+      title: "Prijave i službeni kontakt",
+      blocks: [
+        {
+          kind: "terms",
+          rows: [
+            {
+              term: "Sigurnosni propust",
+              text: ["Pišite na ", SECURITY_CONTACT, ". Navedite što ste uočili i korake za ponavljanje. Pojedinosti ne objavljujte javno i ne šaljite stvarne osobne podatke ni radove."],
+            },
+            { term: "Zaštita osobnih podataka", text: ["Zahtjeve o vašim podacima šaljite na ", PRIVACY_CONTACT, ". Više na stranici ", { href: PRIVACY_PATH, label: "Privatnost" }, "."] },
+            { term: "Kontaktna točka za tijela i korisnike", text: ["Službena pitanja korisnika i nadležnih tijela primamo na ", DUCTURA_CONTACT, ", na hrvatskom ili engleskom jeziku."] },
+          ],
+        },
       ],
     },
   ],

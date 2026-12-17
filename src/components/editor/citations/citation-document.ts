@@ -24,7 +24,7 @@ export function citationRange(state: EditorState) {
 }
 
 export function insertCitation(state: EditorState, saved: NonNullable<ReturnType<typeof citationRange>>,
-  sourceId: string, page: string, via = "") {
+  sourceId: string, page: string, via = "", afterSelection = false) {
   const range = citationRange(state);
   const type = state.schema.nodes[CITATION];
   const sources: unknown = state.doc.attrs.sources;
@@ -36,6 +36,11 @@ export function insertCitation(state: EditorState, saved: NonNullable<ReturnType
   // `via` exists from document schema v3; an older schema has no such attribute, and the field is not offered there.
   const citation = type.create({ sourceId, locator: page === "" ? null : page, ...(secondary !== "" && "via" in type.spec.attrs! ? { via: secondary } : {}) });
   // The citation and its space are the application's: no kind of origin (ORIG-VRSTA-WEB).
-  const tr = asAppChange(state.tr.replaceWith(range.from, range.to, Fragment.fromArray([citation, state.schema.text(" ")])));
-  return tr.setSelection(TextSelection.create(tr.doc, range.from + citation.nodeSize + 1)).scrollIntoView();
+  const before = state.selection.$from.nodeBefore?.text;
+  const after = state.selection.$to.nodeAfter?.text;
+  const prefix = afterSelection && before && !/\s$/u.test(before) ? [state.schema.text(" ")] : [];
+  const suffix = afterSelection && after && /^[\s.,;:!?)]/u.test(after) ? [] : [state.schema.text(" ")];
+  const content = Fragment.fromArray([...prefix, citation, ...suffix]);
+  const tr = asAppChange(state.tr.replaceWith(range.from, range.to, content));
+  return tr.setSelection(TextSelection.create(tr.doc, range.from + content.size)).scrollIntoView();
 }

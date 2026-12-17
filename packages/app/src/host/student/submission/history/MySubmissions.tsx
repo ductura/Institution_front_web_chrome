@@ -1,5 +1,7 @@
 "use client";
 
+import Rounds from "../../../shared/rounds/Rounds";
+
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the one in force with its receipt, a withdrawn one with its signed confirmation of withdrawal.
 import { Button, Card } from "@ductura/ui";
@@ -36,6 +38,7 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
   if (rows.length === 0) return <p>{t.empty}</p>;
   return (
     <Card level={2} title={t.title}>
+      <Rounds events={read.history.events} />
       <ul className={styles.timeline} data-testid="my-submissions" role="list">
         {rows.map((row) => (
           <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
