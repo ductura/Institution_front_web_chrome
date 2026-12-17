@@ -22,7 +22,7 @@ export const readingSettingsHr = {
   view: {
     shell: "Sučelje", dark: "Grafit", light: "Bjelokost",
     sheet: "Papir", sheetLight: "Svijetli", sheetDark: "Tamni",
-    size: (percent: number) => `Veličina teksta ${percent} %`, smaller: "Manji", larger: "Veći",
+    size: (percent: number) => `Veličina teksta ${percent} %`, smaller: "Manji", larger: "Veći", sizeSlider: "Veličina teksta od 85 do 170 posto",
   },
   reset: "Vrati na zadano",
   resetDone: "Prikaz i čitanje vraćeni su na zadano.",

@@ -56,6 +56,8 @@ export type ReadingViewControls = {
   readonly canSmaller: boolean;
   readonly canLarger: boolean;
   readonly onZoom: (direction: -1 | 1) => void;
+  /** Slider, 85 to 170 percent in steps of 5; when absent only the two buttons are shown. */
+  readonly onZoomTo?: (percent: number) => void;
   /** Ticked toggles; absent ones are not offered on this page. */
   readonly toggles: readonly { readonly id: string; readonly label: string; readonly checked: boolean; readonly onToggle: () => void }[];
 };
@@ -87,6 +89,10 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
                 <Button tone="secondary" disabled={!view.canSmaller} onClick={() => view.onZoom(-1)}>{t.view.smaller}</Button>
                 <Button tone="secondary" disabled={!view.canLarger} onClick={() => view.onZoom(1)}>{t.view.larger}</Button>
               </div>
+              {view.onZoomTo !== undefined ? (
+                <input type="range" min={85} max={170} step={5} value={view.zoomPercent} aria-label={t.view.sizeSlider}
+                  onChange={(e) => view.onZoomTo?.(Number(e.currentTarget.value))} />
+              ) : null}
             </div>
           </div>
           <p>{t.font.help}</p>

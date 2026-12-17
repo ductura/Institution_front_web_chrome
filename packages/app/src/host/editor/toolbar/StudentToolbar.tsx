@@ -510,6 +510,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (next === zoom) return;
     saveZoom(next); toast(zoomToast(next));
   };
+  const onZoomTo = (percent: number) => {
+    const next = snapZoom(percent / 100);
+    if (next === zoom) return;
+    saveZoom(next); toast(zoomToast(next));
+  };
   // ED-44: the app's own light or dark ("Ljuska"); read after mount, as the inline theme script set it.
   const [shell, setShellTheme] = useState<ShellTheme>("dark");
   // Also follows the status bar's theme icon, which changes `data-theme` on <html> too.
@@ -949,7 +954,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
         shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),
         sheet: theme, onSheet: (v) => setSheetTheme(v),
-        zoomPercent: zoomPercent(zoom), canSmaller: canStep(zoom, -1), canLarger: canStep(zoom, 1), onZoom,
+        zoomPercent: zoomPercent(zoom), canSmaller: canStep(zoom, -1), canLarger: canStep(zoom, 1), onZoom, onZoomTo,
         toggles: [
           { id: "toc", label: toolbarBehaviourHr.viewToc, checked: sheetToc, onToggle: () => setSheetToc(tocKey, !sheetToc) },
           { id: "clean", label: toolbarBehaviourHr.viewCleanText, checked: clean, onToggle: toggleClean },
