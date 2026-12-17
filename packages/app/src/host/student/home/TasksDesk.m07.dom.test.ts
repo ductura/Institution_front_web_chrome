@@ -35,6 +35,9 @@ const ALL = Array.from({ length: 12 }, (_, i) => task(i + 1));
 // Where each row stands in the window now; the test moves them as a narrower window would.
 const tops = new Map<string, number>();
 let scrollY = 0;
+let summaryTop = 0;
+// jsdom does not navigate; the route change is drawn by the test.
+const stay = (event: Event) => event.preventDefault();
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 const url = location.href;
@@ -57,11 +60,14 @@ beforeEach(() => {
   window.localStorage.clear();
   tops.clear();
   scrollY = 0;
+  summaryTop = 0;
+  document.addEventListener("click", stay);
   scrollTo.mockClear();
   vi.stubGlobal("scrollTo", scrollTo);
   Object.defineProperty(window, "scrollY", { configurable: true, get: () => scrollY });
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
     const key = (this as HTMLElement).dataset?.returnRow;
+    if (this.tagName === "SUMMARY") return { top: summaryTop } as DOMRect;
     return { top: key === undefined ? 0 : tops.get(key) ?? 0 } as DOMRect;
   });
   history.replaceState({ router: 1 }, "", "/aplikacija/student/moji-zadaci");
@@ -73,17 +79,21 @@ afterEach(async () => {
   await act(async () => root?.unmount());
   host?.remove();
   root = host = null;
+  document.removeEventListener("click", stay);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   history.replaceState(null, "", url);
 });
 
-/** Opens row `n` from the list and leaves for its work, as a click and a route change do. */
+const click = (el: Element, init: MouseEventInit = {}) =>
+  act(async () => { el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init })); });
+
+/** Opens row `n` from the list by its link and leaves for its work, as a click and a route change do. */
 async function leaveFrom(session: object, n: number) {
   await draw(session, ALL);
   scrollY = 400;
   tops.set(id(n), 280);
-  await act(async () => row(n).querySelector("span")!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await click(row(n).querySelector("a[href]")!);
   const list = history.state;
   history.replaceState({ router: 2 }, "", "/aplikacija/student/radni-prostor/x");
   await draw(session, null);
@@ -122,7 +132,8 @@ it("M07: a row that is gone gives way to its nearest neighbour, and focus goes n
   scrollY = 0;
   tops.set(id(7), 700);
   await draw(session, ALL.filter((r) => r.id !== id(6)));
-  expect(scrollTo).toHaveBeenLastCalledWith({ top: 700, behavior: "instant" });
+  // The neighbour takes the left row's height (280), so the list does not jump.
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 420, behavior: "instant" });
   expect(document.activeElement).toBe(document.body);
   expect(host!.querySelector("[data-returned]")).toBeNull();
 });
@@ -139,9 +150,52 @@ it("M07: a row folded away in its group is not focused", async () => {
   history.replaceState({ router: 4 }, "", "/aplikacija/student/radni-prostor/x");
   await draw(session, null);
   history.replaceState(list, "", "/aplikacija/student/moji-zadaci");
+  scrollY = 0;
+  summaryTop = 900;
+  tops.set(id(4), 500);
   await draw(session, ALL);
   expect(row(6).closest("details")!.open).toBe(false);
   expect(document.activeElement).toBe(document.body);
+  // Its whole group is folded: the nearest row still shown (row 4, the last of the group above) stands where row 6 stood.
+  expect(row(4).closest("details")).not.toBe(row(6).closest("details"));
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 220, behavior: "instant" });
+});
+
+it("M07: a click inside a row that leaves no page (or opens a new tab) sets no anchor; Back and Forward keep the scroll", async () => {
+  const session = {};
+  await draw(session, ALL);
+  scrollY = 400;
+  tops.set(id(3), 120);
+  await click(row(3).querySelector("a[href]")!, { ctrlKey: true });
+  await click(row(3).querySelector("span")!);
+  scrollY = 2400;
+  window.dispatchEvent(new Event("scroll"));
+  const list = history.state;
+  history.replaceState({ router: 5 }, "", "/aplikacija/student/radni-prostor/x");
+  await draw(session, null);
+  history.replaceState(list, "", "/aplikacija/student/moji-zadaci");
+  scrollY = 0;
+  await draw(session, ALL);
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 2400, behavior: "instant" });
+  expect(document.activeElement).toBe(document.body);
+  expect(host!.querySelector("[data-returned]")).toBeNull();
+});
+
+it("M07: a plain click on the row's link after an earlier one replaces the anchor", async () => {
+  const session = {};
+  await draw(session, ALL);
+  await click(row(3).querySelector("a[href]")!);
+  tops.set(id(9), 300);
+  await click(row(9).querySelector("a[href]")!);
+  const list = history.state;
+  history.replaceState({ router: 6 }, "", "/aplikacija/student/radni-prostor/x");
+  await draw(session, null);
+  history.replaceState(list, "", "/aplikacija/student/moji-zadaci");
+  scrollY = 0;
+  tops.set(id(9), 1000);
+  await draw(session, ALL);
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 700, behavior: "instant" });
+  expect(document.activeElement).toBe(row(9).querySelector("a[href]"));
 });
 
 it("M07: a new session brings back nothing of the previous person's list", async () => {

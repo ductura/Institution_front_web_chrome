@@ -70,9 +70,14 @@ function shown(el: Element | null): el is HTMLElement {
   return fold === null || el.closest("summary")?.parentElement === fold;
 }
 
-/** The clicked row of a list that marks its rows `data-return-row` (and its groups `data-return-group`). */
-function anchorOf(target: EventTarget | null): Anchor | null {
-  const row = target instanceof Element ? target.closest<HTMLElement>("[data-return-row]") : null;
+/**
+ * The row a plain click on its own link leaves from, in a list that marks its rows `data-return-row` (and its groups
+ * `data-return-group`). Any other click (a control inside the row, a link opened in a new tab) leaves no anchor.
+ */
+function anchorOf(event: Event): Anchor | null {
+  if (!(event instanceof MouseEvent) || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return null;
+  const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+  const row = link?.closest<HTMLElement>("[data-return-row]") ?? null;
   const key = row?.dataset.returnRow;
   if (!row || !key) return null;
   const group = row.closest<HTMLElement>("[data-return-group]");
@@ -133,7 +138,8 @@ export function useReturnScroll(ready = true) {
           const active = document.activeElement;
           if (active === null || active === document.body) at.el.querySelector<HTMLElement>("a[href]")?.focus({ preventScroll: true });
         }
-        return Math.max(0, window.scrollY + at.el.getBoundingClientRect().top - (at.same ? anchor!.offset : 0));
+        // A neighbour or the group head takes the left row's height in the window too, so the list does not jump.
+        return Math.max(0, window.scrollY + at.el.getBoundingClientRect().top - anchor!.offset);
       }
       return typeof saved === "number" && saved > 0 ? saved : null;
     };
@@ -148,7 +154,7 @@ export function useReturnScroll(ready = true) {
       if (restoring || entry() !== key) return;
       values.set("scrollY", window.scrollY);
       if (event?.type !== "click") return;
-      const left = anchorOf(event.target);
+      const left = anchorOf(event);
       if (left !== null) values.set("anchor", left);
       else values.delete("anchor");
     };
