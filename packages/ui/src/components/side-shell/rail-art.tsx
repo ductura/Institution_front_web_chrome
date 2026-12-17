@@ -208,6 +208,14 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <rect x="14.6" y="2" width="2.4" height="5" rx="1.2" fill={f} />
     <circle cx="12" cy="15.5" r="2.4" fill={f} />
   </> },
+  // "Moj tjedan": a calendar of days, the light back, the deep head and the day marks in white.
+  week: { tone: "teal", draw: (b, f) => <>
+    <rect x="3" y="4.5" width="18" height="16.5" rx="4" fill={b} />
+    <path d="M3 8.5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4V10H3z" fill={f} />
+    <rect x="7" y="2" width="2.4" height="5" rx="1.2" fill={f} />
+    <rect x="14.6" y="2" width="2.4" height="5" rx="1.2" fill={f} />
+    <path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01" stroke="#fff" strokeOpacity=".9" strokeWidth="2.4" strokeLinecap="round" />
+  </> },
   comment: { tone: "indigo", draw: (b, f) => <>
     <path d="M3 6.5A3.5 3.5 0 0 1 6.5 3h11A3.5 3.5 0 0 1 21 6.5v8a3.5 3.5 0 0 1-3.5 3.5H12l-5 4v-4h-.5A3.5 3.5 0 0 1 3 14.5z" fill={b} />
     <path d="M7.5 8.5h9M7.5 12.5h6" stroke={f} strokeWidth="2" strokeLinecap="round" />

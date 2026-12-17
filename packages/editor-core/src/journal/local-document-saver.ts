@@ -464,6 +464,23 @@ export class LocalDocumentSaver {
     }
   }
 
+  private exceedsLimit(size: number): boolean {
+    return this.rows + 1 > this.limits.maxPendingRows || this.chars + size > this.limits.maxPendingChars;
+  }
+
+  // A background drain can acknowledge rows while the editor stays open.
+  // Read the queue and sequence in one transaction. An unchanged count
+  // alone cannot distinguish a full queue from a slot freed and refilled
+  // by a different writer. saveLocal still checks the sequence on write.
+  private async refreshBudget(): Promise<boolean> {
+    const { pending, meta } = await this.journal.read(this.documentId);
+    if (meta?.localSeq !== this.seq) return false;
+    const chars = pending.reduce((total, row) => total + JSON.stringify(row.tx).length, 0);
+    this.rows = pending.length;
+    this.chars = chars;
+    return true;
+  }
+
   private async save({ doc, gen }: Candidate): Promise<void> {
     const current = () => gen === this.gen && this.next === null;
     if (current()) this.dispatch({ type: "LOCAL_SAVE_STARTED" });
@@ -476,8 +493,13 @@ export class LocalDocumentSaver {
         baseRevision: this.baseRevision, document, createdAt: this.now().toISOString(),
       };
       const size = JSON.stringify(tx).length;
-      if (this.rows + 1 > this.limits.maxPendingRows ||
-          this.chars + size > this.limits.maxPendingChars) {
+      if (this.rows && size <= this.limits.maxPendingChars && this.exceedsLimit(size)) {
+        if (!await this.refreshBudget()) {
+          this.fail("stale");
+          return;
+        }
+      }
+      if (this.exceedsLimit(size)) {
         this.fail("limit");
         return;
       }

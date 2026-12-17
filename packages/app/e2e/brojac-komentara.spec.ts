@@ -45,10 +45,10 @@ test("ED-38: Komentari counts the open comments in the text, not the resolved on
 
   await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
-  const tab = page.getByRole("tab", { name: /^Komentari/ });
+  const tab = page.getByRole("tab", { name: /^Mentor/ });
   await expect(tab).toBeVisible();
   // No comments yet (the list is still held): the bare name, never a 0.
-  await expect(tab).toHaveText("Komentari");
+  await expect(tab).toHaveText("Mentor");
 
   // The first paragraph of the work with some text, as the editor drew it (its node id and words). The
   // editor's own widgets (contenteditable=false) are drawn inside a paragraph but are not its text.
@@ -66,6 +66,6 @@ test("ED-38: Komentari counts the open comments in the text, not the resolved on
   expect(paragraph, "the scenario's work has a paragraph to anchor on").not.toBeNull();
 
   found(paragraph!);
-  await expect(tab).toHaveAccessibleName("Komentari (1 otvoren komentar)");
+  await expect(tab).toHaveAccessibleName("Mentor, 1 otvoren komentar");
   await expect(tab.locator(".panel-tabs__count")).toHaveText("1");
 });

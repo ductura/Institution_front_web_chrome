@@ -1,0 +1,819 @@
+{
+  "results": [
+    {
+      "width": 1440,
+      "id": "advice",
+      "title": "Smjerovi dorade",
+      "count": 0,
+      "max": 0,
+      "sha256": "20f3eff967307ef7c87df90587d12ddb2376d28f1c10b7d6f9d3ec0a1c2de6de"
+    },
+    {
+      "width": 1440,
+      "id": "agreements",
+      "title": "Praćenje dogovora",
+      "count": 0,
+      "max": 0,
+      "sha256": "5b924dde211b90df41b574d3b1c4944d5e351d6407cb2054733d5edee977c3a0"
+    },
+    {
+      "width": 1440,
+      "id": "alternatives",
+      "title": "Dvije verzije",
+      "count": 0,
+      "max": 0,
+      "sha256": "e820f0b48140870819ca796b48056a20d15bef6914732c2d332aff444a057feb"
+    },
+    {
+      "width": 1440,
+      "id": "arrange",
+      "title": "Raspored poglavlja",
+      "count": 0,
+      "max": 0,
+      "sha256": "5b942cd7836a4491af2dcde9001b5ec436a704bca39de7ecb02e9b96881deb9c"
+    },
+    {
+      "width": 1440,
+      "id": "audit",
+      "title": "Dosljednost rada",
+      "count": 0,
+      "max": 0,
+      "sha256": "925c63cc4c5168e5bac09b23fb142f7c9c73253fbd58facc2f71de5e98dc2229"
+    },
+    {
+      "width": 1440,
+      "id": "bilingual",
+      "title": "Sažetak na dva jezika",
+      "count": 0,
+      "max": 0,
+      "sha256": "351c75441b4e966891a0baa3dc6c7b8cba3613bf98b43474c27180e5fedb0c3b"
+    },
+    {
+      "width": 1440,
+      "id": "blind",
+      "title": "Slijepi pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "5fd01b34c6f1334525eb2cd7a003c5be654fe009c3ff6b3ccb112e1e0154a38f"
+    },
+    {
+      "width": 1440,
+      "id": "board",
+      "title": "Ploča za konzultacije",
+      "count": 0,
+      "max": 0,
+      "sha256": "65c9ef1fdafc799402614dde005d8a324deb21eb3b13d5c7000a98238a52d570"
+    },
+    {
+      "width": 1440,
+      "id": "calculations",
+      "title": "Živi izračuni",
+      "count": 0,
+      "max": 0,
+      "sha256": "252bda215adddd618e8fadf79450cc77f0a2a7ea1902280082d94ec7c72e47cd"
+    },
+    {
+      "width": 1440,
+      "id": "charts",
+      "title": "Podrijetlo grafikona",
+      "count": 0,
+      "max": 0,
+      "sha256": "2f450bdc6be3f0023c41b49053e72c94fbe0014f8cfd9e6ebc5cf4115c7f501e"
+    },
+    {
+      "width": 1440,
+      "id": "citation",
+      "title": "Kontekst citata",
+      "count": 0,
+      "max": 0,
+      "sha256": "53f13fd0da508d88f303ab115fc6bd5434e5ab86d5dde7ce04cf364f27f874c8"
+    },
+    {
+      "width": 1440,
+      "id": "coMentor",
+      "title": "Dva mentora",
+      "count": 0,
+      "max": 0,
+      "sha256": "426dc0e617e6f8d073bcf36e6c5a59b026c00b03efdebb33f0903bb8b12defe7"
+    },
+    {
+      "width": 1440,
+      "id": "debate",
+      "title": "Odnosi među izvorima",
+      "count": 0,
+      "max": 0,
+      "sha256": "d39bd9d70631a40938b0091e8a57f7cef51b01b84e780e75aea9230649f7a377"
+    },
+    {
+      "width": 1440,
+      "id": "defense",
+      "title": "Proba obrane",
+      "count": 0,
+      "max": 0,
+      "sha256": "a05ad24b3dd17a6f2a0f763d34ac6f3710e8d76b4bd1058c795003aba34bc50e"
+    },
+    {
+      "width": 1440,
+      "id": "desk",
+      "title": "Radni stol",
+      "count": 0,
+      "max": 0,
+      "sha256": "3f90695240f5124c310e90b0423d8d895be01bb5417cc945c2cb927f904d35ce"
+    },
+    {
+      "width": 1440,
+      "id": "evidence",
+      "title": "Podaci i dokazi",
+      "count": 0,
+      "max": 0,
+      "sha256": "6a95b2b862700bb1f2eea591630ec0db7ec35c5d5ead0025aa4c2036f55dbaa5"
+    },
+    {
+      "width": 1440,
+      "id": "glossary",
+      "title": "Pojmovnik",
+      "count": 0,
+      "max": 0,
+      "sha256": "57b080f5dd9db883d4c8ad263f61cd90e176db27c4988c025bda14cd51449438"
+    },
+    {
+      "width": 1440,
+      "id": "groupGuide",
+      "title": "Uputa za grupu",
+      "count": 0,
+      "max": 0,
+      "sha256": "ba2d5c023593f08cb885ee2179ddf92ee1bc3a9216e5e37896b8f6378b17255c"
+    },
+    {
+      "width": 1440,
+      "id": "hints",
+      "title": "Smjernice za doradu",
+      "count": 0,
+      "max": 0,
+      "sha256": "200f7a29abcd67e07d5cb6015e8327a57594e507441e389a887b6361bdc94ede"
+    },
+    {
+      "width": 1440,
+      "id": "home",
+      "title": "Od pitanja do obrane",
+      "count": 0,
+      "max": 0,
+      "sha256": "81e379c245b085e8fc44176f0a8969d8c597571be61eb1d4d6749b43eed187c7"
+    },
+    {
+      "width": 1440,
+      "id": "hypotheses",
+      "title": "Hipoteze",
+      "count": 0,
+      "max": 0,
+      "sha256": "db04f47e8863947a0da9ec5b2612a300e8f711d6423b27071f0d1a40072d8c4c"
+    },
+    {
+      "width": 1440,
+      "id": "impact",
+      "title": "Bez ovog izvora",
+      "count": 0,
+      "max": 0,
+      "sha256": "755bd8e08445b1200afebfc50c7c36341ddafdce854ad507df9a511e5704695c"
+    },
+    {
+      "width": 1440,
+      "id": "indexes",
+      "title": "Popisi i numeriranje",
+      "count": 0,
+      "max": 0,
+      "sha256": "ef3d21d454416869580005f6792e8e096e3f3bcc7e3c692b364989ad5d26d461"
+    },
+    {
+      "width": 1440,
+      "id": "ink",
+      "title": "Bilješka rukom",
+      "count": 0,
+      "max": 0,
+      "sha256": "b0646831ae6170489c0c06f967370909bdb2492e800487f9812f221598d7e4c1"
+    },
+    {
+      "width": 1440,
+      "id": "journal",
+      "title": "Dnevnik odluka",
+      "count": 0,
+      "max": 0,
+      "sha256": "03564bc9abfb7a9de05adc367edfbfc002843c937132253c954668f95120fbf7"
+    },
+    {
+      "width": 1440,
+      "id": "lenses",
+      "title": "Perspektive čitanja",
+      "count": 0,
+      "max": 0,
+      "sha256": "34636bc2b0dac6623d019fd70f9c24d7acd3a6b82a062c03ec1ea12d60cfff22"
+    },
+    {
+      "width": 1440,
+      "id": "live",
+      "title": "Obrana uživo",
+      "count": 0,
+      "max": 0,
+      "sha256": "9a0fd790e8830bd162552a8221c531852f3e88f7a1586c54c2f8ad767947f4b2"
+    },
+    {
+      "width": 1440,
+      "id": "map",
+      "title": "Karta argumenata",
+      "count": 0,
+      "max": 0,
+      "sha256": "faf106e45be1990cc0058aca7b5d85fe3eba24e82c1cad72ddc03c159e8d2345"
+    },
+    {
+      "width": 1440,
+      "id": "matrix",
+      "title": "Matrica literature",
+      "count": 0,
+      "max": 0,
+      "sha256": "c8700f12927659ca674997d862efce38cb1f78afa51d768e75e8dfeddfbf2248"
+    },
+    {
+      "width": 1440,
+      "id": "method",
+      "title": "Prvo metodologija",
+      "count": 0,
+      "max": 0,
+      "sha256": "123c504f270676a06dec13236c9bc9fe5ad167c22e8f8c6c83d94f64cc4563ea"
+    },
+    {
+      "width": 1440,
+      "id": "overview",
+      "title": "Prostorni pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "e1cf5c947ae78cf296b385db3029d8e969f2804781f362d475efaed238d2ee99"
+    },
+    {
+      "width": 1440,
+      "id": "passport",
+      "title": "Putovnica rada",
+      "count": 0,
+      "max": 0,
+      "sha256": "6f016379e9b39b1f5ecf907cba53a8fea673f385044112817466a04ac9ee6601"
+    },
+    {
+      "width": 1440,
+      "id": "pdf",
+      "title": "Izvor uz tekst",
+      "count": 0,
+      "max": 0,
+      "sha256": "066cf791dd1803934609dbeac77a2c532da8894c6514bb1f09d538d348444aa8"
+    },
+    {
+      "width": 1440,
+      "id": "peer",
+      "title": "Vršnjački pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "ebc606f55a02570d8f97e1804c9dfc8a3a6806a8a2c8780222f5e8d59eb1f324"
+    },
+    {
+      "width": 1440,
+      "id": "portfolio",
+      "title": "Portfelj napretka",
+      "count": 0,
+      "max": 0,
+      "sha256": "3910b062a606f7afdc273666307468bf576ea55ef0517b27b0bfda5577900cf1"
+    },
+    {
+      "width": 1440,
+      "id": "preflight",
+      "title": "Proba predaje",
+      "count": 0,
+      "max": 0,
+      "sha256": "47b8bdd673e81118626de99460b525011626c9c646b30f790e96f8aa0f13c85e"
+    },
+    {
+      "width": 1440,
+      "id": "promises",
+      "title": "Pitanja iz uvoda",
+      "count": 0,
+      "max": 0,
+      "sha256": "afb2c4e0c9ba7968c91119a5e6c50877e469b3df80621618e6e9144196f377d5"
+    },
+    {
+      "width": 1440,
+      "id": "readiness",
+      "title": "Priprema za pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "42bb7cd6f72a97eaea29a94335989d2dbd1229ebd394ffb930f35b1e7f4e02cf"
+    },
+    {
+      "width": 1440,
+      "id": "reproduce",
+      "title": "Ponovi istraživanje",
+      "count": 0,
+      "max": 0,
+      "sha256": "c881ea5af14d07e3429f6cf9da505aa3bfcababbbd342bf1b4b0b58c9d2511c1"
+    },
+    {
+      "width": 1440,
+      "id": "review",
+      "count": 0,
+      "max": 0,
+      "sha256": "e4b681a9e96a057377c963d66cdff1ab3c6bb5e9268ccbaaa9399275aec85e10"
+    },
+    {
+      "width": 1440,
+      "id": "rubric",
+      "title": "Kriteriji i procjene",
+      "count": 0,
+      "max": 0,
+      "sha256": "2f4714fe2bc08911a4ea7c94a9c8110620771dc1e3ff54b07d6e5b6cf54ae9d3"
+    },
+    {
+      "width": 1440,
+      "id": "shelf",
+      "title": "Polica odlomaka",
+      "count": 0,
+      "max": 0,
+      "sha256": "0b45d80120b1b91d7af0f4a1e27090f815c409938eab918568079fdb97c653d0"
+    },
+    {
+      "width": 1440,
+      "id": "slides",
+      "title": "Prezentacija rada",
+      "count": 0,
+      "max": 0,
+      "sha256": "5e0a0b12a3afdcb24e9191e9cb34dd2938877b82e84bcbb97b73992e96227341"
+    },
+    {
+      "width": 1440,
+      "id": "split",
+      "title": "Usporedno čitanje",
+      "count": 0,
+      "max": 0,
+      "sha256": "20de2dff2f4a7723aea873651e10805763de2de943e57bf17d6c41030ff14187"
+    },
+    {
+      "width": 1440,
+      "id": "standards",
+      "title": "Mjerila i primjeri",
+      "count": 0,
+      "max": 0,
+      "sha256": "dd867ec7cb7c1bad81b85fd75986fbec66a727cc4221f857e8ed32ea1a819f49"
+    },
+    {
+      "width": 1440,
+      "id": "tags",
+      "title": "Uloga odlomka",
+      "count": 0,
+      "max": 0,
+      "sha256": "9b3d6f45664375323054d3d84578ddea28ac161e709cc8e0c67dff019991f32d"
+    },
+    {
+      "width": 1440,
+      "id": "transfer",
+      "title": "Nastavi na uređaju",
+      "count": 0,
+      "max": 0,
+      "sha256": "e5b753db3136d9cfbc853659dee18b7bcc5f22b293fdf4ff472a162a24e3efe1"
+    },
+    {
+      "width": 1440,
+      "id": "understanding",
+      "title": "Što smo razumjeli?",
+      "count": 0,
+      "max": 0,
+      "sha256": "6a373b7d0a8b7646084839cdeb4c6005ee3dc0feba23950319408919d3f47b86"
+    },
+    {
+      "width": 1440,
+      "id": "values",
+      "title": "Povezane vrijednosti",
+      "count": 0,
+      "max": 0,
+      "sha256": "9d481569d4f8d6d5a30ec0fbdb5a567b50ea61021e0b2eee2eeb5c00e8ae1780"
+    },
+    {
+      "width": 1440,
+      "id": "voice",
+      "title": "Glasovna bilješka",
+      "count": 0,
+      "max": 0,
+      "sha256": "da9ed17ddbf63d90a680cc05b6bdcbe02dcab7bff6cfca80c64f36e4711e6b32"
+    },
+    {
+      "width": 1440,
+      "id": "writing",
+      "title": "Pisanje i fokus",
+      "count": 0,
+      "max": 0,
+      "sha256": "0617489ce782f6c7dc08770ec8df26603d8c0dd4a544ae1412c6a3ffe433209b"
+    },
+    {
+      "width": 400,
+      "id": "advice",
+      "title": "Smjerovi dorade",
+      "count": 0,
+      "max": 0,
+      "sha256": "7cfea0c54e137678d8be832ddbd59c3e521bc935a93dca58170ce8046e2f9f6c"
+    },
+    {
+      "width": 400,
+      "id": "agreements",
+      "title": "Praćenje dogovora",
+      "count": 0,
+      "max": 0,
+      "sha256": "d990af0772860ce3cfd7f9e7f1699dd2cb66c1162c4f46947096edfb18adc4d9"
+    },
+    {
+      "width": 400,
+      "id": "alternatives",
+      "title": "Dvije verzije",
+      "count": 0,
+      "max": 0,
+      "sha256": "c2ad1d24a0ae9d1bd23e31210987bcabac6985a58ac5d48811b1df52e737b8d0"
+    },
+    {
+      "width": 400,
+      "id": "arrange",
+      "title": "Raspored poglavlja",
+      "count": 0,
+      "max": 0,
+      "sha256": "01ca4cc987368f7ac28043d0793e44ef93f31078e9f369a548f2ecf1c9112809"
+    },
+    {
+      "width": 400,
+      "id": "audit",
+      "title": "Dosljednost rada",
+      "count": 0,
+      "max": 0,
+      "sha256": "d1481daaacd84b8521cc7638ba7e414a1300700b9b5471b9242a9aba82684a92"
+    },
+    {
+      "width": 400,
+      "id": "bilingual",
+      "title": "Sažetak na dva jezika",
+      "count": 0,
+      "max": 0,
+      "sha256": "831d223557fb69d38d658c8f3ae7c94bf9c808763906e8d0144d6be22d9c03ab"
+    },
+    {
+      "width": 400,
+      "id": "blind",
+      "title": "Slijepi pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "295463a83be5e05a96e5a630cc6cbfc790786888a45f9c9d427bdcd874b5fe63"
+    },
+    {
+      "width": 400,
+      "id": "board",
+      "title": "Ploča za konzultacije",
+      "count": 0,
+      "max": 0,
+      "sha256": "a504ab153b7ca2ce5b64847f6a415bbeea1b5b56a3d727c55ce0f548b034c6c7"
+    },
+    {
+      "width": 400,
+      "id": "calculations",
+      "title": "Živi izračuni",
+      "count": 0,
+      "max": 0,
+      "sha256": "76445d215a9fcbd3beb3b854e547ea4af8d851368f9c3c4a16acc87daf677cff"
+    },
+    {
+      "width": 400,
+      "id": "charts",
+      "title": "Podrijetlo grafikona",
+      "count": 0,
+      "max": 0,
+      "sha256": "8ac2346fe9d28d457fc2d7a31fee0cd81ac6d1d0b142260b7c94b115ceb27dd2"
+    },
+    {
+      "width": 400,
+      "id": "citation",
+      "title": "Kontekst citata",
+      "count": 0,
+      "max": 0,
+      "sha256": "443a6315c6a668017489ba3a01b8b92a1c45a2f5819b4cadbe56391901413534"
+    },
+    {
+      "width": 400,
+      "id": "coMentor",
+      "title": "Dva mentora",
+      "count": 0,
+      "max": 0,
+      "sha256": "2cefc9d53edd1dcdc7e5649af4b2e4df311d20da99509fb5ce65dc05b1fd0dbe"
+    },
+    {
+      "width": 400,
+      "id": "debate",
+      "title": "Odnosi među izvorima",
+      "count": 0,
+      "max": 0,
+      "sha256": "268ac14e4ceaea41a1da681b52218331ebd4e77c3f19146639d5294e04cdd363"
+    },
+    {
+      "width": 400,
+      "id": "defense",
+      "title": "Proba obrane",
+      "count": 0,
+      "max": 0,
+      "sha256": "d83e6377fc1be17ba8c94af0d5be3e7aa1c2bfb92bb84f09fbd6b90271c3880e"
+    },
+    {
+      "width": 400,
+      "id": "desk",
+      "title": "Radni stol",
+      "count": 0,
+      "max": 0,
+      "sha256": "c1f7aab99683975992bbf02e5e6bfb9f89679a91be9b35ba64245e28e08c0a8b"
+    },
+    {
+      "width": 400,
+      "id": "evidence",
+      "title": "Podaci i dokazi",
+      "count": 0,
+      "max": 0,
+      "sha256": "a333218da221e7d5eec437f73ae92bbed9b26cd2206819d94c102ad03b3438b7"
+    },
+    {
+      "width": 400,
+      "id": "glossary",
+      "title": "Pojmovnik",
+      "count": 0,
+      "max": 0,
+      "sha256": "c5f66613676cd57da6b0a0f44ca879ec5612fbc6610f259255cde976008f00ff"
+    },
+    {
+      "width": 400,
+      "id": "groupGuide",
+      "title": "Uputa za grupu",
+      "count": 0,
+      "max": 0,
+      "sha256": "8c4e44b5f07813c294cfcc0b712f727d3a4115f950783e5db182a0d55e43097a"
+    },
+    {
+      "width": 400,
+      "id": "hints",
+      "title": "Smjernice za doradu",
+      "count": 0,
+      "max": 0,
+      "sha256": "fe1d86850cc130d88f9c2eb4dd68bb73e214e4791183f058c44ecf73d239a7a0"
+    },
+    {
+      "width": 400,
+      "id": "home",
+      "title": "Od pitanja do obrane",
+      "count": 0,
+      "max": 0,
+      "sha256": "1c09e5913bbc44c7540a192563f99e142a2335445f4e0ec9341f3010a09ee9bb"
+    },
+    {
+      "width": 400,
+      "id": "hypotheses",
+      "title": "Hipoteze",
+      "count": 0,
+      "max": 0,
+      "sha256": "19dcc0ed482e9529cc41406fe786862f021fa189937c527af65efaaf4c0c950f"
+    },
+    {
+      "width": 400,
+      "id": "impact",
+      "title": "Bez ovog izvora",
+      "count": 0,
+      "max": 0,
+      "sha256": "a19f20537550500f7a4cb7f1a06f62519a69d05e51d6de045ba0579c2fea40fe"
+    },
+    {
+      "width": 400,
+      "id": "indexes",
+      "title": "Popisi i numeriranje",
+      "count": 0,
+      "max": 0,
+      "sha256": "8fdf67bb7f8064ead6aba9fabe691684f64a0b93147503a82051ffabb319a12a"
+    },
+    {
+      "width": 400,
+      "id": "ink",
+      "title": "Bilješka rukom",
+      "count": 0,
+      "max": 0,
+      "sha256": "d7a261bf4bb1ee171b86ff18dc945329bae7d3af0998b87f93e26258a84e2577"
+    },
+    {
+      "width": 400,
+      "id": "journal",
+      "title": "Dnevnik odluka",
+      "count": 0,
+      "max": 0,
+      "sha256": "91ce54d57d9a4e6413425ad54216b12cc159c083cd86f3bff6022c5d40617554"
+    },
+    {
+      "width": 400,
+      "id": "lenses",
+      "title": "Perspektive čitanja",
+      "count": 0,
+      "max": 0,
+      "sha256": "f612bd1125b8a5200659221037040cebe49cdb47443424e0a486c061322ce3d6"
+    },
+    {
+      "width": 400,
+      "id": "live",
+      "title": "Obrana uživo",
+      "count": 0,
+      "max": 0,
+      "sha256": "4215ff09372d93f7df313ce3aee47b8de753e55788e0db472285c21d75480a02"
+    },
+    {
+      "width": 400,
+      "id": "map",
+      "title": "Karta argumenata",
+      "count": 0,
+      "max": 0,
+      "sha256": "5b57ed6cc1d6589199d23633cac7441f7068b64545e15c98466c61bae2502e8e"
+    },
+    {
+      "width": 400,
+      "id": "matrix",
+      "title": "Matrica literature",
+      "count": 0,
+      "max": 0,
+      "sha256": "00711e465f4ccf67bffc84150914adb955f33910b84c5859ad1dc9d1e5a393dd"
+    },
+    {
+      "width": 400,
+      "id": "method",
+      "title": "Prvo metodologija",
+      "count": 0,
+      "max": 0,
+      "sha256": "55732dea3da6a5b391ce746f8883f657c287f9fa2638683a67a9ac90b0f96d84"
+    },
+    {
+      "width": 400,
+      "id": "overview",
+      "title": "Prostorni pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "533b6f93651f2f437f8c8900440c89fe2a8a23578920a3f8724dae7b6ddd2f99"
+    },
+    {
+      "width": 400,
+      "id": "passport",
+      "title": "Putovnica rada",
+      "count": 0,
+      "max": 0,
+      "sha256": "95ed073193d582d6731264ba24f09cd15bc867bd654611d471f83f83f7f43a5b"
+    },
+    {
+      "width": 400,
+      "id": "pdf",
+      "title": "Izvor uz tekst",
+      "count": 0,
+      "max": 0,
+      "sha256": "db7b9b54f208e058048a5238fc7da99d5046bc0f9c7b14d8891f536f018867a8"
+    },
+    {
+      "width": 400,
+      "id": "peer",
+      "title": "Vršnjački pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "f8c03e15212c3556eccbfaa685c2ce4535681187d29b330080e05466105e6e54"
+    },
+    {
+      "width": 400,
+      "id": "portfolio",
+      "title": "Portfelj napretka",
+      "count": 0,
+      "max": 0,
+      "sha256": "fe587ab11bccf0401eee031eadcab5ca190224a53b29b6924b0521e249477612"
+    },
+    {
+      "width": 400,
+      "id": "preflight",
+      "title": "Proba predaje",
+      "count": 0,
+      "max": 0,
+      "sha256": "3a9be1b3e52b08d26c305e98bd155a7e01734d9ef3b6badd35deb3512fd738e6"
+    },
+    {
+      "width": 400,
+      "id": "promises",
+      "title": "Pitanja iz uvoda",
+      "count": 0,
+      "max": 0,
+      "sha256": "09425cf06463d9543aa2900048a315729fb91e409b5ff803fd8bb41d26a71d9f"
+    },
+    {
+      "width": 400,
+      "id": "readiness",
+      "title": "Priprema za pregled",
+      "count": 0,
+      "max": 0,
+      "sha256": "fcd77d6e70c4035b96db90c6fbf2bbd499995d13cfcbcae3e64a5916a42bfc09"
+    },
+    {
+      "width": 400,
+      "id": "reproduce",
+      "title": "Ponovi istraživanje",
+      "count": 0,
+      "max": 0,
+      "sha256": "714826b253f9ac9186dae1f1dba450d56f24e1bdad401ec9ddd113da2151183b"
+    },
+    {
+      "width": 400,
+      "id": "review",
+      "count": 0,
+      "max": 0,
+      "sha256": "69fe6d455acdbdb1ade2792f769b35b291cf598b29de8a251efe6ebec123ab3e"
+    },
+    {
+      "width": 400,
+      "id": "rubric",
+      "title": "Kriteriji i procjene",
+      "count": 0,
+      "max": 0,
+      "sha256": "da1227587e57c70fe742bba0de7ad0f4a9a62a46befa0c8fe597a12dc0bba540"
+    },
+    {
+      "width": 400,
+      "id": "shelf",
+      "title": "Polica odlomaka",
+      "count": 0,
+      "max": 0,
+      "sha256": "e8ee9bef2984367c8e6b883744c9ff8b09d27ae94300c9943c8c1cb114b312dc"
+    },
+    {
+      "width": 400,
+      "id": "slides",
+      "title": "Prezentacija rada",
+      "count": 0,
+      "max": 0,
+      "sha256": "421ac7d8d3181cbbe36dde38329a21b65f367ea9a25a752e0a895f5dddde848d"
+    },
+    {
+      "width": 400,
+      "id": "split",
+      "title": "Usporedno čitanje",
+      "count": 0,
+      "max": 0,
+      "sha256": "5d14af44db07aa2cb57d19b63b48c5a8385ca4b96cea7865cb5346c6116c3edd"
+    },
+    {
+      "width": 400,
+      "id": "standards",
+      "title": "Mjerila i primjeri",
+      "count": 0,
+      "max": 0,
+      "sha256": "7553016f5b9f022b4a71bd805bc6086f77093d403a699d1a2c2a78e95e4201e4"
+    },
+    {
+      "width": 400,
+      "id": "tags",
+      "title": "Uloga odlomka",
+      "count": 0,
+      "max": 0,
+      "sha256": "1b097da45a56c7cda3aea62ffede1e99378fd5a3ebd08c6ddd1549e01eb30bfa"
+    },
+    {
+      "width": 400,
+      "id": "transfer",
+      "title": "Nastavi na uređaju",
+      "count": 0,
+      "max": 0,
+      "sha256": "96de6443f7a001d339bd82709c065d623523da8cf50de08e6eaa66f52d69dc6a"
+    },
+    {
+      "width": 400,
+      "id": "understanding",
+      "title": "Što smo razumjeli?",
+      "count": 0,
+      "max": 0,
+      "sha256": "9791ed6a059ab836aa47483bef8b5a9ada81bee45aebc83a637fa0e4b13870d4"
+    },
+    {
+      "width": 400,
+      "id": "values",
+      "title": "Povezane vrijednosti",
+      "count": 0,
+      "max": 0,
+      "sha256": "c387b7fcdd310cff091c62cf9aa415c1290ce169fb3b3a729658590e119b9814"
+    },
+    {
+      "width": 400,
+      "id": "voice",
+      "title": "Glasovna bilješka",
+      "count": 0,
+      "max": 0,
+      "sha256": "2456c02f9c7bcfdb0d13301c223a3be6a99c964a72f5146f936b2f8f49ec0a0d"
+    },
+    {
+      "width": 400,
+      "id": "writing",
+      "title": "Pisanje i fokus",
+      "count": 0,
+      "max": 0,
+      "sha256": "7a736ef6cb2eb122db5d4688fea356db38cd3ea26510c10ca0be0c1225e85d5b"
+    }
+  ],
+  "errors": []
+}

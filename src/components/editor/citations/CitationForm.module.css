@@ -1,0 +1,13 @@
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Avoid Safari zooming into the focused search or locator and keeping
+   that zoom after insertion. Leave pinch zoom and larger text intact. */
+@media screen and (any-pointer: coarse) {
+  .form input { font-size: max(16px, 1rem); }
+}

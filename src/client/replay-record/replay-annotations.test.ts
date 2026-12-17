@@ -1,0 +1,199 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
+import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
+import { fetchReplayRecord, loadReplay, REPLAY_PAGE_FORMAT } from "../replay";
+import type { RestoreMark, SuggestionMark } from "../replay-marks";
+import { buildReplayPlayer, type ReplayRecord } from "./replay-player";
+import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "./replay-steps";
+import { buildRecordV4, typeAtV4, V4_DOCUMENT_ID, V4_START_JCS, type V4RecordedEdit } from "./replay-record-v4.fixture";
+import { buildRecord, jcsOf, recordSchema, sha, startNode } from "./replay-record.fixture";
+
+const restore: RestoreMark = { kind: "restore", revision: 3, restoredFromRevision: 1 };
+const suggestion: SuggestionMark = {
+  kind: "accepted_suggestion", suggestionId: "00000000-0000-4000-8000-000000000001", authorRole: "teacher", beforeRevision: 1,
+  anchor: { nodeId: REVISION_ZERO_NODE_ID, quote: "Prva", prefix: "", suffix: " verzija.", startHint: 0, endHint: 4 },
+};
+let built: Awaited<ReturnType<typeof buildRecordV4>>;
+let record: ReplayRecord;
+const plans: V4RecordedEdit[][] = [
+    [typeAtV4(1, "Prva verzija.")],
+    [state => state.tr.insertText("Nova", 1, 5), typeAtV4(5, " ogledna")],
+    [typeAtV4(1, "Privremeno "), {
+      source: "unattributed",
+      // One recorded restore transaction, deliberately containing two steps.
+      edit: state => state.tr.delete(1, state.doc.content.size - 1).insertText("Prva verzija.", 1),
+    }],
+];
+
+beforeAll(async () => {
+  vi.stubGlobal("location", { origin: "http://localhost" });
+  built = await buildRecordV4(plans);
+  record = { startDocument: V4_START_JCS, segments: built.segments, head: built.head, resumeDocuments: {},
+    restores: { [built.hashes[2]!]: restore }, suggestions: { [built.hashes[1]!]: suggestion } };
+});
+
+function pageOf(value: ReplayRecord, from = 0, size = value.segments.length) {
+  const segments = value.segments.slice(from, from + size);
+  return { replayFormat: REPLAY_PAGE_FORMAT, segmentCount: value.segments.length, head: value.head, from,
+    next: from + segments.length < value.segments.length ? from + segments.length : null,
+    startDocument: from === 0 ? value.startDocument : null, segments, resumeDocuments: value.resumeDocuments,
+    ...("restores" in value ? { restores: value.restores } : {}),
+    ...("suggestions" in value ? { suggestions: value.suggestions } : {}),
+    ...("resolutions" in value ? { resolutions: value.resolutions } : {}) };
+}
+const load = (value: ReplayRecord) => loadReplay(V4_DOCUMENT_ID, () => true,
+  vi.fn<typeof fetch>().mockResolvedValue(Response.json(pageOf(value))));
+const play = (value: ReplayRecord) => buildReplayPlayer(value, createBrowserReplayStepsV4());
+
+describe("server annotations explain verified events without replacing their source", () => {
+  it("keeps an accepted suggestion on every event and step of its bound segment", async () => {
+    const outcome = await load(record);
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    const { player } = outcome;
+    const changes = player.entries.flatMap(entry => entry.entry === "change" ? [entry.change] : []);
+    const history = player.paragraphHistory(REVISION_ZERO_NODE_ID).filter(entry => entry.entry === "change");
+    for (const rows of [changes, history]) {
+      expect(rows.map(row => row.suggestion)).toEqual([
+        undefined, { beforeRevision: 1, authorRole: "teacher" }, { beforeRevision: 1, authorRole: "teacher" },
+        undefined, undefined, undefined,
+      ]);
+      expect(rows.map(row => row.restore)).toEqual([
+        undefined, undefined, undefined, undefined,
+        { revision: 3, restoredFromRevision: 1 }, { revision: 3, restoredFromRevision: 1 },
+      ]);
+      expect(rows.map(row => row.source)).toEqual(["editor", "editor", "editor", "editor", "unattributed", "unattributed"]);
+      expect(JSON.stringify(rows)).not.toContain(suggestion.suggestionId);
+      expect(JSON.stringify(rows)).not.toContain('"anchor"');
+    }
+    expect(player.documentAt(player.total)).toEqual(player.documentAt(1));
+    expect(player.documentAt(player.total)).toEqual(built.ends[2]!.toJSON());
+  });
+
+  it("retains valid overlapping restore, suggestion and keep_local marks", async () => {
+    const overlap = { ...record,
+      suggestions: { [built.hashes[2]!]: { ...suggestion, beforeRevision: 2 } },
+      resolutions: { [built.hashes[2]!]: { kind: "keep_local" as const, conflictBaseRevision: 1 } } };
+    const loaded = await load(overlap);
+    if (loaded.kind !== "ok") throw new Error(loaded.kind);
+    for (const player of [await play(overlap), loaded.player]) {
+      if (!player.ok) throw new Error("overlapping annotations were rejected");
+      const changes = player.entries.flatMap(entry => entry.entry === "change" ? [entry.change] : []);
+      expect(changes[3]).toMatchObject({ resolution: { conflictBaseRevision: 1 }, suggestion: { beforeRevision: 2, authorRole: "teacher" } });
+      expect(changes[3]).not.toHaveProperty("restore");
+      for (const last of changes.slice(-2)) expect(last).toMatchObject({
+        source: "unattributed", restore: { revision: 3, restoredFromRevision: 1 }, suggestion: { beforeRevision: 2, authorRole: "teacher" },
+      });
+      expect(player.paragraphHistory(REVISION_ZERO_NODE_ID).at(-1)).toMatchObject({
+        restore: { revision: 3, restoredFromRevision: 1 }, suggestion: { beforeRevision: 2, authorRole: "teacher" },
+      });
+      expect(player.documentAt(player.total)).toEqual(built.ends[2]!.toJSON());
+    }
+  });
+
+  it("drops both annotation maps after a 409 and keeps only the restarted record", async () => {
+    const extended = await buildRecordV4([...plans, [typeAtV4(1, "Poslije ")]]);
+    expect(extended.segments.slice(0, 3)).toEqual(built.segments);
+    const first = pageOf({ ...record, segments: extended.segments, head: extended.head }, 0, 3);
+    const unmarked = { ...record, restores: {}, suggestions: {} };
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(first))
+      .mockResolvedValueOnce(Response.json({ error: "record_changed" }, { status: 409 }))
+      .mockResolvedValueOnce(Response.json(pageOf(unmarked)));
+    const outcome = await loadReplay(V4_DOCUMENT_ID, () => true, fetcher);
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(outcome.player.entries.every(entry => entry.entry === "gap" || (!entry.change.restore && !entry.change.suggestion))).toBe(true);
+  });
+});
+
+describe("the direct player and HTTP reader share annotation validation", () => {
+  const bad = (fields: Record<string, unknown>) => ({ ...record, ...fields } as ReplayRecord);
+  it("rejects malformed, unbound, duplicate and inconsistent metadata without a partial player", async () => {
+    const hash = built.hashes[2]!;
+    const marked = (value: unknown) => ({ [hash]: value });
+    const cases = [
+      bad({ restores: null }), bad({ suggestions: [] }), bad({ resolutions: null }),
+      bad({ restores: marked({ ...restore, extra: true }) }),
+      bad({ restores: marked({ ...restore, revision: 0 }) }),
+      bad({ restores: marked({ ...restore, revision: Number.MAX_SAFE_INTEGER + 1 }) }),
+      bad({ restores: marked({ ...restore, restoredFromRevision: restore.revision }) }),
+      bad({ restores: { [built.hashes[0]!]: restore } }),
+      bad({ restores: { ["f".repeat(64)]: restore } }),
+      bad({ suggestions: { ["f".repeat(64)]: suggestion } }),
+      bad({ suggestions: marked({ ...suggestion, beforeRevision: 1 }) }),
+      bad({ suggestions: marked({ ...suggestion, beforeRevision: Number.MAX_SAFE_INTEGER }) }),
+      bad({ suggestions: marked({ ...suggestion, beforeRevision: 2, authorRole: "student" }) }),
+      bad({ suggestions: marked({ ...suggestion, beforeRevision: 2, suggestionId: "not-an-id" }) }),
+      bad({ suggestions: marked({ ...suggestion, beforeRevision: 2, extra: true }) }),
+      ...["startHint", "endHint"].map(key => bad({ suggestions: marked({ ...suggestion, beforeRevision: 2,
+        anchor: { ...suggestion.anchor, [key]: Number.MAX_SAFE_INTEGER + 1 } }) })),
+      bad({ suggestions: marked({ ...suggestion, beforeRevision: 2, anchor: { ...suggestion.anchor, extra: true } }) }),
+      bad({ suggestions: { [built.hashes[1]!]: suggestion, [hash]: { ...suggestion, beforeRevision: 2 } } }),
+      bad({ resolutions: marked({ kind: "keep_local", conflictBaseRevision: 1, extra: true }) }),
+    ];
+    for (const value of cases) {
+      expect(await play(value)).toMatchObject({ ok: false });
+      expect(await load(value)).toEqual({ kind: "unavailable" });
+    }
+  });
+
+  it("rejects a suggestion application repeated on a later page", async () => {
+    const fetcher = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(Response.json(pageOf({ ...record, restores: {} }, 0, 2)))
+      .mockResolvedValueOnce(Response.json(pageOf({ ...record,
+        suggestions: { [built.hashes[2]!]: { ...suggestion, beforeRevision: 2 } } }, 2, 1)));
+    expect(await fetchReplayRecord(V4_DOCUMENT_ID, () => true, fetcher)).toEqual({ kind: "unavailable" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the server's signed safe anchor hints and largest representable before revision valid", async () => {
+    const value = { ...record, restores: {}, suggestions: { [built.hashes[1]!]: { ...suggestion,
+      beforeRevision: Number.MAX_SAFE_INTEGER - 1,
+      anchor: { ...suggestion.anchor, startHint: Number.MIN_SAFE_INTEGER, endHint: Number.MAX_SAFE_INTEGER },
+    } } };
+    expect((await play(value)).ok).toBe(true);
+    expect((await load(value)).kind).toBe("ok");
+  });
+
+  it("keeps canonical bytes, reserved sources, removed ranges and event hashes checked under annotations", async () => {
+    type MutableSegment = {
+      events: { source: string; steps: { removedSha256?: string }[]; afterDocumentHash: string }[];
+      finalDocumentHash: string;
+    };
+    for (const corrupt of [
+      (value: MutableSegment) => { value.events.at(-1)!.source = "applied-suggestion"; },
+      (value: MutableSegment) => { value.events.at(-1)!.steps[0]!.removedSha256 = "0".repeat(64); },
+      (value: MutableSegment) => { value.events.at(-1)!.afterDocumentHash = "0".repeat(64); value.finalDocumentHash = "0".repeat(64); },
+    ]) {
+      // Rehash deliberately invalid test bytes so the independent step/source check must reject them too.
+      const last = JSON.parse(built.segments[2]!);
+      corrupt(last);
+      const text = canonicalizeJcs(last as JcsJsonValue), hash = sha(text);
+      const value = { ...record, segments: [...built.segments.slice(0, 2), text], head: { segmentCount: 3, segmentHash: hash },
+        restores: { [hash]: restore } };
+      expect(await play(value)).toMatchObject({ ok: false });
+      expect(await load(value)).toEqual({ kind: "unavailable" });
+    }
+    expect(await load({ ...record, segments: [built.segments[0]! + " ", ...built.segments.slice(1)] })).toEqual({ kind: "unavailable" });
+  });
+});
+
+describe("the document before a change", () => {
+  it("uses the verified resume checkpoint instead of the previous recorded document", async () => {
+    const elsewhere = recordSchema.nodeFromJSON(startNode.toJSON());
+    const changedStart = elsewhere.type.create(elsewhere.attrs, elsewhere.content.replaceChild(0,
+      recordSchema.nodes.paragraph!.create({ nodeId: startNode.firstChild!.attrs.nodeId }, recordSchema.text("Drugi tekst."))));
+    const r = buildRecord(startNode, [
+      { at: "10:00", events: [{ edit: tr => { tr.insert(1, recordSchema.text("X")); } }] },
+      { at: "10:05", from: changedStart, events: [{ edit: tr => { tr.insert(1, recordSchema.text("Y")); } }] },
+    ]);
+    const player = await buildReplayPlayer({ startDocument: jcsOf(startNode), segments: r.segments, head: r.head,
+      resumeDocuments: { [sha(jcsOf(changedStart))]: jcsOf(changedStart) } }, createBrowserReplayStepsV1());
+    if (!player.ok) throw new Error(player.reason);
+    expect(player.documentBefore(1)).toEqual(startNode.toJSON());
+    expect(player.documentBefore(2)).toEqual(changedStart.toJSON());
+    expect(player.documentBefore(2)).not.toEqual(player.documentAt(1));
+    expect(player.entries).toContainEqual({ entry: "gap", gap: "resumed", beforeIndex: 2 });
+    for (const index of [0, -1, 1.5, 3, Number.NaN]) expect(() => player.documentBefore(index)).toThrow(RangeError);
+  });
+});

@@ -3,11 +3,12 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
-  browserStorage, Card, CONTRASTS, DEFAULT_DISPLAY, MOTIONS, readDisplay, saveDisplay, SegmentedControl, SPACINGS, TEXT_SIZES,
+  browserStorage, Card, CONTRASTS, DEFAULT_DISPLAY, MOTIONS, onDisplayChange, readDisplay, saveDisplay, SegmentedControl, SPACINGS, TEXT_SIZES,
   ThemeSwitch, type DisplayPrefs,
 } from "@ductura/ui";
 
 import { useLocale } from "../../../i18n";
+import { AppearanceButton, ProfileAppearance } from "./Appearance";
 import styles from "./display-settings.module.css";
 
 /**
@@ -21,11 +22,12 @@ export function DisplaySettings() {
   const [prefs, setPrefs] = useState<DisplayPrefs>(DEFAULT_DISPLAY);
   useEffect(() => {
     setPrefs(readDisplay(browserStorage));
+    // Keep pressed choices in sync when the appearance panel or another tab changes them.
+    return onDisplayChange(setPrefs);
   }, []);
 
   const change = <K extends keyof DisplayPrefs>(key: K, value: DisplayPrefs[K]) => {
     const next = { ...prefs, [key]: value };
-    setPrefs(next);
     saveDisplay(next, browserStorage);
   };
 
@@ -49,6 +51,8 @@ export function DisplaySettings() {
   return (
     <Card level={2} title={d.heading}>
       <p>{d.hint}</p>
+      <ProfileAppearance />
+      <AppearanceButton />
       <div className={styles.rows}>
         {row("textSize", d.textSize.label, pick("seg", d.textSize.label, TEXT_SIZES, d.textSize.options, prefs.textSize, (v) => change("textSize", v)))}
         {/* TEMA-1: the same "Okvir" switch as the shell and the public pages, so both follow one another. */}

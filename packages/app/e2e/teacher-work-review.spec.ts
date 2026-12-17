@@ -51,14 +51,19 @@ async function fakeServer(page: Page) {
       case `/api/v1/teacher/assignments/${assignmentId}/grade`: return route.fulfill({ json: { eligible: true } });
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
       case "/api/v1/process-summary/details": return route.fulfill({ status: 404, json: { error: "not_found" } });
-      case `/api/v1/works/${documentId}/origin-thresholds`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review" }] } });
+      // NF-NAS-6B: X and Y as API 1.252.0 sends them.
+      case `/api/v1/works/${documentId}/origin-thresholds`: return route.fulfill({ json: { comparison: [
+        { origin: "pasted_unknown", state: "for_review", measuredPercent: 10, thresholdPercent: 5 },
+      ] } });
       case `/api/v1/works/${documentId}/assistant-match`: return matchFails
         ? route.fulfill({ status: 503, json: { error: "unavailable" } })
         : route.fulfill({ json: { findings: [FINDING] } });
+      // NF-NAS-6B: the counts and the basis of API 1.252.0; every percent follows from them.
       case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: { parts: [
-        { kind: "typed", percent: 86 }, { kind: "assistant_inserted", percent: 0 }, { kind: "assistant_match", percent: 4 },
-        { kind: "imported_file", percent: 0 }, { kind: "pasted_known", percent: 0 }, { kind: "pasted_unknown", percent: 10 },
-      ] } });
+        { kind: "typed", percent: 86, characters: 2580, changes: 20 }, { kind: "assistant_inserted", percent: 0, characters: 0, changes: 0 },
+        { kind: "assistant_match", percent: 4, characters: 120, changes: 4 }, { kind: "imported_file", percent: 0, characters: 0, changes: 0 },
+        { kind: "pasted_known", percent: 0, characters: 0, changes: 0 }, { kind: "pasted_unknown", percent: 10, characters: 300, changes: 6 },
+      ], basis: { characters: 3000, changes: 30 } } });
       case `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/declaration-v2`:
         return route.fulfill({ json: { state: "none", payload: null, declarationSha256: null } });
       // NF5-Q4-RITAM-PREGLED: invented bursts, as work.input-rhythm.get gives them.
@@ -99,13 +104,13 @@ test("PG-4: not given reads apart from an error, and the failed part recovers on
   await expect(assistant.getByRole("button")).toHaveCount(0);
   const match = page.locator('[data-part="pg-match"]');
   await expect(match.getByRole("alert")).toHaveText(t.partError(t.matchHeading));
-  await expect(page.locator('[data-part="pg-rules"]')).toContainText("Zalijepljeno, podrijetlo nepoznato: za pregled");
+  await expect(page.locator('[data-part="pg-rules"]')).toContainText("Zalijepljeno, podrijetlo nepoznato: za pregled, izmjereno 10 % prema pravilu 5 %, nije dokaz autorstva");
   // NF5-Q4: the input rhythm is not read and has no part here.
   await expect(page.locator('[data-part="pg-rhythm"]')).toHaveCount(0);
   recover();
   await match.getByRole("button", { name: t.retry }).click();
   await expect(match).toHaveAttribute("data-state", "ready");
-  await expect(match).toContainText("4 % teksta ove verzije, nije dokaz autorstva");
+  await expect(match).toContainText(/4 % svih zabilježenih unosa u radu, 120 od 3\s000 znakova, nije dokaz autorstva/);
   await expect(match).toContainText(t.matchNote);
 });
 

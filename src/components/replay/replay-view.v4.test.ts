@@ -1,0 +1,41 @@
+import { expect, it } from "vitest";
+import { FIXTURE_V4 } from "@/domain/document/fixture-v4";
+import { EVIDENCE_SOURCES_V4 } from "@/domain/forensics/evidence-segment-v2";
+import { canonicalToTiptapV4 } from "@/editor";
+import { messagesEn } from "@/lib/i18n/messages.en";
+import { nodeText, replayBlocks, replayCover, replayRichBlock, sourceLabel } from "./replay-view";
+
+it("keeps all v4 data while paragraph offsets count text only", () => {
+  const view = replayBlocks(canonicalToTiptapV4(FIXTURE_V4))!;
+  expect(view.map(replayRichBlock)).toEqual(FIXTURE_V4.nodes);
+  expect(view.map(node => node.id)).toEqual(FIXTURE_V4.nodes.map(node => node.id));
+  expect(replayCover(view)).toEqual(FIXTURE_V4.cover);
+  expect(nodeText(view[1]!)).toBe("Prvi drugi x2 compost veza zalijepljeno uvezeno");
+  expect(view[1]!.children).toHaveLength(9);
+  expect(nodeText(view[4]!)).toBe("Svaki konačan skup je ograničen.");
+  expect(nodeText(view[5]!)).toBe("");
+});
+
+it("keeps the marks and cover of each step even with identical block ids", () => {
+  const id = FIXTURE_V4.nodes[0]!.id;
+  const before = replayBlocks(canonicalToTiptapV4({
+    schemaVersion: 4, sources: [],
+    nodes: [{ id, type: "paragraph", children: [{ type: "text", text: "Čitač", marks: ["underline"] }] }],
+  }))!;
+  const after = replayBlocks(canonicalToTiptapV4(FIXTURE_V4))!;
+  expect(replayRichBlock(before[0]!)).toMatchObject({ id, children: [{ marks: ["underline"] }] });
+  expect(replayCover(before)).toBeUndefined();
+  expect(replayRichBlock(after[0]!)).toEqual(FIXTURE_V4.nodes[0]);
+});
+
+it("refuses an invalid v4 cover instead of discarding it in a legacy reader", () => {
+  const json = canonicalToTiptapV4(FIXTURE_V4);
+  expect(replayBlocks({ ...json, content: json.content.slice(0, 1), attrs: { sources: [], cover: 1 } })).toBeNull();
+});
+
+it("names every recognised source in Croatian and English", () => {
+  for (const source of EVIDENCE_SOURCES_V4) {
+    expect(sourceLabel(source)).toMatch(/\S/);
+    expect(messagesEn.replay.sources[source]).toMatch(/\S/);
+  }
+});

@@ -1,3 +1,4 @@
+import { foldSearch, searchMatcher } from "@ductura/ui";
 // WEB-2103 (paritet E-3/E-4): what the two pages show of the reads. Pure
 // functions over what student.assignments.get and student.assignment-work.get
 // returned; nothing is guessed (no submit time, no state the reads do not prove).
@@ -198,18 +199,14 @@ export function extensionText(note: ExtensionNote, format: (iso: string) => stri
 }
 
 /**
- * VIZ-UPIS-MJESTO-3: the courses whose name contains the query (case and diacritics do not matter, so "fonetika"
+ * VIZ-UPIS-MJESTO-3: the courses whose name contains every query word (case and diacritics do not matter, so "fonetika"
  * finds "Fonetika i fonologija" and "casovi" finds "časovi"). An empty or blank query matches nothing: the search
  * panel offers courses only once the student has typed something.
  */
 export function matchCourses<T extends { name: string }>(courses: readonly T[], query: string): T[] {
-  const q = foldName(query.trim());
-  if (q === "") return [];
-  return courses.filter((c) => foldName(c.name).includes(q));
-}
-
-function foldName(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+  if (!foldSearch(query).trim()) return [];
+  const match = searchMatcher(query);
+  return courses.filter(course => match(course.name));
 }
 
 // ---- VIZ-KARTICA-KOLEGIJA: the course card (stol-kartica.html) -----------------------------------

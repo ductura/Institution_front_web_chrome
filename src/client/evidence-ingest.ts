@@ -43,7 +43,7 @@ import {
 import { parseCommitOutcome } from "../../packages/editor-core/src/serverSync/contract";
 import type { DrainOutcome, SignedCommitReceiptVerifier } from "../../packages/editor-core/src/sync/drain";
 
-import { createApi, errorBody, RESPONSES, type ApiOptions, type ProtocolVersion } from "./api";
+import { browserTransport, createApi, errorBody, RESPONSES, type ApiOptions, type ProtocolVersion } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 
 /**
@@ -87,7 +87,7 @@ export type OpenedWork = {
 };
 
 export type OpenOutcome =
-  | { status: "opened"; work: OpenedWork }
+  | { status: "opened"; work: OpenedWork; underlineAvailable?: true }
   /** Not signed in, no such work for this person, notice not acknowledged (F-7). */
   | { status: "unauthenticated" | "not_found" | "not_accepting" }
   /** The app is older than the server's protocol: reload it. */
@@ -155,7 +155,11 @@ export function encodeBase64(bytes: Uint8Array): string {
 export function decodeBase64(text: unknown): Uint8Array | null {
   if (typeof text !== "string" || !BASE64.test(text)) return null;
   try {
-    const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    // atob returns one code unit per byte. Copy directly to avoid a string iterator
+    // and callback allocating work for every byte of a long document.
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
     return encodeBase64(bytes) === text ? bytes : null;
   } catch {
     return null;
@@ -373,16 +377,26 @@ export function openedWorkFrom(value: unknown): OpenedWork | null {
 export async function openWork(
   assignmentId: string, fetchImpl?: FetchLike, options: { start?: boolean } = {},
 ): Promise<OpenOutcome> {
+  // A capability belongs only to this online open, never to the offline journal.
+  let underline = false;
+  const transport: FetchLike = async (url, init) => {
+    const response = await (fetchImpl ?? browserTransport)(url, init);
+    underline = response.headers.get("ductura-underline") === "v4";
+    return response;
+  };
   const answer = await send(
     "evidence.open.post", options.start === true ? { assignmentId, start: true } : { assignmentId },
-    fetchImpl, DUCTUS_PROTOCOL_VERSION,
+    transport, DUCTUS_PROTOCOL_VERSION,
   );
   if (answer === "lost" || (typeof answer !== "string" && answer.http === 0)) return { status: "unavailable", offline: true };
   if (typeof answer === "string") return { status: "unavailable" };
   const status = isObject(answer.body) ? answer.body.status : undefined;
   if (answer.http === 200) {
     const work = openedWorkFrom(answer.body);
-    return work ? { status: "opened", work } : { status: "unavailable" };
+    if (!work) return { status: "unavailable" };
+    return underline && work.schemaVersion === 4 && !work.submitted
+      ? { status: "opened", work, underlineAvailable: true }
+      : { status: "opened", work };
   }
   if (answer.http === 401 && status === "unauthenticated") return { status };
   if (answer.http === 404 && status === "not_found") return { status };

@@ -135,6 +135,17 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
+  it("keyboard activation of Izbornik focuses the current destination, or the first when absent", () => {
+    const { side, menu } = mount({ current: ITEMS[1]!.href });
+    menu.focus();
+    act(() => menu.click());
+    expect(document.activeElement).toBe(side.querySelector('nav a[aria-current="page"]'));
+    act(() => menu.click());
+    act(() => root!.render(shell({ current: "/student/drugo" })));
+    act(() => menu.click());
+    expect(document.activeElement).toBe(side.querySelector("nav a"));
+  });
+
   it("names the person at the drawer's foot and reads the page's theme when the account menu opens", () => {
     document.documentElement.setAttribute("data-theme", "light");
     const { side, menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });
@@ -153,6 +164,22 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(accountButton().getAttribute("aria-expanded")).toBe("true");
     act(() => menu.click());
     expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("dismisses the account menu when rotating into or out of the phone drawer", () => {
+    const { menu } = mount({ title: "Moji zadaci", person: { name: "Ana Ivić", role: "Student" } });
+    act(() => menu.click());
+    for (const nextWide of [true, false]) {
+      act(() => accountButton().click());
+      expect(accountButton().getAttribute("aria-expanded")).toBe("true");
+      const panel = document.getElementById(accountButton().getAttribute("aria-controls")!)!;
+      act(() => panel.querySelector<HTMLElement>("a[href], button")!.focus());
+      wide = nextWide;
+      act(() => listeners.forEach((fn) => fn()));
+      expect(document.activeElement).toBe(nextWide ? accountButton() : menu);
+      expect(menu.getAttribute("aria-expanded")).toBe("false");
+      expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+    }
   });
 
   it("following a link closes it, and so does a window that grows to 641 px", () => {

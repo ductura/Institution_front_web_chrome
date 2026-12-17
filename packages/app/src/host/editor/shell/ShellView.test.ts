@@ -3,11 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { TopBarEndSlot, TopBarSlot, TopBarToolsSlot } from "../../../../../../src/components/editor/WorkspaceTopBar.tsx";
-import { ShellView } from "./ShellView";
+import { ShellView, type ShellViewProps } from "./ShellView";
 
 /** What the top bar does with the shell: the view switch, then Povijest and Prečaci; the end slot stays empty. */
 const Bar = () => createElement("header", null, useContext(TopBarSlot), useContext(TopBarToolsSlot), useContext(TopBarEndSlot));
-const draw = (props: { teacherHref?: string } = {}) => renderToStaticMarkup(createElement(ShellView, props, createElement(Bar)));
+const draw = (props: ShellViewProps = {}) => renderToStaticMarkup(createElement(ShellView, props, createElement(Bar)));
 
 // Server rendering runs no effects: the first draw is the default view.
 const html = draw();
@@ -43,5 +43,10 @@ describe("ShellView (first draw)", () => {
   it("has no layout menu of its own: its entries are in Prikaz, Umetni and the rail (toolbar2.js 124)", () => {
     expect(html).not.toContain("data-shell-layout");
     expect(html).not.toContain("Raspored");
+  });
+  it("does not offer document commands before Start or around a submitted snapshot", () => {
+    const inactive = draw({ editable: false, historyAvailable: false });
+    expect(inactive).not.toContain('title="Povijest i usporedba"');
+    expect(inactive).not.toContain('title="Prečaci (Ctrl+/)"');
   });
 });

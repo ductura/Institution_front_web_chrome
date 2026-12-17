@@ -49,7 +49,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
   onChange: (value: LayoutPreferences[Side]) => void;
   /** ED-39: the side's width on a computer (the same choice as the shell's "Raspored" menu). */
   width?: Width;
-  onWidth?: (width: Width) => void;
+  onWidth?: (width: Width, reset?: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const title = t.customize[side];
@@ -70,7 +70,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
       <Dialog open title={title} onClose={() => setOpen(false)} actions={<>
         <Button tone="quiet" onClick={() => {
           onChange(DEFAULT_PREFERENCES[side]);
-          onWidth?.(DEFAULT_SETTINGS[side === "left" ? "rail" : "panel"]);
+          onWidth?.(DEFAULT_SETTINGS[side === "left" ? "rail" : "panel"], true);
         }}>{t.reset}</Button>
         <Button onClick={() => setOpen(false)}>{t.done}</Button>
       </>}>
@@ -99,7 +99,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
                 onChange={(event) => onChange(withRowPart(value, part, event.currentTarget.checked))} />)}
             </div>
           </fieldset>}
-          {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "open"}
+          {side === "left" && <Choices legend={t.subchapters} options={SUB_MODES} chosen={value.subs ?? "closed"}
             label={(subs) => t.subModes[subs]} onPick={(subs) => onChange(withSubs(value, subs))} />}
           <div className={styles.settingsPair}>{density}{widths}</div>
           {side === "right" && <fieldset className={styles.choiceSet}>

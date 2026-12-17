@@ -3,11 +3,11 @@
 // note about students' names stands beside the package actions. Invented data only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import Merlin from "./Merlin";
 import { merlinMessages as t } from "./messages.hr";
-import type { MerlinData, MerlinPort, MerlinRow } from "./model";
+import { POLL_MS, type MerlinData, type MerlinPort, type MerlinRow } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const NOW = Date.parse("2026-11-24T10:00:00Z");
@@ -31,15 +31,62 @@ const port: MerlinPort = {
 
 describe("Merlin focus and personal-data note (NZ-16)", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.restoreAllMocks(); vi.useRealTimers(); });
 
-  async function mount(props: { focusChooser?: boolean; onChoose?: (id: string) => void }) {
+  async function mount(props: { port?: MerlinPort; focusChooser?: boolean; onChoose?: (id: string) => void }) {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => { root?.render(h(Merlin, { assignmentId: "a1", data: DATA, port, now: () => NOW, ...props })); });
     return host;
   }
+
+  async function queueExport() {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    const requestPackage = vi.fn<MerlinPort["requestPackage"]>().mockResolvedValue({ kind: "zatrazeno", id: "p1", state: "queued" });
+    const readPackage = vi.fn<MerlinPort["readPackage"]>().mockImplementation(async () => ({ kind: "paket", pkg: { id: "p1", state: "queued" } } as const));
+    const host = await mount({ port: { ...port, requestPackage, readPackage } });
+    await act(async () => { [...host.querySelectorAll("button")].find((button) => button.textContent === t.prepare)!.click(); });
+    expect(readPackage).toHaveBeenCalledTimes(1);
+    return { hidden, online, requestPackage, readPackage };
+  }
+
+  it("defers a queued export while hidden or offline and resumes once, without requesting another ZIP", async () => {
+    const { hidden, online, requestPackage, readPackage } = await queueExport();
+    hidden.mockReturnValue(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS * 10); });
+    expect(readPackage).toHaveBeenCalledTimes(1);
+    online.mockReturnValue(false);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(readPackage).toHaveBeenCalledTimes(1);
+    online.mockReturnValue(true);
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(readPackage).toHaveBeenCalledTimes(2);
+    expect(readPackage).toHaveBeenLastCalledWith("a1", "p1");
+    readPackage.mockResolvedValue({ kind: "paket", pkg: { id: "p1", state: "failed" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+    expect(readPackage).toHaveBeenCalledTimes(3);
+    expect(requestPackage).toHaveBeenCalledTimes(1);
+  });
+
+  it("discards a deferred export read when leaving the page", async () => {
+    const { hidden, readPackage } = await queueExport();
+    hidden.mockReturnValue(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+    act(() => root?.unmount());
+    root = undefined;
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("online"));
+    expect(readPackage).toHaveBeenCalledTimes(1);
+  });
 
   it("focuses the select on a page opened by a choice, and only there", async () => {
     let host = await mount({});

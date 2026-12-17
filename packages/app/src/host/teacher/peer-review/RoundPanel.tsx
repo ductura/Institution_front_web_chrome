@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Card, Dialog, RouteLoading, Select, TextField } from "@ductura/ui";
+import { Button, Card, Checkbox, Dialog, RouteLoading, Select, TextField } from "@ductura/ui";
 
 import { LoadAlert } from "../../states/States";
 
@@ -28,8 +28,8 @@ const ALLOCATE_FAILURE: Readonly<Record<Exclude<Write["kind"], "done" | "signedO
  * reviews are allocated the form is read-only (the server refuses a change then). A standalone component,
  * mounted by OverviewPage.
  */
-export function RoundPanel({ assignmentId, call, onSignedOut, onDenied, onChanged }: {
-  assignmentId: string; call: () => Api; onSignedOut: () => void; onDenied: () => void; onChanged: () => void;
+export function RoundPanel({ assignmentId, call, onSignedOut, onDenied, onChanged, onRound }: {
+  assignmentId: string; call: () => Api; onSignedOut: () => void; onDenied: () => void; onChanged: () => void; onRound: (round: RoundView | null) => void;
 }) {
   const [read, setRead] = useState<Read<RoundView> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -47,6 +47,7 @@ export function RoundPanel({ assignmentId, call, onSignedOut, onDenied, onChange
       if (result.kind === "signedOut") onSignedOut();
       if (result.kind === "denied") onDenied();
       setRead(result);
+      onRound(result.kind === "ok" ? result.value : null);
       if (result.kind === "ok") setDraft(draftOf(result.value.round));
     });
     return () => { live = false; };
@@ -55,12 +56,21 @@ export function RoundPanel({ assignmentId, call, onSignedOut, onDenied, onChange
   }, [attempt, assignmentId]);
 
   /** The form stays locked until the round is read again, so a late answer cannot overwrite a newer edit. */
-  async function refresh(keepDraft = false) {
+  async function refresh(keepDraft = false, requestedMode?: boolean) {
     const fresh = await readRound(call(), assignmentId);
     setBusy(false);
     if (fresh.kind === "signedOut") { onSignedOut(); return; }
+    if (fresh.kind === "denied") onDenied();
     setRead(fresh);
-    if (fresh.kind === "ok" && !(keepDraft && mayEdit(fresh.value.round))) setDraft(draftOf(fresh.value.round));
+    onRound(fresh.kind === "ok" ? fresh.value : null);
+    if (fresh.kind === "ok") {
+      const current = fresh.value.round;
+      if (current && requestedMode !== undefined && requestedMode !== !!current.moderated) {
+        setNote({ tone: "alert", text: t.round.modeConflict });
+      }
+      if (!keepDraft || !mayEdit(current)) setDraft(draftOf(current));
+      else if (current) setDraft(previous => previous && { ...previous, moderated: !!current.moderated });
+    }
     onChanged();
   }
 
@@ -75,9 +85,9 @@ export function RoundPanel({ assignmentId, call, onSignedOut, onDenied, onChange
     const outcome = await putRound(call(), assignmentId, checked.value);
     if (outcome.kind === "signedOut") { setBusy(false); onSignedOut(); return; }
     if (outcome.kind === "done") setNote({ tone: "status", text: t.round.saved });
-    else setNote({ tone: "alert", text: outcome.kind === "tooFew" || outcome.kind === "conflict" ? t.round.invalid : SAVE_FAILURE[outcome.kind] });
+    else setNote({ tone: "alert", text: outcome.kind === "conflict" ? t.round.modeConflict : outcome.kind === "tooFew" ? t.round.invalid : SAVE_FAILURE[outcome.kind] });
     // A save that did not succeed keeps what the teacher typed (while the round still takes it), so a retry is possible.
-    await refresh(outcome.kind !== "done");
+    await refresh(outcome.kind !== "done", outcome.kind === "invalid" ? !!checked.value.moderated : undefined);
   }
 
   async function doAllocate() {
@@ -122,9 +132,18 @@ export function RoundPanel({ assignmentId, call, onSignedOut, onDenied, onChange
           error={fieldError("dueAt")} onChange={(e) => setDraft({ ...draft, dueAt: e.target.value })} />
         <Select label={t.round.reviewsPerStudent} disabled={locked} value={draft.reviewsPerStudent} error={fieldError("reviewsPerStudent")}
           options={PER_STUDENT.map((n) => ({ value: String(n), label: String(n) }))} onChange={(e) => setDraft({ ...draft, reviewsPerStudent: e.target.value })} />
+        {view.round === null ? (
+          <Checkbox label={t.round.moderated} hint={t.round.moderationHint} disabled={busy} checked={!!draft.moderated}
+            onChange={(e) => setDraft({ ...draft, moderated: e.target.checked })} />
+        ) : <p>{view.round.moderated ? t.round.moderatedSaved : t.round.automaticSaved}</p>}
         <fieldset disabled={locked}>
           <legend>{t.round.rubrics}</legend>
           <p>{t.round.rubricHint}</p>
+          {draft.moderated && !locked && draft.rubrics.every((r) => !r.label.trim()) && (
+            <Button type="button" tone="quiet" onClick={() => setDraft({ ...draft,
+              rubrics: t.round.prompts.map((label, i) => ({ key: `kriterij-${i + 1}`, label })),
+            })}>{t.round.preset}</Button>
+          )}
           {fieldError("rubrics") !== undefined && <p role="alert">{fieldError("rubrics")}</p>}
           {draft.rubrics.map((rubric, index) => (
             <div key={rubric.key} data-testid="rubric">

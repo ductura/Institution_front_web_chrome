@@ -20,7 +20,12 @@ import { useDeclarationGate, opensSending, serverGate, type GateRead } from "../
 import { wordCount } from "../submit/model";
 import { givenLines } from "./given";
 import ReceiptScreen, { type ReceiptScreenProps } from "./ReceiptScreen";
+import SubmittedOverview from "../../../submitted/SubmittedOverview";
+import { Engraving } from "../../../teacher/n06/StudioPaper";
+import { replayLink } from "../../../teacher/n09/entry";
+import styles from "../../../submitted/overview.module.css";
 import SheetSummary from "../sheet/SheetSummary";
+import { historyText } from "../history/messages.hr";
 
 /** What the page reads for a submitted work; the server's routes by default, recorded ones in tests. */
 export type SubmittedPorts = {
@@ -46,11 +51,13 @@ type Read = { readonly summary: StepSummary | { readonly kind: "loading" }; read
 
 export type SubmittedReceiptProps = Omit<ReceiptScreenProps, "summary" | "given"> & {
   readonly read: Extract<ReceiptScreenProps["read"], { kind: "potvrdeno" }>;
+  readonly title?: string;
+  readonly course?: string;
   readonly ports?: SubmittedPorts;
   readonly onSignIn: () => void;
 };
 
-export default function SubmittedReceipt({ ports = SERVER, onSignIn, ...screen }: SubmittedReceiptProps) {
+export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, course, ...screen }: SubmittedReceiptProps) {
   const { assignmentId, revision } = screen.read.receipt.payload;
   const online = useOnline();
   const { gate } = useDeclarationGate(assignmentId, ports.gate);
@@ -95,14 +102,32 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, ...screen }
   const given = givenLines({ revision, words: work.words, declaration: gate, notes });
   const summary = work.summary.kind === "signIn" ? { kind: "error" as const } : work.summary;
   const documentId = summary.kind === "ready" ? summary.documentId : null;
+  const replay = screen.workHref + "/reprodukcija";
+  const matches = typeof work.words === "number";
   return (
-    <ReceiptScreen {...screen} given={given} code={code} summary={<>
-      {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
-      <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
-      <SummaryPanel summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
-        online={online} workHref={screen.workHref} onRetry={() => setAttempt((n) => n + 1)}
-        assignmentId={assignmentId} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }}
-        onAddNote={async () => ({ kind: "nepoznato" })} onNoteAdded={() => undefined} />
-    </>} />
+    <>
+      <SubmittedOverview role="student" revision={revision} submittedAt={screen.read.receipt.payload.requestedAt} replayHref={replay}
+        sessions={matches && summary.kind === "ready" ? summary.summary.sessions.items : undefined}
+        heading={<div className={styles.heading}>
+          <Engraving />
+          <span>{course || "Predani rad"}</span>
+          <h2>{title || "Pregled predaje"}</h2>
+        </div>}>
+        <a href={screen.workHref}>Otvori rad</a>
+        <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>
+        <a href="#potvrda-rada">Potvrda predaje</a>
+        <a href="#povijest-predaja">{historyText.title}</a>
+      </SubmittedOverview>
+      <div className={styles.receipt} id="potvrda-rada" tabIndex={-1}>
+        <ReceiptScreen {...screen} given={given} code={code} summary={<>
+          {/* WEB-V14-SHEET-SUBMIT: the kind and counts of a spreadsheet work; nothing for any other kind. */}
+          <SheetSummary assignmentId={assignmentId} revision={revision} onSignIn={() => signIn.current()} />
+          <SummaryPanel replayHref={replayLink(replay, "receipt") + "&predano=" + revision} summary={summary} notes={notes} submitted confirmed={opensSending(gate)} kind={screen.kind}
+            online={online} workHref={screen.workHref} onRetry={() => setAttempt((n) => n + 1)}
+            assignmentId={assignmentId} disputes={documentId === null ? undefined : { port: DISPUTES, documentId }}
+            onAddNote={async () => ({ kind: "nepoznato" })} onNoteAdded={() => undefined} />
+        </>} />
+      </div>
+    </>
   );
 }

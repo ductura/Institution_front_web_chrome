@@ -59,10 +59,9 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
   const row = page.locator("[data-student-tools]");
   const bar = await sizes(row.locator("button, select"));
-  // ED-TRAKA-GORE (Daniel 12. 12.): in the one top bar, always one row, a phone keeps the select and Više beside the
-  // title and Predaja rada; every other tool, the editing group too, is an item of Više (checked below).
-  expect(bar.length).toBeGreaterThanOrEqual(2);
+  // The format selector, Više and Fokus remain available even when history moves into Više.
   expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
+  await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
     const boxes = buttons.map((b) => b.getBoundingClientRect());
@@ -130,9 +129,8 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
   const more = toolbar.getByRole("button", { name: "Više", exact: true });
-  // ED-TRAKA-GORE: Fokus is no row tool any more, it sits beside Predaja rada in the top bar.
-  await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeHidden();
-  await expect(page.locator('header button[data-tool-bar="focus"]')).toBeVisible();
+  await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeVisible();
+  await expect(page.locator('header button[data-tool-bar="focus"]')).toHaveCount(0);
   const folded = await page.locator("[data-student-tools] [data-folded]").evaluateAll((tools) => tools.map((t) => t.getAttribute("data-tool")));
   // Izvezi (28) folds before any writing tool, so at this width it is in Više.
   expect(folded).toEqual(expect.arrayContaining(["export"]));
@@ -149,7 +147,6 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  // ED-TRAKA-GORE: Fokus is in the top bar now; Traži is such a plain tool here.
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Traži\b/u }).click();
   await expect(page.getByRole("searchbox", { name: "Traži…" })).toBeVisible();
 });
@@ -218,9 +215,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await openEditor(page, 1912);
 
   const surface = page.locator("[data-student-tools]");
-  // STUD-0 (Daniel 13. 12., the student package; replaces ED-TRAKA-GORE's tools in the header): the one calm top bar
-  // keeps the mark, the title, Fokus and Predaja rada; the student's tools are one square row of their own above the
-  // sheet, between the side columns, under the bar.
+  // The sheet has a single toolbar of its own below the header.
   const bar = page.locator("header[data-one-bar]");
   await expect(bar).toHaveCount(1);
   await expect(bar.locator("[data-student-tools]")).toHaveCount(0);
@@ -233,30 +228,43 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   expect(rowBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
   const core = surface.getByRole("toolbar");
-  expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action")).filter((id) => id !== "more")))
-    .toEqual(["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "quote"]);
-  const visibleTools = await surface.locator('button[data-tool]:visible').evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool")));
-  const named = ["cite", "comment", "insert"].map((id) => visibleTools.indexOf(id));
-  expect(named.every((i) => i >= 0), visibleTools.join(",")).toBe(true);
-  expect([...named].sort((a, b) => a - b)).toEqual(named);
-  const focus = bar.locator('button[data-tool-bar="focus"]');
+  const focus = surface.locator('button[data-tool="focus"]');
   await expect(focus).toBeVisible();
+  await expect(bar.locator('button[data-tool-bar="focus"]')).toHaveCount(0);
+  await expect(surface.locator('button[data-tool="comment"]')).toHaveAttribute("data-folded", "");
+  // Više belongs to the formatting toolbar in the DOM but sits beside Fokus on the screen.
   const extent = await surface.evaluate((element) => {
-    const visible = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
-      .filter((button) => button.getClientRects().length > 0);
-    return { left: visible[0]!.getBoundingClientRect().left, right: visible.at(-1)!.getBoundingClientRect().right,
-      rows: new Set(visible.map((button) => Math.round(button.getBoundingClientRect().top))).size };
+    const tools = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
+      .filter((button) => button.getClientRects().length > 0)
+      .map((button) => ({
+        id: button.getAttribute("data-tool") ?? button.getAttribute("data-toolbar-action") ?? "style",
+        box: button.getBoundingClientRect(),
+      })).sort((a, b) => a.box.left - b.box.left);
+    const centres = tools.map(({ box }) => box.top + box.height / 2);
+    return {
+      ids: tools.map(({ id }) => id),
+      left: tools[0]!.box.left, right: tools.at(-1)!.box.right,
+      heightDifference: Math.max(...centres) - Math.min(...centres),
+      overlap: tools.some(({ box }, i) => i > 0 && tools[i - 1]!.box.right > box.left + 1),
+    };
   });
-  expect(extent.rows).toBe(1);
+  expect(extent.ids).toEqual(["undo", "redo", "style", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  expect(extent.heightDifference).toBeLessThanOrEqual(1);
+  expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
-  expect(extent.left).toBeGreaterThanOrEqual(mark.x + mark.width);
-  expect(extent.right).toBeLessThanOrEqual((await focus.boundingBox())!.x);
+  expect(extent.left).toBeGreaterThanOrEqual(Math.max(mark.x + mark.width, rowBox.x));
+  expect(extent.right).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+  await page.locator("[data-above-sheet]").screenshot({ path: testInfo.outputPath("alati-tamni.png") });
   await bar.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await editor.getByText("„Primjer citata”", { exact: true }).click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
-  await core.getByRole("button", { name: "Marker" }).click();
+  await core.getByRole("button", { name: "Više", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(menu.getByRole("menuitem", { name: /^Komentar\b/u })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: /^Numerirani popis\b/u })).toBeEnabled();
+  await menu.getByRole("menuitem", { name: /^Marker\b/u }).click();
   await page.getByRole("dialog", { name: "Marker" }).getByRole("button", { name: /^Marker:/u }).first().click();
   await expect(editor.locator("mark").first()).toHaveText("„Primjer citata”");
 
@@ -286,12 +294,10 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Enter");
   await expect(editor).toBeFocused();
 
-  // ED-TRAKA-GORE: Fokus sits in the one top bar, beside Predaja rada.
-  const focusMode = page.locator('header button[data-tool-bar="focus"]');
-  await focusMode.click();
+  await focus.click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(focusMode).toBeFocused();
+  await expect(focus).toBeFocused();
 
   await clickBarTool(page, "commands", /^Naredbe\b/u);
   const search = page.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" });

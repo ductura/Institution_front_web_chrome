@@ -13,8 +13,8 @@
 
 /* The sliding pad (K1, Daniel 3 Dec 2026): once placed, it draws the pressed pill and moves to the new choice on the move curve; reduced motion makes it jump. */
 .seg:has(> .pad) { position: relative; isolation: isolate; }
-.pad { position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 0; width: var(--pad-w, 0); transform: translateX(var(--pad-x, 0)); border-radius: var(--seg-pad-radius, 999px); background: color-mix(in srgb, var(--ink) 8%, transparent); opacity: 0; pointer-events: none; }
+.pad { position: absolute; z-index: -1; top: 0; left: 0; width: var(--pad-w, 0); height: var(--pad-h, calc(100% - 6px)); transform: translate(var(--pad-x, 0), var(--pad-y, 3px)); border-radius: var(--seg-pad-radius, 999px); background: color-mix(in srgb, var(--ink) 8%, transparent); opacity: 0; pointer-events: none; }
 .seg[data-slide] > .pad { opacity: 1; }
-.seg[data-slide="on"] > .pad { transition: transform 300ms cubic-bezier(.65, 0, .35, 1), width 300ms cubic-bezier(.65, 0, .35, 1); }
+.seg[data-slide="on"] > .pad { transition: transform 300ms cubic-bezier(.65, 0, .35, 1), height 300ms cubic-bezier(.65, 0, .35, 1), width 300ms cubic-bezier(.65, 0, .35, 1); }
 .seg[data-slide] > button[aria-pressed="true"] { background: transparent; transition: color 200ms cubic-bezier(.2, .8, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .seg[data-slide="on"] > .pad { transition: none; } }

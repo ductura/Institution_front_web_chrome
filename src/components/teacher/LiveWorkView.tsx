@@ -72,8 +72,8 @@ function LiveBody({ documentId, session, frame }: {
       aside={
         <>
           {stopped ? null : <SummaryCardBody outcome={summary.outcome} onReload={() => void summary.load()} />}
-          {!stopped && <section aria-label={editorPanelLayoutsHr.groups.work}>
-            <h2>{editorPanelLayoutsHr.groups.work}</h2>
+          {!stopped && <section aria-label={editorPanelLayoutsHr.groups.comments}>
+            <h2>{editorPanelLayoutsHr.groups.comments}</h2>
             <MentorWorkState key={documentId} documentId={documentId} role="teacher"
               submitted={view.submitted || frame?.submitted} receiptHref={submissionHref(documentId) ?? undefined} />
             <WorkMentorSections documentId={documentId} role="teacher" current={current}

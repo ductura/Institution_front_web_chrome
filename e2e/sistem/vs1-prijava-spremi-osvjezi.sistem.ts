@@ -264,7 +264,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
     const otherContext = await browser.newContext({ baseURL: webOrigin });
     try {
       const other = await otherContext.newPage();
-      await signInDemoStudent(other, 'demo-student-2');
+      await signInDemoStudent(other, 'demo-student-12');
       const open = await other.request.post('/api/v1/evidence/open', {
         headers: { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1' },
         data: { assignmentId },
@@ -273,7 +273,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
       else expect(open.status()).toBeGreaterThanOrEqual(400);
       const write = await other.request.post('/api/v1/evidence/commit', { headers: before.request.headers, data: before.request.body });
       expect(write.status(), 'tuđi commit je odbijen').toBeGreaterThanOrEqual(400);
-      claims['VS-1.11'] = `demo-student-2: evidence/open HTTP ${open.status()}, commit HTTP ${write.status()}`;
+      claims['VS-1.11'] = `demo-student-12: evidence/open HTTP ${open.status()}, commit HTTP ${write.status()}`;
     } finally {
       await otherContext.close();
     }

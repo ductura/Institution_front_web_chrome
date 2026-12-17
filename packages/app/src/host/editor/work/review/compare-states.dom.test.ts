@@ -28,13 +28,13 @@ describe("comparison dialog states", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
-  const open = async (route: (url: string) => Response | null) => {
+  const open = async (route: (url: string) => Response | null, replayHref?: string) => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => route(String(input)) ?? json({}, 503));
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
     await act(async () => {
-      root?.render(h(RevisionActionsHost, { documentId: DOC, role: "student", today: "2026-12-01", port: { send: null, returnForRevision: null } }));
+      root?.render(h(RevisionActionsHost, { documentId: DOC, replayHref, role: "student", today: "2026-12-01", port: { send: null, returnForRevision: null } }));
     });
     const button = [...host.querySelectorAll("button")].find((b) => b.textContent === t.compareOpen)!;
     await act(async () => { button.click(); });
@@ -47,6 +47,15 @@ describe("comparison dialog states", () => {
     const text = await open((u) => url(u, "submitted-round") ? json(ROUND) : url(u, "versions") ? json(VERSIONS) : null);
     expect(text).toContain("Izmišljeni dodani odlomak.");
     expect(text).not.toContain(t.waitsForServer);
+  });
+
+  it.each([undefined, "/w/reprodukcija?iz=mentor"])("keeps a single valid replay link when the second read changes (%s)", async (href) => {
+    let reads = 0;
+    await open((u) => url(u, "submitted-round") ? json(ROUND) : url(u, "versions")
+      ? json(++reads === 1 ? VERSIONS : { versions: [], nextBeforeRevision: null }) : null, href);
+    expect(reads).toBeGreaterThanOrEqual(2);
+    const links = [...document.querySelectorAll('dialog a')].filter(a => a.textContent === "Otvori reprodukciju");
+    expect(links.map(a => a.getAttribute("href"))).toEqual(href ? [href] : []);
   });
 
   it("says it waits for the server on a 403, not that there are no changes", async () => {

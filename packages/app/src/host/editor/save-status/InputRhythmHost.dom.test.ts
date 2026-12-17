@@ -66,6 +66,25 @@ describe("InputRhythmHost", () => {
     expect(port.recording).toHaveBeenCalledWith("doc-demo-1");
   });
 
+  it("keeps the same recorder across renders but rechecks a new work, port or editor", async () => {
+    const first = editor(true);
+    const port = spyPort(true);
+    await mount(port);
+    for (let i = 0; i < 100; i++) {
+      await act(async () => { root?.render(h(InputRhythmHost, { documentId: "doc-demo-1", port })); });
+    }
+    expect(port.recording.mock.calls).toEqual([["doc-demo-1"]]);
+    await act(async () => { root?.render(h(InputRhythmHost, { documentId: "doc-demo-2", port })); });
+    expect(port.recording.mock.calls).toEqual([["doc-demo-1"], ["doc-demo-2"]]);
+
+    const other = spyPort(false);
+    await act(async () => { root?.render(h(InputRhythmHost, { documentId: "doc-demo-2", port: other })); });
+    await act(async () => { first.remove(); editor(true); });
+    expect(other.recording.mock.calls).toEqual([["doc-demo-2"], ["doc-demo-2"]]);
+    expect(port.send).not.toHaveBeenCalled();
+    expect(other.send).not.toHaveBeenCalled();
+  });
+
   it("with the switch off, untouched writing sends nothing on leaving", async () => {
     editor(true);
     const port = spyPort(false);

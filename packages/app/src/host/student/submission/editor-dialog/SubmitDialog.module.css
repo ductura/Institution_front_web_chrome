@@ -21,6 +21,23 @@
   color: var(--ink);
 }
 
+/* STUD-6 (package .infoBox): the work's name and its facts at the top of the wide dialog. */
+.infoBox {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 15px 16px;
+  background: var(--card, var(--well));
+  border: 1px solid var(--rule-2);
+  border-radius: 13px;
+  overflow-wrap: anywhere;
+}
+
+.infoBox > span {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
 .intro {
   margin: 0 0 8px;
 }

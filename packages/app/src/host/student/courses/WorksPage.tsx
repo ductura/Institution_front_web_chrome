@@ -4,12 +4,15 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
-import { Button, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
+import { useReturnState, useReturnScroll } from "../../shared/return-state";
+import { FocusList } from "../../shared/Grouped";
+import { Button, CalmGroup, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
 import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-view.ts";
 
+import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
@@ -66,6 +69,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const current = fold ? shown.filter((item) => !pastDue(item)) : shown;
   const late = fold ? shown.filter(pastDue) : [];
   const filtered = filter.q !== "" || filter.year !== "" || stateFilter !== "sve";
+  const noResults = items.length > 0 && shown.length === 0;
+  const missingStates = noResults && stateFilter !== "sve" && narrowed.some(item => item.state === null);
   const years = yearsOf(items);
   if (filter.year !== "" && !years.includes(filter.year)) years.push(filter.year);
   const card = (item: (typeof items)[number], foot?: ReactNode) => {
@@ -107,10 +112,25 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
             <Select label={t.filterState} name="stanje" defaultValue={stateFilter} autoComplete="off"
               options={STATE_FILTERS.map((f) => ({ value: f, label: t.filterStates[f] }))} />
             <Button type="submit" tone="secondary">{w.apply}</Button>
-            {filtered ? <a className={own.reset} href={here}>{w.reset}</a> : null}
+            {filtered && (!noResults || missingStates) ? <a className={own.reset} href={here}>{w.reset}</a> : null}
           </form>
-          {shown.length === 0 ? <p className={own.noMatch} role="status">{w.noMatch}</p> : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
+          {missingStates ? (
+            <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
+          ) : noResults ? (
+            <PageState kind="empty" text={<span role="status">{w.noMatch}</span>} action={
+              <a className={own.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
+            } />
+          ) : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
         </>
+      ) : null}
+      {ready && !filtered ? (
+        <section aria-labelledby="sample-work-heading">
+          <h2 id="sample-work-heading">Ogledni diplomski rad</h2>
+          <a className={own.reset} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
+            Politička participacija mladih u digitalnom dobu
+          </a>
+          <p>Isprobaj pisanje, komentare mentora i predaju. Primjer se otvara u novoj kartici. Izmjene ostaju u njoj do zatvaranja i ne šalju se nastavniku.</p>
+        </section>
       ) : null}
       {/* KONZ-STUDENT-WEB: who opened the works and sessions and who changed a grade (student.action-log.get). */}
       {ready && items.length > 0 ? <ActionLog here="/student/moji-radovi" /> : null}
@@ -127,6 +147,12 @@ type Item = ReturnType<typeof worksOf>[number];
 function WorkGroups({ current, late, kindOf, card }: {
   current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
 }) {
+  useReturnScroll();
+  const [mode, setMode] = useReturnState("works:mode", "state");
+  const [picked, pick] = useReturnState("works:focus", "");
+  const index = Math.max(0, current.findIndex(item => item.assignmentId === picked));
+  const [lateOpen, setLateOpen] = useReturnState("works:late", true);
+  const [closed, setClosed] = useReturnState<Set<string>>("works:closed", () => new Set());
   const numbers = useMyNumbers("/student/moji-radovi");
   const stages = useCourseStages({ here: "/student/moji-radovi" });
   const figuresOf = new Map(numbers.view?.kind === "ready" ? numbers.view.items.map((n) => [n.work.assignmentId, n] as const) : []);
@@ -146,8 +172,24 @@ function WorkGroups({ current, late, kindOf, card }: {
     <>
       <NumbersStatus read={numbers} />
       <StagesStatus stages={stages} />
-      {GROUPS.map((g) => {
-        const rows = current.filter((item) => g.has(kindOf(item)));
+      <Select label="Grupiranje" value={mode} onChange={(event) => setMode(event.target.value)}
+        options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
+      <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
+      {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
+        : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
+          const list = visible.filter(item => item.courseName === name);
+          return <CalmGroup key={name} heading={name} headingLevel={2} count={list.length}
+            open={!closed.has(name)} onOpenChange={open => setClosed(previous => {
+              if (previous.has(name) === !open) return previous;
+              const next = new Set(previous);
+              if (open) next.delete(name);
+              else next.add(name);
+              return next;
+            })}>
+            <TaskCardList label={name}>{list.map(withFoot)}</TaskCardList>
+          </CalmGroup>;
+        }) : GROUPS.map((g) => {
+        const rows = visible.filter((item) => g.has(kindOf(item)));
         return rows.length === 0 ? null : (
           <section key={g.key} aria-labelledby={`radovi-${g.key}`}>
             <h2 id={`radovi-${g.key}`} className={own.groupTitle}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
@@ -155,8 +197,9 @@ function WorkGroups({ current, late, kindOf, card }: {
           </section>
         );
       })}
+      </FocusList>
       {late.length === 0 ? null : (
-        <Details open className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
+        <Details open={lateOpen} onToggle={event => setLateOpen(event.currentTarget.open)} className={own.lateGroup} summary={`${t.filterStates.prosao}: ${hrCount(late.length, t.workForms)}`}>
           <TaskCardList label={t.filterStates.prosao}>{late.map(withFoot)}</TaskCardList>
         </Details>
       )}

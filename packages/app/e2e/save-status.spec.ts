@@ -6,7 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
 import { skipGuide } from "./fixtures/guide";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, installDefaultRoutes, test, type Page } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 
@@ -98,6 +98,27 @@ test("a commit that left before the network went never holds the chip on Sprema 
   await expect(said(page)).toHaveText(t.saveLevel.offline);
 });
 
+test("a locally saved edit survives a closed tab before the server acknowledges it", async ({ page, context }) => {
+  const marker = "Izmišljena bilješka spremljena samo na uređaju.";
+  const editor = await openEditor(page);
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await skipGuide(page);
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(marker);
+  await expect(editor).toContainText(marker);
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+  await page.close();
+  await context.setOffline(false);
+  // A fresh tab has no editor state. The server still returns its original snapshot.
+  const reopened = await context.newPage();
+  await installDefaultRoutes(reopened);
+  const restored = await openEditor(reopened);
+  await expect(restored).toContainText(marker);
+  await expect(chip(reopened)).not.toContainText("Spremljeno na poslužitelju");
+});
+
 test("network back: Veza je vraćena stays while changes wait and never says the server", async ({ page, context }) => {
   await typeOffline(page, context);
   await context.setOffline(false);
@@ -119,8 +140,24 @@ for (const width of [390, 1280]) {
       await typeOffline(page, context);
       await setTheme(page, theme);
       await axe(page, info, `save-status-${width}-${theme}`);
-      const box = await bar(page).boundingBox();
-      expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+      const header = page.locator("header[data-one-bar]");
+      const cloud = header.locator("[data-cloud]");
+      const dock = page.locator('[data-student-dock=""]');
+      if (width === 390) {
+        // The mobile header mirrors the full save message in the cloud's accessible name.
+        await expect(bar(page)).toBeHidden();
+        await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+        await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
+      }
+      const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];
+      for (const element of visible) {
+        await expect(element).toBeVisible();
+        await expect(element).toBeInViewport({ ratio: 0.99 });
+        const box = (await element.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(await hiddenFocus(page)).toEqual([]);
     });
   }

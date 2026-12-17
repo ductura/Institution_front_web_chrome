@@ -33,12 +33,15 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       const { assignmentId, code } = await createFreshAssignment(teacher, { courseName, title: assignmentTitle });
 
       await teacher.reload();
+      const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
+      await expect(group).toHaveAttribute('aria-expanded', 'false');
+      await group.click();
       await expect(teacher.getByRole('heading', { name: courseName, exact: true })).toBeVisible();
       return { assignmentId, code };
     });
 
     await test.step('Student se upisuje kodom na stranici Upis, potvrđuje obavijest i započinje rad', async () => {
-      await signInDemoStudent(student, 'demo-student-2');
+      await signInDemoStudent(student, 'demo-student-12');
       await enrolAndStartWork(student, code, assignmentId);
     });
 

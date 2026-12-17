@@ -1,5 +1,6 @@
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
-import type { OriginComposition, OriginKind, OriginSegment, OriginShare } from "./origin";
+import { formatDateTimeHr, pluralHr } from "../../../../../../src/lib/i18n/hr";
+import { groupHr } from "../../../../../../src/lib/i18n/length-line";
+import type { OriginBasis, OriginComposition, OriginKind, OriginSegment, OriginShare } from "./origin";
 import { ORIGIN_KINDS } from "./origin";
 import { originText as t } from "./origin-messages.hr";
 
@@ -25,14 +26,30 @@ export function shareRows(c: OriginComposition): readonly { kind: OriginKind; la
   });
 }
 
-/** NF-NAS-6 (teacher only): „18 % teksta ove verzije”, the share with its basis; never a total of its own. */
-export const shareOfRevision = (share: Pick<OriginShare, "percent" | "codePoints">): string => `${percentText(share)} ${t.ofRevision}`;
+/**
+ * NF-NAS-6B (teacher only): a percent as the server gives it, to one decimal with a decimal comma („18,4 %”), and
+ * „manje od 1 %” for a share above nothing that the server rounds to 0. The student's `percentText` is unchanged.
+ */
+export function percentHr(percent: number, characters: number): string {
+  const tenth = Math.round(percent * 10) / 10;
+  return tenth === 0 && characters > 0 ? t.lessThanOne : `${String(tenth).replace(".", ",")} %`;
+}
 
-/** NF-NAS-6 (teacher only): the legend of `shareRows` with the basis of every share. */
+/**
+ * NF-NAS-6B (teacher only): „18 % svih zabilježenih unosa u radu, 1 240 od 6 900 znakova”. The basis is the server's
+ * (all inputs recorded in the work, Ductus#2064 c.7501596642); without counts (a server before API 1.252.0) the share
+ * keeps its basis in words only. Never a total of its own.
+ */
+export function shareOfBasis(share: Pick<OriginShare, "percent" | "codePoints">, basis?: OriginBasis): string {
+  const words = `${percentHr(share.percent, share.codePoints)} ${t.ofBasis}`;
+  return basis === undefined ? words : `${words}, ${t.ofCharacters(groupHr(share.codePoints), groupHr(basis.characters), pluralHr(basis.characters, "znaka", "znaka", "znakova"))}`;
+}
+
+/** NF-NAS-6: the legend of `shareRows` with the basis of every share (NF-NAS-6B: and its counts). */
 export function teacherShareRows(c: OriginComposition): readonly { kind: OriginKind; label: string; value: string }[] {
   return ORIGIN_KINDS.flatMap((kind) => {
     const share = c.shares.find((s) => s.kind === kind);
-    return share === undefined || share.codePoints === 0 ? [] : [{ kind, label: `${kindLabel(kind)}, ${shareOfRevision(share)}`, value: shareOfRevision(share) }];
+    return share === undefined || share.codePoints === 0 ? [] : [{ kind, label: `${kindLabel(kind)}, ${shareOfBasis(share, c.basis)}`, value: shareOfBasis(share, c.basis) }];
   });
 }
 

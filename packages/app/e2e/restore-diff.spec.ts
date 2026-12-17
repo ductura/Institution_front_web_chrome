@@ -40,7 +40,9 @@ async function openEditor(page: Page) {
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-  await page.locator("summary", { hasText: "Povijest dokumenta" }).first().click();
+  const history = page.locator('details[data-rail-group="history"]');
+  await history.locator("> summary").click();
+  await history.locator('details[data-rail-section="history"] > summary', { hasText: "Povijest dokumenta" }).click();
   const restore = page.getByRole("region", { name: "Vrati raniju verziju" });
   await expect(restore.getByRole("combobox")).toBeVisible();
   return { compares, restores, restore };

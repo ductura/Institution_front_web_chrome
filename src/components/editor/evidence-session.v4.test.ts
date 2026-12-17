@@ -2,7 +2,8 @@
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { OpenedWork, OpenOutcome } from "@/client/evidence-ingest";
+import { loadReplay, REPLAY_PAGE_FORMAT } from "@/client/replay";
+import { decodeBase64, type OpenedWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { drainJournalFor } from "@/client/evidence-session-deps";
 import type { CanonicalDocumentV4 } from "@/domain/document";
 import {
@@ -14,6 +15,7 @@ import { canonicalizeJcs, jcsUtf8Bytes, type JcsJsonValue } from "@/domain/foren
 import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-steps-versioned-browser-replayer";
 import { verifyWorkOpening, type VerifiedWorkOpening } from "@/domain/serverSync/work-opening";
 import type { QueuedTransaction } from "@/domain/sync/journal-types";
+import { tiptapToCanonicalV4 } from "@/editor/interop-v4";
 import { canonicalToTiptapV4, createEditorExtensionsV4 } from "@/editor";
 import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
@@ -35,7 +37,7 @@ import { sheetCandidate } from "./LocalDocument";
  * commit route with an invented key. Every id, key and text is invented.
  */
 
-const { open: openJournal, cleanup } = journalKit("3");
+const { open: openJournal, cleanup, nextScope } = journalKit("3");
 const editors: Editor[] = [];
 afterEach(async () => {
   for (const editor of editors.splice(0)) editor.destroy();
@@ -195,6 +197,84 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     expect(after.snapshot?.document).toMatchObject({ schemaVersion: 4 });
   });
 
+  it.each([false, true])("reopens offline, reconnects and replays each saved change once (first commit accepted: %s)", async (accepted) => {
+    const scope = nextScope();
+    const firstJournal = openJournal(scope);
+    let online = true;
+    const listeners = new Set<() => void>();
+    const network = {
+      online: () => online,
+      onOnline: (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; },
+    };
+    // Simulate both loss before receipt by the server and loss of its response.
+    const net = server(0, (body, accept) => {
+      if (accepted) accept(body);
+      online = false;
+      return new Error("offline");
+    });
+    let clock = Date.parse(NOW);
+    let serial = 0;
+    const open = (journal: AtomicDexieJournal, answers: OpenOutcome[]) => sessionFor(journal, 4, answers, {
+      network, storedProfile: meta => meta?.evidenceProfileId ?? null,
+      newId: () => `aaaaaaaa-0000-4000-8000-${(++serial).toString(16).padStart(12, "0")}`,
+      createRunner: (work, verified) => createDrainRunner<QueuedTransaction>({
+        journal: drainJournalFor(journal, verified!),
+        transport: createEvidenceTransport(net.fetchImpl, undefined, verified),
+        verifyFor: evidenceVerifierFor(work),
+        now: () => (clock += 60_000),
+      }),
+    }).session;
+    const first = open(firstJournal, [opened(revisionZeroV4())]);
+    const initial = await typedV4(first, "Izmišljena rečenica.");
+    expect(net.calls).toHaveLength(1);
+    const queued = await firstJournal.readEvidence(DOC, await verifiedZero());
+    expect(queued.pending).toHaveLength(1);
+    const { tx } = queued.pending[0]!;
+    first.close();
+    firstJournal.close();
+    expect(listeners.size).toBe(0);
+
+    const journal = openJournal(scope);
+    const remote = accepted ? revisionZeroV4({
+      currentRevision: 1, documentHash: sha256(tx.document), document: tx.document,
+      headSegmentHash: tx.segmentHash, lastSequenceTo: tx.sequenceTo,
+    }) : revisionZeroV4();
+    const second = open(journal, [{ status: "unavailable", offline: true }, opened(remote)]);
+    const restored = await ready(second);
+    expect(restored).toEqual(initial);
+    const sheet = sheetV4(second, restored);
+    sheet.type("Još jedan početak. ");
+    const local = await sheet.save();
+    expect(net.calls).toHaveLength(1);
+    expect(second.snapshot().state).toBe("LOCAL_DURABLE");
+    expect((await journal.readEvidence(DOC, await verifiedZero())).pending).toHaveLength(2);
+    online = true;
+    for (const f of listeners) f();
+    await second.settled();
+    expect(second.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true });
+    sheet.type("Nakon spajanja. ");
+    const final = await sheet.save();
+    expect(second.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true });
+    expect((await journal.readEvidence(DOC, await verifiedZero())).pending).toHaveLength(0);
+    second.close();
+
+    expect(net.maxInFlight).toBe(1);
+    expect(net.calls.map(c => c.body.baseRevision)).toEqual([0, 0, 1, 2]);
+    expect(net.calls[0]!.body).toEqual(net.calls[1]!.body);
+    expect(new Set(net.calls.map(c => c.body.clientTransactionId)).size).toBe(3);
+    const segments = net.calls.slice(1).map(c => new TextDecoder().decode(decodeBase64(c.body.segments[0])!));
+    const head = { segmentHash: sha256(encoder.encode(segments[2]!)), segmentCount: 3 };
+    const result = await loadReplay(DOC, () => true, async () => Response.json({
+      replayFormat: REPLAY_PAGE_FORMAT, segmentCount: 3, from: 0, next: null, head,
+      startDocument: REVISION_ZERO_V4_JCS, segments, resumeDocuments: {},
+    }));
+    if (result.kind !== "ok") throw new Error(result.kind);
+    expect(result.player).toMatchObject({ total: 3, end: "complete" });
+    for (const [index, document] of [initial, local, final].entries()) {
+      expect(tiptapToCanonicalV4(result.player.documentAt(index + 1))).toMatchObject({ ok: true, doc: document });
+    }
+  });
+
   it("a v4 session never opens on an answer that is not a confirmed v4 work, nor on a stored v3 opening", async () => {
     const unconfirmed = [
       revisionZeroV3(),
@@ -236,6 +316,71 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     const offlineV3 = sessionFor(stored, 3, [{ status: "unavailable" }]).session;
     expect(await offlineV3.load()).toEqual({ kind: "unavailable" });
     expect(await everything(stored)).toEqual(before);
+  });
+
+  it.each(["initial load", "online load with a brief outage", "retry"] as const)("drains the restored v4 edit if the network returns during %s", async (phase) => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt prije prekida");
+    first.close();
+
+    let online = phase === "online load with a brief outage";
+    let reconnect: () => void = () => {};
+    let calls = 0;
+    const heldCall = phase === "retry" ? 2 : 1;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const { session } = sessionFor(journal, 4, [], {
+      network: {
+        online: () => online,
+        onOnline: (listen) => { reconnect = listen; return () => { reconnect = () => {}; }; },
+      },
+      open: async () => {
+        const call = ++calls;
+        if (call === heldCall) await held;
+        return call <= heldCall ? { status: "unavailable" } : opened(revisionZeroV4());
+      },
+    });
+    const loading = ready(session);
+    if (phase === "online load with a brief outage") online = false;
+    if (phase === "retry") {
+      await loading;
+      online = true;
+      reconnect();
+      online = false;
+    }
+    online = true;
+    reconnect();
+    reconnect();
+    expect(calls).toBe(heldCall);
+    release();
+    expect(await loading).toEqual(saved);
+    await session.settled();
+    expect(calls).toBe(heldCall + 1);
+    expect(session.snapshot().state).toBe("SYNCED");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(0);
+    expect(final.snapshot?.revision).toBe(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
+  });
+
+  it("makes only one catch-up attempt when online but the server stays unavailable", async () => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt ostaje na uređaju");
+    first.close();
+    const { session, opens } = sessionFor(journal, 4, [
+      { status: "unavailable" }, { status: "unavailable" }, opened(revisionZeroV4()),
+    ], { network: { online: () => true, onOnline: () => () => {} } });
+    expect(await ready(session)).toEqual(saved);
+    await session.settled();
+    expect(opens).toHaveLength(2);
+    expect(session.snapshot().state).toBe("LOCAL_DURABLE");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
   });
 });
 

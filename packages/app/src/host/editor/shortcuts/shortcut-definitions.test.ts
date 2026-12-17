@@ -53,6 +53,15 @@ describe("editor shortcut definitions (WEB-1908)", () => {
     expect(keys(false).has("numberedList")).toBe(false);
     expect(keys(false).has("link")).toBe(false);
   });
+  it("lists underline only for a writable v4 work with an active shortcut", () => {
+    const key = (write: boolean, v4: boolean, enabled: boolean, mac = false) =>
+      shortcutListGroups(write, mac, v4, enabled).flatMap((g) => g.items).find((i) => i.id === "underline")?.keys;
+    expect(key(true, true, true)).toBe("Ctrl+U");
+    expect(key(true, true, true, true)).toBe("Cmd+U");
+    expect(key(false, true, true)).toBeUndefined();
+    expect(key(true, false, true)).toBeUndefined();
+    expect(key(true, true, false)).toBeUndefined();
+  });
   it("lists the outline key once the structure rail answers it, also for a locked work (ED-112)", () => {
     const outline = (editable: boolean) => shortcutListGroups(editable).flatMap((g) => g.items).find((i) => i.id === "outline");
     expect(outline(true)?.keys).toBe("Ctrl+\\");

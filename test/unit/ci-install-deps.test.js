@@ -7,6 +7,7 @@ import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { parse } from 'yaml';
 
 const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
 const script = readFileSync(new URL('../../scripts/ci/pw-install-deps.sh', import.meta.url), 'utf8');
@@ -137,4 +138,29 @@ test('an os-release without VERSION_CODENAME adds no source but keeps the remain
   assert.equal(fail.status, 1, fail.out);
   assert.equal(fail.calls, 3);
   assert.match(fail.out, /failed after 3 tries/);
+});
+
+test('root browser cache supplies apt files without skipping either install or the functional suite', () => {
+  const job = parse(ci).jobs.test.steps;
+  const restore = job.find((s) => s.id === 'apt-cache');
+  const unpack = job.find((s) => s.name === 'System packages from the cache');
+  const keep = job.find((s) => s.id === 'apt-keep');
+  const save = job.find((s) => s.uses?.startsWith('actions/cache/save@'));
+  const suite = job.find((s) => s.run === 'pnpm run test:functional');
+  const installs = job.filter((s) => s.run?.includes('pw-install-deps.sh'));
+  assert.deepEqual(installs.map((s) => s.if), [
+    "${{ github.event_name != 'pull_request' }}",
+    "${{ github.event_name == 'pull_request' }}",
+  ]);
+  const order = [restore, unpack, ...installs, keep, save, suite].map((s) => job.indexOf(s));
+  assert.ok(order.every((index, i) => index >= 0 && (!i || index > order[i - 1])));
+  for (const step of [restore, unpack, suite]) assert.equal(step.if, undefined);
+  assert.match(restore.uses, /^actions\/cache\/restore@/);
+  const suffix = '${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}';
+  assert.equal(restore.with.key, 'apt-root-' + suffix);
+  assert.equal(restore.with['restore-keys'], 'apt-' + suffix);
+  assert.equal(restore.with.path, '~/.cache/apt-debs');
+  assert.deepEqual(save.with, { path: restore.with.path, key: restore.with.key });
+  assert.equal(keep.if, "steps.apt-cache.outputs.cache-hit != 'true'");
+  assert.equal(save.if, keep.if + " && steps.apt-keep.outputs.count != '0'");
 });

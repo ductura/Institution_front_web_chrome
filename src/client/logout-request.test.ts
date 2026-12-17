@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { LOGOUT_ALL_PATH, LOGOUT_PATH, leaveIfFollowRefused, logoutAllPath, logoutPath, SIGNED_OUT_FALLBACK_HREF } from "./api";
+import { LOGOUT_ALL_PATH, LOGOUT_FOLLOW_TIMEOUT_MS, LOGOUT_PATH, leaveIfFollowRefused, logoutAllPath, logoutPath, SIGNED_OUT_FALLBACK_HREF } from "./api";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
 import { browserSignOutDeps, followLogoutNatively, forgetAfterLogout, forgetOnDevice, postLogout, postLogoutAll, signOutHere, type SignOutDeps } from "./logout-request";
 import { CURRENT_KEY, ENDED_KEY, hasEnded, type CookieJar, type MarkStore } from "./session-marks";
@@ -97,6 +97,18 @@ describe("postLogout: true only for the route's redirect", () => {
     await expect(result).resolves.toBe(false);
     expect(signal?.aborted).toBe(true);
   });
+
+  it.each([postLogout, postLogoutAll])("a transport that never settles on abort still releases the dialog (%#)", async (post) => {
+    vi.useFakeTimers();
+    const fetchImpl = vi.fn(() => new Promise<Response>(() => {}));
+    let answer: boolean | undefined;
+    void post(fetchImpl).then((value) => { answer = value; });
+    await vi.advanceTimersByTimeAsync(LOGOUT_TIMEOUT_MS - 1);
+    expect(answer).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(answer).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 describe("signOutHere: only the route's confirmation ends the session of the click here (F-285)", () => {
@@ -152,8 +164,10 @@ describe("signOutHere: only the route's confirmation ends the session of the cli
       setTimeout(() => resolve(response("opaqueredirect", 0)), LOGOUT_TIMEOUT_MS + 500);
     }));
     const result = signOutHere(A, { post: () => postLogout(fetchImpl as unknown as typeof fetch), store, jar, announce });
-    await vi.advanceTimersByTimeAsync(LOGOUT_TIMEOUT_MS + 1_000);
+    await vi.advanceTimersByTimeAsync(LOGOUT_TIMEOUT_MS);
     await expect(result).resolves.toBe(false);
+    expectUntouched(store, jar, announce);
+    await vi.advanceTimersByTimeAsync(1_000);
     expectUntouched(store, jar, announce);
   });
 
@@ -375,14 +389,25 @@ describe("forgetAfterLogout: the pins leave on every confirmed sign-out", () => 
   });
 });
 describe("leaveIfFollowRefused: the dialog never stays on \"Odjava…\" (QA-ODJAVA)", () => {
+  beforeEach(() => vi.useFakeTimers());
+
   function eventDoc() {
     const target = new EventTarget();
+    const window = new EventTarget();
     const fire = (effectiveDirective: string) => {
       const event = new Event("securitypolicyviolation");
       Object.defineProperty(event, "effectiveDirective", { value: effectiveDirective });
       target.dispatchEvent(event);
     };
-    return { doc: { addEventListener: target.addEventListener.bind(target) as Document["addEventListener"] }, fire };
+    return {
+      doc: {
+        addEventListener: target.addEventListener.bind(target) as Document["addEventListener"],
+        removeEventListener: target.removeEventListener.bind(target) as Document["removeEventListener"],
+        defaultView: window as unknown as Document["defaultView"],
+      },
+      fire,
+      hide: () => window.dispatchEvent(new Event("pagehide")),
+    };
   }
 
   it("leaves for the public home once the page policy refuses the form's redirect, and says why", () => {
@@ -392,7 +417,7 @@ describe("leaveIfFollowRefused: the dialog never stays on \"Odjava…\" (QA-ODJA
     leaveIfFollowRefused(doc, leave, warn);
     fire("form-action");
     expect(leave.mock.calls).toEqual([[SIGNED_OUT_FALLBACK_HREF]]);
-    expect(SIGNED_OUT_FALLBACK_HREF).toBe("/");
+    expect(SIGNED_OUT_FALLBACK_HREF).toBe("/aplikacija/naslovnica");
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain("form-action");
     fire("form-action");
@@ -411,14 +436,42 @@ describe("leaveIfFollowRefused: the dialog never stays on \"Odjava…\" (QA-ODJA
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("never cuts a slow but working provider logout short: no refusal, no leaving, however long it takes", () => {
-    vi.useFakeTimers();
-    const { doc } = eventDoc();
+  it("leaves a confirmed logout that never navigates, even without a CSP violation, and marks the provider incomplete", () => {
+    const { doc, fire } = eventDoc();
     const leave = vi.fn();
-    leaveIfFollowRefused(doc, leave, vi.fn());
-    vi.advanceTimersByTime(10 * 60_000);
+    const mark = vi.fn();
+    leaveIfFollowRefused(doc, leave, vi.fn(), mark);
+    vi.advanceTimersByTime(LOGOUT_FOLLOW_TIMEOUT_MS - 1);
     expect(leave).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(leave.mock.calls).toEqual([[SIGNED_OUT_FALLBACK_HREF]]);
+    expect(mark).toHaveBeenCalledTimes(1);
+    fire("form-action");
+    expect(leave).toHaveBeenCalledTimes(1);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cancels the deadline when the document leaves, including a later back/forward-cache restore", () => {
+    const { doc, hide, fire } = eventDoc();
+    const leave = vi.fn();
+    const mark = vi.fn();
+    leaveIfFollowRefused(doc, leave, vi.fn(), mark);
+    hide();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(LOGOUT_FOLLOW_TIMEOUT_MS * 2);
+    fire("form-action");
+    expect(leave).not.toHaveBeenCalled();
+    expect(mark).not.toHaveBeenCalled();
+  });
+
+  it("a report-only policy does not prevent navigation or leave early", () => {
+    const target = new EventTarget();
+    const leave = vi.fn();
+    leaveIfFollowRefused({ addEventListener: target.addEventListener.bind(target) as Document["addEventListener"] }, leave, vi.fn());
+    const event = new Event("securitypolicyviolation");
+    Object.defineProperties(event, { effectiveDirective: { value: "form-action" }, disposition: { value: "report" } });
+    target.dispatchEvent(event);
+    expect(leave).not.toHaveBeenCalled();
   });
 
   it("a document without events arms nothing", () => {
@@ -445,5 +498,20 @@ describe("leaveIfFollowRefused: the dialog never stays on \"Odjava…\" (QA-ODJA
     expect(order).toEqual(["listen:securitypolicyviolation", "submit", `assign:${SIGNED_OUT_FALLBACK_HREF}`]);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  it("a native form submission that throws leaves immediately after a confirmed logout", () => {
+    const { doc } = eventDoc();
+    const leave = vi.fn();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubGlobal("location", { assign: leave });
+    followLogoutNatively({
+      ...doc,
+      body: { append: () => {} } as unknown as HTMLElement,
+      createElement: (() => ({ submit: () => { throw new DOMException("Blocked", "SecurityError"); } })) as unknown as Document["createElement"],
+    });
+    expect(leave.mock.calls).toEqual([[SIGNED_OUT_FALLBACK_HREF]]);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.restoreAllMocks();
   });
 });
