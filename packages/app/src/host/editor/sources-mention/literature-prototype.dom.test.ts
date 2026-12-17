@@ -41,7 +41,9 @@ describe("the sources card as the prototype draws it", () => {
     const host = await mount();
     // The shared search field carries its own clear button; it belongs to the field, not to the card's order.
     const order = [...host.querySelectorAll("input[type=search], button:not([aria-label='Obriši upit'])")].map((e) => (e.tagName === "INPUT" ? "search" : e.textContent));
-    expect(order.slice(0, 5)).toEqual(["search", "+ Izvor", "Uvezi", "Ovo poglavlje", "Cijeli rad"]);
+    // ED-OGL-5: the sample's order, the stack of actions first, then the search and the scope switch.
+    expect(order.slice(0, 5)).toEqual(["Novi izvor", "Uvezi BibTeX ili RIS", "search", "Ovo poglavlje", "Cijeli rad"]);
+    expect(host.querySelector("h3")?.textContent).toBe("Izvori");
     expect(host.querySelector("input[type=search]")?.getAttribute("aria-label")).toBe("Traži među izvorima (1)");
     expect(host.textContent).not.toContain("Obvezna literatura kolegija");
   });
@@ -50,13 +52,13 @@ describe("the sources card as the prototype draws it", () => {
     const host = await mount();
     await act(async () => { button(host, "Cijeli rad").click(); });
     expect(host.textContent).toContain("Nije citirano (1)");
-    await act(async () => { button(host, "Uvezi").click(); });
+    await act(async () => { button(host, "Uvezi BibTeX ili RIS").click(); });
     expect(document.querySelector("dialog[open]")?.textContent).toContain("BibTeX ili RIS zapis");
   });
 
-  it("adds a source without a place from + Izvor (the quick source dialog opens)", async () => {
+  it("adds a source without a place from Novi izvor (the quick source dialog opens)", async () => {
     const host = await mount();
-    await act(async () => { button(host, "+ Izvor").click(); });
+    await act(async () => { button(host, "Novi izvor").click(); });
     expect(document.querySelector("dialog[open]")?.textContent).toContain("Brzi izvor");
   });
 });

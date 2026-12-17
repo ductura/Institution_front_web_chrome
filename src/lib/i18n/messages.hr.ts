@@ -1561,8 +1561,8 @@ export const hr = {
       list: {
         search: "Traži među izvorima ({n})",
         searchHint: "Traži izvore",
-        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom + Izvor.",
-        none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
+        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom Novi izvor.",
+        none: "U radu još nema izvora. Dodajte ga gumbom Novi izvor ili ga uvezite.",
         here: "U ovom poglavlju ({n})",
         elsewhere: "Ostali izvori ({n})",
         hereNone: "U ovom poglavlju još nema navoda. Upišite @ u tekstu ili odaberite Citiraj uz izvor.",
@@ -1574,6 +1574,11 @@ export const hr = {
         summary: "{total} u popisu, citirano {cited}, nije citirano {uncited}",
         origin: "Obvezna literatura kolegija: {mandatory}, preporučeno: {recommended}",
         tags: { mandatory: "obvezna literatura", recommended: "preporučeno" },
+        // ED-OGL-5 (sample `sourcesPane`): the card of a source.
+        kindFallback: "Izvor",
+        insertCite: "Umetni navod",
+        details: "Detalji",
+        uses: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "navod" : "navoda"}`,
       },
     },
     instructionsEmpty: "Upute zadatka prikazuju se ovdje.",

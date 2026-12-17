@@ -21,6 +21,9 @@ import { EDIT_SOURCE_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
+import { effectiveStyle } from "../bibliography/student/styled-entries";
+import { useInstitutionStyle } from "../citation-styles/use-institution-style";
+import { Entry, Stack, TitleRow } from "@/components/editor/panels/parts";
 import { useChapterScope } from "../comments/chapter-scope";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 
@@ -33,12 +36,18 @@ function useDoc(): Doc | null {
   return useSettledDoc(useLocalEditor());
 }
 
+/** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
+function StyleRow({ assignmentId }: { assignmentId: string }) {
+  const shown = effectiveStyle(useInstitutionStyle(assignmentId));
+  return <Entry title={t.citationStyle} hint={shown.label ?? shown.note ?? undefined} />;
+}
+
 /**
  * "Literatura" of the sources card (PARITET E 2, INVENTAR §2.1 vSrc): "Navodi bez izvora (n)" with "Pokaži",
  * "Poveži s izvorom" and "Dodaj izvor", then the sources of the work, cited or not yet, with "Citiraj",
  * "Uredi" and "Ukloni". Only the author of a work that is still open edits; others only read.
  */
-export function LiteratureList() {
+export function LiteratureList({ assignmentId }: { assignmentId?: string } = {}) {
   // ED-14: "Brzi izvor" asks the server (`sources.lookup.post`); only the identifier is sent.
   const lookup = useMemo(() => createSourceLookup(), []);
   const search = useMemo(() => createSourceSearch(), []);
@@ -95,13 +104,16 @@ export function LiteratureList() {
   };
 
   return <div ref={anchor}>
+    {/* ED-OGL-5 (sample `sourcesPane`): the title row, the citation style and the stack of actions above the list. */}
+    <TitleRow title={t.title} />
+    {assignmentId !== undefined && <StyleRow assignmentId={assignmentId} />}
+    {editable && <Stack>
+      <Button tone="primary" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
+      <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
+    </Stack>}
     <SourceList items={items.map((i) => ({ ...i, uses: citationCount(doc, i.id), ...(byChapter ? { here: citedHere.has(i.id) } : {}) }))} editable={editable} byChapter={byChapter}
       // The work page puts StudentBibliographyHost ("Stanje literature") right under this list (WorkEditorPage literature).
       summaryElsewhere
-      searchActions={editable && <>
-        <Button tone="quiet" onClick={() => setOpen({ kind: "new" })}>{t.newSource}</Button>
-        <Button tone="quiet" onClick={() => setOpen({ kind: "import" })}>{t.importSources}</Button>
-      </>}
       lead={<>
         <div className={styles.scope}>
           <div role="group" aria-label={t.scope}>
