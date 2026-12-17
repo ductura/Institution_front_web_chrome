@@ -122,6 +122,13 @@ export function DialogsBHost({ workId }: { workId: string }) {
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [deadline, focused]);
+  // Sample `timerDialog`: the remaining time stands in the tab title while the countdown runs.
+  useEffect(() => {
+    if (deadline === null) return undefined;
+    const before = document.title;
+    document.title = `${clock(left)} ${before}`;
+    return () => { document.title = before; };
+  }, [deadline, left]);
   const stop = () => { setDeadline(null); if (focused) { requestFocusMode(); setFocused(false); } };
   return (
     <>
