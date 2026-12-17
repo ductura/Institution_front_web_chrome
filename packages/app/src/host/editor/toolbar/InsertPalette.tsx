@@ -46,8 +46,18 @@ const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }>
   pageBreak: { icon: "SeparatorHorizontal", label: "Prijelom stranice", order: 15 },
   workParts: { icon: "Blocks", label: "Dijelovi rada", order: 16 },
   importFile: { icon: "FileUp", label: "Uvezi Word ili tekst", order: 20 },
-  importText: { icon: "FileUp", label: "Uvezi tekst", order: 20.5 },
+  // Our paste import (with its declaration) beside the sample's file import: its own name and icon, not a second "Uvezi".
+  importText: { icon: "ClipboardPenLine", label: "Zalijepi postojeći tekst", order: 20.5 },
   phrase: { icon: "BookMarked", label: "Vlastite fraze", order: 21 },
+  // The sample's variant and chars keys (workspace.js, tools.js).
+  variant: { icon: "CopyPlus", label: "Varijante odlomka", order: 22 },
+  characters: { icon: "Omega", label: "Znakovi", order: 23 },
+  // Ours, with no sample key: icons from the sample's own set, never the empty circle.
+  box: { icon: "Square", order: 24 },
+  language: { icon: "Globe", order: 25 },
+  newSkeleton: { icon: "LayoutTemplate", order: 26 },
+  skeleton: { icon: "LayoutTemplate", order: 27 },
+  missingStructure: { icon: "ListPlus", order: 28 },
 };
 
 /** The sample's order and names; unknown ids keep their place after the known ones. */

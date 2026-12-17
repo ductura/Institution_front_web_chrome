@@ -4,7 +4,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { filterInsertEntries, InsertPalette, type InsertEntry } from "./InsertPalette";
+import { filterInsertEntries, InsertPalette, sampleOrdered, type InsertEntry } from "./InsertPalette";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -48,6 +48,12 @@ describe("InsertPalette", () => {
     expect([...entry.children].map((c) => c.tagName)).toEqual(["svg", "SPAN", "svg"]);
     expect(entry.querySelector("span")!.firstElementChild!.tagName).toBe("B");
     expect(entry.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
+  });
+  it("gives every Umetni command of the student toolbar a sample icon, never the empty circle, and one Uvezi", () => {
+    const ids = ["chapter", "cite", "newSource", "table", "editTable", "image", "footnote", "xref", "link", "unlink", "formula", "inlineFormula", "chem", "codeBlock", "hole", "fillHole", "pageBreak", "workParts", "importFile", "importText", "phrase", "variant", "characters", "box", "language", "newSkeleton", "skeleton", "missingStructure"];
+    const out = sampleOrdered(ids.map((id) => ({ id, label: id })));
+    expect(out.filter((e) => e.icon === "Circle").map((e) => e.id)).toEqual([]);
+    expect(out.filter((e) => e.label.startsWith("Uvezi")).map((e) => e.id)).toEqual(["importFile"]);
   });
   it("filters by name or word and says when nothing is left", async () => {
     expect(filterInsertEntries(entries, "  FUS ").map((e) => e.id)).toEqual(["footnote"]);
