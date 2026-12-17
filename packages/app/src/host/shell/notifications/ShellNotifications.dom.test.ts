@@ -90,12 +90,39 @@ describe("ShellNotifications refresh batches", () => {
       });
       batches(2);
       await act(async () => delay.release());
+      // The answer did not change, so the gap doubles (OBAV-POLLING-SKRIVENA-WEB): nothing at one period, a read at two.
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+      batches(2);
       await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
       batches(3);
     } finally {
       act(() => root?.unmount());
       root = null;
       vi.useRealTimers();
+    }
+  });
+
+  it("sends no inbox request while the tab is hidden and reads once at once on return", async () => {
+    const { transport } = server(204);
+    const list = vi.fn(transport.list);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    vi.useFakeTimers();
+    try {
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      await act(async () => root!.render(createElement(ShellNotifications, { base: "/aplikacija", transport: { ...transport, list } })));
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(true);
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(60 * 60_000); });
+      expect(list).toHaveBeenCalledTimes(1);
+      hidden.mockReturnValue(false);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); await vi.advanceTimersByTimeAsync(0); });
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally {
+      act(() => root?.unmount());
+      root = null;
+      vi.useRealTimers();
+      hidden.mockRestore();
     }
   });
 
