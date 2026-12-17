@@ -42,7 +42,7 @@ export const pgMessages = {
     pasted_unknown: "Ne znači prekršaj. Mogući su bilješke, drugi program ili izvor koji Ductura ne vidi.",
   } satisfies Record<OriginKind, string>,
 
-  // PG-5: important places of the replay; no session in the record yet (D-239), so a list of places, not a jump to a session.
+  // PG-5: important places of the replay; times identify a session, not a unique change.
   placesHeading: "Važna mjesta",
   placesIntro: "Mjesta u zapisu na koja se vrijedi osvrnuti. Reprodukcija se ne pokreće sama; zadana brzina je 1×.",
   placesCaption: "Važna mjesta u zapisu",
@@ -55,7 +55,7 @@ export const pgMessages = {
   placesNotGiven: "Važna mjesta trenutačno nisu dostupna.",
   placesError: "Važna mjesta trenutačno nije moguće dohvatiti. To ne znači da ih nema.",
   placesJump: "Skoči",
-  placesJumpNote: "Skok u reprodukciji na točno ovo mjesto čeka da zapis nosi sesije. Dotad se reprodukcija otvara na početku, a vrijeme gore služi za traženje.",
+  placesJumpNote: "Skok otvara početak sesije u kojoj je mjesto zabilježeno. Kad zapis ne određuje jednu sesiju, otvara se cijeli rad.",
   placesKeys: "U reprodukciji razmak pokreće i zaustavlja, a strelice mijenjaju promjenu. Brojač promjena se ne izgovara sam; stanje se čita na zahtjev.",
   paste: (characters: number): string => `Lijepljenje, ${characters} znakova`,
   transfer: "Prijenos teksta iz Asistenta u rad",

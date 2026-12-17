@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+// NF-O-PRIJAVE-WEB as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
+import axe from "axe-core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { PAGES, PROBLEM_REPORTS, type Page } from "../../../routes";
+import { HostContext } from "../../context";
+import { problemReportsMessages as t } from "./messages.hr";
+import ProblemReportsPage from "./ProblemReportsPage";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const report = (n: number, category: "technical" | "account" | "course", status: "received" | "resolved") => ({
+  reference: `PR-00000000A${n}`, category, routedTo: category === "technical" ? "network_engineer" : category === "course" ? "course_teacher" : "institution_admin",
+  courseId: null, description: `Izmišljen opis ${n}`, route: null, appVersion: "1.2.3", browser: { family: "chromium", major: 130 }, syncState: null,
+  createdAt: `2026-12-0${n}T09:00:00.000Z`, status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
+});
+const demo = { truncated: false, reports: [report(1, "technical", "received"), report(2, "account", "received"), report(3, "technical", "resolved")] };
+const incident = { incidentId: "0b0d7a52-1111-4222-8333-444455556666", institutionId: null, alarmId: null, state: "investigating", publicMessage: null, openedAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-12-01T09:00:00.000Z", resolvedAt: null };
+
+/** Answers each request by method and path; records "METHOD path". */
+function stub(handler: (key: string) => Response) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    const key = `${init?.method ?? "GET"} ${url.pathname}`;
+    calls.push(key);
+    return handler(key);
+  });
+  return calls;
+}
+async function mount() {
+  const page = PAGES.find((p) => p.path === PROBLEM_REPORTS) as Page;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: "admin", institution: null } }, createElement(ProblemReportsPage))); });
+  await settle();
+}
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
+
+const text = () => host!.textContent ?? "";
+const rows = () => [...host!.querySelectorAll("table")].filter((table) => table.querySelector("caption")?.textContent === t.table).reduce((n, table) => n + table.querySelectorAll("tbody tr").length, 0);
+const button = (label: string) => [...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(label));
+const selects = () => [...host!.querySelectorAll("select")];
+const choose = async (select: HTMLSelectElement, value: string) => { await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); }); };
+const audit = async () => { const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } }); expect(r.violations.map((v) => v.id)).toEqual([]); };
+const ok = (key: string) => key.startsWith("GET") ? Response.json(demo) : Response.json(incident);
+
+describe("Prijave problema: pretinac operatera", () => {
+  it("čita jednom; filtri vrste i stanja sužavaju bez novog zahtjeva; axe bez nalaza", async () => {
+    const calls = stub(ok);
+    await mount();
+    expect(rows()).toBe(3);
+    const [category, state] = selects();
+    await choose(category!, "technical");
+    expect(rows()).toBe(2);
+    await choose(state!, "resolved");
+    expect(rows()).toBe(1);
+    expect(text()).toContain("Prikazano 1 od 3");
+    await choose(category!, "course");
+    expect(rows()).toBe(0);
+    expect(text()).toContain(t.filteredEmptyTitle);
+    expect(calls).toEqual(["GET /api/v1/problem-reports"]);
+    await choose(category!, "technical");
+    await audit();
+  });
+
+  it("eskalacija šalje incident, javlja ishod, a stanje prijave ostaje; riješena prijava nema gumb", async () => {
+    const calls = stub(ok);
+    await mount();
+    expect(button(t.escalate)).toHaveLength(2);
+    await act(async () => { button(t.escalate)[0]!.click(); });
+    await settle();
+    expect(calls).toEqual(["GET /api/v1/problem-reports", "POST /api/v1/ops/incidents"]);
+    expect(text()).toContain("je eskalirana u incident");
+    expect(rows()).toBe(3);
+  });
+
+  it("odbijena i neuspjela eskalacija ne javljaju uspjeh", async () => {
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({}, { status: 403 }));
+    await mount();
+    await act(async () => { button(t.escalate)[0]!.click(); });
+    await settle();
+    expect(text()).toContain("Nemate ovlasti za otvaranje incidenta");
+    expect(text()).not.toContain("je eskalirana");
+    act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : new Response("{}", { status: 500 }));
+    await mount();
+    await act(async () => { button(t.escalate)[0]!.click(); });
+    await settle();
+    expect(text()).toContain("nije otvoren");
+  });
+
+  it("promjena stanja pokazuje novo stanje tek nakon odgovora", async () => {
+    stub((key) => key.startsWith("GET") ? Response.json(demo) : Response.json({ reference: "PR-00000000A2", status: "resolved", statusChangedAt: "2026-12-05T08:00:00.000Z" }));
+    await mount();
+    expect(button(t.markResolved)).toHaveLength(2);
+    await act(async () => { button(t.markResolved)[0]!.click(); });
+    await settle();
+    expect(text()).toContain("je promijenjeno");
+    expect(button(t.markResolved)).toHaveLength(1);
+  });
+
+  it("stanja: učitavanje, prazno, greška i odbijeno nisu isto što i 'nema podataka'", async () => {
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    await mount();
+    expect(host!.querySelector("[aria-busy='true']")).not.toBeNull();
+    act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
+    stub(() => Response.json({ reports: [], truncated: false }));
+    await mount();
+    expect(text()).toContain(t.emptyTitle);
+    expect(selects()).toHaveLength(0);
+    act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
+    stub(() => new Response("{}", { status: 503 }));
+    await mount();
+    expect(text()).toContain(t.unavailable);
+    expect(text()).not.toContain(t.emptyTitle);
+    act(() => root?.unmount()); host?.remove(); vi.unstubAllGlobals();
+    stub(() => Response.json({}, { status: 403 }));
+    await mount();
+    expect(text()).toContain(t.denied);
+    expect(text()).not.toContain(t.emptyTitle);
+    expect(rows()).toBe(0);
+    await audit();
+  });
+});

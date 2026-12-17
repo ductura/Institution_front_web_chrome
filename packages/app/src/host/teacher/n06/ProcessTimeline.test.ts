@@ -16,6 +16,7 @@ describe("ProcessTimeline (Daniel 9. 12.)", () => {
     expect(html).toContain(text.timeline);
     expect(html).toContain('id="odabrana-sesija"');
     expect(html).toContain(text.sReplay);
+    expect(html).toContain("/w/reprodukcija?iz=summary&amp;sesija=2026-10-28T08%3A30%3A00.000Z");
     expect(html).not.toContain(text.timelineMore);
   });
 
@@ -30,4 +31,11 @@ describe("ProcessTimeline (Daniel 9. 12.)", () => {
     // No curve on the live work: the only SVG left is the link's arrow.
     expect(html.match(/<svg/g)).toHaveLength(1);
   });
+});
+
+it("reports the duration of the last session separately from the cumulative writing time", () => {
+  const html = draw();
+  expect(html).toContain("28. 10., 1 h 20 min");
+  expect(html).not.toContain("28. 10., 2 h 55 min");
+  expect(html).toContain("2 h 55 min");
 });

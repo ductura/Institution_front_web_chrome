@@ -1,0 +1,59 @@
+.layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.map {
+  --marker: #e4c185;
+  --track: #393a38;
+  --reply: #99c4ff;
+  --required: #8ed3b7;
+  --edge: max(13px, calc((100% - 824px) / 2 - 12px));
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+:global(html[data-theme="light"]) .map { --marker: #805b20; --track: #dfded7; --reply: #355f9c; --required: #23624c; }
+.map::before, .map > i { position: absolute; right: var(--edge); }
+.map::before { content: ""; inset-block: 0; width: 1px; background: var(--track); }
+.map > i { width: 7px; transform: translateX(3px); border-radius: 3px; background: color-mix(in srgb, var(--marker) 21%, transparent); }
+.map button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  padding: 0;
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-radius: 50%;
+}
+.map .tick { right: max(0px, calc(var(--edge) - 12px)); transform: translateY(-50%); width: 24px; height: 26px; }
+.tick span { width: 9px; height: 9px; background: var(--marker); border-radius: 50%; }
+.tick [data-kind="answered"] { width: 8px; height: 8px; background: var(--reply); border-radius: 1px; transform: rotate(45deg); }
+.tick [data-kind="required"] { width: 11px; height: 11px; background: var(--required); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tick [data-kind="chapter"] { width: 10px; height: 4px; background: var(--dim); border-radius: 1px; opacity: .82; }
+.map .pin {
+  --spot: #e4bf79; --tint: #f6e5bb; --label: #80560d;
+  width: 32px; height: 30px; transform: translate(-50%, -50%);
+}
+.map .pin[data-kind="sugg"] { --spot: #92bbef; --tint: #dceafb; --label: #355f9c; }
+.map .pin[data-kind="praise"] { --spot: #87cdb3; --tint: #d6eee4; --label: #23624c; }
+.map .pin[data-kind="must"] { --spot: #f4af96; --tint: #fce1d7; --label: #914229; }
+.pin span {
+  display: grid;
+  place-items: center;
+  min-width: 23px;
+  min-height: 23px;
+  font: 600 13px/1 "Ductura UI", sans-serif;
+  color: var(--label);
+  background: var(--tint);
+  border-radius: 50%;
+}
+.pin[data-active="true"] span { background: var(--spot); color: #242422; box-shadow: 0 0 0 3px color-mix(in srgb,var(--spot) 23%,transparent); }
+.pin:is(:hover, :focus-visible) span { outline: 1.5px solid var(--label); }
+.tick:is(:hover, :focus-visible) span { scale: 1.4; }
+.map button:focus-visible { outline: 2px solid #aa7927; outline-offset: -2px; }
+@media (max-width: 640px) {
+  .map { --edge: 9px; }
+  .tick span { translate: 3px 0; }
+  .map .pin { width: 32px; height: 32px; }
+  .pin span { min-width: 22px; min-height: 22px; }
+}
+@media print { .layer { display: none; } }

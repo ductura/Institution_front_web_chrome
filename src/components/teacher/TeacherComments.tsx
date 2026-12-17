@@ -24,6 +24,7 @@ import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { TextRange } from "./comment-place";
+import { watchReviewUpdates } from "../review-updates";
 import { consultationEntries, consultationText, printConsultation } from "./comments/consultation";
 import printStyles from "./comments/consultation.module.css";
 import { consultationHr as tp } from "./comments/messages.hr";
@@ -139,25 +140,29 @@ function NewComment({ documentId, anchor, current, onDone }: {
 }
 
 export function useComments(documentId: string, current: () => boolean, active: boolean) {
-  const [outcome, setOutcome] = useState<ListOutcome | null>(null);
-  const generation = useRef(0);
-  const load = useCallback(async () => {
-    if (!active || !current()) return;
-    const mine = ++generation.current;
-    const result = await listComments(documentId, current);
-    if (mine === generation.current) setOutcome(result);
-  }, [documentId, current, active]);
-  // Dropped in the render that first sees `active` change (D-118).
-  const [wasActive, setWasActive] = useState(active);
-  if (active !== wasActive) {
-    setWasActive(active);
-    setOutcome(null);
-  }
+  const [outcome, setOutcome] = useState<(ListOutcome & { stale?: boolean }) | null>(null);
+  const reader = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
+  const load = useCallback(() => reader.current?.refresh(), []);
+  // Drop the previous work and its threads in the same render, before starting another reader.
+  const key = active ? documentId : null;
+  const [shown, setShown] = useState(key);
+  if (shown !== key) { setShown(key); setOutcome(null); }
   useEffect(() => {
-    if (active) void load();
-    else generation.current += 1;
-  }, [load, active]);
-  // An answer that lands between that render and the effect is never shown.
+    if (!active) return;
+    const subscription = watchReviewUpdates({
+      current,
+      read: (valid) => listComments(documentId, valid),
+      receive: (result) => setOutcome((previous) => {
+        // A temporary outage must not unmount the forms holding unsent replies and suggestions.
+        if (previous?.kind === "ok" && result.kind === "unavailable") return { ...previous, stale: true };
+        if (previous?.kind === "ok" && !previous.stale && result.kind === "ok"
+          && JSON.stringify(previous.threads) === JSON.stringify(result.threads)) return previous;
+        return result;
+      }),
+    });
+    reader.current = subscription;
+    return () => { subscription.stop(); reader.current = null; };
+  }, [documentId, current, active]);
   return { outcome: active ? outcome : null, load };
 }
 

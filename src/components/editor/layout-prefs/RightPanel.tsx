@@ -1,35 +1,59 @@
 "use client";
 
-import { Button, Details, PanelTabs, TabCount } from "@ductura/ui";
+import { Button, Details, TabCount } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
-import { type ReactNode, useCallback, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
 import { currentHeading, numberedHeadings } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
-import { useLocalEditor } from "../LocalDocument";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import styles from "../SidePanels.module.css";
+import { WORK_PANEL_ORDER } from "../experience/work-experience";
 import { useContextAlerts } from "./context-alerts";
 import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
-const icons = {
-  sources: "M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h9",
-  comments: "M4 5h16v11H10l-4 4v-4H4z",
-  review: "M5 6h14M5 12h14M5 18h9",
-  work: "M4 12l16-7-6 16-3-6z",
-  assistant: "M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8zM18.5 15.5v3M17 17h3",
-};
+import { PANEL_ICONS } from "./panel-icons";
+import { PlanTarget } from "../../../../packages/app/src/host/editor/comments/PlanTarget";
+import { StudentPanelIcon } from "../../../../packages/app/src/host/editor/right/StudentPanelIcon";
+import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
+
+/**
+ * STUD-4 round 4: the group's own heading (the package shows only that one, e.g. "Provjera" with its icon) replaces the generic
+ * panel title; the region keeps the group's name as its accessible name. The title stays when the content has no heading.
+ */
+function PanelView({ title, children }: { title: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [own, setOwn] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => setOwn(Boolean(el.querySelector(":scope > :not([data-panel-title]) :is(h1, h2, h3, [role='heading']), :scope > :is(h1, h2, h3, [role='heading']):not([data-panel-title])")));
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(el, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={box} className={styles.rightContent} data-panel-content="" data-own-heading={own ? "" : undefined} role="region" aria-label={title}>
+    <h2 data-panel-title="" hidden={own}>{title}</h2>{children}
+  </div>;
+}
+
+const TAB_ORDER = WORK_PANEL_ORDER;
+
 export type { PanelGroup };
 /** `footer` (ED-77): the host's row at the foot of the panel, as the prototype's `#pfoot`; not in the icon strip (c). */
 export type RightSections = Partial<Record<PanelGroup, ReactNode>> & {
+  /** Before Start there is no document to attach a comment to. */
+  commentsAvailable?: boolean;
   footer?: ReactNode;
   /** ED-CIJELI D38 (prototype right.js vContext): the host's notes of the chapter under the cursor, "Za pogledati u tekstu". */
   hints?: ReactNode;
 };
 
 function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode; fresh?: number }) {
-  const editor = useLocalEditor();
+  const editor = useWorkspaceEditor();
   const chapter = useEditorState({ editor, selector: ({ editor: instance }) => {
     if (!instance || instance.isDestroyed) return null;
     const { doc, selection } = instance.state;
@@ -75,7 +99,9 @@ function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: 
   </>;
 }
 
-export function RightPanel({ layout, sections = {}, settings, selection: asked, onSelect, drawer, groups = RIGHT_GROUPS }: {
+export function RightPanel({ layout, sections = {}, settings, selection: asked, onSelect, drawer, groups = RIGHT_GROUPS, sheet = false }: {
+  /** STUD-1: the phone's bottom sheet draws the package's two-bubble mark for Mentor. */
+  sheet?: boolean;
   layout: PanelLayout;
   /** ED-118: the groups shown, in the person's order (never empty). A hidden group asked for opens the first shown one. */
   groups?: readonly PanelGroup[];
@@ -97,15 +123,55 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       : group === "work" && fresh > 0 ? { value: fresh, label: freshLabel(fresh) }
         : group === "review" && blocking > 0 ? { value: blocking, label: blockingLabel(blocking) } : undefined;
   const badge = (group: PanelGroup) => { const c = count(group); return c ? <TabCount {...c} /> : null; };
-  const content = (group: PanelGroup) => sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
+  // Both tabs stay mounted. Share the existing comment session with the work tab.
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  const tabbed = (layout === "a" || (layout === "c" && sheet)) && groups.includes("work") && sections.work != null;
+  const content = (group: PanelGroup) => {
+    const node = sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
+    if (group === "work" && tabbed) return <><div ref={setTarget} />{node}</>;
+    if (group === "comments") return <PlanTarget.Provider value={tabbed ? target : "inline"}>{node}</PlanTarget.Provider>;
+    return node;
+  };
   const shown = selection ?? (drawer ? groups[0] : null);
+  // STUD-4 (student package `renderRight`): the five tabs always stand in the package's order, whatever order the person keeps.
+  const tabOrder = TAB_ORDER.filter((id) => groups.includes(id)).concat(groups.filter((id) => !TAB_ORDER.includes(id)));
+  const [picked, setPicked] = useState<PanelGroup | null>(null);
+  const openTab = tabOrder.includes(selection ?? picked ?? tabOrder[0]!) ? (selection ?? picked ?? tabOrder[0]!) : tabOrder[0]!;
+  const chooseTab = (id: PanelGroup) => { setPicked(id); onSelect(id); };
+  const openPlan = tabOrder.includes("work") && sections.work != null ? () => {
+    chooseTab("work");
+    document.getElementById("right-tab-work")?.focus();
+  } : undefined;
+  const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
+    const at = tabOrder.indexOf(openTab);
+    const next = event.key === "ArrowRight" ? (at + 1) % tabOrder.length : event.key === "ArrowLeft" ? (at - 1 + tabOrder.length) % tabOrder.length
+      : event.key === "Home" ? 0 : event.key === "End" ? tabOrder.length - 1 : null;
+    const id = next === null ? undefined : tabOrder[next];
+    if (id === undefined) return;
+    event.preventDefault();
+    chooseTab(id);
+    document.getElementById(`right-tab-${id}`)?.focus();
+  };
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
-  const view = (group: PanelGroup) => <div className={styles.rightContent} data-panel-content=""><h2 data-panel-title="">{label(group)}</h2>{content(group)}</div>;
-  return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout}>
+  const view = (group: PanelGroup) => <PanelView title={label(group)}>{content(group)}</PanelView>;
+  return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout} data-drawer={drawer}>
     <div className={styles.rightScroll} data-panel-scroll="">
-    <div className={styles.rightSettings}>{settings}</div>
-    {layout === "a" && <PanelTabs label={messagesHr.workspace.panelTabs} selected={selection ?? undefined} onChange={(id) => onSelect(id as PanelGroup)}
-      tabs={groups.map((id) => ({ id, label: t.groups[id], content: content(id), count: count(id) }))} />}
+    {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
+    {((layout !== "a" && !sheet) || !groups.includes("comments")) && <div className={styles.rightSettings}>{settings}</div>}
+    {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
+      <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
+        {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
+          tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}
+          aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined}>
+          <StudentPanelIcon name={id} size={19} />
+          <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
+        </button>)}
+      </div>
+      {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
+      {tabOrder.map((id) => <div key={id} role="tabpanel" id={`right-panel-${id}`} aria-labelledby={`right-tab-${id}`} className="panel-tabs__panel right-tabs__panel" hidden={id !== openTab}>
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(id)}</MentorTab> : content(id)}
+      </div>)}
+    </div>}
     {layout === "b" && <>
       <div className={`${styles.panelHeading} ${styles.contextHeading}`} data-context-heading="">
         {selection ? <>
@@ -122,12 +188,26 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         </div>
       </div>}
     </>}
-    {layout === "c" && <>
+    {layout === "c" && sheet && <>
+      <div className={styles.iconStrip} role="tablist" aria-label={messagesHr.workspace.panelTabs} onKeyDown={moveTab}>
+        {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`}
+          aria-selected={openTab === id} aria-controls={`right-panel-${id}`} tabIndex={openTab === id ? 0 : -1}
+          aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined} onClick={() => chooseTab(id)}>
+          <StudentPanelIcon name={id} size={19} />
+          <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
+        </button>)}
+      </div>
+      {tabOrder.map((id) => <div key={id} id={`right-panel-${id}`} role="tabpanel" aria-labelledby={`right-tab-${id}`}
+        hidden={id !== openTab} data-panel-content="" className={styles.rightContent}>
+        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(id)}</MentorTab> : view(id)}
+      </div>)}
+    </>}
+    {layout === "c" && !sheet && <>
       <div className={styles.iconStrip} role="group" aria-label={messagesHr.workspace.panelTabs}>
         {groups.map((group) => <Button key={group} tone="quiet" aria-pressed={shown === group} title={label(group)}
           onClick={() => onSelect(!drawer && shown === group ? null : group)}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={icons[group]} /></svg>
+            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={PANEL_ICONS[group]} /></svg>
           <span>{t.groups[group]}{badge(group)}</span>
         </Button>)}
       </div>

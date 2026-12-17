@@ -1,17 +1,18 @@
+import { BASE_PATH } from "../../../bases";
+
 /**
- * DAN-1574 (address map D-318): the sign-in, download and help pages belong to
- * the preloader, which the edge serves at absolute paths (Preloader#64, pair
- * PRE-1574). The links lead to those edge paths, never under the app base
- * (so not `appHref`).
+ * Public sign-in opens the application's AAI@EduHr screen directly. The old
+ * /ulaz device picker added another screen before the same sign-in page.
+ * Download and help links keep the edge's absolute paths (D-318).
  */
-export const EDGE_SIGN_IN = "/ulaz";
+export const EDGE_SIGN_IN = `${BASE_PATH}/prijava`;
 export const EDGE_HOME = "/";
 export const EDGE_DOWNLOADS = "/preuzimanja";
 /** The Windows and macOS buttons lead to their own sections of /preuzimanja (ids in pages/content.hr.ts). */
 export const EDGE_DOWNLOADS_WINDOWS = `${EDGE_DOWNLOADS}#windows`;
 export const EDGE_DOWNLOADS_MACOS = `${EDGE_DOWNLOADS}#macos`;
 
-/** The footer links, in order: help, contact, terms, privacy, accessibility, status. */
+/** The footer links, in order: help, contact, terms, privacy, accessibility, status, imprint. */
 export const EDGE_FOOTER = {
   help: "/pomoc",
   contact: "/kontakt",
@@ -19,6 +20,7 @@ export const EDGE_FOOTER = {
   privacy: "/privatnost",
   accessibility: "/pristupacnost",
   status: "/stanje",
+  imprint: "/impresum",
 } as const;
 
 /**

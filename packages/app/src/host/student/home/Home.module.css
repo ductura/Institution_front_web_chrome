@@ -1,10 +1,11 @@
 /* E-2 (VIZ-S1): the prototype's po-* blocks (Ductura_student.html, pocetna) on the shared tokens. */
-.wrap { width: 100%; max-width: 920px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
-/* The hero, centred: the greeting alone, no date (Daniel 4. 12.). */
-.hero { display: grid; justify-items: center; gap: 6px; text-align: center; }
-/* Daniel 6. 12. (Figma 12:2): the greeting at 40 px, a short gold rule 24 px under it. */
-.hero::after { content: ""; inline-size: 32px; block-size: 1px; margin-block-start: 18px; background: color-mix(in srgb, #c8aa6e 60%, transparent); }
-.hero h1 { margin: 0; font-size: var(--fs-hero); font-weight: 400; font-family: var(--ff-display); letter-spacing: -0.015em; line-height: 1.15; color: var(--ink); }
+/* The wrap is the search's containing block (DAN-1623: the search at the top right, level with the title). */
+.wrap:has(.hero) { --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif; font-family: var(--ff-ui); }
+.wrap { position: relative; width: 100%; max-width: 1052px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
+/* DIZ-ZADACI-SREDINA (Daniel 13. 12., DAN-1623): the title stands left over the list, today's date quiet under it. */
+.hero { display: grid; justify-items: start; gap: 6px; text-align: start; padding-inline-end: 290px; }
+.today { margin: 0; color: var(--ink-3); font-size: .9375rem; }
+.hero h1 { margin: 0; font: 480 clamp(2rem, 1.72rem + 1.25vw, 2.875rem)/1.16 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
 .hero em { font-style: italic; color: var(--ink); }
 .lede { margin: 0; color: var(--ink-2); }
 .eyebrow, .meta { display: block; margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
@@ -35,7 +36,8 @@
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 .course { padding: 20px 24px; gap: 10px; }
-.course h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
+.openCourse { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-underline-offset: .2em; }
+.course h2 { overflow-wrap: anywhere; margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
 .card h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
 .card h3 { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); letter-spacing: 0; }
 .center { text-align: center; justify-items: center; }
@@ -58,9 +60,9 @@
 .skel[data-w="40"] { width: 40%; } .skel[data-w="60"] { width: 60%; } .skel[data-w="80"] { width: 80%; }
 @keyframes skel { from { opacity: 0.55; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+@media (max-width: 900px) { .hero { padding-inline-end: 0; } }
 @media (max-width: 640px) {
   .card { padding: 16px; }
-  .hero h1 { font-size: var(--fs-page); }
   .item { grid-template-columns: minmax(0, 1fr); }
   .itemActions { justify-content: stretch; } .itemActions > * { flex: 1; }
   .continue { padding: 16px; }
@@ -79,3 +81,17 @@
 .groupHeading { margin: 0; font: 600 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink-2); }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card, .course, .continue { background: var(--card); } }
+
+
+ :global(html[data-face]) .wrap {--ff-ui:var(--appearance-ui);--ff-display:var(--appearance-head);font-family:var(--appearance-ui);container-type:inline-size}
+ :global(html[data-face]) .hero h1{font-family:var(--appearance-head);font-size:calc(clamp(1.875rem,4vw,3rem)*var(--appearance-zoom,1));letter-spacing:-.03em}
+:global(html[data-face]) .today{font-size:calc(15px*var(--appearance-zoom,1))}
+ :global(html[data-face]) .hero{min-height:54px;padding-inline-end:292px}
+:global(html[data-face][data-look=Minimal]) .today{display:none}
+ :global(html[data-face][data-look=Minimal]) .hero h1, :global(html[data-face][data-look=Compact]) .hero h1{font-size:calc(30px*var(--appearance-zoom,1))}
+ :global(html[data-face][data-look=Minimal]) .wrap{max-width:920px}
+ :global(html[data-face][data-look=Compact]) .wrap{gap:10px}
+ :global(html[data-face][data-look=Focus]) .wrap{max-width:850px}
+@container(max-width:760px){
+  :global(html[data-face]) .hero{padding-inline-end:0;min-height:0}
+}

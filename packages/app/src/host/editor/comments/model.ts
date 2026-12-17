@@ -21,6 +21,7 @@ export type Comment = {
   readonly general?: boolean;
   readonly also: readonly Place[];
   readonly resolved: boolean;
+  readonly answered?: boolean;
   /** Mentor confirmation of a resolved "must" comment; null while none was given. */
   readonly confirmed: boolean | null;
   readonly round: number;
@@ -36,7 +37,7 @@ export type Template = { readonly id: string; readonly text: string; readonly ki
 export type Read =
   | { readonly kind: "ready"; readonly comments: readonly Comment[]; readonly round: number; readonly templates: readonly Template[] }
   | { readonly kind: "signedOut" }
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "forbidden" | "unavailable" };
 export type Write =
   | { readonly kind: "ok"; readonly comment: Comment }
   | { readonly kind: "signedOut" }
@@ -154,7 +155,7 @@ export function quickReply(which: "clarify" | "disagree"): string {
 }
 
 /** A remembered text selection is good for two minutes and only inside one paragraph. */
-export type Selection = { readonly from: number; readonly to: number; readonly quote: string; readonly at: number; readonly sameParagraph: boolean };
+export type Selection = { readonly from: number; readonly to: number; readonly quote: string; readonly at: number; readonly sameParagraph: boolean; readonly evidencePosition?: () => { paragraph: number; character: number } | null };
 export function usableSelection(sel: Selection | null, now: number, docSize: number): Place | null {
   if (!sel || now - sel.at > 120000 || !sel.sameParagraph || sel.to > docSize || sel.to <= sel.from) return null;
   return { from: sel.from, to: sel.to, quote: sel.quote, lost: false };

@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
+  ADDIN_PANE_FRAME_ANCESTORS,
+  isAddinPanePath,
   issuerOriginOf,
   newNonce,
   pageContentSecurityPolicy,
@@ -19,11 +21,29 @@ import {
 // anything, and are off by default. DUCTURA_CSP_REPORT_ONLY="1" sends that policy;
 // DUCTURA_CSP_REPORT_PATH (a same-origin API path) adds its report-to and Reporting-Endpoints.
 export function middleware(request: NextRequest) {
+  // These static documents contain only local scripts and styles. Review runs
+  // with an opaque origin, cannot persist data and accepts no network connections.
+  const path = request.nextUrl.pathname.replace(/^\/aplikacija\//, "/");
+  const review = path === "/studio60/review.html";
+  if (review || path === "/studio60/index.html" || path === "/studio60/draft.html") {
+    const response = NextResponse.next();
+    response.headers.set("Content-Security-Policy", [
+      "default-src 'none'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data:", "font-src 'self'", "media-src data:", "base-uri 'none'",
+      "form-action 'none'", "connect-src 'none'", "object-src 'none'",
+      ...(review ? ["frame-ancestors 'self'", "sandbox allow-scripts allow-downloads"] : ["frame-ancestors 'none'"]),
+    ].join("; "));
+    if (review) response.headers.set("X-Frame-Options", "SAMEORIGIN");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
   const reportPath = reportPathOf(process.env.DUCTURA_CSP_REPORT_PATH);
   const policy = pageContentSecurityPolicy({
     nonce: newNonce(),
     development: process.env.NODE_ENV === "development",
     issuerOrigin: issuerOriginOf(process.env.OIDC_ISSUER),
+    // PROC-DODATAK-WORD: only the Word add-in pane may be framed, and only by Office for the web.
+    ...(isAddinPanePath(request.nextUrl.pathname) ? { frameAncestors: ADDIN_PANE_FRAME_ANCESTORS } : {}),
   });
   const headers = new Headers(request.headers);
   headers.set("content-security-policy", policy);

@@ -29,6 +29,7 @@ function server(versions: unknown[], over: Record<string, (input: Input) => unkn
       { type: "heading", level: 1, children: [{ text: "Izmišljeni naslov" }] },
       { type: "paragraph", children: [{ text: "Izmišljeni odlomak." }] },
     ] } }, 201),
+    "work.milestone-versions.cloud-source.get": () => ({ ok: false, status: 404, code: "not_found" }),
     "work.milestone-versions.confirm.post": () => ok({ versionId: V3, confirmedMinute: "2026-12-09T08:00:00.000Z" }),
     "work.milestone-versions.share.post": ({ params }) => ok({ versionId: params!.versionId, sharedMinute: "2026-12-09T08:05:00.000Z" }),
     "work.milestone-versions.compare.get": ({ query }) => ok({ from: query!.from, to: query!.to, blocks: [
@@ -78,7 +79,8 @@ describe("StageVersions", () => {
     expect(host.textContent).toContain("Uvezeno iz datoteke");
     expect(button("Učitaj verziju (.docx, .odt)")).toBeUndefined();
     expect(button("Pošalji na pregled")).toBeUndefined();
-    expect(call.mock.calls.map((c) => c[0])).toEqual(["work.milestone-versions.get"]);
+    // The teacher reads the same list and the same source of each version (C-4); nothing is written.
+    expect(call.mock.calls.map((c) => c[0])).toEqual(["work.milestone-versions.get", "work.milestone-versions.cloud-source.get"]);
     await clean(host);
   });
 
@@ -163,5 +165,38 @@ describe("StageVersions", () => {
     expect(comparisonParts({ from: V1, to: V2, blocks: [
       { kind: "paragraph", change: "unchanged", text: "a" }, { kind: "paragraph", change: "added", text: "b" },
     ] } as never)).toEqual([{ kind: "same", text: "a" }, { kind: "added", text: "\n\nb" }]);
+  });
+
+  it("the switch 'Samo promijenjeno' hides unchanged paragraphs behind a count and keeps removed and added apart", async () => {
+    const call = server([version(V2, "2026-12-08T10:15:00.000Z"), version(V1, "2026-12-07T09:00:00.000Z")]);
+    const host = await mount(call, false);
+    await act(async () => { button("Usporedi")!.click(); });
+    await settle();
+    const box = () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    expect(box().checked).toBe(false);
+    expect(host.textContent).toContain("Isti odlomak.");
+    expect(host.textContent).not.toContain("nepromijenjeni odlomak");
+    await act(async () => { box().click(); });
+    expect(host.textContent).not.toContain("Isti odlomak.");
+    expect(host.textContent).toContain("1 nepromijenjeni odlomak");
+    expect(host.querySelector("del")?.textContent).toContain("Stari odlomak.");
+    expect(host.querySelector("ins")?.textContent).toContain("Novi odlomak.");
+    await act(async () => { box().click(); });
+    expect(host.textContent).toContain("Isti odlomak.");
+    await clean(host);
+  });
+
+  it("without the switch the parts are exactly as before; with it runs of unchanged blocks collapse", () => {
+    const blocks = [
+      { kind: "paragraph", change: "unchanged", text: "a" }, { kind: "paragraph", change: "unchanged", text: "b" },
+      { kind: "paragraph", change: "removed", text: "č" }, { kind: "paragraph", change: "unchanged", text: "d" },
+      { kind: "paragraph", change: "added", text: "š" },
+    ];
+    const comparison = { from: V1, to: V2, blocks } as never;
+    expect(comparisonParts(comparison, false)).toEqual(comparisonParts(comparison));
+    expect(comparisonParts(comparison, true)).toEqual([
+      { kind: "same", text: "2 nepromijenjena odlomka" }, { kind: "removed", text: "\n\nč" },
+      { kind: "same", text: "\n\n1 nepromijenjeni odlomak" }, { kind: "added", text: "\n\nš" },
+    ]);
   });
 });

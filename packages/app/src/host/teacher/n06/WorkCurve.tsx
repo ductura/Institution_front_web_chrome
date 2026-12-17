@@ -28,7 +28,6 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
   const note = (p: CurvePin) => {
     const r = rows[p.session]!;
     if (p.kind === "paste") return `${r.day}, ${characters(Math.max(...r.pastes.map((x) => x.characters)))}`;
-    if (p.kind === "last") return `${r.day}, ${amount(curve.amounts[curve.amounts.length - 1]!)}`;
     return `${r.day}, ${duration(r.minutes)}`;
   };
   const pinName = { first: text.pinFirst, paste: text.pinPaste, longest: text.pinLongest, last: text.pinLast };
@@ -73,13 +72,22 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
         pins[i]?.style.setProperty("--y", String((Y(p.at[1]) / ht) * 100));
       });
 
-      // Levels: quiet dashed lines with a number, as the public chart; the number at the right end, under the rising
-      // curve, where no pin stands.
+      // Calendar gaps can squeeze several sessions into just a few pixels. Measure the actual
+      // labels, including the loaded font, and move them into the touch list if they collide.
+      const bounds = canvas.getBoundingClientRect();
+      const pinBoxes = pins.map(pin => pin.querySelector("span")!.getBoundingClientRect());
+      const crowded = narrow || pinBoxes.some((a, i) => a.left < bounds.left - 10 || a.right > bounds.right + 10 ||
+        a.top < bounds.top - 14 || a.bottom > bounds.bottom || pinBoxes.slice(0, i).some(b =>
+          a.left < b.right + 8 && b.left < a.right + 8 && a.top < b.bottom + 6 && b.top < a.bottom + 6));
+      figure.toggleAttribute("data-session-list", crowded);
+
+      // Keep the scale clear of a steep rise near the right edge.
       const levels = el("g", {}, svg);
       curve.levels.forEach((l, i) => {
         const y = Y(l.y);
         el("path", { d: `M${X(20)} ${y}H${X(990)}`, stroke: "#34332f", "stroke-opacity": 0.16, "stroke-dasharray": "2 5", fill: "none" }, levels);
-        const tx = el("text", { x: X(990), y: y + (narrow ? 13 : 15), fill: "#5c5a54", "font-size": narrow ? 10 : 11, "text-anchor": "end", class: styles.mono! }, levels);
+        const left = curve.ends.some(([ex, ey]) => ex < 800 && Y(ey) > y + 24);
+        const tx = el("text", { x: X(left ? 20 : 990), y: y + (narrow ? 13 : 15), fill: "#5c5a54", "font-size": narrow ? 10 : 11, "text-anchor": left ? "start" : "end", class: styles.mono! }, levels);
         tx.textContent = i === curve.levels.length - 1 && !narrow ? amount(l.value) : String(l.value);
       });
       // The base line and the ticks, by hand; under them the months or the dates.
@@ -139,6 +147,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
       G = { w, ht, hk, size, main, second, gold, p1, p2, pz, marks, ends: curve.ends.map(P), cur, curLine, curDot, sel, selLine, dots, narrow };
       draw(last, true);
       choose(selS);
+      if (curS >= 0) pointAt(curS);
     };
 
     // Three layers as the public chart: the curve is written, the gold stands out, then the pins.
@@ -172,7 +181,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
       G.dots.setAttribute("opacity", k01((u - F2 - 0.1) / 0.12).toFixed(3));
       G.sel.classList.toggle(styles.selShown!, u >= 1);
       // The paste's name circled in gold, as "zalijepljen ulomak" on the public page.
-      const target = figure!.querySelector(G.narrow ? "[data-ann='list']" : "[data-ann='pin']");
+      const target = figure!.querySelector(figure!.hasAttribute("data-session-list") ? "[data-ann='list']" : "[data-ann='pin']");
       if (target !== annTarget) {
         ann?.remove();
         ann = target === null ? null : annotate(target as HTMLElement, { type: "circle", color: GOLD, strokeWidth: 1.6, padding: G.narrow ? [4, 10] : [4, 12], animate: !sm, animationDuration: 650 });
@@ -197,11 +206,12 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
       G.curDot.setAttribute("cx", String(x));
       G.curDot.setAttribute("cy", String(y));
       G.cur.setAttribute("opacity", "1");
-      caption.style.setProperty("--x", String((x / G.w) * 100));
       caption.style.setProperty("--y", String((y / G.ht) * 100));
       const b = document.createElement("b");
       b.textContent = rows[i]!.day;
-      caption.replaceChildren(b, ` ${amount(curve.amounts[i]!)}`);
+      caption.replaceChildren(b, `, ${text.curveTotal} ${amount(curve.amounts[i]!)}`);
+      const half = Math.min(G.w, caption.offsetWidth) / 2;
+      caption.style.setProperty("--x", String(100 * Math.max(half, Math.min(G.w - half, x)) / G.w));
       caption.classList.add(h.shown!);
     }
     function choose(i: number | null) {
@@ -217,9 +227,10 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
 
     const ac = new AbortController();
     const on = { signal: ac.signal };
-    const nearest = (e: { clientX: number }) => {
+    const nearest = (e: { clientX: number; clientY: number }) => {
       const r = canvas.getBoundingClientRect();
-      return nearestSession(curve.ends, ((e.clientX - r.left) / r.width) * 1000);
+      if (!G) return 0;
+      return nearestSession(G.ends, (e.clientX - r.left) * G.w / r.width, (e.clientY - r.top) * G.ht / r.height);
     };
     canvas.addEventListener("pointermove", (e) => {
       if (last < 1 || e.pointerType === "touch") return;
@@ -235,7 +246,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
     canvas.addEventListener("keydown", (e) => {
       if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
         e.preventDefault();
-        pointAt(Math.max(0, Math.min(curve.ends.length - 1, (curS < 0 ? 0 : curS) + (e.key === "ArrowRight" ? 1 : -1))));
+        pointAt(Math.max(0, Math.min(curve.ends.length - 1, (curS < 0 ? selS ?? 0 : curS) + (e.key === "ArrowRight" ? 1 : -1))));
       } else if ((e.key === "Enter" || e.key === " ") && curS >= 0) {
         e.preventDefault();
         onChooseRef.current(curS);
@@ -246,6 +257,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
     build();
     const ro = new ResizeObserver(() => build());
     ro.observe(canvas);
+    pins.forEach(pin => ro.observe(pin.querySelector("span")!));
     // Draws 0 → 1 once the chart is a third in view, as the public chart; with reduced motion at once.
     let io: IntersectionObserver | null = null;
     if (!sm && "IntersectionObserver" in window) {
@@ -284,7 +296,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
         <div className={h.canvas} role="img" tabIndex={0} aria-label={text.curveLabel(rows.length)}>
           <svg aria-hidden="true" viewBox="0 0 1000 300" preserveAspectRatio="none" />
           {curve.pins.map((p, k) => (
-            <div key={p.kind} className={`${h.pin} ${SIDE[p.side]}`} aria-hidden="true">
+            <div key={p.kind} className={`${h.pin} ${SIDE[p.side]} ${styles.pin}`} aria-hidden="true">
               <b>{k + 1}</b>
               {p.kind === "paste" ? (
                 <span className={h.pasted}><i className={h.pastedName} data-ann="pin">{pinName[p.kind]}</i><small>{note(p)}</small></span>
@@ -293,14 +305,15 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
               )}
             </div>
           ))}
-          <div className={h.caption} aria-hidden="true" />
+          <div className={`${h.caption} ${styles.total}`} aria-hidden="true" />
         </div>
-        <ol className={h.list}>
-          {curve.pins.map((p, k) => (
+        <ol className={`${h.list} ${styles.sessions}`}>
+          {curve.pins.map(p => (
             <li key={p.kind}>
-              <b>{k + 1}</b>
-              <span className={p.kind === "paste" ? `${h.name} ${h.pasted}` : h.name} data-ann={p.kind === "paste" ? "list" : undefined}>{pinName[p.kind]}</span>
-              <small>{note(p)}</small>
+              <button type="button" aria-pressed={p.session === chosen} onClick={() => onChoose(p.session)}>
+                <span className={p.kind === "paste" ? `${h.name} ${h.pasted}` : h.name} data-ann={p.kind === "paste" ? "list" : undefined}>{pinName[p.kind]}</span>
+                <small>{note(p)}</small>
+              </button>
             </li>
           ))}
         </ol>

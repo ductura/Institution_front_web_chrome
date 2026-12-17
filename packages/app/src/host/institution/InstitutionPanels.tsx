@@ -1,6 +1,9 @@
 "use client";
 
-import { Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { focusHit, useRoleTarget } from "../shell/search/role-target";
+import { Grouped } from "../shared/Grouped";
+import { useReturnScroll, useReturnState } from "../shared/return-state";
+import { SearchField, searchMatcher, SegmentedControl, Button, Card, Dialog, KeyValueList, Notice, Select, Tag, TaskCard, TaskCardList, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "@/client/api";
@@ -12,8 +15,13 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
 import { coverageMessages } from "../lekta/coverage/messages.hr";
+import { usageMessages } from "./usage-metrics/messages.hr";
+import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
+import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
+import { thesisReportMessages } from "../admin/thesis-overview/report/messages.hr";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
+import { newYearMessages } from "../admin/new-year/messages.hr";
 import { workTemplateMessages } from "../admin/work-template/messages.hr";
 import { assignGroupTeacher, createCourseGroup, groupName, MAX_GROUP_NAME, type GroupOutcome } from "./groups";
 import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessages as nc } from "./messages.hr";
@@ -91,7 +99,12 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/predlozak-rada", label: workTemplateMessages.title },
     { path: "/ustanova/zavrsni-radovi", label: thesisOverviewMessages.title },
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
+    { path: "/ustanova/nova-godina", label: newYearMessages.title },
     { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
+    { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
+    { path: "/ustanova/trag-pristupa", label: workAccessMessages.title },
+    { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },
+    { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>
@@ -132,7 +145,7 @@ export function OverviewPanel() {
 type RoleStep =
   | { kind: "idle" }
   | { kind: "asking" | "working"; action: RoleAction; personId: string; name: string }
-  | { kind: "done"; action: RoleAction; personId: string; name: string; outcome: RoleOutcome["kind"] };
+  | { kind: "done"; action: RoleAction; personId: string; name: string; outcome: RoleOutcome["kind"]; pendingTransfer?: RoleOutcome["pendingTransfer"] };
 
 const outcomeLine = (action: RoleAction, kind: RoleOutcome["kind"]): string => {
   const o = messagesHr.teacherRoles.outcome;
@@ -154,6 +167,9 @@ const dateOf = (iso: string) => zagrebParts(iso)?.date ?? "";
 export function UsersPanel() {
   const t = messagesHr.teacherRoles;
   const [state, retry] = useRead(readTeacherRoles);
+  const [status, setStatus] = useReturnState("admin-roles:status", "all");
+  const hit = useRoleTarget("user:");
+  useEffect(() => { if (hit) setStatus("all"); }, [hit]);
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
@@ -163,22 +179,48 @@ export function UsersPanel() {
     inFlight.current = true;
     const { action, personId, name } = step;
     setStep({ ...step, kind: "working" });
-    const { kind } = await changeTeacherRole(action, personId);
+    const { kind, pendingTransfer } = await changeTeacherRole(action, personId);
     inFlight.current = false;
     // Only an unknown outcome keeps the dialog: it offers "Provjeri stanje". Any other closes it and the lists are read again.
-    setStep({ kind: "done", action, personId, name, outcome: kind });
+    setStep({ kind: "done", action, personId, name, outcome: kind, pendingTransfer });
     if (kind !== "unknown") retry();
   }, [step, retry]);
 
-  if (state.kind === "loading") return <Waiting title={h.loading} />;
-  if (state.kind !== "ok") return <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />;
-
-  const { pending, confirmed } = state.value;
   const working = step.kind === "working";
   const unknown = step.kind === "done" && step.outcome === "unknown";
   const open = step.kind === "asking" || working || unknown;
-  const copy = step.kind !== "idle" && "revoke" === step.action ? t.revokeDialog : t.confirmDialog;
+  const revoking = step.kind !== "idle" && "revoke" === step.action;
+  const copy = revoking ? t.revokeDialog : t.confirmDialog;
   const line = step.kind === "done" && !unknown ? outcomeLine(step.action, step.outcome) : null;
+  const transfer = step.kind === "done" ? step.pendingTransfer : undefined;
+  const transferLine = transfer && transfer.mentorships.length + transfer.committees.length + transfer.courses.length > 0
+    ? t.outcome.pendingTransfer.replace("{mentorships}", String(transfer.mentorships.length))
+      .replace("{committees}", String(transfer.committees.length)).replace("{courses}", String(transfer.courses.length))
+    : null;
+  // The write and the subsequent list refresh have independent outcomes.
+  const success = step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked");
+  const result = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (step.kind === "done" && step.outcome !== "unknown") result.current?.focus();
+  }, [step]);
+  const feedback = line !== null && step.kind === "done" ? (
+    <div ref={result} tabIndex={-1} className={styles.roleResult}>
+      {success ? <Notice><strong>{step.name}</strong> <span>{line}</span></Notice> : (
+        <p role="alert">{state.kind === "ok" ? line : "Radnja nije provedena."}</p>
+      )}
+      {transferLine !== null && <p role="note">{transferLine}</p>}
+    </div>
+  ) : null;
+  if (state.kind === "loading") return <div>{feedback}<Waiting title={h.loading} /></div>;
+  if (state.kind !== "ok") return (
+    <div>
+      {state.kind === "unavailable" && feedback}
+      <Failed title={t.title} message={failure(state.kind, t.unavailable)} retry={retry} retryLabel={t.retry} />
+    </div>
+  );
+
+  const { pending, confirmed } = state.value;
+  const target = hit && [...pending, ...confirmed].find(person => person.personId === hit.id);
   const ask = (action: RoleAction, personId: string, name: string) => setStep({ kind: "asking", action, personId, name });
   const leave = () => setStep({ kind: "idle" });
   const check = () => {
@@ -188,15 +230,28 @@ export function UsersPanel() {
 
   return (
     <div>
-      <div role="status">{line !== null && step.kind === "done" && (step.outcome === "confirmed" || step.outcome === "revoked") ? <p>{line}</p> : null}</div>
-      <div role="alert">{line !== null && step.kind === "done" && step.outcome !== "confirmed" && step.outcome !== "revoked" ? <p>{line}</p> : null}</div>
-
-      <Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
+      {feedback}
+      <Grouped scope="admin-roles" label="Po statusu"
+        initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
+        filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}
+          options={[{ value: "all", label: "Svi" }, { value: "pending", label: "Čekaju potvrdu" }, { value: "confirmed", label: "Potvrđeni" }]} />}
+        items={[
+          ...(pending.length ? pending : [null]).map(person => ({ status: t.pending.heading, person })),
+          ...(confirmed.length ? confirmed : [null]).map(person => ({ status: t.confirmed.heading, person })),
+        ].filter(row => status === "all" || row.status === (status === "pending" ? t.pending.heading : t.confirmed.heading))}
+        by={row => row.status}
+        count={rows => rows.filter(row => row.person !== null).length}
+        search={row => row.person ? displayName(row.person.name, t.unnamed) : ""}>
+        {rows => {
+          const names = rows.map(row => row.status);
+          const people = new Set(rows.map(row => row.person));
+          return <>
+      {names.includes(t.pending.heading)&&<Card level={2} title={t.pending.heading} empty={pending.length === 0 ? t.pending.empty : undefined}>
         {pending.length === 0 ? undefined : (
           <>
             <p>{t.pending.note}</p>
             <TaskCardList label={t.pending.heading}>
-              {pending.map((p) => {
+              {pending.filter(p => people.has(p)).map((p) => {
                 const name = displayName(p.name, t.unnamed);
                 return (
                   <TaskCard key={p.personId} as="li" title={name}
@@ -207,12 +262,12 @@ export function UsersPanel() {
             </TaskCardList>
           </>
         )}
-      </Card>
+      </Card>}
 
-      <Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
+      {names.includes(t.confirmed.heading)&&<Card level={2} title={t.confirmed.heading} empty={confirmed.length === 0 ? t.confirmed.empty : undefined}>
         {confirmed.length === 0 ? undefined : (
           <TaskCardList label={t.confirmed.heading}>
-            {confirmed.map((c) => {
+            {confirmed.filter(c => people.has(c)).map((c) => {
               const name = displayName(c.name, t.unnamed);
               return (
                 <TaskCard key={c.personId} as="li" title={name}
@@ -226,7 +281,10 @@ export function UsersPanel() {
             })}
           </TaskCardList>
         )}
-      </Card>
+      </Card>}
+          </>;
+        }}
+      </Grouped>
       <Dialog
         open={open}
         title={copy.title}
@@ -242,13 +300,16 @@ export function UsersPanel() {
         ) : (
           <>
             <Button busy={working} onClick={() => void send()}>
-              {step.kind !== "idle" && "revoke" === step.action ? t.revokeAction : t.confirmAction}
+              {revoking ? t.revokeAction : t.confirmAction}
             </Button>
             <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
           </>
         )}
       >
         {step.kind !== "idle" ? <p>{t.person}: <strong>{step.name}</strong></p> : null}
+        <div role="status">{step.kind === "working" ? (
+          <p>{revoking ? "Opoziv uloge je u tijeku…" : "Potvrda uloge je u tijeku…"}</p>
+        ) : null}</div>
         {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
       </Dialog>
     </div>
@@ -326,7 +387,15 @@ const count = (n: number, forms: { one: string; few: string; many: string }) => 
 export function CoursesPanel({ here }: { here?: string } = {}) {
   const t = messagesHr.institutionCourses;
   const unnamed = messagesHr.teacherRoles.unnamed;
-  const [asked, setAsked] = useState<string | null>(null);
+  const [asked, setAsked] = useReturnState<string | null>("admin-courses:year", null);
+  const [query, setQuery] = useReturnState("admin-courses:query", "");
+  const hit = useRoleTarget("adminCourse:");
+  useEffect(() => {
+    if (hit) {
+      setQuery("");
+      setAsked(null);
+    }
+  }, [hit, setAsked, setQuery]);
   const [state, retry] = useRead<CoursesRead>(async () => {
     // The teachers are read whether or not a year exists: the first course of an institution needs a holder.
     const [years, roles] = await Promise.all([readAcademicYears(), readTeacherRoles()]);
@@ -352,15 +421,24 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
   const shownYear = useRef<string | null>(null);
   const created = useCallback((outcome: { academicYear: string; name: string }) => {
     setNext(null);
+    setQuery("");
     setChange({ ok: true, text: nc.outcome.created.replace("{name}", outcome.name).replace("{year}", yearLabel(outcome.academicYear)) });
     if (outcome.academicYear === shownYear.current) retryRef.current();
     else setAsked(outcome.academicYear);
-  }, []);
+  }, [setAsked, setQuery]);
   // An ended sign-in goes to the sign-in and back to this page; without a page to return to it only says so.
   const ended = useCallback(() => {
     if (here !== undefined) goToSignIn(here);
     setChange({ ok: false, text: h.signedOut });
   }, [here]);
+  const focused = useRef<typeof hit>(null);
+  useEffect(() => {
+    if (hit && !query && hit !== focused.current && state.kind === "ok" && state.value.courses.some(course => course.courseId === hit.id)) {
+      focusHit(document.getElementById("kolegij-" + hit.id));
+      focused.current = hit;
+    }
+  }, [hit, query, state]);
+  useReturnScroll(state.kind === "ok");
   // A year picked in the list asks again for its own courses.
   const first = useRef(true);
   useEffect(() => {
@@ -387,18 +465,28 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
     );
   }
   const names = (people: readonly { name: Parameters<typeof displayName>[0] }[]) => people.map((p) => displayName(p.name, unnamed)).join(", ");
+  const matches = searchMatcher(query);
+  const visible = new Set(courses.filter(course => !query.trim() || matches([
+    course.name, course.holder && displayName(course.holder.name, unnamed), names(course.team),
+    ...course.groups.flatMap(group => [group.name, names(group.teachers)]),
+  ].join(" "))));
   return (
     <section aria-label={t.yearHeading.replace("{year}", yearLabel(year))}>
       <div role="status">{change?.ok === true ? <p>{change.text}</p> : null}</div>
       <div role="alert">{change !== null && !change.ok ? <p>{change.text}</p> : null}</div>
       <Select label={t.yearsLabel} value={year} options={years.map((y) => ({ value: y, label: yearLabel(y) }))}
-        onChange={(event) => setAsked(event.target.value)} />
+        onChange={(event) => { setQuery(""); setAsked(event.target.value); }} />
+      {courses.length > 0 && <div className={styles.list}>
+        <SearchField fill label="Kolegij, nastavnik ili grupa" value={query} onChange={setQuery} resultCount={visible.size} />
+        {visible.size === 0 && <p role="status">Nema kolegija za taj upit.</p>}
+      </div>}
       {/* Daniel 9. 12.: the teacher's course card (TaskCard) in the course hue: the name, one line of facts and
           "Kolegij za sljedeću godinu"; the team, the groups and their tools open under the chevron. */}
       {courses.length === 0 ? <Card level={2} title={t.emptyYear}><p>{t.emptyNote}</p></Card> : (
-        <div className={styles.list}><TaskCardList label={t.yearHeading.replace("{year}", yearLabel(year))}>
+        <div className={styles.list} hidden={!visible.size}><TaskCardList label={t.yearHeading.replace("{year}", yearLabel(year))}>
+          {/* Keep unfinished group forms mounted while filtering. */}
           {courses.map((course) => (
-            <TaskCard key={course.courseId} as="li" slot={courseSlot(course.name)} title={course.name}
+            <TaskCard key={course.courseId} as="li" hidden={!visible.has(course)} slot={courseSlot(course.name)} title={course.name}
               heading={{ level: 2, id: `kolegij-${course.courseId}` }}
               meta={<>
                 <span>{count(course.students, t.enrolled)}</span>

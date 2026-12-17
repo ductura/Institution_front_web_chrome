@@ -51,17 +51,22 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # actions: read lets the step green list the markers of other runs, read
+    # those runs and their jobs (WEB-CI-BRZINA); nothing here writes.
     permissions:
       contents: read
+      actions: read
+    # The path rules (step paths), with every job a trusted run already passed
+    # on this very tree turned off (step green, scripts/ci/vec-zeleno.mjs).
     outputs:
-      test: ${{ steps.paths.outputs.test }}
-      client: ${{ steps.paths.outputs.client }}
-      ui: ${{ steps.paths.outputs.ui }}
-      app: ${{ steps.paths.outputs.app }}
-      app-build: ${{ steps.paths.outputs.app-build }}
-      baselines: ${{ steps.paths.outputs.baselines }}
-      sistem: ${{ steps.paths.outputs.sistem }}
-      build: ${{ steps.paths.outputs.build }}
+      test: ${{ steps.green.outputs.test }}
+      client: ${{ steps.green.outputs.client }}
+      ui: ${{ steps.green.outputs.ui }}
+      app: ${{ steps.green.outputs.app }}
+      app-build: ${{ steps.green.outputs.app-build }}
+      baselines: ${{ steps.green.outputs.baselines }}
+      sistem: ${{ steps.green.outputs.sistem }}
+      build: ${{ steps.green.outputs.build }}
     steps:
       # Depth 2 is enough: on a pull request HEAD is the merge commit and the
       # base sha is its first parent. If the base moved after the merge commit
@@ -104,7 +109,7 @@ jobs:
           u="$(hit '^(packages/|catalog/|src/|scripts/forbidden-terms/|scripts/tekst-lint/|locales/)')"
           a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
           b="$(hit '^(catalog/|packages/ui/)')"
-          s="$(hit '^(packages/app/src/host/editor/|e2e/sistem/|playwright\.sistem\.config\.ts$|src/client/migration-contract)')"
+          s="$(hit '^(packages/app/src/|e2e/(sistem|staging-smoke|contracts)/|playwright\.(sistem|staging-smoke)\.config\.ts$|src/client/|src/components/(auth|shell)/|src/middleware\.ts$|src/lib/security/)')"
           # A train pull request (branch vlak/*) always runs the system pass,
           # whatever paths it changes: a train carries many changes, and a
           # skipped sistem on it left the base red (train #1166). head_ref is
@@ -114,6 +119,40 @@ jobs:
           # changes:end
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
+      # WEB-CI-BRZINA (3): a pull request does not run again a job that another
+      # run of this workflow already passed on exactly this tree; the merge
+      # train (vlak/*) mostly has the tree its pull request's last run had, and
+      # ran every job a second time (web#1959 and train web#1995, ~11 min each,
+      # one tree). The marker artifact is only an index: a run is trusted when
+      # GitHub's own record of it (the merge commit it loaded sistem.yml from,
+      # refs/pull/<n>/merge) has this tree, the run's head as second parent
+      # and a commit of main as first; nothing inside the marker is believed
+      # (the job sistem below must stay a local call). A group counts only when
+      # all its jobs succeeded there. Only off, never on; the system pass is
+      # never off on a train (WEB-CI-BRZINA (2)); a push, a schedule and a run
+      # by hand keep the paths. Every error keeps the paths too (the safe
+      # side). Then this run leaves its own marker.
+      - name: Already green on this tree
+        id: green
+        shell: bash
+        env:
+          PATHS: ${{ toJSON(steps.paths.outputs) }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          MARKER: ${{ runner.temp }}/stablo/stablo.json
+        run: |
+          mkdir -p "$(dirname "$MARKER")"
+          node scripts/ci/vec-zeleno.mjs | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ github.event_name == 'pull_request' }}
+        with:
+          name: stablo-${{ steps.green.outputs.tree }}
+          path: ${{ runner.temp }}/stablo/stablo.json
+          if-no-files-found: warn
+          retention-days: 14
       # No CRLF in the index (DAN-952), on every event (ZEL-W20a): a CRLF file
       # can come in any path, also docs/, packages/, catalog/ or a .md file
       # that the step above sends to no job. Node's own test runner and git
@@ -150,6 +189,20 @@ jobs:
       - name: Install src/client
         working-directory: src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      # WEB-CI-BRZINA (1): the Turbopack cache of `next build` (.next/cache,
+      # ~200 MB). Locally it took the compile from 17 s to 0.4 s (build 69 s
+      # to 48 s; the type check, ~50 s, is not cached). Restored on every run,
+      # saved only on a push (main, the base), so pull requests do not crowd
+      # the repository's caches; a pull request reads the newest one of its
+      # base. Turbopack keys its entries by content, so a stale entry only
+      # costs time, and the build artifact leaves .next/cache out as before.
+      - name: Restore the Next compile cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: |
+            next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - name: Build
         env:
           INSTITUTION_SERVER_URL: http://127.0.0.1:9
@@ -157,6 +210,12 @@ jobs:
       # SIG-CSP-WEB: the page middleware is in the build and reaches every page, the bare base too.
       - name: Middleware is in the build
         run: node scripts/ci/middleware-manifest.mjs
+      - name: Save the Next compile cache
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: packages/app/.next/cache
+          key: next-build-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-build
@@ -186,12 +245,31 @@ jobs:
       # instaliraju se kao i prije.
       - name: Playwright version
         id: pw
-        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Browser cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-root-${{ github.event_name == 'pull_request' && 'engines' || 'matrix' }}
+      # The root suite also needs Firefox and WebKit. Seed a cold cache
+      # from Chromium on the same runner image, then save the larger set separately.
+      - name: System package cache
+        id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+      - name: System packages from the cache
+        run: |
+          set -euo pipefail
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
+          mkdir -p ~/.cache/apt-debs
+          n=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)
+          find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' -exec sudo cp -t /var/cache/apt/archives/ {} +
+          echo "apt cache: $n package file(s)"
       # e2e matrica (DAN-755): svi preglednici matrice; chrome i msedge su
       # pravi Google Chrome i Microsoft Edge, obvezni u CI-ju. Na pull
       # requestu chromium, firefox i webkit (PM2-R13, plan M0.3); chrome, edge i
@@ -202,6 +280,19 @@ jobs:
       - name: Instalacija preglednika (pull request, chromium, firefox, webkit)
         if: ${{ github.event_name == 'pull_request' }}
         run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium firefox webkit
+      - name: Keep the fetched system packages
+        id: apt-keep
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          find /var/cache/apt/archives -maxdepth 1 -type f -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
+          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Save the system package cache
+        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
@@ -275,8 +366,10 @@ jobs:
           # filters are each other's complement, so every package still runs
           # in exactly one leg.
           - { part: checks }
-          - { part: unit, leg: 1, of: 2 }
-          - { part: unit, leg: 2, of: 2 }
+          # CI-BRZ-WEB-5MIN: three unit legs (the step below).
+          - { part: unit, leg: 1, of: 3 }
+          - { part: unit, leg: 2, of: 3 }
+          - { part: unit, leg: 3, of: 3 }
           - { part: behaviour, leg: 1, of: 3, browser: true }
           - { part: behaviour, leg: 2, of: 3, browser: true }
           - { part: behaviour, leg: 3, of: 3, browser: true }
@@ -356,16 +449,38 @@ jobs:
       # (CI-WEB-UNIT-NOGE, 4. 12.; from 29. 11. they were two steps of one
       # job). Same commands, same filters: each other's complement, so every
       # package runs in exactly one leg, and each leg fails on its own.
-      - name: Unit tests, leg 1 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit' && matrix.leg == 1
+      #
+      # CI-BRZ-WEB-5MIN: three legs. Leg 2 ran the ten other packages in about
+      # 190 s, the longest unit job (packages/editor-core 141 s, packages/lekta
+      # 115 s, src/client 86 s, packages/ui 69 s, all four at once on four
+      # cores). Leg 1 is still packages/app, leg 2 the packages of UNIT_2,
+      # leg 3 every package that is in neither: its filters are the negation
+      # of legs 1 and 2, so a new package runs in leg 3 and every package
+      # still runs in exactly one leg. A path of UNIT_1 or UNIT_2 that is not
+      # a workspace package fails the leg instead of silently running nothing.
+      - name: Unit tests, leg ${{ matrix.leg }} of ${{ matrix.of }} (tokens, provenance, save state, catalogue coverage)
+        if: matrix.part == 'unit'
+        shell: bash
         env:
-          PACKAGES: "./packages/app"
-        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
-      - name: Unit tests, leg 2 of 2 (tokens, provenance, save state, catalogue coverage)
-        if: matrix.part == 'unit' && matrix.leg == 2
-        env:
-          PACKAGES: "!./packages/app"
-        run: pnpm -r --filter "$PACKAGES" --filter "!{.}" run test
+          LEG: ${{ matrix.leg }}
+          UNIT_1: "./packages/app"
+          UNIT_2: "./packages/editor-core ./packages/lekta"
+        run: |
+          # unit-legs:begin
+          set -euo pipefail
+          for p in $UNIT_1 $UNIT_2; do
+            [ -f "$p/package.json" ] || { echo "::error::$p is not a workspace package"; exit 1; }
+          done
+          case "$LEG" in
+            1) set -- $UNIT_1 ;;
+            2) set -- $UNIT_2 ;;
+            3) set -- $(for p in $UNIT_1 $UNIT_2; do printf '!%s ' "$p"; done) ;;
+            *) echo "::error::unknown unit leg $LEG"; exit 1 ;;
+          esac
+          filters=()
+          for p in "$@"; do filters+=(--filter "$p"); done
+          pnpm -r "${filters[@]}" --filter "!{.}" run test
+          # unit-legs:end
       # Every blocking catalogue test must run in exactly one part: a new axe
       # test outside both shell filters would otherwise run nowhere.
       - name: Every catalogue test runs in one part
@@ -568,8 +683,11 @@ jobs:
   # built and served by dev-server.mjs under /aplikacija/, over a
   # fake institution server (page.route), with axe.
   #
-  # The browser tests run as twelve shards of one job (ZEL-W23; six since
-  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12). With four, the shards took 1.9 to 4.4 minutes of
+  # The browser tests run as sixteen shards of one job (ZEL-W23; six since
+  # CI-BRZINA, 25. 11., twelve since CI-BRZ-WEB-SHARD-12, sixteen since
+  # CI-BRZ-WEB-5MIN: with twelve each shard held ~580 s of test time on three
+  # workers and the shard jobs took 3:12 to 4:49 on main, with sixteen ~435 s).
+  # With four, the shards took 1.9 to 4.4 minutes of
   # tests: the slow tests (a11y and the assistant) come first alphabetically
   # and Playwright splits by test count, so shard 1 was the critical path of
   # the whole workflow. Since CI-BRZ-WEB-SHARD the shards split the spec files
@@ -584,7 +702,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/12", "2/12", "3/12", "4/12", "5/12", "6/12", "7/12", "8/12", "9/12", "10/12", "11/12", "12/12"]
+        shard: ["1/16", "2/16", "3/16", "4/16", "5/16", "6/16", "7/16", "8/16", "9/16", "10/16", "11/16", "12/16", "13/16", "14/16", "15/16", "16/16"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -670,15 +788,23 @@ jobs:
           list="$(mktemp)"
           node scripts/ci/pw-shard-plan.mjs "$SHARD" > "$list"
           pnpm --filter @ductura/app run test:e2e --test-list="$list"
+      - name: Save student editor screenshots from the assigned shard
+        if: ${{ !cancelled() && github.head_ref == 'codex/student-editor-20261213' && hashFiles('packages/app/test-results/student-editor-preview/*.jpg') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: student-editor-preview
+          path: packages/app/test-results/student-editor-preview/*.jpg
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: "app-report-${{ strategy.job-index }}", path: packages/app/test-results/ }
 
   # The system pass on the real stack (INT-08, INT-10): sistem.yml as a
   # reusable workflow (Daniel 25. 11. 2026, option 1 on WEB#682). It runs on
-  # every push to the base, on a pull request that changes the editor host,
-  # e2e/sistem/ or its config, the contract extract src/client/migration-contract*
-  # (ZEL-WEB-SISTEM-2711: a stale extract broke sistem unseen), and on
+  # every push to the base, and on changes to host callers, client contracts,
+  # public authentication, session handling, CSP or the system/staging tests.
+  # An auth-only change must exercise the actual stack. Also runs on
   # everything that runs every job.
   # ci-ok needs it.
   sistem:

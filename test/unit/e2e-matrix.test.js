@@ -65,7 +65,8 @@ test('nothing in the matrix filters, skips or parallelises a column', () => {
     assert.equal(c.fullyParallel, false);
     assert.equal(c.forbidOnly, Boolean(vars.CI));
     for (const key of ['grep', 'grepInvert', 'testIgnore', 'testMatch']) {
-      assert.equal(Object.hasOwn(c, key), false, `config ${key}`);
+      if (key === 'testIgnore') assert.deepEqual(c[key], ['**/e2e/contracts/canonical-server.test.ts'], 'only the mandatory Vitest contract suite belongs to a different runner');
+      else assert.equal(Object.hasOwn(c, key), false, `config ${key}`);
       for (const p of c.projects) assert.equal(Object.hasOwn(p, key), false, `${p.name} ${key}`);
     }
   }

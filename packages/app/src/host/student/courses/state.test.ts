@@ -35,3 +35,11 @@ describe("State", () => {
     expect(draw("signedOut")).toContain(coursesText.signedOut);
   });
 });
+
+it("announces loading once and keeps placeholder rows out of the accessibility tree", () => {
+  const html = renderToStaticMarkup(createElement(State, { read: null, retry: () => undefined, here: "/student/moji-kolegiji", base: "" }));
+  expect(html.match(/role="status"/g)).toHaveLength(1);
+  expect(html).toContain(coursesText.loading);
+  expect(html.match(/aria-hidden="true"/g)).toHaveLength(4);
+  expect(html).not.toContain("<button");
+});

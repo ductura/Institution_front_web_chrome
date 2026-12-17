@@ -3,6 +3,7 @@
 // Invented assignment, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e71";
@@ -28,7 +29,18 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi redovi opens Nacrt", async ({ page }) => {
   await server(page);
   const sent: string[] = [];
-  await page.goto(PATH);
+  // The empty sheet is seeded asynchronously. The first publication can still be blank.
+  // Wait for the template itself before checking that view controls cause no further writes.
+  const [initial] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      if (request.method() !== "PUT" || !new URL(response.url()).pathname.startsWith("/api/v1/live/")) return false;
+      const { nodes } = request.postDataJSON() as { nodes: { children?: unknown[] }[] };
+      return nodes.some(node => node.children?.length);
+    }),
+    page.goto(PATH),
+  ]);
+  expect(initial.status()).toBe(200);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
@@ -36,10 +48,10 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   // On until the person turns it off (the prototype's `S.toc: true`, app.js).
   const box = page.getByRole("navigation", { name: "Sadržaj na listu" });
   await expect(box).toBeVisible();
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
   await expect(box).toHaveCount(0);
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Sadržaj na listu" }).click();
   await expect(box).toBeVisible();
   await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
@@ -50,11 +62,11 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   const results = await new AxeBuilder({ page }).include('[data-sheet-toc]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations).toEqual([]);
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "✓ Sadržaj na listu" }).click();
   await expect(box).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Prvi redovi" }).click();
   await expect(page.getByRole("button", { name: "Nacrt", pressed: true })).toBeVisible();
   expect(sent.filter((path) => !path.includes("/evidence/"))).toEqual([]);

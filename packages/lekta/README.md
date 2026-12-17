@@ -30,7 +30,7 @@ adapter (`src/integration/ductura-adapteri.ts`, dodaje ga zakrpa), a Ductura ga 
 | `citations/verify-existence.ts` | Crossref izravno (`globalThis.fetch`) | prijenos `provjera-postojanja`: Ductura API, `citations.verify-existence.get` |
 | `citations/bibliography-enrichment.ts` | Crossref i domaći korpus izravno | prijenosi `obogacivanje-crossref` (`citations.enrich.get`) i `domaci-korpus` (nema rute, bez prijenosa) |
 | `tools/tool-analytics.ts` | POST na Lektinu analitiku uz privolu | prijenos `analitika-alata`, zadano nijedan: analitika isključena, bez pitanja o privoli |
-| `audits/spellcheck-runner.ts` | `hunspell-asm` i hr-dict kao statični asset | pravopisni pogon iz adaptera (isti Hunspell i rječnik daju isti ishod); bez pogona „nije dostupna” |
+| `audits/spellcheck-runner.ts` | `hunspell-asm` i hr-dict kao statični asset | pravopisni pogon iz adaptera: vlastita JS provjera (`dict/spell`, LEKTA-PRAVOPIS-JS) nad istim rječnikom, presude jednake Hunspellovim; bez pogona „nije dostupna” |
 | `integration/katedra-capture.ts` | sprema rezultat samo za sesiju iz Katedre | uvijek ishod običnog korisnika (`false`), nema Katedre |
 | `report/pricing.ts` | cjenik (iznosi, prozori slota, natpisi) | samo popis vrsta rada i `isReportWorkType` koje analiza treba, bez cjenika |
 | `tests/tool-analytics.test.ts` | — | prijenos vezan na zamijenjeni `fetch`, odredište zadano u testu (izmišljeni URL), sve Lektine tvrdnje ostaju; zamjena cijele datoteke |
@@ -120,5 +120,5 @@ Paket nema `typecheck` skriptu, pa ga `pnpm -r run typecheck` preskače (Lektin 
 
 `hr-dict/DICTIONARY-LICENSE.txt` u Lekti: „OpenOffice dictionary. Language: Croatian (hr HR). License:
 LGPL/SISSL license, 2003. Author: delacko@linux.hr (Denis Lackovic).” Daniel je 11. 12. odobrio iznimku za
-hr-dict kao nepromijenjenu datoteku podataka; uvodi se zasebnim zadatkom WEB-LEKTA-HRDICT, ne ovdje. Pogon
-`hunspell-asm` (MIT omotač, Hunspell je MPL/GPL/LGPL) nije ovisnost paketa: daje ga pravopisni adapter.
+hr-dict kao nepromijenjenu datoteku podataka; uvodi se zasebnim zadatkom WEB-LEKTA-HRDICT, ne ovdje. Pogon je
+vlastita JS provjera iz `dict/spell` (LEKTA-PRAVOPIS-PREBACI); `hunspell-asm` više nije ovisnost nijednog paketa.

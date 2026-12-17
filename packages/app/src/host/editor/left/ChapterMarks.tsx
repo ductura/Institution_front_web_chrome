@@ -34,7 +34,7 @@ export function ChapterMarks({ workId, headingId, words, show = { status: true, 
   const marks = chapterMarks(states[headingId], words, openTodos(notes, headingId).length + holes);
   return (
     <span className={styles.marks} data-chapter-marks="">
-      {show.flags && marks.fix > 0 && <small className={styles.fix}>{t.chapter.toFix(marks.fix)}</small>}
+      {show.flags && marks.fix > 0 && <small className={styles.fix} data-fix={marks.fix}>{t.chapter.toFix(marks.fix)}</small>}
       {show.status && <span className={styles.dot} data-state={marks.state} role="img" aria-label={t.chapter.stateOf(t.chapter.states[marks.state])} title={t.chapter.stateOf(t.chapter.states[marks.state])} />}
     </span>
   );

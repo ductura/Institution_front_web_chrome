@@ -16,7 +16,7 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
 
   return (
     <section className="page" data-role={role ?? undefined}>
-      <PageFrame title={page.label}>
+      <PageFrame title={page.label} align={view === "users" || view === "courses" ? "start" : "center"}>
         {view === "overview" && <OverviewPanel />}
         {view === "overview" && <SettingsLinks base={base} />}
         {view === "users" && <UsersPanel />}

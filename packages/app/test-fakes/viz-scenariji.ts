@@ -209,6 +209,9 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
             sessionTag: "c87c2b8c6e066e9f0b3ddbb338a2188630c0364f769518a616173518dc6c603f",
           });
       }
+      // OPER-PREKIDAC: the public read of the switch the entry screen waits for; in every scenario the app runs, so
+      // the entry screen leaves and the screen of the scenario (its loading and error states too) shows.
+      if (route.operation === "platform.app-state.get") return json({ state: "running", message: null, changedAt: null });
       if (role === null) return json({ code: "unauthenticated" }, 401);
       if (route.operation === "profile.interface-locale.get") return json({ locale: null });
       if (route.operation === "platform.status.get") return json(STATUS);

@@ -1,15 +1,22 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
+import { useLocalSignedOutIfAny } from "../LocalDocument";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
+import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
+import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
+import { BelowBarTarget } from "./below-bar";
+import { StudentMasthead } from "./StudentMasthead";
+import { ReadingSlot, ReviewSlot, TopBarCenterSlot } from "../WorkspaceTopBar";
 import {
-  BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings,
+  BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, STORAGE_KEY,
 } from "../layout/layout-settings";
 import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
@@ -22,19 +29,26 @@ import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
 import { DEFAULT_VISIBILITY, readVisibility, togglesPanel, writeVisibility, type SideVisibility } from "./side-visibility";
 import { STRUCTURE_RAIL_EVENT, togglesRail } from "./structure-rail";
+import { DOCK_GROUPS, LandscapeKeyboardButton, StudentDock, type DockPart } from "./StudentDock";
 
 const w = messagesHr.workspace;
 const serverSnapshot = () => false;
 
 const railQuery = atMost(BREAKPOINTS.rail);
-const panelQuery = atMost(BREAKPOINTS.panel);
+const genericPanelQuery = atMost(BREAKPOINTS.panel);
+const workPanelQuery = atMost(WORK_EXPERIENCE_BREAKPOINTS.panel);
 const phoneQuery = atMost(BREAKPOINTS.phone);
+const dockQuery = atMost(BREAKPOINTS.grid);
 
 export type EditorPanelLayoutProps = {
   header: ReactNode;
   headerNote?: ReactNode;
   tools: ReactNode;
   focusInTools?: boolean;
+  /** ED-TRAKA-GORE: the header is the workspace's top bar, which puts the tools in its middle (no row of their own). */
+  toolsInHeader?: boolean;
+  /** Keep navigation and the same paper around an immutable submitted document. */
+  readOnly?: boolean;
   status: ReactNode;
   title: string;
   /** ED-CIJELI (prototype `#toc` before the document's level-1 title): what stands on the sheet above the work's title. */
@@ -45,11 +59,16 @@ export type EditorPanelLayoutProps = {
   renderWork?: (closeDrawer: () => void) => ReactNode;
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+  const merged = toolsInHeader && tools != null;
+  const student = merged && leftSections?.workTitle != null;
+  const panelQuery = student ? workPanelQuery : genericPanelQuery;
   const theme = useSheetTheme();
+  const reading = useContext(ReadingSlot);
   const narrowRail = useSyncExternalStore(railQuery.subscribe, railQuery.snapshot, serverSnapshot);
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
+  const docked = useSyncExternalStore(dockQuery.subscribe, dockQuery.snapshot, serverSnapshot);
   const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
@@ -66,9 +85,13 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     changeSides((old) => ({ rail: typeof value === "function" ? value(old.rail) : value }));
   const setPanelVisible = (value: boolean | ((old: boolean) => boolean)) =>
     changeSides((old) => ({ panel: typeof value === "function" ? value(old.panel) : value }));
-  const [selection, setSelection] = useState<PanelGroup | null>("sources");
+  // Undefined follows the layout's default. Null means the icon strip was explicitly closed.
+  const [pickedGroup, setSelection] = useState<PanelGroup | null | undefined>(undefined);
+  // Explicitly opened hidden groups stay mounted for this visit, including unsent replies.
+  const [revealedGroups, setRevealedGroups] = useState<PanelGroup[]>([]);
   const [contextView, setContextView] = useState<PanelGroup | null>(null);
   const [focus, setFocus] = useState(false);
+  const [belowBar, setBelowBar] = useState<HTMLDivElement | null>(null);
   const enter = useRef<HTMLButtonElement>(null);
   const exit = useRef<HTMLButtonElement>(null);
   const toolFocusReturn = useRef<HTMLElement | null>(null);
@@ -109,7 +132,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       setFocus(!focus);
     };
     const onRequest = () => {
-      const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"]');
+      const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]');
       if (active) {
         toolFocusReturn.current = active;
         moveFocus.current = true;
@@ -163,7 +186,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       document.removeEventListener("keydown", onKey);
       document.removeEventListener(STRUCTURE_RAIL_EVENT, toggle);
     };
-  }, [focus, drawer]);
+  }, [focus, drawer, panelQuery]);
 
   // ED-45: a mark's popover or the chapter sheet asks for a group ("Poveži u Literaturi" → Literatura).
   useEffect(() => {
@@ -177,7 +200,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     };
     document.addEventListener(OPEN_PANEL_EVENT, onRequest);
     return () => document.removeEventListener(OPEN_PANEL_EVENT, onRequest);
-  }, []);
+  }, [panelQuery]);
 
   // A request to reveal a section of the structure panel (e.g. "make a note from a proof") has no receiver while the panel is not
   // mounted (hidden rail, closed drawer, focus mode). Show the panel first, then repeat the request once it is there.
@@ -205,15 +228,35 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const next = { ...prefs, [side]: value };
     writePreferences(next);
     setPrefs(next);
-    if (side === "right") { setSelection("sources"); setContextView(null); }
+    if (side === "right") {
+      const shown = visibleGroups(value);
+      const hiddenNow = visibleGroups(prefs.right).filter((group) => !shown.includes(group));
+      // Density, ordering and other settings do not discard an unfinished reply.
+      // Only an explicit change hiding this group removes its temporary reveal.
+      if (hiddenNow.length > 0) {
+        setRevealedGroups((groups) => groups.filter((group) => !hiddenNow.includes(group)));
+        if (pickedGroup && hiddenNow.includes(pickedGroup)) setSelection(undefined);
+        if (contextView && hiddenNow.includes(contextView)) setContextView(null);
+      }
+    }
   };
   const leftLayout = effectiveLayout(prefs.left, phone);
-  const rightLayout = effectiveLayout(prefs.right, phone);
+  // STUD-1: the phone's bottom sheet is the package's `#right`: the icon tabs on top, whatever layout the person chose.
+  const rightLayout = docked && narrowPanel ? "c" : effectiveLayout(prefs.right, phone);
   const vars = { "--rail-w": `${RAIL_WIDTHS[sizes.rail]}px`, "--panel-w": `${PANEL_WIDTHS[sizes.panel]}px` } as CSSProperties;
   const close = () => setDrawer(null);
   const leftOpen = narrowRail ? drawer === "left" : railVisible;
   const rightOpen = narrowPanel ? drawer === "right" : panelVisible;
-  const pickWidth = (key: "rail" | "panel") => (size: "narrow" | "medium" | "wide") => { saveSettings({ ...sizes, [key]: size }); setSizes({ ...sizes, [key]: size }); };
+  const pickWidth = (key: "rail" | "panel") => (size: "narrow" | "medium" | "wide", reset = false) => {
+    const next = { ...sizes, [key]: size };
+    saveSettings(next);
+    if (reset && next.rail === DEFAULT_SETTINGS.rail && next.panel === DEFAULT_SETTINGS.panel) {
+      // Return to the fluid initial layout, including after a reload. Explicit
+      // choices of the narrow preset still use its fixed desktop width.
+      try { window.localStorage.removeItem(STORAGE_KEY); } catch { /* use the default for this visit */ }
+      setSizes(DEFAULT_SETTINGS);
+    } else setSizes(next);
+  };
   // ED-39 "Gustoća: Zbijeno": one class on the side's content; `display: contents` keeps the layout.
   // Always the same wrapper, only its density changes: a new element would mount the side again and
   // close the open dialog, the open tab and the comments with it.
@@ -222,32 +265,98 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     settings={<PanelSettings side="left" value={prefs.left} onChange={(value) => setSide("left", value)}
       width={sizes.rail} onWidth={pickWidth("rail")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
-  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} groups={visibleGroups(prefs.right)}
+  // STUD-1: the phone's sheet lists the tabs in the package's order (Mentor, Izvori, Pregled, then the rest), whatever order the person chose.
+  const sheetOrder = WORK_PANEL_ORDER;
+  const shownGroups = visibleGroups(prefs.right);
+  // Mentor is the first student tab on desktop and in the phone sheet. Direct panel requests take priority.
+  const studentTabs = student && (rightLayout === "a" || (docked && narrowPanel));
+  const initialGroup = studentTabs ? writingPanel(shownGroups) ?? shownGroups[0] ?? null
+    : shownGroups.includes("sources") ? "sources" : shownGroups[0] ?? null;
+  const selection = pickedGroup === undefined ? initialGroup : pickedGroup;
+  const openGroup = rightLayout === "b" ? contextView : selection;
+  // An explicit check can temporarily reveal a hidden review without changing the saved panel preferences.
+  const reviewing = student && rightOpen && !focus && openGroup === "review";
+  const requestedGroup = rightLayout === "b" ? contextView : pickedGroup ?? null;
+  useEffect(() => {
+    if (requestedGroup === null || visibleGroups(prefs.right).includes(requestedGroup)) return;
+    setRevealedGroups((groups) => groups.includes(requestedGroup) ? groups : [...groups, requestedGroup]);
+  }, [requestedGroup, prefs.right]);
+  const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => !shownGroups.includes(group))];
+  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null);
+  const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
+  const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}
     settings={<PanelSettings side="right" value={prefs.right} onChange={(value) => setSide("right", value)}
       width={sizes.panel} onWidth={pickWidth("panel")} />} />);
 
-  return <EditorShellFrame className={styles.workspace} focus={focus} style={vars}
-    header={<>
+  // STUD-1: the phone's bottom dock opens what the header's side buttons and the panel's tabs open.
+  const dockActive: DockPart | null = drawer === "left" ? "contents"
+    : drawer === "right" ? (Object.keys(DOCK_GROUPS) as DockPart[]).find((part) => DOCK_GROUPS[part] === openGroup) ?? null
+    : reading?.active ? null : "write";
+  const pickDock = (part: DockPart) => {
+    setFocus(false);
+    if (part === "contents") { setDrawer("left"); return; }
+    const group = DOCK_GROUPS[part];
+    if (!group) {
+      if (reading?.active && !readOnly) reading.change(false);
+      if (student && openGroup === "review") {
+        const next = writingPanel(shownGroups);
+        setSelection(next);
+        setContextView(null);
+      }
+      const toText = () => (readOnly
+        ? document.querySelector<HTMLElement>('main [aria-readonly="true"]') ?? document.querySelector<HTMLElement>('main [data-submitted-text][tabindex]')
+        : document.querySelector<HTMLElement>('main [contenteditable="true"]'))?.focus();
+      // A closing sheet gives the focus back to what opened it, so from the sheet's dock the text takes it after that.
+      if (drawer !== null || reading?.active) setTimeout(toText, 0); else toText();
+      setDrawer(null);
+      return;
+    }
+    setSelection(group);
+    setContextView(group);
+    setDrawer("right");
+  };
+  const dock = docked && !focus ? <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} /> : null;
+
+  // ED-PANEL-PREKIDAC: a mirrored pair, one per side, always there. On a wide window it shows or hides the column, on a
+  // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
+  // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
+  const faculty = leftSections?.faculty;
+  const signedOut = useLocalSignedOutIfAny();
+  const author = signedOut ? null : leftSections?.workAuthor?.trim();
+  const editor = useWorkspaceEditor();
+  const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
+    aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
+    onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
+    <SideIcon side="left" open={leftOpen} />
+    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+  </Button>;
+  const rightToggle = <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
+    aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
+    onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
+    <SideIcon side="right" open={rightOpen} />
+  </Button>;
+  const toolRow = <>
+    {merged && !phone && leftToggle}
+    {tools}
+    {student && !readOnly && !docked && !focus && <LandscapeKeyboardButton />}
+    {merged && rightToggle}
+    {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
+      onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
+  </>;
+  // STUD-0 (Daniel 13. 12., replaces ED-TRAKA-GORE's tools in the header): the one top bar keeps the mark, the title,
+  // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
+  // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
+  // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
+    header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
-      <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
-        aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
-        onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
-        <SideIcon side="left" open={leftOpen} />
-      </Button>
-      {header}
+      {(!merged || phone) && leftToggle}
+      <ReviewSlot.Provider value={student ? { active: reviewing, resume: () => pickDock("write") } : null}>{header}</ReviewSlot.Provider>
       <span className={shell.grow} />
-      <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
-        aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
-        onClick={() => narrowPanel ? setDrawer("right") : setPanelVisible(!panelVisible)}>
-        <SideIcon side="right" open={rightOpen} />
-      </Button>
-    </>} headerNote={headerNote} tools={<>
-      {tools}
-      {!focusInTools && <Button ref={enter} tone="quiet" aria-label={t.focus} aria-keyshortcuts="Control+. Meta+."
-        onClick={() => { moveFocus.current = true; setFocus(true); }}>◎</Button>}
-    </>} status={status}
+      {!merged && rightToggle}
+    </TopBarCenterSlot.Provider>} headerNote={headerNote} tools={merged ? <TopBarCenterSlot.Provider value={<></>}><div className={shell.tools} data-editor-chrome="" data-in-bar="" data-above-sheet="">{toolRow}</div><div ref={setBelowBar} data-below-bar="" /></TopBarCenterSlot.Provider> : toolRow} status={status} dock={dock}
     rail={!narrowRail && railVisible && <aside className={`${shell.rail} ${styles.workspaceSide}`} aria-label={w.structureLabel}>{left}</aside>}
     // A hidden panel stays mounted, only `hidden`: an unsent comment reply and the open tab live in its state.
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
@@ -257,17 +366,30 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
-    {narrowRail && <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>{left}</Drawer>}
-    {narrowPanel && <div className={rightLayout === "c" ? styles.bottomDrawer : undefined}>
-      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>{right}</Drawer>
+    {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
+      <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
+        {left}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
+      </Drawer>
+    </div>}
+    {narrowPanel && <div className={rightLayout === "c" || docked ? styles.bottomDrawer : undefined}>
+      <Drawer side="right" open={drawer === "right" && !focus} title={w.panelTabs} closeLabel={t.closePanel} onClose={close}>
+        {right}
+        {docked && <StudentDock active={dockActive} shown={shownGroups} onPick={pickDock} readOnly={readOnly} inSheet />}
+      </Drawer>
     </div>}
     </>}>
-    <article className={`sheet ${sheet.sheet}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
-      {aboveTitle}
-      <h1 className={sheet.title}>{title}</h1>
+    <article className={`sheet ${sheet.sheet}${student ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={w.documentLabel}>
+      {/* PagedSheet reads the direct h1 and supplies its own cover. The continuous screen header
+          stays outside the editable document and print/export, including its session-only author. */}
+      {student ? <>
+        <StudentMasthead title={title} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
+          institution={faculty?.title} course={faculty?.program} editor={signedOut ? null : editor} />
+        {aboveTitle}
+      </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}
     </article>
-  </EditorShellFrame>;
+  </EditorShellFrame></BelowBarTarget.Provider>;
 }
 
 /**
@@ -276,7 +398,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
  */
 function SideIcon({ side, open }: { side: Side; open: boolean }) {
   const x = side === "left" ? 7.25 : 10.75;
-  return <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
     {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
     <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
     <path d={`M${x} 3.25v11.5`} />

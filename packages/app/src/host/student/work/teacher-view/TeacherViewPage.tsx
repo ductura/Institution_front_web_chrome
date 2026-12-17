@@ -15,6 +15,7 @@ import type { SessionMark } from "../../../../../../../src/client/session-marks.
 import { withMentoredAssignments } from "../../../../../../../src/components/student/mentored-assignments.ts";
 import { messagesHr as shared } from "../../../../../../../src/lib/i18n/messages.hr.ts";
 
+import { replayLink } from "../../../teacher/n09/entry";
 import { nextPath } from "../../../../bases";
 import { useHost } from "../../../context";
 import { ShellView } from "../../../editor/shell/ShellView";
@@ -102,7 +103,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
   const reader = current?.reader;
   const facts = rows === null ? null : (
     <div className="page">
-      {reader !== undefined && <StudentFacts assignmentId={id} documentId={reader.documentId} summary={summary} replayHref={replayHref} />}
+      {reader !== undefined && <StudentFacts assignmentId={id} documentId={reader.documentId} summary={summary} replayHref={replayLink(replayHref, "teacherView")} />}
       <section aria-labelledby="tv-facts">
         <h2 id="tv-facts">{t.facts}</h2>
         <dl>
@@ -117,7 +118,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
         <p>{t.seenLead}</p>
         <ul>
           <li><a href={appHref(base, `/student/radni-prostor/${id}/podrijetlo-teksta`)}>{t.origin}<LinkArrow /></a></li>
-          <li><a href={appHref(base, `/student/radni-prostor/${id}/reprodukcija`)}>{t.replay}<LinkArrow /></a></li>
+          <li><a href={replayLink(replayHref, "teacherView")}>{t.replay}<LinkArrow /></a></li>
         </ul>
       </section>
     </div>

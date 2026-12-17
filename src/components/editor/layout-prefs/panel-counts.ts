@@ -23,7 +23,7 @@ export function openCommentsLabel(count: number): string {
 }
 
 /**
- * ED-CIJELI plan step 7 (prototype right.js `badge`, `RP.radBadge`): the count beside the "Mentor i predaja" tab, the
+ * ED-CIJELI plan step 7 (prototype right.js `badge`, `RP.radBadge`): the count beside the "Rad i predaja" tab, the
  * messages and requests the other side wrote after this person last looked. Reported by the card that reads them;
  * like the comments count, it leaves with the card.
  */

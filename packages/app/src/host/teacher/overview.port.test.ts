@@ -1,6 +1,6 @@
 // WEB-NUZ-NZ NZ-2 and NZ-10: the N-17 port over createApi with a stand-in transport. One course or all,
 // the rows joined with the course's students, the submissions and the extensions; invented data only.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api";
 import { overviewPort } from "./overview";
@@ -74,7 +74,10 @@ describe("N-17 overview port (NZ-2, NZ-10)", () => {
     await overviewPort({ course: K1, task: null }, call).read();
     expect(asked.filter((p) => p === "team-view")).toHaveLength(1);
   });
-  it("reads only the course of `?kolegij=` and joins the version, the state and the document", async () => {
+  it("reads only the course of `?kolegij=` and joins the version, the state and the document", async ({ onTestFinished }) => {
+    // The writing phase is observable only between this fixture's opening and deadline.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-06T12:00:00Z"));
+    onTestFinished(() => { clock.mockRestore(); });
     const asked: string[] = [];
     const read = await overviewPort({ course: K1, task: null }, client(ANSWERS, asked)).read();
     expect(read.kind).toBe("ready");
@@ -112,6 +115,22 @@ describe("N-17 overview port (NZ-2, NZ-10)", () => {
     expect(read.course).toBeUndefined();
     expect(read.cards.map((c) => [c.courseId, c.assignmentId])).toEqual([[K1, A1]]);
     expect(asked.some((p) => p.includes(A2) || p.includes(K2))).toBe(false);
+  });
+  it("loads marks only for the opened assignment and shares a single read across reopenings", async () => {
+    const asked: string[] = [];
+    const read = await overviewPort({ course: null, task: null, deferMarks: true }, client({
+      ...ANSWERS,
+      [`/teacher/assignments/${A1}/students/${S1}/accommodation`]: { marked: true },
+      [`/teacher/assignments/${A1}/students/${S2}/accommodation`]: { marked: false },
+    }, asked)).read();
+    if (read.kind !== "ready") throw new Error(read.kind);
+    const calls = () => asked.filter((path) => path.endsWith("/accommodation"));
+    expect(calls()).toEqual([]);
+    const load = read.cards[0]!.loadMarks!;
+    expect(load()).toBe(load());
+    expect(await load()).toEqual(new Map([[S1, true], [S2, false]]));
+    expect(calls()).toHaveLength(2);
+    expect(calls().every((path) => path.includes(A1))).toBe(true);
   });
   it("F4-PM2-R08: the marks the server holds are read per student, and each row says marked or unmarked", async () => {
     const asked: string[] = [];

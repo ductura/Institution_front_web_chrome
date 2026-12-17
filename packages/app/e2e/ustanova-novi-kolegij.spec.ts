@@ -172,3 +172,26 @@ test("a teacher does not see the page", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Kolegij za sljedeću godinu" })).toHaveCount(0);
   expect(fake.posts).toEqual([]);
 });
+
+test("the course dialog fits a short phone viewport and restores keyboard focus", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 480 });
+  const fake: Fake = { posts: [], made: false };
+  await fakeServer(page, "institution_admin", fake);
+  await page.goto("/aplikacija/ustanova/kolegiji");
+  const open = page.getByRole("button", { name: "Kolegij za sljedeću godinu" });
+  await open.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  const submit = dialog.getByRole("button", { name: "Izradi kolegij" });
+  await submit.focus();
+  await expect(submit).toBeInViewport();
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus")).toBeVisible();
+  await page.keyboard.press("Shift+Tab");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  expect(fake.posts).toEqual([]);
+});

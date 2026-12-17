@@ -17,12 +17,12 @@ const COURSES = [{ id: "c1", name: "Fonetika i fonologija" }, { id: "c2", name: 
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; push.mockReset(); });
 
-async function mount() {
+async function mount(courses: { id: string; name: string; academicYear?: string }[] = COURSES) {
   const host = document.createElement("main");
   host.setAttribute("lang", "hr");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h("div", null, h(CourseSearch, { base: "/aplikacija", courses: COURSES }), h("h2", { id: "kolegij-c2" }, "Sintaksa hrvatskoga"))); });
+  await act(async () => { root?.render(h("div", null, h(CourseSearch, { base: "/aplikacija", courses }), h("h2", { id: "kolegij-c2" }, "Sintaksa hrvatskoga"))); });
   return host;
 }
 const input = (host: HTMLElement) => host.querySelector<HTMLInputElement>("input")!;
@@ -60,6 +60,21 @@ describe("CourseSearch", () => {
     target.scrollIntoView = vi.fn();
     await type(host, "sintak");
     await act(async () => host.querySelector<HTMLElement>('[role="option"]')!.click());
+    expect(document.activeElement).toBe(target);
+  });
+
+  it("distinguishes namesakes by year and lets Enter jump to a unique match", async () => {
+    const host = await mount([
+      { id: "c1", name: "Sintaksa hrvatskoga", academicYear: "2024/2025" },
+      { id: "c2", name: "Sintaksa hrvatskoga", academicYear: "2025/2026" },
+    ]);
+    const target = document.getElementById("kolegij-c2")!;
+    target.scrollIntoView = vi.fn();
+    await type(host, "sintak");
+    expect(Array.from(host.querySelectorAll('[role="option"]'), el => el.textContent)).toEqual([expect.stringContaining("2024./25."), expect.stringContaining("2025./26.")]);
+    await type(host, "sintak 2025./26.");
+    expect(host.querySelectorAll('[role="option"]')).toHaveLength(1);
+    await act(async () => { input(host).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
     expect(document.activeElement).toBe(target);
   });
 

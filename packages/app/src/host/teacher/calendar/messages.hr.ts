@@ -9,6 +9,7 @@ export const calendarText = {
   nav: { label: "Razdoblje", previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", today: "Ovaj tjedan" },
   filters: {
     label: "Filtri", course: "Kolegij", allCourses: "Svi kolegiji", noCourse: "Bez kolegija",
+    missingCourse: "Odabrani kolegij", reset: "Poništi filtre",
     kind: "Vrsta", allKinds: "Sve vrste",
   },
   kinds: {

@@ -16,6 +16,7 @@ import { routerPath } from "../../../../bases";
 import StudentStatement from "../../statement/StudentStatement";
 import TeacherQuestion from "../../statement/TeacherQuestion";
 import StepLink from "../steps/StepLink";
+import { checksText } from "../summary/messages.hr";
 import { atOf } from "../submit/model";
 import { chatDialogText as d, declarationStepText as t } from "./messages.hr";
 import {
@@ -99,7 +100,8 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
   const ready = read.kind === "ready" ? read : null;
   const chosen = form ?? ready?.declared?.form ?? "used";
   const target = ready ? mismatchTarget(ready.recorded, chosen) : null;
-  const proceed = canProceed(view, confirm);
+  const optional = step?.kind === "read" && step.notRequired === true;
+  const proceed = canProceed(view, confirm, optional);
   const confirmable = canConfirm(view, read, confirm);
   const line = confirmLine(confirm);
   useEffect(() => { if (editing) statementRef.current?.focus(); }, [editing]);
@@ -144,7 +146,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
     <>
       <div><StepNav current={2} /></div>
       <StepPanel title={view === "error" ? t.shortTitle : t.title}>
-        {view !== "error" && <p className="meta">{t.meta}</p>}
+        {view !== "error" && <p className="meta">{optional ? checksText.declarationNotRequired : t.meta}</p>}
         {view === "error" && (
           <>
             <p className="note" role="alert">{t.error}</p>
@@ -163,7 +165,7 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
               {ready.chats.length === 0 && <p className="meta">{ready.chatsUnavailable ? t.chatsUnavailable : t.emptyChats}</p>}
             </StepDecl>
             <StepDecl title={t.declared} tag={<Tag tone="open">{t.declaredTag}</Tag>} own>
-              {ready.declared === null ? <p className="note">{t.emptyDeclared}</p> : (
+              {ready.declared === null ? !optional && <p className="note">{t.emptyDeclared}</p> : (
                 <>
                   <StepKv label={t.tools}>{ready.declared.tools}</StepKv>
                   <StepKv label={t.purpose}>{ready.declared.purpose}</StepKv>
@@ -222,23 +224,23 @@ export default function DeclarationStep({ assignmentId, workState, ports, hrefOf
             )}
           </>
         )}
-        {!closed && view !== "error" && (
+        {!closed && view !== "error" && (!optional || ready?.declared !== null) && (
           <>
             {/* Checked only once the server holds it, never ahead of its answer. Off only while there is no
                 declaration to confirm (prototype); it stays focusable while saving and once saved (R-32). */}
             <StepCheck id="sb-confirm" checked={confirm === "saved"} disabled={ready === null || ready.declared === null}
-              describedBy={proceed ? undefined : why} onChange={(next) => void send(next)}>{t.confirm}</StepCheck>
+              describedBy={proceed || optional ? undefined : why} onChange={(next) => void send(next)}>{t.confirm}</StepCheck>
             {line !== null && <p className="note" role={line.role}>{line.text}</p>}
             {confirm === "saved" && step?.kind === "read" && typeof step.confirmedAt === "string" && (
               <p className="meta">{t.confirmedAt.replace("{at}", atOf(step.confirmedAt))}</p>
             )}
-            {!proceed && <p className="meta" id={why}>{ready?.declared === null ? t.fillFirst : t.why}</p>}
+            {!proceed && !optional && <p className="meta" id={why}>{ready?.declared === null ? t.fillFirst : t.why}</p>}
           </>
         )}
         {closed && <p className="note" role="status">{t.submitted}</p>}
         {view !== "error" && <StepActions>
           {!closed && (
-            <Button aria-disabled={!proceed || undefined} aria-describedby={proceed ? undefined : why}
+            <Button aria-disabled={!proceed || undefined} aria-describedby={proceed || optional ? undefined : why}
               onClick={() => { if (proceed) router.push(routerPath(hrefOf(stepHref(assignmentId, "pregled", held ? tag ?? undefined : undefined)))); }}>{t.next}</Button>
           )}
           <Button tone="secondary" onClick={back}>{t.back}</Button>

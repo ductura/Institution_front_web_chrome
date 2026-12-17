@@ -40,12 +40,17 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.source-plan:",
   "ductura.editor.source-keep:",
   "ductura.writing-session-log:",
+  // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
+  "ductura.plan.v1:",
 ];
 
 /** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */
 export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.theme",
   "ductura.display.v1",
+  "ductura.appearance.v1",
+  "ductura.group.",
+  "ductura.table.columns.v1.",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.reading.rate.v1",
@@ -63,6 +68,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura:editor-help",
   "ductura.home.v1",
   "ductura-traka",
+  // REP-5: the replay window's frame and text size (no work data).
+  "ductura.replay.display",
   // The last signed checkpoint of the public evidence log this browser accepted (no personal data).
   "ductura.evidence-log.kept.v1",
   // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.

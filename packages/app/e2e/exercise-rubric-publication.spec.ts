@@ -5,6 +5,7 @@ import { skipGuide } from "./fixtures/guide";
 import { openWorkFolds } from "./fixtures/folds";
 import { exercisePublicationHr as teacher } from "../src/host/teacher/work/rubric/messages.hr";
 import { publishedExerciseRubricHr as student } from "../src/host/student/rubric/messages.hr";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const ASSIGNMENT = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d5a";
@@ -254,7 +255,7 @@ test("student vidi objavljenu povratnu informaciju uz upute tekstualnog rada", a
   await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
@@ -278,7 +279,7 @@ test("student vidi povratnu informaciju za prezentaciju bez zastavice u popisu z
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });
 
-test("student čita povratnu informaciju za dokument iz potvrde predaje", async ({ page }) => {
+for (const width of [1280, 400]) test(`student čita povratnu informaciju za dokument iz potvrde predaje (${width}px)`, async ({ page }) => {
   const confirmedAssignment = "00000000-0000-4000-8000-0000000000a1";
   const confirmedDocument = "izmisljeni-rad-predaje-0001";
   const receipt = vectors.find(({ route, name }) => route === "student.submission.get" && name === "potvrdeno")?.response?.body;
@@ -288,7 +289,10 @@ test("student čita povratnu informaciju za dokument iz potvrde predaje", async 
     route.fulfill({ json: receipt }));
   await page.route("**/api/v1/works/" + confirmedDocument + "/rubric-publication", (route) =>
     route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
+  await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/student/radni-prostor/" + confirmedAssignment);
+  // The shared submitted workspace keeps published feedback in Pregled; Provjera opens it at both widths.
+  await page.getByRole("button", { name: "Provjera", exact: true }).click();
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });

@@ -28,8 +28,10 @@ export function pageEditorIsV4(root: ParentNode = document): boolean {
 export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   const [open, setOpen] = useState(false);
   const [v4, setV4] = useState(true);
+  const [underline, setUnderline] = useState(false);
   const toggle = useCallback(() => {
     setV4(pageEditorIsV4());
+    setUnderline(!!document.querySelector('.ProseMirror[contenteditable="true"][data-underline-shortcut="true"]'));
     setOpen((value) => !value);
   }, []);
   useEffect(() => {
@@ -52,7 +54,7 @@ export function EditorShortcutListHost({ editable }: { editable: boolean }) {
   }, [toggle]);
   return (
     <>
-      <ShortcutListDialog open={open} groups={shortcutListGroups(editable, IS_MAC, v4)} onClose={() => setOpen(false)} />
+      <ShortcutListDialog open={open} groups={shortcutListGroups(editable, IS_MAC, v4, underline)} onClose={() => setOpen(false)} />
     </>
   );
 }

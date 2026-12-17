@@ -2,9 +2,9 @@
 // where it stands; the host reads the editor and runs the actions through the paths the rest of the editor
 // already uses (comments card, source list at the caret, quote, footnote, the left column's stash).
 
-/** The prototype shows nothing for less than three characters of selected text. */
-export const MIN_CHARS = 3;
-/** The prototype waits this long after the selection last moved. */
+/** ED-ODABIR-KRATKI: one letter is enough ("i", "na"); only a selection of spaces alone stays without the bubble. */
+export const MIN_CHARS = 1;
+/** Waits this long after the selection last moved; while a mouse button or a finger is down it waits for the release. */
 export const DELAY_MS = 350;
 
 export const BUBBLE_ACTIONS = ["comment", "cite", "toQuote", "toFootnote", "stash"] as const;

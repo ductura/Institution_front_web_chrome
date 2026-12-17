@@ -14,7 +14,7 @@ import { ToolbarCounters } from "../toolbar/ToolbarCounters";
 import { CommentCardHost } from "./CommentCard";
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false }));
 vi.mock("@/client/comments", async (original) => ({
   ...await original<typeof import("@/client/comments")>(),
   listComments: vi.fn(),
@@ -114,6 +114,24 @@ it("places early comments when the work arrives and clears an anchor that no lon
     expect(markers()).toEqual([]);
     expect(counter()).toBeUndefined();
     expect(listComments).toHaveBeenCalledOnce();
+
+    // A teacher comments on the edited passage. Refreshing the list must not
+    // alter the document or dispatch another transaction for identical marks.
+    const edited = editor.state.doc;
+    const updated = thread(2, ids[1], edited.lastChild!.textContent);
+    vi.mocked(listComments).mockResolvedValue({ kind: "ok", threads: [updated] });
+    const resume = () => act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await resume();
+    expect(markers()).toEqual([edited.lastChild!.textContent]);
+    const lit = decorations;
+    await resume();
+    expect(decorations).toBe(lit);
+    expect(editor.state.doc).toBe(edited);
+    vi.mocked(listComments).mockResolvedValueOnce({ kind: "forbidden" });
+    await resume();
+    expect(markers()).toEqual([]);
+    await resume();
+    expect(listComments).toHaveBeenCalledTimes(4);
   } finally {
     await act(async () => { root.unmount(); });
     fixture.editor = null;

@@ -15,6 +15,7 @@ export const v4ViewMessages = {
   footnoteMark: (number: number): string => `Bilješka ${number}`,
   footnotesTitle: "Bilješke",
   literatureTitle: "Literatura",
+  chapter: (number: string): string => `poglavlje ${number}`,
   crossReference: "[upućivanje]",
   pageBreak: "Prijelom stranice",
 } as const;

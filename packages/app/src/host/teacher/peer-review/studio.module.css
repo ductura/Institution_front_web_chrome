@@ -1,0 +1,56 @@
+.review {
+  height: 100%; overflow: auto; overscroll-behavior: contain; color: var(--fg);
+  font: 400 15px/1.49 "Ductura UI", sans-serif; overflow-wrap: anywhere;
+}
+.review > header {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 12px clamp(12px, 3vw, 36px); border-bottom: 1px solid var(--stripe); background: var(--surface);
+}
+.review > header span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--subtle); }
+.review > header button, .refresh {
+  font: inherit; padding: 8px 14px; border-radius: 9px; color: var(--active);
+  background: var(--surface); border: 1px solid var(--stroke); cursor: pointer; flex: none;
+}
+.review > header button:hover, .refresh:hover { border-color: var(--active); }
+.content {
+  display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr);
+  max-width: 1160px; margin: auto; padding: clamp(18px, 3vw, 40px) clamp(12px, 3vw, 36px) 60px;
+}
+.content h1 { margin: 0; font: 500 clamp(28px, 4vw, 42px)/1.1 "Ductura Display", Georgia, serif; }
+.content > p { margin: 0; max-width: 80ch; color: var(--subtle); }
+.panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.panels > section { box-sizing: border-box; background: var(--surface); border-color: var(--stripe); box-shadow: none; }
+.panels > section::before, .panels > section::after { display: none; }
+.panels form, .panels fieldset, .panels ul { display: grid; gap: 12px; min-width: 0; margin: 0; }
+.panels fieldset { border-radius: 12px; border: 1px solid var(--stroke); padding: 14px; }
+.panels ul { padding: 0; list-style: none; }
+.panels li { padding-top: 12px; border-top: 1px solid var(--stripe); }
+.panels p { margin: 0; }
+.refresh { justify-self: start; }
+@media (max-width: 860px) {
+  .panels { grid-template-columns: minmax(0, 1fr); }
+}
+
+.moderation, .entry {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.participants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 13px;
+}
+.entry {
+  padding: 14px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.entry h3 { margin: 0 0 5px; font-size: 15px; font-weight: 600; }
+.moderation p { white-space: pre-wrap; margin: 0; line-height: 1.5; }
+.moderation summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
+.moderation details button { margin-top: 12px; }
+.moderation > button { justify-self: start; }

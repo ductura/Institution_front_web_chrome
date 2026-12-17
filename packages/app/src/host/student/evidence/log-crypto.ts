@@ -282,3 +282,71 @@ export async function verifyReceipt(receipt: unknown, keys: readonly PublicKey[]
   const signed = concat(encoder.encode(`${schema}\n`), digest);
   return (await ed25519Verify(key.spki, raw, signed)) ? { ok: true, digest: bytesToHex(digest) } : { ok: false, problem: "signature" };
 }
+
+const EVIDENCE_RECEIPT_SCHEMA = "ductus-evidence-receipt-v2";
+const MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00(?:\.000)?Z$/;
+
+/** One receipt key of a work's evidence domain, as the export's kljucevi-potvrda.json lists it. */
+export type EvidenceDomainKey = {
+  readonly keyId: string;
+  readonly keyVersion: string;
+  readonly algorithm: string;
+  readonly keyBase64Url: string;
+  readonly evidenceDomainId: string;
+  readonly purpose: string;
+  readonly validTo: string | null;
+  readonly revokedAt: string | null;
+};
+
+export type EvidenceReceiptCheck =
+  | { readonly ok: true; readonly payload: Record<string, unknown>; readonly keyId: string }
+  | { readonly ok: false; readonly problem: "malformed" | "digest" | "key" | "signature" };
+
+/**
+ * NF-S-EVID-IZVOZ-WEB: a segment receipt v2 of an evidence export, under the same rule as the server's verifier
+ * (verifySignedEvidenceReceiptV2): D = SHA-256(JCS(payload)) recomputed here must be the receipt's digest, the one key
+ * of `keys` with the receipt's key id and version must be an Ed25519 receipt key of the receipt's own evidence domain,
+ * not revoked and valid at the accepted minute, and it must have signed UTF-8("ductus-evidence-receipt-v2") ‖ LF ‖ D.
+ * As on the server, only `validTo` is compared with `acceptedAt`: `validFrom` bounds the moment of signing, which only
+ * the server knows, and the whole minute `acceptedAt` may lie before it (Institution_server EvidenceDomainKey).
+ */
+export async function verifyEvidenceReceiptV2(receipt: unknown, keys: readonly unknown[]): Promise<EvidenceReceiptCheck> {
+  const envelope = record(receipt);
+  const payload = record(envelope?.payload);
+  const signature = record(envelope?.signature);
+  if (
+    envelope === null || payload === null || signature === null || payload.receiptSchema !== EVIDENCE_RECEIPT_SCHEMA ||
+    typeof envelope.payloadDigestSha256 !== "string" || signature.algorithm !== "Ed25519" ||
+    typeof signature.keyId !== "string" || typeof signature.keyVersion !== "string" || typeof signature.signatureBase64Url !== "string" ||
+    typeof payload.evidenceDomainId !== "string" || typeof payload.acceptedAt !== "string" || !MINUTE.test(payload.acceptedAt)
+  ) {
+    return { ok: false, problem: "malformed" };
+  }
+  let digest: Bytes;
+  try {
+    digest = await sha256(encoder.encode(canonicalizeJcs(payload)));
+  } catch {
+    return { ok: false, problem: "malformed" };
+  }
+  if (bytesToHex(digest) !== envelope.payloadDigestSha256) return { ok: false, problem: "digest" };
+  // A key id the list holds twice names no key.
+  const named = keys.map(record).filter((k) => k !== null && k.keyId === signature.keyId);
+  const key = named.length === 1 ? named[0]! : null;
+  if (
+    key === null || key.keyVersion !== signature.keyVersion || key.algorithm !== "Ed25519" || key.purpose !== "receipt" ||
+    key.evidenceDomainId !== payload.evidenceDomainId || key.revokedAt !== null || typeof key.keyBase64Url !== "string" ||
+    (key.validTo !== null && (typeof key.validTo !== "string" || Date.parse(payload.acceptedAt) >= Date.parse(key.validTo)))
+  ) {
+    return { ok: false, problem: "key" };
+  }
+  const spki = decodeBase64Url(key.keyBase64Url);
+  const raw = decodeBase64Url(signature.signatureBase64Url);
+  if (spki === null || ed25519Raw(spki) === null || raw === null) return { ok: false, problem: "signature" };
+  const signed = concat(encoder.encode(`${EVIDENCE_RECEIPT_SCHEMA}\n`), digest);
+  return (await ed25519Verify(spki, raw, signed)) ? { ok: true, payload, keyId: signature.keyId } : { ok: false, problem: "signature" };
+}
+
+/** SHA-256 of bytes as lowercase hex. */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  return bytesToHex(await sha256(bytes));
+}

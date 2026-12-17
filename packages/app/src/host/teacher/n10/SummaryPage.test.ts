@@ -57,7 +57,11 @@ describe("N-10 SummaryPage", () => {
     const host = await show(fakeN10Port());
     const titles = [...host.querySelectorAll("h2")].map((e) => e.textContent);
     expect(titles).toEqual(["Razdoblje rada", "Sesije", "Aktivno vrijeme uređivanja", "Verzije", "Lijepljenja", "AI pomoćnik",
-      "Praznine u zapisu", "Napomene studenta", "Stanje zapisa", "Karta podrijetla"]);
+      "Praznine u zapisu", "Napomene studenta", "Karta podrijetla"]);
+    // DIZ-MIRNO-SAZETAK: the state of the record is the page's one highlighted surface, above the sections.
+    const state = host.querySelector("[data-record-state] section")!;
+    expect(document.getElementById(state.getAttribute("aria-labelledby")!)?.textContent).toBe("Stanje zapisa");
+    expect(state.compareDocumentPosition(host.querySelector("h2")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const text = host.textContent ?? "";
     expect(text).toContain("Isti sažetak vide student i nastavnik.");
     expect(text).toContain("20. 10. 2026. u 18:05");
@@ -99,6 +103,19 @@ describe("N-10 SummaryPage", () => {
     expect(map.parentElement).toBe(host.querySelector("#dolje")!.parentElement);
     expect(map.nextElementSibling?.id).toBe("dolje");
     expect(host.querySelector("[data-record-state]")?.getAttribute("data-record-state")).toBe("has_gaps");
+  });
+
+  it("opens each recorded session from its own card when a replay route is mounted", async () => {
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SummaryPage, { port: fakeN10Port(), documentId: "d1", workHref: "/w", signInHref: "/x",
+        replayHref: "/w/reprodukcija" }));
+    });
+    expect(Array.from(host.querySelectorAll('a[href^="/w/reprodukcija"]'), a => a.getAttribute("href"))).toEqual([
+      "/w/reprodukcija?iz=summary&sesija=2026-10-20T16%3A05%3A00.000Z",
+      "/w/reprodukcija?iz=summary&sesija=2026-10-28T08%3A30%3A00.000Z",
+    ]);
   });
 
   it("shows neither strip nor limits before the summary is read", async () => {

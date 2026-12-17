@@ -19,15 +19,34 @@ export function originsAt(history: readonly ParagraphHistoryEntry[], n: number, 
   let text: string | null = null;
   let origins: Origin[] = [];
   for (const e of history) {
-    if (e.entry !== "change" || e.index > n) continue;
+    if (e.entry === "gap") {
+      // Matching words on either side of a gap do not prove that the same pasted characters survived it.
+      if (e.beforeIndex <= n) { text = null; origins = []; }
+      continue;
+    }
+    if (e.index > n) continue;
     const before = e.before ?? "";
     if (text !== before) origins = Array<Origin>(characters(before)).fill("typed");
     if (e.after === null) { text = null; origins = []; continue; }
     const edit = editOf(before, e.after, e.after)!;
-    origins.splice(edit.start, characters(edit.removed), ...Array<Origin>(characters(edit.inserted)).fill(pasted(e.source) ? "pasted" : "typed"));
+    const inserted = characters(edit.inserted);
+    const removed = characters(edit.removed);
+    const origin = pasted(e.source) ? "pasted" : "typed";
+    // A single large paste can exceed the engine's function argument limit.
+    if (edit.start === origins.length && removed === 0) {
+      for (let i = 0; i < inserted; i++) origins.push(origin);
+    } else {
+      origins = origins.slice(0, edit.start).concat(Array<Origin>(inserted).fill(origin), origins.slice(edit.start + removed));
+    }
     text = e.after;
   }
   return text === shown ? origins : null;
+}
+
+/** A resume checkpoint is verified text, but it does not establish how that text was entered. */
+export function originsBefore(history: readonly ParagraphHistoryEntry[], index: number, shown: string): Origin[] | null {
+  if (history.some((entry) => entry.entry === "gap" && entry.beforeIndex === index)) return null;
+  return originsAt(history, index - 1, shown);
 }
 
 export type SheetPiece = { kind: "plain" | "inserted" | "removed"; text: string; pasted: boolean } | { kind: "caret" };
@@ -37,6 +56,9 @@ export type SheetPiece = { kind: "plain" | "inserted" | "removed"; text: string;
  * pasted text begins or ends. The caret stands after what the change put in, or after what it took out.
  */
 export function blockPieces(texts: readonly (string | null)[], edit: ParagraphEdit | null, origins: readonly Origin[] | null): (SheetPiece[] | null)[] {
+  if (origins === null && edit === null) {
+    return texts.map(text => text === null ? null : text ? [{ kind: "plain", text, pasted: false }] : []);
+  }
   const isPasted = (at: number) => origins?.[at] === "pasted";
   let offset = 0;
   let removedDone = false;

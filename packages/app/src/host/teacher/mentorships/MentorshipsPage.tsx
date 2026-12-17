@@ -34,6 +34,8 @@ import type { NotesCall } from "./notes-port";
 import { mentorJournalText } from "../practice-journal/messages.hr";
 import type { PlanCall } from "./plan-actions";
 import type { RecordsRead } from "./AgreedCard";
+import { SubstitutionCard } from "./SubstitutionCard";
+import type { SubstitutionCall } from "./substitution";
 
 const HREF = "/nastavnik/radovi-uz-mentora";
 const requestsCall = () => createApi() as unknown as MentorshipCall;
@@ -42,6 +44,7 @@ const keyDatesCall = () => createApi() as unknown as KeyDatesCall;
 const overviewCall = () => createApi() as unknown as OverviewCall;
 const openCall = () => createApi() as unknown as OpenCall;
 const notesCall = () => createApi() as unknown as NotesCall;
+const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
 
 /**
  * N-16 (WEB-1404): the requests of students (approve or decline), "Moji studenti"
@@ -51,11 +54,12 @@ const notesCall = () => createApi() as unknown as NotesCall;
  * key-dates card (mentorship.key-dates.get), read on its own; its failure never hides the page.
  * WEB-NF6-ETAPE (MK-5, MK-6, MK-7): "Novo mentorstvo" (F4-MEN-R01: mentorship.open.post), and per started work its stages,
  * plan writes and what was agreed at the latest consultation, each read on its own.
+ * NF-A-MENTOR-ZAMJENA-WEB: "Zamjena mentora" (mentorship.substitution*), read on its own like the cards above.
  * WEB-NF6-PREGLED (MK-11): "Moji studenti" under the works list, what waits on the mentor first.
  */
-export default function MentorshipsPage({ requests = requestsCall, works = worksCall, keyDates = keyDatesCall, overview = overviewCall, open = openCall, plan, records, notes = notesCall }:
+export default function MentorshipsPage({ requests = requestsCall, works = worksCall, keyDates = keyDatesCall, overview = overviewCall, open = openCall, plan, records, notes = notesCall, substitutions = substitutionsCall }:
   { requests?: () => MentorshipCall; works?: () => MentoredWorksCall; keyDates?: () => KeyDatesCall; overview?: () => OverviewCall;
-    open?: () => OpenCall; plan?: () => PlanCall; records?: RecordsRead; notes?: () => NotesCall }) {
+    open?: () => OpenCall; plan?: () => PlanCall; records?: RecordsRead; notes?: () => NotesCall; substitutions?: () => SubstitutionCall }) {
   const { base } = useHost();
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, HREF);
@@ -110,6 +114,8 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
           ))}
           <RequestsCard read={value.asked} here={here} call={requests()} onDecided={retry} />
           <OpenMentorshipCard call={open} onOpened={() => { setJustOpened(true); retry(); }} onSignedOut={signedOut} justOpened={justOpened} />
+          {/* NF-A-MENTOR-ZAMJENA-WEB: the temporary substitute of the mentor and the works held in a substitution. */}
+          <SubstitutionCard call={substitutions} mentorships={mentorshipsOf(value.works)} onSignedOut={signedOut} />
           {startedWorks(value.works).map((work) => (
             <Fragment key={work.documentId}>
               <WorkPlan documentId={work.documentId} name={studentName(work)} title={work.title} base={base}

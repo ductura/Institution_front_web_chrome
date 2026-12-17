@@ -1,6 +1,7 @@
 // WEB-1402 (plan M2.1), ED-01a: "Započni rad" on the assignment card, with an invented /api/v1 that
 // keeps the server's rule: one work per student and assignment, made by the first call.
 import AxeBuilder from "@axe-core/playwright";
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 import { startWorkText as s } from "../src/host/student/start-work/messages.hr";
@@ -65,9 +66,50 @@ test("the student starts the work, refreshes, and the work is there; the row the
 
   // INT-31: a started work no longer offers "Započni rad"; its row opens the same work without a new start.
   await page.goto("/aplikacija/student/moji-zadaci");
-  await page.getByRole("link", { name: "Otvori rad" }).first().click();
+  // DIZ-ZADACI-SREDINA: a started work's row says "Nastavi".
+  await page.getByRole("link", { name: /^Nastavi: / }).first().click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await expect(startButton(page)).toHaveCount(0);
+  expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+test("a new text assignment already shows its own cover and waits for Start on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const seen = await server(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+  const paper = page.locator("main > article.sheet");
+  await expect(paper.locator(":scope > h1")).toHaveText(TITLE);
+  await expect(paper.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
+  await expect(paper).toContainText("Izmišljeni fakultet");
+  await expect(startButton(page)).toBeVisible();
+  await expect(paper.locator('[contenteditable="true"]')).toHaveCount(0);
+  await page.screenshot({path: "test-results/editor-roles/new-work-320.jpg", quality: 90, animations: "disabled", caret: "hide"});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(seen).toEqual({ starts: 0, made: 0 });
+  await startButton(page).click();
+  await expect(startButton(page)).toHaveCount(0);
+  expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+test("the first start mounts the editable sheet and chapter controls without a reload", async ({ page }) => {
+  const seen = await server(page);
+  await page.route("**/api/v1/me", route => route.fulfill({
+    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" },
+      journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-1402" },
+  }));
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+  await startButton(page).click();
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await page.locator("[data-chapter-tail]").getByRole("button", { name: "Dodaj poglavlje" }).click();
+  const dialog = page.getByRole("dialog", { name: "Dodaj poglavlje" });
+  await dialog.getByRole("textbox", { name: "Naslov" }).fill("Plan pokusa u vrtu");
+  await dialog.getByRole("button", { name: "Dodaj", exact: true }).click();
+  await expect(editor.locator("h2").last()).toHaveText("Plan pokusa u vrtu");
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("Prvi odlomak.");
+  await expect(editor).toContainText("Prvi odlomak.");
   expect(seen).toEqual({ starts: 1, made: 1 });
 });
 

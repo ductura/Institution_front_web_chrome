@@ -1,5 +1,7 @@
 "use client";
 
+import Rounds from "../../../shared/rounds/Rounds";
+
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the one in force with its receipt, a withdrawn one with its signed confirmation of withdrawal.
 import { Button, Card, LinkArrow } from "@ductura/ui";
@@ -11,6 +13,7 @@ import { receiptFile } from "../withdraw/model";
 import type { HistoryRead } from "./contract";
 import { historyText as t } from "./messages.hr";
 import { historyRows } from "./model";
+import styles from "./history.module.css";
 
 /** The signed withdrawal from the history, saved as the withdrawal card saves it; no request is made. */
 function save(receipt: SignedWithdrawalReceipt): void {
@@ -21,7 +24,8 @@ function save(receipt: SignedWithdrawalReceipt): void {
 }
 
 export default function MySubmissions({ read, receiptHref, onRetry }: { read: HistoryRead | null; receiptHref: string; onRetry: () => void }) {
-  if (read === null || read.kind === "session-expired") return null;
+  if (read === null) return <p role="status">{t.loading}</p>;
+  if (read.kind === "session-expired") return null;
   if (read.kind === "nepoznato") {
     return (
       <Card level={2} title={t.title}>
@@ -31,13 +35,17 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
     );
   }
   const rows = historyRows(read.history.events);
-  if (rows.length === 0) return null;
+  if (rows.length === 0) return <p>{t.empty}</p>;
   return (
     <Card level={2} title={t.title}>
-      <ul data-testid="my-submissions">
+      <Rounds events={read.history.events} />
+      <ul className={styles.timeline} data-testid="my-submissions" role="list">
         {rows.map((row) => (
-          <li key={row.key}>
-            <p>{row.line}</p>
+          <li key={row.key} aria-current={row.state.kind === "current" ? "true" : undefined}>
+            <div className={styles.heading}>
+              <p>{row.line}</p>
+              <span>{t.version.replace("{n}", String(row.revision))}</span>
+            </div>
             {row.state.kind === "current" && (
               <>
                 <p>{t.current}</p>

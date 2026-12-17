@@ -41,7 +41,32 @@ export type PolicyOptions = {
   development: boolean;
   /** Origin of the identity provider; null keeps form-action at 'self'. */
   issuerOrigin: string | null;
+  /** Who may frame the page; 'none' unless given (only the Word add-in pane, ADDIN_PANE_FRAME_ANCESTORS). */
+  frameAncestors?: readonly string[];
 };
+
+/**
+ * PROC-DODATAK-WORD: the task pane of the Word add-in (packages/dodatak-word) is a page of this app,
+ * /aplikacija/dodatak-word. Word for the web shows it in a frame of Microsoft's Office pages, so that page,
+ * and no other, may be framed by them. Word for Windows and Mac show it in their own web view, unframed.
+ * Its scripts stay under the same nonce policy; Office.js is the page's one script from elsewhere, allowed
+ * by the nonce like Next's own.
+ */
+export const ADDIN_PANE_FRAME_ANCESTORS: readonly string[] = Object.freeze([
+  "'self'",
+  "https://*.officeapps.live.com",
+  "https://*.office.com",
+  "https://*.office365.com",
+  "https://*.microsoft365.com",
+  "https://*.cloud.microsoft",
+  "https://*.sharepoint.com",
+  "https://*.live.com",
+]);
+
+/** Whether a request path is the add-in pane page, with or without the base and a trailing slash. */
+export function isAddinPanePath(pathname: string): boolean {
+  return /^(?:\/aplikacija)?\/dodatak-word\/?$/.test(pathname);
+}
 
 /** The Reporting-Endpoints group the report-only policy reports to (SIG-CSP-WEB). */
 export const REPORT_GROUP = "csp";
@@ -113,7 +138,7 @@ export function issuerOriginOf(issuer: string | undefined): string | null {
 }
 
 /** The page policy for one request. Throws on a malformed nonce or hash. */
-export function pageContentSecurityPolicy({ nonce, development, issuerOrigin }: PolicyOptions, hash: string = THEME_SCRIPT_HASH): string {
+export function pageContentSecurityPolicy({ nonce, development, issuerOrigin, frameAncestors }: PolicyOptions, hash: string = THEME_SCRIPT_HASH): string {
   if (!NONCE.test(nonce)) throw new Error("CSP nonce must be 128 bits in base64");
   if (!HASH.test(hash)) throw new Error("CSP script hash must be a sha256 source");
   const script = ["'self'", `'nonce-${nonce}'`, `'${hash}'`, "'strict-dynamic'"];
@@ -134,6 +159,6 @@ export function pageContentSecurityPolicy({ nonce, development, issuerOrigin }: 
     "object-src 'none'",
     "base-uri 'none'",
     `form-action ${formSources}`,
-    "frame-ancestors 'none'",
+    `frame-ancestors ${frameAncestors === undefined || frameAncestors.length === 0 ? "'none'" : frameAncestors.join(" ")}`,
   ].join("; ");
 }

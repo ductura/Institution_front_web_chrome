@@ -44,12 +44,12 @@ test("P-14: the open deadlines go to a calendar file made in the browser", async
   await expect(page.getByRole("heading", { level: 1, name: "Rokovi u kalendar" })).toBeVisible();
   const button = page.getByRole("button", { name: "Dodaj rokove u kalendar" });
   await expect(button).toBeVisible();
-  await expect(button).toHaveAccessibleDescription(/nastaje u Vašem pregledniku i ne šalje se poslužitelju/);
+  await expect(button).toHaveAccessibleDescription(/2 roka.*nastaje u Vašem pregledniku i ne šalje se poslužitelju/);
   await axe(page);
   const before = seen.length;
   const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
   expect(download.suggestedFilename()).toBe("ductura-rokovi.ics");
-  await expect(page.getByRole("status").filter({ hasText: "Datoteka rokova je preuzeta (2)." })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Datoteka za preuzimanje je pripremljena (2)." })).toBeVisible();
   expect(seen.slice(before)).toEqual([]);
   const text = await readFile(await download.path(), "utf8");
   expect(text).toContain("BEGIN:VCALENDAR\r\n");
@@ -75,4 +75,19 @@ test("P-14: with every task submitted the button says there is nothing to export
   await expect(page.getByRole("status").filter({ hasText: "Nema rokova za izvoz." })).toBeVisible();
   expect(downloaded).toBe(false);
   await axe(page);
+});
+
+test("P-14: skip empty weeks from calendar export on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.clock.setFixedTime(new Date("2026-11-02T10:00:00Z"));
+  await session(page, [task(OPEN, "Izmišljeni esej", "2027-01-03T23:15:00.000Z")], [{ assignmentId: OPEN, workState: "in_progress" }]);
+  await page.goto("/aplikacija/student/rokovi-u-kalendar");
+  await page.getByRole("main").getByRole("link", { name: "Otvori Moj tjedan" }).click();
+  const jump = page.getByRole("button", { name: "Preskoči na 4. siječnja 2027." });
+  await expect(jump).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await jump.click();
+  await expect(page.getByRole("link", { name: "Izmišljeni esej", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Kalendar", exact: true }).click();
+  await expect(page.locator('button[aria-controls="month-agenda"][aria-pressed="true"]')).toHaveAccessibleName(/4\. siječnja 2027/);
 });

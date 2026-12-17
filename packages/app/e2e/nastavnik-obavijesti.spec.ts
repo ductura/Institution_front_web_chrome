@@ -73,3 +73,23 @@ test("the settings switch a teacher's kind off on the server and show it only af
   await expect(box).not.toBeChecked();
   expect(writes.filter((w) => w.startsWith("PUT"))).toEqual([`PUT /api/v1/notifications/muted-kinds/all {"kinds":["revision_sent"]}`]);
 });
+
+for (const width of [320, 1280]) {
+  test("empty notification filters lead back to the inbox at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 720 });
+    const writes = await teacherSession(page, [line(1, "submission_received")]);
+    const bell = page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" });
+    await bell.click();
+    const panel = page.getByRole("dialog", { name: "Popis obavijesti" });
+    await panel.getByText("Pročitane", { exact: true }).click();
+    const reset = panel.getByRole("button", { name: "Sve obavijesti", exact: true });
+    await expect(reset).toBeVisible();
+    expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await reset.click();
+    await expect(panel.getByRole("heading", { name: "Obavijesti", exact: true })).toBeFocused();
+    await expect(panel.getByRole("link", { name: /Student je predao rad/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(bell).toBeFocused();
+    expect(writes).toEqual([]);
+  });
+}
