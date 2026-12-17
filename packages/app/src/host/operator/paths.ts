@@ -13,6 +13,8 @@ export const SYSTEM_EVENTS = "/operater/dogadaji";
 /** NF-O-DNEVNIK-WEB: the operator's log of the system's actions (ops.action-log.get), with filters by institution, action and period. */
 export const OPERATOR_LOG = "/operater/dnevnik-operatera";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
+/** NF-O-ALARMI-WEB: the open alarms and the incidents, linked from the state of the system. */
+export const ALARMS = "/operater/alarmi";
 /** WEB-OP-SESIJE-UZIVO: the live sessions, for the operator (every institution) and the faculty's administrator (their own). */
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-ALATI-WEB: the audited diagnostic and repair tools, for the network engineer and the faculty's administrator. */
