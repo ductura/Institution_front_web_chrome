@@ -9,6 +9,7 @@ export const editorCommandsHr = {
   shortcuts: "Prečaci",
   find: "Traži",
   findAndReplace: "Traži i zamijeni",
+  findList: "Popis pojava i zamjena",
   focus: "Način fokusa",
   outline: "Struktura rada",
   comment: "Komentar",

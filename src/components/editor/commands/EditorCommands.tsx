@@ -6,6 +6,7 @@ import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
 
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
+import { FindReplaceDialog } from "../find-replace/FindReplaceDialog";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
@@ -78,6 +79,9 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   useDialogRequest("palette", () => setDialog("palette"), !!editor);
   useDialogRequest("shortcuts", () => setDialog(requestShortcutList() ? null : "shortcuts"), !!editor);
 
+  const [findDialog, setFindDialog] = useState(false);
+  useDialogRequest("findReplace", () => setFindDialog(true), !!editor);
+
   const actions = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
@@ -99,6 +103,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         {typeof children !== "function" ? commandTrigger : null}
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
+      {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
       <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
         placeholder={t.palettePlaceholder} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />

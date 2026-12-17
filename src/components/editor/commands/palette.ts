@@ -53,7 +53,7 @@ function openToolbarMenu(tool: string): void {
  * What a submitted (read-only) work still offers: reading, finding, viewing and exporting, as the prototype's
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
-const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
+const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "findList", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
@@ -71,6 +71,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   const commands = [
     action("shortcuts", text.shortcuts, showShortcuts, "Ctrl+/"),
     action("find", text.findAndReplace, openFind, "Ctrl+F"),
+    ...(dialogOffered("findReplace") ? [action("findList", text.findList, later(() => { requestDialog("findReplace"); }))] : []),
     ...(dialogOffered("chapter") ? [action("chapter", leftHr.addChapter.title, later(edit(() => { requestDialog("chapter"); })))] : []),
     // ED-16 (NF2-P14): the one history dialog, offered only where a host knows the document.
     ...(dialogOffered("reading") ? [action("reading", readingSettingsHr.menu, later(() => { requestDialog("reading"); }))] : []),
