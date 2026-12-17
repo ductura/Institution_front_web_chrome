@@ -96,7 +96,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Sintetični fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -142,8 +142,8 @@ test.setTimeout(120_000);
 
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
   const server = newServer();
-  const author = "Iva Probna";
-  const sentence = "Probna rečenica za provjeru potpisa rada.";
+  const author = "Iva Sintetična";
+  const sentence = "Sintetična rečenica za provjeru potpisa rada.";
   server.displayName = author;
   await serve(page, server);
   const editor = await open(page);
@@ -161,16 +161,16 @@ test("the byline follows the student profile without putting the name in the sav
   await skipGuide(page);
   await expect(editor).toContainText(sentence, { timeout: 15_000 });
   await expect(sheet).not.toContainText(author);
-  await expect(sheet).toContainText("Probni fakultet");
+  await expect(sheet).toContainText("Sintetični fakultet");
 });
 
 test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const BEFORE = "Probna rečenica prije prekida veze";
-  const DURING = "Probna rečenica tijekom prekida veze";
-  const AFTER = "Probna rečenica nakon povratka veze";
+  const BEFORE = "Sintetična rečenica prije prekida veze";
+  const DURING = "Sintetična rečenica tijekom prekida veze";
+  const AFTER = "Sintetična rečenica nakon povratka veze";
 
   await typeAtEnd(page, BEFORE);
   await expect.poll(received(server, BEFORE), { timeout: 30_000 }).toBe(true);
@@ -201,8 +201,8 @@ test("the sign-in ends while typing: the text stays on the page and on the devic
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const FIRST = "Probna prva rečenica prije isteka prijave";
-  const LATER = "Probna rečenica nakon isteka prijave";
+  const FIRST = "Sintetična prva rečenica prije isteka prijave";
+  const LATER = "Sintetična rečenica nakon isteka prijave";
 
   await typeAtEnd(page, FIRST);
   await expect.poll(received(server, FIRST), { timeout: 30_000 }).toBe(true);
@@ -235,15 +235,15 @@ test("the sign-in ends while typing: the text stays on the page and on the devic
   await expect(signedIn).toContainText(LATER, { timeout: 15_000 });
   await signedIn.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Probna završna rečenica.");
-  await expect.poll(received(server, FIRST, LATER, "Probna završna rečenica."), { timeout: 30_000 }).toBe(true);
+  await page.keyboard.type(" Sintetična završna rečenica.");
+  await expect.poll(received(server, FIRST, LATER, "Sintetična završna rečenica."), { timeout: 30_000 }).toBe(true);
 });
 
 test("a reload while the server has not answered brings the text back from the device, and it is not doubled", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const SENTENCE = "Probna rečenica koja preživi ponovno učitavanje";
+  const SENTENCE = "Sintetična rečenica koja preživi ponovno učitavanje";
 
   // The server is unreachable for this page: the text is only on the device when the reload comes.
   await context.setOffline(true);
@@ -287,7 +287,7 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   const server = newServer();
   await serve(page, server);
   const first = await open(page);
-  const IN_FIRST = "Probna rečenica iz prve kartice";
+  const IN_FIRST = "Sintetična rečenica iz prve kartice";
   await typeAtEnd(page, IN_FIRST);
   await expect.poll(received(server, IN_FIRST), { timeout: 30_000 }).toBe(true);
   const sent = server.commits.length;
@@ -303,13 +303,13 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   await expect(other).toHaveAttribute("contenteditable", "false");
   await expect(second.getByText(/Zadnje spremanje na poslužitelju:/)).toBeVisible();
   await other.click();
-  await second.keyboard.type(" Probna rečenica koja se ne smije spremiti");
+  await second.keyboard.type(" Sintetična rečenica koja se ne smije spremiti");
   await second.waitForTimeout(3_000);
   expect(server.commits).toHaveLength(sent);
   await expect(other).not.toContainText("koja se ne smije spremiti");
 
   // The first tab is untouched and keeps working; closing the second changes nothing in the text.
-  const MORE = "Probna daljnja rečenica prve kartice";
+  const MORE = "Sintetična daljnja rečenica prve kartice";
   await first.focus();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(` ${MORE}`);

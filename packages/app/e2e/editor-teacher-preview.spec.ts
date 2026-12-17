@@ -8,8 +8,8 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5b";
 const OTHER = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e2b";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e2a";
 const DOC = "izmisljeni-objavljeni-rad";
-const TITLE = "Probni seminar o planinskim stazama";
-const TEXT = "Objavljena rečenica iz probnog rada.";
+const TITLE = "Sintetični seminar o planinskim stazama";
+const TEXT = "Objavljena rečenica iz sintetičnog rada.";
 const DUE = "2099-12-15T22:59:00.000Z";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const IMAGE_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAJ0lEQVR4nGMUsWliwAaYsIoyMDCwQKizTSfhQsZ15vh0kC7BSLKrAHAwBLWbt8npAAAAAElFTkSuQmCC";
@@ -33,12 +33,12 @@ async function server(page: Page, { noticeFirst = false, listed = ID, image }: {
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: {
-      roles: ["student"], institution: { slug: "izmisljeni-fakultet", displayName: "Probni fakultet" },
+      roles: ["student"], institution: { slug: "izmisljeni-fakultet", displayName: "Sintetični fakultet" },
       displayName: null, journalScope: "b".repeat(64), sessionTag: "a".repeat(64),
     },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [{ id: ID, title: TITLE, dueAt: DUE, noticeFirst }] }] },
+    json: { courses: [{ id: COURSE, name: "Sintetični kolegij", assignments: [{ id: ID, title: TITLE, dueAt: DUE, noticeFirst }] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: state }] },
@@ -46,7 +46,7 @@ async function server(page: Page, { noticeFirst = false, listed = ID, image }: {
   await page.route("**/api/v1/student/works", (route) => {
     workReads += 1;
     return route.fulfill({ json: { works: [{
-      workId: DOC, assignmentId: listed, assignmentTitle: TITLE, courseId: COURSE, courseName: "Probni kolegij",
+      workId: DOC, assignmentId: listed, assignmentTitle: TITLE, courseId: COURSE, courseName: "Sintetični kolegij",
       academicYear: "2099/2100", dueAt: DUE, revision: 1, state, submittedAt: submittedV4 ? DUE : null, language: "hr", workKind: "text",
     }] } });
   });

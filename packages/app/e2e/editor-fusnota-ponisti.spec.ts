@@ -27,9 +27,9 @@ for (const node of manuscript.nodes) {
 }
 const jcs = canonicalizeJcs(manuscript);
 
-const FIRST_NOTE = "Probna prva napomena.";
-const SECOND_NOTE = "Probna druga napomena.";
-const BODY_ADDITION = " (probna dopuna)";
+const FIRST_NOTE = "Sintetična prva napomena.";
+const SECOND_NOTE = "Sintetična druga napomena.";
+const BODY_ADDITION = " (sintetična dopuna)";
 
 async function openWork(page: Page) {
   const fake = generatedServer("puno");
