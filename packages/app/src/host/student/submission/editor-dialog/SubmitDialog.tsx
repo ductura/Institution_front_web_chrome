@@ -31,6 +31,7 @@ import { dialogLateLine, type Timing } from "../submit/timing";
 import { LATE_WHY_ID, useSubmit, WHY_ID } from "../submit/use-submit";
 import { editorSubmitText as t } from "./messages.hr";
 import { checkRows, verdictOf, type CheckGo, type CheckRow, type EditorChecks } from "./model";
+import { Glyph, INFO } from "../../../editor/dialogs-b/Glyph";
 import styles from "./SubmitDialog.module.css";
 
 export type SubmitDialogProps = {
@@ -61,7 +62,7 @@ export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
   if (!open) return null;
   if (props.timing === null) {
     return (
-      <Dialog open title={t.checkTitle} onClose={props.onClose}
+      <Dialog open sheet wide title={t.checkTitle} onClose={props.onClose}
         actions={<Button tone="secondary" onClick={props.onClose}>{t.cancel}</Button>}>
         <StepLoading message={st.loading} />
       </Dialog>
@@ -72,16 +73,22 @@ export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
 
 type Step = 0 | 2;
 
+// ED-OGL-6: the sample's `.entry` rows of `submit()` (ogledni-rad review.js): a stop carries CircleAlert,
+// a warning Info, as the sample marks `ok===false` and `ok===null`. The way to the place stays its own button.
+const CIRCLE_ALERT = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v4M12 16h.01";
+const SEND = "M14.5 21.5a.5.5 0 0 0 .9-.1L21.9 2.6a.5.5 0 0 0-.6-.6L2.6 8.6a.5.5 0 0 0-.1.9l7.9 3.2a2 2 0 0 1 1.1 1.1zM21.8 2.2 10.9 13.1";
+
 function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
   const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
+  const block = row.severity === "block";
   return (
-    <div className={styles.fx}>
-      <span className={`${styles.s} ${row.severity === "block" ? styles.block : styles.warn}`} aria-hidden="true">{row.severity === "block" ? "×" : "!"}</span>
-      <span>
-        <b><span className={styles.srOnly}>{row.severity === "block" ? t.blocks : t.warns}</span>{row.title}</b>
-        <span className={styles.d}>{row.detail}</span>
-        <button type="button" className={styles.go} onClick={() => onGo(row.go)}>{label}</button>
+    <div className={styles.entry} data-severity={row.severity}>
+      <span className={`${styles.icon} ${block ? styles.block : styles.warn}`}><Glyph d={block ? CIRCLE_ALERT : INFO} /></span>
+      <span className={styles.text}>
+        <b><span className={styles.srOnly}>{block ? t.blocks : t.warns}</span>{row.title}</b>
+        <small>{row.detail}</small>
       </span>
+      <button type="button" className={styles.go} onClick={() => onGo(row.go)}>{label}</button>
     </div>
   );
 }
@@ -159,11 +166,11 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
     const blockedNow = held || !proceed;
     return (
-      <Dialog open wide title={st.submit} onClose={close} initialFocus={intro} dismissible={decl.confirm !== "sending"}
+      <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={decl.confirm !== "sending"}
         actions={(
           <>
             <Button tone="secondary" onClick={close}>{t.cancel}</Button>
-            <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}>{t.confirmSubmit}</Button>
+            <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}><Glyph d={SEND} />{t.confirmSubmit}</Button>
           </>
         )}>
         <div className={styles.infoBox} tabIndex={-1}>
@@ -224,7 +231,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   if (s.newer !== null) {
     const newer = s.newer;
     return (
-      <Dialog open title={st.newer.title} onClose={close} initialFocus={intro} dismissible={!s.sending}
+      <Dialog open sheet title={st.newer.title} onClose={close} initialFocus={intro} dismissible={!s.sending}
         error={newer.notSent && !s.sending ? fill(st.newer.notSent, { n: newer.confirmed.revision }) : undefined}
         actions={(
           <>
@@ -241,7 +248,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   }
   if (s.next !== null && !s.next.retry) {
     return (
-      <Dialog open title={st.dialogTitle} onClose={close} initialFocus={intro}
+      <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro}
         actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
         {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
         <div className={styles.infoBox}><b>{title}</b><span>{fill(t.infoLine, { words: s.words, due: s.dueText })}</span></div>
@@ -255,7 +262,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   const next = s.next;
   const attached = s.gate.kind === "confirmed" && s.attached !== null && s.attached !== "loading" ? s.attached.attached : 0;
   return (
-    <Dialog open title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!s.sending}
+    <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!s.sending}
       actions={(
         <>
           <Button tone="secondary" aria-disabled={s.sending || undefined} onClick={back}>{t.back}</Button>

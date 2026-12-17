@@ -152,9 +152,11 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(text).toContain(t.blocksGroup);
     expect(text).toContain(t.warnsGroup);
     expect(text.indexOf(t.blocksGroup)).toBeLessThan(text.indexOf(t.warnsGroup));
-    const icons = [...dialog().querySelectorAll('span[aria-hidden="true"]')].map((el) => el.textContent);
-    expect(icons).toContain("×");
-    expect(icons).toContain("!");
+    // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
+    const iconOf = (severity: string) => dialog().querySelector(`[data-severity="${severity}"] svg[aria-hidden="true"] path`)?.getAttribute("d");
+    expect(iconOf("block")).toBeTruthy();
+    expect(iconOf("warn")).toBeTruthy();
+    expect(iconOf("block")).not.toBe(iconOf("warn"));
     await click(button(t.goToPlace));
     expect(onGoToPos).toHaveBeenCalledWith(42);
   });

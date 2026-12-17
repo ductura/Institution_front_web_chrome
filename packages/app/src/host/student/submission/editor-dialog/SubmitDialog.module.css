@@ -1,136 +1,124 @@
-/* ED-PREDAJA: the prototype's submission dialog (docs/prototip/editor/editor.css: .steps, .fx, .s, .check, .ptitle, .q, .muted). */
-.steps {
-  display: flex;
-  gap: 6px;
-  margin: 10px 0 14px;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: var(--ink-3);
-  flex-wrap: wrap;
-}
+/* ED-OGL-6: the sample editor's submission dialog (public/ogledni-rad editor.css: .infoBox, .entry, .note,
+   .check, #modal h3), drawn with the sheet's --pk-* tokens. Only the look is the sample's; the rows, groups
+   and the declaration are the app's own (ED-PREDAJA, STUD-6). */
 
-.steps > li {
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--rule-2);
-}
-
-.steps > .cur {
-  border-color: var(--accent);
-  color: var(--ink);
-}
-
-/* STUD-6 (package .infoBox): the work's name and its facts at the top of the wide dialog. */
+/* Package .infoBox: the work's name and its facts at the top of the wide dialog. */
 .infoBox {
   display: grid;
   gap: 4px;
-  margin: 0 0 14px;
+  margin: 10px 0 14px;
   padding: 15px 16px;
-  background: var(--card, var(--well));
-  border: 1px solid var(--rule-2);
+  background: var(--pk-soft, var(--well));
+  border: 1px solid var(--pk-edge, var(--rule-2));
   border-radius: 13px;
   overflow-wrap: anywhere;
 }
 
+.infoBox:first-child {
+  margin-top: 0;
+}
+
+.infoBox > b {
+  font-size: 15.04px;
+  font-weight: 540;
+}
+
 .infoBox > span {
-  color: var(--ink-2);
+  color: var(--pk-note, var(--ink-2));
   font-size: 0.9rem;
+  line-height: 1.5;
 }
 
 .intro {
   margin: 0 0 8px;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
-.intro:focus {
-  outline: none;
-}
-
-.intro:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
-.fx {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--rule-2);
-  width: 100%;
-  text-align: left;
-}
-
-.fx:last-child {
-  border-bottom: 0;
-}
-
-.s {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 12px;
-  font-weight: 600;
-  margin-top: 1px;
-}
-
-.block {
-  background: var(--error-soft);
-  color: var(--error);
-}
-
-.warn {
-  background: var(--warn-soft);
-  color: var(--warn);
-}
-
-/* A warning is a rounded square, a stop a circle, so the two groups differ by shape as well as colour. */
-.warn {
-  border-radius: 6px;
-}
-
-.go {
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  font-size: 12.5px;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
-.go:focus-visible,
-.infoBox:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-
+.intro:focus,
 .infoBox:focus {
   outline: none;
 }
 
-.fx b {
-  font-weight: 600;
-  display: block;
+.intro:focus-visible,
+.infoBox:focus-visible,
+.go:focus-visible {
+  outline: 2px solid var(--pk-focus, var(--focus-ring));
+  outline-offset: 2px;
 }
 
-.d {
-  color: var(--ink-2);
-  font-size: 12.5px;
-  display: block;
+/* Package .entry: icon, the title over its detail, and the way to the place at the end. */
+.entry {
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  padding: 13px 6px;
+  border-bottom: 1px solid var(--pk-line, var(--rule-2));
 }
 
+.entry:last-child {
+  border-bottom: 0;
+}
+
+.icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-top: 1px;
+}
+
+.block {
+  color: var(--error);
+}
+
+.warn {
+  color: var(--pk-icon, var(--ink-3));
+}
+
+.text {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  line-height: 20.7px;
+}
+
+.text b {
+  font-size: 15.04px;
+  font-weight: 540;
+}
+
+.text small {
+  font-size: 13.68px;
+  line-height: 18.468px;
+  color: var(--pk-note, var(--ink-2));
+}
+
+.go {
+  flex: none;
+  align-self: center;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--pk-note, var(--accent));
+  font: inherit;
+  font-size: 13.68px;
+  cursor: pointer;
+}
+
+.go:hover {
+  color: var(--ink);
+  background: var(--pk-field, transparent);
+}
+
+/* Package .check: the confirmation checkbox. */
 .check {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: flex-start;
-  margin: 6px 0;
-  font-size: 13px;
+  padding: 11px 0;
+  font-size: 0.9rem;
 }
 
 .check input {
@@ -141,32 +129,33 @@
   flex: none;
 }
 
+/* Package #modal h3: the headings of the groups inside the dialog. */
 .ptitle {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  margin: 16px 0 8px;
+  font-size: 1.03rem;
+  font-weight: 540;
+  color: var(--ink);
+  margin: 14px 0 9px;
 }
 
 .ptitle:first-child {
   margin-top: 0;
 }
 
+/* Package .note: muted, small. */
 .muted {
-  color: var(--ink-3);
-  font-size: 12px;
+  color: var(--pk-note, var(--ink-3));
+  font-size: 0.855rem;
+  margin: 10px 0 15px;
 }
 
 .q {
-  font-family: var(--ff-display);
-  font-size: 14px;
-  color: var(--ink-2);
+  font-size: 0.9rem;
+  color: var(--pk-note, var(--ink-2));
   margin: 6px 0;
-  padding: 4px 8px;
-  background: var(--well);
-  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  background: var(--pk-soft, var(--well));
+  border: 1px solid var(--pk-edge, var(--rule-2));
+  border-radius: 13px;
 }
 
 .srOnly {
