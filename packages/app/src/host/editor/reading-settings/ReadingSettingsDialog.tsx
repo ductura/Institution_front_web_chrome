@@ -5,6 +5,7 @@
 // Everything stays in this browser (localStorage); nothing here reads or writes the document or calls the server.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button, Checkbox, Dialog, SegmentedControl, Select } from "@ductura/ui";
+import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/typewriter";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
@@ -27,6 +28,10 @@ export const FONT_OPTIONS = [
   { value: "standard", label: t.font.standard },
   { value: "dyslexia", label: t.font.dyslexia },
 ] as const;
+export const DENSITY_OPTIONS = [
+  { value: "full", label: t.density.full },
+  { value: "compact", label: t.density.compact },
+] as const;
 export const RATE_OPTIONS = READ_ALOUD_RATE_STEPS.map((step) => ({ value: String(step), label: rateLabels[step] }));
 
 /** A value chosen on screen: only a step of the closed set passes, anything else is refused (null). */
@@ -36,13 +41,14 @@ export const chosenRate = (value: string): ReadAloudRate | null => {
 };
 
 /** The font, reading mode and speed are at their defaults. */
-export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate): boolean =>
-  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1;
+export const readingSettingsAreDefault = (prefs: ReadingPrefs, rate: ReadAloudRate, typewriter = false): boolean =>
+  (Object.keys(DEFAULT_READING_PREFS) as ReadingPrefKey[]).every((k) => prefs[k] === DEFAULT_READING_PREFS[k]) && rate === 1 && !typewriter;
 
 /** "Zadano": every reading preference and the speed back to their defaults, in the store and on <html>. */
 export function resetReadingSettings(store: ReadingStore): void {
   store.reset();
   resetReadAloudRateNow();
+  setTypewriter(false);
 }
 
 
@@ -65,13 +71,14 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   const sheetTheme = useSheetTheme();
   const prefs = useSyncExternalStore(store.subscribe, store.get, store.get);
   const rate = useSyncExternalStore(subscribeReadAloudRate, readAloudRate, readAloudRate);
+  const typewriter = useSyncExternalStore(subscribeTypewriter, getTypewriter, () => false);
   const [resetDone, setResetDone] = useState(false);
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
-  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate)) setResetDone(false); }, [prefs, rate]);
+  useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter)) setResetDone(false); }, [prefs, rate, typewriter]);
   return (
     <Dialog open={open} sheet title={t.title} onClose={onClose} wide
       actions={<>
-        <Button tone="quiet" disabled={readingSettingsAreDefault(prefs, rate)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</Button>
+        <Button tone="quiet" disabled={readingSettingsAreDefault(prefs, rate, typewriter)} onClick={() => { resetReadingSettings(store); setResetDone(true); }}>{t.reset}</Button>
         <Button onClick={onClose}>{t.done}</Button>
       </>}>
       {view !== undefined ? (
@@ -83,6 +90,8 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
               onChange={(e) => view.onSheet(e.currentTarget.value === "dark" ? "dark" : "light")} />
             <Select label={t.font.label} value={prefs.font} options={FONT_OPTIONS}
               onChange={(e) => { if (isStep("font", e.currentTarget.value)) store.set("font", e.currentTarget.value); }} />
+            <Select label={t.density.label} value={prefs.density} options={DENSITY_OPTIONS}
+              onChange={(e) => { if (isStep("density", e.currentTarget.value)) store.set("density", e.currentTarget.value); }} />
             <div>
               <h3 className={dialogStyles.fieldTitle}>{t.view.size(view.zoomPercent)}</h3>
               <div className={dialogStyles.pairInline}>
@@ -98,6 +107,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           <p>{t.font.help}</p>
           <div className={dialogStyles.checks}>
             {view.toggles.map((x) => <Checkbox key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
+            <Checkbox label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
           </div>
         </>
       ) : (
@@ -108,6 +118,9 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
           <SegmentedControl label={t.font.label} options={FONT_OPTIONS} value={prefs.font}
             onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
           <p>{t.font.help}</p>
+          <Select label={t.density.label} value={prefs.density} options={DENSITY_OPTIONS}
+            onChange={(e) => { if (isStep("density", e.currentTarget.value)) store.set("density", e.currentTarget.value); }} />
+          <Checkbox label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
         </>
       )}
       <p role="status">{resetDone ? t.resetDone : ""}</p>

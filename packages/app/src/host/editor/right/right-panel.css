@@ -254,3 +254,6 @@
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
 }
+
+/* ED-OGL-7: panel density "Zbijeno" (the sample's .compact): tighter lists in the side panels. */
+html[data-reading-density="compact"] .mentor-tab__threads > :not([data-comments-root]) { margin-top: 6px; }

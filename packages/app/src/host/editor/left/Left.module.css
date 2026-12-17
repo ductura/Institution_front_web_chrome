@@ -118,3 +118,6 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
 @media print {
   .chapterTail { display: none; }
 }
+
+/* ED-OGL-7: panel density "Zbijeno". */
+:global(html[data-reading-density="compact"]) .list { gap: 3px; }

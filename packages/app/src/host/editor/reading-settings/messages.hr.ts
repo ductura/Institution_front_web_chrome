@@ -24,6 +24,8 @@ export const readingSettingsHr = {
     sheet: "Papir", sheetLight: "Svijetli", sheetDark: "Tamni",
     size: (percent: number) => `Veličina teksta ${percent} %`, smaller: "Manji", larger: "Veći", sizeSlider: "Veličina teksta od 85 do 170 posto",
   },
+  density: { label: "Gustoća panela", full: "Prostrano", compact: "Zbijeno" },
+  typewriter: "Zadrži redak pisanja u sredini",
   reset: "Vrati na zadano",
   resetDone: "Prikaz i čitanje vraćeni su na zadano.",
   done: "Gotovo",

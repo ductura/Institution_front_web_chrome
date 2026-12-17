@@ -40,6 +40,30 @@ export function saveTypewriter(on: boolean, storage: Pick<Storage, "setItem"> | 
   }
 }
 
+let current: boolean | null = null;
+const listeners = new Set<() => void>();
+
+/** The choice as the page holds it: read from storage once, then kept in memory (so it also holds when storage is blocked). */
+export function getTypewriter(): boolean {
+  return (current ??= loadTypewriter());
+}
+
+export function setTypewriter(on: boolean): void {
+  current = on;
+  saveTypewriter(on);
+  for (const listener of [...listeners]) listener();
+}
+
+export function subscribeTypewriter(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** Test seam: forget the remembered choice so the next read goes to storage again. */
+export function forgetTypewriter(): void {
+  current = null;
+}
+
 /**
  * Starts following the caret in `scrollBox`; returns the function that stops it. `getCaretRect` gives the caret's
  * rectangle (null when there is none). Scrolling is done once per animation frame.

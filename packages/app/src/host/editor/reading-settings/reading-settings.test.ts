@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DEFAULT_READING_PREFS, READING_PREFS_KEY, createReadingStore } from "../../shared/reading-prefs";
 import { ReadingSettingsDialog, chosenRate, readingSettingsAreDefault, resetReadingSettings } from "./ReadingSettingsDialog";
 import { readingSettingsHr as t } from "./messages.hr";
+import { TYPEWRITER_KEY, forgetTypewriter, getTypewriter, setTypewriter } from "../ogl-alati/typewriter";
 import { READ_ALOUD_RATE_KEY, loadReadAloudRate, readAloudRate, saveReadAloudRate } from "./rate-store";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -128,5 +129,30 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
     expect(toolbar).toContain('id: "reading-settings"');
     const own = ["ReadingSettingsDialog.tsx", "rate-store.ts"].map((f) => readFileSync(resolve(process.cwd(), "src/host/editor/reading-settings", f), "utf8")).join("\n");
     expect(own).not.toMatch(/fetch\(|callMigrationRoute|\/api\/v1/);
+  });
+});
+
+
+describe("panel density and typewriter (ED-OGL-7)", () => {
+  beforeEach(() => forgetTypewriter());
+  it("density goes on <html> and Zadano puts it back", () => {
+    const store = mount();
+    const select = [...host.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.textContent === t.density.compact)) as HTMLSelectElement | undefined;
+    expect(select).toBeDefined();
+    act(() => { store.set("density", "compact"); });
+    expect(document.documentElement.getAttribute("data-reading-density")).toBe("compact");
+    expect(readingSettingsAreDefault(store.get(), 1)).toBe(false);
+    act(() => { resetReadingSettings(store); });
+    expect(document.documentElement.getAttribute("data-reading-density")).toBe("full");
+  });
+  it("the typewriter toggle is saved, counts as a change, and Zadano turns it off", () => {
+    mount();
+    expect(readingSettingsAreDefault(DEFAULT_READING_PREFS, 1, true)).toBe(false);
+    act(() => { setTypewriter(true); });
+    expect(localStorage.getItem(TYPEWRITER_KEY)).toBe("1");
+    expect(getTypewriter()).toBe(true);
+    act(() => { resetReadingSettings(createReadingStore(localStorage, document.documentElement)); });
+    expect(getTypewriter()).toBe(false);
+    expect(localStorage.getItem(TYPEWRITER_KEY)).toBe("0");
   });
 });
