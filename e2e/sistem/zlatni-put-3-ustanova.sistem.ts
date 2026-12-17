@@ -74,7 +74,7 @@ test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja p
       const { courses } = await response.json() as {
         courses: { id: string; name: string; assignments: { id: string; title: string }[] }[];
       };
-      const course = courses.find(({ name }) => name === 'Izmišljeni seminar iz ekologije grada');
+      const course = courses.find(({ name }) => name === 'Seminar iz ekologije grada');
       const assignment = course?.assignments.find(({ title }) => title === 'Seminarski rad: kućno kompostiranje');
       if (!course || !assignment) throw new Error('U redovnom seedu nedostaje kolegij ili zadatak o kompostiranju.');
       return { courseId: course.id, assignmentId: assignment.id };

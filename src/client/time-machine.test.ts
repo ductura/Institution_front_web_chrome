@@ -26,6 +26,15 @@ describe("time machine client", () => {
     const read = await readTimeMachineVersions("d", createApi({ baseUrl, fetchImpl: async () => Response.json(body) }));
     expect(read).toEqual({ kind: "ready", versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", name: "Prije preslagivanja" }] });
   });
+  it("keeps the server's restore marker for a fresh history read", async () => {
+    const body = { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision: 1 }], nextBeforeRevision: null };
+    const api = createApi({ baseUrl, fetchImpl: async () => Response.json(body) });
+    expect(await readTimeMachineVersions("d", api)).toEqual({ kind: "ready", versions: body.versions });
+  });
+  it.each([0, 4, 5, Number.MAX_SAFE_INTEGER + 1, null, "1"])("rejects an invalid or non-earlier restore marker %s", async (restoredFromRevision) => {
+    const body = { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision }], nextBeforeRevision: null };
+    expect(await readTimeMachineVersions("d", createApi({ baseUrl, fetchImpl: async () => Response.json(body) }))).toEqual({ kind: "unavailable" });
+  });
   it("names the newest saved text as a point, and tells nothing-saved and failures apart", async () => {
     const post = (body: unknown, status = 200) => {
       const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(body, { status }));

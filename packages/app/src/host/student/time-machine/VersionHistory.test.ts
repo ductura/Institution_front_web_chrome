@@ -12,7 +12,7 @@ import VersionHistory from "./VersionHistory";
 let host: HTMLDivElement | null = null;
 afterEach(() => { host?.remove(); host = null; });
 
-async function mount(port = fakeTimeMachinePort()) {
+async function mount(port: TimeMachinePort = fakeTimeMachinePort()) {
   host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
@@ -41,6 +41,17 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     const el = await mount(fakeTimeMachinePort([]));
     expect(el.textContent).toContain(text.historyEmpty);
     expect(el.querySelectorAll("li")).toHaveLength(0);
+  });
+  it("shows a recorded restore after opening the history again, without a local RestoreHost label", async () => {
+    const versions = [{ kind: "checkpoint" as const, revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision: 1 }];
+    const port: TimeMachinePort = fakeTimeMachinePort(versions);
+    const el = await mount(port);
+    const label = text.version("checkpoint", 4, versions[0]!.savedMinute, 1);
+    expect(el.querySelector("li button")?.textContent).toBe(label);
+    await act(async () => { (el.querySelector("li button") as HTMLButtonElement).click(); });
+    expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(text.historyShown(label));
+    host?.remove();
+    expect((await mount(port)).querySelector("li button")?.textContent).toBe(label);
   });
 
   it("offers a retry when the versions cannot be read", async () => {
