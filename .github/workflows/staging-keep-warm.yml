@@ -6,9 +6,11 @@ name: Staging keep-warm
 # redirect and masked, so neither is written here or shown in the public log.
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    # Weekdays 06:07-20:57 UTC only: two services warm all day would pass Render's 750 free hours a month.
+    - cron: "7-59/10 6-20 * * 1-5"
   workflow_dispatch:
-permissions: {}
+permissions:
+  contents: read
 concurrency:
   group: staging-keep-warm
   cancel-in-progress: true
@@ -28,7 +30,7 @@ jobs:
           code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$STAGING_URL/api/v1/health" || true)
           echo "server health: $code"
           loc=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 90 "$STAGING_URL/api/v1/auth/login" || true)
-          oidc=$(printf '%s' "$loc" | sed -nE 's#^(https://[^/]+).*#\1#p')
+          oidc=$(printf '%s' "$loc" | sed -nE 's#^(https://[A-Za-z0-9.:-]+).*#\1#p')
           if [ -n "$oidc" ]; then
             echo "::add-mask::$oidc"
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$oidc/.well-known/openid-configuration" || true)
