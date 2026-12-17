@@ -161,7 +161,7 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, client, rep
                   <VersionComparison mode="with" client={client} documentId={documentId} replayHref={replayHref} />
                 </section>
               ) : null}
-              {list.rows.length === 0 ? <p role="status">{t.empty}</p> : (
+              {list.rows.length === 0 ? <p role="status" className={styles.empty}>{t.empty}</p> : (
                 <section className={styles.section} aria-labelledby="work-history-list">
                   <h3 id="work-history-list">{t.listTitle}</h3>
                   {list.more ? <p data-older-versions>{t.more}</p> : null}
