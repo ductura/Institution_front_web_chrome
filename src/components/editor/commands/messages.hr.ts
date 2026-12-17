@@ -20,6 +20,13 @@ export const editorCommandsHr = {
   cleanText: "Čisti tekst: sakrij ili prikaži savjete",
   stash: "Odloži",
   toFootnote: "U fusnotu",
+  // ED-OGL-3 (prototype tools.js moveUp, moveDown, transform): labels as in the sample.
+  moveParagraphUp: "Pomakni odlomak gore",
+  moveParagraphDown: "Pomakni odlomak dolje",
+  changeSelection: "Promijeni odabir",
+  caseUp: "Promijeni odabir: VELIKA SLOVA",
+  caseLow: "Promijeni odabir: mala slova",
+  caseFirst: "Promijeni odabir: Početno veliko slovo",
   history: "Povijest rada",
   insertHint: "umetni",
   citeHint: "umetni iz izvora",

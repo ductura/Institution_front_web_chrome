@@ -95,6 +95,19 @@ describe("TextMenu", () => {
     expect(requestedAction(new CustomEvent("x", { detail: "cut" }))).toBeNull();
   });
 
+  it("changes the case of the selection and reports a paragraph at the document edge (ED-OGL-3)", async () => {
+    await mount();
+    select(1, 11);
+    await act(async () => { requestSelectionAction("caseUp"); });
+    expect(editor!.state.doc.textContent).toBe("IZMIŠLJENA rečenica o vrtu.");
+    select(1, 11);
+    await act(async () => { requestSelectionAction("caseLow"); });
+    expect(editor!.state.doc.textContent).toBe("izmišljena rečenica o vrtu.");
+    const before = editor!.state.doc.toJSON();
+    await act(async () => { requestSelectionAction("moveParagraphUp"); });
+    expect(editor!.state.doc.toJSON()).toEqual(before);
+  });
+
   it("offers both chart types when opening the menu with a V4 table selected", async () => {
     await mount(true, 4);
     const at = editor!.state.doc.content.size;

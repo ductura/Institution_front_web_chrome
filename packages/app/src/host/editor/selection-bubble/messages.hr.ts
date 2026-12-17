@@ -20,4 +20,7 @@ export const selectionBubbleHr = {
   stashed: "Tekst je odložen. Vraćate ga iz lijevog stupca, iz odjeljka Odloženo.",
   stashFailed: "Tekst nije odložen jer ga ovaj preglednik ne može spremiti.",
   failed: "To ovdje nije moguće.",
+  paragraphEdge: "Odlomak je na rubu dokumenta.",
+  paragraphMoved: "Odlomak je pomaknut.",
+  caseNothing: "Promjena slova ne mijenja označeni tekst.",
 } as const;
