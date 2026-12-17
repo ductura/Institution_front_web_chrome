@@ -24,7 +24,7 @@ it("keeps the submitted work, teacher feedback and revised attempt together afte
   const { assignmentId, documentId, revision } = initial;
   const corrected = { ...initial, revision: revision + 2, submissionId: "00000000-0000-4000-8000-000000000022",
     requestedAt: "2026-12-20T22:05:11.000000Z", signedAt: "2026-12-20T22:05:12.000000Z" };
-  const comment = "Izmišljena uputa za doradu zaključka.";
+  const comment = "Probna uputa za doradu zaključka.";
   const revisionDueAt = "2026-12-20T22:59:00.000Z";
   const returnedAt = "2026-12-20T21:40:00.000Z";
   const id = "00000000-0000-4000-8000-000000000a06";

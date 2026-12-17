@@ -29,8 +29,8 @@ export const wizardEntries = {
   Wizard: {
     prazno: () => wizard({ title: "", due: "" }),
     učitavanje: () => <RouteLoading label="Učitavanje čarobnjaka…" />,
-    greška: () => wizard({ title: "Izmišljeni seminar", due: "" }, async () => ({ ok: false, error: "Zadatak nije objavljen. Pokušajte ponovno." })),
-    puno: () => wizard({ title: "Izmišljeni seminar iz ekologije grada", due: "2027-01-30" }),
+    greška: () => wizard({ title: "Probni seminar", due: "" }, async () => ({ ok: false, error: "Zadatak nije objavljen. Pokušajte ponovno." })),
+    puno: () => wizard({ title: "Probni seminar iz ekologije grada", due: "2027-01-30" }),
     onemogućeno: () => <p>Izrada zadatka trenutačno nije dostupna.</p>,
   } satisfies Record<CatalogState, () => ReactNode>,
 };

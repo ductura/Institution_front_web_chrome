@@ -8,14 +8,14 @@ describe("literatureOf", () => {
   const lit = literatureOf(DOC);
   it("reads the sources with their labels and kinds", () => {
     expect(lit.sources.map((s) => [s.label, s.kind])).toEqual([
-      ["Izmišljena (2015)", "knjiga"], ["Autor i Drugi (2019)", "članak"], ["ZZP (2021)", "mrežni izvor"],
+      ["Probna (2015)", "knjiga"], ["Autor i Drugi (2019)", "članak"], ["ZZP (2021)", "mrežni izvor"],
     ]);
   });
   it("counts citations per source", () => {
     expect([lit.cites.get(A), lit.cites.get(B), lit.cites.get(C)]).toEqual([2, 1, undefined]);
   });
   it("lists the citations whose proof was requested, with the page", () => {
-    expect(lit.requests).toEqual([{ sourceId: A, label: "Izmišljena (2015)", page: "14", rq: "00000000-0000-4000-8000-0000000000f1" }]);
+    expect(lit.requests).toEqual([{ sourceId: A, label: "Probna (2015)", page: "14", rq: "00000000-0000-4000-8000-0000000000f1" }]);
   });
   it("gives empty lists for a document without sources (v1) and for anything else", () => {
     expect(literatureOf({ schemaVersion: 1, nodes: [] })).toEqual({ sources: [], cites: new Map(), requests: [] });
@@ -29,7 +29,7 @@ describe("overview", () => {
   it("sorts alphabetically and marks nothing new before the first review", () => {
     const rows = overviewRows(lit, null);
     expect(rows.map((r) => [r.label, r.cites, r.fresh])).toEqual([
-      ["Autor i Drugi (2019)", 1, false], ["Izmišljena (2015)", 2, false], ["ZZP (2021)", 0, false],
+      ["Autor i Drugi (2019)", 1, false], ["Probna (2015)", 2, false], ["ZZP (2021)", 0, false],
     ]);
     expect(overviewSummary(rows, null)).toBe("3 izvora, citirano 2, mentor još nije označio pregled");
   });

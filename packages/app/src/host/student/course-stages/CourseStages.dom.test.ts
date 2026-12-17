@@ -20,7 +20,7 @@ const stage = (id: string, title: string, state: string, extra: Record<string, u
   id, title, description: "", dueAt: "2026-12-10T22:59:00.000Z", state, everSubmitted: state !== "not_submitted", submittedRevisionId: null,
   submittedAt: null, revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null, ...extra,
 });
-const VIEW = (): StagesView => ({ kind: "ready", works: [{ workId: "w1", assignmentId: "a1", title: "Seminar", courseName: "Izmišljeni kolegij", milestones: [
+const VIEW = (): StagesView => ({ kind: "ready", works: [{ workId: "w1", assignmentId: "a1", title: "Seminar", courseName: "Probni kolegij", milestones: [
   stage(ID1, "Nacrt", "not_submitted"),
   stage(ID2, "Literatura", "submitted", { submittedAt: "2026-12-05T10:00:00.000Z" }),
   stage(ID3, "Uvod", "revision_requested", { revisionComment: "Dopunite uvod.", revisionDueAt: "2026-12-20T22:59:00.000Z" }),

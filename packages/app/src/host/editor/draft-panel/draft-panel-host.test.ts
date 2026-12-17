@@ -270,7 +270,7 @@ describe("DraftPanelHost over the server plan", () => {
     expect(remote).toMatchObject({ plan: { question: "Noviji lokalni unos", terms: [{ term: "Pojam" }] }, stateVersion: "4" });
   });
   it("keeps both new terms and requires a question choice when a delayed read puts the plan over its limit", async () => {
-    const term = (name: string) => ({ kind: "term" as const, term: name, definition: "Izmišljeni opis" });
+    const term = (name: string) => ({ kind: "term" as const, term: name, definition: "Probni opis" });
     const before = { ...EMPTY_PLAN, question: "Polazište", terms: Array.from({ length: MAX_PLAN_ITEMS - 1 }, (_, index) => term(`Pojam ${index + 1}`)) };
     let remote: VersionedRead = { kind: "ready", plan: before, stateVersion: "1", lastClearedVersion: "0" };
     let holdRead = false;
@@ -289,7 +289,7 @@ describe("DraftPanelHost over the server plan", () => {
     const el = await mountTransport(plans);
     holdRead = true;
     await type(field(el, "Pojam ili kratica"), "Pojam iz ove kartice");
-    await type(field(el, "Kako se pojam shvaća u ovom radu"), "Izmišljeni opis");
+    await type(field(el, "Kako se pojam shvaća u ovom radu"), "Probni opis");
     await click(byText(el, "Dodaj u pojmovnik"));
     const serverTerm = term("Pojam s drugog uređaja");
     remote = { kind: "ready", plan: { ...before, question: "Pitanje s drugog uređaja", terms: [...before.terms, serverTerm] }, stateVersion: "2", lastClearedVersion: "0" };

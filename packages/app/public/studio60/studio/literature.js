@@ -346,7 +346,7 @@
       <span class="d-note">${d.rows.length?'Uredi bilješke izravno u ćelijama. Literatura u radu ostaje nepromijenjena.':'Dodaj prvi izvor ili ga unesi u literaturu rada.'}</span>
       <span class="d-note" id="lit-save-note" role="status"></span>
     </div>
-    ${d.rows.some(r=>r.demo)?'<div class="lit-disclaimer">'+icon('BookOpenText',17)+' Skupine A, B i C izmišljeni su primjeri za usporedbu. Podaci iz priloga služe samo za vježbu.</div>':''}
+    ${d.rows.some(r=>r.demo)?'<div class="lit-disclaimer">'+icon('BookOpenText',17)+' Skupine A, B i C probni su primjeri za usporedbu. Podaci iz priloga služe samo za vježbu.</div>':''}
     ${d.rows.length?`<div class="d-between lit-compare">
       <label class="lit-check"><input id="lit-all" type="checkbox" ${rows.length&&rows.every(r=>u.chosen.includes(r.id))?'checked':''} ${!rows.length?'disabled':''}> Odaberi sve u prikazu</label>
       <div class="d-row"><span class="d-note">Odabrano · ${selected.length}</span>

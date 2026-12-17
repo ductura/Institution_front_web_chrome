@@ -95,7 +95,7 @@ describe("readLiveState", () => {
   });
 
   it("never shows a body that is not the exact document the ETag names", async () => {
-    const other = withText("Izmišljena rečenica.");
+    const other = withText("Probna rečenica.");
     const cases: Response[] = [
       reply(200, other, REVISION_ZERO_SHA256),
       reply(200, REVISION_ZERO_JCS),
@@ -142,7 +142,7 @@ describe("readLiveState", () => {
   });
 
   it("never shows submitted bytes that are not the document the ETag names (#826 A4)", async () => {
-    const other = withText("Izmišljena rečenica.");
+    const other = withText("Probna rečenica.");
     for (const response of [
       reply(200, other, REVISION_ZERO_SHA256, "submitted"),
       reply(200, REVISION_ZERO_JCS, undefined, "submitted"),
@@ -215,7 +215,7 @@ function harness(responses: (() => Response | Promise<Response>)[]) {
 
 describe("startLiveReader", () => {
   it("makes 288 conditional and initial reads in the first unchanged hour, then resumes fast on a change", async () => {
-    const second = withText("Druga izmišljena rečenica.");
+    const second = withText("Druga probna rečenica.");
     const hash = await sha256(second);
     const h = harness([
       () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256),
@@ -281,7 +281,7 @@ describe("startLiveReader", () => {
   });
 
   it("reads every second, keeps the shown document on 304 and takes each new one", async () => {
-    const second = withText("Izmišljena rečenica.");
+    const second = withText("Probna rečenica.");
     const secondHash = await sha256(second);
     const h = harness([
       () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256),
@@ -307,7 +307,7 @@ describe("startLiveReader", () => {
   });
 
   it("stamps the first receipt and each later change with the reader's own clock, never on a 304", async () => {
-    const second = withText("Druga izmišljena rečenica.");
+    const second = withText("Druga probna rečenica.");
     const secondHash = await sha256(second);
     const h = harness([
       () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256),
@@ -371,7 +371,7 @@ describe("startLiveReader", () => {
   });
 
   it("shows the submitted revision and keeps it through later answers and failures (#826 A5)", async () => {
-    const second = withText("Izmišljena rečenica.");
+    const second = withText("Probna rečenica.");
     const secondHash = await sha256(second);
     const h = harness([
       () => reply(200, REVISION_ZERO_JCS, REVISION_ZERO_SHA256, "submitted"),

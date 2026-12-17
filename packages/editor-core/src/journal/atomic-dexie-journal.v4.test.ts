@@ -43,7 +43,7 @@ function writtenV4(): CanonicalDocumentV4 {
   const doc = revisionZeroDocumentV4();
   return {
     ...doc,
-    nodes: [{ type: "paragraph", id: REVISION_ZERO_NODE_ID, children: [{ type: "text", text: "Izmišljena rečenica.", marks: [] }] }],
+    nodes: [{ type: "paragraph", id: REVISION_ZERO_NODE_ID, children: [{ type: "text", text: "Probna rečenica.", marks: [] }] }],
   } as CanonicalDocumentV4;
 }
 

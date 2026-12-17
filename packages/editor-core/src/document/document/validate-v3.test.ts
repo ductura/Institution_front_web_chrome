@@ -113,7 +113,7 @@ describe("classes 32 to 39 of contract v3 §10", () => {
 
   it("34: via is tidy text of 1 to 200 code points", () => {
     const citation = (via: unknown) => para({ type: "citation", sourceId: A, via });
-    for (const via of ["v", "v".repeat(200), "😀".repeat(200), "Izmišljeni, 1973"]) {
+    for (const via of ["v", "v".repeat(200), "😀".repeat(200), "Probni, 1973"]) {
       expect(errorsOf(citation(via)), via).toEqual([]);
     }
     for (const via of ["", "v".repeat(201), " a", "a ", "a​b", "a\nb", 1973, null]) {

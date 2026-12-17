@@ -13,7 +13,7 @@ afterEach(() => { editor?.destroy(); editor = null; });
 function setUp(): Editor {
   editor = new Editor({
     element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
-    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljeni odlomak." }] }] } as JSONContent,
+    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni odlomak." }] }] } as JSONContent,
   });
   editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
   editor.commands.setTextSelection(5);

@@ -146,7 +146,7 @@ export const hr = {
   },
   shell: {
     skipToContent: "Preskoči na sadržaj",
-    demoBadge: "Demo, izmišljeni podaci",
+    demoBadge: "Demo, probni podaci",
     // Design v3 shell (#476 6314969336): only static labels and the role the
     // server read; no names or counts the app does not have.
     sideNav: "Bočna navigacija",
@@ -224,7 +224,7 @@ export const hr = {
     intro: `Student piše, a nastavnik prati kako rad nastaje i komentira uz odlomke. ${APP_NAME} ne procjenjuje autorstvo ni korištenje AI-ja, a prije početka vidite što nastavnik vidi i od kada.`,
     enter: "Prijavi se i počni",
     aaiOnly: "Prijava isključivo preko AAI@EduHr.",
-    previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, izmišljeni podaci",
+    previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, probni podaci",
     previewSignature: "DUC 371.3, rad 07",
     previewTitle: "Gradski promet i održiva mobilnost",
     previewSection: "1. Uvod",
@@ -236,7 +236,7 @@ export const hr = {
     previewCommentAuthor: "Komentar nastavnice",
     previewCommentPlace: "uz odlomak 2",
     previewComment: "Dobar smjer. Pitanje suzite na jedan grad i navedite razdoblje koje promatrate.",
-    previewNote: "Izmišljeni primjer",
+    previewNote: "Probni primjer",
     forWhomTitle: "Dvije uloge, isti prikaz rada.",
     forWhomLead: `Sažetak nastanka rada isti je za studenta i nastavnika. ${APP_NAME} ne ocjenjuje proces pisanja.`,
     studentEyebrow: "Za studente",
@@ -347,13 +347,13 @@ export const hr = {
       placeholder: "Počnite pisati prvu rečenicu…",
       sampleText: "Gradovi sve češće mijenjaju pravila prometa.",
       sampleComment: "Suzite na jedan grad i navedite razdoblje.",
-      sampleCommentPlace: "uz odlomak 1, mentor (izmišljen)",
+      sampleCommentPlace: "uz odlomak 1, mentor (probni)",
       loading: "Učitavam probni prostor…",
     },
     replay: {
       eyebrow: "Premotavanje",
       title: "Vratite se kroz nastanak odlomka.",
-      lead: "Mentor zadatka i student mogu premotati kako je tekst nastajao, korak po korak. Ovo je izmišljen primjer, nitko ga nije napisao.",
+      lead: "Mentor zadatka i student mogu premotati kako je tekst nastajao, korak po korak. Ovo je probni primjer, nitko ga nije napisao.",
       empty: "Odlomak je na početku prazan.",
       start: "Početak",
       during: "Tijekom pisanja",
@@ -675,7 +675,7 @@ export const hr = {
       introMid: " pokazuje koliko je teksta bilo nakon svake sesije, a ",
       introGold: "zlatom",
       introEnd: " je označeno ono što je zalijepljeno, a ne napisano.",
-      sheetTitle: "Ductura u nastavi, završni rad, izmišljeni primjer",
+      sheetTitle: "Ductura u nastavi, završni rad, probni primjer",
       wordsAfter: " riječi, ",
       sessionsAfter: " sesija",
       chartLabel:
@@ -844,7 +844,7 @@ export const hr = {
         ],
         note: "Vrijeme je zaokruženo na 5 minuta.",
       },
-      example: "Rad, brojke, komentar i vremena su izmišljeni primjer.",
+      example: "Rad, brojke, komentar i vremena su probni primjer.",
     },
     privacy: {
       eyebrow: "PRIVATNOST",
@@ -916,7 +916,7 @@ export const hr = {
       courseName: "Uvod u sociologiju",
       task: "Seminarski rad",
       codeLabel: "KOD ZADATKA",
-      sample: "izmišljeni primjer",
+      sample: "probni primjer",
       back: "Stražnja strana privjeska",
       howTitle: "KAKO STUDENT ULAZI",
       steps: [
@@ -932,7 +932,7 @@ export const hr = {
       onboarding: { tag: "UVOĐENJE", body: "Traje jedan sastanak." },
       contact: "Javite se za uvođenje",
       flip: "Okrenite privjesak",
-      small: "Kolegij i kod su izmišljeni primjer. Tlocrt nije u mjerilu.",
+      small: "Kolegij i kod su probni primjer. Tlocrt nije u mjerilu.",
     },
     // The answers themselves are `faq.items`, without the try-out space the home page does not have.
     questions: {
@@ -2047,7 +2047,7 @@ export const hr = {
   recordLimits: {
     title: "Što zapis ne može pokazati",
     lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: utipkan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
-    exampleTitle: "Dvije izmišljene povijesti",
+    exampleTitle: "Dvije probne povijesti",
     exampleA: "Student A napisao je svoj tekst izvan Ducture i uvezao ga odjednom. Zapis pokazuje jedan uvoz.",
     exampleB: "Student B postupno je utipkao tekst koji je napisala druga osoba. Zapis pokazuje postupno pisanje u Ducturi.",
     conclusion: "Iz zapisa se ne vidi koji je od ta dva teksta student sam napisao. Ductura zato ne procjenjuje autorstvo: zapis olakšava razgovor o radu, a zaključak donosi čovjek.",
@@ -2938,7 +2938,7 @@ export const hr = {
     detailsBody: "Rad se piše u Ducturi. Nastavnik vidi rad dok nastaje.",
     blocked: "Druga kartica",
     table: "Tablica i oznake stanja",
-    tableCaption: "Predaje zadatka (izmišljeni podaci)",
+    tableCaption: "Predaje zadatka (probni podaci)",
     tableEmptyCaption: "Prazna tablica",
     tableLoadingCaption: "Tablica koja se učitava",
     tableEmpty: "Još nema predaja.",

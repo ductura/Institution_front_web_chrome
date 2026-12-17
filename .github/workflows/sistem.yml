@@ -6,7 +6,7 @@ name: Sistem
 # isporuka) i lokalni edge Preloadera na :8000 (`/` = Preloader, `/api/v1` =
 # server, `/aplikacija` = packages/app). Student ulazi kroz `/`. Zatim
 # `pnpm test:sistem` (INT-02..05 i INT-13, tok editora iz vala 1).
-# Prijava je samo lažni OIDC (D-09), svi podaci su izmišljeni (demo seed),
+# Prijava je samo lažni OIDC (D-09), svi podaci su probni (demo seed),
 # bez tajni.
 # Okidači (Daniel 25. 11., opcija 1 na WEB#682): ci.yml ga poziva kao posao
 # `sistem` (workflow_call), pa je dio ci-ok-a. `changes` u ci.yml ga uključuje

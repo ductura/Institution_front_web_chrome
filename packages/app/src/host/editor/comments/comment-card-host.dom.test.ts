@@ -26,8 +26,8 @@ const ids = [
   newNodeId(() => "00000000-0000-4000-8000-000000000001"),
   newNodeId(() => "00000000-0000-4000-8000-000000000002"),
 ] as const;
-const first = "Izmišljena tvrdnja.";
-const second = "Izmišljeni primjer.";
+const first = "Probna tvrdnja.";
+const second = "Probni primjer.";
 const thread = (index: number, nodeId: NodeId, quote: string): CommentThread => ({
   id: "thread-" + index,
   number: index + 1,
@@ -35,7 +35,7 @@ const thread = (index: number, nodeId: NodeId, quote: string): CommentThread => 
   anchor: { nodeId, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
   revision: null,
   kind: null,
-  comments: [{ id: "comment-" + index, role: "teacher", isOwn: false, body: "Izmišljeni komentar.", createdWindow: "2026-11-25T10:00:00.000Z", deletedWindow: null }],
+  comments: [{ id: "comment-" + index, role: "teacher", isOwn: false, body: "Probni komentar.", createdWindow: "2026-11-25T10:00:00.000Z", deletedWindow: null }],
 });
 const work: CanonicalDocumentV4 = {
   schemaVersion: 4,

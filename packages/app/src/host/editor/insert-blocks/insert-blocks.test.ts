@@ -12,8 +12,8 @@ let editor: Editor | null = null;
 afterEach(() => { editor?.destroy(); editor = null; });
 
 const doc = { type: "doc", content: [
-  { type: "paragraph", content: [{ type: "text", text: "Izmišljen prvi odlomak." }] },
-  { type: "paragraph", content: [{ type: "text", text: "Izmišljen drugi odlomak." }] },
+  { type: "paragraph", content: [{ type: "text", text: "Probni prvi odlomak." }] },
+  { type: "paragraph", content: [{ type: "text", text: "Probni drugi odlomak." }] },
 ] } as JSONContent;
 
 function v4() {
@@ -44,8 +44,8 @@ describe("insert blocks (ED-CIJELI)", () => {
     expect(own.source).toBe("izrada autora");
     e.commands.setNodeSelection(e.state.doc.child(0).nodeSize);
     expect(selectedTable(e)).not.toBeNull();
-    expect(e.chain().updateBlockAtom({ rows: [["a", "b"], ["c", "d"]], title: "Izmišljena tablica" }).run()).toBe(true);
-    expect(e.state.doc.child(1).attrs.title).toBe("Izmišljena tablica");
+    expect(e.chain().updateBlockAtom({ rows: [["a", "b"], ["c", "d"]], title: "Probna tablica" }).run()).toBe(true);
+    expect(e.state.doc.child(1).attrs.title).toBe("Probna tablica");
   });
 
   it("puts a page break after the caret's block and keeps the next paragraph after it", () => {

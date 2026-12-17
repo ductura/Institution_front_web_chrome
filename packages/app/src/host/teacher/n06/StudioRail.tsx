@@ -231,7 +231,7 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
         <a href={workHref + "/konzultacije"}><Icon name="records" />Zapisnici</a>
         <button type="button" onClick={() => onTool("appearance")}><Icon name="appearance" />Prikaz</button>
         <a className={s.practice} href={BASE_PATH + "/studio60/index.html?studio=home"} target="_blank" rel="noopener noreferrer"
-          title="Otvori vježbu u novoj kartici. Koristi samo izmišljene podatke jer se promjene čuvaju u pregledniku.">
+          title="Otvori vježbu u novoj kartici. Koristi samo probne podatke jer se promjene čuvaju u pregledniku.">
           <Icon name="practice" />Vježba na oglednom radu<span aria-hidden="true">↗</span>
         </a>
       </div>

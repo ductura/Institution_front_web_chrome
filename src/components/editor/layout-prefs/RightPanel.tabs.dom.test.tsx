@@ -103,7 +103,7 @@ describe("RightPanel icon-strip host", () => {
     root = createRoot(host);
     const pick = vi.fn();
     const show = (drawer: boolean) => act(() => root!.render(<RightPanel layout="c" drawer={drawer} settings={null}
-      selection="review" onSelect={pick} groups={["comments", "review"]} sections={{ comments: cards, review: <p>Izmišljeni pregled</p> }} />));
+      selection="review" onSelect={pick} groups={["comments", "review"]} sections={{ comments: cards, review: <p>Probni pregled</p> }} />));
     show(false);
     expect(host.querySelector('[data-layout="c"]')?.getAttribute("data-drawer")).toBe("false");
     act(() => host.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!.click());

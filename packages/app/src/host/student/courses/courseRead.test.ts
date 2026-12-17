@@ -51,12 +51,12 @@ describe("course page labels", () => {
 // DIZ-KOLEGIJ-STRANICA: the course's required literature, read from student.course-literature.get.
 describe("readCourseLiterature", () => {
   const lit = (r: unknown): (() => LiteratureCall) => () => (async () => r) as unknown as LiteratureCall;
-  const book = { id: "s1", type: "book", authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }, { kind: "organization", name: "Zavod" }], year: 2019, title: "Naslov", publisher: "Naklada" };
+  const book = { id: "s1", type: "book", authors: [{ kind: "person", family: "Probna", given: "Ana" }, { kind: "organization", name: "Zavod" }], year: 2019, title: "Naslov", publisher: "Naklada" };
 
   it("asks for the course and keeps the titles with their muted line", async () => {
     const calls: unknown[] = [];
     const call = (async (...a: unknown[]) => { calls.push(a); return { ok: true, status: 200, body: { sources: [{ id: "s1", record: book }] } }; }) as unknown as LiteratureCall;
-    expect(await readCourseLiterature(() => call, ID)).toEqual([{ id: "s1", title: "Naslov", detail: "A. Izmišljena, Zavod, Naklada, 2019." }]);
+    expect(await readCourseLiterature(() => call, ID)).toEqual([{ id: "s1", title: "Naslov", detail: "A. Probna, Zavod, Naklada, 2019." }]);
     expect(calls).toEqual([["student.course-literature.get", { params: { courseId: ID }, query: undefined, body: undefined }]]);
   });
 

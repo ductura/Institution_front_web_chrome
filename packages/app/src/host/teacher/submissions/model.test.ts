@@ -45,7 +45,7 @@ describe("submitted version read only", () => {
     expect(port.opened).toEqual([onTime.studentId]);
     expect(read.kind === "ready" && documentBlocks(read.version.document)).toEqual({
       kind: "ready",
-      blocks: [{ kind: "heading", text: "Izmišljeni naslov" }, { kind: "paragraph", text: "Izmišljeni odlomak predanog rada." }],
+      blocks: [{ kind: "heading", text: "Probni naslov" }, { kind: "paragraph", text: "Probni odlomak predanog rada." }],
     });
   });
 
@@ -114,7 +114,7 @@ describe("page states (PIL-D2-PREDAJE)", () => {
     expect(isOpening(null)).toBe(false);
     expect(isOpening({ assignmentId: "a", row: onTime, read: "loading" })).toBe(true);
     expect(isOpening({ assignmentId: "a", row: onTime, read: { kind: "nepoznato" } })).toBe(false);
-    expect(openLabel("Izmišljena Studentica")).toBe("Otvori verziju: Izmišljena Studentica");
+    expect(openLabel("Probna Studentica")).toBe("Otvori verziju: Probna Studentica");
   });
 });
 

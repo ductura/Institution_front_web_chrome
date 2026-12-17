@@ -21,7 +21,7 @@ afterEach(() => { act(() => root?.unmount()); host?.remove(); editor?.destroy();
 describe("editing an existing table", () => {
   it("drops merges, cell fills and the header fill that the dialog no longer submits", async () => {
     editor = new Editor({ element: document.createElement("div"), enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
-      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljen odlomak." }] }] } });
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni odlomak." }] }] } });
     editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
     editor.commands.setTextSelection(3);
     expect(insertTable(editor, { rows: [["a", "b"], ["c", ""]], header: true, headerFill: "#dce6f2", merges: [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }],

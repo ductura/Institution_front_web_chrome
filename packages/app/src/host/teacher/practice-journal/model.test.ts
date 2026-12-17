@@ -4,13 +4,13 @@ import type { MentoredWork } from "../../../../../../src/components/teacher/ment
 import type { Entry, Placement, Signoff } from "../../student/practice-journal/read";
 import { checkOpen, checkSign, placementRows, studentIndex, suggestedThrough, waitingFor } from "./model";
 
-const entry = (id: string, date: string, createdAt = `${date}T10:00:00.000Z`): Entry => ({ entryId: id, date, hours: 1, text: "Izmišljeni zapis", correctsEntryId: null, createdAt });
-const signoff = (through: string, signedAt: string): Signoff => ({ signoffId: `s-${through}`, throughDate: through, entryCount: 1, entriesSha256: "0".repeat(64), comment: null, signedAt, mentor: { id: "t1", givenName: "Mentor", familyName: "Izmišljeni" } });
-const placement = (id: string, mentorshipId: string, startsOn = "2026-03-02"): Placement => ({ placementId: id, mentorshipId, organisationName: "Izmišljena d.o.o.", startsOn, endsOn: "2026-06-30", entryCount: 0, signedThrough: null });
-const work = (mentorshipId: string, student: MentoredWork["student"]): MentoredWork => ({ mentorshipId, assignmentId: "a", documentId: null, student, title: "Izmišljeni rad", workType: "bachelor_thesis", workState: "not_started" });
+const entry = (id: string, date: string, createdAt = `${date}T10:00:00.000Z`): Entry => ({ entryId: id, date, hours: 1, text: "Probni zapis", correctsEntryId: null, createdAt });
+const signoff = (through: string, signedAt: string): Signoff => ({ signoffId: `s-${through}`, throughDate: through, entryCount: 1, entriesSha256: "0".repeat(64), comment: null, signedAt, mentor: { id: "t1", givenName: "Mentor", familyName: "Probni" } });
+const placement = (id: string, mentorshipId: string, startsOn = "2026-03-02"): Placement => ({ placementId: id, mentorshipId, organisationName: "Probna d.o.o.", startsOn, endsOn: "2026-06-30", entryCount: 0, signedThrough: null });
+const work = (mentorshipId: string, student: MentoredWork["student"]): MentoredWork => ({ mentorshipId, assignmentId: "a", documentId: null, student, title: "Probni rad", workType: "bachelor_thesis", workState: "not_started" });
 
 describe("checkOpen", () => {
-  const ok = { mentorshipId: "m1", organisationName: "Izmišljena d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" };
+  const ok = { mentorshipId: "m1", organisationName: "Probna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" };
   it("accepts a good draft and sends the NFC form of the name", () => {
     expect(checkOpen(ok, ["m1"])).toEqual({ ok: true, value: ok });
     const composed = checkOpen({ ...ok, organisationName: "C\u030c" }, ["m1"]);

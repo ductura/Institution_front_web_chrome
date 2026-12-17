@@ -16,8 +16,8 @@ const A1 = "00000000-0000-4000-8000-0000000000a1";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
 const row = (over: Record<string, unknown>) => ({
-  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Izmišljeni zadatak", label: null, state: null,
-  assignmentId: A1, courseId: C1, courseName: "Izmišljeni kolegij", mentorshipId: null, ...over,
+  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Probni zadatak", label: null, state: null,
+  assignmentId: A1, courseId: C1, courseName: "Probni kolegij", mentorshipId: null, ...over,
 });
 const ITEMS = [
   row({ title: "Drugi zadatak", kind: "consultation", courseId: C2, courseName: "Ekologija grada", at: "2026-12-09T09:00:00.000Z", day: "2026-12-09" }),
@@ -65,7 +65,7 @@ describe("TeacherCalendarPage in the browser", () => {
   it("asks for the week of today and lists the items by day with links", async () => {
     const { host, urls } = await mount([{ status: 200, body: { items: ITEMS } }]);
     expect(urls[0]).toContain("/api/v1/teacher/deadline-calendar?from=2026-12-07&to=2026-12-13");
-    expect(titles(host)).toEqual(["Drugi zadatak", "Izmišljeni zadatak"]);
+    expect(titles(host)).toEqual(["Drugi zadatak", "Probni zadatak"]);
     expect(host.querySelector("a")?.getAttribute("href")).toBe(`/aplikacija/nastavnik/zadatak/${A1}/predaje`);
     expect(host.textContent).toContain(t.resultCount(2));
     expect(host.textContent).toContain("23:59");
@@ -114,7 +114,7 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(host.querySelector("select")?.value).toBe(C2);
     expect(host.textContent).toContain(t.emptyFiltered);
     await pick(host, t.filters.course, "");
-    expect(titles(host)).toEqual(["Izmišljeni zadatak"]);
+    expect(titles(host)).toEqual(["Probni zadatak"]);
   });
 
   it("says an empty period is empty", async () => {

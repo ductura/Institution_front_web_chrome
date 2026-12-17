@@ -28,11 +28,11 @@ async function slidesWork(page: Page) {
   const seen: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/api/")) seen.push(new URL(request.url()).pathname); });
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-v13" },
+    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-v13" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljena prezentacija o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, documentKind: "slides" },
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+      { id: ID, title: "Probna prezentacija o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, documentKind: "slides" },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({

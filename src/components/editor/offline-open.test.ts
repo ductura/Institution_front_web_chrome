@@ -155,7 +155,7 @@ describe("ED-OFFLINE-OTVORI: nothing of a person stays", () => {
 });
 
 // The host page's frame of one work: only that course with only that row, and only that work row.
-const COURSE = { id: "kolegij-1", name: "Izmišljeni kolegij", assignments: [{ id: WORK, title: "Izmišljeni rad" }, { id: "zadatak-b", title: "Drugi rad" }] };
+const COURSE = { id: "kolegij-1", name: "Probni kolegij", assignments: [{ id: WORK, title: "Probni rad" }, { id: "zadatak-b", title: "Drugi rad" }] };
 const ASSIGNMENTS = { courses: [{ id: "kolegij-0", name: "Drugi kolegij", assignments: [] }, COURSE] };
 const WORK_ROWS = { assignments: [{ assignmentId: "zadatak-b", workState: "draft" }, { assignmentId: WORK, workState: "draft" }] };
 const FRAME_KEY = `${FRAME_KEY_PREFIX}${WORK}`;
@@ -163,7 +163,7 @@ const FRAME_KEY = `${FRAME_KEY_PREFIX}${WORK}`;
 describe("ED-OFFLINE-OTVORI: the host frame opens offline only with the work, for its own person", () => {
   it("keeps only this work's course row and work row, never another work", () => {
     expect(frameOf(WORK, ASSIGNMENTS, WORK_ROWS)).toEqual({
-      assignments: { courses: [{ ...COURSE, assignments: [{ id: WORK, title: "Izmišljeni rad" }] }] },
+      assignments: { courses: [{ ...COURSE, assignments: [{ id: WORK, title: "Probni rad" }] }] },
       work: { assignments: [{ assignmentId: WORK, workState: "draft" }] },
     });
     expect(frameOf("zadatak-x", ASSIGNMENTS, WORK_ROWS)).toBeNull();
@@ -172,10 +172,10 @@ describe("ED-OFFLINE-OTVORI: the host frame opens offline only with the work, fo
   });
 
   it("keeps only the fields the page reads: a description, a note or a grade the server adds is never stored", () => {
-    const course = { ...COURSE, teacherNote: "izmišljena napomena", assignments: [{ id: WORK, title: "Izmišljeni rad", description: "izmišljeni opis", rubric: { points: 10 } }] };
-    const rows = { assignments: [{ assignmentId: WORK, workState: "draft", grade: "izmišljena ocjena" }] };
+    const course = { ...COURSE, teacherNote: "probna napomena", assignments: [{ id: WORK, title: "Probni rad", description: "probni opis", rubric: { points: 10 } }] };
+    const rows = { assignments: [{ assignmentId: WORK, workState: "draft", grade: "probna ocjena" }] };
     expect(frameOf(WORK, { courses: [course] }, rows)).toEqual({
-      assignments: { courses: [{ id: "kolegij-1", name: "Izmišljeni kolegij", assignments: [{ id: WORK, title: "Izmišljeni rad" }] }] },
+      assignments: { courses: [{ id: "kolegij-1", name: "Probni kolegij", assignments: [{ id: WORK, title: "Probni rad" }] }] },
       work: { assignments: [{ assignmentId: WORK, workState: "draft" }] },
     });
   });

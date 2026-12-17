@@ -21,7 +21,7 @@ function fake(v: Vector, retryAfter: string | null = null) {
 const INPUT: ProblemReportInput = {
   appVersion: "1.4.0",
   category: "technical",
-  description: "Izmišljeni opis: gumb za spremanje ne reagira.",
+  description: "Probni opis: gumb za spremanje ne reagira.",
   pathname: "/zadaci",
   syncState: "SYNCED",
   userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",

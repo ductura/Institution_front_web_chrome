@@ -16,7 +16,7 @@ function make(editable = true) {
   editor = new Editor({
     element: document.createElement("div"), extensions: createEditorExtensionsV3(), editable,
     content: { type: "doc", content: [
-      { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Prvi izmišljeni odlomak." }] },
+      { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Prvi probni odlomak." }] },
       { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID2 }, content: [{ type: "text", text: "Drugi odlomak." }] },
     ] },
   });
@@ -29,7 +29,7 @@ describe("Označeno u fusnotu (ED-95)", () => {
     e.commands.setTextSelection({ from: 6, to: 16 });
     expect(selectionToFootnote(e, 3)).toBe("done");
     expect(e.state.doc.child(0).textContent).toBe("Prvi  odlomak.");
-    expect(footnotesOf(e.state.doc).map((f) => f.text)).toEqual(["izmišljeni"]);
+    expect(footnotesOf(e.state.doc).map((f) => f.text)).toEqual(["probni"]);
   });
 
   it("asks for text within one paragraph", () => {
@@ -45,7 +45,7 @@ describe("Označeno u fusnotu (ED-95)", () => {
     const e = make();
     e.commands.setTextSelection({ from: 6, to: 16 });
     expect(selectionToFootnote(e, 2)).toBe("failed");
-    expect(e.state.doc.child(0).textContent).toBe("Prvi izmišljeni odlomak.");
+    expect(e.state.doc.child(0).textContent).toBe("Prvi probni odlomak.");
     e.destroy();
     const locked = make(false);
     locked.commands.setTextSelection({ from: 6, to: 16 });

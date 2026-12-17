@@ -10,7 +10,7 @@ import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const viewport = { width: 1920, height: 1000 };
-const text = "Izmišljeni primjer";
+const text = "Probni primjer";
 const paragraph = {
   type: "paragraph", id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   children: [{ type: "text", text, marks: [] }],

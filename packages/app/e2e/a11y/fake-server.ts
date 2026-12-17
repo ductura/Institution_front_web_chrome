@@ -9,8 +9,8 @@ import type { Page } from "@playwright/test";
 
 export type Role = "student" | "teacher" | "institution_admin" | "network_engineer" | null;
 
-export const INSTITUTION = "Izmišljeni fakultet za provjeru pristupačnosti";
-/** "Izmišljeni zadatak 1" of the "ready" vector of student.assignments.get, and its course. */
+export const INSTITUTION = "Probni fakultet za provjeru pristupačnosti";
+/** "Probni zadatak 1" of the "ready" vector of student.assignments.get, and its course. */
 export const ASSIGNMENT_ID = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e01";
 export const COURSE_ID = "0b9f6c1e-1d2a-4c3b-8e4f-5a6b7c8d9e01";
 
@@ -37,7 +37,7 @@ export async function fakeServer(page: Page, role: Role) {
     seen.me += 1;
     return route.fulfill(role === null
       ? json({ code: "unauthenticated" }, 401)
-      : json({ role, displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } }));
+      : json({ role, displayName: "Iva Probna", institution: { slug: "izm", displayName: INSTITUTION } }));
   });
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill(json({ locale: null })));
   await page.route("**/api/v1/status", (route) => route.fulfill(json(STATUS)));

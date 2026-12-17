@@ -55,7 +55,7 @@
       "status": "explicit",
       "rule": "Popis je poredan po redu prvog navođenja, ne abecedno; svaki redak počinje brojem u uglatim zagradama",
       "examples": [
-        "[1] Horvat, Ana (2020) Primjer knjige. Zagreb: Izmišljena naklada."
+        "[1] Horvat, Ana (2020) Primjer knjige. Zagreb: Probna naklada."
       ],
       "source": "IEEE stil citiranja (numerički, uglate zagrade)"
     },

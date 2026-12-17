@@ -19,7 +19,7 @@ for (const proto of [Range.prototype, Element.prototype] as { getClientRects: un
 }
 
 const WORK = "00000000-0000-4000-8000-0000000000e7";
-const TEXT = "Izmišljena rečenica o vrtu.";
+const TEXT = "Probna rečenica o vrtu.";
 let editor: Editor | null = null;
 let root: Root | null = null;
 afterEach(() => {
@@ -128,7 +128,7 @@ describe("SelectionBubble", () => {
     await mount();
     await select();
     await act(async () => { button("Odloži").click(); });
-    expect(editor!.state.doc.textContent).toBe("Izmišljena  o vrtu.");
+    expect(editor!.state.doc.textContent).toBe("Probna  o vrtu.");
     expect(JSON.stringify(Object.values({ ...localStorage }))).toContain("rečenica");
   });
 

@@ -48,7 +48,7 @@ const call = async (id, input) => {
     const versionId = vid === 'ver-1' ? NEW1 : NEW2;
     return { versionId, milestoneId: M1, contentSha256: 'c'.repeat(64), source: 'import', evidenceKind: 'imported', provider: 'microsoft',
       providerSavedAt: saved[versionId], fileFormat: 'docx', rawByteLength: 900, expiresAt: '2026-12-09T10:00:00.000Z',
-      content: { schemaVersion: 2, sources: [], nodes: [{ type: 'paragraph', children: [{ text: 'Izmišljeni odlomak o kompostiranju, verzija ' + vid + '.', marks: [] }] }] } };
+      content: { schemaVersion: 2, sources: [], nodes: [{ type: 'paragraph', children: [{ text: 'Probni odlomak o kompostiranju, verzija ' + vid + '.', marks: [] }] }] } };
   }) }, 201);
   if (id === 'work.milestone-versions.confirm.post') { kept.unshift(v(input.params.versionId, '2026-12-09T08:00:00.000Z')); return ok({ versionId: input.params.versionId, confirmedMinute: '2026-12-09T08:00:00.000Z' }); }
   return { ok: false, status: 404, code: 'not_found' };
@@ -58,7 +58,7 @@ createRoot(document.getElementById('root')).render(<main className="page"><h1>Et
 `;
 }
 
-if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-WEB · povijest verzija iz oblaka, izmišljeni podaci i lažni pružatelj', () => {
+if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-WEB · povijest verzija iz oblaka, probni podaci i lažni pružatelj', () => {
   test.describe.configure({ timeout: 90_000 });
   let server;
   let origin;
@@ -80,7 +80,7 @@ if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-W
             response.setHeader('Content-Type', 'text/html; charset=utf-8');
             response.end(`<!doctype html><html lang="hr" data-theme="light"><meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Izmišljena povijest verzija</title><div id="root"></div><script type="module" src="/etape-oblak-student.jsx"></script>`);
+              <title>Probna povijest verzija</title><div id="root"></div><script type="module" src="/etape-oblak-student.jsx"></script>`);
           });
         },
         resolveId(source) { if (source === '/etape-oblak-student.jsx') return id; },
@@ -126,7 +126,7 @@ if (process.env.DUCTURA_ETAPE_OBLAK_FIXTURE === '1') test.describe('PROC-DRIVE-W
       if (shots) await page.screenshot({ path: join(shots, `oblak-odabir-${width}.png`), fullPage: true });
 
       await dialog.getByRole('button', { name: 'Pregledaj označene verzije' }).click();
-      await expect(dialog.getByTestId('cloud-stage-previews')).toContainText('Izmišljeni odlomak o kompostiranju');
+      await expect(dialog.getByTestId('cloud-stage-previews')).toContainText('Probni odlomak o kompostiranju');
       expect(await page.evaluate(() => window.__calls)).not.toContain('work.milestone-versions.confirm.post');
       await axe(page);
       if (shots) await page.screenshot({ path: join(shots, `oblak-pregled-${width}.png`), fullPage: true });

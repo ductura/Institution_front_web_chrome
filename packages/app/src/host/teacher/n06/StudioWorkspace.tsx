@@ -372,7 +372,7 @@ export default function StudioWorkspace(props: Props) {
       </>}
       <h2>Vježba na oglednom radu</h2>
       <p>U novoj kartici možeš isprobati obje uloge. Tekst otvorenog rada i privatne bilješke ostaju ovdje.</p>
-      <p>Koristi samo izmišljene podatke. Promjene u vježbi mogu ostati u ovom pregledniku.</p>
+      <p>Koristi samo probne podatke. Promjene u vježbi mogu ostati u ovom pregledniku.</p>
       {example === "slides" && <p>Za prvi privatni slajd vrati se u Studio i u izborniku „Nastavnik” odaberi „Sastavi slajd”.</p>}
       {example !== "home" && <a href={BASE_PATH + "/studio60/index.html?studio=" + example + "&preview=student"}
         target="_blank" rel="noopener noreferrer">{example === "peer" ? "Isprobaj kao recenzent" : "Isprobaj kao student"} ↗</a>}

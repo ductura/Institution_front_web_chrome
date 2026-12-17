@@ -16,7 +16,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const person = (n: number, givenName: string, familyName: string): CoursePerson =>
   ({ personId: id(100 + n), name: { givenName, familyName } });
 const ANA = person(1, "Ana", "Primjer");
-const IVO = person(2, "Ivo", "Izmišljeni");
+const IVO = person(2, "Ivo", "Probni");
 const UNNAMED: CoursePerson = { personId: id(103), name: null };
 
 const group = (n: number, over: Partial<InstitutionGroup> = {}): InstitutionGroup =>
@@ -30,7 +30,7 @@ const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " "
 const articles = (html: string) => [...html.matchAll(/<article[\s\S]*?<\/article>/g)].map((m) => m[0]);
 
 const FULL = course(1, {
-  name: "Uvod u izmišljene studije",
+  name: "Uvod u probne studije",
   students: 22,
   holder: ANA,
   team: [IVO, ANA],
@@ -78,9 +78,9 @@ describe("InstitutionCourses", () => {
     const card = text(articles(render({ years: ["2026/2027"], year: "2026/2027", courses: [FULL] }))[0]!);
     expect(card).toContain("22 upisana studenta");
     expect(card).toContain(`${t.holder} Ana Primjer`);
-    expect(card).toContain(`${t.team} Ivo Izmišljeni, Ana Primjer`);
-    expect(card).toContain(`Grupa 1 ${t.groupTeacher.one}: Ivo Izmišljeni 11 studenata`);
-    expect(card).toContain(`Grupa 2 ${t.groupTeacher.many}: Ivo Izmišljeni, Ana Primjer 1 student`);
+    expect(card).toContain(`${t.team} Ivo Probni, Ana Primjer`);
+    expect(card).toContain(`Grupa 1 ${t.groupTeacher.one}: Ivo Probni 11 studenata`);
+    expect(card).toContain(`Grupa 2 ${t.groupTeacher.many}: Ivo Probni, Ana Primjer 1 student`);
     expect(card).toContain(`Grupa 3 ${t.noTeacher} ${t.noTeacherNote} 5 studenata`);
   });
 

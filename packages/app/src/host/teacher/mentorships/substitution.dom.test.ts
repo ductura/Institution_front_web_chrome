@@ -15,7 +15,7 @@ import type { SubstitutionCall } from "./substitution";
 
 const MENTORSHIP = "00000000-0000-4000-8000-0000000b7b01";
 const SUBSTITUTE = "00000000-0000-4000-8000-0000000b7a01";
-const MENTORSHIPS = [{ mentorshipId: MENTORSHIP, name: "Ivana Izmišljena" }];
+const MENTORSHIPS = [{ mentorshipId: MENTORSHIP, name: "Ivana Probna" }];
 const row = (n: number, over: Record<string, unknown> = {}) => ({
   substitutionId: `00000000-0000-4000-8000-0000000b7c0${n}`, part: "mentor", mentorshipId: MENTORSHIP, assignmentId: null, studentId: null,
   workType: "bachelor_thesis", mentorId: "00000000-0000-4000-8000-0000000b7d01", mentorName: { givenName: "Marija", familyName: "Mentorić" },
@@ -109,7 +109,7 @@ describe("the mentor's card", () => {
     const host = await mount(card(s.call));
     await settle();
     const mine = host.querySelector("[data-testid=substitution-mine]")!.textContent!;
-    expect(mine).toContain("Ivana Izmišljena: zamjenik Petar Primjerni");
+    expect(mine).toContain("Ivana Probna: zamjenik Petar Primjerni");
     expect(mine).toContain(t.states.pending);
     expect(mine).toContain("1. 2. 2027. – 28. 2. 2027.");
     const held = host.querySelector("[data-testid=substitution-held]")!.textContent!;
@@ -180,7 +180,7 @@ describe("the mentor's card", () => {
     await settle();
     const ends = [...host.querySelectorAll("button")].filter((b) => b.textContent === t.mine.end);
     expect(ends).toHaveLength(1);
-    expect(ends[0]!.getAttribute("aria-label")).toBe(t.mine.endFor("Ivana Izmišljena"));
+    expect(ends[0]!.getAttribute("aria-label")).toBe(t.mine.endFor("Ivana Probna"));
     await act(async () => { ends[0]!.click(); });
     await settle();
     expect(s.writes()).toEqual([{ id: "mentorship.substitution-end.post", params: { substitutionId: row(1).substitutionId }, body: undefined }]);

@@ -10,12 +10,12 @@ import { createStepPorts, type StepRead } from "./step-ports";
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const STATE = {
-  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." },
+  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Probni obrazac.",
+  currentForm: { ...FORM, text: "Probni obrazac." },
   draft: {
     baseVersion: 3, revision: 2, form: FORM, ownWork: { confirmed: false },
-    humanHelp: { received: true, entries: [{ kind: "language", text: "Izmišljena lektura." }] },
-    ai: { use: "used", declaredTools: [{ toolLabel: "Izmišljeni alat", purposeText: "Lektura", phaseText: "Pisanje" }], attachments: [], externalAttachmentIds: [] },
+    humanHelp: { received: true, entries: [{ kind: "language", text: "Probna lektura." }] },
+    ai: { use: "used", declaredTools: [{ toolLabel: "Probni alat", purposeText: "Lektura", phaseText: "Pisanje" }], attachments: [], externalAttachmentIds: [] },
     confirm: false,
   },
   payload: null, declarationSha256: null, uploads: [],
@@ -63,9 +63,9 @@ describe("declaration step on declaration-v1 (PIL-K-IZJAVA)", () => {
     expect(read.confirmed).toBe(false);
     expect(read.view).toEqual({
       kind: "ready", recorded: [], chats: [], question: null,
-      declared: { form: "used", tools: "Izmišljeni alat", purpose: "Lektura", phase: "Pisanje", humanHelp: { kind: "other", text: "Lektura ili korektura: Izmišljena lektura." } },
+      declared: { form: "used", tools: "Probni alat", purpose: "Lektura", phase: "Pisanje", humanHelp: { kind: "other", text: "Lektura ili korektura: Probna lektura." } },
     });
-    expect(read.statement).toMatchObject({ kind: "ready", statementText: "Izmišljeni obrazac.", humanHelp: { kind: "proofreading", text: "Izmišljena lektura." }, submitted: false });
+    expect(read.statement).toMatchObject({ kind: "ready", statementText: "Probni obrazac.", humanHelp: { kind: "proofreading", text: "Probna lektura." }, submitted: false });
   });
 
   it("the confirmation is written on the server; until the server holds it 'Dalje' stays closed", async () => {
@@ -83,24 +83,24 @@ describe("declaration step on declaration-v1 (PIL-K-IZJAVA)", () => {
   it("the step and StudentStatement share one read and one version: no 409 between them", async () => {
     const s = server();
     await s.ports.read(ASSIGNMENT);
-    expect(await s.ports.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Izmišljena pomoć." })).toEqual({ kind: "saved" });
+    expect(await s.ports.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Probna pomoć." })).toEqual({ kind: "saved" });
     // The confirmation goes on the version the statement's save returned, without a new read.
     expect(await s.ports.confirm(ASSIGNMENT)).toBe("saved");
     // Both halves refresh together, again on one GET.
     const read = shown(await s.ports.read(ASSIGNMENT));
     expect(read.confirmed).toBe(true);
-    expect(read.statement).toMatchObject({ humanHelp: { kind: "content", text: "Izmišljena pomoć." } });
+    expect(read.statement).toMatchObject({ humanHelp: { kind: "content", text: "Probna pomoć." } });
     expect(s.sent.map((r) => `${r.method} ${r.status}`)).toEqual(["GET 200", "PUT 200", "PUT 200", "GET 200"]);
   });
 
   it("a failed save stays visible and is never shown as saved", async () => {
     const s = server(() => error(503, "unavailable"));
     await s.ports.read(ASSIGNMENT);
-    const write = await s.ports.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Izmišljena pomoć." });
+    const write = await s.ports.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Probna pomoć." });
     expect(write.kind).not.toBe("saved");
     expect(writeNotice(write).tone).toBe("alert");
     const read = shown(await s.ports.read(ASSIGNMENT));
-    expect(read.statement).toMatchObject({ humanHelp: { kind: "proofreading", text: "Izmišljena lektura." } });
+    expect(read.statement).toMatchObject({ humanHelp: { kind: "proofreading", text: "Probna lektura." } });
     // The confirmation fails the same way: a technical error, not saved, and "Dalje" stays closed.
     expect(await s.ports.confirm(ASSIGNMENT)).toBe("technical");
     expect(shown(await s.ports.read(ASSIGNMENT)).confirmed).toBe(false);

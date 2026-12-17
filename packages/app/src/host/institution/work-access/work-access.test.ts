@@ -122,7 +122,7 @@ describe("through the shared client", () => {
   it("an answer carrying anything the contract does not name, such as a work's text or a count of visits, is never shown", async () => {
     const [row] = demoEntries(1);
     for (const body of [
-      { entries: [{ ...row, text: "Izmišljeni tekst rada" }], page: 1, pageSize: 50, nextPage: null },
+      { entries: [{ ...row, text: "Probni tekst rada" }], page: 1, pageSize: 50, nextPage: null },
       { entries: [row], page: 1, pageSize: 50, nextPage: null, total: 1 },
       { entries: [{ ...row, visits: 3 }], page: 1, pageSize: 50, nextPage: null },
     ]) expect(await readTrail(call(async () => answer(body)), {})).toEqual({ kind: "unavailable" });

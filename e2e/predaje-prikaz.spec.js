@@ -12,8 +12,8 @@ import { axe } from './support/axe.js';
 const PAGE = '/nastavnik/zadatak/izmisljeni-zadatak/predaje';
 const WORK = 'izmisljeni-rad-0001';
 const SOURCE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
-const NAME_A = 'Izmišljena Studentica';
-const NAME_B = 'Izmišljeni Student';
+const NAME_A = 'Probna Studentica';
+const NAME_B = 'Probni Student';
 
 function fixtureEntry() {
   return `
@@ -26,11 +26,11 @@ import TeacherSubmissions from '@/../packages/app/src/host/teacher/submissions/T
 const text = (value) => ({ type: 'text', text: value, marks: [] });
 const document4 = JSON.stringify({
   schemaVersion: 4,
-  sources: [{ id: '${SOURCE}', type: 'book', authors: [{ kind: 'person', family: 'Izmišljenić', given: 'Ivo' }],
-    year: 2019, title: 'Izmišljena knjiga o kompostu', place: 'Zagreb', publisher: 'Izmišljena naklada' }],
+  sources: [{ id: '${SOURCE}', type: 'book', authors: [{ kind: 'person', family: 'Probnić', given: 'Ivo' }],
+    year: 2019, title: 'Probna knjiga o kompostu', place: 'Zagreb', publisher: 'Probna naklada' }],
   nodes: [{ type: 'paragraph', id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', children: [
     text('Kompost je koristan'), { type: 'citation', sourceId: '${SOURCE}', locator: '12' },
-    text(' i jednostavan.'), { type: 'footnote', text: 'Izmišljena bilješka o kompostu.' },
+    text(' i jednostavan.'), { type: 'footnote', text: 'Probna bilješka o kompostu.' },
   ] }],
 });
 const rows = [
@@ -51,7 +51,7 @@ createRoot(document.getElementById('root')).render(<main className="page"><h1>Pr
 `;
 }
 
-if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKAZ · predaje s izmišljenim podacima', () => {
+if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKAZ · predaje s probnim podacima', () => {
   test.describe.configure({ timeout: 90_000 });
   let server;
   let origin;
@@ -80,7 +80,7 @@ if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKA
             response.setHeader('Content-Type', 'text/html; charset=utf-8');
             response.end(`<!doctype html><html lang="hr" data-theme="light"><meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Izmišljene predaje</title><div id="root"></div><script type="module" src="${modulePath}"></script>`);
+              <title>Probne predaje</title><div id="root"></div><script type="module" src="${modulePath}"></script>`);
           });
         },
         resolveId(id) { if (id === modulePath) return moduleId; },
@@ -105,10 +105,10 @@ if (process.env.DUCTURA_PREDAJE_FIXTURE === '1') test.describe('ED-PREDAJE-PRIKA
       await axe(page);
       await page.getByRole('button', { name: `Otvori verziju: ${NAME_A}` }).click();
       const version = page.getByRole('region', { name: /Predana verzija/ });
-      await expect(version).toContainText('Izmišljenić');
+      await expect(version).toContainText('Probnić');
       await expect(version.locator('sup[data-atom="footnote"]')).toHaveText('1');
-      await expect(version.getByRole('region', { name: 'Bilješke' })).toContainText('Izmišljena bilješka o kompostu.');
-      await expect(version.getByRole('region', { name: 'Literatura' })).toContainText('Izmišljena knjiga o kompostu');
+      await expect(version.getByRole('region', { name: 'Bilješke' })).toContainText('Probna bilješka o kompostu.');
+      await expect(version.getByRole('region', { name: 'Literatura' })).toContainText('Probna knjiga o kompostu');
       await expect(version).not.toContainText('[navod]');
       await expect(version).not.toContainText('[bilješka]');
       await axe(page);

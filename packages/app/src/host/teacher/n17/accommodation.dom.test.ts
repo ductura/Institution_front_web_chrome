@@ -18,7 +18,7 @@ const row = (studentId: string, name: string, extra: Partial<N17Row> = {}): N17R
   studentId, name, group: null, submitted: false, requestedMinute: null, afterDeadline: false, evidenceRecord: null, ...extra,
 });
 const card = (rows: readonly N17Row[], extra: Partial<N17Card> = {}): N17Card => ({
-  assignmentId: "a1", title: "Kućno kompostiranje", courseName: "Izmišljeni kolegij", dueAt: DUE, rows, ...extra,
+  assignmentId: "a1", title: "Kućno kompostiranje", courseName: "Probni kolegij", dueAt: DUE, rows, ...extra,
 });
 
 let root: Root | null = null;
@@ -36,7 +36,7 @@ async function show(cards: readonly N17Card[]): Promise<HTMLElement> {
 
 describe("N-17 accommodation mark (F4-PM2-R08)", () => {
   it("joins the mark to its student and leaves it absent when the marks were not read", () => {
-    const rows = [row("s1", "Ana Izmišljenić"), row("s2", "Iva Izmišljenić")];
+    const rows = [row("s1", "Ana Probnić"), row("s2", "Iva Probnić")];
     const [ana, iva] = joinRows(rows, { dueAt: DUE, works: null, submissions: null, extensions: null, accommodations: new Map([["s1", true], ["s2", false]]) }, 0);
     expect(ana!.accommodation).toBe(true);
     expect(iva!.accommodation).toBe(false);
@@ -45,14 +45,14 @@ describe("N-17 accommodation mark (F4-PM2-R08)", () => {
   });
 
   it("shows the mark only next to the marked student", async () => {
-    const page = await show([card([row("s1", "Ana Izmišljenić", { accommodation: true }), row("s2", "Iva Izmišljenić", { accommodation: false })])]);
+    const page = await show([card([row("s1", "Ana Probnić", { accommodation: true }), row("s2", "Iva Probnić", { accommodation: false })])]);
     const cells = [...page.querySelectorAll('[data-testid="n17-row-card"]')].map((card) => card.querySelector("div")!.firstElementChild!.textContent);
-    expect(cells).toEqual([`Ana Izmišljenić ${text.accommodation}`, "Iva Izmišljenić"]);
+    expect(cells).toEqual([`Ana Probnić ${text.accommodation}`, "Iva Probnić"]);
     expect(page.textContent).not.toContain(text.accommodationsUnavailable);
   });
 
   it("says once that the marks are unavailable, and marks no one", async () => {
-    const page = await show([card([row("s1", "Ana Izmišljenić"), row("s2", "Iva Izmišljenić")], { accommodationsUnavailable: true })]);
+    const page = await show([card([row("s1", "Ana Probnić"), row("s2", "Iva Probnić")], { accommodationsUnavailable: true })]);
     expect(page.textContent!.split(text.accommodationsUnavailable).length - 1).toBe(1);
     expect(page.textContent).not.toContain(text.accommodation);
   });
@@ -60,8 +60,8 @@ describe("N-17 accommodation mark (F4-PM2-R08)", () => {
 
 it("counts each filter within the other selection and keeps an empty group until cleared", async () => {
   const page = await show([card([
-    row("s1", "Ana Izmišljenić", { group: "A", phase: "writing" }),
-    row("s2", "Iva Izmišljenić", { group: "B", submitted: true }),
+    row("s1", "Ana Probnić", { group: "A", phase: "writing" }),
+    row("s2", "Iva Probnić", { group: "B", submitted: true }),
   ])]);
   const selects = page.querySelectorAll<HTMLSelectElement>('[data-testid="n17-filters"] select');
   const change = (select: HTMLSelectElement, value: string) => act(() => {

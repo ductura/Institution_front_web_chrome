@@ -26,7 +26,7 @@ describe("LateException (NZ-5)", () => {
     root = createRoot(host);
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST },
-        h(LateException, { assignmentId: "a1", studentId: "s1", name: "Ana Izmišljena", now: () => NOW, onResult: (r: LateResult) => results.push(r), record: record as never })));
+        h(LateException, { assignmentId: "a1", studentId: "s1", name: "Ana Probna", now: () => NOW, onResult: (r: LateResult) => results.push(r), record: record as never })));
     });
     await act(async () => { host.querySelector<HTMLButtonElement>("button.btn")!.click(); });
     return host;

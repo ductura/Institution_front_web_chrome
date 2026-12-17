@@ -32,7 +32,7 @@ describe("N-07 Prije predaje model", () => {
 });
 
 // Invented v3 document: two headings, an open place (unknown source) and a known citation.
-const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Izmišljena knjiga", place: "Grad", publisher: "Nakladnik" };
+const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Probna knjiga", place: "Grad", publisher: "Nakladnik" };
 const OPEN = { type: "citation", sourceId: "33333333-3333-4333-8333-333333333333" };
 const para = (n: number, children: unknown[]) => ({ type: "paragraph", id: `22222222-2222-4222-8222-22222222222${n}`, children });
 const heading = (n: number, text: string) => ({ type: "heading", level: 1, id: `44444444-4444-4444-8444-44444444444${n}`, children: [{ type: "text", text, marks: [] }] });

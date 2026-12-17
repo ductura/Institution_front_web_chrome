@@ -39,6 +39,6 @@ function Fixture() {
     editor!.view.dom.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
     editor!.commands.insertContent(text);
   };
-  return <main><h1>Izmišljeni rad</h1><EditorContent editor={editor} /></main>;
+  return <main><h1>Probni rad</h1><EditorContent editor={editor} /></main>;
 }
 createRoot(document.getElementById("root")!).render(<Fixture />);

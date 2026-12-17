@@ -11,7 +11,7 @@ import "@ductura/ui/tokens.css";
 import "@ductura/ui/reading-font.css";
 
 const id = "726663aa-bf43-472c-8477-23e4e6d206a5";
-const title = "Izmišljeni vrtovi";
+const title = "Probni vrtovi";
 const sources = [{ id, label: "Vrtlar (2022)", title, search: "Vrtlar" }];
 function Work() {
   const editor = useEditor({

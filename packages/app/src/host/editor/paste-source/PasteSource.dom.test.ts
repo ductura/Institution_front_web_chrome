@@ -16,8 +16,8 @@ const SOURCE = "00000000-0000-4000-8000-00000000c0a1";
 const QUOTE = "Kišni vrt zadržava vodu s krova i polako je vraća u tlo kroz slojeve pijeska.";
 const doc = {
   type: "doc",
-  attrs: { sources: [{ id: SOURCE, type: "book", title: "Izmišljeni vrt", year: 2026,
-    authors: [{ kind: "organization", name: "Izmišljeni institut" }], place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" }] },
+  attrs: { sources: [{ id: SOURCE, type: "book", title: "Probni vrt", year: 2026,
+    authors: [{ kind: "organization", name: "Probni institut" }], place: "Probni grad", publisher: "Probni nakladnik" }] },
   content: [{ type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: "Uvod. " }] }],
 };
 
@@ -53,7 +53,7 @@ describe("ED-76 Prepoznat izvor", () => {
     const { host, read } = await mount([{ quote: QUOTE, page: "12" }]);
     await paste(`Kao što piše, ${QUOTE}`);
     expect(read).toHaveBeenCalledWith("d", SOURCE, expect.anything());
-    expect(host.textContent).toContain(`${t.found} ${t.source("Izmišljeni institut (2026)", "12")}`);
+    expect(host.textContent).toContain(`${t.found} ${t.source("Probni institut (2026)", "12")}`);
     expect(editor!.getText()).toContain(QUOTE);
 
     await act(async () => { button(t.add)!.click(); });

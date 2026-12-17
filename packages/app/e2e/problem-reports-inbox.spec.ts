@@ -4,9 +4,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { problemReportsMessages as t } from "../src/host/operator/problem-reports/messages.hr";
 
-const ME = { role: "institution_admin", displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { role: "institution_admin", displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } };
 const report = (n: number, category: string, routedTo: string, status = "received") => ({
-  reference: `PR-00000000A${n}`, category, routedTo, courseId: null, description: `Izmišljen opis ${n}`, route: null, appVersion: "1.2.3",
+  reference: `PR-00000000A${n}`, category, routedTo, courseId: null, description: `Probni opis ${n}`, route: null, appVersion: "1.2.3",
   browser: { family: "chromium", major: 130 }, syncState: null, createdAt: `2026-12-0${n}T09:00:00.000Z`, status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
 });
 const REPORTS = [report(1, "technical", "network_engineer"), report(2, "account", "institution_admin"), report(3, "technical", "network_engineer", "resolved")];
@@ -50,6 +50,6 @@ test("filteri, promjena stanja i eskalacija u incident; axe bez nalaza", async (
   await page.getByRole("button", { name: new RegExp(`^${t.escalate}`) }).first().click();
   await expect(page.getByText(/je eskalirana u incident/)).toBeVisible();
   expect(posts.map((p) => p.path)).toEqual([expect.stringMatching(/\/problem-reports\/.*\/status$/), "/api/v1/ops/incidents"]);
-  expect(JSON.stringify(posts[1]!.body)).not.toContain("Izmišljen opis");
+  expect(JSON.stringify(posts[1]!.body)).not.toContain("Probni opis");
   expect(await serious(page)).toEqual([]);
 });

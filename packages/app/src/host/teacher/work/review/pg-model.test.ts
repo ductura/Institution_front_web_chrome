@@ -60,8 +60,8 @@ describe("PG-5 importantPlaces", () => {
 describe("PG-7 noteRows", () => {
   it("names the kind and keeps the server's order", () => {
     const rows = noteRows([
-      { id: "a", eventId: "e1", kind: "dispute", text: "Izmišljeno objašnjenje.", createdWindow: "2026-11-11T10:00:00.000Z" },
-      { id: "b", eventId: "e2", kind: "supplement", text: "Izmišljena dopuna.", createdWindow: "2026-11-10T10:00:00.000Z" },
+      { id: "a", eventId: "e1", kind: "dispute", text: "Probno objašnjenje.", createdWindow: "2026-11-11T10:00:00.000Z" },
+      { id: "b", eventId: "e2", kind: "supplement", text: "Probna dopuna.", createdWindow: "2026-11-10T10:00:00.000Z" },
     ]);
     expect(rows.map((r) => r.key)).toEqual(["a", "b"]);
     expect(rows[0]!.head.startsWith("Prigovor")).toBe(true);
@@ -72,7 +72,7 @@ describe("PG-7 noteRows", () => {
 
 describe("PG-9 givenRows", () => {
   const threads: CommentThread[] = [{ id: "t1", number: 1, state: "open", anchor: null, revision: 1, comments: [
-    { id: "c1", role: "teacher", isOwn: true, body: "Izmišljen komentar.", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null },
+    { id: "c1", role: "teacher", isOwn: true, body: "Probni komentar.", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null },
     { id: "c2", role: "student", isOwn: false, body: null, createdWindow: "2026-11-13T10:00:00.000Z", deletedWindow: "2026-11-13T11:00:00.000Z" },
   ] }];
   it("merges published comments and drafts by time and marks a draft as not published", () => {
@@ -94,7 +94,7 @@ describe("PG-9 givenRows", () => {
 
 describe("PG-9 seenText", () => {
   const th: CommentThread[] = [{ id: "t1", number: 1, state: "open", anchor: null, revision: 1, comments: [
-    { id: "c1", role: "teacher", isOwn: true, body: "Izmišljen komentar.", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null },
+    { id: "c1", role: "teacher", isOwn: true, body: "Probni komentar.", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null },
     { id: "c2", role: "teacher", isOwn: false, body: "Kolegin komentar.", createdWindow: "2026-11-12T11:00:00.000Z", deletedWindow: null },
     { id: "c3", role: "student", isOwn: false, body: "Odgovor.", createdWindow: "2026-11-12T12:00:00.000Z", deletedWindow: null },
   ] }];

@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 import { healthMessages as t } from "../src/host/operator/health/messages.hr";
 
-const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Probni fakultet za testove" } };
 const READY = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "ok", queue: "ok" } };
 
 async function fakeServer(page: Page, health: Record<string, unknown>) {

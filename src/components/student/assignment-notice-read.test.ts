@@ -11,7 +11,7 @@ const row = {
   role: "student",
   version_no: 2,
   title: "Izborni sustavi u Europi",
-  instructions: "Usporedi dva izmišljena izborna sustava.",
+  instructions: "Usporedi dva probna izborna sustava.",
   work_type: "seminar_paper",
   evidence_profile: "basic",
   opens_at: new Date("2026-11-02T08:00:00Z"),

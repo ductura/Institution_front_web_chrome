@@ -40,7 +40,7 @@ it.each(["student", "teacher"] as const)("%s follows only the confirmed edition 
     const path = new URL(input instanceof Request ? input.url : input).pathname;
     calls.push(path);
     if (path === teacherWork) return Response.json({
-      assignmentId, documentId: V4_DOCUMENT_ID, studentId, studentName: "Izmišljena Studentica",
+      assignmentId, documentId: V4_DOCUMENT_ID, studentId, studentName: "Probna Studentica",
       state: submission.state === "none" ? "nije_predano" : "predano", prevDocumentId: null, nextDocumentId: null,
     });
     if (path === teacherReceipt || path === studentReceipt) return Response.json(submission);

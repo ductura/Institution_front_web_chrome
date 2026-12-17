@@ -432,7 +432,7 @@ describe("the shell service worker", () => {
     expect(paths(storage).sort()).toEqual([...worker.PRECACHE, worker.APP_SHELL, ...SHELL_FILES].sort());
     expect(await keptText(storage)).not.toContain(PERSON);
     // Another person on the same browser (another cookie) gets byte for byte the same kept shell.
-    const other = load(async (request) => (request.credentials === "omit" ? site()(request) : basic("Drugi Izmišljeni", { headers: HTML })));
+    const other = load(async (request) => (request.credentials === "omit" ? site()(request) : basic("Drugi Probni", { headers: HTML })));
     await lifecycle(other.listeners, "install");
     const shellOf = async (storage: MemoryStorage) => (await storage.match(at(worker.APP_SHELL)))!.text();
     expect(await shellOf(other.storage)).toBe(await shellOf(storage));

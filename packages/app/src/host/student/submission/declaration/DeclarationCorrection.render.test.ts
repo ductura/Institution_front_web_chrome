@@ -51,18 +51,18 @@ describe("Ispravak izjave (PR-14)", () => {
     await send();
     expect(add).not.toHaveBeenCalled();
     expect(host!.querySelector("textarea")?.getAttribute("aria-invalid")).toBe("true");
-    type("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+    type("Probno: izostavio sam alat za provjeru pravopisa.");
     await send();
-    expect(add).toHaveBeenCalledWith(ASSIGNMENT, "Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+    expect(add).toHaveBeenCalledWith(ASSIGNMENT, "Probno: izostavio sam alat za provjeru pravopisa.");
     expect(host!.querySelector("[role=status]")?.textContent).toBe("Napomena uz izjavu je dodana.");
-    expect(host!.textContent).toContain("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+    expect(host!.textContent).toContain("Probno: izostavio sam alat za provjeru pravopisa.");
     expect(host!.querySelector("textarea")).toBeNull();
   });
 
   it("keeps the form open with an alert when the server does not confirm the note", async () => {
     await render(async () => ({ kind: "nepoznato" }));
     await act(async () => link("Dodaj napomenu uz izjavu").click());
-    type("Izmišljena napomena.");
+    type("Probna napomena.");
     await send();
     expect(host!.querySelector("[role=alert]")).not.toBeNull();
     expect(host!.querySelector("textarea")).not.toBeNull();

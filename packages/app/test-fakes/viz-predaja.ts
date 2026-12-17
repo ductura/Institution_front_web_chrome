@@ -44,8 +44,8 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
 
   const declaration = () => ({
     state: state.receipt === null ? "confirmed" : "bound", submitted: state.receipt !== null,
-    currentRevision: REVIZIJA_T1, version: 2, formText: "Izmišljeni obrazac izjave fakulteta.",
-    currentForm: { ...FORM, text: "Izmišljeni obrazac izjave fakulteta." }, draft: null, declarationSha256: "d".repeat(64),
+    currentRevision: REVIZIJA_T1, version: 2, formText: "Probni obrazac izjave fakulteta.",
+    currentForm: { ...FORM, text: "Probni obrazac izjave fakulteta." }, draft: null, declarationSha256: "d".repeat(64),
     uploads: [], declarationRequired: true, teacherQuestion: null, questionAnswer: null,
     payload: {
       declarationSchema: "ductura-declaration-v1", declarationId: "00000000-0000-4000-8000-0000000000d1", declarationVersion: 2,

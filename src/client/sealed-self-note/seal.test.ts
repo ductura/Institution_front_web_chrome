@@ -6,7 +6,7 @@ import { browserCrypto, createKeySetup, openNote, rewrapKey, sealNote, unlockKey
 
 const DOC = "rad-izmisljeni-nf6-1";
 const PLACE = { nodeId: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", offset: 7 };
-const NOTE = { text: "Provjeriti izmišljeni izvor u trećem poglavlju.", place: PLACE };
+const NOTE = { text: "Provjeriti probni izvor u trećem poglavlju.", place: PLACE };
 const ab = (bytes: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(bytes);
 const stored = (body: Awaited<ReturnType<typeof createKeySetup>>["body"], version = 1): StoredKey =>
   ({ v: body.v, keyId: body.keyId, kdf: body.kdf, phrase: body.phrase, recovery: body.recovery, version });
@@ -127,9 +127,9 @@ describe("a sealed note", () => {
       const ct = new Uint8Array(await webcrypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: ab(noteAad(DOC)) }, deviceKey, message));
       return { v: 1 as const, keyId, iv: Buffer.from(iv).toString("base64url"), ct: Buffer.from(ct).toString("base64url") };
     };
-    expect(await openNote(deviceKey, keyId, DOC, await sealRaw("Izmišljeno."))).toEqual({ text: "Izmišljeno.", place: null });
+    expect(await openNote(deviceKey, keyId, DOC, await sealRaw("Probno."))).toEqual({ text: "Probno.", place: null });
     expect(await openNote(deviceKey, keyId, DOC, await sealRaw("a".repeat(280)))).toEqual({ text: "a".repeat(280), place: null });
-    const broken = ["", "a".repeat(281), "Izmišljeno.".normalize("NFD"),
+    const broken = ["", "a".repeat(281), "Probno.".normalize("NFD"),
       ...[0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069].map((code) => `a${String.fromCodePoint(code)}b`)];
     for (const text of broken) expect(await openNote(deviceKey, keyId, DOC, await sealRaw(text))).toBeNull();
   });

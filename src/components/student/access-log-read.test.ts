@@ -13,7 +13,7 @@ const ENTRY = {
   at: "2026-11-10T13:10:00.000Z",
   role: "teacher",
   surface: "live_view",
-  reader: { givenName: "Izmišljena", familyName: "Nastavnica" },
+  reader: { givenName: "Probna", familyName: "Nastavnica" },
 };
 
 type Call = { id: string; input: unknown };

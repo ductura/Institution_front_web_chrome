@@ -23,7 +23,7 @@ import { storableDocumentV4 } from "./storable-text";
  */
 
 const SOURCE = {
-  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Izmišljeni izvor", year: 2020,
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Probni izvor", year: 2020,
   authors: [{ kind: "person", family: "Prezime", given: "Ime" }], place: "Zagreb", publisher: "Nakladnik",
 } as const;
 
@@ -37,7 +37,7 @@ const HEAD = nid("cccccccc-0000-4000-8000-000000000005");
 const STORED = {
   schemaVersion: 4,
   sources: [SOURCE],
-  cover: { study: "Izmišljeni studij" },
+  cover: { study: "Probni studij" },
   nodes: [
     { type: "heading", id: HEAD, level: 1, children: [{ type: "text", text: "Naslov", marks: [] }] },
     {
@@ -45,7 +45,7 @@ const STORED = {
       children: [
         { type: "text", text: "Uvod", marks: [] },
         { type: "citation", sourceId: SOURCE.id, locator: "str. 7" },
-        { type: "footnote", text: "Izmišljena bilješka." },
+        { type: "footnote", text: "Probna bilješka." },
       ],
     },
     { type: "box", id: BOX, kind: "definition", children: [{ type: "paragraph", id: IN_BOX, children: [{ type: "text", text: "Definicija", marks: [] }] }] },

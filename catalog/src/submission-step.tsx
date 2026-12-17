@@ -9,7 +9,7 @@ import type { CatalogState } from "./coverage";
 // VIZ-S4: the frame of submission steps 2 to 5 (E-8 to E-11). Invented course and work only.
 type Five = Record<CatalogState, () => ReactNode>;
 const frame = (children: ReactNode, label = "Predaja", wide = false) => (
-  <StepFrame backHref="#rad" course="Izmišljeni seminar iz ekologije grada" title="Izmišljeni esej o kompostiranju" label={label} wide={wide}>
+  <StepFrame backHref="#rad" course="Probni seminar iz ekologije grada" title="Probni esej o kompostiranju" label={label} wide={wide}>
     {children}
   </StepFrame>
 );

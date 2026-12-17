@@ -13,7 +13,7 @@ const CONFIRMED = "00000000-0000-4000-8000-00000000a7a3";
 const AT = "2026-11-05T12:00:00.000Z";
 const requested = {
   id: REQUESTED, startsAt: "2026-12-04T12:00:00.000Z", proposedAt: "2026-11-03T10:00:00.000Z", state: "requested",
-  topic: "Izmišljena tema: metoda istraživanja", closing: null, preparation: null,
+  topic: "Probna tema: metoda istraživanja", closing: null, preparation: null,
 };
 const confirmed = {
   id: CONFIRMED, startsAt: "2026-11-20T09:00:00.000Z", proposedAt: "2026-11-02T10:00:00.000Z", state: "confirmed",
@@ -21,7 +21,7 @@ const confirmed = {
 };
 const cancelledByStudent = {
   id: "00000000-0000-4000-8000-00000000a7a2", startsAt: "2026-11-10T09:00:00.000Z", proposedAt: "2026-11-01T10:00:00.000Z",
-  state: "cancelled", topic: null, closing: { by: "student", reason: "Izmišljeni razlog: bolest.", at: "2026-11-02T11:00:00.000Z" }, preparation: null,
+  state: "cancelled", topic: null, closing: { by: "student", reason: "Probni razlog: bolest.", at: "2026-11-02T11:00:00.000Z" }, preparation: null,
 };
 const SLOTS = { slots: [requested, confirmed, cancelledByStudent] };
 
@@ -98,9 +98,9 @@ for (const width of [390, 1280]) {
       const sent = await serve(page, "student", { close: closedAs("withdrawn", "student") });
       const slots = await studentSlots(page, width);
       await setTheme(page, theme);
-      await expect(slots.getByText("Tema: Izmišljena tema: metoda istraživanja", { exact: true })).toBeVisible();
+      await expect(slots.getByText("Tema: Probna tema: metoda istraživanja", { exact: true })).toBeVisible();
       await expect(slots.getByText("Tema nije upisana.", { exact: true }).first()).toBeVisible();
-      await expect(slots.getByText(/^Zatvorili ste .+ Razlog: Izmišljeni razlog: bolest\.$/)).toBeVisible();
+      await expect(slots.getByText(/^Zatvorili ste .+ Razlog: Probni razlog: bolest\.$/)).toBeVisible();
       // A request nobody answered is withdrawn; the confirmed slot ahead may be cancelled; the closed one has no action.
       await expect(slots.getByRole("button", { name: "Povuci zahtjev" })).toHaveCount(1);
       await expect(slots.getByRole("button", { name: "Otkaži termin" })).toHaveCount(1);
@@ -111,14 +111,14 @@ for (const width of [390, 1280]) {
       await withdraw.focus();
       await page.keyboard.press("Enter");
       const confirm = slots.getByRole("group", { name: "Povući zahtjev za konzultacije?" });
-      await confirm.getByLabel("Razlog (nije obavezno)").fill("Izmišljeni razlog: riješeno porukom.");
+      await confirm.getByLabel("Razlog (nije obavezno)").fill("Probni razlog: riješeno porukom.");
       await axe(page, info, `konzultacije-student-potvrda-${width}-${theme}`);
       await confirm.getByRole("button", { name: "Potvrdi" }).click();
       await expect(slots.getByRole("status").filter({ hasText: "Zahtjev je povučen." })).toBeVisible();
       await expect(slots.getByText("zahtjev je povučen", { exact: true })).toBeVisible();
       await expect(slots.getByRole("button", { name: "Povuci zahtjev" })).toHaveCount(0);
       const posts = sent.filter((s) => s.method === "POST");
-      expect(posts.map((s) => s.body)).toEqual([{ action: "withdraw", reason: "Izmišljeni razlog: riješeno porukom." }]);
+      expect(posts.map((s) => s.body)).toEqual([{ action: "withdraw", reason: "Probni razlog: riješeno porukom." }]);
       expect(posts[0]?.path).toMatch(new RegExp(`^/api/v1/works/[^/]+/consultation-slots/${REQUESTED}/close$`));
     });
   }
@@ -135,13 +135,13 @@ test("MK-2, MK-3: the student asks for a slot with a topic; a too long topic is 
   await slots.getByRole("button", { name: "Pošalji mentoru" }).click();
   await expect(slots.getByRole("alert")).toHaveText("Tema je preduga. Skratite je na najviše 200 znakova.");
   expect(sent.filter((s) => s.method === "POST")).toEqual([]);
-  await topic.fill("  Izmišljena tema: struktura poglavlja  ");
+  await topic.fill("  Probna tema: struktura poglavlja  ");
   await slots.getByRole("button", { name: "Pošalji mentoru" }).click();
   await expect(slots.getByRole("heading", { name: "Termini konzultacija (4)" })).toBeVisible();
-  await expect(slots.getByText("Tema: Izmišljena tema: struktura poglavlja", { exact: true })).toBeVisible();
+  await expect(slots.getByText("Tema: Probna tema: struktura poglavlja", { exact: true })).toBeVisible();
   const post = sent.find((s) => s.method === "POST");
   expect(post?.path).toMatch(/^\/api\/v1\/works\/[^/]+\/consultation-slots$/);
-  expect((post?.body as { topic?: string }).topic).toBe("Izmišljena tema: struktura poglavlja");
+  expect((post?.body as { topic?: string }).topic).toBe("Probna tema: struktura poglavlja");
 });
 
 test("MK-3: a closing the server refuses as changed says so and reads the list again", async ({ page }) => {
@@ -162,7 +162,7 @@ for (const width of [390, 1280]) {
       const slots = await teacherSlots(page);
       await setTheme(page, theme);
       await expect(slots.getByText("čeka Vaš odgovor", { exact: true })).toBeVisible();
-      await expect(slots.getByText(/^Student je zatvorio .+ Razlog: Izmišljeni razlog: bolest\.$/)).toBeVisible();
+      await expect(slots.getByText(/^Student je zatvorio .+ Razlog: Probni razlog: bolest\.$/)).toBeVisible();
       await expect(slots.getByRole("button", { name: "Potvrdi" })).toHaveCount(1);
       await expect(slots.getByRole("button", { name: "Predloži drugi termin" })).toHaveCount(1);
       await expect(slots.getByRole("button", { name: "Odbij" })).toHaveCount(1);

@@ -52,7 +52,7 @@ describe("coursesPage and institutionScreen over every pair of reads", () => {
     ["courses unavailable", { kind: "unavailable" }],
     ["no courses", { kind: "ok", academicYear: "2026/2027", courses: [] }],
     ["courses", { kind: "ok", academicYear: "2026/2027", courses: [
-      { courseId: "00000000-0000-4000-8000-000000000001", name: "Izmišljeni kolegij", students: 3, holder: null, team: [], groups: [] },
+      { courseId: "00000000-0000-4000-8000-000000000001", name: "Probni kolegij", students: 3, holder: null, team: [], groups: [] },
     ] }],
   ];
   const principals = ["signed-in", "unverified", "signed-out"] as const;

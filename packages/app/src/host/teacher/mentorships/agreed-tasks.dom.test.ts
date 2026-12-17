@@ -18,7 +18,7 @@ const OTHER = "00000000-0000-4000-8000-00000000f5a2";
 
 const task = (n: number, over: Partial<AgreedTask> = {}): AgreedTask => ({
   id: `00000000-0000-4000-8000-0000000f51${String(n).padStart(2, "0")}`, recordId: RECORD, position: n,
-  text: `Izmišljeni zadatak ${n}`, done: false, markedAt: null, createdAt: "2026-11-20T10:00:00.000Z", ...over,
+  text: `Probni zadatak ${n}`, done: false, markedAt: null, createdAt: "2026-11-20T10:00:00.000Z", ...over,
 });
 
 type Answer = Awaited<ReturnType<TasksCall>>;
@@ -82,7 +82,7 @@ describe("agreed tasks port (F4-MEN-R03)", () => {
     expect(failure({ ok: false, status: 422 })).toBe("invalid");
     expect(failure({ ok: false, status: 503 })).toBe("unknown");
     const odd = (async () => ({ ok: true, status: 201, body: { id: "x" } })) as TasksCall;
-    expect(await addTask(odd, DOC, RECORD, "Izmišljeni")).toEqual({ kind: "unknown" });
+    expect(await addTask(odd, DOC, RECORD, "Probni")).toEqual({ kind: "unknown" });
     const thrown = (async () => { throw new Error("mreža"); }) as TasksCall;
     expect(await markTask(thrown, DOC, task(1).id, true)).toEqual({ kind: "unknown" });
   });
@@ -90,18 +90,18 @@ describe("agreed tasks port (F4-MEN-R03)", () => {
 
 describe("AgreedTasks (F4-MEN-R03)", () => {
   it("adds a task the server kept, trimmed, and ticks it only after the server marks it", async () => {
-    const added = task(2, { text: "Izmišljeni novi zadatak" });
+    const added = task(2, { text: "Probni novi zadatak" });
     const s = server([task(1)], [
       { ok: true, status: 201, body: added },
       { ok: true, status: 200, body: { ...added, done: true, markedAt: "2026-11-21T10:00:00.000Z" } },
     ]);
     const host = await mount(s.call);
     expect(boxes(host)).toHaveLength(1);
-    await type(host, "  Izmišljeni novi zadatak  ");
+    await type(host, "  Probni novi zadatak  ");
     await act(async () => { button(host, t.add).click(); });
     await settle();
-    expect(s.seen()[0]).toEqual({ id: "work.consultation-tasks.post", params: { documentId: DOC, recordId: RECORD }, body: { text: "Izmišljeni novi zadatak" } });
-    expect(boxes(host).map((b) => b.closest("label")?.textContent)).toEqual(["Izmišljeni zadatak 1", "Izmišljeni novi zadatak"]);
+    expect(s.seen()[0]).toEqual({ id: "work.consultation-tasks.post", params: { documentId: DOC, recordId: RECORD }, body: { text: "Probni novi zadatak" } });
+    expect(boxes(host).map((b) => b.closest("label")?.textContent)).toEqual(["Probni zadatak 1", "Probni novi zadatak"]);
     expect(field(host).value).toBe("");
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.added);
 
@@ -130,11 +130,11 @@ describe("AgreedTasks (F4-MEN-R03)", () => {
     await act(async () => { button(host, t.add).click(); });
     expect(host.textContent).toContain(t.blank);
     expect(s.seen()).toEqual([]);
-    await type(host, "Izmišljeni zadatak");
+    await type(host, "Probni zadatak");
     await act(async () => { field(host).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
     await settle();
     expect(host.querySelector("[role=alert]")?.textContent).toBe(t.addFailed);
-    expect(field(host).value).toBe("Izmišljeni zadatak");
+    expect(field(host).value).toBe("Probni zadatak");
     await act(async () => { button(host, t.add).click(); });
     await settle();
     expect(host.querySelector("[role=alert]")?.textContent).toBe(t.invalid);

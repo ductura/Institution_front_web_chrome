@@ -19,19 +19,19 @@ const heading = (id: string, title: string) => schema.node("heading", { nodeId: 
 const work = (...blocks: ProseMirrorNode[]) => schema.node("doc", undefined, blocks);
 
 it("shows the target's current number after it moves", () => {
-  const target = heading(targetId, "Izmišljeno poglavlje");
-  const other = heading(otherId, "Drugo izmišljeno poglavlje");
+  const target = heading(targetId, "Probno poglavlje");
+  const other = heading(otherId, "Drugo probno poglavlje");
   const before = renderToStaticMarkup(<CrossReferenceDialog {...read} document={work(target, other)} />);
   const html = renderToStaticMarkup(<CrossReferenceDialog {...read}
     document={work(other, target)} />);
-  expect(before).toContain("Poglavlje 1. Izmišljeno poglavlje");
-  expect(html).toContain("Poglavlje 2. Izmišljeno poglavlje");
+  expect(before).toContain("Poglavlje 1. Probno poglavlje");
+  expect(html).toContain("Poglavlje 2. Probno poglavlje");
   expect(html).toContain("Idi na cilj");
 });
 
 it("shows a broken reference when the block becomes a paragraph", () => {
   const html = renderToStaticMarkup(<CrossReferenceDialog {...read}
-    document={work(schema.node("paragraph", { nodeId: targetId }), heading(otherId, "Izmišljeno poglavlje"))} />);
+    document={work(schema.node("paragraph", { nodeId: targetId }), heading(otherId, "Probno poglavlje"))} />);
   expect(html).toContain("Ono na što referenca upućuje više ne postoji.");
   expect(html).not.toContain("Idi na cilj");
 });

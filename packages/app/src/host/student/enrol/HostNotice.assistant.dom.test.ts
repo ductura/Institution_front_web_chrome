@@ -10,7 +10,7 @@ import HostNotice from "./HostNotice";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const base = {
-  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 1, title: "Izmišljeni zadatak", instructions: "Upute.",
+  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 1, title: "Probni zadatak", instructions: "Upute.",
   workType: "essay", evidenceProfile: "basic", opensAt: "2020-01-01T00:00:00.000Z", dueAt: "2099-01-01T00:00:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading"], wordMin: null, wordMax: null, acknowledgedAt: null,
 } as const;
@@ -44,7 +44,7 @@ describe("HostNotice E-6 prototype parity", () => {
   afterEach(() => { document.body.innerHTML = ""; });
   it("shows the course eyebrow above the title only when the course is known", async () => {
     const lead = (view: Record<string, unknown>) => render(view, (host) => host.querySelector("section[aria-label] > :first-child")?.tagName ?? "");
-    expect(await lead({ ...base, courseName: "Izmišljeni kolegij" })).toBe("P");
+    expect(await lead({ ...base, courseName: "Probni kolegij" })).toBe("P");
     expect(await lead({ ...base })).toBe("H2");
   });
   it("says the no-verdict line as a note paragraph, not a list item", async () => {
@@ -59,9 +59,9 @@ describe("HostNotice E-6 prototype parity", () => {
 describe("HostNotice rule source (F4-STU-R08)", () => {
   afterEach(() => { document.body.innerHTML = ""; });
   it("names the mentor and course and says the rule differs only when the server says so", async () => {
-    const full = await textOf({ ...base, courseName: "Izmišljeni kolegij", mentorName: "Izmišljena Mentorica", differsFromFacultyRules: true });
-    expect(full).toContain("Pravilo je postavio Izmišljena Mentorica.");
-    expect(full).toContain("Kolegij: Izmišljeni kolegij.");
+    const full = await textOf({ ...base, courseName: "Probni kolegij", mentorName: "Probna Mentorica", differsFromFacultyRules: true });
+    expect(full).toContain("Pravilo je postavio Probna Mentorica.");
+    expect(full).toContain("Kolegij: Probni kolegij.");
     expect(full).toContain("Razlikuje se od pravila fakulteta.");
   });
   it("claims nothing about the faculty rule when the field is false, null or absent", async () => {

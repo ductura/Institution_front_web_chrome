@@ -28,7 +28,7 @@ const HOST = { base: "/aplikacija", page: { path: "/student/moji-kolegiji" }, ro
 const A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d62";
 const NO_TASK = "U ovom kolegiju zasad nema zadatka.";
-const task = { id: "t1", title: "Izmišljeni esej", dueAt: "2099-01-01T00:00:00.000Z", noticeFirst: false };
+const task = { id: "t1", title: "Probni esej", dueAt: "2099-01-01T00:00:00.000Z", noticeFirst: false };
 const enrolment = (courseId: string, courseName: string) => ({ courseId, courseName, academicYear: "2026/2027", group: null, enrolledAt: "2026-10-01T08:00:00.000Z" });
 
 let root: Root | undefined;
@@ -94,7 +94,7 @@ describe("Moji kolegiji with enrolments", () => {
     enrollments.mockImplementation(fail);
     const host = await page([{ id: A, name: "Kolegij sa zadatkom", assignments: [task] }]);
     expect(headings(host)).toEqual(["Kolegij sa zadatkom"]);
-    expect(host.textContent).toContain("Izmišljeni esej");
+    expect(host.textContent).toContain("Probni esej");
     expect(host.textContent).not.toContain(NO_TASK);
   });
 

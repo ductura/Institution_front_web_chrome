@@ -96,19 +96,19 @@ describe("closing a slot (MK-3)", () => {
     expect(lineText(detail("cancelled"))).toMatch(/^Termin: /);
   });
   it("shows the topic or says there is none", () => {
-    expect(topicText(detail("requested", { topic: "Izmišljena tema" }))).toBe("Tema: Izmišljena tema");
+    expect(topicText(detail("requested", { topic: "Probna tema" }))).toBe("Tema: Probna tema");
     expect(topicText(detail("requested"))).toBe("Tema nije upisana.");
   });
   it("tells who closed it, with the reason only when there is one", () => {
     const at = "2026-11-23T11:00:00.000Z";
-    const byStudent = detail("cancelled", { closing: { by: "student", reason: "Izmišljeni razlog.", at } });
-    expect(closingText("student", byStudent)).toMatch(/^Zatvorili ste .+\. Razlog: Izmišljeni razlog\.$/);
+    const byStudent = detail("cancelled", { closing: { by: "student", reason: "Probni razlog.", at } });
+    expect(closingText("student", byStudent)).toMatch(/^Zatvorili ste .+\. Razlog: Probni razlog\.$/);
     expect(closingText("teacher", byStudent)).toMatch(/^Student je zatvorio /);
     expect(closingText("student", detail("declined", { closing: { by: "teacher", reason: null, at } }))).not.toContain("Razlog");
     expect(closingText("student", detail("requested"))).toBeNull();
   });
   it("keeps the known topic and preparation when an older route answers without them", () => {
-    const known = detail("requested", { topic: "Metoda", preparation: { text: "Izmišljeno.", changedParagraphs: 1, resolvedComments: 0 } });
+    const known = detail("requested", { topic: "Metoda", preparation: { text: "Probno.", changedParagraphs: 1, resolvedComments: 0 } });
     const answered: ConsultationSlot = { id: "s1", startsAt: known.startsAt, proposedAt: known.proposedAt, state: "confirmed" };
     expect(asDetail(answered, known)).toEqual({ ...known, state: "confirmed" });
     expect(asDetail({ ...answered, topic: null }, known).topic).toBeNull();

@@ -12,11 +12,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+      { id: ID, title: "Probni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -43,13 +43,13 @@ test.describe("ED-31 on a wide screen", () => {
     const editor = await openEditor(page);
     const button = page.getByRole("button", { name: "Naslov ▾" });
     await expect(button).toHaveCount(0);
-    await page.keyboard.type("Izmišljeno poglavlje");
+    await page.keyboard.type("Probno poglavlje");
     await page.keyboard.press("Control+Alt+2");
-    await expect(editor.locator("h2", { hasText: "Izmišljeno poglavlje" })).toBeVisible();
+    await expect(editor.locator("h2", { hasText: "Probno poglavlje" })).toBeVisible();
     await button.click();
     await expect(page.getByRole("menuitem", { name: "✓ Poglavlje" })).toBeVisible();
     await page.getByRole("menuitem", { name: "Potpoglavlje" }).click();
-    await expect(editor.locator("h3", { hasText: "Izmišljeno poglavlje" })).toBeVisible();
+    await expect(editor.locator("h3", { hasText: "Probno poglavlje" })).toBeVisible();
   });
 
   test("Prikaz makes the text on the screen larger, keeps it, and says export stays", async ({ page }) => {
@@ -99,11 +99,11 @@ test.describe("ED-31 on a phone", () => {
     await expect(page.locator("[data-student-dock]")).toBeVisible();
     const bar = page.getByRole("toolbar", { name: "Oblikovanje teksta" });
 
-    await page.keyboard.type("Izmišljena rečenica.");
+    await page.keyboard.type("Probna rečenica.");
     await bar.locator('[data-toolbar-action="undo"]').click();
-    await expect(editor).not.toContainText("Izmišljena rečenica.");
+    await expect(editor).not.toContainText("Probna rečenica.");
     await bar.locator('[data-toolbar-action="redo"]').click();
-    await expect(editor).toContainText("Izmišljena rečenica.");
+    await expect(editor).toContainText("Probna rečenica.");
     await expect(page.locator("[data-student-dock]")).toBeVisible();
 
     await bar.getByRole("button", { name: "Više", exact: true }).click();

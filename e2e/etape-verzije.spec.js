@@ -39,8 +39,8 @@ const call = async (id, input) => {
   if (id === 'work.milestone-versions.get') return ok({ versions });
   if (id === 'work.milestone-versions.post') return ok({ versionId: 'be6c81a7-d16f-4ac3-8c7e-5f6071829304', milestoneId: input.params.milestoneId,
     fileFormat: 'docx', contentSha256: 'b'.repeat(64), content: { nodes: [
-      { type: 'heading', level: 1, children: [{ text: 'Izmišljeni naslov' }] },
-      { type: 'paragraph', children: [{ text: 'Izmišljeni odlomak o kompostiranju.' }] } ] } }, 201);
+      { type: 'heading', level: 1, children: [{ text: 'Probni naslov' }] },
+      { type: 'paragraph', children: [{ text: 'Probni odlomak o kompostiranju.' }] } ] } }, 201);
   if (id === 'work.milestone-versions.confirm.post') {
     versions.unshift(v(input.params.versionId, input.params.milestoneId, '2026-12-09T08:00:00.000Z'));
     return ok({ versionId: input.params.versionId, confirmedMinute: '2026-12-09T08:00:00.000Z' });
@@ -64,7 +64,7 @@ createRoot(document.getElementById('root')).render(<main className="page"><h1>${
 `;
 }
 
-if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WEB · verzije etapa s izmišljenim podacima', () => {
+if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WEB · verzije etapa s probnim podacima', () => {
   test.describe.configure({ timeout: 90_000 });
   let server;
   let origin;
@@ -89,7 +89,7 @@ if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WE
             response.setHeader('Content-Type', 'text/html; charset=utf-8');
             response.end(`<!doctype html><html lang="hr" data-theme="light"><meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Izmišljene verzije etapa</title><div id="root"></div><script type="module" src="${moduleOf(request.url)}"></script>`);
+              <title>Probne verzije etapa</title><div id="root"></div><script type="module" src="${moduleOf(request.url)}"></script>`);
           });
         },
         resolveId(id) {
@@ -117,9 +117,9 @@ if (process.env.DUCTURA_ETAPE_VERZIJE_FIXTURE === '1') test.describe('PROC-KT-WE
       await axe(page);
       if (shots) await page.screenshot({ path: join(shots, `student-${width}.png`), fullPage: true });
 
-      await nacrt.locator('input[type=file]').setInputFiles({ name: 'izmisljeno.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('izmišljeno') });
+      await nacrt.locator('input[type=file]').setInputFiles({ name: 'izmisljeno.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('probno') });
       const dialog = page.getByRole('dialog', { name: 'Pregled verzije prije potvrde' });
-      await expect(dialog).toContainText('Izmišljeni odlomak o kompostiranju.');
+      await expect(dialog).toContainText('Probni odlomak o kompostiranju.');
       expect(await page.evaluate(() => window.__calls)).not.toContain('work.milestone-versions.confirm.post');
       // The dialog fades in; axe must read its settled colours, not a mid-fade blend.
       await dialog.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));

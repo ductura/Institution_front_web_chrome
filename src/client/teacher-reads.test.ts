@@ -97,9 +97,9 @@ describe("WEB-30 teacher reads (TODO(ugovor))", () => {
     calls.push(call);
     return status < 400 ? { ok: true, status, body } : { ok: false, status, code: "x" };
   };
-  const student = { studentId: STUDENT, name: "Ana Izmišljena", group: "A", works: [{ assignmentId: ASSIGNMENT, state: "predano" }] };
+  const student = { studentId: STUDENT, name: "Ana Probna", group: "A", works: [{ assignmentId: ASSIGNMENT, state: "predano" }] };
   const row = {
-    studentId: STUDENT, name: "Ana Izmišljena", group: "A", submitted: true, requestedMinute: "2026-11-02T09:15Z",
+    studentId: STUDENT, name: "Ana Probna", group: "A", submitted: true, requestedMinute: "2026-11-02T09:15Z",
     afterDeadline: false, evidenceRecord: "continuous",
   };
   const notSubmitted = { ...row, studentId: OTHER, name: null, group: "B", submitted: false, requestedMinute: null, evidenceRecord: null };
@@ -115,7 +115,7 @@ describe("WEB-30 teacher reads (TODO(ugovor))", () => {
 
   /** The contract's row (teacher.assignment-overview.get) for `row` and `notSubmitted`. */
   const wire = {
-    studentId: STUDENT, givenName: "Ana", familyName: "Izmišljena", groupName: "A", submitted: true,
+    studentId: STUDENT, givenName: "Ana", familyName: "Probna", groupName: "A", submitted: true,
     requestedMinute: "2026-11-02T09:15:00.000Z", afterDeadline: false, evidenceRecord: "continuous",
   };
   const wireNot = {
@@ -170,7 +170,7 @@ describe("WEB-30 teacher reads (TODO(ugovor))", () => {
     ["the old local shape", { rows: [row] }],
     ["a submission hash", { students: [{ ...wire, artifactSha256: "a".repeat(64) }] }],
     ["a submission id", { students: [{ ...wire, submissionId: STUDENT }] }],
-    ["the text", { students: [{ ...wire, text: "izmišljeni tekst" }] }],
+    ["the text", { students: [{ ...wire, text: "probni tekst" }] }],
     ["a minute without seconds", { students: [{ ...wire, requestedMinute: "2026-11-02T09:15Z" }] }],
     ["a time with seconds", { students: [{ ...wire, requestedMinute: "2026-11-02T09:15:30.000Z" }] }],
     ["a date that does not exist", { students: [{ ...wire, requestedMinute: "2026-11-31T09:15:00.000Z" }] }],

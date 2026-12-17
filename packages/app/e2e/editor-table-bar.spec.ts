@@ -64,14 +64,14 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await clickBarTool(page, "insert", /^Umetni ›/u);
   await page.getByRole("menuitem", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
-  await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Izmišljena tablica mlinova");
-  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nIzmišljeni mlin | 1901");
+  await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Probna tablica mlinova");
+  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nProbni mlin | 1901");
   await dialog.getByRole("button", { name: "Umetni" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(tables).toHaveCount(2);
 
   // The new table is the first one in the text (inserted at the caret in the first paragraph) or the last: find it by its words.
-  const index = (await tables.nth(0).textContent())?.includes("Izmišljeni mlin") ? 0 : 1;
+  const index = (await tables.nth(0).textContent())?.includes("Probni mlin") ? 0 : 1;
   await expect(tables.nth(index)).toContainText("1901");
   const before = await rowsOf(page, index).count();
   expect(before).toBe(2);

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("../../shell/pins/PinButton", () => ({ PinButton: () => null }));
-vi.mock("./details", () => ({ useDetails: () => ({ kind: "ready", instructions: "Izmišljene upute.", words: null }) }));
+vi.mock("./details", () => ({ useDetails: () => ({ kind: "ready", instructions: "Probne upute.", words: null }) }));
 vi.mock("../courses/extension-request/RequestPanel", () => ({
   default: (props: { assignmentId: string; kind: string; dueAt: string }) => h("div", { "data-testid": "produljenje-panel", "data-id": props.assignmentId, "data-kind": props.kind, "data-due": props.dueAt }),
 }));
@@ -18,7 +18,7 @@ let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
 const row = (kind: TaskRow["kind"]): TaskRow => ({
-  id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81", title: "Izmišljeni esej", course: "Izmišljeni kolegij", dueAt: "2099-01-10T22:59:00.000Z",
+  id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d81", title: "Probni esej", course: "Probni kolegij", dueAt: "2099-01-10T22:59:00.000Z",
   kind, extended: false, practice: false,
 } as unknown as TaskRow);
 

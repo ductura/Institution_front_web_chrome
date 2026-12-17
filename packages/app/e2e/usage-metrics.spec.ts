@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (role: string) => ({ role, displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } });
 const ROLES = ["institution_admin", "network_engineer", "mentor", "teacher", "student", "none"];
 const count = (n: number | null) => n;
 const metrics = (over: { zero?: boolean } = {}) => ({

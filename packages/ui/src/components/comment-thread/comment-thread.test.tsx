@@ -12,8 +12,8 @@ const labels: CommentThreadLabels = {
 const thread = (resolved: boolean): CommentThreadData => ({
   id: "t1", anchor: "kućno kompostiranje", resolved,
   entries: [
-    { id: "e1", author: "Izmišljena Mentorica", at: "12. 11. 2026.", text: "Navedi izvor.", mentor: true },
-    { id: "e2", author: "Izmišljeni Student", at: "13. 11. 2026.", text: "Dodano." },
+    { id: "e1", author: "Probna Mentorica", at: "12. 11. 2026.", text: "Navedi izvor.", mentor: true },
+    { id: "e2", author: "Probni Student", at: "13. 11. 2026.", text: "Dodano." },
   ],
 });
 const noop = () => undefined;

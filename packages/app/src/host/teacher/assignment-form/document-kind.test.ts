@@ -22,12 +22,12 @@ vi.mock("../assignment-facts/publish-recovery", async (importOriginal) => ({
 afterEach(() => sessionStorage.clear());
 // Invented course, assignment and ids.
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
-const course = { id: "c1", name: "Izmišljeni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
+const course = { id: "c1", name: "Probni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
 const courseId = "0b7c4f0e-6d1a-4c55-9a3e-2f1d8c9b7a61";
 const assignmentId = "8c7b6a5d-4e3f-4b2a-8d9c-6e5f4a3b2c01";
 const requestKey = "5e3a9c2d-8b14-4f7e-a0c6-1d2e3f4a5b6c";
 const draft: AssignmentDraft = {
-  title: "Izmišljeni zadatak", workType: "essay", opensAt: "2027-01-10T10:00", dueAt: "2027-01-30T16:00",
+  title: "Probni zadatak", workType: "essay", opensAt: "2027-01-10T10:00", dueAt: "2027-01-30T16:00",
   instructions: "", wordMin: "", wordMax: "", aiPurposes: [],
 };
 const base = () => {
@@ -109,7 +109,7 @@ describe("AssignmentForm document kind", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
       el.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await type([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Izmišljeni zadatak");
+    await type([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Probni zadatak");
     const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     await type(when[0]!, "2027-01-10T10:00");
     await type(when[1]!, "2027-01-30T16:00");

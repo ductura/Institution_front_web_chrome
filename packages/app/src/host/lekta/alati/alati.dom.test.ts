@@ -39,11 +39,11 @@ describe("Lektini alati", () => {
     globalThis.fetch = (async () => { fetched += 1; return new Response("{}"); }) as typeof fetch;
     await mount();
     expect(host!.textContent).toContain("Upišite naslov");
-    await type("Autori", "Izmišljeni, Ivan");
+    await type("Autori", "Probni, Ivan");
     await type("Naslov", "Primjer knjige");
     await type("Godina", "2020");
-    expect(host!.textContent).toContain("Izmišljeni");
-    expect(host!.textContent).toContain("(Izmišljeni, 2020)");
+    expect(host!.textContent).toContain("Probni");
+    expect(host!.textContent).toContain("(Probni, 2020)");
     expect(host!.textContent).not.toContain("Upišite naslov");
     expect(fetched).toBe(0);
   });
@@ -75,11 +75,11 @@ describe("Lektini alati", () => {
     await mount();
     await openTab("Naslovnica");
     expect(host!.textContent).toContain("Upišite barem naslov rada");
-    await type("Naslov rada", "Izmišljeni naslov");
+    await type("Naslov rada", "Probni naslov");
     expect(host!.textContent).toContain("Pregled naslovnice");
     await openTab("Izjava");
     expect(host!.textContent).not.toContain("Pregled izjave");
-    await type("Ime i prezime", "Ivan Izmišljeni");
+    await type("Ime i prezime", "Ivan Probni");
     expect(host!.textContent).toContain("Pregled izjave");
     await type("JMBAG", "0000000000");
     expect(host!.textContent).toContain("JMBAG: 0000000000");

@@ -4,7 +4,7 @@ import { activeRow, filterTree, foldHr, searchQuery } from "./outline-view";
 import { outlineTree, type OutlineNode, type OutlineRow } from "./outline-tree";
 
 // Invented headings only.             0       1                  2                3         4          5
-const plan: [number, string, string][] = [[1, "Uvod", "1"], [2, "Izmišljeni pojmovi", "1.1"], [3, "Izmišljeni pojam", "1.1.1"],
+const plan: [number, string, string][] = [[1, "Uvod", "1"], [2, "Probni pojmovi", "1.1"], [3, "Probni pojam", "1.1.1"],
   [1, "Četiri đaka", "2"], [2, "Uzorak (prvi) [a]", "2.1"], [3, "", "2.1.1"]];
 const rows: OutlineRow[] = plan.map(([level, text, number], i) => ({ entry: { id: `n${i}`, level, text, pos: i }, number }));
 const tree = outlineTree(rows);

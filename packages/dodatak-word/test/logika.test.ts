@@ -110,10 +110,10 @@ describe("the two routes of the add-in", () => {
 
 describe("the Office adapter", () => {
   it("reads only the body of its document and listens to its paragraph changes", async () => {
-    const fake = fakeWord({ text: "Izmišljeni uvod.", url: "https://izmisljeno.example/A.docx" });
+    const fake = fakeWord({ text: "Probni uvod.", url: "https://izmisljeno.example/A.docx" });
     const doc = documentOf(fake.office, fake.word);
     expect(doc.url).toBe("https://izmisljeno.example/A.docx");
-    expect(await doc.readBody()).toBe("Izmišljeni uvod.");
+    expect(await doc.readBody()).toBe("Probni uvod.");
     expect(fake.reads).toBe(1);
     let changes = 0;
     const stop = await doc.watchChanges(() => { changes++; });

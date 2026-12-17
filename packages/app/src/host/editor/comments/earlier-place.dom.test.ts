@@ -12,7 +12,7 @@ import { readEarlierPlace } from "./earlier-place";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ID = "22222222-2222-4222-8222-222222222221" as never;
-const TEXT = "Izmišljena rečenica o metodi rada.";
+const TEXT = "Probna rečenica o metodi rada.";
 const ANCHOR = createTextAnchor({ nodeId: ID, nodeText: TEXT, start: 11, end: 19 });
 const DOC = { schemaVersion: 3, sources: [], nodes: [{ type: "paragraph", id: ID, children: [{ type: "text", text: TEXT, marks: [] }] }] };
 const readOf = (answer: unknown) => vi.fn(async () => answer) as never;
@@ -20,7 +20,7 @@ const readOf = (answer: unknown) => vi.fn(async () => answer) as never;
 const calls = (fn: unknown) => (fn as ReturnType<typeof vi.fn>).mock.calls;
 const NOT_FOUND = { kind: "notFound" };
 const reads = (mentor: unknown, teacher: unknown = NOT_FOUND) => ({ mentor: readOf(mentor), teacher: readOf(teacher) });
-const FOUND = { kind: "found", revision: 3, before: "Izmišljena ", quote: "rečenica", after: " o metodi rada." };
+const FOUND = { kind: "found", revision: 3, before: "Probna ", quote: "rečenica", after: " o metodi rada." };
 
 describe("the earlier submitted place of a lost comment", () => {
   it("the mentor's read (work.version.get) of the thread's own revision, an older submission included, finds the quote", async () => {
@@ -41,7 +41,7 @@ describe("the earlier submitted place of a lost comment", () => {
     const r = reads({ kind: "ready", revision: 3, document: JSON.stringify(DOC) });
     expect(await readEarlierPlace("rad-1", ANCHOR, null, r)).toEqual({ kind: "noVersion" });
     expect(calls(r.mentor)).toHaveLength(0);
-    const other = { ...DOC, nodes: [{ ...DOC.nodes[0]!, children: [{ type: "text", text: "Drugi izmišljeni tekst.", marks: [] }] }] };
+    const other = { ...DOC, nodes: [{ ...DOC.nodes[0]!, children: [{ type: "text", text: "Drugi probni tekst.", marks: [] }] }] };
     expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "ready", revision: 3, document: JSON.stringify(other) }))).toEqual({ kind: "notInVersion" });
     expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "ready", revision: 3, document: "{" }))).toEqual({ kind: "unavailable" });
     expect(await readEarlierPlace("rad-1", ANCHOR, 3, reads({ kind: "signedOut" }))).toEqual({ kind: "signedOut" });
@@ -62,11 +62,11 @@ describe("EarlierPlace", () => {
   };
 
   it("shows the block of the submitted version with the quote marked", async () => {
-    const read = vi.fn(async () => ({ kind: "found", revision: 3, before: "Izmišljena ", quote: "rečenica", after: " o metodi rada." }));
+    const read = vi.fn(async () => ({ kind: "found", revision: 3, before: "Probna ", quote: "rečenica", after: " o metodi rada." }));
     const { host, root, button } = mount({ read });
     await act(async () => { button("Prikaži u prethodnoj predanoj verziji")!.click(); });
     expect(read).toHaveBeenCalledWith("rad-1", ANCHOR, 3);
-    expect(host.querySelector("blockquote")!.textContent).toBe("U predanoj verziji 3: Izmišljena rečenica o metodi rada.");
+    expect(host.querySelector("blockquote")!.textContent).toBe("U predanoj verziji 3: Probna rečenica o metodi rada.");
     expect(host.querySelector("mark")!.textContent).toBe("rečenica");
     act(() => root.unmount());
   });

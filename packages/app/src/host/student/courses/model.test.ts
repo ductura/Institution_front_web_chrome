@@ -16,14 +16,14 @@ describe("E-3/E-4 model", () => {
   it("names work type and mentor, or nothing", () => {
     expect(workTypeLabel("essay")).toBe("Esej");
     expect(workTypeLabel("nepoznato")).toBeNull();
-    expect(mentorLabel({ id: "m", givenName: "Iva", familyName: "Izmišljenić" })).toBe("Mentor: Iva Izmišljenić");
+    expect(mentorLabel({ id: "m", givenName: "Iva", familyName: "Probnić" })).toBe("Mentor: Iva Probnić");
     expect(mentorLabel(null)).toBeNull();
   });
   it("joins work kind and mentor for E-3, and says nothing for what the answer lacks (STU-R14)", () => {
-    const mentor = { id: "m", givenName: "Iva", familyName: "Izmišljenić" };
-    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Izmišljenić");
+    const mentor = { id: "m", givenName: "Iva", familyName: "Probnić" };
+    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Probnić");
     expect(workMeta({ workType: "essay", mentor: null })).toBe("Esej");
-    expect(workMeta({ mentor })).toBe("Mentor: Iva Izmišljenić");
+    expect(workMeta({ mentor })).toBe("Mentor: Iva Probnić");
     expect(workMeta({ workType: "nepoznato" })).toBeNull();
     expect(workMeta({})).toBeNull();
   });
@@ -64,7 +64,7 @@ describe("E-3/E-4 model", () => {
     expect(homeNearTag).toBe(nearTag);
   });
   it("marks practice only when the server says isPractice: true (P-D1)", () => {
-    const base = { id: "a", title: "Izmišljeni probni esej", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false };
+    const base = { id: "a", title: "Probni probni esej", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false };
     expect(practiceOf({ ...base, isPractice: true })).toBe(true);
     expect(practiceOf({ ...base, isPractice: false })).toBe(false);
     expect(practiceOf(base)).toBe(false);

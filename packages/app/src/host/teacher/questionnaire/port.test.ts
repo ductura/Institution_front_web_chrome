@@ -7,7 +7,7 @@ const ORIGIN = "https://ductura.example.invalid";
 const course = "c0000000-0000-4000-8000-000000000001";
 const id = "c0000000-0000-4000-8000-000000000002";
 const q1 = "c0000000-0000-4000-8000-000000000003";
-const full = { id, courseId: course, title: "Izmišljeno istraživanje: navike kompostiranja", state: "draft",
+const full = { id, courseId: course, title: "Probno istraživanje: navike kompostiranja", state: "draft",
   questions: [{ id: q1, order: 1, kind: "single", text: "Kompostirate li?", options: [{ code: "da", label: "Da" }, { code: "ne", label: "Ne" }], scale: null }] };
 
 function setup() {

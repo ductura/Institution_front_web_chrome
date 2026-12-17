@@ -48,7 +48,7 @@ describe("the notice comes before the first writing", { timeout: 120000 }, () =>
   it("the notice lists what is recorded and has no editor link until it is acknowledged", async () => {
     const { default: HostNotice } = await import("./enrol/HostNotice");
     const view = {
-      assignmentId: ID, versionNo: 1, title: "Izmišljeni zadatak", instructions: "Upute.", workType: "essay", evidenceProfile: "basic",
+      assignmentId: ID, versionNo: 1, title: "Probni zadatak", instructions: "Upute.", workType: "essay", evidenceProfile: "basic",
       opensAt: "2020-01-01T00:00:00.000Z", dueAt: "2099-01-01T00:00:00.000Z", aiPolicy: "prohibited", aiPurposes: [], wordMin: null, wordMax: null, acknowledgedAt: null,
     };
     host = document.createElement("div");

@@ -174,7 +174,7 @@ describe("v4 commands", () => {
     expect(e.commands.insertTable({ rows: [["Grad\nA", "Udio"], ["", "1 %"]], title: " " })).toBe(true);
     expect(e.commands.insertTable({ rows: [] })).toBe(false);
     expect(e.commands.insertImage({ widthPercent: 19 })).toBe(false);
-    expect(e.commands.insertImage({ widthPercent: 50, title: "Izmišljena slika" })).toBe(true);
+    expect(e.commands.insertImage({ widthPercent: 50, title: "Probna slika" })).toBe(true);
     expect(e.commands.insertPageBreak()).toBe(true);
     const result = tiptapToCanonicalV4(e.getJSON());
     expect(result.ok).toBe(true);

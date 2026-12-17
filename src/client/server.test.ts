@@ -256,7 +256,7 @@ describe("hostForwarder (the deployed host's API route) with the client address"
   it("keeps the method and the body, and signs that method", async () => {
     const { seen, transport } = fakeServer(() => new Response(null, { status: 204 }));
     const forward = hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME);
-    const body = JSON.stringify({ title: "Izmišljeni naslov" });
+    const body = JSON.stringify({ title: "Probni naslov" });
     const res = await forward(new Request("http://web.test/aplikacija/api/v1/session", {
       method: "POST", body, headers: { "content-type": "application/json", "x-vercel-forwarded-for": "192.0.2.10" },
     }));

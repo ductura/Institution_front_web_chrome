@@ -95,7 +95,7 @@ if (process.env.DUCTURA_STOG === '1') {
       page = await context.newPage();
       await signIn(page, STUDENT);
       assignmentId = await seedAssignmentId(page);
-      text = `Izmišljeni odlomak za predaju ${test.info().project.name} ${Date.now()}`;
+      text = `Probni odlomak za predaju ${test.info().project.name} ${Date.now()}`;
     });
 
     test.afterAll(async () => {
@@ -138,7 +138,7 @@ if (process.env.DUCTURA_STOG === '1') {
     });
 
     test('prije predaje: napomena se dodaje i ostaje na popisu', async () => {
-      const note = `Izmišljena napomena ${Date.now()}`;
+      const note = `Probna napomena ${Date.now()}`;
       await page.getByRole('button', { name: 'Dodaj napomenu (nije obavezna)' }).click();
       const dialog = page.getByRole('dialog', { name: 'Napomena uz predaju' });
       await dialog.getByLabel('Napomena').fill(note);

@@ -26,7 +26,7 @@ if (typeof documentId !== "string") throw new Error("Missing documentId in signe
 const workBody = {
   ...vectors.find((v) => v.route === "teacher.work.get" && v.name === "middle-work")!.response.body,
   documentId, studentId: signed.receipt.payload.principalId, assignmentId: signed.receipt.payload.assignmentId,
-  studentName: "Iva Izmišljena", prevDocumentId: null, nextDocumentId: null,
+  studentName: "Iva Probna", prevDocumentId: null, nextDocumentId: null,
 };
 const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
 const profileBody = { ...profile, roles: ["teacher"] };
@@ -35,8 +35,8 @@ const path = `/nastavnik/rad/${encodeURIComponent(documentId)}`;
 const work = `/aplikacija${path}`;
 const receiptPath = `/api/v1/teacher/assignments/${assignmentId}/students/${studentId}/submission`;
 const consultationPath = `/api/v1/works/${documentId}/consultation-records`;
-const text = "Izmišljeni odlomak o gradskim vrtovima. Nadkompostiranjeigradskihvrtovanaizmišljenomkvartu"
-  + "nadkompostiranjeigradskihvrtovanaizmišljenomkvartu i još nekoliko riječi da redak prijeđe širinu zaslona.";
+const text = "Probni odlomak o gradskim vrtovima. Nadkompostiranjeigradskihvrtovanaprobnomkvartu"
+  + "nadkompostiranjeigradskihvrtovanaprobnomkvartu i još nekoliko riječi da redak prijeđe širinu zaslona.";
 const manuscript = JSON.parse(REVISION_ZERO_JCS);
 manuscript.nodes[0].children = [{ type: "text", marks: [], text }];
 const snapshot = canonicalizeJcs(manuscript);
@@ -67,7 +67,7 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200) {
       case "/api/v1/process-summary/details": return route.fulfill({ status: 404, json: { error: "not_found" } });
       case "/api/v1/comments/list": return route.fulfill({ json: { comments: [{
         threadId: "00000000-0000-4000-8000-000000000001", commentId: "00000000-0000-4000-8000-000000000001",
-        position: 1, authorRole: "teacher", isOwn: true, body: "Izmišljeni komentar mentora uz ovaj odlomak.",
+        position: 1, authorRole: "teacher", isOwn: true, body: "Probni komentar mentora uz ovaj odlomak.",
         anchor: { nodeId: "n1", start: 0, end: 10, quote: text.slice(0, 10) }, state: "open",
         createdWindow: "2026-11-20T12:00:00.000Z", deletedWindow: null }] } });
       case "/api/v1/evidence/replay": return route.fulfill({ json: {
@@ -98,7 +98,7 @@ test("mentor reads the work and its comments at 360 px without sideways scrollin
   await fakeServer(page);
   await page.goto(work);
   await expect(page.getByText(text)).toBeVisible();
-  await expect(page.getByText("Izmišljeni komentar mentora uz ovaj odlomak.")).toBeVisible();
+  await expect(page.getByText("Probni komentar mentora uz ovaj odlomak.")).toBeVisible();
   const overflow = () => page.evaluate(() => ({
     page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     body: document.body.scrollWidth - document.documentElement.clientWidth,

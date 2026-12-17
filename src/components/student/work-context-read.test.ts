@@ -14,10 +14,10 @@ const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const notice = {
   user_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
   role: "student",
-  course_name: "Izmišljeni kolegij",
+  course_name: "Probni kolegij",
   version_no: 1,
-  title: "Izmišljeni zadatak o knjižnicama",
-  instructions: "Upute za izmišljeni zadatak.",
+  title: "Probni zadatak o knjižnicama",
+  instructions: "Upute za probni zadatak.",
   work_type: "essay",
   evidence_profile: "basic",
   opens_at: new Date("2026-11-02T08:00:00Z"),
@@ -66,7 +66,7 @@ describe("/student/nastavi-pisati work context read", () => {
     const read = await readWorkContext(TOKEN, ID, withActor);
     expect(read.kind).toBe("ready");
     if (read.kind !== "ready") return;
-    expect(read.course).toBe("Izmišljeni kolegij");
+    expect(read.course).toBe("Probni kolegij");
     expect(read.wordRange).toBeNull();
     expect(read.notice).toMatchObject({ assignmentId: ID, versionNo: 1, title: notice.title });
     expect(withActor).toHaveBeenCalledExactlyOnceWith(TOKEN, expect.any(Function));
@@ -102,9 +102,9 @@ describe("/student/nastavi-pisati work context read", () => {
     let currentVersion = 1;
     const query = vi.fn(async (sql: string) => {
       const version = currentVersion;
-      const course = `Izmišljeni kolegij v${version}`;
+      const course = `Probni kolegij v${version}`;
       const versionRow = {
-        ...notice, version_no: version, title: `Izmišljeni zadatak v${version}`,
+        ...notice, version_no: version, title: `Probni zadatak v${version}`,
         word_min: version === 1 ? 100 : 200,
         word_max: version === 1 ? 150 : 250,
         acknowledged_at: version === 1 ? notice.acknowledged_at : null,
@@ -122,9 +122,9 @@ describe("/student/nastavi-pisati work context read", () => {
       fn({ query } as unknown as ActorTransaction)) as unknown as WithActor;
 
     expect(await readWorkContext(TOKEN, ID, withActor)).toMatchObject({
-      kind: "ready", course: "Izmišljeni kolegij v1",
+      kind: "ready", course: "Probni kolegij v1",
       wordRange: { min: 100, max: 150 },
-      notice: { versionNo: 1, title: "Izmišljeni zadatak v1" },
+      notice: { versionNo: 1, title: "Probni zadatak v1" },
     });
     expect(currentVersion).toBe(2);
     expect(query).toHaveBeenCalledTimes(1);
@@ -135,7 +135,7 @@ describe("/student/nastavi-pisati work context read", () => {
   });
 
   it("returns only the acknowledged current v2 limits from the same SQL statement", async () => {
-    const row = { ...notice, version_no: 2, title: "Izmišljeni zadatak v2", word_min: 2000, word_max: 2500 };
+    const row = { ...notice, version_no: 2, title: "Probni zadatak v2", word_min: 2000, word_max: 2500 };
     const { withActor, query } = actor([row]);
     expect(await readWorkContext(TOKEN, ID, withActor)).toMatchObject({
       kind: "ready", wordRange: { min: 2000, max: 2500 },

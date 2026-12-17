@@ -39,7 +39,7 @@ describe("readExport", () => {
 
 describe("readTitle", () => {
   it("reads the title and keeps the refusals apart", async () => {
-    expect(await readTitle(apiOf(ok({ title: "Izmišljeno istraživanje" })), ID)).toEqual({ kind: "ok", title: "Izmišljeno istraživanje" });
+    expect(await readTitle(apiOf(ok({ title: "Probno istraživanje" })), ID)).toEqual({ kind: "ok", title: "Probno istraživanje" });
     expect((await readTitle(apiOf(fail(404, "not_found")), ID)).kind).toBe("notFound");
     expect((await readTitle(apiOf(fail(401, "unauthorized")), ID)).kind).toBe("signedOut");
     expect((await readTitle(apiOf(fail(500, "unavailable")), ID)).kind).toBe("unavailable");

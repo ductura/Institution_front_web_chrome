@@ -10,7 +10,7 @@ import { CommentChange, ReviewTextProvider } from "./CommentChange";
 vi.mock("../../editor/comments/earlier-place", () => ({ readEarlierPlace: vi.fn() }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const id = "22222222-2222-4222-8222-222222222221" as never;
-const quote = "Izmišljeni navod";
+const quote = "Probni navod";
 const entry = { id: "c1", role: "teacher", body: "Dopuni.", isOwn: true, createdWindow: "2026-11-20T10:00:00Z", deletedWindow: null } as const;
 const thread: CommentThread = {
   id: "t1", number: 1, revision: 3, state: "open", comments: [entry],

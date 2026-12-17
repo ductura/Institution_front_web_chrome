@@ -63,15 +63,15 @@ const click = async (el: Element) => { await act(async () => { (el as HTMLElemen
 
 describe("session ended in another tab (P1)", () => {
   it("hides the plan at once, forgets the kept copy and sends nothing more", async () => {
-    const { state, plans } = server({ question: "Izmišljeno pitanje", purposes: {}, terms: [{ term: "Nit", definition: "izmišljena", kind: "term" }] });
+    const { state, plans } = server({ question: "Probno pitanje", purposes: {}, terms: [{ term: "Nit", definition: "probna", kind: "term" }] });
     const m = await mount(plans);
     await type(field(m.el, "Glavna tvrdnja rada"), "Neposlano pitanje");
     expect(unsavedPlans.has("doc-1")).toBe(true);
     session.ended = true;
     await m.render();
     expect(m.el.textContent).toContain("Prijavite se ponovno");
-    expect(m.el.textContent).not.toContain("Izmišljeno pitanje");
-    expect(m.el.textContent).not.toContain("izmišljena");
+    expect(m.el.textContent).not.toContain("Probno pitanje");
+    expect(m.el.textContent).not.toContain("probna");
     expect(m.el.querySelector("input, textarea")).toBeNull();
     expect(unsavedPlans.has("doc-1")).toBe(false);
     expect(window.sessionStorage.getItem("ductura.draft-plan-unsaved")).toBeNull();
@@ -79,7 +79,7 @@ describe("session ended in another tab (P1)", () => {
     expect(state.writes).toHaveLength(0);
   });
   it("a write refused with 401 drops the plan from the screen too", async () => {
-    const { plans } = server({ ...EMPTY_PLAN, question: "Izmišljeno pitanje" }, () => "signedOut");
+    const { plans } = server({ ...EMPTY_PLAN, question: "Probno pitanje" }, () => "signedOut");
     const m = await mount(plans);
     await type(field(m.el, "Glavna tvrdnja rada"), "Drugo pitanje");
     await leaveField(field(m.el, "Glavna tvrdnja rada"));
@@ -192,7 +192,7 @@ describe("a plan open in two tabs (P2 :238)", () => {
     const m = await mount(plans);
     state.plan = { question: "novo iz druge kartice", purposes: { [id(1)]: "svrha", [id(2)]: "druga" }, terms: [{ term: "RAM", definition: "radna memorija", kind: "abbreviation" }] };
     await type(field(m.el, "Pojam ili kratica"), "Nit");
-    await type(field(m.el, "Kako se pojam shvaća u ovom radu"), "izmišljena");
+    await type(field(m.el, "Kako se pojam shvaća u ovom radu"), "probna");
     await click(button(m.el, "Dodaj u pojmovnik"));
     expect(state.plan.question).toBe("novo iz druge kartice");
     expect(state.plan.purposes).toEqual({ [id(1)]: "svrha", [id(2)]: "druga" });

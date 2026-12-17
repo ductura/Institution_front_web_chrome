@@ -51,7 +51,7 @@ async function fakeSpeech(page) {
       pause() { log.paused += 1; },
       resume() { log.resumed += 1; },
       cancel() { log.cancelled += 1; },
-      getVoices: () => [{ lang: 'hr-HR', name: 'Izmišljeni hrvatski glas', voiceURI: 'izmisljeni-hr', default: true }],
+      getVoices: () => [{ lang: 'hr-HR', name: 'Probni hrvatski glas', voiceURI: 'izmisljeni-hr', default: true }],
     });
   });
 }

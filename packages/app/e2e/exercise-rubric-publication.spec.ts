@@ -12,7 +12,7 @@ const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d5a";
 const DOCUMENT = "dokument-izmisljene-vjezbe-1";
 const definitionPath = "/rubric-publication/definition";
 const DUE = "2099-12-15T22:59:00.000Z";
-const NOTE = "Izmišljena privatna bilješka.";
+const NOTE = "Probna privatna bilješka.";
 const FEEDBACK = "Dopuni opis svojeg postupka.";
 const criteria = [{
   id: "tema", title: "Tema vježbe", levels: [
@@ -34,12 +34,12 @@ async function teacherRoutes(page: Page, isPractice: boolean) {
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
   await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route("**/api/v1/teacher/works/*", (route) => route.fulfill({ json: {
-    documentId: new URL(route.request().url()).pathname.split("/").at(-1), studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Izmišljena",
+    documentId: new URL(route.request().url()).pathname.split("/").at(-1), studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Probna",
     assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
   } }));
   await page.route("**/api/v1/institution/assignments/" + ASSIGNMENT, (route) => route.fulfill({ json: {
-    assignmentId: ASSIGNMENT, courseId: COURSE, versionNo: 2, title: "Izmišljena vježba",
-    instructions: "Izmišljena uputa za vježbu.", workType: "seminar_paper",
+    assignmentId: ASSIGNMENT, courseId: COURSE, versionNo: 2, title: "Probna vježba",
+    instructions: "Probna uputa za vježbu.", workType: "seminar_paper",
     opensAt: "2026-10-01T06:00:00.000Z", dueAt: DUE, isPractice,
     aiPolicy: "prohibited", aiPurposes: [], evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   } }));
@@ -178,12 +178,12 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
 async function studentRoutes(page: Page, workKind: "text" | "spreadsheet" | "slides",
   assignmentId = ASSIGNMENT, workState: "in_progress" | "submitted" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Izmišljeni fakultet" },
+    role: "student", institution: { displayName: "Probni fakultet" },
     journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-vjezba",
   } }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{
-    id: COURSE, name: "Izmišljeni kolegij", assignments: [{
-      id: assignmentId, title: "Izmišljeni rad", dueAt: DUE, noticeFirst: false,
+    id: COURSE, name: "Probni kolegij", assignments: [{
+      id: assignmentId, title: "Probni rad", dueAt: DUE, noticeFirst: false,
       documentKind: workKind === "slides" ? "slides" : "text", workKind,
     }],
   }] } }));

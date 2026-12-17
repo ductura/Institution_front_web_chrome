@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const ME = { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } };
 
 type Fake = { saved: string | null; posts: string[]; me: number; login: number; failSave?: number; readDelayMs?: number };
 
@@ -58,7 +58,7 @@ test("switching to English saves it and changes the shell at once, without a new
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke profila");
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
   // VIZ-TRAKA-VAL-A: the rail's avatar names the person too, so the page's own mention is read inside main.
-  await expect(page.getByRole("main").getByText("Iva Izmišljena")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Iva Probna")).toBeVisible();
   await expect(page.getByText("21. studenoga 2026. u 14:05")).toBeVisible();
   await expect(page.getByText("1.234.567,5")).toBeVisible();
   await expect(page.getByText("Postavke obavijesti još nisu dostupne na poslužitelju ustanove.")).toBeVisible();

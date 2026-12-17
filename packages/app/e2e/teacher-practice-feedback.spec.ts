@@ -14,16 +14,16 @@ const OTHER_TEACHER = "6c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c32";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 const VERSION = {
-  assignmentId: A1, courseId: K1, versionNo: 2, title: "Izmišljeni seminar o obavijesti", instructions: "Upute za izmišljeni zadatak.",
+  assignmentId: A1, courseId: K1, versionNo: 2, title: "Probni seminar o obavijesti", instructions: "Upute za probni zadatak.",
   workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: [...AI_PURPOSES].reverse(), evidenceProfile: "basic", importAllowed: false, wordMin: 2000, wordMax: 2500,
 };
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij obavijesti", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  id: K1, name: "Probni kolegij obavijesti", academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [{ id: A1, title: VERSION.title, workType: "seminar_paper", opensAt: VERSION.opensAt, dueAt: VERSION.dueAt, currentVersion: 2, enrolledStudents: 3 }],
 };
 const student = (studentId: string, givenName: string) => ({
-  studentId, givenName, familyName: "Izmišljenić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
+  studentId, givenName, familyName: "Probnić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
 });
 const EXTENSIONS = [
   { id: "6c4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", scope: "one", studentId: S2, previousDueAt: "2099-12-15T22:59:00.000Z",
@@ -34,7 +34,7 @@ const EXTENSIONS = [
 
 async function teacher(page: Page, version: Record<string, unknown> = VERSION) {
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.request().method() === "GET" ? route.fulfill(json(version)) : route.fallback());

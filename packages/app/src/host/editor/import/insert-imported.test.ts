@@ -13,7 +13,7 @@ import { insertImported } from "./insert-imported";
 function sheet() {
   const editor = new Editor({
     element: document.createElement("div"), extensions: createEditorExtensions(""),
-    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljeni tekst rada." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni tekst rada." }] }] },
   });
   editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
   const seen: Transaction[] = [];
@@ -25,8 +25,8 @@ const kindOf = (seen: readonly Transaction[]) => originOfChange(seen, sourceOfCh
 describe("insertImported", () => {
   it("puts the imported text at the end with the kind imported_file", () => {
     const { editor, seen } = sheet();
-    expect(insertImported(editor, [{ type: "paragraph", content: [{ type: "text", text: "Uvezeni izmišljeni odlomak." }] }])).toBe(true);
-    expect(editor.state.doc.textContent).toContain("Uvezeni izmišljeni odlomak.");
+    expect(insertImported(editor, [{ type: "paragraph", content: [{ type: "text", text: "Uvezeni probni odlomak." }] }])).toBe(true);
+    expect(editor.state.doc.textContent).toContain("Uvezeni probni odlomak.");
     expect(seen).toHaveLength(1);
     expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("unattributed");
     expect(kindOf(seen)).toBe("imported_file");
@@ -35,7 +35,7 @@ describe("insertImported", () => {
 
   it("control: a plain insert with no key is unknown_input", () => {
     const { editor, seen } = sheet();
-    editor.view.dispatch(editor.state.tr.insertText("Uvezeni izmišljeni odlomak.", 1));
+    editor.view.dispatch(editor.state.tr.insertText("Uvezeni probni odlomak.", 1));
     expect(kindOf(seen)).toBe("unknown_input");
     editor.destroy();
   });

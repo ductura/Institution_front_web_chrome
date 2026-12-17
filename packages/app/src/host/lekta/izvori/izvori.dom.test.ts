@@ -11,7 +11,7 @@ import { LEKTA, type Door } from "./model";
 
 // WEB-LEKTA-IZVORI: invented text only; the page runs Lekta's real comparison (jsdom has no Worker, so Lekta's own
 // main-thread path runs, with the same result as its worker).
-const SHARED = "izmišljena rečenica o mjerenju protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrošnje";
+const SHARED = "probna rečenica o mjerenju protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrošnje";
 // A .txt work is split into paragraphs at blank lines, as Lekta reads it (source-material-text.ts).
 const WORK = `Uvodni odlomak bez ičega posebnog.\n\n${SHARED} u svim četvrtima grada.\n\nIzmjereno je 42 kW i 310 mm tijekom pokusa.`;
 const SOURCE = `Izvještaj projekta.\n\n${SHARED} prema podacima iz 2024.\n\nSnaga iznosi 42 kW.`;

@@ -5,7 +5,7 @@ import { readSubmittedVersion } from "./read";
 import { openPlaces } from "./model";
 
 // Invented v3 document: one heading and one open place (unknown source).
-const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Izmišljena knjiga", place: "Grad", publisher: "Nakladnik" };
+const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Probna knjiga", place: "Grad", publisher: "Nakladnik" };
 const DOC = {
   schemaVersion: 3, sources: [SRC], nodes: [
     { type: "heading", level: 1, id: "44444444-4444-4444-8444-444444444441", children: [{ type: "text", text: "Uvod", marks: [] }] },

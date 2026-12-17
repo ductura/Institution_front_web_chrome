@@ -19,11 +19,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page, sha?: (real: string) => string) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o kompostu", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+      { id: ID, title: "Probni seminar o kompostu", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -52,7 +52,7 @@ async function openEditor(page: Page) {
   await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Izmišljena rečenica o kompostu.");
+  await page.keyboard.type(" Probna rečenica o kompostu.");
 }
 
 async function openEvidence(page: Page) {
@@ -113,7 +113,7 @@ test.describe("NF-S-EVID-IZVOZ-WEB Preuzmi svoju evidenciju", () => {
     await openEditor(page);
     const dialog = await openEvidence(page);
     const other = info.outputPath("nije-izvoz.zip");
-    await (await import("node:fs/promises")).writeFile(other, "PK izmišljeno, nije izvoz");
+    await (await import("node:fs/promises")).writeFile(other, "PK probno, nije izvoz");
     await dialog.getByLabel(c.pick).setInputFiles(other);
     await expect(dialog.getByTestId("export-check-result")).toHaveText(c.notExport);
   });

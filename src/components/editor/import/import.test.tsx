@@ -17,7 +17,7 @@ it("counts words with hyphens and Croatian letters", () => {
 
 it("refuses without text, without declaration and over the limit", () => {
   expect(prepareImport("  ", true, now)).toBe("empty");
-  expect(prepareImport("Izmišljeni tekst.", false, now)).toBe("needDeclaration");
+  expect(prepareImport("Probni tekst.", false, now)).toBe("needDeclaration");
   expect(prepareImport("a".repeat(IMPORT_MAX_CHARS + 1), true, now)).toBe("tooLarge");
 });
 

@@ -818,15 +818,15 @@ describe("live publisher, document v3 (INT-26)", () => {
 
   it("sends the v3 document as its exact JCS bytes, which the versioned check accepts", async () => {
     const s = setup();
-    const v3 = v3Doc("Izmišljena rečenica o kompostu.", "Izmišljena bilješka.");
+    const v3 = v3Doc("Probna rečenica o kompostu.", "Probna bilješka.");
     s.publisher.offer(v3);
     s.publisher.start();
     await s.time.advance(0);
     expect(s.calls).toHaveLength(1);
     const body = s.calls[0]!.init.body as string;
     expect(body).toBe(
-      `{"nodes":[{"children":[{"marks":[],"text":"Izmišljena rečenica o kompostu.","type":"text"},`
-      + `{"text":"Izmišljena bilješka.","type":"footnote"}],"id":"${P}","type":"paragraph"}],"schemaVersion":3,"sources":[]}`,
+      `{"nodes":[{"children":[{"marks":[],"text":"Probna rečenica o kompostu.","type":"text"},`
+      + `{"text":"Probna bilješka.","type":"footnote"}],"id":"${P}","type":"paragraph"}],"schemaVersion":3,"sources":[]}`,
     );
     const snapshot = await verifyVersionedDocumentSnapshot(new TextEncoder().encode(body));
     expect(snapshot.ok && snapshot.document.schemaVersion).toBe(3);
@@ -835,11 +835,11 @@ describe("live publisher, document v3 (INT-26)", () => {
 
   it("keeps the v1 bytes unchanged", async () => {
     const s = setup();
-    s.publisher.offer(validDoc("Izmišljena rečenica."));
+    s.publisher.offer(validDoc("Probna rečenica."));
     s.publisher.start();
     await s.time.advance(0);
     expect(s.calls[0]!.init.body).toBe(
-      `{"nodes":[{"children":[{"marks":[],"text":"Izmišljena rečenica.","type":"text"}],"id":"${TOKEN_A}","type":"paragraph"}],"schemaVersion":1}`,
+      `{"nodes":[{"children":[{"marks":[],"text":"Probna rečenica.","type":"text"}],"id":"${TOKEN_A}","type":"paragraph"}],"schemaVersion":1}`,
     );
   });
 

@@ -14,7 +14,7 @@ const S2 = "22222222-3333-4444-8555-666677778888";
 const NOW = Date.parse("2026-11-25T12:00:00.000Z");
 
 const req = (id: string, sourceId: string, dueAt: string, closedAt: string | null = null): ProofRequest =>
-  ({ id, sourceId, instruction: ` Izmišljena uputa ${id} `, dueAt, closedAt });
+  ({ id, sourceId, instruction: ` Probna uputa ${id} `, dueAt, closedAt });
 
 describe("ED-15 zatražene potvrde: reading", () => {
   it("reads student.source-proof-requests.get through the client and keeps only what the student may see", async () => {
@@ -41,10 +41,10 @@ describe("ED-15 zatražene potvrde: rows", () => {
       req("r1", S1, "2026-12-01T10:00:00.000Z"),
       req("r2", S2, "2026-11-28T10:00:00.000Z", "2026-11-21T10:00:00.000Z"),
       req("r3", S2, "2026-11-20T10:00:00.000Z"),
-    ], [{ id: S1, label: "Izmišljena (2021)" }], NOW);
+    ], [{ id: S1, label: "Probna (2021)" }], NOW);
     expect(rows.map((r) => [r.id, r.label, r.instruction, r.overdue])).toEqual([
-      ["r3", null, "Izmišljena uputa r3", true],
-      ["r1", "Izmišljena (2021)", "Izmišljena uputa r1", false],
+      ["r3", null, "Probna uputa r3", true],
+      ["r1", "Probna (2021)", "Probna uputa r1", false],
     ]);
   });
 
@@ -69,7 +69,7 @@ describe("ED-15 zatražene potvrde: rows", () => {
 describe("ED-15 zatražene potvrde: the card (ED-CIJELI, prototype sources2.js srcTop)", () => {
   const out = (read: Parameters<typeof ProofRequestsView>[0]["read"], extras: SourceExtras = {}) =>
     renderToStaticMarkup(createElement(SourceExtrasContext.Provider, { value: extras },
-      createElement(ProofRequestsView, { read, sources: [{ id: S1, label: "Izmišljena (2021)" }], now: NOW, onRetry: () => undefined })));
+      createElement(ProofRequestsView, { read, sources: [{ id: S1, label: "Probna (2021)" }], now: NOW, onRetry: () => undefined })));
 
   it("shows nothing while loading, with no request and when every request is attached; an error says so with a retry", () => {
     expect(out({ kind: "loading" })).toBe("");
@@ -86,19 +86,19 @@ describe("ED-15 zatražene potvrde: the card (ED-CIJELI, prototype sources2.js s
     const plain = out(read);
     expect(plain).toContain(t.title);
     expect(plain).toContain(t.open(1, 1));
-    expect(plain).toContain("Izmišljena (2021)");
-    expect(plain).toContain("Izmišljena uputa r1");
+    expect(plain).toContain("Probna (2021)");
+    expect(plain).toContain("Probna uputa r1");
     expect(plain).toContain(t.due("1. 12. 2026."));
     expect(plain).not.toContain(t.show);
     expect(plain).not.toContain(t.attach);
     const both = out(read, { show: () => true, attach: () => undefined });
-    expect(both).toContain(`${t.show}: Izmišljena (2021)`);
-    expect(both).toContain(`${t.attach}: Izmišljena (2021)`);
+    expect(both).toContain(`${t.show}: Probna (2021)`);
+    expect(both).toContain(`${t.attach}: Probna (2021)`);
   });
 });
 describe("EDI-R12 preporučeni izvori", () => {
-  const rec = (id: string, requirement: "recommended" | "required" | null, title = "Izmišljena knjiga") =>
-    ({ id, record: { id, authors: [{ kind: "person", family: "Izmišljenić", given: "Ivo" }], year: 2021, title }, requirement, createdAt: "x", updatedAt: "x" });
+  const rec = (id: string, requirement: "recommended" | "required" | null, title = "Probna knjiga") =>
+    ({ id, record: { id, authors: [{ kind: "person", family: "Probnić", given: "Ivo" }], year: 2021, title }, requirement, createdAt: "x", updatedAt: "x" });
 
   it("reads student.work-sources.get and lists only the mentor's sources, required first", async () => {
     const calls: unknown[] = [];
@@ -108,8 +108,8 @@ describe("EDI-R12 preporučeni izvori", () => {
     }) as never;
     const read = await readRecommended(call, A);
     expect(read).toEqual({ kind: "ready", sources: [
-      { id: "c", requirement: "required", label: "Izmišljenić (2021)", title: "Druga" },
-      { id: "b", requirement: "recommended", label: "Izmišljenić (2021)", title: "Izmišljena knjiga" },
+      { id: "c", requirement: "required", label: "Probnić (2021)", title: "Druga" },
+      { id: "b", requirement: "recommended", label: "Probnić (2021)", title: "Probna knjiga" },
     ] });
     expect(calls).toEqual([["student.work-sources.get", { params: { assignmentId: A }, query: undefined, body: undefined }]]);
   });
@@ -129,8 +129,8 @@ describe("EDI-R12 preporučeni izvori", () => {
   });
 
   it("renders the list, the empty state and the failure with a retry", () => {
-    const ready = renderToStaticMarkup(createElement(RecommendedSourcesView, { onRetry: () => undefined, read: { kind: "ready", sources: [{ id: "b", requirement: "required", label: "Izmišljenić (2021)", title: "Knjiga" }] } }));
-    expect(ready).toContain("Izmišljenić (2021)");
+    const ready = renderToStaticMarkup(createElement(RecommendedSourcesView, { onRetry: () => undefined, read: { kind: "ready", sources: [{ id: "b", requirement: "required", label: "Probnić (2021)", title: "Knjiga" }] } }));
+    expect(ready).toContain("Probnić (2021)");
     expect(ready).toContain(r12.required);
     expect(renderToStaticMarkup(createElement(RecommendedSourcesView, { onRetry: () => undefined, read: { kind: "ready", sources: [] } }))).toContain(r12.none);
     const failed = renderToStaticMarkup(createElement(RecommendedSourcesView, { onRetry: () => undefined, read: { kind: "unavailable" } }));

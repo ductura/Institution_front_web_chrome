@@ -17,7 +17,7 @@ import { courseAggregateMessages as text } from "./messages.hr";
 const COURSE = "00000000-0000-4000-8000-0000000000c1";
 const A1 = "00000000-0000-4000-8000-0000000000a1";
 const COURSES = {
-  courses: [{ id: COURSE, name: "Izmišljeni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  courses: [{ id: COURSE, name: "Probni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [{ id: A1, title: "Kućno kompostiranje", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
       dueAt: "2026-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 20 }] }],
 };
@@ -90,7 +90,7 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     expect(bar?.getAttribute("value")).toBe("50");
     expect(bar?.getAttribute("aria-label")).toBe(text.chartPart(text.measureSubmitted, 50));
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).toContain(text.chartPart(text.measureNotStarted, 25));
-    expect(host.querySelector("h1")?.textContent).toBe(text.courseTitle("Izmišljeni seminar iz ekologije grada"));
+    expect(host.querySelector("h1")?.textContent).toBe(text.courseTitle("Probni seminar iz ekologije grada"));
   });
 
   it("says the aggregate is unavailable on a failure and reads it again on retry", async () => {

@@ -19,7 +19,7 @@ async function teacherSession(page: Page, notifications: unknown[], workStatus =
     if (request.method() !== "GET" && request.url().includes("/api/v1/")) writes.push(`${request.method()} ${new URL(request.url()).pathname} ${request.postData() ?? ""}`);
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { roles: ["teacher"], institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" }, displayName: null, journalScope: "a".repeat(64), sessionTag: "b".repeat(64) },
+    json: { roles: ["teacher"], institution: { slug: "izmisljeni-fakultet", displayName: "Probni fakultet" }, displayName: null, journalScope: "a".repeat(64), sessionTag: "b".repeat(64) },
   }));
   const empty = { notifications: [], nextBefore: null };
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ json: empty }));

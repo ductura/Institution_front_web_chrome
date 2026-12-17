@@ -14,11 +14,11 @@ async function docx(paragraphs: string[], extra: { name: string; xml: string }[]
 
 describe('povijest door', () => {
   it('reduces one analysis to a score, a fingerprint and a snapshot of check outcomes, without the text', async () => {
-    const v = await analyzeVersion(await docx(['Uvod', 'Izmišljeni odlomak o mjerenju protoka vode.', 'Zaključak']), 'fpzg-politologija-zavrsni');
+    const v = await analyzeVersion(await docx(['Uvod', 'Probni odlomak o mjerenju protoka vode.', 'Zaključak']), 'fpzg-politologija-zavrsni');
     expect(v.snapshot.findings.length).toBeGreaterThan(0);
     expect(v.snapshot.profileId).not.toBe('');
     expect(Object.keys(v.checkTitles).length).toBeGreaterThan(0);
-    expect(JSON.stringify(v.snapshot)).not.toContain('Izmišljeni');
+    expect(JSON.stringify(v.snapshot)).not.toContain('Probni');
     // Without a real title the first heading is not an identity (Lekta's own rule).
     expect(v.fingerprint.titleNorm).toBe('');
   }, 60_000);

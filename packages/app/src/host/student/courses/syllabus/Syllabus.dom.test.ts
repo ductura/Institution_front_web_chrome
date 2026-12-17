@@ -12,7 +12,7 @@ import { Syllabus } from "./Syllabus";
 
 // Every id and text below is invented.
 const C = "00000000-0000-4000-8000-0000000000c1";
-const DOC = { summary: "Uvod u izmišljenu temu.", outcomes: ["Objasniti pojmove.", "Primijeniti metode."],
+const DOC = { summary: "Uvod u probnu temu.", outcomes: ["Objasniti pojmove.", "Primijeniti metode."],
   units: [{ title: "Uvod", week: 1, hours: 2, description: "Osnovni pojmovi." }, { title: "Metode", week: null, hours: null, description: null }],
   gradingNote: "Ocjena prema bodovima.", source: "teacher" as const, enteredByRole: "holder" as const, enteredAt: "2026-12-01T10:00:00.000Z" };
 
@@ -30,7 +30,7 @@ describe("Syllabus", () => {
     await mount(p);
     expect(p.read).toHaveBeenCalledWith(C);
     const text = document.body.textContent ?? "";
-    for (const s of ["Uvod u izmišljenu temu.", "Objasniti pojmove.", "Osnovni pojmovi.", "1. tjedan, 2 sati", "Ocjena prema bodovima.", "Unio nositelj kolegija"]) expect(text).toContain(s);
+    for (const s of ["Uvod u probnu temu.", "Objasniti pojmove.", "Osnovni pojmovi.", "1. tjedan, 2 sati", "Ocjena prema bodovima.", "Unio nositelj kolegija"]) expect(text).toContain(s);
     expect(document.querySelectorAll("[data-testid=silabus-cjeline] li")).toHaveLength(2);
     expect(document.querySelector("button, input, textarea")).toBeNull();
     expect(text).not.toContain("null");
@@ -52,7 +52,7 @@ describe("Syllabus", () => {
     expect(document.body.textContent).not.toContain(t.empty);
     await act(async () => [...document.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click());
     expect(p.read).toHaveBeenCalledTimes(2);
-    expect(document.body.textContent).toContain("Uvod u izmišljenu temu.");
+    expect(document.body.textContent).toContain("Uvod u probnu temu.");
   });
   it("another's course (missing) and forbidden each have their own words", async () => {
     await mount(port({ kind: "missing" }));

@@ -56,7 +56,7 @@ describe("mentor's view of the attachments", () => {
     const { port } = mentor([{ kind: "ready", listing: listing() }]);
     const host = await render(h(MentorAttachments, { assignmentId: ASSIGNMENT, studentId: STUDENT, onSignedOut: () => {}, port }));
     expect(host.textContent).toContain(t.package.none);
-    expect(host.textContent).toContain("Izmišljeni skup podataka");
+    expect(host.textContent).toContain("Probni skup podataka");
   });
 
   it("a confirmed package without attachments says so", async () => {
@@ -77,7 +77,7 @@ describe("mentor's view of the attachments", () => {
     await act(async () => { retry.click(); });
     await settle();
     expect(failing.asked).toHaveLength(2);
-    expect(again.textContent).toContain("Izmišljeni skup podataka");
+    expect(again.textContent).toContain("Probni skup podataka");
   });
 });
 
@@ -93,7 +93,7 @@ describe("student's submitted work", () => {
     expect(host.textContent).toContain(t.package.pending);
     expect(host.querySelector("h3")?.textContent).toBe(t.title);
     expect(host.querySelector("h4")?.textContent).toBe(t.package.title);
-    expect(host.textContent).toContain("Izmišljeni skup podataka");
+    expect(host.textContent).toContain("Probni skup podataka");
     act(() => root?.unmount());
     const signedOut = vi.fn();
     await render(h(SubmittedAttachments, { assignmentId: ASSIGNMENT, onSignedOut: signedOut, port: { ...port, list: async (): Promise<ListRead> => ({ kind: "signedOut" }) } }));

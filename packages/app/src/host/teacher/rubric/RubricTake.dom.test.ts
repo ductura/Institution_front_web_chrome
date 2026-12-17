@@ -10,7 +10,7 @@ import { RubricTake } from "./RubricTake";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
-const COURSES = { courses: [{ id: "c1", name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", assignments: [{ id: "b2", title: "Drugi zadatak" }] }] };
+const COURSES = { courses: [{ id: "c1", name: "Probni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", assignments: [{ id: "b2", title: "Drugi zadatak" }] }] };
 const levels = [1, 2, 3].map((n) => ({ label: `R ${n}`, descriptor: "" }));
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
 

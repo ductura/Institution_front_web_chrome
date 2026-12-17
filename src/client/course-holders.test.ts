@@ -5,7 +5,7 @@ import { courseHolders, readCourseHolders } from "./course-holders";
 const roles = {
   pending: [],
   confirmed: [
-    { personId: "00000000-0000-4000-8000-000000000001", name: { givenName: "Ana", familyName: "Izmišljena" }, confirmedAt: "2026-01-01T00:00:00Z", forReview: false },
+    { personId: "00000000-0000-4000-8000-000000000001", name: { givenName: "Ana", familyName: "Probna" }, confirmedAt: "2026-01-01T00:00:00Z", forReview: false },
     { personId: "00000000-0000-4000-8000-000000000002", name: null, confirmedAt: "2026-01-02T00:00:00Z", forReview: true },
   ],
 };
@@ -16,7 +16,7 @@ describe("readCourseHolders", () => {
     const call = api({ ok: true, status: 200, body: roles });
     expect(await readCourseHolders(call)).toEqual({ kind: "ready", holders: courseHolders(roles) });
     expect(courseHolders(roles)).toEqual([
-      { personId: "00000000-0000-4000-8000-000000000001", name: { givenName: "Ana", familyName: "Izmišljena" } },
+      { personId: "00000000-0000-4000-8000-000000000001", name: { givenName: "Ana", familyName: "Probna" } },
       { personId: "00000000-0000-4000-8000-000000000002", name: null },
     ]);
   });

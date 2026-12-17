@@ -18,15 +18,15 @@ const task = (id: string, title: string, dueAt: string) => ({
   id, title, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt, currentVersion: 1, enrolledStudents: 3,
 });
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij ulaza", academicYear: "2026/2027", aiPolicy: "partially_allowed",
-  assignments: [task(A1, "Izmišljeni seminar", "2099-12-15T22:59:00.000Z"), task(A2, "Izmišljeni esej", "2026-11-08T22:59:00.000Z")],
+  id: K1, name: "Probni kolegij ulaza", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  assignments: [task(A1, "Probni seminar", "2099-12-15T22:59:00.000Z"), task(A2, "Probni esej", "2026-11-08T22:59:00.000Z")],
 };
-const person = (studentId: string, givenName: string) => ({ studentId, givenName, familyName: "Izmišljenić", groupName: "Grupa 2" });
+const person = (studentId: string, givenName: string) => ({ studentId, givenName, familyName: "Probnić", groupName: "Grupa 2" });
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 async function teacher(page: Page, { students = true } = {}) {
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json({
@@ -78,12 +78,12 @@ test("NZ-1: every assignment of the card leads to its own screens", async ({ pag
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");
   await page.getByRole("button", { name: "Proširi sve" }).click();
   // Daniel 9. 12.: home has one compact card per course; "Otvori kolegij" leads to the course page with the tasks.
-  await page.getByRole("link", { name: "Otvori kolegij: Izmišljeni kolegij ulaza" }).click();
+  await page.getByRole("link", { name: "Otvori kolegij: Probni kolegij ulaza" }).click();
   await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // Daniel 8. 12.: "Brz put kroz radove" is the card's one link; the other entries are behind its chevron.
-  await expect(page.getByRole("link", { name: "Brz put kroz radove: Izmišljeni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
-  await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni esej" }).click();
-  const entries = page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" });
+  await expect(page.getByRole("link", { name: "Brz put kroz radove: Probni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
+  await page.getByRole("button", { name: "Pojedinosti zadatka: Probni esej" }).click();
+  const entries = page.getByRole("group", { name: "Radnje zadatka: Probni esej" });
   await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Produljenje", "Izvoz"]);
   await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
   await expect(page.getByRole("link", { name: "Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
@@ -100,7 +100,7 @@ test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has 
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Nastavi" }).click();
   await expect(dialog.getByText("Odaberite zadatak da biste nastavili.")).toBeVisible();
-  await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni esej, rok je prošao" });
+  await dialog.getByLabel("Zadatak").selectOption({ label: "Probni esej, rok je prošao" });
   await dialog.getByRole("link", { name: "Nastavi" }).click();
   await expect(page).toHaveURL(`/aplikacija/nastavnik/zadatak/${A2}/produljenje`);
   await expect(page.getByText("Rok ovog zadatka je prošao.")).toBeVisible();
@@ -113,7 +113,7 @@ test("NZ-2: the Merlin chooser goes to the export of the chosen assignment", asy
   await openMore(page);
   await page.getByRole("button", { name: "Izvoz za Merlin…" }).click();
   const dialog = page.getByRole("dialog", { name: "Izvoz za Merlin" });
-  await dialog.getByLabel("Zadatak").selectOption({ label: "Izmišljeni seminar, rok 15. 12. 2099. u 23:59" });
+  await dialog.getByLabel("Zadatak").selectOption({ label: "Probni seminar, rok 15. 12. 2099. u 23:59" });
   await expect(dialog.getByRole("link", { name: "Nastavi" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A1}/merlin`);
 });
 
@@ -121,29 +121,29 @@ test("NZ-1: the redirect of /nastavnik/kolegiji keeps the interrupted-publish ba
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/kolegiji-i-kodovi?objava=prekinuta&zadatak=Izmi%C5%A1ljeni%20esej");
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji\?objava=prekinuta&zadatak=/);
-  await expect(page.getByText("Objava zadatka „Izmišljeni esej” prekinuta je i ishod nije poznat.")).toBeVisible();
+  await expect(page.getByText("Objava zadatka „Probni esej” prekinuta je i ishod nije poznat.")).toBeVisible();
 });
 
 test("NZ-10: the overview of one course joins version, state, deadline and the link to the work", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
   await page.getByRole("button", { name: "Proširi sve" }).click();
-  await expect(page.getByText("Kolegij: Izmišljeni kolegij ulaza.")).toBeVisible();
-  const card = page.getByRole("region", { name: /Izmišljeni seminar/ }).first();
+  await expect(page.getByText("Kolegij: Probni kolegij ulaza.")).toBeVisible();
+  const card = page.getByRole("region", { name: /Probni seminar/ }).first();
   const table = page.getByRole("table", { name: "Studenti i predaje" }).first();
   await expect(table).toBeVisible();
-  await table.getByRole("button", { name: /Ana Izmišljenić/ }).click();
-  await expect(table.getByRole("link", { name: "Otvori rad: Ana Izmišljenić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
+  await table.getByRole("button", { name: /Ana Probnić/ }).click();
+  await expect(table.getByRole("link", { name: "Otvori rad: Ana Probnić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
   await page.getByRole("button", { name: "Popis", exact: true }).click();
   const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
   const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
-  await expect(student(/Ana Izmišljenić/)).toContainText("Predaja: 5. 11. 2026. u 21:14, verzija 3");
-  await expect(list.getByRole("link", { name: "Otvori rad: Ana Izmišljenić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
-  await expect(student(/Iva Izmišljenić/)).toContainText("u pisanju, rok produljen");
-  await expect(student(/Iva Izmišljenić/)).toContainText("Rok produljen do 20. 12. 2099. u 23:59");
-  await expect(student(/Luka Izmišljenić/)).toContainText("nije započeo");
+  await expect(student(/Ana Probnić/)).toContainText("Predaja: 5. 11. 2026. u 21:14, verzija 3");
+  await expect(list.getByRole("link", { name: "Otvori rad: Ana Probnić" })).toHaveAttribute("href", "/aplikacija/nastavnik/rad/izmisljeni-rad-1");
+  await expect(student(/Iva Probnić/)).toContainText("u pisanju, rok produljen");
+  await expect(student(/Iva Probnić/)).toContainText("Rok produljen do 20. 12. 2099. u 23:59");
+  await expect(student(/Luka Probnić/)).toContainText("nije započeo");
   await expect(card).toBeVisible();
-  await expect(page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" }).getByRole("link", { name: "Produljenje" }))
+  await expect(page.getByRole("group", { name: "Radnje zadatka: Probni esej" }).getByRole("link", { name: "Produljenje" }))
     .toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/produljenje`);
 });
 
@@ -162,10 +162,10 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
   await page.getByRole("button", { name: "Popis", exact: true }).click();
   const list = page.getByRole("list", { name: "Studenti i predaje" }).first();
   const student = (name: RegExp) => list.getByRole("listitem").filter({ hasText: name });
-  await expect(student(/Ana Izmišljenić/)).toBeVisible();
+  await expect(student(/Ana Probnić/)).toBeVisible();
   await expect(page.getByText("Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.")).toHaveCount(0);
-  await expect(student(/Ana Izmišljenić/).getByText("(odobrena prilagodba)")).toBeVisible();
-  await expect(student(/Iva Izmišljenić/).getByText("(odobrena prilagodba)")).toHaveCount(0);
+  await expect(student(/Ana Probnić/).getByText("(odobrena prilagodba)")).toBeVisible();
+  await expect(student(/Iva Probnić/).getByText("(odobrena prilagodba)")).toHaveCount(0);
   expect(asked.length).toBeGreaterThan(0);
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -176,9 +176,9 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
 test("NZ-10: the roster says time, version and the extended deadline", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
-  const ana = page.getByTestId("n04-student").filter({ hasText: "Ana Izmišljenić" });
+  const ana = page.getByTestId("n04-student").filter({ hasText: "Ana Probnić" });
   await expect(ana).toContainText("Predano 5. 11. 2026. u 21:14, prije roka, verzija 3, zapis je cjelovit");
-  await expect(page.getByTestId("n04-student").filter({ hasText: "Iva Izmišljenić" })).toContainText("Rok produljen do 20. 12. 2099. u 23:59.");
+  await expect(page.getByTestId("n04-student").filter({ hasText: "Iva Probnić" })).toContainText("Rok produljen do 20. 12. 2099. u 23:59.");
 });
 
 test("NZ-1: an empty roster's „Izdaj novi kod” opens dk-h on the course card", async ({ page }) => {
@@ -236,8 +236,8 @@ for (const width of [390, 1280]) {
       await teacher(page);
       await openCourse(page);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
-      await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni esej" }).click();
-      await expect(page.getByRole("group", { name: "Radnje zadatka: Izmišljeni esej" })).toBeVisible();
+      await page.getByRole("button", { name: "Pojedinosti zadatka: Probni esej" }).click();
+      await expect(page.getByRole("group", { name: "Radnje zadatka: Probni esej" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       await openMore(page);
       await page.getByRole("button", { name: "Produljenje roka…" }).click();
@@ -247,7 +247,7 @@ for (const width of [390, 1280]) {
       await page.getByRole("button", { name: "Proširi sve" }).click();
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       if (width === 390) {
-        const name = page.getByRole("table", { name: "Studenti i predaje" }).first().getByRole("button", { name: /Ana Izmišljenić/ });
+        const name = page.getByRole("table", { name: "Studenti i predaje" }).first().getByRole("button", { name: /Ana Probnić/ });
         await expect(name).toHaveAttribute("aria-expanded", "false");
         await name.click();
         await expect(name).toHaveAttribute("aria-expanded", "true");

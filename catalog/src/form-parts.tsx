@@ -10,7 +10,7 @@ const AI = [
   { value: "none", label: "Nije dopušten u ovom zadatku" },
 ];
 const ROWS = [
-  { id: "course", label: "Kolegij", value: "Izmišljeni seminar iz ekologije grada" },
+  { id: "course", label: "Kolegij", value: "Probni seminar iz ekologije grada" },
   { id: "title", label: "Naslov", value: "Kućno kompostiranje" },
   { id: "range", label: "Opseg", value: "3000 do 5000 riječi" },
 ];

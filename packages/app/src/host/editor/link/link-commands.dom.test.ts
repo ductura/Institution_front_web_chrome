@@ -14,7 +14,7 @@ function make(v4 = true) {
   editor = new Editor({
     element: document.createElement("div"), extensions: v4 ? createEditorExtensionsV4() : createEditorExtensionsV3(),
     content: { type: "doc", content: [
-      { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni izvor na mreži." }] },
+      { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Probni izvor na mreži." }] },
     ] },
   });
   return editor;
@@ -40,7 +40,7 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(linkActive(e)).toBe(true);
     expect(removeLink(e)).toBe(true);
     expect(links(e)).toEqual([]);
-    expect(e.getText()).toBe("Izmišljeni izvor na mreži.");
+    expect(e.getText()).toBe("Probni izvor na mreži.");
   });
   it("asks for a selection and refuses an address the schema would not keep", () => {
     const e = make();

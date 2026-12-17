@@ -43,7 +43,7 @@ describe("analitika alata u Ducturi", () => {
 
   it("s postavljenim prijenosom salje isto tijelo kao Lekta (negativna kontrola zadanog stanja)", async () => {
     localStorage.setItem(PRIVOLA, JSON.stringify("granted"));
-    // Paket nema zadano odredište (config/deployment.ts je bez URL-a), pa ga test zadaje izmišljenim URL-om.
+    // Paket nema zadano odredište (config/deployment.ts je bez URL-a), pa ga test zadaje probnim URL-om.
     localStorage.setItem("lekta.production.v2.1", JSON.stringify({ analyticsEndpoint: "https://example.test/analytics-event" }));
     const posalji = vi.fn().mockResolvedValue({ ok: true, status: 204, json: async () => null });
     const { postaviPrijenos } = await import("../src/integration/ductura-adapteri.ts");

@@ -13,7 +13,7 @@ import { section, TopicStudentView } from "./section";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const v = (version = 1, title = "Izmišljena tema", summary = "Izmišljeni opis") => ({ version, title, summary, proposedAt: "2026-11-01T10:00:00.000Z" });
+const v = (version = 1, title = "Probna tema", summary = "Probni opis") => ({ version, title, summary, proposedAt: "2026-11-01T10:00:00.000Z" });
 const topic = (state: Topic["state"] = "none", extra: Partial<Topic> = {}): Topic =>
   state === "none" ? { state, current: null, decision: null, history: [], ...extra }
     : { state, current: v(), decision: null, history: [v()], ...extra };
@@ -68,7 +68,7 @@ describe("rules", () => {
     const r = await proposeTopic(call, "d1", "student", topic(), "  Nova tema ", " opis ");
     expect(r.outcome).toBe("saved");
     expect(call).toHaveBeenCalledWith("work.thesis-topic.put", { params: { documentId: "d1" }, query: undefined, body: { title: "Nova tema", summary: "opis" } });
-    expect((await proposeTopic(call, "d1", "student", topic("proposed"), "Izmišljena tema", "Izmišljeni opis")).outcome).toBe("unchanged");
+    expect((await proposeTopic(call, "d1", "student", topic("proposed"), "Probna tema", "Probni opis")).outcome).toBe("unchanged");
     expect(call).toHaveBeenCalledTimes(1);
   });
   it("an unusable answer is not 'saved'; server codes map to messages", async () => {
@@ -76,7 +76,7 @@ describe("rules", () => {
     for (const [status, out] of [[401, "signedOut"], [403, "forbidden"], [404, "notFound"], [409, "conflict"], [422, "invalid"], [500, "unknown"]] as const) {
       expect((await proposeTopic(fake(() => fail(status)), "d1", "student", topic(), "A", "")).outcome).toBe(out);
     }
-    expect((await proposeTopic(fake(() => { throw new Error("izmišljena"); }), "d1", "student", topic(), "A", "")).outcome).toBe("unknown");
+    expect((await proposeTopic(fake(() => { throw new Error("probna"); }), "d1", "student", topic(), "A", "")).outcome).toBe("unknown");
   });
 });
 
@@ -106,7 +106,7 @@ describe("TopicStudentView", () => {
     await act(async () => { button(host, topicStudentHr.submitFirst)!.click(); });
     expect(host.textContent).toContain(topicStudentHr.titleEmpty);
     expect(call).not.toHaveBeenCalled();
-    await type(host.querySelector("input")!, "Izmišljena tema");
+    await type(host.querySelector("input")!, "Probna tema");
     expect(host.textContent).toContain("15/200");
     await act(async () => { const b = button(host, topicStudentHr.submitFirst)!; b.click(); b.click(); });
     expect(puts(call)).toHaveLength(1);

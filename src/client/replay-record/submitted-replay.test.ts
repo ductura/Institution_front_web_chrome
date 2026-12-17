@@ -24,7 +24,7 @@ const payload = {
 };
 const work = {
   assignmentId: target.assignmentId, documentId: target.documentId, studentId: target.studentId,
-  studentName: "Izmišljena Studentica", state: "predano", prevDocumentId: null, nextDocumentId: null,
+  studentName: "Probna Studentica", state: "predano", prevDocumentId: null, nextDocumentId: null,
 };
 const page = {
   replayFormat: REPLAY_PAGE_FORMAT, segmentCount: 1, head: record.head, from: 0, next: null,

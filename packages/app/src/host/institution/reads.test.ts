@@ -11,14 +11,14 @@ const reply = (status: number, body: unknown) => vi.fn(async (_url: URL | Reques
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 const error = (code: string) => ({ error: code, code, messageKey: `errors.${code}`, status: 0 });
 const ROLES = {
-  pending: [{ personId: A, name: { givenName: "Ana", familyName: "Izmišljena" }, revokedAt: null }],
+  pending: [{ personId: A, name: { givenName: "Ana", familyName: "Probna" }, revokedAt: null }],
   confirmed: [
     { personId: B, name: null, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: true },
     { personId: "33333333-3333-4333-8333-333333333333", name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
   ],
 };
 const COURSE = {
-  courseId: A, name: "Izmišljeni seminar", students: 7, holder: null, team: [],
+  courseId: A, name: "Probni seminar", students: 7, holder: null, team: [],
   groups: [{ groupId: B, name: "Grupa A", students: 4, teachers: [] }],
 };
 
@@ -109,7 +109,7 @@ describe("changeTeacherRole", () => {
 
 describe("views", () => {
   it("names a person given name first and a missing name as unnamed", () => {
-    expect(displayName({ givenName: "Ana", familyName: "Izmišljena" }, "Ime nije upisano")).toBe("Ana Izmišljena");
+    expect(displayName({ givenName: "Ana", familyName: "Probna" }, "Ime nije upisano")).toBe("Ana Probna");
     expect(displayName(null, "Ime nije upisano")).toBe("Ime nije upisano");
   });
 

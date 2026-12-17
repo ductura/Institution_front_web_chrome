@@ -19,7 +19,7 @@ const WORK = { documentId: "izmisljeni-dokument-1", revision: 3 };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../../../../../src/client/online-status.ts", () => ({ useOnline: () => true }));
 vi.mock("../../../../../../../src/components/student/Submission.tsx", () => ({
-  readWork: async () => ({ kind: "ready", ...WORK, nodes: [{ children: [{ text: "Izmišljen tekst rada." }] }] }),
+  readWork: async () => ({ kind: "ready", ...WORK, nodes: [{ children: [{ text: "Probni tekst rada." }] }] }),
 }));
 vi.mock("../../../../../../../src/client/process-summary.ts", () => ({ fetchProcessSummary: async () => ({ kind: "error" }) }));
 vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false }));
@@ -77,7 +77,7 @@ describe("step 3: a newer version on this device (PR-10)", () => {
   });
 
   it("a read of the device that fails never holds the submission", async () => {
-    const host = await mount(CONFIRMED, async () => { throw new Error("izmišljen kvar"); });
+    const host = await mount(CONFIRMED, async () => { throw new Error("probni kvar"); });
     expect(host.textContent).not.toContain(submitText.newer.title);
     expect(nextButton(host).hasAttribute("aria-disabled")).toBe(false);
   });

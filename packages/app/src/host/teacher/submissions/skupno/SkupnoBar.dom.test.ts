@@ -176,7 +176,7 @@ describe("bulk actions over a selection", () => {
     root = createRoot(host);
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, {
-        courseId: "c1", skupno: port, port: { read: async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students } }) },
+        courseId: "c1", skupno: port, port: { read: async () => ({ kind: "ready" as const, data: { courseName: "Probni kolegij", students } }) },
       })));
     });
     await click(box(t.selectAll));

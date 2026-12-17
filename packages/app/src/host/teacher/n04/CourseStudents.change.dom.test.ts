@@ -22,7 +22,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 
   async function mount(answer: StudentChange, withChange = true) {
     const change = vi.fn(async () => answer);
-    const reads = vi.fn(async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }));
+    const reads = vi.fn(async () => ({ kind: "ready" as const, data: { courseName: "Probni kolegij", students: STUDENTS } }));
     const port: CourseStudentsPort = withChange ? { read: reads, change } : { read: reads };
     const host = document.createElement("div");
     document.body.append(host);
@@ -54,7 +54,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 
   it("a removed student stays offered for return after the roster is read again", async () => {
     const { change, reads } = await mount("done");
-    reads.mockImplementation(async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: [] } }));
+    reads.mockImplementation(async () => ({ kind: "ready" as const, data: { courseName: "Probni kolegij", students: [] } }));
     await openCard();
     await click(button(t.remove));
     await click([...document.querySelectorAll("dialog button")].find((b) => b.textContent === t.remove));
@@ -88,7 +88,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 describe("CourseStudents mounts the course's Asistent switch (F4-PM1-R07)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
-  const roster = async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: STUDENTS } });
+  const roster = async () => ({ kind: "ready" as const, data: { courseName: "Probni kolegij", students: STUDENTS } });
 
   it("shows the card with the server's state when a port is given, and not otherwise", async () => {
     const assistant = { read: vi.fn(async () => ({ kind: "ready" as const, enabled: true })), write: vi.fn() };

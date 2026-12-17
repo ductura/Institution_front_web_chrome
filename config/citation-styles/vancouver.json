@@ -55,7 +55,7 @@
       "status": "explicit",
       "rule": "Popis je poredan po redu prvog navođenja; svaki redak počinje brojem i točkom",
       "examples": [
-        "1. Horvat, Ana (2020) Primjer knjige. Zagreb: Izmišljena naklada."
+        "1. Horvat, Ana (2020) Primjer knjige. Zagreb: Probna naklada."
       ],
       "source": "Vancouver stil citiranja (numerički, broj i točka u popisu)"
     },

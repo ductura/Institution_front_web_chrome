@@ -6,8 +6,8 @@ test("the comparison shows both texts, cancel returns focus, apply marks it tran
   const transfer = full.getByRole("button", { name: "Prenesi u rad" });
   await transfer.press("Enter");
   const compare = full.getByRole("region", { name: "Usporedba prije primjene" });
-  await expect(compare.locator('[data-side="before"]')).toHaveText("Izmišljeno selo Lipovac ima tri bunara i staru školu.");
-  await expect(compare.locator('[data-side="after"]')).toHaveText("Izmišljeno selo Lipovac ima četiri bunara i obnovljenu staru školu.");
+  await expect(compare.locator('[data-side="before"]')).toHaveText("Probno selo Lipovac ima tri bunara i staru školu.");
+  await expect(compare.locator('[data-side="after"]')).toHaveText("Probno selo Lipovac ima četiri bunara i obnovljenu staru školu.");
   await compare.getByRole("button", { name: "Odustani" }).press("Enter");
   await expect(compare).toHaveCount(0);
   await expect(transfer).toBeFocused();

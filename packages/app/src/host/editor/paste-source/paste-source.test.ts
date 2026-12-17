@@ -9,8 +9,8 @@ import type { NotebookEntry } from "../source-notebook/notebook";
 import { pasteSourceHr } from "./messages.hr";
 import { citeAfterPaste, normal, recognizePaste } from "./paste-source";
 
-const garden = { id: "00000000-0000-4000-8000-00000000c0a1", label: "Izmišljeni institut (2026)" };
-const river = { id: "00000000-0000-4000-8000-00000000c0a2", label: "Izmišljena udruga (2025)" };
+const garden = { id: "00000000-0000-4000-8000-00000000c0a1", label: "Probni institut (2026)" };
+const river = { id: "00000000-0000-4000-8000-00000000c0a2", label: "Probna udruga (2025)" };
 const note = (source: typeof garden, quote: string | null, page: string | null, id = "00000000-0000-4000-8000-00000000b001"): NotebookEntry =>
   ({ id, source, quote, page, note: null });
 const QUOTE = "Kišni vrt zadržava vodu s krova i polako je vraća u tlo kroz slojeve pijeska.";
@@ -43,8 +43,8 @@ describe("recognizePaste", () => {
 describe("citeAfterPaste", () => {
   const schema = getSchema(createEditorExtensionsV2());
   const doc = schema.nodeFromJSON({ type: "doc", attrs: { sources: [{
-    id: garden.id, type: "book", title: "Izmišljeni vrt", year: 2026,
-    authors: [{ kind: "organization", name: "Izmišljeni institut" }], place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik",
+    id: garden.id, type: "book", title: "Probni vrt", year: 2026,
+    authors: [{ kind: "organization", name: "Probni institut" }], place: "Probni grad", publisher: "Probni nakladnik",
   }] }, content: [{ type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: "Zalijepljen tekst." }] }] });
   const state = EditorState.create({ doc });
   const end = 1 + "Zalijepljen tekst.".length;
@@ -63,7 +63,7 @@ describe("citeAfterPaste", () => {
   });
 
   it("texts hold no forbidden term (Ductus PRODUCT §5)", () => {
-    const all = [...Object.values(pasteSourceHr).filter((v) => typeof v === "string"), pasteSourceHr.source("Izmišljeni institut (2026)", "12")];
+    const all = [...Object.values(pasteSourceHr).filter((v) => typeof v === "string"), pasteSourceHr.source("Probni institut (2026)", "12")];
     for (const value of all) expect(findForbiddenTerms(value, "hr")).toEqual([]);
   });
 });

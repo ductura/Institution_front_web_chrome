@@ -25,8 +25,8 @@ const schema = new Schema({
   },
 });
 const doc = schema.node("doc", { sources: [
-  { id: S1, type: "book", title: "Izmišljena knjiga o vrtovima", authors: [{ family: "Izmišljenić", given: "Ana" }], issued: { year: 2020 } },
-  { id: S2, type: "book", title: "Druga izmišljena knjiga", authors: [{ family: "Primjerić", given: "Ivo" }], issued: { year: 2018 } },
+  { id: S1, type: "book", title: "Probna knjiga o vrtovima", authors: [{ family: "Probnić", given: "Ana" }], issued: { year: 2020 } },
+  { id: S2, type: "book", title: "Druga probna knjiga", authors: [{ family: "Primjerić", given: "Ivo" }], issued: { year: 2018 } },
 ] }, [schema.node("paragraph", null, [schema.text("Tvrdnja [izvor] pa [?] i [citat Ivić].")])]);
 const holes = allPlaces(doc, []).filter((p) => p.kind === "hole");
 
@@ -45,19 +45,19 @@ describe("a hole that asks for a source", () => {
       onLink: noop, sources, onSource: noop, onAskSource: noop }));
 
   it("offers the sources, Dodaj novi izvor and the next place, but no removal", () => {
-    const out = render(holes[0]!, true, [{ id: S1, label: "Izmišljenić, 2020" }]);
+    const out = render(holes[0]!, true, [{ id: S1, label: "Probnić, 2020" }]);
     expect(out).toContain("Ovdje nedostaje izvor");
     expect(out).toContain("Svi izvori (1)");
-    expect(out).toContain("Izmišljenić, 2020");
+    expect(out).toContain("Probnić, 2020");
     expect(out).toContain("Dodaj novi izvor…");
     expect(out).toContain("Sljedeće mjesto ›");
     expect(out).not.toContain("Provjereno, ukloni");
   });
 
   it("only explains on a text that cannot be written", () => {
-    const out = render(holes[0]!, false, [{ id: S1, label: "Izmišljenić, 2020" }]);
+    const out = render(holes[0]!, false, [{ id: S1, label: "Probnić, 2020" }]);
     expect(out).not.toContain("Ovdje nedostaje izvor");
-    expect(out).not.toContain("<button type=\"button\">Izmišljenić");
+    expect(out).not.toContain("<button type=\"button\">Probnić");
   });
 
   it("offers Zapravo treba izvor on a mark to check", () => {
@@ -77,7 +77,7 @@ describe("ORIG-VRSTA-WEB: text the hole's actions write keeps no kind of origin"
       element: document.createElement("div"), extensions: createEditorExtensionsV2(),
       content: {
         type: "doc",
-        attrs: { sources: [{ id: SRC, type: "book", authors: [{ kind: "organization", name: "Izmišljeni institut" }], year: 2026, title: "Izmišljeni izvor", place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" }] },
+        attrs: { sources: [{ id: SRC, type: "book", authors: [{ kind: "organization", name: "Probni institut" }], year: 2026, title: "Probni izvor", place: "Probni grad", publisher: "Probni nakladnik" }] },
         content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, content: [{ type: "text", text: "Tvrdnja [?] bez izvora." }] }],
       },
     });
@@ -118,14 +118,14 @@ describe("ED-CIJELI (r.525): the group Zadnje korišteni and the note beside a m
       onLink: noop, sources: rest, recent, onSource: noop }));
 
   it("lists the recent sources first and the others behind Svi izvori", () => {
-    const html = out([{ id: S2, label: "Primjerić, 2018" }], [{ id: S1, label: "Izmišljenić, 2020" }]);
+    const html = out([{ id: S2, label: "Primjerić, 2018" }], [{ id: S1, label: "Probnić, 2020" }]);
     expect(html).toContain("Zadnje korišteni");
     expect(html.indexOf("Primjerić, 2018")).toBeLessThan(html.indexOf("Svi izvori (1)"));
     expect(html).toContain("<details>");
   });
 
   it("keeps the plain list when nothing was used lately", () => {
-    const html = out([], [{ id: S1, label: "Izmišljenić, 2020" }]);
+    const html = out([], [{ id: S1, label: "Probnić, 2020" }]);
     expect(html).not.toContain("Zadnje korišteni");
     expect(html).toContain("Svi izvori (1)");
     expect(html).not.toContain("<details>");

@@ -19,7 +19,7 @@ const COURSE = "00000000-0000-4000-8000-0000000000c1";
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const COURSES = {
   courses: [{
-    id: COURSE, name: "Izmišljeni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+    id: COURSE, name: "Probni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [{ id: ASSIGNMENT, title: "Kućno kompostiranje", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
       dueAt: "2026-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 }],
   }],
@@ -46,7 +46,7 @@ describe("N-04 real port (PIL-K-N04)", () => {
     expect(urls.some((u) => u.endsWith(`/api/v1/teacher/courses/${COURSE}/students`))).toBe(true);
     expect(read.kind).toBe("ready");
     if (read.kind !== "ready") return;
-    expect(read.data.courseName).toBe("Izmišljeni seminar iz ekologije grada");
+    expect(read.data.courseName).toBe("Probni seminar iz ekologije grada");
     expect(read.data.students.map((s) => [s.name, s.group])).toEqual([["Demo Kompost", "Grupa A"], [null, "Grupa B"], ["Demo Vrt", "Grupa B"]]);
     expect(read.data.students.map((s) => s.works.map((w) => [w.title, w.workType, w.status, w.documentId]))).toEqual([
       [["Kućno kompostiranje", "seminar_paper", "submitted", "izmisljeni-rad-predaje-0001"]],

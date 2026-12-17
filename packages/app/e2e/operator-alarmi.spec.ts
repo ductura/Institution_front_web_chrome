@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Probni fakultet za testove" } };
 const ALARM = "00000000-0000-4000-8000-000000000001";
 const INCIDENT = "10000000-0000-4000-8000-000000000001";
 const OPERATOR = "20000000-0000-4000-8000-000000000001";
@@ -74,12 +74,12 @@ for (const width of [390, 1280]) {
     await form.getByRole("button", { name: "Otvori incident" }).click();
     await expect(page.getByText("Upišite bilješku.")).toBeVisible();
     expect(writes).toHaveLength(1);
-    await page.getByLabel("Bilješka (vidi je samo operater)").fill("Izmišljena bilješka operatera");
+    await page.getByLabel("Bilješka (vidi je samo operater)").fill("Probna bilješka operatera");
     await page.getByLabel("Poruka ustanovama (nije obavezna)").fill("Radimo na otklanjanju smetnje.");
     expect(await serious(page)).toEqual([]);
     await form.getByRole("button", { name: "Otvori incident" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Incident je otvoren." })).toBeVisible();
-    expect(writes[1]).toEqual({ path: "/ops/incidents", body: { institutionId: null, alarmId: ALARM, state: "investigating", note: "Izmišljena bilješka operatera", publicMessage: "Radimo na otklanjanju smetnje." } });
+    expect(writes[1]).toEqual({ path: "/ops/incidents", body: { institutionId: null, alarmId: ALARM, state: "investigating", note: "Probna bilješka operatera", publicMessage: "Radimo na otklanjanju smetnje." } });
 
     const incidents = page.getByRole("list", { name: "Incidenti" });
     await expect(incidents).toContainText("Radimo na otklanjanju smetnje.");

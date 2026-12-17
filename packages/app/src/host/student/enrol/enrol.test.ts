@@ -64,7 +64,7 @@ describe("P-10 previše pokušaja (E-5a)", () => {
 describe("P-B1 toast s imenom kolegija (R-17)", () => {
   it("names the course and keeps the plain sentence without a name", async () => {
     const { enrolledToast } = await import("../toast/messages.hr");
-    expect(enrolledToast("Izmišljeni seminar iz ekologije grada")).toBe("Upisani ste u kolegij Izmišljeni seminar iz ekologije grada.");
+    expect(enrolledToast("Probni seminar iz ekologije grada")).toBe("Upisani ste u kolegij Probni seminar iz ekologije grada.");
     expect(enrolledToast("  ")).toBe("Upisani ste u kolegij.");
     expect(enrolledToast()).toBe("Upisani ste u kolegij.");
   });

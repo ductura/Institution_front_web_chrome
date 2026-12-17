@@ -7,7 +7,7 @@ import { readZip, writeZip } from '../src/repair/zip-codec.ts';
 // Invented text only.
 const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const PROFILE = 'adu-montaza-diplomski';
-const TEXTS = ['Uvod', 'Izmišljeni odlomak o mjerenju protoka vode u gradskom vodovodu.', 'Drugi izmišljeni odlomak o istome.', 'Zaključak'];
+const TEXTS = ['Uvod', 'Probni odlomak o mjerenju protoka vode u gradskom vodovodu.', 'Drugi probni odlomak o istome.', 'Zaključak'];
 
 async function work(margin = 1000): Promise<File> {
   const p = (t: string) => `<w:p><w:r><w:t xml:space="preserve">${t}</w:t></w:r></w:p>`;

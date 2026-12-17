@@ -16,7 +16,7 @@ type Answers = {
 const REVISION = (targetId: string) => ({
   notifications: [{
     id: "00000000-0000-4000-8000-000000001711", targetId, documentId: "izmisljeni-rad-1",
-    comment: "Izmišljeni komentar: doradite uvod i ispravite navode.", revisionDueAt: "2026-12-15T12:00:00.000Z",
+    comment: "Probni komentar: doradite uvod i ispravite navode.", revisionDueAt: "2026-12-15T12:00:00.000Z",
     createdAt: "2026-11-04T09:00:00.000Z", readAt: null,
   }],
   nextBefore: null,
@@ -124,10 +124,10 @@ for (const width of [390, 1280]) {
       await page.keyboard.press("Enter");
       const field = section.getByRole("textbox", { name: /Napomena uz izjavu/ });
       await expect(field).toBeFocused();
-      await page.keyboard.type("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+      await page.keyboard.type("Probno: izostavio sam alat za provjeru pravopisa.");
       await section.getByRole("button", { name: "Dodaj napomenu" }).click();
       await expect(section.getByRole("status")).toHaveText("Napomena uz izjavu je dodana.");
-      await expect(section).toContainText("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+      await expect(section).toContainText("Probno: izostavio sam alat za provjeru pravopisa.");
       await axe(page, info, `ispravak-izjave-dodano-${width}-${theme}`);
     });
   }
@@ -148,7 +148,7 @@ for (const width of [390, 1280]) {
         await setTheme(page, theme);
         const block = main(page).locator("section").filter({ has: page.getByRole("heading", { name: "Rad je kod Vas: dorada" }) });
         await expect(block).toContainText("Dorada do 15. 12. 2026. u 13:00");
-        await expect(block).toContainText("Izmišljeni komentar: doradite uvod i ispravite navode.");
+        await expect(block).toContainText("Probni komentar: doradite uvod i ispravite navode.");
         const send = block.getByRole("button", { name: "Pošalji doradu" });
         await expect(send).not.toHaveAttribute("aria-disabled", "true");
         if (step === "izjava") await expect(block).toContainText("Prije predaje dorade pregledajte izjavu");

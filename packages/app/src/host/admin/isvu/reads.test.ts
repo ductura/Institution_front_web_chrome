@@ -18,7 +18,7 @@ const transport = (status: number, body: unknown = {}, seen: Seen[] = []) => ({
 describe("WEB-V22-UVOZ-EKRAN reads", () => {
   it("reads the source courses of one year", async () => {
     const seen: Seen[] = [];
-    const r = await readSourceCourses("2026/2027", transport(200, { mode: "mock", courses: [{ sourceCourseKey: "K1", name: "Izmišljeni kolegij", academicYear: "2026/2027", enrolledCount: 3 }] }, seen));
+    const r = await readSourceCourses("2026/2027", transport(200, { mode: "mock", courses: [{ sourceCourseKey: "K1", name: "Probni kolegij", academicYear: "2026/2027", enrolledCount: 3 }] }, seen));
     expect(r.kind).toBe("ok");
     expect(seen[0]).toMatchObject({ method: "GET", path: "/api/v1/institution/admin/isvu/courses" });
     expect(seen[0]!.search).toContain("academicYear=2026");

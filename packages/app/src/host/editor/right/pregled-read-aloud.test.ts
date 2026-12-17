@@ -69,7 +69,7 @@ describe("Nacrt reads through the new core", () => {
     expect(createReadAloud({}, host).start(listenText(reviewDocOf([]), WHOLE))).toBe(false);
     const none = createReadAloud({}, {});
     expect(none.state).toBe("unsupported");
-    expect(none.start("Izmišljeni tekst.")).toBe(false);
+    expect(none.start("Probni tekst.")).toBe(false);
     expect(spoken.length).toBeGreaterThan(0);
   });
 });

@@ -278,7 +278,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
   },
   MyAssignments: {
     prazno: async (c) => {
-      await expect(c.getByRole("heading", { level: 3 })).toHaveText("Izmišljeni kolegij B");
+      await expect(c.getByRole("heading", { level: 3 })).toHaveText("Probni kolegij B");
       await expect(c.getByText(t.student.assignments.noAssignments)).toBeVisible();
     },
     učitavanje: loading(t.workspace.panelLoading),
@@ -323,10 +323,10 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     },
     onemogućeno: async (c) => {
       await expect(c.getByRole("searchbox", { name: OUTLINE_HR.search })).toHaveValue("uzorak");
-      await expect(outlineNav(c).locator("li > span")).toHaveText(["Metoda", "Izmišljeni uzorak"]);
+      await expect(outlineNav(c).locator("li > span")).toHaveText(["Metoda", "Probni uzorak"]);
       await expect(c.locator("[data-number]")).toHaveCount(0);
       await expect(outlineNav(c).getByRole("button")).toHaveCount(0);
-      await expect(c.locator("[aria-current=location] > span")).toHaveText("Izmišljeni uzorak");
+      await expect(c.locator("[aria-current=location] > span")).toHaveText("Probni uzorak");
       await expect(c.getByRole("status")).toHaveText("");
       await expect(c.getByRole("button", { name: OUTLINE_HR.headingsOnly })).toHaveAttribute("aria-pressed", "true");
     },
@@ -350,7 +350,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
       await ownIds(c);
     },
     puno: async (c) => {
-      await expect(c.getByRole("heading", { level: 2 })).toHaveText(["Izmišljeni kolegij C", "Izmišljeni kolegij D"]);
+      await expect(c.getByRole("heading", { level: 2 })).toHaveText(["Probni kolegij C", "Probni kolegij D"]);
       await expect(c.getByRole("list", { name: t.teacherCourses.worksLabel }).getByRole("listitem")).toHaveCount(3);
       await expect(c.getByText(t.teacherCourses.accommodation, { exact: false })).toHaveCount(1);
       await expect(c.getByText(t.teacherCourses.countNote)).toBeVisible();
@@ -382,7 +382,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     },
     puno: async (c) => {
       await expect(c.getByRole("heading", { level: 2 })).toHaveText(t.mentoredWorks.listTitle);
-      await expect(c.getByRole("listitem")).toHaveText([/^Borna Crtić/, /^Ante Čvorić/, /^Ana Izmišljenić/, /^Vesna Žbunić/]);
+      await expect(c.getByRole("listitem")).toHaveText([/^Borna Crtić/, /^Ante Čvorić/, /^Ana Probnić/, /^Vesna Žbunić/]);
       await expect(c.getByRole("link", { name: t.mentoredWorks.open })).toHaveCount(3);
       await expect(c.getByText(t.mentoredWorks.orderNote)).toBeVisible();
       // Every row stays inside the list at every width (as TeacherCourses, 871-1).
@@ -400,7 +400,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
   // WEB-33 (N-17): one assignment's submissions as a table; texts from src/lib/i18n only.
   AssignmentOverview: {
     prazno: async (c) => {
-      await expect(c.locator("caption")).toHaveText("Predaje zadatka Izmišljeni seminar");
+      await expect(c.locator("caption")).toHaveText("Predaje zadatka Probni seminar");
       await expect(c.getByRole("cell", { name: lib.teacherSummary.noStudents })).toBeVisible();
     },
     učitavanje: async (c) => {
@@ -523,7 +523,7 @@ test("an outline branch collapses and opens, and the active chapter stays marked
     await act();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(child).toBeHidden();
-    await expect(c.getByText("Izmišljeni pojam")).toBeHidden();
+    await expect(c.getByText("Probni pojam")).toBeHidden();
     await expect(marked).toHaveCount(1);
     await expect(marked.locator(":scope > span [data-number]")).toHaveText("1");
     await expect(toggle).toBeFocused();
@@ -546,7 +546,7 @@ test("an outline search shows the parents of a hit and gives the collapsed state
   const field = c.getByRole("searchbox", { name: OUTLINE_HR.search });
   await field.fill("pojam");
   await expect(outlineNav(c).locator("[data-number]")).toHaveText(["1", "1.1", "1.1.1"]);
-  await expect(c.getByText("Izmišljeni pojam", { exact: true })).toBeVisible();
+  await expect(c.getByText("Probni pojam", { exact: true })).toBeVisible();
   await expect(outlineNav(c).getByRole("button")).toHaveCount(0);
   await field.fill("nema takvog");
   await expect(c.getByRole("status")).toHaveText(OUTLINE_HR.noMatch);
@@ -649,8 +649,8 @@ test("panel settings survive a reload", async ({ page }) => {
 });
 
 for (const [name, script] of [
-  ["a throwing localStorage", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("izmišljeno", "SecurityError"); } })],
-  ["a full quota", () => { Storage.prototype.setItem = () => { throw new DOMException("izmišljeno", "QuotaExceededError"); }; }],
+  ["a throwing localStorage", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("probno", "SecurityError"); } })],
+  ["a full quota", () => { Storage.prototype.setItem = () => { throw new DOMException("probno", "QuotaExceededError"); }; }],
 ] as const) {
   test(`without storage (${name}) the panel works with defaults`, async ({ page }) => {
     const errors: string[] = [];

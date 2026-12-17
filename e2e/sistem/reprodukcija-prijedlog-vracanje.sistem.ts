@@ -165,9 +165,9 @@ async function inspectReplay(page: Page, role: 'student' | 'teacher', path: stri
 test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste točne oznake za studenta i nastavnika', async ({ browser }) => {
   test.setTimeout(240_000);
   const run = randomUUID().slice(0, 8);
-  const before = `U izmišljenom vrtu raste stablo (${run}).`;
-  const replacement = `U izmišljenom vrtu raste jabuka (${run}).`;
-  const secondReplacement = `U izmišljenom vrtu raste kruška (${run}).`;
+  const before = `U probnom vrtu raste stablo (${run}).`;
+  const replacement = `U probnom vrtu raste jabuka (${run}).`;
+  const secondReplacement = `U probnom vrtu raste kruška (${run}).`;
   const later = ' Student zasebno dodaje opažanje.';
   const comment = `Predložena izmjena za sintetički rad ${run}.`;
   const teacherContext = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1440, height: 1000 } });
@@ -181,7 +181,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     await expect(teacher).toHaveURL(`${webOrigin}${demoTeacherHome}`);
     await expectDemoSession(teacher, 'teacher');
     const { assignmentId, code } = await createFreshAssignment(teacher, {
-      courseName: `Izmišljeni kolegij reprodukcije ${run}`, title: `Izmišljeni zadatak reprodukcije ${run}`,
+      courseName: `Probni kolegij reprodukcije ${run}`, title: `Probni zadatak reprodukcije ${run}`,
     });
     await signInDemoStudent(student, 'demo-student-12');
     const workPath = await enrolAndStartWork(student, code, assignmentId);

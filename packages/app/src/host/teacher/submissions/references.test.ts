@@ -10,8 +10,8 @@ import V4Blocks from "./v4-view/V4Blocks";
 
 const SOURCE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1";
 const book = {
-  id: SOURCE, type: "book", authors: [{ kind: "person", family: "Izmišljenić", given: "Ivo" }],
-  year: 2019, title: "Izmišljena knjiga o kompostu", place: "Zagreb", publisher: "Izmišljena naklada",
+  id: SOURCE, type: "book", authors: [{ kind: "person", family: "Probnić", given: "Ivo" }],
+  year: 2019, title: "Probna knjiga o kompostu", place: "Zagreb", publisher: "Probna naklada",
 };
 const para = (n: number, children: unknown[]) => ({ type: "paragraph", id: `bbbbbbbb-bbbb-4bbb-8bbb-00000000000${n}`, children });
 const t = (text: string) => ({ type: "text", text, marks: [] });
@@ -26,21 +26,21 @@ const html = (document: string) => {
 
 describe("citations, footnotes and literature of a submitted v4 document", () => {
   const out = html(v4([
-    para(1, [t("Kompost je koristan"), { type: "citation", sourceId: SOURCE, locator: "12" }, t(" i jednostavan."), { type: "footnote", text: "Izmišljena bilješka o kompostu." }]),
+    para(1, [t("Kompost je koristan"), { type: "citation", sourceId: SOURCE, locator: "12" }, t(" i jednostavan."), { type: "footnote", text: "Probna bilješka o kompostu." }]),
     para(2, [{ type: "citation", sourceId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }]),
   ]));
 
   it("shows the in-text citation and the literature entry, not the placeholder", () => {
     expect(out).not.toContain("[navod]");
-    expect(out).toContain("Izmišljenić");
-    expect(out).toContain("Izmišljena knjiga o kompostu");
+    expect(out).toContain("Probnić");
+    expect(out).toContain("Probna knjiga o kompostu");
     expect(out).toContain('data-notes="literature"');
   });
 
   it("numbers the footnote in the text and lists its text under the notes", () => {
     expect(out).not.toContain("[bilješka]");
     expect(out).toContain('<sup data-atom="footnote" aria-label="Bilješka 1">1</sup>');
-    expect(out).toMatch(/data-notes="footnotes".*<li>Izmišljena bilješka o kompostu\.<\/li>/s);
+    expect(out).toMatch(/data-notes="footnotes".*<li>Probna bilješka o kompostu\.<\/li>/s);
   });
 
   it("says a citation of a source the document does not list is missing, instead of dropping it", () => {
@@ -61,9 +61,9 @@ describe("citations of a submitted v2 document", () => {
   it("is shown with the citation as text and the literature under it", () => {
     const view = documentBlocks(doc([t("Tekst "), { type: "citation", sourceId: SOURCE }], [book]));
     if (view.kind !== "ready") throw new Error(view.kind);
-    expect(view.blocks[0]?.text).toContain("Izmišljenić");
+    expect(view.blocks[0]?.text).toContain("Probnić");
     expect(view.blocks[0]?.text).not.toContain("[navod]");
-    expect(view.literature?.[0]).toContain("Izmišljena knjiga o kompostu");
+    expect(view.literature?.[0]).toContain("Probna knjiga o kompostu");
   });
 
   it("marks a citation of a source that is not listed", () => {
@@ -92,7 +92,7 @@ describe("submitted version formatting", () => {
     expect(view.document.schemaVersion).toBe(3);
     const out = renderToStaticMarkup(createElement(V4Blocks, { document: view.document }));
     expect(out).toContain("<strong>Primjer</strong>");
-    expect(out).toContain("Izmišljena knjiga o kompostu");
+    expect(out).toContain("Probna knjiga o kompostu");
     expect(out).toContain("Primjer bilješke");
     expect(out).toContain("poglavlje 1");
     const wrong = para(2, [{ ...t("Primjer"), marks: ["underline"] }]);

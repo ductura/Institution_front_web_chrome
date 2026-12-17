@@ -23,8 +23,8 @@ const para = (text: string) => ({ type: "paragraph", attrs: { nodeId: id() }, co
 const DOC = {
   type: "doc",
   content: [
-    heading(1, "Izmišljeni vrtovi"),
-    heading(2, "Uvod"), para("Rad opisuje izmišljene vrtove. Druga rečenica."),
+    heading(1, "Probni vrtovi"),
+    heading(2, "Uvod"), para("Rad opisuje probne vrtove. Druga rečenica."),
     heading(3, "Pozadina"), para("Ovo je potpoglavlje."),
     heading(2, "Rezultati"), heading(3, "Mjerenja"), para("Potvrđujemo H2 i H1 u mjerenjima."),
   ],
@@ -57,9 +57,9 @@ describe("ED-113 Kostur za obranu (panel)", () => {
     expect(document.body.textContent).toContain(t.empty);
     await click(t.make);
     const text = area().value;
-    expect(text).toContain("1. Naslov i tema\n   Izmišljeni vrtovi");
+    expect(text).toContain("1. Naslov i tema\n   Probni vrtovi");
     expect(text).toContain("2. Pitanje rada\n   Što zadržava vodu?");
-    expect(text).toContain("3. Uvod\n   Rad opisuje izmišljene vrtove.");
+    expect(text).toContain("3. Uvod\n   Rad opisuje probne vrtove.");
     expect(text).not.toContain("Druga rečenica");
     // A chapter that opens with a subchapter starts with the subchapter's first sentence (prototype paras to headEnd).
     expect(text).toContain("4. Rezultati\n   Potvrđujemo H2 i H1 u mjerenjima.");

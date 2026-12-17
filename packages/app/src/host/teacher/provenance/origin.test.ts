@@ -19,8 +19,8 @@ const COMPOSITION: OriginComposition = {
     { kind: "pasted_unknown", codePoints: 30, percent: 3 },
   ],
   segments: [
-    { id: "s1", text: "Izmišljeni uvodni odlomak.", kind: "typed", at: "2026-11-18T09:00:00.000Z", gapsMs: [180, 220, 140] },
-    { id: "s2", text: "Izmišljeni zalijepljeni odlomak.", kind: "pasted_unknown", at: "2026-11-18T09:20:00.000Z" },
+    { id: "s1", text: "Probni uvodni odlomak.", kind: "typed", at: "2026-11-18T09:00:00.000Z", gapsMs: [180, 220, 140] },
+    { id: "s2", text: "Probni zalijepljeni odlomak.", kind: "pasted_unknown", at: "2026-11-18T09:20:00.000Z" },
   ],
 };
 

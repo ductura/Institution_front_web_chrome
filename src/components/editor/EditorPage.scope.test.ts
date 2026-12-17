@@ -16,7 +16,7 @@ function me(body: unknown, init: { status?: number; type?: string } = {}): typeo
   })) as unknown as typeof fetch;
 }
 
-const PERSON = { institution: { slug: "demo-fakultet", displayName: "Izmišljeni fakultet" }, roles: ["student"], displayName: "Demo Student", sessionTag: TAG };
+const PERSON = { institution: { slug: "demo-fakultet", displayName: "Probni fakultet" }, roles: ["student"], displayName: "Demo Student", sessionTag: TAG };
 
 describe("journalScopeOf", () => {
   it("takes the own 64-character lower-case hex journalScope", () => {

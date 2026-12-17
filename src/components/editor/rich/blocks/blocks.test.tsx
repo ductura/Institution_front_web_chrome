@@ -16,7 +16,7 @@ const make = () => {
     element: null,
     enableCoreExtensions: V4_CORE_EXTENSIONS,
     extensions: createEditorExtensionsV4(),
-    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljeni tekst" }] }] } as JSONContent,
+    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni tekst" }] }] } as JSONContent,
   });
   editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
   return editor;
@@ -73,8 +73,8 @@ describe("commands", () => {
     const editor = make();
     expect(insertCodeBlock(editor)).toBe(true);
     expect(setCodeLanguage(editor, "python")).toBe(true);
-    expect(setCodeCaption(editor, "Izmišljeni ispis")).toBe(true);
-    expect(editor.getAttributes("codeBlock")).toMatchObject({ language: "python", caption: "Izmišljeni ispis" });
+    expect(setCodeCaption(editor, "Probni ispis")).toBe(true);
+    expect(editor.getAttributes("codeBlock")).toMatchObject({ language: "python", caption: "Probni ispis" });
   });
   it("wraps, changes and removes a box", () => {
     const editor = make();

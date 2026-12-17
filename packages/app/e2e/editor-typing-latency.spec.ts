@@ -58,13 +58,13 @@ const nid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0"
 /** Invented text: one heading and `paragraphCount` paragraphs of 30 words (500 give about 15 000 words). */
 function longDocument(paragraphCount: number = PARAGRAPHS): CanonicalDocumentV4 {
   const nodes: CanonicalDocumentV4["nodes"] = [
-    { type: "heading", id: nid(1), level: 1, children: [{ type: "text", text: "Izmišljeni dugi rad", marks: [] }] },
+    { type: "heading", id: nid(1), level: 1, children: [{ type: "text", text: "Probni dugi rad", marks: [] }] },
   ];
   for (let p = 0; p < paragraphCount; p++) {
     const text = Array.from({ length: WORDS_PER_PARAGRAPH }, (_, w) => WORDS[(p * 7 + w * 3) % WORDS.length]).join(" ");
     nodes.push({ type: "paragraph", id: nid(p + 2), children: [{ type: "text", text: `${text}.`, marks: [] }] });
   }
-  return { schemaVersion: 4, sources: [], cover: { date: "studeni 2026.", place: "Zagreb", study: "Izmišljeni studij" }, nodes };
+  return { schemaVersion: 4, sources: [], cover: { date: "studeni 2026.", place: "Zagreb", study: "Probni studij" }, nodes };
 }
 
 async function serve(page: Page, stored: { document: string }, commits: { at: number; length: number }[]) {

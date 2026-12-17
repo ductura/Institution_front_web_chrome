@@ -12,13 +12,13 @@ const versionsBody = { versions: [
 describe("time machine client", () => {
   it("reads versions through the generated client only, and drops everything but kind, revision and minute", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(versionsBody));
-    const read = await readTimeMachineVersions("izmišljeni rad/1", createApi({ baseUrl, fetchImpl }));
+    const read = await readTimeMachineVersions("probni rad/1", createApi({ baseUrl, fetchImpl }));
     expect(read).toEqual({ kind: "ready", versions: [
       { kind: "submission", revision: 2, savedMinute: "2026-11-19T10:00:00.000Z" },
       { kind: "checkpoint", revision: 1, savedMinute: "2026-11-18T08:30:00.000Z" },
     ] });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/versions`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("probni rad/1")}/versions`);
     expect(init?.method).toBe("GET");
   });
   it("keeps the name of a saved point", async () => {
@@ -69,9 +69,9 @@ describe("time machine client", () => {
       { kind: "paragraph", change: "added", text: "nova rečenica" },
     ];
     const fetchImpl = answering({ from: 1, to: 2, blocks });
-    await expect(readTimeMachineComparison("izmišljeni rad/1", 1, 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", blocks });
+    await expect(readTimeMachineComparison("probni rad/1", 1, 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", blocks });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/compare?from=1&to=2`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("probni rad/1")}/compare?from=1&to=2`);
     expect(init?.method).toBe("GET");
   });
   it("sends older first and refuses a same or reversed pair without a call", async () => {
@@ -92,9 +92,9 @@ describe("time machine client", () => {
   it("reads one version's document through the generated client, read only", async () => {
     const document = JSON.stringify({ schemaVersion: 2, nodes: [] });
     const fetchImpl = answering({ revision: 2, document });
-    await expect(readTimeMachineVersion("izmišljeni rad/1", 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", revision: 2, document });
+    await expect(readTimeMachineVersion("probni rad/1", 2, createApi({ baseUrl, fetchImpl }))).resolves.toEqual({ kind: "ready", revision: 2, document });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/versions/2`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("probni rad/1")}/versions/2`);
     expect(init?.method).toBe("GET");
   });
   it("refuses a bad revision without a call and never takes another revision or a comparison as the version", async () => {

@@ -19,7 +19,7 @@ const assignment = (id: string, title: string) => ({
   id, title, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 15,
 });
 const COURSES = {
-  courses: [{ id: COURSE, name: "Izmišljeni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  courses: [{ id: COURSE, name: "Probni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [assignment(A1, "Kućno kompostiranje"), assignment(A2, "Probna vježba")] }],
 };
 
@@ -83,7 +83,7 @@ describe("course aggregate real port (PIL-K-ZBIRNO)", () => {
 
   it("(4) leaves practice assignments out and never asks the route for a practice-only course", async () => {
     const read = await readCourseAssignments(COURSE, client(vector("course-aggregate")), practice({ [A2]: true }));
-    expect(read).toEqual({ kind: "ready", value: { courseName: "Izmišljeni seminar iz ekologije grada", assignments: [
+    expect(read).toEqual({ kind: "ready", value: { courseName: "Probni seminar iz ekologije grada", assignments: [
       { assignmentId: A1, isPractice: false }, { assignmentId: A2, isPractice: true }] } });
     if (read.kind !== "ready") return;
     const urls: string[] = [];

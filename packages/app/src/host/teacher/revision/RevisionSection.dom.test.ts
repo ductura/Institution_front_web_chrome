@@ -24,7 +24,7 @@ vi.mock("../n06/read", () => ({
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 
-const INSTRUCTION = "Izmišljena uputa: dopunite uvod jednim izvorom.";
+const INSTRUCTION = "Probna uputa: dopunite uvod jednim izvorom.";
 const COMPARE = "/aplikacija/nastavnik/rad/izmisljeni-rad-0001/usporedba";
 const answered = { kind: "done", explanation: "Dopunjeno.", revision: 9, isOwn: false, window: "2026-11-06T09:00:00.000Z" };
 const request = (state: RevisionRequest["state"], response: object | null = null): RevisionRequest => ({
@@ -248,7 +248,7 @@ describe("Reviewing the student's revision", () => {
 
   it("identifies the accepted version and the original excerpt without another decision", async () => {
     const item = request("accepted", answered);
-    const anchor = { nodeId: "n1", quote: "Izmišljena rečenica.", prefix: "", suffix: "", startHint: 0, endHint: 19 } as RevisionRequest["anchor"];
+    const anchor = { nodeId: "n1", quote: "Probna rečenica.", prefix: "", suffix: "", startHint: 0, endHint: 19 } as RevisionRequest["anchor"];
     const closed = { as: "accepted" as const, acceptedRevision: 9, isOwn: true, window: answered.window };
     await show(portWith(() => [{ ...item, anchor, versions: [{ ...item.versions[0]!, closed }] }], async () => "ok").port);
     expect(host!.querySelector("blockquote")?.textContent).toBe(anchor.quote);

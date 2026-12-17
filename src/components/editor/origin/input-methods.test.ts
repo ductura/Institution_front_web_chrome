@@ -17,7 +17,7 @@ import { canonicalTextBlocks, originOfChange, OriginTracker } from "./origin-tra
  */
 
 const BLOCK = "cccccccc-0000-4000-8000-cccccccccccc";
-const START = "Izmišljeni uvod ";
+const START = "Probni uvod ";
 
 type Fake = Record<string, unknown> & { isTrusted: boolean };
 
@@ -149,9 +149,9 @@ describe("origin of a completed change, by way of input (WEB-PODRIJETLO-UNOSA)",
   it("dictation without a key stays unknown_input, a neutral mark, and its text is kept whole", () => {
     const w = writing();
     w.typeKey("A");
-    w.keyless(" izmišljeni diktat");
-    expect(w.text()).toBe(`${START}A izmišljeni diktat`);
-    expect(w.runs()).toEqual([["A", "typed"], [" izmišljeni diktat", "unknown_input"]]);
+    w.keyless(" probni diktat");
+    expect(w.text()).toBe(`${START}A probni diktat`);
+    expect(w.runs()).toEqual([["A", "typed"], [" probni diktat", "unknown_input"]]);
   });
 
   it("untrusted composition events open nothing: a script's composition is never typed", () => {

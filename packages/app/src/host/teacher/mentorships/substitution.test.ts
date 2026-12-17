@@ -10,7 +10,7 @@ const SUB = "00000000-0000-4000-8000-0000000a7a01";
 const MENTORSHIP = "00000000-0000-4000-8000-0000000a7b01";
 const row = (n: number, over: Record<string, unknown> = {}) => ({
   substitutionId: `00000000-0000-4000-8000-0000000a7c0${n}`, part: "mentor", mentorshipId: MENTORSHIP, assignmentId: null, studentId: null,
-  workType: "master_thesis", mentorId: "00000000-0000-4000-8000-0000000a7d01", mentorName: { givenName: "Marija", familyName: "Izmišljena" },
+  workType: "master_thesis", mentorId: "00000000-0000-4000-8000-0000000a7d01", mentorName: { givenName: "Marija", familyName: "Probna" },
   substituteId: SUB, substituteName: { givenName: "Petar", familyName: "Primjerni" }, startsAt: "2027-02-01T00:00:00.000Z",
   endsAt: "2027-03-01T00:00:00.000Z", status: "pending", proposedAt: "2027-01-10T10:00:00.000Z", decidedAt: null, endedAt: null, ...over,
 });

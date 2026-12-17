@@ -16,7 +16,7 @@ import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
 
-const INSTITUTION = "Izmišljeni fakultet za testove";
+const INSTITUTION = "Probni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
   vectors: { name: string; response: { body: unknown } }[];
 };
@@ -49,7 +49,7 @@ async function fakeStudent(page: Page, context: BrowserContext) {
 
 async function fakeOn(page: Page | BrowserContext, seen: { logout: number }) {
   await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } } }));
+    route.fulfill({ json: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: INSTITUTION } } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
@@ -176,7 +176,7 @@ test("no answer of the institution server and no page is ever in the worker's ca
     }
     return out.join("\n");
   });
-  for (const personal of ["Iva Izmišljena", INSTITUTION, "izm"]) expect(texts.includes(`"${personal}"`) || texts.includes(`>${personal}<`), personal).toBe(false);
+  for (const personal of ["Iva Probna", INSTITUTION, "izm"]) expect(texts.includes(`"${personal}"`) || texts.includes(`>${personal}<`), personal).toBe(false);
   // The build's scripts, styles and fonts the visited pages used are kept.
   expect(entries.some(({ path }) => /\/_next\/static\/.+\.js$/.test(path))).toBe(true);
   expect(entries.some(({ path }) => /\/_next\/static\/.+\.css$/.test(path))).toBe(true);
@@ -190,7 +190,7 @@ test("a confirmed sign-out deletes the worker's cache", async ({ page, context }
   await page.evaluate(async () => {
     const names = (await caches.keys()).filter((name) => name.startsWith("ductura-ljuska-"));
     const cache = await caches.open(names[0]!);
-    await cache.put("/aplikacija/__oznaka-osobe", new Response("Iva Izmišljena"));
+    await cache.put("/aplikacija/__oznaka-osobe", new Response("Iva Probna"));
   });
   expect((await kept(page)).some(({ path }) => path === "/aplikacija/__oznaka-osobe")).toBe(true);
 

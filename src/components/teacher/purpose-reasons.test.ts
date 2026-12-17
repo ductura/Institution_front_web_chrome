@@ -34,7 +34,7 @@ describe("ED-D-SVRHE purpose reasons: the server's rule (SRV#1317)", () => {
 
 describe("ED-D-SVRHE purpose reasons in the create body", () => {
   const draft: AssignmentDraft = {
-    title: "Izmišljeni esej", instructions: "", workType: "essay",
+    title: "Probni esej", instructions: "", workType: "essay",
     opensAt: "2026-12-10T08:00", dueAt: "2026-12-20T08:00",
     aiPurposes: ["literature_search"], wordMin: "", wordMax: "",
   };
@@ -56,7 +56,7 @@ describe("ED-D-SVRHE purpose reasons in the create body", () => {
 describe("ED-D-SVRHE purpose reasons in a new version", () => {
   const current: CurrentVersion = {
     assignmentId: "00000000-0000-4000-8000-0000000000b2", versionNo: 2,
-    title: "Izmišljeni esej", instructions: "", workType: "essay", evidenceProfile: "basic", importAllowed: false,
+    title: "Probni esej", instructions: "", workType: "essay", evidenceProfile: "basic", importAllowed: false,
     opensAt: "2026-11-01T08:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z",
     aiPolicy: "partially_allowed", aiPurposes: ["formatting", "proofreading"],
     aiPurposeReasons: { translation: "Prevodite sami." }, wordMin: null, wordMax: null,

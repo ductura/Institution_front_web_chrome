@@ -91,7 +91,7 @@ describe('bibliography structure', () => {
     expect(result.alphabetical.expected).toBe(false);
   });
 
-  it('označava nepotpun zapis i ne izmišlja nedostajuća polja', () => {
+  it('označava nepotpun zapis i ne pretpostavlja nedostajuća polja', () => {
     const result = analyzeBibliographyStructure([
       { index: 1, text: 'Bibliografija', headingLevel: 1 },
       { index: 2, text: 'Nepotpun zapis bez godine' },

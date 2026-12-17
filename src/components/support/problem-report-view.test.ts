@@ -20,7 +20,7 @@ const CONTEXT: FormContext = {
   appVersion: "1.4.0", pathname: "/zadaci", syncState: "SYNCED",
   userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0",
 };
-const FILLED: FormState = { ...INITIAL_FORM, description: "Izmišljeni opis: gumb za spremanje ne reagira." };
+const FILLED: FormState = { ...INITIAL_FORM, description: "Probni opis: gumb za spremanje ne reagira." };
 const texts = (view: FormView) =>
   [view.heading, view.counter, view.check, view.alert, view.status, view.ended, view.button?.label, ...(view.sent ?? []),
     ...view.categories.flatMap((c) => [c.label, c.who])].filter((s): s is string => typeof s === "string");

@@ -23,7 +23,7 @@ const report = (over: Record<string, unknown> = {}) => ({
   ],
   workTypes: [{ workType: "bachelor_thesis", works: 8, submitted: "<5", defended: null }],
   stages: [{ stage: "defended", works: 5 }],
-  examTerms: [{ name: "Izmišljeni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
+  examTerms: [{ name: "Probni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
   ...over,
 });
 const EMPTY = report({ academicYears: [], workTypes: [], stages: [], examTerms: [] });

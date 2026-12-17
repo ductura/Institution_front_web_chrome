@@ -54,7 +54,7 @@ describe("ED-79 Popis kratica on the sheet", () => {
   const rows = (host: HTMLElement) => [...host.querySelectorAll("dl > div")].map((row) => row.textContent);
 
   it("is off until Popis kratica is turned on in the work parts, and comes at once", async () => {
-    const { host, partsKey } = await mount(fakeEditor(["Izmišljena Europska unija (EU)."]), false);
+    const { host, partsKey } = await mount(fakeEditor(["Probna Europska unija (EU)."]), false);
     expect(box(host)).toBeNull();
     await act(async () => { writeWorkPartsDisplay(partsKey, OFF, { ...OFF, abbreviations: true }); });
     expect(rows(host)).toEqual(["EUEuropska unija" + t.edit]);
@@ -73,7 +73,7 @@ describe("ED-79 Popis kratica on the sheet", () => {
   });
 
   it("Kratica X keeps the full name the student writes, and an empty one gives the guess back", async () => {
-    const { host } = await mount(fakeEditor(["Izmišljena Europska unija (EU)."]));
+    const { host } = await mount(fakeEditor(["Probna Europska unija (EU)."]));
     const edit = host.querySelector<HTMLButtonElement>(`button[aria-label="${t.editLabel("EU")}"]`)!;
     await act(async () => { edit.click(); });
     const dialog = document.querySelector("dialog")!;
@@ -82,10 +82,10 @@ describe("ED-79 Popis kratica on the sheet", () => {
     expect(field.value).toBe("Europska unija");
     expect(document.activeElement).toBe(field);
     const setValue = (v: string) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, v); field.dispatchEvent(new Event("input", { bubbles: true })); };
-    await act(async () => { setValue("Izmišljena Europska unija"); });
+    await act(async () => { setValue("Probna Europska unija"); });
     await act(async () => { [...dialog.querySelectorAll("button")].find((b) => b.textContent === t.save)!.click(); });
     expect(document.querySelector("dialog")).toBeNull();
-    expect(rows(host)).toEqual(["EUIzmišljena Europska unija" + t.edit]);
+    expect(rows(host)).toEqual(["EUProbna Europska unija" + t.edit]);
 
     await act(async () => { host.querySelector<HTMLButtonElement>(`button[aria-label="${t.editLabel("EU")}"]`)!.click(); });
     const again = document.querySelector("dialog input") as HTMLInputElement;
@@ -95,7 +95,7 @@ describe("ED-79 Popis kratica on the sheet", () => {
   });
 
   it("a work that cannot be edited shows the list without buttons", async () => {
-    const { host } = await mount(fakeEditor(["Izmišljena Europska unija (EU)."], false));
+    const { host } = await mount(fakeEditor(["Probna Europska unija (EU)."], false));
     expect(rows(host)).toEqual(["EUEuropska unija"]);
     expect(box(host)?.querySelector("button")).toBeNull();
   });

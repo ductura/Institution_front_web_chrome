@@ -20,10 +20,10 @@ describe("statement: printout and human help (WEB-1503)", () => {
   it("sends an allowed printout and the help, and takes the statement text from the server", async () => {
     const port = fakeStatementPort();
     const read = await port.read(ID);
-    expect(read.kind === "ready" && read.statementText).toBe("Izmišljeni tekst izjave sa servera.");
+    expect(read.kind === "ready" && read.statementText).toBe("Probni tekst izjave sa servera.");
     expect((await attachFile(port, ID, read, file("razgovor.pdf", "application/pdf"))).kind).toBe("saved");
-    expect((await saveHelp(port, ID, read, { kind: "proofreading", text: " Izmišljena lektura " })).kind).toBe("saved");
-    expect(port.saved).toEqual([{ kind: "proofreading", text: "Izmišljena lektura" }]);
+    expect((await saveHelp(port, ID, read, { kind: "proofreading", text: " Probna lektura " })).kind).toBe("saved");
+    expect(port.saved).toEqual([{ kind: "proofreading", text: "Probna lektura" }]);
     expect(helpValid({ kind: "other", text: "" })).toBe(false);
     expect(helpValid({ kind: "none", text: "" })).toBe(true);
   });
@@ -38,7 +38,7 @@ describe("statement: printout and human help (WEB-1503)", () => {
   });
 
   it("drops the description when the student switches to no human help", () => {
-    const next = withKind({ kind: "content", text: "Izmišljeni opis pomoći" }, "none");
+    const next = withKind({ kind: "content", text: "Probni opis pomoći" }, "none");
     expect(next).toEqual({ kind: "none", text: "" });
     expect(helpValid(next)).toBe(true);
     expect(withKind({ kind: "content", text: "Opis" }, "other")).toEqual({ kind: "other", text: "Opis" });

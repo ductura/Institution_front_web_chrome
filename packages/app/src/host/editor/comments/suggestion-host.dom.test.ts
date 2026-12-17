@@ -69,9 +69,9 @@ describe("a suggestion on a comment in the student's card", () => {
     expect(alone.host.querySelector("[data-suggestion] ins")?.textContent).toBe(PROPOSED);
     expect(proposalsSection(alone.host)).toBeNull();
     act(() => root?.unmount());
-    const both = await mount(() => json(204), editor, [proposal(SID, PROPOSED), proposal(OTHER, "drugačiji izmišljeni prijedlog")]);
+    const both = await mount(() => json(204), editor, [proposal(SID, PROPOSED), proposal(OTHER, "drugačiji probni prijedlog")]);
     const section = proposalsSection(both.host);
-    expect(section?.textContent).toContain("drugačiji izmišljeni prijedlog");
+    expect(section?.textContent).toContain("drugačiji probni prijedlog");
     expect(section?.textContent).not.toContain(PROPOSED);
   });
 

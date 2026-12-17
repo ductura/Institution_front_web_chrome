@@ -20,8 +20,8 @@ const HOLD_LABELS: LegalHoldsLabels = {
   confirmRelease: "Skini zadržavanje", releasing: "Skidam…", cancel: "Odustani",
 };
 const HOLDS: LegalHold[] = [
-  { id: "b1301000-0000-4000-8000-000000000001", subject: "Izmišljeni kolegij za test", caseReference: "IZM-2026-001", placedAt: "20. 11. 2026.", placedByName: "Ana Izmišljena", own: true },
-  { id: "b1301000-0000-4000-8000-000000000002", subject: "Drugi izmišljeni predmet", caseReference: "IZM-2026-002", placedAt: "21. 11. 2026.", placedByName: "Ivan Izmišljeni", own: false },
+  { id: "b1301000-0000-4000-8000-000000000001", subject: "Probni kolegij za test", caseReference: "IZM-2026-001", placedAt: "20. 11. 2026.", placedByName: "Ana Probna", own: true },
+  { id: "b1301000-0000-4000-8000-000000000002", subject: "Drugi probni predmet", caseReference: "IZM-2026-002", placedAt: "21. 11. 2026.", placedByName: "Ivan Probni", own: false },
   { id: "b1301000-0000-4000-8000-000000000003", subject: "Student: c1301000-0000-4000-8000-000000000001", caseReference: "IZM-2026-003", placedAt: "22. 11. 2026.", own: false },
 ];
 const none = () => undefined;
@@ -34,11 +34,11 @@ export const retentionLegalHoldEntries = {
     greška: () => <RetentionClasses labels={CLASS_LABELS} state={{ kind: "error", message: FORBIDDEN }} onRetry={none} />,
     puno: () => (
       <RetentionClasses labels={CLASS_LABELS} state={{ kind: "ready", classes: [
-        { classId: "DATA-CLASS-01", name: "Izmišljeni radni tekst", retentionDays: 365, mode: "delete" },
-        { classId: "DATA-CLASS-02", name: "Izmišljeni zapis pristupa", retentionDays: null, mode: "dry_run" },
+        { classId: "DATA-CLASS-01", name: "Probni radni tekst", retentionDays: 365, mode: "delete" },
+        { classId: "DATA-CLASS-02", name: "Probni zapis pristupa", retentionDays: null, mode: "dry_run" },
       ] }} />
     ),
-    onemogućeno: () => <RetentionClasses labels={CLASS_LABELS} state={{ kind: "ready", classes: [{ classId: "DATA-CLASS-02", name: "Izmišljeni zapis pristupa", retentionDays: null, mode: "dry_run" }] }} />,
+    onemogućeno: () => <RetentionClasses labels={CLASS_LABELS} state={{ kind: "ready", classes: [{ classId: "DATA-CLASS-02", name: "Probni zapis pristupa", retentionDays: null, mode: "dry_run" }] }} />,
   } satisfies Record<CatalogState, () => ReactNode>,
   LegalHolds: {
     prazno: () => <LegalHolds labels={HOLD_LABELS} state={{ kind: "ready", holds: [] }} onPlace={none} onRelease={none} />,

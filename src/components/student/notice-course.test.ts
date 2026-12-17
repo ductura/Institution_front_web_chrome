@@ -19,16 +19,16 @@ const COURSE_B = "00000000-0000-4000-8000-00000000000b";
 const MINE = "10000000-0000-4000-8000-000000000001";
 const OTHER = "10000000-0000-4000-8000-000000000002";
 const NOWHERE = "10000000-0000-4000-8000-000000000003";
-const assignment = (id: string) => ({ id, title: "Izmišljeni esej", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: true });
+const assignment = (id: string) => ({ id, title: "Probni esej", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: true });
 const courses: MyCourse[] = [
-  { id: COURSE_A, name: "Izmišljeni kolegij A", assignments: [assignment(OTHER)] },
-  { id: COURSE_B, name: "Izmišljeni kolegij B", assignments: [assignment(MINE)] },
+  { id: COURSE_A, name: "Probni kolegij A", assignments: [assignment(OTHER)] },
+  { id: COURSE_B, name: "Probni kolegij B", assignments: [assignment(MINE)] },
 ];
 
 describe("noticeCourse, the course above the S03 notice (DAN-344 S03-a)", () => {
   it("is the course whose list holds this assignment, never another one", () => {
-    expect(noticeCourse({ kind: "ready", courses }, MINE)).toEqual({ id: COURSE_B, name: "Izmišljeni kolegij B" });
-    expect(noticeCourse({ kind: "ready", courses }, OTHER)).toEqual({ id: COURSE_A, name: "Izmišljeni kolegij A" });
+    expect(noticeCourse({ kind: "ready", courses }, MINE)).toEqual({ id: COURSE_B, name: "Probni kolegij B" });
+    expect(noticeCourse({ kind: "ready", courses }, OTHER)).toEqual({ id: COURSE_A, name: "Probni kolegij A" });
     expect(noticeCourse({ kind: "ready", courses }, MINE.toUpperCase())?.id).toBe(COURSE_B);
   });
 
@@ -42,9 +42,9 @@ describe("noticeCourse, the course above the S03 notice (DAN-344 S03-a)", () => 
 
 describe("S03-a header", () => {
   it("draws the eyebrow with the course name and its motif, and nothing without a course", () => {
-    const html = renderToStaticMarkup(createElement(CourseEyebrow, { course: { id: COURSE_B, name: "Izmišljeni kolegij B" } }));
+    const html = renderToStaticMarkup(createElement(CourseEyebrow, { course: { id: COURSE_B, name: "Probni kolegij B" } }));
     expect(html).toContain(s.courseEyebrow);
-    expect(html).toContain("Izmišljeni kolegij B");
+    expect(html).toContain("Probni kolegij B");
     expect(html).toContain('data-motif="research"');
     expect(html).not.toContain("<h1");
     expect(renderToStaticMarkup(createElement(CourseEyebrow, { course: null }))).toBe("");
@@ -62,7 +62,7 @@ describe("S03-a header", () => {
 
   it("has the kicker “Prije pisanja”, one h1 and no “otvoreno od”", () => {
     const view: NoticeView = {
-      assignmentId: MINE, versionNo: 1, title: "Izmišljeni esej", instructions: "Izmišljene upute.",
+      assignmentId: MINE, versionNo: 1, title: "Probni esej", instructions: "Probne upute.",
       workType: "nepoznata_vrsta", evidenceProfile: "basic", opensAt: "2026-11-01T08:00:00.000Z",
       dueAt: "2026-11-30T22:59:00.000Z", aiPolicy: "prohibited", aiPurposes: [], wordMin: null, wordMax: null, acknowledgedAt: null,
     };

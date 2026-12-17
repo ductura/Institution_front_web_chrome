@@ -90,7 +90,7 @@ describe("tools that do not fit", () => {
 });
 
 describe("WEB-6C menus (E§3.3, E§3.6)", () => {
-  const sheet = (content: JSONContent[] = [{ type: "paragraph", content: [{ type: "text", text: "Izmišljena rečenica." }] }]) => {
+  const sheet = (content: JSONContent[] = [{ type: "paragraph", content: [{ type: "text", text: "Probna rečenica." }] }]) => {
     const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(), content: { type: "doc", content } });
     // Unmounted, the state has no plugins; as in EditorToolbar.test.ts.
     editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
@@ -122,7 +122,7 @@ describe("WEB-6C menus (E§3.3, E§3.6)", () => {
     const editor = sheet();
     editor.commands.setTextSelection(1);
     expect(insertChar(editor, "§")).toBe(true);
-    expect(editor.getText()).toBe("§Izmišljena rečenica.");
+    expect(editor.getText()).toBe("§Probna rečenica.");
     expect(insertChar(editor, "x")).toBe(false);
     expect(insertChar(null, "§")).toBe(false);
   });
@@ -151,7 +151,7 @@ describe("WEB-6C menus (E§3.3, E§3.6)", () => {
     expect(convertBlock(editor, "quote")).toBe(true);
     const doc = editor.getJSON().content ?? [];
     expect(doc.map((n) => n.type)).toEqual(["paragraph", "quote", "paragraph"]);
-    expect(editor.getText({ blockSeparator: "|" })).toBe("Izmišljena |rečenica|.");
+    expect(editor.getText({ blockSeparator: "|" })).toBe("Probna |rečenica|.");
   });
 
   it("writes nothing into an editor that may not be written in", () => {
@@ -168,7 +168,7 @@ describe("WEB-6C menus (E§3.3, E§3.6)", () => {
     let copied = "";
     vi.stubGlobal("navigator", { clipboard: { writeText: async (text: string) => { copied = text; } } });
     expect(await copyText(editor)).toBe(true);
-    expect(copied).toBe("Izmišljena rečenica.");
+    expect(copied).toBe("Probna rečenica.");
     vi.stubGlobal("navigator", { clipboard: { writeText: async () => { throw new Error("denied"); } } });
     expect(await copyText(editor)).toBe(false);
     vi.unstubAllGlobals();

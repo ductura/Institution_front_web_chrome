@@ -16,11 +16,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o planinskim stazama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+      { id: ID, title: "Probni seminar o planinskim stazama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -144,8 +144,8 @@ test("a student already writing keeps the keyboard when the guide comes", async 
   await openWriting(page);
   await page.keyboard.press("Control+End");
   await expect(guide(page)).toBeVisible();
-  await page.keyboard.type(" Izmišljenapisanje");
-  await expect(editor(page)).toContainText("Izmišljenapisanje");
+  await page.keyboard.type(" Probnapisanje");
+  await expect(editor(page)).toContainText("Probnapisanje");
   expect(await page.evaluate(() => !!document.activeElement?.closest(".ProseMirror"))).toBe(true);
 });
 

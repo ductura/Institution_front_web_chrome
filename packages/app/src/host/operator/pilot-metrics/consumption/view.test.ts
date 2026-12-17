@@ -26,7 +26,7 @@ describe("potrošnja po ustanovi: model", () => {
     expect(warningsOf(usage("2026-12", { seats: null, refused: 3 })).map((w) => w.kind)).toEqual(["refused"]);
   });
 
-  it("zbraja zahtjeve i trošak te piše mjesta bez izmišljene granice", () => {
+  it("zbraja zahtjeve i trošak te piše mjesta bez probne granice", () => {
     const data = usage("2026-12");
     expect(requestsOf(data)).toBe(12);
     expect(costMicroEur(data)).toBe(2_500_000);

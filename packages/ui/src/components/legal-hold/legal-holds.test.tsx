@@ -20,8 +20,8 @@ const labels: LegalHoldsLabels = {
   confirmRelease: "Skini", releasing: "Skidam…", cancel: "Odustani",
 };
 const hold = (over: Partial<LegalHold>): LegalHold => ({
-  id: "b1301000-0000-4000-8000-000000000001", subject: "Izmišljeni kolegij za test", caseReference: "IZM-2026-001",
-  placedAt: "20. 11. 2026.", placedByName: "Ana Izmišljena", own: false, ...over,
+  id: "b1301000-0000-4000-8000-000000000001", subject: "Probni kolegij za test", caseReference: "IZM-2026-001",
+  placedAt: "20. 11. 2026.", placedByName: "Ana Probna", own: false, ...over,
 });
 
 let root: Root | undefined;
@@ -73,10 +73,10 @@ describe("LegalHolds", () => {
   });
 
   it("lists the holds with reference and placer", async () => {
-    const el = mount({ state: { kind: "ready", holds: [hold({}), hold({ id: "b1301000-0000-4000-8000-000000000002", subject: "Drugi izmišljeni predmet", caseReference: "IZM-2026-002" })] } });
+    const el = mount({ state: { kind: "ready", holds: [hold({}), hold({ id: "b1301000-0000-4000-8000-000000000002", subject: "Drugi probni predmet", caseReference: "IZM-2026-002" })] } });
     expect(el.querySelectorAll("li")).toHaveLength(2);
     expect(el.textContent).toContain("Referenca slučaja: IZM-2026-001");
-    expect(el.textContent).toContain("Postavio/la: Ana Izmišljena, 20. 11. 2026.");
+    expect(el.textContent).toContain("Postavio/la: Ana Probna, 20. 11. 2026.");
     expect(await violations(el)).toEqual([]);
   });
 

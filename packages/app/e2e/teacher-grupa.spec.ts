@@ -14,10 +14,10 @@ const A2 = "7d1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c12";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij grupa", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  id: K1, name: "Probni kolegij grupa", academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [
-    { id: A1, title: "Izmišljeni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 4 },
-    { id: A2, title: "Izmišljeni esej", workType: "essay", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 4 },
+    { id: A1, title: "Probni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 4 },
+    { id: A2, title: "Probni esej", workType: "essay", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 4 },
   ],
 };
 type State = "submitted" | "in_progress" | "not_started";
@@ -33,7 +33,7 @@ const PEOPLE: { id: string; given: string; family: string; group: string | null;
 async function teacher(page: Page, { roster = "ok" as "ok" | "fail" } = {}) {
   await page.route("**/api/v1/teacher/assignments/**", (route) => route.fulfill(json({ code: "not_found" }, 404)));
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/teacher/courses/${K1}/students`, (route) => roster === "fail"
@@ -64,14 +64,14 @@ test("the roster links to the chosen group's overview, with exact numbers and na
   await expect(page.getByTestId("grupa-student").locator(".title")).toHaveText(["Luka Babić", "Iva Horvat", "Ana Šarić"]);
   const counts = page.getByTestId("grupa-zadatak");
   await expect(counts).toHaveCount(2);
-  await expect(counts.nth(0)).toContainText("Izmišljeni seminar");
+  await expect(counts.nth(0)).toContainText("Probni seminar");
   await expect(counts.nth(0)).toContainText("Predano: 1. Nepredano: 2.");
   await expect(counts.nth(1)).toContainText("Predano: 2. Nepredano: 1.");
   const missing = page.getByTestId("grupa-nepredano");
   await expect(missing.nth(0)).toContainText("Luka Babić, Iva Horvat");
   await expect(missing.nth(1)).toContainText("Iva Horvat");
-  await expect(page.getByTestId("grupa-student").filter({ hasText: "Luka Babić" })).toContainText("Izmišljeni seminar: Nije započeto");
-  await expect(page.getByTestId("grupa-student").filter({ hasText: "Iva Horvat" })).toContainText("Izmišljeni seminar: U tijeku");
+  await expect(page.getByTestId("grupa-student").filter({ hasText: "Luka Babić" })).toContainText("Probni seminar: Nije započeto");
+  await expect(page.getByTestId("grupa-student").filter({ hasText: "Iva Horvat" })).toContainText("Probni seminar: U tijeku");
   // Other groups and the student without a group are in no overview.
   await expect(page.getByText("Zorić")).toHaveCount(0);
   await expect(page.getByText("Bezgrupić")).toHaveCount(0);

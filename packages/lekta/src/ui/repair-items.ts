@@ -1180,8 +1180,8 @@ function tableFigureRescueText(form: TableFigureRescueFormDefinition, universal:
   if (figures.some((figure) => figure.altText.trim())) effects.push('upisani alt tekst se sprema');
   const list = effects.length ? effects.join(', ') : 'nijedan zahvat nije odabran';
   return universal
-    ? `Ovo nije zahtjev fakulteta nego prelamanje dokumenta: ${list}. Tekst se ne dira, alt tekst se ne izmišlja, preniska rezolucija se ne povećava. Ocjena se ne mijenja.`
-    : `Potvrdi geometrijske zahvate i izradu nove popravljene kopije: ${list}. Preniska rezolucija se ne povećava, alt tekst se ne izmišlja, a original ostaje nepromijenjen.`;
+    ? `Ovo nije zahtjev fakulteta nego prelamanje dokumenta: ${list}. Tekst se ne dira, alt tekst se ne pretpostavlja, preniska rezolucija se ne povećava. Ocjena se ne mijenja.`
+    : `Potvrdi geometrijske zahvate i izradu nove popravljene kopije: ${list}. Preniska rezolucija se ne povećava, alt tekst se ne pretpostavlja, a original ostaje nepromijenjen.`;
 }
 
 export function tableFigureRescueRepairableItem(result: any, profile: any): RepairableItem[] {

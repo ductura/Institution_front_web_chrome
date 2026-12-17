@@ -12,7 +12,7 @@ import { quotePasted } from "./paste-what";
 function sheet() {
   const editor = new Editor({
     element: null, extensions: createEditorExtensions(""),
-    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Prije ovo je izmišljeni zalijepljeni odlomak poslije." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Prije ovo je probni zalijepljeni odlomak poslije." }] }] },
   });
   editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
   return editor;

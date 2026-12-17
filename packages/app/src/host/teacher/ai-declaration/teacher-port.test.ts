@@ -19,7 +19,7 @@ const PRINTOUT = "00000000-0000-4000-8000-0000000000c1";
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 
 const WORK = {
-  documentId: DOCUMENT, studentId: STUDENT, studentName: "Izmišljena Studentica", assignmentId: ASSIGNMENT,
+  documentId: DOCUMENT, studentId: STUDENT, studentName: "Probna Studentica", assignmentId: ASSIGNMENT,
   state: "predano", prevDocumentId: null, nextDocumentId: null,
 };
 const BOUND = {
@@ -29,7 +29,7 @@ const BOUND = {
     form: FORM, ownWork: { confirmed: true }, humanHelp: { received: false, entries: [] },
     ai: {
       use: "used",
-      declaredTools: [{ toolLabel: "Izmišljeni alat", purposeText: "Izmišljena lektura", phaseText: "Pisanje" }],
+      declaredTools: [{ toolLabel: "Probni alat", purposeText: "Probna lektura", phaseText: "Pisanje" }],
       recorded: [],
       attachments: [{ externalAttachmentId: PRINTOUT, format: "application/pdf", byteLength: 10, contentSha256: "d".repeat(64), reason: "external_upload" }],
     },
@@ -81,8 +81,8 @@ describe("N-07 declaration through the teacher port (PIL-K-AI-PRILOZI)", () => {
       `/api/v1/teacher/works/${DOCUMENT}`,
       `/api/v1/teacher/assignments/${ASSIGNMENT}/students/${STUDENT}/declaration-v2`,
     ]);
-    expect(el.textContent).toContain("Izmišljena lektura");
-    expect(el.textContent).toContain("Izmišljeni alat");
+    expect(el.textContent).toContain("Probna lektura");
+    expect(el.textContent).toContain("Probni alat");
     expect(el.textContent).toContain("Vanjski alat, izjavljeno (1)");
     expect(el.textContent).toContain(`${PRINTOUT}.pdf`);
     expect(el.textContent).not.toContain(ERROR);

@@ -5,7 +5,7 @@ import { openPlacement, signEntries } from "./read";
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const api = (answer: Answer) => vi.fn(async () => answer) as never;
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
-const OPEN = { mentorshipId: "m1", organisationName: "Izmišljena d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" };
+const OPEN = { mentorshipId: "m1", organisationName: "Probna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30" };
 
 describe("openPlacement", () => {
   it("sends the body to practice.placements.post and returns the id", async () => {

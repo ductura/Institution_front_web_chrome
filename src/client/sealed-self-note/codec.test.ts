@@ -170,7 +170,7 @@ describe("the text rules of the contract (§4.1), before sealing and after openi
 
 describe("associated data", () => {
   it("is the label, a line feed and the id, in UTF-8", () => {
-    expect(new TextDecoder().decode(noteAad("rad-izmišljeni-1"))).toBe("ductura-self-note-v1\nrad-izmišljeni-1");
+    expect(new TextDecoder().decode(noteAad("rad-probni-1"))).toBe("ductura-self-note-v1\nrad-probni-1");
     expect([...noteAad("d")]).toEqual([...new TextEncoder().encode("ductura-self-note-v1"), 0x0a, 0x64]);
     expect(new TextDecoder().decode(wrapAad("6f1e2d3c-4b5a-4968-8776-6554433221a1"))).toBe("ductura-self-note-key-v1\n6f1e2d3c-4b5a-4968-8776-6554433221a1");
   });

@@ -9,9 +9,9 @@ import { expect, test, type Page } from "./fixtures/test";
 
 const COURSE = "5b1f2c3d-0000-4000-8000-000000000001";
 const IMPORT = "5b1f2c3d-0000-4000-8000-000000000002";
-const ME = { role: "institution_admin", displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } };
-const CSV = "Korisničko ime,Ime,Prezime\nnovi@aai-test.hr,Nina,Izmišljenić\nnepoznat@aai-test.hr,Ivo,Izmišljenić\n";
-const SENT = "identifikator;ime;prezime\nnovi@aai-test.hr;Nina;Izmišljenić\nnepoznat@aai-test.hr;Ivo;Izmišljenić\n";
+const ME = { role: "institution_admin", displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet" } };
+const CSV = "Korisničko ime,Ime,Prezime\nnovi@aai-test.hr,Nina,Probnić\nnepoznat@aai-test.hr,Ivo,Probnić\n";
+const SENT = "identifikator;ime;prezime\nnovi@aai-test.hr;Nina;Probnić\nnepoznat@aai-test.hr;Ivo;Probnić\n";
 const row = (line: number, identifier: string, status: string, reason: string | null) => ({ line, identifier, givenName: "Ime", familyName: `Prezime${line}`, status, reason });
 const PREVIEW = {
   importId: IMPORT, source: "merlin", expiresAt: "2099-01-01T10:00:00.000Z", counts: { new: 1, alreadyEnrolled: 0, unsuitable: 1 },
@@ -24,7 +24,7 @@ async function fakeServer(page: Page, fake: Fake) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME }));
   await page.route("**/api/v1/institution/admin/academic-years", (route) => route.fulfill({ json: { years: ["2026/2027"] } }));
   await page.route("**/api/v1/institution/admin/courses*", (route) => route.fulfill({
-    json: { academicYear: "2026/2027", courses: [{ courseId: COURSE, name: "Izmišljeni kolegij", students: 0, holder: null, team: [], groups: [] }] },
+    json: { academicYear: "2026/2027", courses: [{ courseId: COURSE, name: "Probni kolegij", students: 0, holder: null, team: [], groups: [] }] },
   }));
   await page.route("**/api/v1/institution/admin/isvu/courses*", (route) => route.fulfill({ json: { mode: "mock", courses: [] } }));
   await page.route(`**/api/v1/institution/admin/courses/${COURSE}/roster-imports`, (route) => {
@@ -101,7 +101,7 @@ for (const width of [390, 1280]) {
       await panel.getByLabel("Vrsta izvoza").selectOption("isvu");
       await panel.getByLabel("Datoteka izvoza (CSV)").setInputFiles({
         name: "popis.csv", mimeType: "text/csv",
-        buffer: Buffer.from("Izmišljeni kolegij\nJMBAG;Prezime;Ime;AAI@EduHr identifikator\n0000000001;Izmišljenić;Nina;novi@aai-test.hr\n0000000002;Izmišljenić;Ivo;nepoznat@aai-test.hr\n"),
+        buffer: Buffer.from("Probni kolegij\nJMBAG;Prezime;Ime;AAI@EduHr identifikator\n0000000001;Probnić;Nina;novi@aai-test.hr\n0000000002;Probnić;Ivo;nepoznat@aai-test.hr\n"),
       });
       await expect(panel.getByLabel("CSV popis")).toHaveValue(/JMBAG/);
       await panel.getByRole("button", { name: "Pregledaj CSV" }).focus();
@@ -123,7 +123,7 @@ test("OA-10: an export without the needed columns is refused before anything is 
   await page.goto("/aplikacija/ustanova/isvu");
   const panel = page.getByRole("region", { name: "Uvoz popisa iz CSV-a" });
   await panel.getByLabel("Kolegij u Ducturi").selectOption(COURSE);
-  await panel.getByLabel("CSV popis").fill("Ime;Prezime;Adresa e-pošte\nNina;Izmišljenić;nina@primjer.invalid\n");
+  await panel.getByLabel("CSV popis").fill("Ime;Prezime;Adresa e-pošte\nNina;Probnić;nina@primjer.invalid\n");
   await panel.getByRole("button", { name: "Pregledaj CSV" }).click();
   await expect(panel.getByText("U popisu nisu pronađeni stupci: Korisničko ime (AAI@EduHr).", { exact: false })).toBeVisible();
   await expect(panel.getByRole("table")).toHaveCount(0);

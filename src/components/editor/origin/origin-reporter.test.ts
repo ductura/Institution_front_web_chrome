@@ -20,7 +20,7 @@ import { canonicalTextBlocks, originOfChange, originOfSource } from "./origin-tr
 const DOCUMENT = "demo-rad-podrijetlo";
 const A = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa";
 const B = "bbbbbbbb-0000-4000-8000-bbbbbbbbbbbb";
-const TEXT_A = "Izmišljeni uvod.";
+const TEXT_A = "Probni uvod.";
 const TEXT_B = "Drugi odlomak.";
 
 type Change = readonly Transaction[];

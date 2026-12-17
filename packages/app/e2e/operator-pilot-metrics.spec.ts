@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 const PAGE = "/aplikacija/operater/mjerila-pilota";
-const ME = (roles: string[]) => ({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (roles: string[]) => ({ roles, displayName: "Operater A", institution: { slug: "izm", displayName: "Probni fakultet za testove" } });
 const FULL = {
   asOf: "2026-11-20T23:00:00.000Z",
   minimumGroup: 5,

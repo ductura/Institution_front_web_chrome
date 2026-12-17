@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Probni fakultet za testove" } });
 const OPERATOR = "0a000000-0000-4000-8000-000000000071";
 const USER = "0a000000-0000-4000-8000-0000000000e1";
 const INSTITUTION = "0a000000-0000-4000-8000-000000000001";

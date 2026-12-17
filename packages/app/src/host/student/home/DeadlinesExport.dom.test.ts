@@ -9,7 +9,7 @@ import type { TaskRow } from "./model";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const task: TaskRow = {
-  id: "a1", title: "Probni esej", course: "Izmišljeni kolegij", kind: "zadatak",
+  id: "a1", title: "Probni esej", course: "Probni kolegij", kind: "zadatak",
   dueAt: "2099-12-15T22:59:00Z", extended: false,
   originalDueAt: "2099-12-15T22:59:00Z", typeLabel: "Esej", practice: false,
 };

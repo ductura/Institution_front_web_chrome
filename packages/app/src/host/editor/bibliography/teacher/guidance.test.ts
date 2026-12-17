@@ -14,7 +14,7 @@ function fake(answers: Record<string, Answer>, seen: unknown[] = []) {
   }) as unknown as Parameters<typeof g.readGuidance>[1];
 }
 const ID = "00000000-0000-4000-8000-0000000000aa";
-const record = { id: ID, authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }], year: 2015, title: "Priručnik", type: "book", place: "Zagreb", publisher: "N" };
+const record = { id: ID, authors: [{ kind: "person", family: "Probna", given: "Ana" }], year: 2015, title: "Priručnik", type: "book", place: "Zagreb", publisher: "N" };
 
 describe("readGuidance", () => {
   it("maps sources, requests and the review mark", async () => {

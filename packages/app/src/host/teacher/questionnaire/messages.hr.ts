@@ -68,7 +68,7 @@ export const questionnaireMessages = {
     scale: "Ljestvica ide od najmanje do veće cijele vrijednosti između 0 i 10.",
   },
   manualTitle: (title: string): string => `Ručni unos odgovora: ${title}`,
-  manualNote: "Za izmišljene ili papirnate odgovore. Unosi se bez imena osobe i ne može se povezati ni s kim.",
+  manualNote: "Za probne ili papirnate odgovore. Unosi se bez imena osobe i ne može se povezati ni s kim.",
   manualOpen: "Ručni unos je moguć tek kad je upitnik objavljen.",
   manualSubmit: "Spremi odgovore",
   manualSaved: "Odgovori su spremljeni na poslužitelju.",

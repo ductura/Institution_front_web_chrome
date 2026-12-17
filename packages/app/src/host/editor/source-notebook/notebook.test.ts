@@ -6,7 +6,7 @@ import { createEditorExtensions, createEditorExtensionsV2, NO_OBSERVATION, sourc
 import { readSourceNotes } from "@/client/source-notebook";
 import { findNotes, insertNotebookCitation, loadNotebook, type NotebookEntry } from "./notebook";
 
-const source = { id: "00000000-0000-4000-8000-00000000c0a1", label: "Izmišljeni institut (2026)" };
+const source = { id: "00000000-0000-4000-8000-00000000c0a1", label: "Probni institut (2026)" };
 const entry: NotebookEntry = {
   id: "00000000-0000-4000-8000-00000000b001",
   source,
@@ -18,9 +18,9 @@ const entry: NotebookEntry = {
 function editorState(version = 2) {
   const schema = getSchema(version === 2 ? createEditorExtensionsV2() : createEditorExtensions());
   const doc = schema.nodeFromJSON({ type: "doc", attrs: { sources: [{
-    id: source.id, type: "book", title: "Izmišljeni vrt", year: 2026,
-    authors: [{ kind: "organization", name: "Izmišljeni institut" }],
-    place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik",
+    id: source.id, type: "book", title: "Probni vrt", year: 2026,
+    authors: [{ kind: "organization", name: "Probni institut" }],
+    place: "Probni grad", publisher: "Probni nakladnik",
   }] }, content: [{
     type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" },
     content: [{ type: "text", text: "Mjesto za navod." }],
@@ -29,7 +29,7 @@ function editorState(version = 2) {
 }
 
 it("searches quote, private note, page and source without requiring diacritics", () => {
-  const other = { ...entry, id: "other", quote: "Izmišljeni park.", note: null, page: "99" };
+  const other = { ...entry, id: "other", quote: "Probni park.", note: null, page: "99" };
   for (const query of ["KISNI vrste", "12–14 institut", "usPOREDITi"]) {
     expect(findNotes([entry, other], query)).toEqual([entry]);
   }
@@ -73,7 +73,7 @@ it("loads by document and source ID through the shared client and keeps private 
   const { source: _, ...note } = entry;
   const signal = new AbortController().signal;
   const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ notes: [note] }));
-  const result = await loadNotebook("doc-izmišljeni-vrt", [source], signal, (documentId, sourceId) =>
+  const result = await loadNotebook("doc-probni-vrt", [source], signal, (documentId, sourceId) =>
     readSourceNotes(documentId, sourceId, signal, { baseUrl: "https://ductura.invalid", fetchImpl }));
   expect(result).toEqual({ kind: "ready", entries: [entry], incomplete: false });
   expect(fetchImpl).toHaveBeenCalledWith(
@@ -83,7 +83,7 @@ it("loads by document and source ID through the shared client and keeps private 
 });
 
 it("keeps successful results on a partial failure and drops them after a 401", async () => {
-  const other = { id: "other", label: "Izmišljeni park" };
+  const other = { id: "other", label: "Probni park" };
   const { source: _, ...note } = entry;
   const signal = new AbortController().signal;
   const ready = { kind: "ready", notes: [note] } as const;

@@ -8,8 +8,8 @@ import { createBrowserAcademicReplayer } from "./edit-steps-versioned-browser-re
 
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const request = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const atom = { type: "footnote", text: "Izmišljena bilješka" };
-const citation = { type: "citation", sourceId: id, locator: "12", via: "Izmišljeni, 1973", rq: request };
+const atom = { type: "footnote", text: "Probna bilješka" };
+const citation = { type: "citation", sourceId: id, locator: "12", via: "Probni, 1973", rq: request };
 const crossReference = { type: "crossReference", targetId: id };
 const zero = revisionZeroDocumentV3() as unknown as JcsJsonValue;
 const event = (...steps: EvidenceEventV3["steps"]): EvidenceEventV3 => ({

@@ -15,7 +15,7 @@ vi.mock("@/client/work-messages", async (original) => ({ ...(await original<type
 
 const DOC = "izmisljeni-rad-0002";
 const message = (id: string, senderRole: "student" | "teacher", createdAt: string) =>
-  ({ id, senderRole, text: `Izmišljena poruka ${id}`, createdAt });
+  ({ id, senderRole, text: `Probna poruka ${id}`, createdAt });
 
 describe("WorkMessages", () => {
   let root: Root | undefined;

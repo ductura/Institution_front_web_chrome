@@ -21,8 +21,8 @@ const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body })
 const fail = (status: number): Answer => ({ ok: false, status, code: "x" });
 
 function server(open: Answer | (() => Promise<Answer>), rosters: Record<string, Answer> = {
-  [K1]: ok({ students: [student(S2, "Zora", "Izmišljena"), student(S1, "Ana", "Izmišljenić")] }),
-  [K2]: ok({ students: [student(S1, "Ana", "Izmišljenić")] }),
+  [K1]: ok({ students: [student(S2, "Zora", "Probna"), student(S1, "Ana", "Probnić")] }),
+  [K2]: ok({ students: [student(S1, "Ana", "Probnić")] }),
 }) {
   const sent: { id: string; body: unknown }[] = [];
   const call: OpenCall = async (id, input) => {
@@ -37,7 +37,7 @@ function server(open: Answer | (() => Promise<Answer>), rosters: Record<string, 
 describe("readPickable", () => {
   it("is every student of the teacher's courses once, by name", async () => {
     expect(await readPickable(server(fail(500)).call)).toEqual({ kind: "ready", students: [
-      { studentId: S1, name: "Ana Izmišljenić" }, { studentId: S2, name: "Zora Izmišljena" },
+      { studentId: S1, name: "Ana Probnić" }, { studentId: S2, name: "Zora Probna" },
     ] });
   });
   it("one failed roster is unavailable, never a shorter list; 401 is signed out", async () => {
@@ -50,7 +50,7 @@ describe("readPickable", () => {
 describe("topicOf", () => {
   it("blank is no topic, up to 300 code points is the trimmed topic, more is refused", () => {
     expect(topicOf("   ")).toEqual({ ok: true, topic: null });
-    expect(topicOf(" Izmišljena tema ")).toEqual({ ok: true, topic: "Izmišljena tema" });
+    expect(topicOf(" Probna tema ")).toEqual({ ok: true, topic: "Probna tema" });
     expect(topicOf("😀".repeat(300))).toEqual({ ok: true, topic: "😀".repeat(300) });
     expect(topicOf("a".repeat(301))).toEqual({ ok: false });
   });
@@ -61,8 +61,8 @@ describe("openMentorship", () => {
   it("sends the student, the kind and the topic only when there is one", async () => {
     const s = server(ok({ mentorshipId: M1 }, 201));
     expect(await openMentorship(s.call, input)).toEqual({ kind: "opened", mentorshipId: M1 });
-    await openMentorship(s.call, { ...input, topic: "Izmišljena tema" });
-    expect(s.sent.map((x) => x.body)).toEqual([{ studentId: S1, workType: "master_thesis" }, { studentId: S1, workType: "master_thesis", topic: "Izmišljena tema" }]);
+    await openMentorship(s.call, { ...input, topic: "Probna tema" });
+    expect(s.sent.map((x) => x.body)).toEqual([{ studentId: S1, workType: "master_thesis" }, { studentId: S1, workType: "master_thesis", topic: "Probna tema" }]);
   });
   it("says what the server said, and unknown for anything else", async () => {
     const outcome = async (a: Answer) => (await openMentorship(server(a).call, input)).kind;
@@ -104,7 +104,7 @@ describe("OpenMentorshipCard", () => {
     let opened = 0;
     const host = await mount(s.call, () => { opened += 1; });
     const [who, kind] = [...host.querySelectorAll("select")] as HTMLSelectElement[];
-    expect([...who!.options].map((o) => o.textContent)).toEqual([t.open.studentPlaceholder, "Ana Izmišljenić", "Zora Izmišljena"]);
+    expect([...who!.options].map((o) => o.textContent)).toEqual([t.open.studentPlaceholder, "Ana Probnić", "Zora Probna"]);
     await submit(host);
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.open.studentRequired);
     expect(s.sent.some((x) => x.id === "mentorship.open.post")).toBe(false);

@@ -17,18 +17,18 @@ const FINDING = {
 };
 const TITLE = "Dio teksta podudara se s odgovorom pomoćnika.";
 const NEUTRAL = "Ovo je obična usporedba teksta i ništa ne govori o autorstvu.";
-const TEXT = "Izmišljeno objašnjenje: definiciju sam provjerio/la u udžbeniku.";
+const TEXT = "Probno objašnjenje: definiciju sam provjerio/la u udžbeniku.";
 
 type Options = { findings?: unknown[]; explain?: { status: number; body?: unknown } };
 
 async function server(page: Page, opts: Options = {}) {
   const sent: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+      { id: ID, title: "Probni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -129,7 +129,7 @@ test.describe("ED-13 Podudaranje: Objasni, ako želiš", () => {
     await opener(page).focus();
     await page.keyboard.press("Enter");
     await expect(dialog(page).getByRole("textbox", { name: "Objašnjenje" })).toBeFocused();
-    await page.keyboard.type("Izmišljeno.");
+    await page.keyboard.type("Probno.");
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(opener(page)).toBeFocused();

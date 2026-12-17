@@ -31,13 +31,13 @@ function server(input: RequestInfo | URL, init?: RequestInit): Response {
   if (url.pathname.endsWith("/academic-years")) return json(200, { years: ["2026/2027"] });
   if (url.pathname.endsWith("/admin/courses")) {
     return json(200, { academicYear: "2026/2027", courses: [{
-      courseId: COURSE, name: "Izmišljeni seminar", students: 3, holder: null, team: [],
-      groups: [{ groupId: GROUP, name: "Grupa A", students: 2, teachers: [{ personId: T1, name: { givenName: "Ana", familyName: "Izmišljena" } }] }],
+      courseId: COURSE, name: "Probni seminar", students: 3, holder: null, team: [],
+      groups: [{ groupId: GROUP, name: "Grupa A", students: 2, teachers: [{ personId: T1, name: { givenName: "Ana", familyName: "Probna" } }] }],
     }] });
   }
   if (url.pathname.endsWith("/teachers")) {
     return teachersStatus === 200 ? json(200, { pending: [], confirmed: [
-      { personId: T1, name: { givenName: "Ana", familyName: "Izmišljena" }, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false },
+      { personId: T1, name: { givenName: "Ana", familyName: "Probna" }, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false },
       { personId: T2, name: { givenName: "Ivo", familyName: "Primjer" }, confirmedAt: "2026-10-02T08:00:00.000Z", forReview: false },
     ] }) : json(teachersStatus, { error: "x", code: "x", messageKey: "errors.x", status: 0 });
   }

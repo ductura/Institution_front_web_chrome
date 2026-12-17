@@ -12,9 +12,9 @@ const reply = (body: unknown, status = 200) => {
 describe("recording the exact confirmed restore revision", () => {
   it.each(["recorded", "already_recorded"])("confirms %s only for the revision whose receipt the caller verified", async (outcome) => {
     const { api, fetchImpl } = reply({ outcome, revision: 5 });
-    expect(await postRevisionRestore("izmišljeni rad/1", 2, 5, api)).toEqual({ kind: "recorded", revision: 5 });
+    expect(await postRevisionRestore("probni rad/1", 2, 5, api)).toEqual({ kind: "recorded", revision: 5 });
     const [url, init] = fetchImpl.mock.calls[0]!;
-    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("izmišljeni rad/1")}/restores`);
+    expect(String(url)).toBe(`${baseUrl}/api/v1/works/${encodeURIComponent("probni rad/1")}/restores`);
     expect(init?.method).toBe("POST");
     expect(JSON.parse(String(init?.body))).toEqual({ fromRevision: 2, revision: 5 });
   });

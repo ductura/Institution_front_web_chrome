@@ -12,7 +12,7 @@ const row = {
   role: "teacher",
   mentorship: false,
   version_no: 2,
-  title: "Izmišljeni seminar",
+  title: "Probni seminar",
   instructions: "Upute.",
   work_type: "seminar_paper",
   evidence_profile: "basic",
@@ -49,7 +49,7 @@ describe("DAN-310 current version read", () => {
     expect(read).toEqual({
       kind: "available",
       current: {
-        assignmentId: ID.toLowerCase(), versionNo: 2, title: "Izmišljeni seminar", instructions: "Upute.",
+        assignmentId: ID.toLowerCase(), versionNo: 2, title: "Probni seminar", instructions: "Upute.",
         workType: "seminar_paper", evidenceProfile: "basic", importAllowed: false,
         opensAt: "2026-11-02T08:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z",
         aiPolicy: "partially_allowed", aiPurposes: ["formatting", "proofreading"], wordMin: null, wordMax: 2500,

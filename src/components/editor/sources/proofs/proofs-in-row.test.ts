@@ -9,7 +9,7 @@ import { proofsHr as t } from "./messages.hr";
 import { SourceProofsPanel } from "./SourceProofsPanel";
 
 const S1 = "00000001-aaaa-4bbb-8ccc-ddddeeeeffff";
-const sources = [{ id: S1, label: "Izmišljenić (2021)" }];
+const sources = [{ id: S1, label: "Probnić (2021)" }];
 
 function Row({ id }: { id: string }) {
   const extras = useContext(SourceExtrasContext);
@@ -17,14 +17,14 @@ function Row({ id }: { id: string }) {
 }
 
 const render = (editable: boolean) => renderToStaticMarkup(createElement(SourceProofsPanel, {
-  sources, citations: [], editable, deps: {} as never, requests: createElement("p", null, "izmišljeni zahtjev"),
+  sources, citations: [], editable, deps: {} as never, requests: createElement("p", null, "probni zahtjev"),
 }, createElement(Row, { id: S1 })));
 
 describe("ED-CIJELI proofs in the source's row", () => {
   it("gives the list the row's proofs, the requests and the capture, without a list of its own", () => {
     const html = render(true);
     expect(html).toContain(`data-source-proofs="${S1}"`);
-    expect(html).toContain("izmišljeni zahtjev");
+    expect(html).toContain("probni zahtjev");
     expect(html).toContain("can-attach");
     expect(html).toContain(`>${t.camera}<`);
     expect(html).toContain(`>${t.pdf}<`);

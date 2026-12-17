@@ -3,14 +3,14 @@ import { expect, test, type Page } from "./fixtures/test";
 // HOST-S5: "Moji radovi", the access log and the replay in the host, with an invented /api/v1.
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f6";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e";
-const TITLE = "Izmišljeni esej o pčelarstvu";
+const TITLE = "Probni esej o pčelarstvu";
 
 async function student(page: Page, workState: "not_started" | "in_progress" | "submitted") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Probni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
       { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
@@ -64,7 +64,7 @@ test("a 401 sends the student to AAI@EduHr, back to the access log", async ({ pa
 
 const DRAFT = {
   workId: "77777777-e555-4163-a561-1928b3a05161", assignmentId: ID, assignmentTitle: TITLE,
-  courseId: COURSE, courseName: "Izmišljeni kolegij", academicYear: "2026/2027",
+  courseId: COURSE, courseName: "Probni kolegij", academicYear: "2026/2027",
   dueAt: "2099-12-15T22:59:00.000Z", state: "in_progress", revision: 1, submittedAt: null, language: "hr",
 };
 

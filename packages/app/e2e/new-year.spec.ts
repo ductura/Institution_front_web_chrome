@@ -4,13 +4,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (role: string) => ({ role, displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } });
 const A = "a2071000-0000-4000-8000-000000000001";
 const B = "a2071000-0000-4000-8000-000000000002";
 const O = "b2071000-0000-4000-8000-000000000001";
 const pc = (id: string, name: string, action: string) => ({ sourceCourseId: id, name, aiPolicy: "prohibited", holderId: O, groups: ["Grupa 1"], action, courseId: action === "create" ? null : O });
-const PREVIEW = { academicYear: "2027/2028", sourceYear: "2026/2027", courses: [pc(A, "Izmišljeni seminar", "create"), pc(B, "Izmišljena vježba", "exists")], settings: { facultyRules: [], milestoneTemplate: null, workTemplates: [] } };
-const OPENING = { courseId: O, name: "Nastavnikov izmišljeni kolegij", academicYear: "2027/2028", aiPolicy: "prohibited", openedBy: O, openedAt: "2027-10-01T10:00:00.000Z", state: "pending", resolvedAt: null, mergedInto: null, similarCourseId: null };
+const PREVIEW = { academicYear: "2027/2028", sourceYear: "2026/2027", courses: [pc(A, "Probni seminar", "create"), pc(B, "Probna vježba", "exists")], settings: { facultyRules: [], milestoneTemplate: null, workTemplates: [] } };
+const OPENING = { courseId: O, name: "Nastavnikov probni kolegij", academicYear: "2027/2028", aiPolicy: "prohibited", openedBy: O, openedAt: "2027-10-01T10:00:00.000Z", state: "pending", resolvedAt: null, mergedInto: null, similarCourseId: null };
 const FORBIDDEN = { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 };
 
 type Fake = { posts: unknown[]; deny?: boolean; failPreview?: boolean };
@@ -39,16 +39,16 @@ test("main flow: year, courses, teachers' opened courses, confirmation; each ste
 
   await page.getByRole("button", { name: "Dalje" }).click();
   await expect(page.getByText("Korak 2 od 4")).toBeVisible();
-  await expect(page.getByRole("row", { name: /Izmišljena vježba/ })).toContainText("Već postoji u novoj godini");
-  await expect(page.getByLabel("Prenesi kolegij Izmišljena vježba")).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /Probna vježba/ })).toContainText("Već postoji u novoj godini");
+  await expect(page.getByLabel("Prenesi kolegij Probna vježba")).toHaveCount(0);
   await page.getByRole("button", { name: "Dalje" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "barem jedan kolegij" })).toBeVisible();
-  await page.getByLabel("Prenesi kolegij Izmišljeni seminar").check();
+  await page.getByLabel("Prenesi kolegij Probni seminar").check();
   expect(await serious(page)).toEqual([]);
   await page.getByRole("button", { name: "Dalje" }).click();
 
   await expect(page.getByText("Korak 3 od 4")).toBeVisible();
-  await expect(page.getByRole("row", { name: /Nastavnikov izmišljeni kolegij/ })).toContainText("Čeka odluku");
+  await expect(page.getByRole("row", { name: /Nastavnikov probni kolegij/ })).toContainText("Čeka odluku");
   expect(await serious(page)).toEqual([]);
   await page.getByRole("button", { name: "Dalje" }).click();
 
@@ -72,7 +72,7 @@ test("a 403 on the confirmation is shown plainly, not as an opened year", async 
   await fakeServer(page, "institution_admin", { posts: [], deny: true });
   await page.goto("/aplikacija/ustanova/nova-godina");
   await page.getByRole("button", { name: "Dalje" }).click();
-  await page.getByLabel("Prenesi kolegij Izmišljeni seminar").check();
+  await page.getByLabel("Prenesi kolegij Probni seminar").check();
   await page.getByRole("button", { name: "Dalje" }).click();
   await page.getByRole("button", { name: "Dalje" }).click();
   await page.getByRole("button", { name: "Otvori godinu" }).click();

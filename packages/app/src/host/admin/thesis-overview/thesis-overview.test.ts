@@ -7,7 +7,7 @@ import { STAGES, appendPage, asStageFilter, parsePage, pluralMembers, queryOf, t
 import { thesisOverviewMessages } from "./messages.hr";
 
 const row = (over: Record<string, unknown> = {}) => ({
-  documentId: "d1", workType: "bachelor_thesis", mentorName: { givenName: "Ana", familyName: "Primjer" }, studentName: { givenName: "Ivo", familyName: "Izmišljeni" },
+  documentId: "d1", workType: "bachelor_thesis", mentorName: { givenName: "Ana", familyName: "Primjer" }, studentName: { givenName: "Ivo", familyName: "Probni" },
   stage: "defense_scheduled", defenseAt: "2026-12-01T09:00:00.000Z", topicState: "approved", committeeSize: 3, ...over,
 });
 

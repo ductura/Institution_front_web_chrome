@@ -11,7 +11,7 @@ const REPORT = {
   appVersion: "0.1.0",
   browser: { family: "chromium", major: 120 },
   category: "technical",
-  description: "Izmišljeni opis problema.",
+  description: "Probni opis problema.",
   route: "/student",
   syncState: null,
 } as const;

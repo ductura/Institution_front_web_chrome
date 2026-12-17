@@ -25,8 +25,8 @@ const DRAFT = {
   confirm: false,
 };
 const STATE = {
-  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, draft: DRAFT as typeof DRAFT | null,
+  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Probni obrazac.",
+  currentForm: { ...FORM, text: "Probni obrazac." }, draft: DRAFT as typeof DRAFT | null,
   payload: null as object | null, declarationSha256: null as string | null, uploads: [],
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });

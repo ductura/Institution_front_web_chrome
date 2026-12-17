@@ -45,8 +45,8 @@ describe("earlierDraftText", () => {
   });
 
   it("separates blocks by an empty line, headings included, and keeps the text exactly", () => {
-    expect(earlierDraftText(doc({ heading: "Uvod" }, "Prvi izmišljeni odlomak.", "Drugi  odlomak."))).toBe(
-      "Uvod\n\nPrvi izmišljeni odlomak.\n\nDrugi  odlomak.");
+    expect(earlierDraftText(doc({ heading: "Uvod" }, "Prvi probni odlomak.", "Drugi  odlomak."))).toBe(
+      "Uvod\n\nPrvi probni odlomak.\n\nDrugi  odlomak.");
     expect(earlierDraftText(doc("Jedan odlomak."))).toBe("Jedan odlomak.");
   });
 
@@ -89,14 +89,14 @@ describe("F1b interface text", () => {
 });
 
 describe("EarlierDraftView", () => {
-  const TEXT = "Uvod\n\nIzmišljeni raniji odlomak.";
+  const TEXT = "Uvod\n\nProbni raniji odlomak.";
 
   it("is closed, shows the text to read and offers only copy, never an insert", () => {
     const html = view(TEXT, "idle");
     expect(html).toMatch(/^<details class="earlier-draft">/);
     expect(html).not.toContain("open");
     expect(html).toContain(`<summary>${t.earlierDraftSummary}</summary>`);
-    expect(html).toContain("<p>Izmišljeni raniji odlomak.</p>");
+    expect(html).toContain("<p>Probni raniji odlomak.</p>");
     expect(html).toContain(`>${t.earlierDraftCopy}</button>`);
     expect(html).not.toContain("contenteditable");
     expect(html).not.toContain("<textarea");

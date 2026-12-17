@@ -9,7 +9,7 @@ const body = (over: Record<string, unknown> = {}) => ({
   academicYears: [{ academicYear: "2026/2027", works: 12, submitted: "<5", defended: null, courses: 7, activeAssignments: 5 }, { academicYear: "2025/2026", works: 40, submitted: 30, defended: 22, courses: 9, activeAssignments: 6 }],
   workTypes: [{ workType: "bachelor_thesis", works: 8, submitted: "<5", defended: null }],
   stages: [{ stage: "defended", works: 5 }],
-  examTerms: [{ name: "Izmišljeni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
+  examTerms: [{ name: "Probni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
   ...over,
 });
 const json = (b: unknown, status = 200) => async () => Response.json(b, { status });

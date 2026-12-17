@@ -22,8 +22,8 @@ describe("student interview invitation (WEB-1531)", () => {
     const port = fakeInterviewPort();
     expect(explanationError("  ")).not.toBeNull();
     expect((await sendExplanation(port, ID, "q1", "  ")).kind).toBe("rejected");
-    expect((await sendExplanation(port, ID, "q1", " Izmišljeno objašnjenje ")).kind).toBe("saved");
-    expect(port.explained).toEqual(["Izmišljeno objašnjenje"]);
+    expect((await sendExplanation(port, ID, "q1", " Probno objašnjenje ")).kind).toBe("saved");
+    expect(port.explained).toEqual(["Probno objašnjenje"]);
   });
 
   it("refuses a bad note and sends a good one", async () => {

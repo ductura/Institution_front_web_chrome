@@ -15,10 +15,10 @@ import { createEditorExtensions, NODE_ID_ATTRIBUTE } from "./schema";
  */
 
 const ID_B = "bbbbbbbb-0000-4000-8000-00000000000b" as NodeId;
-const EARLIER = "Ranija bilješka iz izmišljenog nacrta.";
+const EARLIER = "Ranija bilješka iz probnog nacrta.";
 const NEXT: CanonicalDocument = {
   schemaVersion: DOCUMENT_SCHEMA_VERSION,
-  nodes: [paragraphNode(ID_B, [textNode("Sljedeći izmišljeni nacrt.")])],
+  nodes: [paragraphNode(ID_B, [textNode("Sljedeći probni nacrt.")])],
 };
 
 const EMPTY = { type: "doc", content: [{ type: "paragraph" }] };
@@ -84,7 +84,7 @@ describe("startFreshHistory", () => {
     replaceWithStoredDocument(editor.view, NEXT);
     editor.view.dispatch(editor.state.tr.insertText(" Dopuna.", editor.state.doc.content.size - 1));
 
-    expect(editor.getText()).toBe("Sljedeći izmišljeni nacrt. Dopuna.");
+    expect(editor.getText()).toBe("Sljedeći probni nacrt. Dopuna.");
     expect(editor.state.doc.child(0).attrs[NODE_ID_ATTRIBUTE]).toBe(ID_B);
     undoAll(editor);
     expect(tiptapToCanonical(editor.getJSON())).toEqual({ ok: true, doc: NEXT });

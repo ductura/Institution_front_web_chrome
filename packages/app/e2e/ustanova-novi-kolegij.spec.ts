@@ -10,8 +10,8 @@ const GROUP_A = "22222222-2222-4222-8222-222222222222";
 const GROUP_B = "55555555-5555-4555-8555-555555555555";
 const T1 = "33333333-3333-4333-8333-333333333333";
 const T2 = "44444444-4444-4444-8444-444444444444";
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
-const ana = { givenName: "Ana", familyName: "Izmišljena" };
+const ME = (role: string) => ({ role, displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } });
+const ana = { givenName: "Ana", familyName: "Probna" };
 
 type Fake = { posts: unknown[]; reply?: { status: number; body: unknown }; made: boolean };
 
@@ -34,10 +34,10 @@ async function fakeServer(page: Page, role: string, fake: Fake) {
     }
     const year = new URL(route.request().url()).searchParams.get("academicYear");
     const courses = year === "2026/2027"
-      ? [{ courseId: COURSE, name: "Izmišljeni seminar", students: 3, holder: { personId: T1, name: ana }, team: [],
+      ? [{ courseId: COURSE, name: "Probni seminar", students: 3, holder: { personId: T1, name: ana }, team: [],
         groups: [{ groupId: GROUP_A, name: "Grupa A", students: 2, teachers: [] }, { groupId: GROUP_B, name: "Grupa B", students: 1, teachers: [] }] }]
       : year === "2027/2028" && fake.made
-        ? [{ courseId: "66666666-6666-4666-8666-666666666666", name: "Izmišljeni seminar", students: 0, holder: { personId: T1, name: ana }, team: [], groups: [] }]
+        ? [{ courseId: "66666666-6666-4666-8666-666666666666", name: "Probni seminar", students: 0, holder: { personId: T1, name: ana }, team: [], groups: [] }]
         : [];
     await route.fulfill({ json: { academicYear: year, courses } });
   });
@@ -53,7 +53,7 @@ async function openForm(page: Page) {
 }
 
 async function openTeamAndForm(page: Page) {
-  await page.getByRole("button", { name: "Tim i grupe, Izmišljeni seminar", exact: true }).click();
+  await page.getByRole("button", { name: "Tim i grupe, Probni seminar", exact: true }).click();
   await openForm(page);
 }
 
@@ -113,7 +113,7 @@ test("the administrator makes the course of 2027/2028 from the course of 2026/20
 
   await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
   const dialog = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
-  await expect(dialog.getByLabel("Naziv kolegija")).toHaveValue("Izmišljeni seminar");
+  await expect(dialog.getByLabel("Naziv kolegija")).toHaveValue("Probni seminar");
   await expect(dialog.getByLabel("Akademska godina")).toHaveValue("2027/2028");
   await expect(dialog.getByLabel("Nositelj kolegija")).toHaveValue(T1);
   await expect(dialog.getByLabel("Seminarske grupe")).toHaveValue("Grupa A\nGrupa B");
@@ -121,11 +121,11 @@ test("the administrator makes the course of 2027/2028 from the course of 2026/20
   expect(fake.posts).toEqual([]);
 
   await dialog.getByRole("button", { name: "Izradi kolegij" }).click();
-  await expect(page.getByText(/Kolegij „Izmišljeni seminar” je izrađen za akademsku godinu 2027\.\/2028\./)).toBeVisible();
+  await expect(page.getByText(/Kolegij „Probni seminar” je izrađen za akademsku godinu 2027\.\/2028\./)).toBeVisible();
   await expect(page.getByText(/Prenesi zadatke u drugi kolegij/)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByLabel("Akademske godine")).toHaveValue("2027/2028");
-  expect(fake.posts).toEqual([{ name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: T1, groups: ["Grupa A", "Grupa B"] }]);
+  expect(fake.posts).toEqual([{ name: "Probni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: T1, groups: ["Grupa A", "Grupa B"] }]);
 });
 
 test("a new course is made from the form, and the same name with other content is a 409", async ({ page }) => {
@@ -134,7 +134,7 @@ test("a new course is made from the form, and the same name with other content i
   await page.goto("/aplikacija/ustanova/kolegiji");
   await openForm(page);
   const card = page.getByRole("region", { name: "Novi kolegij" }).or(page.locator("section", { has: page.getByRole("heading", { name: "Novi kolegij" }) })).first();
-  await card.getByLabel("Naziv kolegija").fill("Drugi izmišljeni kolegij");
+  await card.getByLabel("Naziv kolegija").fill("Drugi probni kolegij");
   await card.getByLabel("Nositelj kolegija").selectOption(T2);
   await card.getByRole("button", { name: "Izradi kolegij" }).click();
   await expect(page.getByText(/već postoji s drukčijim sadržajem/)).toBeVisible();

@@ -12,7 +12,7 @@ import { mentorNotesText, mentorPlanText, myStudentsText, overviewText, roundTex
 // NF-6 MK-17: one pass over every text of mentoring (the Mentor card, consultations, the record, the mentor's
 // pages, the timeline, the student's mentorship page). Functions are called with invented values so their
 // sentences are read too.
-const SAMPLE = ["Izmišljena etapa", "3", "4. 12. 2026."];
+const SAMPLE = ["Probna etapa", "3", "4. 12. 2026."];
 function strings(value: unknown, path: string, out: Array<[string, string]>): Array<[string, string]> {
   if (typeof value === "string") out.push([path, value]);
   else if (typeof value === "function") {

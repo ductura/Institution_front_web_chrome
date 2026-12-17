@@ -27,10 +27,10 @@ describe("Pregled runde", () => {
   });
   it("is one card per started work, by family name", () => {
     const work = (id: string, documentId: string | null, familyName: string) => ({
-      mentorshipId: id, assignmentId: id, documentId, student: { givenName: "Iva", familyName }, title: "Izmišljeni rad",
+      mentorshipId: id, assignmentId: id, documentId, student: { givenName: "Iva", familyName }, title: "Probni rad",
       workType: "bachelor_thesis" as const, workState: documentId === null ? "not_started" as const : "in_progress" as const,
     }) as never;
-    const rows = roundWorks([work("a", "rad-a", "Zmišljena"), work("b", null, "Amišljena"), work("c", "rad-c", "Izmišljena")]);
+    const rows = roundWorks([work("a", "rad-a", "Zmišljena"), work("b", null, "Amišljena"), work("c", "rad-c", "Probna")]);
     expect(rows.map((r) => r.documentId)).toEqual(["rad-c", "rad-a"]);
     expect(rows[0]!.path).toBe("/nastavnik/rad/rad-c");
   });

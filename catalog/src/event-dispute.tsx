@@ -7,10 +7,10 @@ import type { CatalogState } from "./coverage";
 
 // The app's own texts (packages/app host/student/event-dispute), so the catalogue cannot drift from them.
 // Invented event and invented marks; no real student text.
-const EVENT = "Izmišljeni događaj: dodan je odlomak „Uvod”, 412 znakova.";
+const EVENT = "Probni događaj: dodan je odlomak „Uvod”, 412 znakova.";
 const MARKS: readonly EventDisputeMark[] = [
-  { id: "demo-dopuna-1", kind: "supplement", text: "Izmišljena dopuna: odlomak sam prethodno napisao u bilješkama na papiru." },
-  { id: "demo-osporavanje-1", kind: "dispute", text: "Izmišljeno osporavanje: odlomak je nastao tijekom dvije sesije, a ne jedne." },
+  { id: "demo-dopuna-1", kind: "supplement", text: "Probna dopuna: odlomak sam prethodno napisao u bilješkama na papiru." },
+  { id: "demo-osporavanje-1", kind: "dispute", text: "Probno osporavanje: odlomak je nastao tijekom dvije sesije, a ne jedne." },
 ];
 
 /** The send answers after a short pause, so a click shows the busy dialog and then the result. */

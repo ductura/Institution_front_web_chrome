@@ -327,7 +327,7 @@ function checkIsbnDoi(references: SubmissionReference[], out: SubmissionFinding[
         kind: KIND_NEVALJAN_DOI,
         severity: 'warning',
         excerpt: snip(doiM[0], 40),
-        message: 'DOI ne odgovara obliku 10.xxxx/... (provjeri ili je izmišljen).',
+        message: 'DOI ne odgovara obliku 10.xxxx/... (provjeri ili je probni).',
       });
     }
   }

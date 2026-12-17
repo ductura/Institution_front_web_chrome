@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildSheet, checkField, MAX_TEXT, scaleValues } from "./model";
 import type { Form } from "./read";
 
-// Invented questionnaire "Izmišljeno istraživanje: navike kompostiranja".
+// Invented questionnaire "Probno istraživanje: navike kompostiranja".
 const Q = {
   single: { id: "q1", order: 1, kind: "single", text: "Kompostirate li?", options: [{ code: "da", label: "Da" }, { code: "ne", label: "Ne" }], scale: null },
   multiple: { id: "q2", order: 2, kind: "multiple", text: "Što kompostirate?", options: [{ code: "voce", label: "Voće" }, { code: "lisce", label: "Lišće" }], scale: null },
@@ -38,7 +38,7 @@ describe("checkField", () => {
     expect(checkField(Q.number, "1e5")).toEqual({ ok: false, error: "numberInvalid" });
   });
   it("bounds a text and refuses control characters", () => {
-    expect(checkField(Q.text, "  Izmišljeni komentar. ")).toEqual({ ok: true, value: "Izmišljeni komentar." });
+    expect(checkField(Q.text, "  Probni komentar. ")).toEqual({ ok: true, value: "Probni komentar." });
     expect(checkField(Q.text, "a".repeat(MAX_TEXT + 1))).toEqual({ ok: false, error: "textTooLong" });
     expect(checkField(Q.text, "a".repeat(MAX_TEXT)).ok).toBe(true);
     expect(checkField(Q.text, "a\u0000b")).toEqual({ ok: false, error: "textInvalid" });

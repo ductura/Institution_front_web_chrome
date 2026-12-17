@@ -49,7 +49,7 @@ export const FAKE_THRESHOLDS: readonly ThresholdRow[] = [
 
 /** Invented notes of an invented student at the submission. */
 export const FAKE_NOTES: readonly N10Note[] = [
-  { id: "00000000-0000-4000-8000-000000000001", text: "Izmišljena napomena: poglavlje 3 je skraćeno zbog roka.", createdAt: "2026-11-05T20:10:00.000Z" },
+  { id: "00000000-0000-4000-8000-000000000001", text: "Probna napomena: poglavlje 3 je skraćeno zbog roka.", createdAt: "2026-11-05T20:10:00.000Z" },
 ];
 
 export function fakeN10Port(

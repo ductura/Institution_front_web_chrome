@@ -19,7 +19,7 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; read.mockReset(); });
 
-const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Izmišljena knjiga", place: "Grad", publisher: "Nakladnik" };
+const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Probna knjiga", place: "Grad", publisher: "Nakladnik" };
 const DOCUMENT = { schemaVersion: 3, sources: [SRC], nodes: [
   { type: "heading", level: 1, id: "44444444-4444-4444-8444-444444444441", children: [{ type: "text", text: "Uvod", marks: [] }] },
   { type: "paragraph", id: "22222222-2222-4222-8222-222222222221", children: [{ type: "citation", sourceId: "33333333-3333-4333-8333-333333333333" }] },

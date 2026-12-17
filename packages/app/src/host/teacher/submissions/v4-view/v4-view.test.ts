@@ -28,7 +28,7 @@ describe("teacher's read-only view of a v4 document", () => {
     expect(out).toContain('data-box="theorem"');
     expect(out).toContain("Svaki konačan skup je ograničen.");
     expect(out).toContain("<table>");
-    expect(out).toContain("Izmišljeni Grad");
+    expect(out).toContain("Probni Grad");
     expect(out).toContain('data-image="true"');
     expect(out).toContain("Kompostište u dvorištu");
     expect(out).toContain("<hr");

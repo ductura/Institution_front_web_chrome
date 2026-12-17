@@ -13,23 +13,23 @@ const ok = (input: string, source: "merlin" | "isvu" = "merlin") => {
 
 describe("readRosterExport", () => {
   it("keeps only the three columns of a Merlin export and leaves the rest in the browser", () => {
-    const r = ok("Ime;Prezime;Korisničko ime;Adresa e-pošte;Grupa\nNina;Izmišljenić;nina@aai-test.hr;nina@primjer.invalid;G1\n");
-    expect(r.csv).toBe(`${SERVER_HEADER}\nnina@aai-test.hr;Nina;Izmišljenić\n`);
+    const r = ok("Ime;Prezime;Korisničko ime;Adresa e-pošte;Grupa\nNina;Probnić;nina@aai-test.hr;nina@primjer.invalid;G1\n");
+    expect(r.csv).toBe(`${SERVER_HEADER}\nnina@aai-test.hr;Nina;Probnić\n`);
     expect(r.csv).not.toContain("primjer.invalid");
     expect(r.csv).not.toContain("G1");
     expect(r.rows).toBe(1);
   });
 
   it("reads an ISVU export with a title line, a comma separator and a JMBAG that is never sent", () => {
-    const r = ok("Izmišljeni kolegij 2026/2027\nJMBAG,Prezime,Ime,AAI@EduHr identifikator\n0000000001,Perić,Ana,ana@aai-test.hr\n", "isvu");
+    const r = ok("Probni kolegij 2026/2027\nJMBAG,Prezime,Ime,AAI@EduHr identifikator\n0000000001,Perić,Ana,ana@aai-test.hr\n", "isvu");
     expect(r.csv).toBe(`${SERVER_HEADER}\nana@aai-test.hr;Ana;Perić\n`);
     expect(r.csv).not.toContain("0000000001");
     expect(fileLine(r, 2)).toBe(3);
   });
 
   it("reads a tab-separated export, a byte order mark and CRLF", () => {
-    const r = ok("﻿first name\tsurname\tusername\r\nIvo\tIzmišljenić\tivo@aai-test.hr\r\n");
-    expect(r.csv).toBe(`${SERVER_HEADER}\nivo@aai-test.hr;Ivo;Izmišljenić\n`);
+    const r = ok("﻿first name\tsurname\tusername\r\nIvo\tProbnić\tivo@aai-test.hr\r\n");
+    expect(r.csv).toBe(`${SERVER_HEADER}\nivo@aai-test.hr;Ivo;Probnić\n`);
   });
 
   it("keeps quoted cells with separators and quotes, and maps the lines back to the file", () => {

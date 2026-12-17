@@ -22,7 +22,7 @@ const paragraph = (id: string, text: string) => ({ type: "paragraph", id, childr
 const DOC = {
   schemaVersion: 3,
   nodes: [
-    { type: "heading", id: H, level: 1, children: [{ type: "text", text: "Izmišljeni uvod", marks: [] }] },
+    { type: "heading", id: H, level: 1, children: [{ type: "text", text: "Probni uvod", marks: [] }] },
     paragraph(P1, "Vlastita rečenica napisana ovdje."),
     paragraph(P2, "Zalijepljeni dio. Tipkani dio teksta."),
     paragraph(P3, "Uneseno bez tipkanja."),

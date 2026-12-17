@@ -52,7 +52,7 @@ describe("fetchRetention", () => {
       { ...VERSIONS, retentionDays: 0 },
       { key: "versions", label: "retention.versions", retentionDays: 365, mode: "execute" },
       // The provisional shape of WEB-1301.
-      { classId: "DATA-CLASS-01", name: "Izmišljeni radni tekst", retentionDays: 365, mode: "delete" },
+      { classId: "DATA-CLASS-01", name: "Probni radni tekst", retentionDays: 365, mode: "delete" },
     ];
     for (const row of broken) {
       expect(await fetchRetention({ baseUrl: BASE, fetchImpl: reply(200, { classes: [row] }) })).toEqual({ kind: "unavailable" });

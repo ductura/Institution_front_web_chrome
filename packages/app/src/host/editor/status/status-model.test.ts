@@ -64,7 +64,7 @@ describe("rehearsal rows from the server", () => {
     expect(proofs({ kind: "loading" })).toBe("Provjeravam zatražene potvrde…");
   });
   it("reads student.source-proof-requests.get through the client and nothing else", async () => {
-    const request = (closedAt: string | null) => ({ id: "x", sourceId: "y", instruction: "Izmišljena uputa.", dueAt: "2026-12-01T10:00:00.000Z", createdAt: "2026-11-20T10:00:00.000Z", closedAt });
+    const request = (closedAt: string | null) => ({ id: "x", sourceId: "y", instruction: "Probna uputa.", dueAt: "2026-12-01T10:00:00.000Z", createdAt: "2026-11-20T10:00:00.000Z", closedAt });
     const calls: unknown[] = [];
     const call = async (id: string, input: unknown) => { calls.push([id, input]); return { ok: true, status: 200, body: { proofRequests: [request(null), request("2026-11-21T10:00:00.000Z")] } }; };
     await expect(readProofRequests(call, A)).resolves.toEqual({ kind: "ready", total: 2, open: 1 });

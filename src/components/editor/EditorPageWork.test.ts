@@ -81,13 +81,13 @@ describe("readWork (fail closed on the scope)", () => {
   });
 
   it("a scope read that throws opens nothing", async () => {
-    const r = { ...readers({ kind: "scope", scope: SCOPE, session: SESSION }), readScope: vi.fn(async (): Promise<ScopeRead> => { throw new Error("izmišljeni kvar"); }) };
+    const r = { ...readers({ kind: "scope", scope: SCOPE, session: SESSION }), readScope: vi.fn(async (): Promise<ScopeRead> => { throw new Error("probni kvar"); }) };
     expect(await readWork("zadatak-a", r)).toEqual({ kind: "failed", failure: "server" });
     expect(r.open).not.toHaveBeenCalled();
   });
 
   it("an open that throws is a server fault", async () => {
-    const r = { ...readers({ kind: "scope", scope: SCOPE, session: SESSION }), open: vi.fn(async (): Promise<OpenOutcome> => { throw new Error("izmišljeni kvar"); }) };
+    const r = { ...readers({ kind: "scope", scope: SCOPE, session: SESSION }), open: vi.fn(async (): Promise<OpenOutcome> => { throw new Error("probni kvar"); }) };
     expect(await readWork("zadatak-a", r)).toEqual({ kind: "failed", failure: "server" });
   });
 });

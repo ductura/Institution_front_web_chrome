@@ -85,12 +85,12 @@ describe("StudentDataExportRequest", () => {
     const el = mount(<StudentDataExportRequest labels={labels} onRequest={onRequest} />);
     set(control(el, "Oznaka studenta"), ` ${STUDENT.toUpperCase()} `);
     set(control(el, "Isprava"), "passport");
-    set(control(el, "Napomena"), "  Izmišljeni zahtjev  ");
+    set(control(el, "Napomena"), "  Probni zahtjev  ");
     act(() => el.querySelector("form")!.requestSubmit());
     expect(onRequest).not.toHaveBeenCalled();
     act(() => (control(el, labels.identityConfirmed) as HTMLInputElement).click());
     act(() => el.querySelector("form")!.requestSubmit());
-    expect(onRequest).toHaveBeenCalledWith({ studentId: STUDENT, identityCheckedBy: "passport", note: "Izmišljeni zahtjev" });
+    expect(onRequest).toHaveBeenCalledWith({ studentId: STUDENT, identityCheckedBy: "passport", note: "Probni zahtjev" });
   });
 
   it("shows a refused request as an alert", () => {

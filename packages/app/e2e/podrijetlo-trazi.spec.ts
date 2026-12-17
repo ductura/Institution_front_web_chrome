@@ -14,11 +14,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function openEditor(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+      { id: ID, title: "Probni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -99,8 +99,8 @@ test("/podrijetlo opens the current student's draft and shows its composition be
   )) as typeof ContractVectors;
   const composition = vectors.find(v => v.route === "work.origin-composition.get" && v.name === "composed")!.response.body;
   await page.route("**/api/v1/student/works", route => route.fulfill({ json: { works: [{
-    workId, assignmentId: ID, assignmentTitle: "Izmišljeni seminar o gradskim vrtovima",
-    courseId: COURSE, courseName: "Izmišljeni kolegij", academicYear: "2026/2027", dueAt: "2099-12-15T22:59:00.000Z",
+    workId, assignmentId: ID, assignmentTitle: "Probni seminar o gradskim vrtovima",
+    courseId: COURSE, courseName: "Probni kolegij", academicYear: "2026/2027", dueAt: "2099-12-15T22:59:00.000Z",
     state: "in_progress", revision: 1, submittedAt: null, language: "hr",
   }] } }));
   await page.route(`**/api/v1/works/${workId}/origin-composition`, route => route.fulfill({ json: composition }));

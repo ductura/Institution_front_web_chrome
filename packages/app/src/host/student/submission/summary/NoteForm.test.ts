@@ -12,7 +12,7 @@ import { summaryText } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const NOTE = { id: "00000000-0000-4000-8000-00000000a001", text: "Izmišljena napomena.", createdAt: "2026-11-20T10:00:00.000Z" };
+const NOTE = { id: "00000000-0000-4000-8000-00000000a001", text: "Probna napomena.", createdAt: "2026-11-20T10:00:00.000Z" };
 
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
@@ -49,16 +49,16 @@ describe("NoteForm (NF-3 PR-6)", () => {
   it("adds the note only on the server's note", async () => {
     const onAdd = vi.fn(async () => ({ kind: "added", note: NOTE }) as NoteAdded);
     const { host, onAdded } = await mount(onAdd);
-    await type(host, "  Izmišljena napomena.  ");
+    await type(host, "  Probna napomena.  ");
     await submit(host);
-    expect(onAdd).toHaveBeenCalledWith("Izmišljena napomena.");
+    expect(onAdd).toHaveBeenCalledWith("Probna napomena.");
     expect(onAdded).toHaveBeenCalledWith(NOTE);
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("an answer that does not say the note was added is an alert, and nothing is shown as added", async () => {
     const { host, onAdded } = await mount(async () => ({ kind: "nepoznato" }) as NoteAdded);
-    await type(host, "Izmišljena napomena.");
+    await type(host, "Probna napomena.");
     await submit(host);
     expect(onAdded).not.toHaveBeenCalled();
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(messagesHr.beforeSubmit.noteUnknown);
@@ -67,7 +67,7 @@ describe("NoteForm (NF-3 PR-6)", () => {
 
   it("the server's refusal of the text marks the field, not an alert", async () => {
     const { host, onAdded } = await mount(async () => ({ kind: "greska", code: "invalid" }) as NoteAdded);
-    await type(host, "Izmišljena napomena.");
+    await type(host, "Probna napomena.");
     await submit(host);
     expect(onAdded).not.toHaveBeenCalled();
     expect(host.querySelector("textarea")?.getAttribute("aria-invalid")).toBe("true");
@@ -87,7 +87,7 @@ describe("NoteForm (NF-3 PR-6)", () => {
     let finish: (value: NoteAdded) => void = () => undefined;
     const onAdd = vi.fn(() => new Promise<NoteAdded>((resolve) => { finish = resolve; }));
     const { host, onAdded } = await mount(onAdd);
-    await type(host, "Izmišljena napomena.");
+    await type(host, "Probna napomena.");
     await submit(host);
     await submit(host);
     expect(onAdd).toHaveBeenCalledTimes(1);

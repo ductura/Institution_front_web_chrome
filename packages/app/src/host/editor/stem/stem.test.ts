@@ -13,7 +13,7 @@ const t = (text: string) => ({ type: "text" as const, text, marks: [] });
 const QUOTE = "Svaka pojava ima svoj uzrok u prethodnoj pojavi";
 const doc: CanonicalDocumentV4 = {
   schemaVersion: 4,
-  sources: [{ id: "s1" as never, type: "book", authors: [{ kind: "person", family: "Ilić", given: "Ana" }], year: 2001, title: "Uvod u izmišljeno", place: "Zagreb", publisher: "Izmišljena naklada" }],
+  sources: [{ id: "s1" as never, type: "book", authors: [{ kind: "person", family: "Ilić", given: "Ana" }], year: 2001, title: "Uvod u probno", place: "Zagreb", publisher: "Probna naklada" }],
   nodes: [
     { type: "heading", id: id(1), level: 1, children: [t("Uvod & svrha")] },
     { type: "paragraph", id: id(2), children: [t(`Autorica piše: „${QUOTE}” `), { type: "citation", sourceId: "s1" as never, locator: "12" }, t(". Vidi "), { type: "crossReference", targetId: id(4) }, t(" i "), { type: "inlineFormula", tex: "x^2" }, t(" 50% _ ")] },
@@ -102,7 +102,7 @@ describe("buildTex", () => {
     entry: (s) => `${s.title} (${s.year})`,
     order: (list) => [...list].sort((a, b) => a.title.localeCompare(b.title, "hr")),
   };
-  const tex = buildTex(doc, { title: "Izmišljeni rad", citations });
+  const tex = buildTex(doc, { title: "Probni rad", citations });
   it("escapes special characters and labels the headings", () => {
     expect(texEscape("a_b & 50% #1")).toBe("a\\_b \\& 50\\% \\#1");
     expect(tex).toContain("\\section{Uvod \\& svrha}\\label{sec:" + id(1) + "}");
@@ -118,10 +118,10 @@ describe("buildTex", () => {
   });
   it("cites from the institution's style and lists the cited source", () => {
     expect(tex).toContain("(Ilić, 2001: 12)");
-    expect(tex).toMatch(/\\section\*\{Literatura\}[\s\S]*Uvod u izmišljeno/);
+    expect(tex).toMatch(/\\section\*\{Literatura\}[\s\S]*Uvod u probno/);
   });
   it("is the same bytes for the same work, and a reference to nothing is marked", () => {
-    expect(buildTex(doc, { title: "Izmišljeni rad", citations })).toBe(tex);
+    expect(buildTex(doc, { title: "Probni rad", citations })).toBe(tex);
     const lost: CanonicalDocumentV4 = { ...doc, nodes: [{ type: "paragraph", id: id(2), children: [{ type: "crossReference", targetId: id(99) }] }] };
     expect(buildTex(lost, { title: "", citations })).toContain("[referenca?]");
   });

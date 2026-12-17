@@ -12,7 +12,7 @@ const six = (assessment: WorkingCriterion["assessment"] = null): WorkingCriterio
   CRITERION_IDS.map((id) => ({ id, label: `workingCriteria.${id}`, assessment, note: null }));
 // The shape of the server's vector "each-teacher-separately" (Institution_server#838).
 const TWO: TeacherCriteria[] = [
-  { teacherId: A1, teacherName: { givenName: "Izmišljena", familyName: "Nastavnica" }, criteria: six(2) },
+  { teacherId: A1, teacherName: { givenName: "Probna", familyName: "Nastavnica" }, criteria: six(2) },
   { teacherId: A2, teacherName: null, criteria: six() },
 ];
 const ok = (body: unknown, status = 200): StudentCriteriaCall => async () => ({ ok: true, status, body });
@@ -38,7 +38,7 @@ describe("readStudentCriteria", () => {
     expect(await kind({ teachers: [{ ...TWO[0], extra: 1 }] })).toBe("nepoznato");
     expect(await kind({ teachers: [{ ...TWO[0], teacherId: "a1" }] })).toBe("nepoznato");
     expect(await kind({ teachers: [{ ...TWO[0], teacherName: { givenName: "", familyName: "X" } }] })).toBe("nepoznato");
-    expect(await kind({ teachers: [{ ...TWO[0], teacherName: "Izmišljena Nastavnica" }] })).toBe("nepoznato");
+    expect(await kind({ teachers: [{ ...TWO[0], teacherName: "Probna Nastavnica" }] })).toBe("nepoznato");
     expect(await kind({ criteria: six() })).toBe("nepoznato");
     expect(await kind({ teachers: TWO }, 201)).toBe("nepoznato");
   });
@@ -60,7 +60,7 @@ describe("readStudentCriteria", () => {
 
 describe("teacherNameText", () => {
   it("joins the name pair and keeps null when the server holds no name", () => {
-    expect(teacherNameText({ givenName: "Izmišljena", familyName: "Nastavnica" })).toBe("Izmišljena Nastavnica");
+    expect(teacherNameText({ givenName: "Probna", familyName: "Nastavnica" })).toBe("Probna Nastavnica");
     expect(teacherNameText(null)).toBeNull();
   });
 });

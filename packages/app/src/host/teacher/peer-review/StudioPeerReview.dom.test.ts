@@ -50,7 +50,7 @@ describe("the assignment's peer review from the teacher Studio", () => {
     await act(async () => { window.dispatchEvent(ready); });
     expect(api).not.toHaveBeenCalled();
     await act(async () => { port.onmessage!(new MessageEvent("message", {
-      data: { type: "studio-peer", assignmentId: "ignore-this-id", author: "Izmišljena", allocate: true },
+      data: { type: "studio-peer", assignmentId: "ignore-this-id", author: "Probna", allocate: true },
     })); });
     expect(frame.hidden).toBe(true);
     return { frame, port };

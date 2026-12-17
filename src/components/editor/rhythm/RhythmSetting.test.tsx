@@ -14,7 +14,7 @@ import { eraseText, RhythmSetting, setByText } from "./RhythmSetting";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const TEACHER = { role: "teacher", name: "Iva Izmišljena" } as const;
+const TEACHER = { role: "teacher", name: "Iva Probna" } as const;
 
 function port(setting: RhythmSettingAnswer, erase: () => Promise<RhythmEraseAnswer> = async () => ({ kind: "deleted", count: 3 })) {
   return {
@@ -53,7 +53,7 @@ describe("rhythm setting for the student", () => {
     const el = await render(<RhythmSetting port={p} documentId="doc-1" />);
     expect(p.setting).toHaveBeenCalledWith("doc-1");
     expect(byTestId(el, "rhythm-setting-state")).toBe(t.off);
-    expect(byTestId(el, "rhythm-setting-level")).toBe("Postavka predmeta. Zadnja promjena: nastavnik Iva Izmišljena, 23. 11. 2026.");
+    expect(byTestId(el, "rhythm-setting-level")).toBe("Postavka predmeta. Zadnja promjena: nastavnik Iva Probna, 23. 11. 2026.");
     expect(el.querySelector('input[type="checkbox"]')).toBeNull();
     expect(el.textContent).toContain(t.teacherOnly);
   });
@@ -156,7 +156,7 @@ describe("rhythm setting for the student", () => {
     expect(setByText({ enabled: false, level: null, changedBy: { role: "mentor", name: null }, changedAt: null })).toBe("Zadnja promjena: mentor.");
     // The faculty's calendar day: 23:30 UTC on 23. 11. is already 24. 11. in Zagreb.
     expect(setByText({ enabled: false, level: "course", changedBy: TEACHER, changedAt: "2026-11-23T23:30:00.000Z" }))
-      .toBe("Zadnja promjena: nastavnik Iva Izmišljena, 24. 11. 2026.");
+      .toBe("Zadnja promjena: nastavnik Iva Probna, 24. 11. 2026.");
     expect(findForbiddenTerms(JSON.stringify(t), "hr")).toEqual([]);
   });
 });

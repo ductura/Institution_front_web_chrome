@@ -1,14 +1,14 @@
 import { expect, it } from "vitest";
 import { studioSources } from "./studio-sources";
 
-const record = { id: "s1", title: "Probni rad", authors: [{ kind: "person", family: "Izmišljena" }],
+const record = { id: "s1", title: "Probni rad", authors: [{ kind: "person", family: "Probna" }],
   year: 2026, url: "https://example.test", note: "Privatno" };
 const citation = { type: "citation", sourceId: "s1", locator: "2", rq: "Provjeri navod." };
 const doc = { sources: [record, record, null], nodes: [
   { id: "p1", children: [citation, citation] },
   { type: "box", children: [{ id: "p2", children: [citation] }] },
 ] };
-const expected = { id: "s1", name: record.title, who: "Izmišljena", year: "2026", blocks: ["p1", "p2"] };
+const expected = { id: "s1", name: record.title, who: "Probna", year: "2026", blocks: ["p1", "p2"] };
 it("passes each cited passage once and omits notes, web links, proof questions and the document", () => {
   expect(studioSources(doc)).toEqual([expected]);
   expect(studioSources({ nodes: [] })).toEqual([]);

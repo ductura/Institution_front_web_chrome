@@ -10,12 +10,12 @@ const heading = (text: string) => ({ type: "heading", attrs: { level: 2 }, conte
 
 it("finds live ranges and chapter numbers around formatting and inline citations", () => {
   const doc = schema.nodeFromJSON({ type: "doc", content: [
-    paragraph("🌿 Prije uvoda [?]."), heading("Izmišljeno poglavlje"),
+    paragraph("🌿 Prije uvoda [?]."), heading("Probno poglavlje"),
     { type: "paragraph", content: [
       { type: "citation", attrs: { sourceId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } },
       { type: "text", text: " [iz", marks: [{ type: "bold" }] }, { type: "text", text: "vor] u opisu." },
     ] },
-    heading("Sljedeće izmišljeno poglavlje"), paragraph("[stranica 17]"),
+    heading("Sljedeće probno poglavlje"), paragraph("[stranica 17]"),
   ] });
   const places = reviewPlaces(doc);
   expect(places.map(({ chapter }) => chapter)).toEqual([undefined, "1", "2"]);

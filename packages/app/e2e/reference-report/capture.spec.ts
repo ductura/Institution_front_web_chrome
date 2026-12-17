@@ -16,7 +16,7 @@ import { captureName, referencePath, SCREENS, THEMES, WIDTHS, type ReportScreen 
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (path: string) => JSON.parse(readFileSync(join(here, path), "utf8")) as unknown;
-const INSTITUTION = "Izmišljeni fakultet za testove";
+const INSTITUTION = "Probni fakultet za testove";
 const assignments = read("../../../../src/components/student/fixtures/student.assignments.get.json") as {
   vectors: { name: string; response: { body: unknown } }[];
 };
@@ -27,7 +27,7 @@ const BODIES: Readonly<Record<string, unknown>> = {
   "teacher/mentorships": teacher["teacher.mentorships.get"],
 };
 const ME: Readonly<Record<ReportScreen["role"], unknown>> = {
-  student: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } },
+  student: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: INSTITUTION } },
   teacher: { roles: ["teacher"], institutionName: INSTITUTION },
 };
 

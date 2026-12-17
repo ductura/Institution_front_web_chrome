@@ -17,7 +17,7 @@ export function fakeTimeMachinePort(list: readonly Version[] = FAKE_VERSIONS): T
       return {
         kind: "ready",
         blocks: [{ op: "changed", words: [
-          { op: "same", text: "Izmišljeni" }, { op: "removed", text: "stari" }, { op: "added", text: "novi" }, { op: "same", text: "odlomak." },
+          { op: "same", text: "Probni" }, { op: "removed", text: "stari" }, { op: "added", text: "novi" }, { op: "same", text: "odlomak." },
         ] }],
       };
     },
@@ -25,7 +25,7 @@ export function fakeTimeMachinePort(list: readonly Version[] = FAKE_VERSIONS): T
       if (!list.some((v) => v.revision === revision)) return { kind: "notFound" };
       return { kind: "ready", revision, document: JSON.stringify({ schemaVersion: 2, nodes: [
         { type: "heading", children: [{ type: "text", text: "Uvod" }] },
-        { type: "paragraph", children: [{ type: "text", text: `Izmišljeni odlomak verzije ${revision}.` }] },
+        { type: "paragraph", children: [{ type: "text", text: `Probni odlomak verzije ${revision}.` }] },
       ] }) };
     },
   };

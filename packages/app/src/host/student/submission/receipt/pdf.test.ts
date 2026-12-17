@@ -5,7 +5,7 @@ import { createApi } from "../../../../../../../src/client/api.ts";
 import { receiptPdf } from "./pdf";
 
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
-// "%PDF-1.7 izmišljeno" in Base64, as the contract's pattern asks (JVBERi0…).
+// "%PDF-1.7 probno" in Base64, as the contract's pattern asks (JVBERi0…).
 const PDF = btoa("%PDF-1.7 izmisljeno");
 
 function server(status: number, body: unknown) {

@@ -3,10 +3,10 @@
 import type { ChangeBlock, ChangesPort, ChangesSnapshot } from "./model";
 
 export const FAKE_BLOCKS: readonly ChangeBlock[] = [
-  { kind: "heading", level: 1, text: "Izmišljeni naslov", change: "unchanged" },
-  { kind: "paragraph", text: "Izmišljena ponovljena rečenica.", change: "removed" },
-  { kind: "paragraph", text: "Izmišljeni novi odlomak.", change: "added" },
-  { kind: "bulletItem", text: "Izmišljena stavka.", change: "unchanged" },
+  { kind: "heading", level: 1, text: "Probni naslov", change: "unchanged" },
+  { kind: "paragraph", text: "Probna ponovljena rečenica.", change: "removed" },
+  { kind: "paragraph", text: "Probni novi odlomak.", change: "added" },
+  { kind: "bulletItem", text: "Probna stavka.", change: "unchanged" },
 ];
 
 export function fakeChangesPort(reviewedRevision: number | null = 3, currentRevision = 5, now = "2026-11-21T10:00:00.000Z"):

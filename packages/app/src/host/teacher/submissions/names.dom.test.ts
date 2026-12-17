@@ -63,12 +63,12 @@ describe("names on the submissions page (WEB-PREDAJE-IMENA)", () => {
   it("shows the name of each student, not the id", async () => {
     state.overview = {
       ok: true, status: 200,
-      body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić"), overviewRow(STUDENT_B, "Ivo", "Izmišljenić")] },
+      body: { students: [overviewRow(STUDENT_A, "Ana", "Primjerić"), overviewRow(STUDENT_B, "Ivo", "Probnić")] },
     };
     const text = await mount();
     expect(asked).toContain("teacher.assignment-overview.get");
     expect(text).toContain("Ana Primjerić");
-    expect(text).toContain("Ivo Izmišljenić");
+    expect(text).toContain("Ivo Probnić");
     expect(text).not.toContain(STUDENT_A);
     expect(text).not.toContain(STUDENT_B);
   });

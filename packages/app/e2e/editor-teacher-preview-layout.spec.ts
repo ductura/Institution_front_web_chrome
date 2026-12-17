@@ -21,12 +21,12 @@ async function open(page: Page, beforeSummary?: Promise<void>) {
   for (let index = 0; index < 24; index += 1) {
     doc.nodes.push({
       id: `11111111-1111-4111-8111-${String(100 + index).padStart(12, "0")}`, type: "paragraph",
-      children: [{ type: "text", text: "Odlomak iz izmišljenog rada za provjeru pomicanja lista. ".repeat(3).trimEnd(), marks: [] }],
+      children: [{ type: "text", text: "Odlomak iz probnog rada za provjeru pomicanja lista. ".repeat(3).trimEnd(), marks: [] }],
     });
   }
   doc.nodes.push({
     id: "11111111-1111-4111-8111-000000000022", type: "heading", level: 2,
-    children: [{ type: "text", text: "Zaključak izmišljenog rada", marks: [] }],
+    children: [{ type: "text", text: "Zaključak probnog rada", marks: [] }],
   });
   const body = canonicalizeJcs(doc);
   const etag = `"${createHash("sha256").update(body).digest("hex")}"`;
@@ -40,13 +40,13 @@ for (const width of [1440, 400]) {
     let releaseSummary!: () => void;
     const beforeSummary = new Promise<void>((release) => { releaseSummary = release; });
     await open(page, width === 400 ? beforeSummary : undefined);
-    const heading = page.getByRole("heading", { name: "Zaključak izmišljenog rada" });
+    const heading = page.getByRole("heading", { name: "Zaključak probnog rada" });
     await expect(heading).toBeVisible();
     await expect(heading).not.toBeInViewport();
     const region = width === 1440 ? "complementary" : "dialog";
     const rail = page.getByRole(region, { name: "Struktura rada" });
     const panel = page.getByRole(region, { name: "Bočni panel" });
-    const chapter = rail.getByRole("button", { name: /Zaključak izmišljenog rada/ });
+    const chapter = rail.getByRole("button", { name: /Zaključak probnog rada/ });
     if (width === 1440) {
       await expect(rail).toBeVisible();
       await expect(panel).toBeVisible();

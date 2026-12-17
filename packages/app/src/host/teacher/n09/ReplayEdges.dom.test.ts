@@ -158,7 +158,7 @@ describe("N09Player: the edges of the replay's window", () => {
   });
 
   it("leaves the focus in the key when playback stops on a mark behind it", async () => {
-    const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Izmišljeni zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
+    const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Probni zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
     await act(async () => { byText(host, m.popOpen).click(); await new Promise((done) => setTimeout(done, 40)); });
     act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
     // Playback starts again from the first change under the test's own clock, and the key is opened while it plays.

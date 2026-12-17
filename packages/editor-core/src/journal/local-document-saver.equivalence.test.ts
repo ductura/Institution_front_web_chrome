@@ -29,7 +29,7 @@ function paragraphs(count: number, round: number): CanonicalDocument {
   return {
     schemaVersion: 1,
     nodes: Array.from({ length: count }, (_, i) =>
-      paragraphNode(nodeId(i + 1), [textNode(`Odlomak ${i + 1}, verzija ${round}: ${"izmišljena riječ ".repeat(20).trim()}`)])),
+      paragraphNode(nodeId(i + 1), [textNode(`Odlomak ${i + 1}, verzija ${round}: ${"probna riječ ".repeat(20).trim()}`)])),
   };
 }
 function patched(real: AtomicDexieJournal, over: Partial<AtomicDexieJournal>): AtomicDexieJournal {

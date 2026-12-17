@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 async function mount(props: Partial<Parameters<typeof N09Player>[0]> = {}): Promise<HTMLElement> {
-  const r = await buildRecordV3([[citeAndFootnote, typeAt(3, " Izmišljena rečenica.")]]);
+  const r = await buildRecordV3([[citeAndFootnote, typeAt(3, " Probna rečenica.")]]);
   const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
   if (!player.ok) throw new Error(player.reason);
   const host = document.body.appendChild(document.createElement("div"));

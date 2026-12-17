@@ -17,7 +17,7 @@ const text = (t: string, marks: ImportText["marks"] = []): ImportText => ({ type
 const PREVIEW_BODY = {
   importId: I, manifestSha256: SHA, source: "import", evidenceKind: "imported", fileFormat: "docx",
   content: { schemaVersion: 2, sources: [], nodes: [
-    { type: "heading", id: "h1", level: 2, children: [text("Izmišljeni uvod")] },
+    { type: "heading", id: "h1", level: 2, children: [text("Probni uvod")] },
     { type: "paragraph", id: "p1", children: [text("Prvi "), text("odlomak", ["bold"]), text(" teksta.")] },
     { type: "paragraph", id: "p2", children: [text("  ")] },
   ] },
@@ -32,7 +32,7 @@ describe("previewImport", () => {
     expect(r).toEqual({ kind: "preview", preview: {
       importId: I, manifestSha256: SHA, format: "docx", fileName: "rad.docx", words: 5, expiresAt: PREVIEW_BODY.expiresAt,
       blocks: [
-        { type: "heading", level: 2, children: [text("Izmišljeni uvod")] },
+        { type: "heading", level: 2, children: [text("Probni uvod")] },
         { type: "paragraph", children: [text("Prvi "), text("odlomak", ["bold"]), text(" teksta.")] },
       ],
     } });

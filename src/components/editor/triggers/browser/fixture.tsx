@@ -9,7 +9,7 @@ import { EditorHelpMenu } from "../../help/EditorHelpMenu";
 import { EditorNotices, type EditorNotice } from "../../help/EditorNotices";
 import { TriggerPopover } from "../TriggerPopover";
 
-const sources = [{ id: "demo", label: "Čavlović (2026)", title: "Izmišljena literatura", search: "Čavlović", notes: [{ id: "str", page: "14", text: "Izmišljena bilješka" }] }];
+const sources = [{ id: "demo", label: "Čavlović (2026)", title: "Probna literatura", search: "Čavlović", notes: [{ id: "str", page: "14", text: "Probna bilješka" }] }];
 
 function Fixture() {
   const help = useEditorHelp();
@@ -17,12 +17,12 @@ function Fixture() {
   const [showOutline, setShowOutline] = useState(true);
   const [saved, setSaved] = useState(false);
   const editor = useEditor({ extensions: createEditorExtensions(""), editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Tekst rada" } } });
-  return <main style={{ margin: 16 }}><h1>Izmišljeni rad</h1>
+  return <main style={{ margin: 16 }}><h1>Probni rad</h1>
     <Button onClick={() => setSaved(true)}>Spremi</Button>
     <EditorHelpMenu onSelect={setView} />
-    {saved && <p>Izmišljeni rad je spremljen.</p>}
+    {saved && <p>Probni rad je spremljen.</p>}
     <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help}
-      notice={{ course: "Izmišljeni kolegij", title: "Izmišljeni rad", due: "1. prosinca", length: { min: 10, max: 20 }, instructions: <p>Izmišljena uputa.</p> }} />
+      notice={{ course: "Probni kolegij", title: "Probni rad", due: "1. prosinca", length: { min: 10, max: 20 }, instructions: <p>Probna uputa.</p> }} />
     <Button onMouseDown={(event) => event.preventDefault()} onClick={() => editor?.setEditable(!editor.isEditable)}>Promijeni uređivanje</Button>
     <EditorNotices notices={[
       { kind: "offline", savingLocally: false },

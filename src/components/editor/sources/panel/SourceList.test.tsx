@@ -10,8 +10,8 @@ import SourceList from "./SourceList";
 
 const t = messagesHr.workspace.sources.list;
 const items = [
-  { id: "a", entry: "Izmišljeni Autor (2020). Izmišljena knjiga.", cited: true },
-  { id: "b", entry: "Druga Autorica (2021). Izmišljeni članak.", cited: false },
+  { id: "a", entry: "Probni Autor (2020). Probna knjiga.", cited: true },
+  { id: "b", entry: "Druga Autorica (2021). Probni članak.", cited: false },
 ];
 const draw = (summaryElsewhere?: boolean) =>
   renderToStaticMarkup(createElement(SourceList, { items, editable: true, onCite: () => undefined, ...(summaryElsewhere ? { summaryElsewhere } : {}) }));
