@@ -11,8 +11,11 @@ const FADE_MS = 480;
 
 /**
  * DIZ-ULAZ-D: the entry screen in the root layout. The server sends it with the page, so it fills while the code
- * arrives; this component's mount is the moment React has loaded. Running, it shows 100 % and leaves the page
- * (removed, not hidden, so no status stays behind); stopped, it stays and the page under it is not rendered.
+ * arrives; this component's mount is the moment React has loaded. At that moment it shows 100 % and leaves the page
+ * (removed, not hidden, so no status stays behind). The operator's switch is read alongside, never waited for: on
+ * staging the institution server sleeps and the read took up to APP_STATE_WAIT_MS on every load (BRZI-ULAZ). When
+ * the read says stopped, the screen comes back and the page under it is not rendered; the server refuses work itself
+ * meanwhile, so the moment before the answer opens nothing.
  */
 export default function Ulaz({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<EntryPhase | "gotovo">("puni");
@@ -20,6 +23,7 @@ export default function Ulaz({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let live = true;
+    setPhase("spremno");
     readAppState()
       .catch(() => ({ kind: "running" as const }))
       .then((state) => {
@@ -28,8 +32,6 @@ export default function Ulaz({ children }: { children: ReactNode }) {
         if (state.kind === "stopped" && stopCovers(state, globalThis.location?.pathname ?? "")) {
           setReason(state.reason);
           setPhase("zaustavljeno");
-        } else {
-          setPhase("spremno");
         }
       });
     return () => {
