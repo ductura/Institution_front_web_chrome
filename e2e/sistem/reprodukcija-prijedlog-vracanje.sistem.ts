@@ -183,7 +183,7 @@ test('REPLAY-PRODUCERS: prihvaćeni prijedlog i vraćena verzija imaju iste toč
     const { assignmentId, code } = await createFreshAssignment(teacher, {
       courseName: `Izmišljeni kolegij reprodukcije ${run}`, title: `Izmišljeni zadatak reprodukcije ${run}`,
     });
-    await signInDemoStudent(student, 'demo-student-2');
+    await signInDemoStudent(student, 'demo-student-12');
     const workPath = await enrolAndStartWork(student, code, assignmentId);
     await dismissGuide(student);
 
