@@ -37,13 +37,14 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** One recorded server for the declaration's ports and its gate, as the dialog reads both. */
-function server(start: Record<string, unknown>) {
+function server(start: Record<string, unknown>, hold?: Promise<void>) {
   let state = { ...start };
   const puts: unknown[] = [];
   const fetchImpl: typeof fetch = async (_input, init) => {
     if ((init?.method ?? "GET") === "GET") return json(200, state);
     const body = JSON.parse(String(init?.body)) as { confirm: boolean };
     puts.push(body);
+    if (hold) await hold;
     const payload = body.confirm ? { ...(CONFIRMED.payload as object), revision: state.currentRevision } : null;
     state = { ...state, version: (state.version as number) + 1, state: body.confirm ? "confirmed" : "draft", payload };
     return json(200, state);
@@ -252,6 +253,26 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     await act(async () => { finish({ kind: "nepoznato" }); });
     await settle();
     expect(closeX().disabled).toBe(false);
+  });
+
+  it("while the declaration's confirmation is being sent, Escape does not close the dialog", async () => {
+    let release: () => void = () => undefined;
+    const s = server({ ...CONFIRMED, state: "confirmed", currentRevision: 3 }, new Promise<void>((r) => { release = r; }));
+    const view = await show(s);
+    await click(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`));
+    expect(s.puts).toHaveLength(1);
+    await act(async () => { dialog().dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(view.onClose).not.toHaveBeenCalled();
+    await act(async () => { release(); });
+    await settle();
+  });
+
+  it("a blocking check (no connection) holds Potvrdi predaju but Escape still closes the dialog", async () => {
+    net.online = false;
+    const view = await show(server(CONFIRMED));
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => { dialog().dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(view.onClose).toHaveBeenCalledTimes(1);
   });
 
   it("while the work is read, the focus starts on Odustani, not on the sheet's close X", async () => {

@@ -173,7 +173,8 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   // confirmation stand together; "Potvrdi predaju" goes on to PD-3's explicit confirmation below, which sends.
   if (step === 0) {
     const loading = s.work.kind === "loading";
-    const held = blocks.length > 0 || loading;
+    // A blocking check or a loading read stops "Potvrdi predaju"; only sending (outer held) stops closing.
+    const stop = blocks.length > 0 || loading;
     const verdict = verdictOf(blocks, warns, loading);
     const go = (target: CheckGo) => {
       if (target.kind === "reload") void s.load();
@@ -182,13 +183,13 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     };
     const ready = notRequired && decl.ready?.declared === null ? null : decl.ready;
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
-    const blockedNow = held || !proceed;
+    const blockedNow = stop || !proceed;
     return (
       <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={!held}
         actions={(
           <>
             <Button tone="secondary" onClick={close}>{t.cancel}</Button>
-            <Button aria-disabled={blockedNow || undefined} aria-describedby={held ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!held) toConfirm(); }}><OglIcon name="Send" />{t.confirmSubmit}</Button>
+            <Button aria-disabled={blockedNow || undefined} aria-describedby={stop ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!stop) toConfirm(); }}><OglIcon name="Send" />{t.confirmSubmit}</Button>
           </>
         )}>
         <span ref={anchor} hidden />
