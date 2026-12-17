@@ -78,9 +78,9 @@ async function addSource(page: Page, title: string) {
     page.waitForResponse((r) => r.url() === webOrigin + '/api/v1/sources/lookup' && r.request().method() === 'POST'),
     dialog.getByRole('button', { name: 'Dohvati podatke' }).click(),
   ]);
-  if (lookup.status() === 503) {
-    await expect(dialog.getByText('Dohvat podataka trenutačno nije dostupan. Izvor možete unijeti ručno.')).toBeVisible();
-  }
+  // The local stack and CI run without SOURCE_LOOKUP_CONTACT, so the catalogue is off: exactly 503, never another failure.
+  expect(lookup.status(), 'sources/lookup without a catalogue contact answers 503').toBe(503);
+  await expect(dialog.getByText('Dohvat podataka trenutačno nije dostupan. Izvor možete unijeti ručno.')).toBeVisible();
   await dialog.getByLabel('Prezime', { exact: true }).fill(AUTHOR.family);
   await dialog.getByLabel('Ime', { exact: true }).fill(AUTHOR.given);
   await dialog.getByLabel('Godina izdanja').fill('2021');
@@ -190,6 +190,7 @@ test.describe('na mobitelu', () => {
     await expectOnServer(browser, path, 'demo-student-12');
     await openPart(page, 'Izvori');
     const { styled } = await styledList(page);
-    await expect(styled).toContainText(title);
+    await expect(styled).toContainText('Stil: FPZG');
+    await expect(styled).toContainText(`${AUTHOR.family}, ${AUTHOR.given} (2021) ${title}. Zagreb: Izmišljena naklada.`);
   });
 });
