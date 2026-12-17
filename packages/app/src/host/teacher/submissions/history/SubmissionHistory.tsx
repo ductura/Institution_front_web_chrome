@@ -1,5 +1,7 @@
 "use client";
 
+import Rounds from "../../../shared/rounds/Rounds";
+
 import { useEffect, useState } from "react";
 import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
@@ -35,6 +37,7 @@ export default function SubmissionHistory(
   }
   return (
     <Card level={2} title={t.title}>
+      {read?.kind === "ready" && <Rounds teacher events={read.events} />}
       <div className={styles.history}>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
