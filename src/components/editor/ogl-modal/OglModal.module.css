@@ -36,6 +36,7 @@
 :global(:root[data-editor-look]) .modalBody h3 { margin-top: 15px; margin-bottom: 8px; }
 :global(:root[data-editor-look]) .flex { display: flex; align-items: center; gap: 9px; }
 :global(:root[data-editor-look]) .between { justify-content: space-between; }
+:global(:root[data-editor-look]) .wrap { flex-wrap: wrap; }
 :global(:root[data-editor-look]) .foot { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; flex-wrap: wrap; }
 :global(:root[data-editor-look]) .field,
 :global(:root[data-editor-look]) .field > span { display: block; }

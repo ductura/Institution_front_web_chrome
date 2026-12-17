@@ -29,10 +29,13 @@ beforeEach(() => {
 });
 afterEach(() => { host.remove(); localStorage.clear(); });
 
+/** Chooses `label` in the native select of the field named `group` (the sample's `.field`: span + select). */
 const press = (label: string, group: string) => {
-  const button = [...host.querySelectorAll(`[role="group"][aria-label="${group}"] button`)].find((b) => b.textContent === label);
-  if (!button) throw new Error(`no button ${label} in ${group}`);
-  act(() => { (button as HTMLButtonElement).click(); });
+  const field = [...host.querySelectorAll("label")].find((l) => l.querySelector(":scope > span")?.textContent === group);
+  const select = field?.querySelector("select");
+  const option = select ? [...select.options].find((o) => o.textContent === label) : undefined;
+  if (!select || !option) throw new Error(`no option ${label} in ${group}`);
+  act(() => { select.value = option.value; select.dispatchEvent(new Event("change", { bubbles: true })); });
 };
 const pressAction = (label: string) => {
   const button = [...host.querySelectorAll("button")].find((b) => b.textContent === label);
@@ -48,7 +51,8 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
   it("shows the three parts: font, reading mode, read-aloud speed", () => {
     mount();
     expect(host.querySelector("dialog")?.getAttribute("aria-labelledby")).toBeTruthy();
-    for (const name of [t.font.label, "Širina retka", t.rate.label]) expect(host.querySelector(`[role="group"][aria-label="${name}"]`)).not.toBeNull();
+    const names = [...host.querySelectorAll("label.field, label[class*=field]")].map((l) => l.querySelector(":scope > span")?.textContent);
+    for (const name of [t.font.label, "Širina retka", t.rate.label]) expect(names).toContain(name);
   });
 
   it("changing the font, the reading mode and the speed changes the stored settings and <html>", () => {
@@ -62,8 +66,6 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
     expect(JSON.parse(localStorage.getItem(READING_PREFS_KEY) ?? "{}")).toMatchObject({ font: "dyslexia", width: "narrow" });
     expect(readAloudRate()).toBe(1.25);
     expect(loadReadAloudRate(localStorage)).toBe(1.25);
-    // The pressed button says so.
-    expect([...host.querySelectorAll(`[role="group"][aria-label="${t.rate.label}"] button`)].find((b) => b.textContent === t.rate.fast)?.getAttribute("aria-pressed")).toBe("true");
   });
 
   it("\"Zadano\" puts every setting back, in storage and on <html>", () => {
@@ -89,10 +91,13 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
     expect(store.get()).toEqual(DEFAULT_READING_PREFS);
   });
 
-  it("shows the visible \"Način čitanja\" heading, the speed note and no word \"poslužitelj\"", () => {
+  it("shows the sample's dialog (heading, close X, check marks), the speed note and no word \"poslužitelj\"", () => {
     mount();
-    expect([...host.querySelectorAll("h3")].some((h) => h.textContent === "Način čitanja")).toBe(true);
+    expect(host.querySelector("dialog h2")?.textContent).toBe(t.title);
+    expect(host.querySelector('dialog header button[aria-label="Zatvori"] svg[aria-hidden="true"]')).not.toBeNull();
+    expect([...host.querySelectorAll("label")].some((l) => l.textContent === t.typewriter && l.querySelector('input[type="checkbox"]'))).toBe(true);
     expect(host.textContent).toContain("Nova brzina vrijedi od sljedeće rečenice.");
+    expect(host.querySelector("[class*=field] select, label select")).not.toBeNull();
     expect(host.textContent?.toLowerCase()).not.toContain("poslužitelj");
   });
 

@@ -46,7 +46,7 @@ export function ReadAloudControls({ editor }: { editor: EditorArg | null }) {
         onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{t.menu} ▾</Button>
       <ContextMenu anchor={anchor} entries={readAloudEntries(snap.state)} label={t.menu} onClose={() => setAnchor(null)}
         onSelect={(id) => { setAnchor(null); run(id); }} />
-      <ReadAloudDialog open={voiceOpen} onClose={() => setVoiceOpen(false)} />
+      <ReadAloudDialog open={voiceOpen} editor={editor} onClose={() => setVoiceOpen(false)} />
     </>
   );
 }
