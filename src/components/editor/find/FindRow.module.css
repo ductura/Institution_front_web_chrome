@@ -86,3 +86,38 @@
   .in, .sel, .btn, .case, .x { height: max(44px, var(--target)); }
   .btn, .case, .x { min-inline-size: 44px; }
 }
+
+/* ED-OGL-7 (7-alati.md, 7): the sample's look for the find row (ogledni-rad editor.css: fields, `.quiet`, `.soft`, `.entry` gold),
+   copied literally. Only while <html data-editor-look> is set; the markup, names, roles and keys are untouched. */
+:global(:root[data-editor-look]) .find { gap: 9px; padding: 8px 14px; font-size: .86rem; }
+:global(:root[data-editor-look]) .find .in,
+:global(:root[data-editor-look]) .find .sel {
+  height: 38px;
+  padding: 10px 12px;
+  background: var(--field);
+  border: 1px solid var(--rule-2);
+  border-radius: 9px;
+  font: 400 .95rem/1.45 var(--ff-ui);
+  text-overflow: ellipsis;
+}
+:global(:root[data-editor-look]) .find .in { width: 190px; }
+:global(:root[data-editor-look]) .find :is(.btn, .case, .x) {
+  height: 34px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid var(--rule-2);
+  border-radius: 8px;
+  color: var(--ink-2);
+  font: 500 .86rem/1.28 var(--ff-ui);
+  transition: background .16s, color .16s, opacity .16s, border-color .16s;
+}
+:global(:root[data-editor-look]) .find .x { width: 34px; padding: 0; border-color: transparent; }
+:global(:root[data-editor-look]) .find .case[aria-pressed="true"] { background: var(--selected); border-color: var(--accent); color: var(--accent); }
+:global(:root[data-editor-look]) .find :is(.btn:hover:not(:disabled), .case:hover, .x:hover) { background: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .find .btn:disabled { opacity: .42; }
+:global(:root[data-editor-look]) .find .msg { color: var(--ink-2); font-size: .86rem; }
+@media (max-width: 640px) {
+  :global(:root[data-editor-look]) .find .in { width: 130px; }
+  :global(:root[data-editor-look]) .find :is(.in, .sel, .btn, .case, .x) { height: max(44px, var(--target)); }
+  :global(:root[data-editor-look]) .find :is(.btn, .case, .x) { min-inline-size: 44px; }
+}
