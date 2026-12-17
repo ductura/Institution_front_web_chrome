@@ -178,10 +178,10 @@ for (const width of [1440, 390]) {
     await show();
     await page.screenshot({ path: info.outputPath(`lekta-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
     await lekta.locator('[data-lekta="cover"]').click();
-    const cover = page.getByRole("dialog", { name: "Podaci za naslovnicu" });
+    const cover = page.getByRole("dialog", { name: "Naslovnica" });
     await expect(cover.getByLabel("Mjesto")).toHaveValue("");
     await cover.getByLabel("Mjesto").fill("Izmišljeni Grad");
-    await cover.getByRole("button", { name: "Spremi naslovnicu" }).click();
+    await cover.getByRole("button", { name: "Spremi", exact: true }).click();
     await expect(lekta).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-work-cover]")).toContainText("Izmišljeni Grad");

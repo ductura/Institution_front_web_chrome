@@ -2,9 +2,10 @@
 
 // WEB-KOSTUR-RADA: the student sees the parts and confirms; nothing is inserted before the confirmation.
 import { useState } from "react";
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 
+import { Foot } from "../shell/sample-parts";
 import type { RuleProfile } from "../rules/profiles";
 import { newWorkSkeletonMessages as t } from "./messages.hr";
 import { applyNewWorkSkeleton, skeletonHeadings } from "./new-work-skeleton";
@@ -18,14 +19,12 @@ export function NewWorkSkeletonDialog({ editor, profile, onClose, onDone }: { ed
     onClose();
   };
   return (
-    <Dialog open sheet title={t.title} error={error} onClose={onClose} actions={<>
-      <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
-      <Button onClick={confirm}>{t.confirm}</Button>
-    </>}>
+    <Dialog open sheet title={t.title} error={error} onClose={onClose}>
       <p>{t.intro}</p>
       {profile && <p>{t.profileLine(profile.label)}</p>}
       <p>{t.partsHeading}</p>
       <ol>{skeletonHeadings(profile).map((title, i) => <li key={`${i}:${title}`}>{title}</li>)}</ol>
+      <Foot cancel={t.cancel} onCancel={onClose} label={t.confirm} icon="Check" onPrimary={confirm} />
     </Dialog>
   );
 }

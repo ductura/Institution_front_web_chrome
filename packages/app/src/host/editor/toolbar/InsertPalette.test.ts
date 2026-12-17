@@ -31,8 +31,23 @@ describe("InsertPalette", () => {
     await render();
     expect(document.body.textContent).toContain("Dodaj u tekst");
     expect(names()).toEqual(["table", "footnote", "formula"]);
-    expect(document.querySelector('[data-insert="table"]')!.textContent).toBe("Tablicas brojem i izvorom");
+    // The sample's commands carry no word beside them; only a command that is off says why.
+    expect(document.querySelector('[data-insert="table"]')!.textContent).toBe("Tablica");
+    expect(document.querySelector('[data-insert="formula"]')!.textContent).toBe("FormulaRad nije u novom obliku.");
     expect((document.querySelector('[data-insert="formula"]') as HTMLButtonElement).disabled).toBe(true);
+  });
+  it("is the sample's entry: icon, name and chevron, in the sample's order", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const mixed: InsertEntry[] = [{ id: "phrase", label: "x" }, { id: "footnote", label: "x" }, { id: "chapter", label: "Novo poglavlje" }, { id: "ours", label: "Moje" }];
+    await act(async () => { root!.render(h(InsertPalette, { open: true, title: "Umetni", entries: mixed, onClose: vi.fn(), onPick: vi.fn() })); });
+    expect(names()).toEqual(["chapter", "footnote", "phrase", "ours"]);
+    const entry = document.querySelector('[data-insert="footnote"]')!;
+    expect(entry.textContent).toBe("Fusnota");
+    expect([...entry.children].map((c) => c.tagName)).toEqual(["svg", "SPAN", "svg"]);
+    expect(entry.querySelector("span")!.firstElementChild!.tagName).toBe("B");
+    expect(entry.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
   });
   it("filters by name or word and says when nothing is left", async () => {
     expect(filterInsertEntries(entries, "  FUS ").map((e) => e.id)).toEqual(["footnote"]);

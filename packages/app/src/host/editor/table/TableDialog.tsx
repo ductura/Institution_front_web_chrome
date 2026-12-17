@@ -3,11 +3,12 @@
 // ED-84: dijalog „Tablica”: ćelije (redak po retku, stupci odvojeni znakom |), zaglavlje, naslov i izvor.
 // ED-OGL-4: izgled oglednog dijaloga (redaka i stupaca, zaglavlje, naslov). Retci i stupci su pogled na isti tekst ćelija.
 // Rezultat izlazi kroz `onConfirm`; dijalog ne dira dokument.
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import type { TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import styles from "../shell/ogl-dialog.module.css";
+import { Foot } from "../shell/sample-parts";
 import {
   MAX_FIGURE_TEXT_CODE_POINTS, MAX_GRID_COLUMNS, MAX_GRID_ROWS, MAX_TABLE_CELLS, STARTER_CELLS, cellCountOf, codePoints, gridSizeOf, resizeGrid, tableInputOf,
 } from "./table-commands.ts";
@@ -50,11 +51,11 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
   const asked = (raw: string, max: number, keep: number) => { const n = Number.parseInt(raw, 10); return Number.isNaN(n) ? keep : clamp(n, max); };
 
   return (
-    <Dialog open={open} sheet title={t.dialogTitle} onClose={onClose} error={message} initialFocus={first}
-      actions={<>
-        <Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>
-        <Button type="button" disabled={result === null} onClick={confirm}>{t.confirm}</Button>
-      </>}>
+    <Dialog open={open} sheet title={t.dialogTitle} onClose={onClose} error={message} initialFocus={first}>
+      {/* The sample's order: the title, rows and columns, the header check; the cells and the source are ours. */}
+      <label className={styles.field}><span>{t.title}</span>
+        <input type="text" value={title} onChange={(event) => edit(setTitle)(event.target.value)} />
+        <small className={styles.note}>{t.counter(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small></label>
       <div className={styles.grid2}>
         <label className={styles.field}><span>{t.rows}</span>
           <input ref={first} type="number" min={1} max={MAX_GRID_ROWS} value={size.rows} data-table-rows=""
@@ -66,15 +67,13 @@ export function TableDialog({ open, onConfirm, onClose }: TableDialogProps) {
       <label className={styles.check}>
         <input type="checkbox" checked={header} onChange={(event) => edit(setHeader)(event.target.checked)} />{t.header}
       </label>
-      <label className={styles.field}><span>{t.title}</span>
-        <input type="text" value={title} onChange={(event) => edit(setTitle)(event.target.value)} />
-        <small className={styles.note}>{t.counter(titleLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small></label>
       <label className={styles.field}><span>{t.cells}</span>
         <textarea value={cells} rows={6} spellCheck={false} data-table-cells="" onChange={(event) => edit(setCells)(event.target.value)} />
         <small className={styles.note}>{cellCount === 0 ? t.empty : t.cellsHint}</small></label>
       <label className={styles.field}><span>{t.source}</span>
         <input type="text" value={source} placeholder={t.sourcePlaceholder} onChange={(event) => edit(setSource)(event.target.value)} />
         <small className={styles.note}>{t.counter(sourceLength, MAX_FIGURE_TEXT_CODE_POINTS)}</small></label>
+      <Foot cancel={t.cancel} onCancel={onClose} label={t.confirm} icon="Table2" onPrimary={confirm} disabled={result === null} />
     </Dialog>
   );
 }

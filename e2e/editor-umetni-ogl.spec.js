@@ -42,20 +42,21 @@ if (process.env.DUCTURA_STOG === '1') {
       await typeParagraph(page, 'Izmišljeni odlomak prije tablice');
       await chooseInsert(page, /^Tablica/);
       const insert = page.getByRole('dialog', { name: 'Tablica', exact: true });
-      await insert.getByLabel(/^Redaka/).fill('2');
-      await insert.getByLabel(/^Stupaca/).fill('2');
-      await insert.getByRole('button', { name: 'Umetni', exact: true }).click();
+      await insert.getByLabel(/^Broj redaka/).fill('2');
+      await insert.getByLabel(/^Broj stupaca/).fill('2');
+      await insert.getByRole('button', { name: 'Dodaj tablicu', exact: true }).click();
       const table = editorOf(page).locator('table').last();
       await expect(table.locator('tr')).toHaveCount(2);
 
       await table.locator('td, th').first().click();
       await chooseInsert(page, /^Uredi tablicu/);
       const edit = page.getByRole('dialog', { name: 'Uredi tablicu', exact: true });
-      await edit.getByLabel(/^Redaka/).fill('3');
-      await edit.getByLabel(/^Stupaca/).fill('3');
-      await edit.getByRole('button', { name: 'Spremi', exact: true }).click();
+      await edit.getByRole('button', { name: 'Dodaj redak ispod' }).click();
       await expect(edit).toBeHidden();
       await expect(table.locator('tr')).toHaveCount(3);
+      await table.locator('td, th').first().click();
+      await chooseInsert(page, /^Uredi tablicu/);
+      await page.getByRole('dialog', { name: 'Uredi tablicu', exact: true }).getByRole('button', { name: 'Dodaj stupac desno' }).click();
       await expect(table.locator('tr').first().locator('th, td')).toHaveCount(3);
     });
 
@@ -65,8 +66,8 @@ if (process.env.DUCTURA_STOG === '1') {
       await chooseInsert(page, /^Poveznica/);
       const dialog = page.getByRole('dialog', { name: 'Poveznica', exact: true });
       await dialog.getByLabel('Tekst', { exact: true }).fill('izmišljena stranica');
-      await dialog.getByLabel('Adresa', { exact: true }).fill('https://primjer.hr/stranica');
-      await dialog.getByRole('button', { name: 'Spremi poveznicu', exact: true }).click();
+      await dialog.getByLabel('Poveznica', { exact: true }).fill('https://primjer.hr/stranica');
+      await dialog.getByRole('button', { name: 'Umetni', exact: true }).click();
       await expect(dialog).toBeHidden();
       const link = editorOf(page).locator('a', { hasText: 'izmišljena stranica' });
       await expect(link).toHaveAttribute('href', 'https://primjer.hr/stranica');
@@ -84,7 +85,7 @@ if (process.env.DUCTURA_STOG === '1') {
       const text = 'Izmišljeni odlomak koji ostaje na mjestu';
       await typeParagraph(page, text);
       await chooseInsert(page, /^Dopuni strukturu rada/);
-      const dialog = page.getByRole('dialog', { name: 'Dopuni strukturu rada', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Struktura rada', exact: true });
       const boxes = dialog.getByRole('checkbox');
       await expect(boxes.first()).toBeChecked();
       const headings = editorOf(page).getByRole('heading');
@@ -108,9 +109,9 @@ if (process.env.DUCTURA_STOG === '1') {
 
       await chooseInsert(page, 'Dopuni mjesto');
       const dialog = page.getByRole('dialog', { name: 'Dopuni mjesto', exact: true });
-      await expect(dialog.getByRole('button', { name: 'Dopuni', exact: true })).toBeDisabled();
+      await expect(dialog.getByRole('button', { name: 'Potvrdi', exact: true })).toBeDisabled();
       await dialog.getByLabel('Što dolazi na označeno mjesto?').fill('(Izmišljeni autor, 2020)');
-      await dialog.getByRole('button', { name: 'Dopuni', exact: true }).click();
+      await dialog.getByRole('button', { name: 'Potvrdi', exact: true }).click();
       await expect(dialog).toBeHidden();
       await expect(editorOf(page)).toContainText('(Izmišljeni autor, 2020)');
       await expect(editorOf(page)).not.toContainText('[?]');

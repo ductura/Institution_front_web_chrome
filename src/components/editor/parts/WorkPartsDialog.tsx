@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 // ED-OGL-4: the sample's sheet and field look.
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
 
 import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
+import { Foot, Note } from "../../../../packages/app/src/host/editor/shell/sample-parts";
 import { workPartsMessages as t } from "./messages.hr";
 
 type TextPart = { readonly enabled: boolean; readonly text: string };
@@ -61,11 +62,12 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
     return <>
       <label className={styles.check}>
         <input type="checkbox" checked={part.enabled} onChange={(event) => update(key, { ...part, enabled: event.target.checked })} />
-        <span>{label}</span></label>
+        {label}</label>
       {part.enabled && <label className={styles.field}><span>{textLabel}</span>
         <textarea value={part.text} placeholder={placeholder} ref={key === initialPart ? initialField : undefined}
           onChange={(event) => update(key, { ...part, text: event.target.value })} />
-        {key === "declaration" && placeholder && <small className={styles.note}>{t.declarationHint}</small>}</label>}
+        </label>}
+      {part.enabled && key === "declaration" && placeholder && <Note>{t.declarationHint}</Note>}
     </>;
   }
 
@@ -73,20 +75,17 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
     return <>
       <label className={styles.check}>
         <input type="checkbox" checked={draft[key]} onChange={(event) => update(key, event.target.checked)} />
-        <span>{t[key]}</span></label>
-      <small className={styles.note}>{t.hints[key]}</small>
+        {t[key]}</label>
+      <Note>{t.hints[key]}</Note>
     </>;
   }
 
   return (
-    <Dialog open sheet title={t.title} error={error} onClose={onClose} initialFocus={initialField} actions={<>
-      <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
-      <Button onClick={apply}>{confirming ? t.confirmOverwrite : t.done}</Button>
-    </>}>
+    <Dialog open sheet title={t.title} error={error} onClose={onClose} initialFocus={initialField}>
       {confirming && <p role="alert" className={styles.error}>{t.overwriteWarning}</p>}
-      <p className={styles.note}>{t.intro}</p>
+      <Note>{t.intro}</Note>
       <h3 className={styles.group}>{t.front}</h3>
-      <p className={styles.note}>{t.frontHint}</p>
+      <Note>{t.frontHint}</Note>
       {textPart("declaration", t.declaration, t.declarationText, declarationTemplate)}
       {textPart("acknowledgments", t.acknowledgments, t.acknowledgmentsText)}
       {toggle("abbreviations")}
@@ -95,6 +94,7 @@ export function WorkPartsDialog({ value, declarationTemplate, initialPart, requi
       {toggle("endnotes")}
       {toggle("index")}
       {textPart("biography", t.biography, t.biographyText, t.biographyPlaceholder)}
+      <Foot cancel={t.cancel} onCancel={onClose} label={confirming ? t.confirmOverwrite : t.done} icon="Check" onPrimary={apply} />
     </Dialog>
   );
 }

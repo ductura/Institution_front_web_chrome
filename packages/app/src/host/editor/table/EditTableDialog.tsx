@@ -1,15 +1,14 @@
 "use client";
 
-// ED-OGL-4: "Uredi tablicu", the sample's dialog over the table the caret is in: the number of rows and columns and the
-// header row, with the same fields as "Tablica". The cells stay (merges and fills follow the added or cut lines).
-import { Button, Dialog } from "@ductura/ui";
-import { useRef, useState } from "react";
+// ED-OGL-4: "Uredi tablicu", the sample's dialog (tools.js l.164): four entries, each one change to the table the caret is in.
+// The document resizes by adding or taking off the last row or column; the header row stays as it is.
+import { Dialog } from "@ductura/ui";
+import { useState } from "react";
 
 import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
-import styles from "../shell/ogl-dialog.module.css";
+import { Entry } from "../shell/sample-parts";
 import { MAX_GRID_COLUMNS, MAX_GRID_ROWS } from "./table-commands.ts";
 import { tableHr as t } from "./messages.hr.ts";
-
 export type EditTableResult = { rows: number; columns: number; header: boolean };
 
 export function EditTableDialog({ table, onConfirm, onClose }: {
@@ -18,35 +17,20 @@ export function EditTableDialog({ table, onConfirm, onClose }: {
   onConfirm: (result: EditTableResult) => boolean;
   onClose: () => void;
 }) {
-  const [rows, setRows] = useState(String(table.rows.length));
-  const [columns, setColumns] = useState(String(table.rows[0]?.length ?? 1));
-  const [header, setHeader] = useState(table.header);
-  const [refused, setRefused] = useState(false);
-  const first = useRef<HTMLInputElement>(null);
-  const r = Number.parseInt(rows, 10);
-  const c = Number.parseInt(columns, 10);
-  const valid = Number.isInteger(r) && Number.isInteger(c) && r >= 1 && c >= 1 && r <= MAX_GRID_ROWS && c <= MAX_GRID_COLUMNS;
-  const empty = rows.trim() === "0" || columns.trim() === "0";
-  const message = refused ? t.editRefused : empty ? t.editKeepOne : undefined;
-  const save = () => { if (valid && !onConfirm({ rows: r, columns: c, header })) setRefused(true); };
+  const [message, setMessage] = useState<string>();
+  const rows = table.rows.length;
+  const columns = table.rows[0]?.length ?? 1;
+  const go = (nextRows: number, nextColumns: number) => {
+    if (nextRows < 1 || nextColumns < 1) { setMessage(t.editKeepOne); return; }
+    if (nextRows > MAX_GRID_ROWS || nextColumns > MAX_GRID_COLUMNS) { setMessage(t.editRefused); return; }
+    if (!onConfirm({ rows: nextRows, columns: nextColumns, header: table.header })) setMessage(t.editRefused);
+  };
   return (
-    <Dialog open sheet title={t.editTitle} onClose={onClose} error={message} initialFocus={first}
-      actions={<>
-        <Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>
-        <Button type="button" disabled={!valid} onClick={save}>{t.editSave}</Button>
-      </>}>
-      <p className={styles.note}>{t.editHint}</p>
-      <div className={styles.grid2}>
-        <label className={styles.field}><span>{t.rows}</span>
-          <input ref={first} type="number" min={1} max={MAX_GRID_ROWS} value={rows} data-table-rows=""
-            onChange={(event) => { setRows(event.target.value); setRefused(false); }} /></label>
-        <label className={styles.field}><span>{t.columns}</span>
-          <input type="number" min={1} max={MAX_GRID_COLUMNS} value={columns} data-table-columns=""
-            onChange={(event) => { setColumns(event.target.value); setRefused(false); }} /></label>
-      </div>
-      <label className={styles.check}>
-        <input type="checkbox" checked={header} onChange={(event) => { setHeader(event.target.checked); setRefused(false); }} />{t.header}
-      </label>
+    <Dialog open sheet title={t.editTitle} onClose={onClose} error={message}>
+      <Entry icon="Plus" title={t.addRow} data-edit-table="addRow" onClick={() => go(rows + 1, columns)} />
+      <Entry icon="Plus" title={t.addColumn} data-edit-table="addColumn" onClick={() => go(rows, columns + 1)} />
+      <Entry icon="Minus" title={t.removeRow} data-edit-table="removeRow" onClick={() => go(rows - 1, columns)} />
+      <Entry icon="Minus" title={t.removeColumn} data-edit-table="removeColumn" onClick={() => go(rows, columns - 1)} />
     </Dialog>
   );
 }

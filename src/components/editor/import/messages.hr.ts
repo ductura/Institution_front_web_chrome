@@ -1,11 +1,13 @@
 export const importMessages = {
-  title: "Uvoz postojećeg teksta",
-  note: "Tekst napisan prije Ducture dobiva oznaku uvezeno, vrijeme uvoza i Vašu izjavu. Mentor ga vidi kao uvezen, a ne kao tekst nepoznatog podrijetla.",
+  // The sample's import dialog: title "Uvezi tekst", button "Umetni tekst", the word count of the file in its infoBox.
+  title: "Uvezi tekst",
+  note: "Umetnut će se običan tekst na kraj rada. Oblikovanje, tablice i slike se ne prenose. Uvoz će ostati zabilježen kao uvezen tekst, uz vrijeme uvoza i Vašu izjavu.",
+  words: (count: number) => `${count} riječi`,
   body: "Tekst",
   bodyHint: "Zalijepite tekst. Odlomke odvojite praznim retkom.",
   file: "Ili datoteka (.txt, .md)",
   declaration: "Potvrđujem da je ovo moj tekst, nastao prije prelaska na Ducturu.",
-  submit: "Uvezi na kraj rada",
+  submit: "Umetni tekst",
   cancel: "Odustani",
   done: (count: number) => `Uvezeno ${count} riječi, označeno kao uvezeno.`,
   empty: "Nema teksta za uvoz.",

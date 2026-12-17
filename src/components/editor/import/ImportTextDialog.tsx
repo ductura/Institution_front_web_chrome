@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 // ED-OGL-4: the sample's sheet and field look.
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
 
 import styles from "../../../../packages/app/src/host/editor/shell/ogl-dialog.module.css";
+import { Foot, InfoBox, Note } from "../../../../packages/app/src/host/editor/shell/sample-parts";
 import { importMessages as t } from "./messages.hr";
 import { IMPORT_MAX_CHARS, isRefusal, isTextFile, prepareImport, type TextImport } from "./text-import";
 
@@ -24,6 +25,8 @@ export function ImportTextDialog({ onImport, onClose, now = () => new Date() }: 
   const [reading, setReading] = useState(false);
   /** Id of the latest file read or edit; an older read finishing later is ignored. */
   const latest = useRef(0);
+
+  const words = text.trim() === "" ? 0 : text.trim().split(/\s+/u).length;
 
   const readFile = async (file: File | undefined) => {
     if (!file) return;
@@ -50,21 +53,22 @@ export function ImportTextDialog({ onImport, onClose, now = () => new Date() }: 
   };
 
   return (
-    <Dialog open sheet title={t.title} onClose={onClose} actions={<>
-      <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
-      <Button disabled={reading} onClick={submit}>{t.submit}</Button>
-    </>}>
-      <p className={styles.note}>{t.note}</p>
+    <Dialog open sheet title={t.title} onClose={onClose} error={error || undefined}>
+      {/* The sample's order: infoBox (what is imported, how many words), the excerpt, the note, the footer. Paste and file are ours. */}
       <label className={styles.field}><span>{t.body}</span>
-        <textarea value={text} rows={8} onChange={(event) => { latest.current += 1; setReading(false); setText(event.target.value); setError(""); }} />
-        <small className={styles.note}>{t.bodyHint}</small></label>
+        <textarea value={text} rows={8} placeholder={t.bodyHint} onChange={(event) => { latest.current += 1; setReading(false); setText(event.target.value); setError(""); }} /></label>
       <label className={styles.field}><span>{t.file}</span>
         <input type="file" accept=".txt,.md,text/plain,text/markdown"
           onChange={(event) => { void readFile(event.target.files?.[0]); event.target.value = ""; }} /></label>
+      {words > 0 && <>
+        <InfoBox title={t.body}><p>{t.words(words)}</p></InfoBox>
+        <blockquote className={styles.excerpt}>{text.trim().slice(0, 550)}</blockquote>
+      </>}
+      <Note>{t.note}</Note>
       <label className={styles.check}>
         <input type="checkbox" checked={declared} onChange={(event) => { setDeclared(event.target.checked); setError(""); }} />
-        <span>{t.declaration}</span></label>
-      <p role="alert" className={styles.error}>{error}</p>
+        {t.declaration}</label>
+      <Foot cancel={t.cancel} onCancel={onClose} label={t.submit} icon="FileUp" onPrimary={submit} disabled={reading} />
     </Dialog>
   );
 }
