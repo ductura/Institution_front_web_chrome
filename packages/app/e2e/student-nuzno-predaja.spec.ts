@@ -75,7 +75,7 @@ const submitLink = (page: Page) => page.getByRole("region", { name: "Predaja rad
 async function openWorkTab(page: Page, width: number) {
   await skipGuide(page);
   if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
-  await page.getByRole("tab", { name: "Mentor" }).click();
+  await page.getByRole("tab", { name: /^Rad/ }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
   await submitLink(page).scrollIntoViewIfNeeded();
 }
@@ -159,7 +159,7 @@ for (const [name, declaration, words, missing] of [
 
     await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await skipGuide(page);
-    await page.getByRole("tab", { name: "Mentor" }).click();
+    await page.getByRole("tab", { name: /^Rad/ }).click();
     await page.getByRole("button", { name: "Proba predaje" }).click();
     const dialog = page.getByRole("dialog", { name: "Proba predaje" });
     await expect(dialog.getByText(words, { exact: true })).toBeVisible();

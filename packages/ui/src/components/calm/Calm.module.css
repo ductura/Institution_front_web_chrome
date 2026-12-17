@@ -156,8 +156,8 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
 .highlight .meta { font: 450 14px/1.4 var(--ff-ui); color: var(--ink-2); }
 .highlight > .actions { justify-content: start; gap: 16px; }
 .highlight > .details { padding-block-start: 4px; }
-/* The right column (a large time, a figure), behind a hairline. */
-.aside { grid-area: aside; align-self: stretch; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 4px 14px; text-align: center; border-inline-start: 0.8px solid var(--calm-line-2); font: 550 14px/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; }
+/* The right column (a large time, a figure), set apart by space alone: no stripe at its left edge. */
+.aside { grid-area: aside; align-self: stretch; display: grid; align-content: center; justify-items: center; gap: 10px; padding: 4px 14px 4px 28px; text-align: center; font: 550 14px/1.2 var(--ff-ui); font-variant-numeric: lining-nums tabular-nums; }
 .aside b { font: 400 50px/1 var(--ff-display); letter-spacing: -1.6px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -173,5 +173,12 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
   .title { font-size: 20px; line-height: 26px; }
   .highlight, .highlight[data-aside] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "aside" "actions" "details"; gap: 16px; padding: 22px 20px; }
   .highlight .title { font-size: 28px; line-height: 33px; }
-  .aside { justify-items: start; text-align: start; padding: 14px 0 0; border-inline-start: 0; border-block-start: 0.8px solid var(--calm-line-2); }
+  .aside { justify-items: start; text-align: start; padding: 14px 0 0; border-block-start: 0.8px solid var(--calm-line-2); }
 }
+
+:global(html[data-look="Compact"]) .row { padding-block: 6px; }
+:global(html[data-look="Minimal"]) .row { border-color: transparent; box-shadow: none; }
+:global(html[data-look="Glass"]) .row { background-color: var(--mist); }
+:global(html[data-look="Focus"]) .row { padding-block: 22px; }
+
+:global(html[data-look] [data-page="true"]) .row .title { font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }

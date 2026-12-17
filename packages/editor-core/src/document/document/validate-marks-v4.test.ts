@@ -54,6 +54,7 @@ describe("marks (§3, classes 48 and 49)", () => {
   const all = [
     "bold",
     "italic",
+    "underline",
     "sup",
     { color: "#f2d24b", type: "highlight" },
     { lang: "en", type: "lang" },
@@ -66,6 +67,7 @@ describe("marks (§3, classes 48 and 49)", () => {
     expect(MARK_V4_ORDER).toEqual([
       "bold",
       "italic",
+      "underline",
       "sup",
       "sub",
       "highlight",
@@ -101,7 +103,7 @@ describe("marks (§3, classes 48 and 49)", () => {
     expect(errorsOf(["bold", "bold"])).toEqual([["$.m[1]", "MARKS_DUPLICATE"]]);
     expect(errorsOf(["imported", "bold"])).toEqual([["$.m", "MARKS_UNSORTED"]]);
     expect(errorsOf([{ lang: "en", type: "lang" }, "sup"])).toEqual([["$.m", "MARKS_UNSORTED"]]);
-    for (const bad of [{ type: "bold" }, "lang", "paste", "aitext", "Bold", 1, null, ["bold"]]) {
+    for (const bad of [{ type: "bold" }, { type: "underline" }, "lang", "paste", "aitext", "Bold", 1, null, ["bold"]]) {
       expect(errorsOf([bad])).toEqual([["$.m[0]", "MARK_INVALID"]]);
     }
     expect(errorsOf([{ lang: "en", type: "lang", l: "en" }])).toEqual([

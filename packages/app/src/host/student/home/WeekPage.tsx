@@ -1,0 +1,327 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { appHref } from "../../../../../../src/components/index.ts";
+import { createApi, signInHref } from "../../../../../../src/client/api.ts";
+import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
+import { LoadAlert } from "../../states/States";
+import { StudentDenied } from "../read/denied";
+import { readMyWorks, type WorksRead } from "../read/works.ts";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
+import { useHost } from "../../context";
+import type { Base } from "../../../bases";
+import { useHomeClock } from "./clock";
+import { rowClock } from "./format";
+import { flatRows, rowRoute, type TaskRow } from "./model";
+import { homeText as t } from "./messages.hr";
+import { isTemporaryPlan, loadSteps, PLAN_KEY_PREFIX, saveSteps, setDone, type Step } from "./plan";
+import { TasksSkeleton } from "./TasksDesk";
+import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { SegmentedControl } from "@ductura/ui";
+import monthStyle from "./month.module.css";
+import styles from "./WeekPage.module.css";
+
+const w = t.week;
+
+export type DayDeadline = { readonly row: TaskRow };
+export type DayStep = { readonly row: TaskRow; readonly step: Step };
+export type DayItems = { readonly day: string; readonly deadlines: readonly DayDeadline[]; readonly steps: readonly DayStep[] };
+
+/** The deadlines due on each day and the steps planned for it, in the order of the day (deadlines by time). */
+export function itemsByDay(days: readonly string[], rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>): DayItems[] {
+  const buckets = new Map(days.map(day => [day, { day, deadlines: [] as DayDeadline[], steps: [] as DayStep[] }]));
+  for (const row of rows) {
+    const due = zagrebDayOf(row.dueAt);
+    if (due) buckets.get(due)?.deadlines.push({ row });
+    for (const step of plans.get(row.id) ?? []) {
+      if (step.day) buckets.get(step.day)?.steps.push({ row, step });
+    }
+  }
+  for (const { deadlines } of buckets.values()) {
+    deadlines.sort((a, b) => Date.parse(a.row.dueAt) - Date.parse(b.row.dueAt));
+  }
+  return [...buckets.values()];
+}
+
+/** The steps saved for each task of the list. Read after mount, so the server's markup and the first render agree. */
+function usePlans(rows: readonly TaskRow[]) {
+  const [plans, setPlans] = useState<ReadonlyMap<string, readonly Step[]>>(new Map());
+  const reload = useCallback(() => setPlans(new Map(rows.map((row) => [row.id, loadSteps(row.id)] as const))), [rows]);
+  useEffect(() => {
+    reload();
+    // Another tab of this browser changed a plan (or cleared the store).
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key.startsWith(PLAN_KEY_PREFIX)) reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [reload]);
+  // Each change is made to the plan as saved now, never to this tab's older copy.
+  const toggle = (taskId: string, stepId: string, done: boolean) => {
+    saveSteps(taskId, setDone(loadSteps(taskId), stepId, done));
+    reload();
+  };
+  return { plans, toggle };
+}
+
+function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: boolean; now: number; base: Base; toggle: (taskId: string, stepId: string, done: boolean) => void }) {
+  const { day, deadlines, steps } = items;
+  const headingId = `mt-${day}`;
+  const empty = deadlines.length === 0 && steps.length === 0;
+  return (
+    <li className={styles.day} data-empty={empty || undefined} data-today={today || undefined} aria-labelledby={headingId} {...(today ? { "aria-current": "date" as const } : {})}>
+      <h2 id={headingId} className={styles.dayHead}>
+        <span className={styles.dayName}>{weekdayName(day)}</span>
+        <span className={styles.dayDate}>{shortDay(day)}</span>
+        {today ? <span className={styles.todayWord}>{w.today}</span> : null}
+      </h2>
+      <div className={styles.content}>
+      {empty ? <p className={styles.none}>{w.empty}</p> : null}
+      {deadlines.length === 0 ? null : (
+        <ul className={styles.items} aria-label={`${w.deadlines}, ${longDay(day)}`}>
+          {deadlines.map(({ row }) => {
+            const clock = rowClock(row.dueAt, now);
+            // An unknown state is never called late; a submitted work is not either.
+            const passed = clock?.day === "Prošao" && row.kind !== "predano" && row.unknown !== true;
+            return (
+              <li key={row.id} className={styles.item}>
+                <span className={styles.course}>{row.course}</span>
+                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+                <span className={styles.meta}>
+                  {clock === null ? null : <span>{w.deadlineAt.replace("{time}", clock.time)}</span>}
+                  {row.kind === "predano" ? <span>{w.submitted}</span> : null}
+                  {passed ? <span>{w.passed}</span> : null}
+                  {row.unknown === true ? <span>{w.stateUnknown}</span> : null}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {steps.some(({ row }) => isTemporaryPlan(row.id)) ? <p role="alert" className={styles.meta}>{t.plan.temporary}</p> : null}
+      {steps.length === 0 ? null : (
+        <ul className={styles.items} aria-label={`${w.steps}, ${longDay(day)}`}>
+          {steps.map(({ row, step }) => (
+            <li key={`${row.id}:${step.id}`} className={styles.item}>
+              <label className={styles.stepLabel} data-done={step.done || undefined}>
+                <input type="checkbox" checked={step.done} aria-label={w.toggleStep.replace("{text}", step.text)}
+                  onChange={(event) => toggle(row.id, step.id, event.target.checked)} />
+                <span>{step.text}</span>
+              </label>
+              <span className={styles.course}>{row.course}</span>
+              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+            </li>
+          ))}
+        </ul>
+      )}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * FUN-MOJ-TJEDAN: the week by day, Monday to Sunday: the deadlines due on each day and the steps of Moj plan the
+ * student set for it. The plan never moves a deadline; finished steps say nothing of the submission.
+ */
+export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
+  const todayDay = zagrebDayOf(now) ?? "1970-01-01";
+  const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
+  const [monthly, setMonthly] = useReturnState("week:monthly", false);
+  const [selected, select] = useReturnState("week:selected", todayDay);
+  useReturnScroll();
+  const thisWeek = weekStart(todayDay);
+  const days = useMemo(() => weekDays(start), [start]);
+  const { plans, toggle } = usePlans(rows);
+  const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const nextDay = useMemo(() => {
+    if (monthly || items.some(item => item.deadlines.length || item.steps.length)) return null;
+    // Scan actual dates, independently of how many empty weeks lie between them.
+    const after = addDays(start, 7);
+    let next: string | null = null;
+    for (const row of rows) {
+      const due = zagrebDayOf(row.dueAt);
+      if (due && due >= after && (!next || due < next)) next = due;
+      for (const { day } of plans.get(row.id) ?? []) {
+        if (day && day >= after && (!next || day < next)) next = day;
+      }
+    }
+    return next;
+  }, [monthly, items, start, rows, plans]);
+  const title = w.weekOf.replace("{title}", weekTitle(start));
+  return (
+    <section className={styles.desk} aria-label={w.heading}>
+      <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
+        options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
+        onChange={(mode) => {
+          if (mode === "month") select(weekStart(selected) === start ? selected : start);
+          else setStart(weekStart(selected));
+          setMonthly(mode === "month");
+        }} />
+      {monthly ? (
+        <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
+          now={now} base={base} toggle={toggle} />
+      ) : <>
+      <div className={styles.bar}>
+        <h2 ref={heading} tabIndex={-1} className={styles.weekTitle} aria-live="polite">{title}</h2>
+        <div className={styles.nav} role="group" aria-label={w.nav}>
+          <button type="button" className={styles.navBtn} aria-label={w.previous} onClick={() => setStart(addDays(start, -7))}>{w.previousShort}</button>
+          <button type="button" className={styles.navBtn} disabled={start === thisWeek} onClick={() => setStart(thisWeek)}>{w.thisWeek}</button>
+          <button type="button" className={styles.navBtn} aria-label={w.next} onClick={() => setStart(addDays(start, 7))}>{w.nextShort}</button>
+        </div>
+      </div>
+      {nextDay && (
+        <button type="button" className={`${styles.navBtn} ${styles.jump}`} onClick={() => {
+          setStart(weekStart(nextDay));
+          select(nextDay);
+          heading.current?.focus();
+        }}>Preskoči na {longDay(nextDay)}</button>
+      )}
+      <ol className={styles.days} aria-label={w.daysLabel}>
+        {items.map((entry) => <DayCard key={entry.day} items={entry} today={entry.day === todayDay} now={now} base={base} toggle={toggle} />)}
+      </ol>
+      </>}
+    </section>
+  );
+}
+
+const arrowStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
+
+function Month({ rows, plans, selected, select, today, now, base, toggle }: {
+  rows: readonly TaskRow[]; plans: ReadonlyMap<string, readonly Step[]>; selected: string;
+  select: (day: string) => void; today: string; now: number; base: Base;
+  toggle: (taskId: string, stepId: string, done: boolean) => void;
+}) {
+  const [preview, setPreview] = useState<string | null>(null);
+  // Navigation keys may preview another month without changing the saved selection.
+  const [cursor, setCursor] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const cursorDay = cursor ?? selected;
+  useLayoutEffect(() => {
+    if (cursor) grid.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+  }, [cursor]);
+  const first = cursorDay.slice(0, 7) + "-01";
+  const next = addDays(first, 31).slice(0, 7) + "-01";
+  // Hover should not convert every task to a Zagreb date again.
+  const entries = useMemo(() => {
+    const days = Array.from({ length: Number(addDays(next, -1).slice(-2)) }, (_, i) => addDays(first, i));
+    return itemsByDay(days, rows, plans);
+  }, [first, next, rows, plans]);
+  const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === cursorDay);
+  const choose = (day: string) => {
+    setPreview(null);
+    setCursor(null);
+    select(day);
+  };
+  const offset = weekDays(weekStart(first)).indexOf(first);
+  const label = new Intl.DateTimeFormat("hr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
+  return (
+    <>
+      <div className={styles.bar}>
+        <h2 className={styles.weekTitle} aria-live="polite">{label}</h2>
+        <div className={styles.nav}>
+          <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => choose(addDays(first, -1).slice(0, 7) + "-01")}>←</button>
+          <button type="button" className={styles.navBtn} onClick={() => choose(today)}>Danas</button>
+          <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => choose(next)}>→</button>
+        </div>
+      </div>
+      <div className={monthStyle.legend}>
+        <span className={monthStyle.due}>{w.deadlines}</span>
+        <span className={monthStyle.plan}>{w.steps}</span>
+      </div>
+      <div ref={grid} className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}>
+        {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => <span key={d}>{d}</span>)}
+        {entries.slice(0, offset).map(({ day }) => <span key={"pad" + day} />)}
+        {entries.map(({ day, deadlines, steps }) => {
+          const summary = deadlines[0]?.row.title ?? steps[0]?.step.text;
+          const count = deadlines.length + steps.length;
+          return (
+            <button key={day} type="button" aria-pressed={day === selected} aria-current={day === today ? "date" : undefined}
+              aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
+              aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown Escape"
+              aria-controls="month-agenda" tabIndex={day === cursorDay ? 0 : -1}
+              onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(day); }}
+              onFocus={() => setCursor(day)}
+              onBlur={event => {
+                if (!grid.current?.contains(event.relatedTarget)) {
+                  setCursor(current => current === day ? null : current);
+                }
+              }}
+              onKeyDown={event => {
+                if (event.altKey || event.metaKey || event.ctrlKey || (event.shiftKey && !arrowStep.has(event.key))) return;
+                let target: string;
+                switch (event.key) {
+                  case "Escape": target = selected; break;
+                  case "Home": target = weekStart(day); break;
+                  case "End": target = addDays(weekStart(day), 6); break;
+                  case "PageUp": target = adjacentMonth(day, -1); break;
+                  case "PageDown": target = adjacentMonth(day, 1); break;
+                  default: {
+                    const step = arrowStep.get(event.key);
+                    if (step === undefined) return;
+                    target = addDays(day, step);
+                  }
+                }
+                event.preventDefault();
+                setPreview(null);
+                setCursor(target);
+              }}
+              onClick={() => choose(day)}>
+              <span className={monthStyle.date}>
+                {Number(day.slice(-2))}
+                {count > 0 && <span aria-hidden="true" className={monthStyle.marks}>
+                  {deadlines.length > 0 && <span className={monthStyle.due} />}
+                  {steps.length > 0 && <span className={monthStyle.plan} />}
+                  {count > 1 && <span>{count > 99 ? "99+" : count}</span>}
+                </span>}
+              </span>
+              {summary && <small>{summary}</small>}
+            </button>
+          );
+        })}
+      </div>
+      <ol id="month-agenda" className={styles.days} aria-live="polite">
+        {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} />}
+      </ol>
+    </>
+  );
+}
+
+/** Student: "Moj tjedan". The same read of the student's works as "Moji zadaci"; no call of its own. */
+export function WeekPage() {
+  const { base } = useHost();
+  // Refreshed while the page stays open, so a passed deadline, "Danas" and "Ovaj tjedan" follow the clock.
+  const now = useHomeClock();
+  const [read, setRead] = useState<WorksRead | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setRead(null);
+    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => { if (live) setRead(result); });
+    return () => { live = false; };
+  }, [attempt]);
+  const rows = useMemo(() => (read !== null && read.kind === "ready" ? flatRows(read.courses, read.states) : []), [read]);
+
+  let body;
+  if (read === null || now === null) body = <TasksSkeleton label={t.loading} />;
+  else if (read.kind === "signedOut") {
+    body = (
+      <div className={styles.state}>
+        <p role="status">{t.signedOut}</p>
+        <p><a className="btn" href={signInHref(appHref(base, "/student/moj-tjedan"))}>{t.signIn}</a></p>
+      </div>
+    );
+  } else if (read.kind === "denied") body = <StudentDenied base={base} />;
+  else if (read.kind === "unavailable") body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
+  else body = <WeekDesk rows={rows} now={now} base={base} />;
+  return (
+    <div className={styles.wrap}>
+      <div className={styles.hero}>
+        <h1>{w.heading}</h1>
+        <p className={styles.lead}>{w.lead}</p>
+      </div>
+      {body}
+    </div>
+  );
+}

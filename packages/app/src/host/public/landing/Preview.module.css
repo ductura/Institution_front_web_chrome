@@ -14,6 +14,107 @@
 .local {
   font-size: 13px;
   color: var(--ink-3);
+  margin-inline-start: auto;
+}
+
+/* DIZ-JAVNA-DORADE B: start and stop of the guided example, and the question before the visitor's text is overwritten. */
+.top {
+  flex-wrap: wrap;
+}
+
+.demo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.demoRun,
+.demoReset,
+.keep,
+.overwrite {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rule-2);
+  background: var(--card);
+  color: var(--ink);
+  font: 500 14px var(--ff-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.demoRun:hover,
+.demoReset:hover,
+.keep:hover,
+.overwrite:hover {
+  background: var(--hover);
+}
+
+.demoRun:focus-visible,
+.demoReset:focus-visible,
+.keep:focus-visible,
+.overwrite:focus-visible {
+  outline-offset: 3px;
+}
+
+.demoReset {
+  border-color: transparent;
+  background: none;
+  color: var(--ink-3);
+}
+
+.demoIcon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.demoHalt {
+  display: none;
+}
+
+.demoRun[data-running="true"] .demoPlay {
+  display: none;
+}
+
+.demoRun[data-running="true"] .demoHalt {
+  display: inline;
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule-2);
+  border-radius: 14px;
+  background: var(--card);
+  font-size: 14px;
+  color: var(--ink-2, var(--ink));
+}
+
+.confirm[hidden] {
+  display: none;
+}
+
+.confirm > span {
+  flex: 1 1 240px;
+}
+
+.demoNote {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Student / Teacher: a --card capsule with a rule, the chosen one on --hover; the thumb springs a little and can be dragged. */
@@ -1664,6 +1765,9 @@
 }
 
 @media (max-width: 640px) {
+  .demo { flex-wrap: wrap; max-width: 100%; }
+  .demoRun, .demoReset, .keep, .overwrite { white-space: normal; overflow-wrap: anywhere; }
+
   .mobileHide,
   .local {
     display: none;

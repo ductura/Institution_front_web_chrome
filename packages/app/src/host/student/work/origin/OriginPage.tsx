@@ -2,7 +2,7 @@
 
 // PIL-P1-SASTAV-STUDENT: /student/radni-prostor/<assignmentId>/podrijetlo-teksta, the student's view of the composition of their own work
 // (P-1 rule 2.2: student and teacher see the same). The work's document is found as on the other student pages
-// (useWorkDocument): a submitted work names it in the signed receipt; a work in progress reads as unavailable.
+// (useWorkDocument): submitted work uses the signed receipt and a draft uses the student's own works list.
 import { notFound } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 

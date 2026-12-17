@@ -140,3 +140,30 @@ export const countersHr = {
   over: (n: number) => `Gornja granica je prekoračena za ${n} riječi.`,
   rangeScope: "Opseg se mjeri na cijelom radu.",
 };
+
+// STUD-5: the package's "Provjera" panel at the top of the first screen of Pregled (no middle dots; commas instead).
+export const provjeraHr = {
+  title: "Provjera",
+  rules: "Pravila profila",
+  toReview: (n: number) => `Za pregled ${n}`,
+  nothingOpen: "Nema otvorenih upozorenja",
+  cardText: "Usporedba s odabranim profilom i uputama zadatka.",
+  chapters: "Poglavlja",
+  chaptersNone: "Rad još nema poglavlja.",
+  chaptersOk: "Sva poglavlja imaju tekst.",
+  chaptersEmpty: (names: string, n: number) => `Bez teksta: ${names}${n > 4 ? ` i još ${n - 4}` : ""}`,
+  range: "Opseg",
+  rangeWords: (shown: string, n: number) => `${shown} ${plural(n, "riječ", "riječi", "riječi")}`,
+  sources: "Izvori",
+  sourcesNone: "Rad još nema navoda iz izvora.",
+  sourcesCited: (shown: string, n: number) => `${shown} ${plural(n, "navod", "navoda", "navoda")} u radu`,
+  holes: "Mjesta za dopunu",
+  holesNone: "Nema oznake za dopunu.",
+  holesSome: (n: number) => `${n} ${plural(n, "mjesto čeka", "mjesta čekaju", "mjesta čeka")} dopunu`,
+  mentor: "Mentor",
+  mentorText: "Teme i povratne informacije mentora.",
+  page: "Oblik stranice",
+  pageText: "Postavke izvoza prema profilu.",
+  note: "Orijentacijska provjera. Bez ocjene sadržaja ili autorstva.",
+  rehearsal: "Proba predaje",
+} as const;

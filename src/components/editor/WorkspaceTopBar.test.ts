@@ -128,12 +128,18 @@ describe("the one top bar", () => {
         createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", context: "Izmišljeni kolegij, Esej", dueAt: DUE, now, online: true, theme: "dark", onTheme: () => {} })),
     );
 
-  it("puts the tools in the middle, Fokus beside Predaja rada, and leaves the view tools to the menus", () => {
+  it("pairs the Ductura mark with the named link back to assignments", () => {
+    const html = one(Date.parse("2027-01-01T10:00:00Z"));
+    expect(html).toMatch(/<a[^>]*href="\/student\/moji-zadaci"[^>]*aria-label="Ductura: [^"]+"[^>]*><svg[^>]*viewBox="0 0 120 120"[^>]*aria-hidden="true"/);
+    expect(html).toContain(">Ductura</span></a>");
+  });
+
+  it("puts the tools in the middle, keeps Fokus out of the bar (package), and leaves the view tools to the menus", () => {
     const html = one(Date.parse("2027-01-01T10:00:00Z"));
     expect(html).toContain("data-one-bar");
     expect(html).toContain('<div data-tools="">alati</div>');
-    expect(html).toContain(`>${t.workspace.focus}</button>`);
-    expect(html.indexOf(t.workspace.focus)).toBeLessThan(html.indexOf(t.workspace.submitWork));
+    expect(html).not.toContain('data-tool-bar="focus"');
+    expect(html).toContain("Predaj rad");
     expect(html).not.toContain(t.workspace.sheetThemeLight);
   });
 
@@ -144,6 +150,20 @@ describe("the one top bar", () => {
     );
     expect(html).toContain("data-one-bar");
     expect(html).not.toContain("data-save-dot=");
+  });
+
+  it("puts the count on the Provjera tab, the send icon on Predaj rad and the short save word with the whole one as its name (STUD-3)", () => {
+    const html = renderToStaticMarkup(
+      createElement(TopBarCenterSlot.Provider, { value: createElement("div", null) },
+        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "x", online: true, theme: "light", onTheme: () => {}, before: 2, saved: { text: "Spremljeno na uređaju", dot: "ok" } })),
+    );
+    // Round 7: no visible badge (the package has none); the count is in the tab's name and title.
+    expect(html).not.toMatch(/Provjera<b/);
+    expect(html).toMatch(/<button[^>]*aria-label="Provjera: [^"]*"[^>]*title="Provjera: [^"]*"/);
+    expect(html).not.toContain("data-count=");
+    expect(html).toMatch(/<a[^>]*aria-label="Predaj rad: [^"]*"[^>]*><svg/);
+    expect(html).toContain('aria-label="Spremljeno na uređaju"');
+    expect(html).toContain('aria-hidden="true">Spremljeno</span>');
   });
 
   it("says the whole deadline, and says it once it is near or past", () => {

@@ -50,6 +50,7 @@ export type N17Card = {
   readonly rows: readonly N17Row[] | null;
   /** F4-PM2-R08: the accommodation marks of this assignment could not be read (said once, never as unmarked). */
   readonly accommodationsUnavailable?: boolean;
+  readonly loadMarks?: () => Promise<ReadonlyMap<string, boolean> | null>;
 };
 
 export type N17Read =

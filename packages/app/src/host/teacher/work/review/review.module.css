@@ -25,3 +25,30 @@
     break-inside: auto;
   }
 }
+
+.playback { min-width: 0; }
+.replayActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 12px;
+}
+.replayActions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  font-size: .875rem;
+}
+.replayActions .play {
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding-inline: 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-decoration: none;
+}
+.replayActions .play:hover { background: var(--accent-hover); }
+.replayActions .play:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }

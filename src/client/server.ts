@@ -71,12 +71,8 @@ export function hostForwarder(
     const url = new URL(request.url);
     const underBase = basePath !== "" && url.pathname.startsWith(basePath + SERVER_PREFIX);
     if (underBase) url.pathname = url.pathname.slice(basePath.length);
-    const withBody = request.method !== "GET" && request.method !== "HEAD";
-    const own = !underBase ? request : new Request(url, {
-      method: request.method,
-      headers: request.headers,
-      body: withBody ? await request.arrayBuffer() : undefined,
-    });
-    return forwardToServer(own, institutionServerUrl(env), transport, clientIpStamp(request.headers, env, now));
+    // Read rewritten bodies before signing as before, but pass the buffer straight through.
+    const body = underBase && request.method !== "GET" && request.method !== "HEAD" ? await request.arrayBuffer() : undefined;
+    return forwardToServer(request, institutionServerUrl(env), transport, clientIpStamp(request.headers, env, now), { url, body });
   };
 }

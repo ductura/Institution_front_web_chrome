@@ -36,6 +36,21 @@ describe("PIL-P1-PODUDARANJE-KARTA: read", () => {
     for (const [, init] of transport.mock.calls) expect(init?.method).toBe("GET");
   });
 
+  it("NF-NAS-6B: carries the matched characters and the basis of API 1.252.0 from the composition answer", async () => {
+    const parts = fakeParts(4).map((p) => ({ ...p, characters: p.kind === "assistant_match" ? 120 : 0, changes: p.kind === "assistant_match" ? 4 : 0 }))
+      .map((p) => (p.kind === "typed" ? { ...p, percent: 96, characters: 2880, changes: 26 } : p));
+    const basis = { characters: 3000, changes: 30 };
+    const { read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts, basis }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "ready", percent: 4, findings: [FAKE_FINDING], counts: { characters: 120, basis } });
+  });
+
+  it("NF-NAS-6B: refuses match counts that do not give the percent, as PG-3 does", async () => {
+    const parts = fakeParts(4).map((p) => ({ ...p, characters: p.kind === "assistant_match" ? 900 : 0, changes: p.kind === "assistant_match" ? 4 : 0 }))
+      .map((p) => (p.kind === "typed" ? { ...p, percent: 96, characters: 2100, changes: 26 } : p));
+    const { read } = reader({ match: Response.json({ findings: [FAKE_FINDING] }), parts: Response.json({ parts, basis: { characters: 3000, changes: 30 } }) });
+    expect(await read(DOCUMENT)).toEqual({ kind: "unavailable" });
+  });
+
   it("flag off: no finding and no share read as none", async () => {
     const { read } = reader({ match: Response.json({ findings: [] }), parts: Response.json({ parts: fakeParts(0) }) });
     expect(await read(DOCUMENT)).toEqual({ kind: "none" });
@@ -60,8 +75,18 @@ describe("PIL-P1-PODUDARANJE-KARTA: model", () => {
   it("keeps the server's share and order, and names a share below one percent", () => {
     expect(matchOf([], fakeParts(0))).toEqual({ kind: "none" });
     expect(matchOf([], fakeParts(2))).toEqual({ kind: "ready", percent: 2, findings: [] });
-    expect(shareLabel(4)).toBe(`${LABEL}, 4 % teksta ove verzije, nije dokaz autorstva`);
-    expect(shareLabel(0.4)).toBe(`${LABEL}, manje od 1 % teksta ove verzije, nije dokaz autorstva`);
+    // NF-NAS-6B: the matched characters and the basis travel with the share, only when both are sent.
+    const counted = [{ kind: "assistant_match", percent: 4, characters: 120 }];
+    const basis = { characters: 3000, changes: 30 };
+    expect(matchOf([], counted, basis)).toEqual({ kind: "ready", percent: 4, findings: [], counts: { characters: 120, basis } });
+    expect(matchOf([], counted)).toEqual({ kind: "ready", percent: 4, findings: [] });
+    expect(matchOf([], [{ kind: "assistant_match", percent: 4 }], basis)).toEqual({ kind: "ready", percent: 4, findings: [] });
+    expect(shareLabel(4)).toBe(`${LABEL}, 4 % svih zabilježenih unosa u radu, nije dokaz autorstva`);
+    expect(shareLabel(0.4)).toBe(`${LABEL}, 0,4 % svih zabilježenih unosa u radu, nije dokaz autorstva`);
+    expect(shareLabel(0.01)).toBe(`${LABEL}, manje od 1 % svih zabilježenih unosa u radu, nije dokaz autorstva`);
+    // NF-NAS-6B: with the counts of API 1.252.0, the matched characters out of the basis.
+    expect(shareLabel(4, { characters: 120, basis: { characters: 3000, changes: 30 } }))
+      .toBe(`${LABEL}, 4 % svih zabilježenih unosa u radu, 120 od 3\u00a0000 znakova, nije dokaz autorstva`);
     expect(shareLabel(0)).toBe(LABEL);
     const second = { ...FAKE_FINDING, messageId: "00000000-0000-4000-8000-00000000a002", runWords: 21 };
     expect(matchRows([FAKE_FINDING, second]).map((row) => row.words)).toEqual(["11 riječi", "21 riječ"]);

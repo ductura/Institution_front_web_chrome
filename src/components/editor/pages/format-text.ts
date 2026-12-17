@@ -9,7 +9,9 @@ export function marginsText({ margins: m }: PageFormat) {
 
 export function numbersText(format: PageFormat) {
   const place = format.numberPosition === "right" ? t.numberBottomRight : t.numberBottomCenter;
-  return `${place}, ${format.numberStart === "all" ? t.numberAll : t.numberIntro}`;
+  const start = format.numberStart === "intro" ? (format.romanFront ? t.numberRoman : t.numberIntro)
+    : format.known.numbering ? t.numberAll : t.numberBody;
+  return `${place}, ${start}`;
 }
 
 export const fontText = (format: PageFormat) => `${format.font}, ${decimal(format.size)} pt`;

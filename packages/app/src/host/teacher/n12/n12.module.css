@@ -1,5 +1,4 @@
 /* N-12 inside the page frame: the cards hold the record, its additions and the forms. */
-.records a { justify-self: stretch; }
 .state { display: grid; gap: 2px; min-width: 0; }
 .state > .heading { font-weight: 600; }
 .kv { display: flex; justify-content: space-between; gap: 12px; }

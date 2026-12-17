@@ -2,7 +2,7 @@
 // F4-STU-R10: the footer of a submitted work says "Predano {moment}" (from the signed receipt), not a bare "read only".
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const answer: { receipt: unknown } = { receipt: { kind: "potvrdeno", receipt: { payload: { requestedAt: "2026-11-08T21:30:00.000Z", documentId: "doc-1" } } } };
@@ -28,6 +28,11 @@ vi.mock("../editor/comments/CommentsHost", () => ({ CommentsHost: () => null }))
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => {
+  // The submitted view now uses the same responsive frame as a live work.
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {},
+    addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+});
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = host = null; });

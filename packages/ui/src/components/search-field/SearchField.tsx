@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from "react";
 
 import { searchFieldHr as t } from "./messages.hr";
 import { stepActive } from "./search-field-logic";
@@ -107,6 +107,41 @@ export function SearchField({
   const showPanel = hasPanel && panelOpen && expanded && (flat.length > 0 || Boolean(emptyText));
   const hasCount = resultCount !== undefined && text !== "";
 
+  const panel = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = panel.current;
+    const field = input.current?.parentElement;
+    const viewport = window.visualViewport;
+    if (!showPanel || !list || !field || !viewport) return;
+    // A phone keyboard can shrink the visible area without resizing the page.
+    const place = (event?: Event) => {
+      if (window.innerWidth > 640 || event?.target === list) return;
+      const rect = field.getBoundingClientRect();
+      const zoom = field.offsetHeight ? rect.height / field.offsetHeight || 1 : 1;
+      const above = (rect.top - viewport.offsetTop) / zoom;
+      const below = (viewport.offsetTop + viewport.height - rect.bottom) / zoom;
+      const flip = !fill && below < 160 && above > below;
+      list.toggleAttribute("data-above", flip);
+      list.style.setProperty("--sf-space", Math.max(64, (flip ? above : below) - 14) + "px");
+    };
+    place();
+    viewport.addEventListener("resize", place);
+    viewport.addEventListener("scroll", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      viewport.removeEventListener("resize", place);
+      viewport.removeEventListener("scroll", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [showPanel, fill]);
+
+  const selected = useRef<HTMLDivElement>(null);
+  const reveal = useRef(false);
+  useLayoutEffect(() => {
+    if (reveal.current) selected.current?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    reveal.current = false;
+  }, [active, showPanel]);
+
   function setText(next: string) {
     if (value === undefined) setInner(next);
     setActiveIndex(-1);
@@ -156,6 +191,7 @@ export function SearchField({
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && flat.length > 0) {
       event.preventDefault();
       setPanelOpen(true);
+      reveal.current = !showPanel || flat.length > 1 || active < 0;
       setActiveIndex(stepActive(active, flat.length, event.key === "ArrowDown" ? 1 : -1));
     } else if (event.key === "Enter" && showPanel && (active >= 0 || enterChoosesFirst)) {
       event.preventDefault();
@@ -207,9 +243,17 @@ export function SearchField({
         </button>
       </div>
       {showPanel && (
-        <div id={panelId} className={styles.panel} role={flat.length === 0 && emptyAction ? "group" : "listbox"} aria-label={suggestionsLabel}
+        <div ref={panel} id={panelId} className={styles.panel} role={flat.length === 0 && emptyAction ? "group" : "listbox"} aria-label={suggestionsLabel}
           onMouseDown={(event) => event.preventDefault()}
-          onKeyDown={(event) => { if (event.key === "Escape") { setPanelOpen(false); skipOpen.current = true; input.current?.focus(); skipOpen.current = false; } }}>
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            event.stopPropagation();
+            setPanelOpen(false);
+            skipOpen.current = true;
+            input.current?.focus();
+            skipOpen.current = false;
+          }}>
           {flat.length === 0 ? <p className={emptyAction ? `${styles.empty} ${styles.emptyWithAction}` : styles.empty}>{emptyText}</p> : null}
           {flat.length === 0 && emptyAction ? (
             <button type="button" className={styles.emptyAction}
@@ -224,7 +268,7 @@ export function SearchField({
                   const index = optionIndex;
                   return (
                     <div key={item.id} id={`${id}-o${index}`} role="option" className={styles.option}
-                      aria-selected={index === active}
+                      ref={index === active ? selected : undefined} aria-selected={index === active}
                       onMouseMove={() => { if (index !== active) setActiveIndex(index); }}
                       onClick={() => choose(index)}>
                       {item.icon ? <span className={styles.optionIcon} aria-hidden="true">{item.icon}</span> : null}

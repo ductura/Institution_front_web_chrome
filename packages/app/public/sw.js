@@ -1,11 +1,16 @@
 // NF-S-OFFLINE-WEB-1: the service worker of the institution front under /aplikacija. It keeps only the static
 // shell of the app and the editor (the build's hashed JS, CSS and fonts, the dictionaries and the offline screen),
-// so that once the app has been opened it opens again without a network: on the offline screen, which says that
-// text written on this device stays on it (the editor's journal, D-118). It never keeps a page, an answer of the
-// institution server or anything else of a person: every request it does not name below goes to the network as
-// if there were no worker, and a page is passed on from the network and never stored. A confirmed sign-out deletes
-// its cache (src/client/shell-cache.ts, from forgetOnDevice); the next page opened online puts the static shell
-// back. Everything here is the same for every person.
+// so that once the app has been opened it opens again without a network. It never keeps a page a person opened, an
+// answer of the institution server or anything else of a person: every request it does not name below goes to the
+// network as if there were no worker, and a page is passed on from the network and never stored. A confirmed
+// sign-out deletes its cache (src/client/shell-cache.ts, from forgetOnDevice); the next page opened online puts the
+// static shell back. Everything here is the same for every person.
+// NF-S-OFFLINE-WEB-1B (orchestrator 13. 12., Daniel: "ti odluči"): without a network a page of the app opens on the
+// kept app shell, the HTML of the app's base fetched by the worker itself without credentials (so the server cannot
+// know who asks and the HTML is the same for everyone), with the build files it loads. The host then runs in the
+// browser as online and reads the session there, which fails without a network. With a network a page still comes
+// from the network first. The offline screen stays for a page while no app shell is kept, and for what is not a page
+// of the host (a frame, a file, the Word add-in).
 "use strict";
 
 /** The app's base path (packages/app/src/bases.ts): the worker answers only under it. */
@@ -13,7 +18,7 @@ const BASE = "/aplikacija";
 /** Every cache of this worker starts so; src/client/shell-cache.ts deletes exactly these at sign-out. */
 const CACHE_PREFIX = "ductura-ljuska-";
 /** Raise the version when the shell list changes: activation deletes every older cache of the prefix. */
-const SHELL_CACHE = CACHE_PREFIX + "v1";
+const SHELL_CACHE = CACHE_PREFIX + "v2";
 /** The static screen shown for a page that cannot be loaded without a network. */
 const OFFLINE_PAGE = BASE + "/offline.html";
 /** Static files of public/ kept at install: the same bytes for everyone, no query, no page of the app. */
@@ -25,6 +30,22 @@ const PRECACHE = Object.freeze([
   BASE + "/dictionaries/hr/hr.aff",
   BASE + "/dictionaries/hr/hr.dic",
 ]);
+/**
+ * The app shell: the base page as the server renders it for nobody. The host's pages are all rendered in the browser
+ * (app/(host)/layout.tsx), so this HTML holds no person's data; kept under its own address, never under a page's.
+ */
+const APP_SHELL = BASE;
+/**
+ * Paths under the base with a page that is not the host's: the Word add-in, the isolated student exercise, and the build's files. (The
+ * app's route handlers have no page; a navigation there opens the host, which shows that no such page exists.)
+ */
+const NOT_HOST = Object.freeze([BASE + "/dodatak-word", BASE + "/ogledni-rad", BASE + "/_next"]);
+/** Stored with the kept app shell: when it was fetched (ms). */
+const KEPT_AT = "ductura-ljuska-spremljena";
+/** A page opened online fetches the app shell again once the kept one is older than this, so a deploy reaches it. */
+const SHELL_REFRESH_MS = 30 * 60 * 1000;
+/** At most this many build files are read from the app shell; a longer list keeps no app shell. */
+const MAX_SHELL_FILES = 200;
 /** The build's own files: content-hashed names, so a kept copy is never stale. */
 const BUILD_FILES = BASE + "/_next/static/";
 /** A build file may carry only the deployment id Next adds for skew protection, nothing else. */
@@ -37,9 +58,25 @@ function inApp(pathname) {
   return pathname === BASE || pathname.startsWith(BASE + "/");
 }
 
+/** Whether a path under the base is the address of the given one or below it. */
+function under(pathname, prefix) {
+  return pathname === prefix || pathname.startsWith(prefix + "/");
+}
+
 /**
- * What the worker does with a request: "page" (a navigation in the app: network, the offline screen when there is
- * none), "shell" (a file of PRECACHE: network, the kept copy when there is none), "build" (a build file: the kept
+ * Whether a navigation may open on the app shell without a network: a top-level document (not a frame) of a page of
+ * the host, i.e. not the Word add-in, not a build file and not a file (a last segment with a dot, e.g. offline.html).
+ */
+function hostPage(request) {
+  if (request.destination !== "document") return false;
+  const pathname = new URL(request.url).pathname;
+  if (NOT_HOST.some((prefix) => under(pathname, prefix))) return false;
+  return !pathname.slice(pathname.lastIndexOf("/") + 1).includes(".");
+}
+
+/**
+ * What the worker does with a request: "page" (a navigation in the app: network, the app shell or the offline screen
+ * when there is none), "shell" (a file of PRECACHE: network, the kept copy when there is none), "build" (a build file: the kept
  * copy, else the network) or "network" (not handled: the browser fetches it as without a worker).
  */
 function route(request, origin) {
@@ -66,27 +103,109 @@ function storable(response) {
   return !/(?:^|[\s,])(?:no-store|private)(?:$|[\s,=])/.test(control);
 }
 
-/** Drops the oldest build files past MAX_BUILD_FILES; the shell's own files stay. */
+/**
+ * The build files an app shell loads: the same-origin src and href of its tags that are build files of this worker
+ * (BUILD_FILES with at most the deployment id), each once, as absolute addresses; null when there are too many.
+ */
+function shellFiles(html, origin) {
+  const files = [];
+  for (const match of html.matchAll(/\s(?:src|href)="([^"]+)"/g)) {
+    let url;
+    try {
+      url = new URL(match[1].replace(/&amp;/g, "&"), origin + BASE + "/");
+    } catch {
+      continue;
+    }
+    if (url.origin !== origin || !url.pathname.startsWith(BUILD_FILES) || !BUILD_QUERY.test(url.search)) continue;
+    const address = url.origin + url.pathname + url.search;
+    if (!files.includes(address)) files.push(address);
+  }
+  return files.length > MAX_SHELL_FILES ? null : files;
+}
+
+/** The build files the kept app shell loads (none when there is none): trimming never drops them. */
+async function keptShellFiles(cache) {
+  const shell = await cache.match(APP_SHELL);
+  if (!shell) return [];
+  return shellFiles(await shell.text(), self.location.origin) || [];
+}
+
+/** Drops the oldest build files past MAX_BUILD_FILES; the shell's own files and the app shell's files stay. */
 async function trim(cache) {
   const builds = (await cache.keys()).filter((request) => new URL(request.url).pathname.startsWith(BUILD_FILES));
-  const extra = builds.length - MAX_BUILD_FILES;
-  for (let i = 0; i < extra; i += 1) await cache.delete(builds[i]);
+  let extra = builds.length - MAX_BUILD_FILES;
+  if (extra <= 0) return;
+  const needed = await keptShellFiles(cache);
+  for (let i = 0; i < builds.length && extra > 0; i += 1) {
+    if (needed.includes(builds[i].url)) continue;
+    await cache.delete(builds[i]);
+    extra -= 1;
+  }
 }
 
-/** Puts the static shell (back) in the cache, e.g. after a sign-out deleted it. */
+/** Whether the kept app shell is missing or old enough to be fetched again. */
+function shellStale(kept) {
+  if (!kept) return true;
+  const at = Number(kept.headers.get(KEPT_AT));
+  return !Number.isFinite(at) || Date.now() - at > SHELL_REFRESH_MS || Date.now() < at;
+}
+
+/**
+ * Fetches the app shell and keeps it with every build file it loads; nothing is kept unless all of it could be. The
+ * request carries no credentials (no cookie, no session): what comes back is what anyone gets. Only a same-origin,
+ * unredirected 200 HTML answer is kept. Its cache-control is not asked: the server says no-store because the page is
+ * rendered per request, not because it holds a person's data, which a request without credentials cannot get.
+ */
+async function keepAppShell(cache) {
+  if (!shellStale(await cache.match(APP_SHELL))) return;
+  const origin = self.location.origin;
+  const response = await fetch(new Request(origin + APP_SHELL, {
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    headers: { accept: "text/html" },
+  }));
+  if (response.status !== 200 || response.type !== "basic" || response.redirected) return;
+  if (!(response.headers.get("content-type") || "").toLowerCase().startsWith("text/html")) return;
+  const html = await response.text();
+  const files = shellFiles(html, origin);
+  if (files === null) return;
+  for (const file of files) {
+    if (await cache.match(file)) continue;
+    const answer = await fetch(new Request(file, { credentials: "omit" }));
+    if (!storable(answer)) return;
+    await cache.put(file, answer);
+  }
+  const headers = new Headers(response.headers);
+  headers.set(KEPT_AT, String(Date.now()));
+  await cache.put(APP_SHELL, new Response(html, { status: 200, statusText: response.statusText, headers }));
+  await trim(cache);
+}
+
+/**
+ * Puts the static shell (back) in the cache, e.g. after a sign-out deleted it, and fetches the app shell when it is
+ * missing or old. The static files must all be kept; the app shell is best effort (the offline screen stays without).
+ */
 async function keepShell() {
   const cache = await caches.open(SHELL_CACHE);
-  if (await cache.match(OFFLINE_PAGE)) return;
-  await cache.addAll(PRECACHE);
+  if (!(await cache.match(OFFLINE_PAGE))) await cache.addAll(PRECACHE);
+  await keepAppShell(cache).catch(() => undefined);
 }
 
-/** A page of the app: always from the network and never stored; without a network, the offline screen. */
+/**
+ * A page of the app: always from the network and never stored. Without a network, a page of the host opens on the
+ * kept app shell; anything else, or while no app shell is kept, on the offline screen.
+ */
 async function page(event) {
   try {
     const response = await fetch(event.request);
     event.waitUntil(keepShell().catch(() => undefined));
     return response;
   } catch (error) {
+    if (hostPage(event.request)) {
+      const shell = await caches.match(APP_SHELL, { cacheName: SHELL_CACHE });
+      if (shell) return sameBytes(shell);
+    }
     const offline = await caches.match(OFFLINE_PAGE, { cacheName: SHELL_CACHE });
     if (offline) return offline;
     throw error;

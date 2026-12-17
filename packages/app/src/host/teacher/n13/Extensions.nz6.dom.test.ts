@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
 import N13Extensions from "./Extensions";
-import { fakeN13Port } from "./fake-port";
+import { FAKE_DATA, fakeN13Port } from "./fake-port";
 import { n13Messages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,11 +25,10 @@ describe("N13Extensions filter (NZ-6)", () => {
     return host;
   };
   const cards = (host: HTMLElement) => [...host.querySelectorAll("[data-testid='n13-extension']")];
-  /** Each card as [student, line, ...the lines behind its chevron], the chevrons opened first. */
+  /** Each row as [student, line, ...the lines under it]. */
   const rows = async (host: HTMLElement) => {
-    await act(async () => { cards(host).forEach((card) => card.querySelector<HTMLButtonElement>("button[aria-expanded='false']")?.click()); });
     return cards(host).map((card) => {
-      const body = card.querySelector(":scope > div")!;
+      const body = card.querySelector(":scope > span:nth-child(2)")!;
       return [body.children[0]!.textContent, body.children[1]!.textContent, ...[...card.querySelectorAll("p")].map((p) => p.textContent)];
     });
   };
@@ -62,6 +61,16 @@ describe("N13Extensions filter (NZ-6)", () => {
     expect(own).not.toContain(t.studentSeesHidden);
     expect(other).toContain("Student vidi: Bio 12. 11. 2026. u 23:59, razlog: (nije prikazano Vama)");
     expect(other).toContain(t.studentSeesHidden);
+  });
+
+  it("NF-N13-POSTOJECE: says under the field that the chosen student already has an extension, with the latest deadline", async () => {
+    const host = await mount();
+    const line = () => host.querySelector("[data-testid='n13-existing-extension']")?.textContent ?? null;
+    expect(line()).toBeNull();
+    await pick(host, "dora", "Dora Matić");
+    expect(line()).toBe("Već ima produljenje do 14. 11. 2026.");
+    await type(host, "Dora Mati");
+    expect(line()).toBeNull();
   });
 
   it("NAS-R14: warns with the submission time when a student who already submitted is chosen, and for all", async () => {
@@ -149,7 +158,7 @@ describe("N13Extensions late exceptions (NZ-5, variant B)", () => {
 
   it("lists a recorded exception with the mark „iznimka”, the student and the deadline", async () => {
     const host = await mount(async () => ({ kind: "ready", exceptions: [exception] }));
-    const li = [...host.querySelectorAll("h2")].find((h) => h.textContent === t.lateTitle)!.parentElement!.querySelector("li")!;
+    const li = host.querySelector(`section[aria-label='${t.lateTitle}']`)!.querySelector("li")!;
     expect(li.textContent).toContain("Dora Matić");
     expect(li.textContent).toContain(t.lateMark);
     expect(li.textContent).toContain("Tehnička poteškoća");
@@ -161,5 +170,57 @@ describe("N13Extensions late exceptions (NZ-5, variant B)", () => {
     const host = await mount(async () => ({ kind: "ready", exceptions: [] }));
     expect(host.textContent).toContain(t.lateEmpty);
     expect(host.textContent).not.toContain(t.lateUnavailable);
+  });
+});
+
+describe("N13Extensions quick steps (+1 / +3 / +7 days)", () => {
+  let root: Root | undefined;
+  afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+  const mount = async (port = fakeN13Port()) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
+    return host;
+  };
+  const step = (host: HTMLElement, days: number) => [...host.querySelectorAll<HTMLButtonElement>("[data-testid='n13-quick'] button")].find((b) => b.textContent === t.quickStep(days))!;
+  const due = (host: HTMLElement) => host.querySelector<HTMLInputElement>("input[type='datetime-local']")!.value;
+
+  it("offers the three steps, waits for a student when one is needed, and fills the field from the deadline now in force", async () => {
+    const host = await mount();
+    expect([1, 3, 7].map((d) => step(host, d).textContent)).toEqual(["+1 dan", "+3 dana", "+7 dana"]);
+    expect(step(host, 1).disabled).toBe(true);
+    await pick(host, "dora", "Dora Matić");
+    expect(step(host, 1).disabled).toBe(false);
+    expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toContain("14. 11. 2026. u 23:59");
+    await act(async () => { step(host, 3).click(); });
+    expect(due(host)).toBe("2026-11-17T23:59");
+    await act(async () => { step(host, 7).click(); });
+    expect(due(host)).toBe("2026-11-21T23:59");
+  });
+
+  it("works for all students at once and records exactly the filled deadline", async () => {
+    const drafts: unknown[] = [];
+    const host = await mount(fakeN13Port(undefined, (draft) => { drafts.push(draft); return { kind: "nepoznato" }; }));
+    await act(async () => { host.querySelector<HTMLInputElement>("input[value='all']")!.click(); });
+    await act(async () => { step(host, 1).click(); });
+    expect(due(host)).toBe("2026-11-15T23:59");
+    // the reason is still the teacher's own choice: without it nothing is recorded
+    const save = [...host.querySelectorAll("button")].find((b) => b.textContent === t.save)!;
+    await act(async () => { save.click(); });
+    expect(drafts).toEqual([]);
+    expect(host.textContent).toContain(t.missing);
+  });
+
+  it("says the steps are unavailable when the read gives no deadline", async () => {
+    const host = await mount(fakeN13Port({ kind: "ready", data: { ...FAKE_DATA, context: { task: null, course: null, dueAt: null }, extensions: [] } }));
+    expect(host.querySelector("[data-testid='n13-quick'] button")).toBeNull();
+    expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toBe(t.quickNone);
+  });
+
+  it("hides the steps when the extensions could not be read, instead of using the original deadline", async () => {
+    const host = await mount(fakeN13Port({ kind: "ready", data: { ...FAKE_DATA, extensions: null } }));
+    expect(host.querySelector("[data-testid='n13-quick'] button")).toBeNull();
+    expect(host.querySelector("[data-testid='n13-quick']")!.textContent).toBe(t.quickNone);
   });
 });

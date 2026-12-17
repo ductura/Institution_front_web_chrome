@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { app, appBase, demoInstitutionSlug, demoStudentHome, oidcOrigin, webOrigin } from './stog';
 
 /** Accounts of the fake AAI@EduHr that have a button on its page (Institution_server seed). */
-export type SeedAccount = 'demo-student' | 'demo-student-2' | 'demo-teacher' | 'demo-teacher-2'
+export type SeedAccount = 'demo-student' | 'demo-student-12' | 'demo-teacher' | 'demo-teacher-2'
   | 'sim:nastavnik:demo-admin@demo.ductus.test';
 
 /**
@@ -55,7 +55,7 @@ export async function signInThroughPreloader(page: Page, pick: SeedAccount | ((p
   await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname.startsWith(`${appBase}/`), { timeout: 30_000 });
 }
 
-export async function signInDemoStudent(page: Page, account: 'demo-student' | 'demo-student-2' = 'demo-student') {
+export async function signInDemoStudent(page: Page, account: 'demo-student' | 'demo-student-12' = 'demo-student') {
   await signInThroughPreloader(page, account);
   await expect(page).toHaveURL(`${webOrigin}${demoStudentHome}`);
   await expectDemoSession(page, 'student');

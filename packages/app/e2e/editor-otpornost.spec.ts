@@ -25,7 +25,7 @@ for (const node of manuscript.nodes) {
 
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
-type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour };
+type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -96,7 +96,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -139,6 +139,30 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
+
+test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
+  const server = newServer();
+  const author = "Iva Izmišljena";
+  const sentence = "Izmišljena rečenica za provjeru potpisa rada.";
+  server.displayName = author;
+  await serve(page, server);
+  const editor = await open(page);
+  const sheet = page.locator("main > .sheet");
+  await expect(sheet.getByText(author, { exact: true })).toBeVisible();
+  await expect(editor).not.toContainText(author);
+  await typeAtEnd(page, sentence);
+  await expect.poll(received(server, sentence), { timeout: 30_000 }).toBe(true);
+  expect(server.commits.some((bytes) => textOf(bytes).includes(author))).toBe(false);
+
+  // The account no longer supplies a display name. The text is still there after reopening.
+  server.displayName = null;
+  await page.reload();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(editor).toContainText(sentence, { timeout: 15_000 });
+  await expect(sheet).not.toContainText(author);
+  await expect(sheet).toContainText("Izmišljeni fakultet");
+});
 
 test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {
   const server = newServer();
@@ -229,6 +253,16 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   expect(server.commits.some((d) => textOf(d).includes(SENTENCE))).toBe(false);
 
+  // Reconnecting can otherwise let the old page finish the commit during
+  // navigation. Only the new page should receive a receipt in this scenario.
+  let navigated = false;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigated = true;
+  });
+  await page.route("**/api/v1/evidence/commit", (route) => {
+    if (navigated) return route.fallback();
+    // An unanswered request from the old page is cancelled on reload.
+  });
   await context.setOffline(false);
   await page.reload();
   const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -237,6 +271,7 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(reopened).toContainText(SENTENCE, { timeout: 15_000 });
   // The waiting change goes out now, once.
   await expect.poll(received(server, SENTENCE), { timeout: 30_000 }).toBe(true);
+  expect(server.commits.filter((d) => textOf(d).includes(SENTENCE))).toHaveLength(1);
   await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
   expect((await reopened.innerText()).split(SENTENCE)).toHaveLength(2);
 
@@ -261,7 +296,7 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   const second = await context.newPage();
   await serve(second, server);
   await second.goto(`/aplikacija${work.path}`);
-  await expect(second.getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
+  await expect(second.locator("header[data-one-bar]").getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
   await expect(second.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/)).toBeVisible();
   await skipGuide(second);
   const other = second.locator('.ProseMirror').first();

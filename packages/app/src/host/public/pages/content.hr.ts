@@ -1,6 +1,8 @@
-// The five public pages of the address map (D-318, DAN-1574): /preuzimanja, /pomoc, /kontakt, /uvjeti-koristenja
-// and /privatnost. The text follows docs/koncepti/javne/*.html; nothing is invented, and
-// what is not yet decided is left out rather than shown as a working note.
+// The public pages of the address map (D-318, DAN-1574): /preuzimanja, /pomoc, /kontakt, /uvjeti-koristenja
+// and /privatnost, and /impresum (PRAVO-IMPRESUM). The text follows docs/koncepti/javne/*.html; nothing is
+// invented, and what is not yet decided is left out rather than shown as a working note.
+
+import { imprintRows } from "./imprint";
 
 /** Inline content: plain text, bold text, or a link ("external" opens the browser's own tab). */
 export type Rich = string | readonly (string | { readonly b: string } | { readonly href: string; readonly label: string })[];
@@ -28,12 +30,16 @@ export type InfoPageContent = {
 const AAI_HELP = { href: "https://www.aaiedu.hr/kontakt", label: "Službena pomoć AAI@EduHr" } as const;
 
 const DUCTURA_CONTACT = { href: "mailto:kontakt@ductura.org", label: "kontakt@ductura.org" } as const;
+// PRAVO-KONTAKT: the addresses SECURITY.md already publishes for security reports and personal data requests.
+const SECURITY_CONTACT = { href: "mailto:sigurnost@ductura.org", label: "sigurnost@ductura.org" } as const;
+const PRIVACY_CONTACT = { href: "mailto:privatnost@ductura.org", label: "privatnost@ductura.org" } as const;
 
 export const DOWNLOADS_PATH = "/preuzimanja";
 export const HELP_PATH = "/pomoc";
 export const CONTACT_PATH = "/kontakt";
 export const TERMS_PATH = "/uvjeti-koristenja";
 export const PRIVACY_PATH = "/privatnost";
+export const IMPRINT_PATH = "/impresum";
 
 /** The two anchors the home page's Windows and macOS buttons lead to. */
 export const DOWNLOAD_SECTIONS = { windows: "windows", macos: "macos" } as const;
@@ -181,6 +187,24 @@ export const contactPage: InfoPageContent = {
         { kind: "p", text: ["Za uvođenje Ducture na ustanovi javite se na ", DUCTURA_CONTACT, ". U upitu navedite naziv ustanove, želite li Ducturu koristiti za kolegij ili mentorstvo te službeni kontakt za odgovor."] },
       ],
     },
+    {
+      // PRAVO-KONTAKT: the contact point and the security report address; the addresses are those of SECURITY.md.
+      id: "prijave",
+      title: "Prijave i službeni kontakt",
+      blocks: [
+        {
+          kind: "terms",
+          rows: [
+            {
+              term: "Sigurnosni propust",
+              text: ["Pišite na ", SECURITY_CONTACT, ". Navedite što ste uočili i korake za ponavljanje. Pojedinosti ne objavljujte javno i ne šaljite stvarne osobne podatke ni radove."],
+            },
+            { term: "Zaštita osobnih podataka", text: ["Zahtjeve o vašim podacima šaljite na ", PRIVACY_CONTACT, ". Više na stranici ", { href: PRIVACY_PATH, label: "Privatnost" }, "."] },
+            { term: "Kontaktna točka za tijela i korisnike", text: ["Službena pitanja korisnika i nadležnih tijela primamo na ", DUCTURA_CONTACT, ", na hrvatskom ili engleskom jeziku."] },
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -275,7 +299,7 @@ export const privacyPage: InfoPageContent = {
       id: "tko-vidi",
       title: "Tko vidi vaš rad",
       blocks: [
-        { kind: "p", text: [{ b: "Vidite što i nastavnik." }, " Prije predaje rad vidite točno onako kako će ga on vidjeti. Svako njegovo otvaranje se zapisuje, a zapis vidite i vi."] },
+        { kind: "p", text: [{ b: "Vidite što i nastavnik." }, " Rad i njegovu reprodukciju vidite kao i nastavnik, a svako otvaranje rada upisuje se u dnevnik pristupa koji vidite. Privatne bilješke nastavnika nisu dio tog prikaza."] },
         { kind: "p", text: "Nastavnik zadatka, mentor i administrator ustanove vide samo ono što im odnos prema radu dopušta." },
         { kind: "p", text: "Ductura prikazuje što je opaženo u uređivaču i ne računa nikakve mjere o studentu. Zaključak donosi čovjek." },
       ],
@@ -329,7 +353,30 @@ export const privacyPage: InfoPageContent = {
   ],
 };
 
-export const INFO_PAGES = [downloadsPage, helpPage, contactPage, termsPage, privacyPage] as const;
+/** PRAVO-IMPRESUM: who provides Ductura. The values come from imprint.ts, which the owner fills in. */
+export const imprintPage: InfoPageContent = {
+  path: IMPRINT_PATH,
+  title: "Impresum",
+  eyebrow: "Impresum",
+  heading: ["Tko stoji", "iza Ducture."],
+  lead: "Podaci o tvrtki koja pruža Ducturu, kako ih traže propisi o trgovačkim društvima i elektroničkoj trgovini.",
+  sections: [
+    {
+      id: "tvrtka",
+      title: "Podaci o tvrtki",
+      blocks: [{ kind: "terms", rows: imprintRows() }],
+    },
+    {
+      id: "kontakt",
+      title: "Kontakt",
+      blocks: [
+        { kind: "p", text: ["Opća pitanja: ", DUCTURA_CONTACT, ". Ostali kontakti su na stranici ", { href: CONTACT_PATH, label: "Kontakt" }, "."] },
+      ],
+    },
+  ],
+};
+
+export const INFO_PAGES = [downloadsPage, helpPage, contactPage, termsPage, privacyPage, imprintPage] as const;
 
 /** The footer of every page: the same links as the home page's footer, in the same order. */
 export const FOOTER_LINKS: readonly { readonly href: string; readonly label: string }[] = [
@@ -339,6 +386,7 @@ export const FOOTER_LINKS: readonly { readonly href: string; readonly label: str
   { href: TERMS_PATH, label: "Uvjeti korištenja" },
   { href: "/pristupacnost", label: "Pristupačnost" },
   { href: "/stanje", label: "Stanje sustava" },
+  { href: IMPRINT_PATH, label: "Impresum" },
 ];
 
 export const infoText = {

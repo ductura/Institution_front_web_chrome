@@ -1,0 +1,11 @@
+.tools,
+.tools :global(.panel-tabs) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.tools :global(.panel-tabs__list) {
+  flex-wrap: wrap;
+  height: auto;
+  max-width: 100%;
+}

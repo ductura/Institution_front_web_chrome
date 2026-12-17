@@ -1,0 +1,76 @@
+/* Studio · zajedničko čitanje */
+.d30 .mn-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.d30 h2.mn-text{line-height:1.22}
+.d30 .mn-paper{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.d30 .mn-paper .mn-text{font-size:clamp(1.12rem,1.35vw,1.31rem);line-height:1.6}
+.d30 .mn-grow{flex:1 1 270px;min-width:0}
+.d30 .mn-seal{display:flex;align-items:center;gap:15px;padding:18px;border:1px dashed var(--line2);border-radius:11px;color:var(--sub);background:repeating-linear-gradient(130deg,color-mix(in srgb,var(--gold) 3%,transparent) 0 1px,transparent 1px 9px)}
+.d30 .mn-seal svg{color:var(--gold)}
+.d30 .mn-seal .d-note{margin-top:5px}
+.d30 .mn-item{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-top:16px;border-top:1px solid var(--line);margin-top:8px}
+.d30 details>.mn-item{margin-top:14px}
+.d30 .mn-pair{display:grid;position:relative;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:stretch}
+.d30 .mn-pair .mn-side{align-content:start;padding:clamp(17px,2.1vw,30px)}
+.d30 .mn-side{position:relative;overflow:hidden}
+.d30 .mn-side:before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--gold)}
+.d30 .mn-side.mn-student:before{background:var(--green)}
+.d30 .mn-side.mn-student .d-tag{background:color-mix(in srgb,var(--green) 10%,transparent);color:var(--green)}
+.d30 .mn-side .mn-text{font:450 1.2rem/1.53 var(--serif)}
+.d30 .mn-side textarea{min-height:110px}
+.d30 .mn-side .mn-seal{min-height:142px}
+.d30 .mn-bridge{position:absolute;display:grid;place-items:center;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;width:42px;height:42px;border-radius:50%;color:var(--gold);background:var(--panel);border:1px solid var(--line2);box-shadow:0 2px 6px #0001}
+.d30 .mn-guide h2{font-size:clamp(1.6rem,2.1vw,2rem);margin:.1em 0}
+.d30 .mn-step{display:flex;align-items:flex-start;gap:12px;padding:13px 0;cursor:pointer;font:520 .95rem/1.45 var(--ui);border-top:1px solid var(--linepaper)}
+.d30 .mn-step input[type=checkbox]{width:17px;height:17px;margin:2px 0 0;flex-shrink:0;cursor:pointer;accent-color:var(--paperaccent)}
+.d30 .mn-step input:checked+span{color:var(--ink2);text-decoration:line-through}
+.d30 .mn-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);gap:5px;padding:6px;border-radius:13px}
+.d30 .mn-tab{font-weight:550;color:var(--sub);padding:11px 8px;white-space:normal;overflow-wrap:anywhere;min-width:0}
+.d30 .mn-tab[aria-pressed=true]{color:var(--gold);background:var(--shade);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 27%,transparent)}
+.d30 .mn-context{font:420 1.05rem/1.54 var(--serif);color:var(--ink2);border-left:1px solid var(--line-2);padding-left:13px}
+.d30 .mn-prompts>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:11px;border-top:1px solid var(--line);padding:10px 0;color:var(--sub)}
+.d30 .mn-prompts span{font:580 .76rem/1 var(--ui);color:var(--gold);font-variant-numeric:tabular-nums}
+.d30 .mn-option{align-self:stretch;align-content:start}
+.d30 .mn-option .mn-text{font:430 1.17rem/1.48 var(--serif)}
+.d30 .mn-selected{border-color:var(--gold);background:var(--shade)}
+.d30 .mn-letter{display:grid;place-items:center;width:39px;height:39px;background:var(--shade);color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 26%,transparent);border-radius:50%;font:520 1.37rem/1 var(--serif);padding-top:2px}
+.d30 .mn-diff{align-items:stretch}
+.d30 .mn-diff article{align-content:start}
+.d30 .mn-diff mark{color:var(--ink);box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.d30 .mn-remove{background:#d376613f;text-decoration:line-through;text-decoration-color:#86452f90}
+.d30 .mn-add{background:#84ba784f;text-decoration:underline;text-decoration-color:#37643699;text-underline-offset:.14em}
+.d30 .mn-alert{border-left:1px solid var(--line-2);padding:10px 15px 10px 17px;background:color-mix(in srgb,var(--danger) 6%,var(--panel));color:var(--text);border-radius:4px}
+@media(max-width:980px){
+  .d30 .mn-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .d30 .mn-pair{grid-template-columns:minmax(0,1fr);gap:16px}
+  .d30 .mn-bridge{display:none}
+  .d30 .mn-side .mn-seal{min-height:auto}
+  .d30 .mn-tab{font-size:.875rem;flex-direction:column;min-height:64px;gap:6px;padding:9px 5px}
+  .d30 .mn-guide h2{font-size:1.53rem}
+  .d30 .mn-option .mn-text{font-size:1.13rem}
+}
+
+.d30 #mn-publication-meaning-confirm[data-reserve]{display:grid;grid-template-columns:minmax(0,1fr)}
+.d30 #mn-publication-meaning-confirm[data-reserve]>span{grid-area:1/1}
+.d30 #mn-publication-meaning-confirm[data-reserve]::after{content:attr(data-reserve);grid-area:1/1;visibility:hidden}
+
+@media(max-width:390px){
+ .d30 .mn-advice-actions [data-do=mn-role]{min-height:44px}
+}
+/* Paint the focused editing surface independently of the adjacent publication notice. */
+.d30 .mn-advice-draft textarea{isolation:isolate}
+
+/* Private notes in the mounted teacher workspace, including rotated phones. */
+@media(max-width:760px){
+  /* The tabs already have 64px. Extend the 43px action hit area into the gap
+     without shifting the paper or reducing the height of the tabs. */
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other]){position:relative}
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other])::after{content:"";position:absolute;inset:-2px 0}
+}
+@media(min-width:761px) and (max-width:920px) and (max-height:540px){
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other],[data-do=mn-lens],#mn-lens-pick,#mn-privacy){min-height:44px}
+}
+@media(max-width:760px),(max-width:920px) and (max-height:540px){
+  .studio-review .d30 :is(#mn-lens-text,#mn-lens-pick,#mn-privacy){font-size:max(1rem,16px)}
+}

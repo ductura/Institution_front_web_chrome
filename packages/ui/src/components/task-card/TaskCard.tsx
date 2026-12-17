@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useId, useState, type ReactNode } from "react";
 
 import styles from "./TaskCard.module.css";
 
@@ -29,17 +29,19 @@ export function timeLeftOf(dueAt: string, now: number, labels: TimeLeftLabels): 
   };
 }
 
-function Bar({ time }: { time: TimeLeft }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`.
-  useEffect(() => { ref.current?.style.setProperty("--left", String(time.share)); }, [time.share]);
+// A list render can pass fresh TimeLeft objects even when the displayed values are unchanged.
+const Bar = memo(function Bar({ share, near, text }: TimeLeft) {
+  // Write through CSSOM at commit, before the first paint of the bar.
+  const fill = useCallback((node: HTMLSpanElement | null) => {
+    node?.style.setProperty("--left", String(share));
+  }, [share]);
   return (
-    <span className={styles.time} data-near={time.near || undefined} aria-hidden="true">
-      <span className={styles.track}><span ref={ref} className={styles.fill} /></span>
-      <span className={styles.left}>{time.text}</span>
+    <span className={styles.time} data-near={near || undefined} aria-hidden="true">
+      <span className={styles.track}><span ref={fill} className={styles.fill} /></span>
+      <span className={styles.left}>{text}</span>
     </span>
   );
-}
+});
 
 export type TaskCardProps = {
   /** The course hue, 0 to 5; the same course keeps its hue on every page. */
@@ -66,12 +68,15 @@ export type TaskCardProps = {
   detailsLabel?: string;
   /** The id of the region the chevron opens. */
   detailsId?: string;
+  /** A list can own expansion so a history visit restores the same open cards. */
+  expansion?: { open: boolean; onChange: (open: boolean) => void };
   /** Quiet controls beside the chevron (the pin of "Moji zadaci"). */
   tools?: ReactNode;
   /** What stays open under the card, always seen (the supplements and disputes of a summary's event). */
   foot?: ReactNode;
   /** The element the card is: an `li` in a `TaskCardList`, else a `div`. */
   as?: "li" | "div";
+  hidden?: boolean;
   /** The page's own data attributes on the card (a row's kind and id that its tests and scripts find it by). */
   marks?: Record<`data-${string}`, string>;
 };
@@ -81,15 +86,17 @@ export type TaskCardProps = {
  * course hue, the deadline's leaf, the title in the reading serif with one line under it, one link with the
  * time left under it, and everything else behind a chevron.
  */
-export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, tools, foot, as: Item = "div", marks }: TaskCardProps) {
-  const [open, setOpen] = useState(false);
+export function TaskCard({ slot, leaf, title, heading, meta, course, state, metaId, action, time, details, detailsLabel, detailsId, expansion, tools, foot, as: Item = "div", hidden, marks }: TaskCardProps) {
+  const toggleId = useId();
+  const [localOpen, setOpen] = useState(false);
+  const open = expansion?.open ?? localOpen;
   // A part that is not given is not drawn and keeps no column: the card closes up around the parts it has.
   const hasLine = Boolean(course || meta || state);
   const hasTools = Boolean(details || tools);
   const hasActions = Boolean(action || time);
   const Title = heading === undefined ? "span" : heading.level === 2 ? "h2" : "h3";
   return (
-    <Item {...marks} className={styles.card} data-slot={slot} data-u={leaf?.tone}
+    <Item {...marks} hidden={hidden} className={styles.card} data-slot={slot} data-u={leaf?.tone}
       data-nl={leaf ? undefined : ""} data-nt={hasTools ? undefined : ""}>
       {leaf ? (
         <span className={styles.disc} aria-hidden="true">
@@ -97,13 +104,17 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
         </span>
       ) : null}
       <div className={styles.body}>
-        <Title className={styles.title} id={heading?.id}>{title}</Title>
+        <Title className={styles.title} id={heading?.id}>
+          {details && typeof title === "string" ? (
+            <label className={styles.titleButton} htmlFor={toggleId}>{title}</label>
+          ) : title}
+        </Title>
         {hasLine ? <span className={styles.when} id={metaId}>{course}{meta}{state}</span> : null}
       </div>
       {hasTools ? <span className={styles.tools}>
         {details ? (
-          <button type="button" className={styles.more} aria-expanded={open} aria-controls={detailsId}
-            aria-label={detailsLabel} title={detailsLabel} onClick={() => setOpen((was) => !was)}>
+          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={detailsId}
+            aria-label={detailsLabel} title={detailsLabel} onClick={() => expansion ? expansion.onChange(!open) : setOpen(was => !was)}>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
           </button>
         ) : null}
@@ -111,7 +122,7 @@ export function TaskCard({ slot, leaf, title, heading, meta, course, state, meta
       </span> : null}
       {hasActions ? <span className={styles.actions}>
         {action}
-        {time ? <Bar time={time} /> : null}
+        {time ? <Bar share={time.share} near={time.near} text={time.text} /> : null}
       </span> : null}
       {open && details ? <div className={styles.details} id={detailsId} role="region" aria-label={detailsLabel}>{details}</div> : null}
       {foot ? <div className={styles.foot}>{foot}</div> : null}

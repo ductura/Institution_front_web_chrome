@@ -28,6 +28,7 @@ const TARBALLS: Record<string, string> = {
 };
 const TOKEN_USE = /NODE_AUTH_TOKEN|GITHUB_TOKEN|github\.token|secrets\./;
 const STAGING_SMOKE = ".github/workflows/staging-smoke.yml";
+const STAGING_KEEP_WARM = ".github/workflows/staging-keep-warm.yml";
 /**
  * WEB-CI-BRZINA: the job `changes` (contents: read, actions: read, nothing else) gives its read-only token to
  * one step, which runs scripts/ci/vec-zeleno.mjs to read the markers, runs and jobs of other CI runs. That step
@@ -35,10 +36,17 @@ const STAGING_SMOKE = ".github/workflows/staging-smoke.yml";
  */
 const GREEN_STEP = "node scripts/ci/vec-zeleno.mjs";
 const GREEN_TOKEN = "GH_TOKEN: ${{ github.token }}";
-/** The staging smoke's address secret is not a token; only that exact expression in that workflow is set aside. */
+const MOBILE = ".github/workflows/browserstack.yml";
+const MOBILE_ENV = [
+  GREEN_TOKEN,
+  "STAGING_URL: ${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}",
+  "BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}",
+  "BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}",
+];
 function withoutStagingAddress(file: string, text: string): string {
+  if (file === MOBILE) return MOBILE_ENV.reduce((rest, line) => rest.replace(line, ""), text);
   if (file === DEPLOY_STAGING) return DEPLOY_STAGING_ENV.reduce((rest, line) => rest.replaceAll(line, ""), text);
-  return file === STAGING_SMOKE ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
+  return file === STAGING_SMOKE || file === STAGING_KEEP_WARM ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
 }
 /**
  * CD-STAGING-AUTO: the staging deploy installs nothing and checks out nothing;
@@ -124,6 +132,15 @@ describe("registry configuration", () => {
     expect(WORKFLOWS.filter((file) => /packages:\s*["']?read/.test(read(file)))).toEqual([".github/workflows/ci.yml"]);
   });
 
+  it("keeps the BrowserStack settings in the mobile step and the job token in the gate", () => {
+    const [gate, mobile] = read(MOBILE).split("\n  mobile:\n");
+    expect(gate).toContain(GREEN_TOKEN);
+    expect(gate).not.toMatch(/secrets\./);
+    expect(mobile).not.toContain(GREEN_TOKEN);
+    expect(mobile).toContain(MOBILE_ENV.slice(1).join("\n          "));
+    expect(mobile).toContain("persist-credentials: false");
+  });
+
   it("the job token reaches the client install step only", () => {
     const ci = read(".github/workflows/ci.yml");
     const steps = ci.split(/\n(?=\s*- )/);
@@ -166,6 +183,14 @@ describe("registry configuration", () => {
     const text = read(STAGING_SMOKE);
     expect(text.match(/secrets\.[A-Za-z_]+/g)).toEqual(["secrets.STAGING_URL"]);
     expect(text).toMatch(/\n {6}- name: Smoke\n {8}env:\n {10}STAGING_URL: \$\{\{ secrets\.STAGING_URL \}\}\n {8}run: /);
+  });
+
+  // STG-TOPLO: the staging keep-warm reads the same address the same way; only that one expression, only as
+  // its Ping step's env, is set aside, and any other secret or token there still fails above.
+  it("the staging keep-warm's one secret is the staging address, in its Ping step's env", () => {
+    const text = read(STAGING_KEEP_WARM);
+    expect(text.match(/secrets\.[A-Za-z_]+/g)).toEqual(["secrets.STAGING_URL"]);
+    expect(text).toMatch(/\n {6}- name: Ping\n {8}env:\n {10}STAGING_URL: \$\{\{ secrets\.STAGING_URL \}\}\n {8}run: /);
   });
 
   // ZEL-CI-RED: the client checks run in the part `checks` of the job ui,

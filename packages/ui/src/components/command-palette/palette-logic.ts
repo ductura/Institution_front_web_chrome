@@ -1,3 +1,4 @@
+import { foldSearch as fold, searchMatcher } from "../../search";
 /** Pure logic of the command palette (prototype INVENTAR-editor, "Naredbena paleta"). */
 
 export type Command = {
@@ -16,15 +17,11 @@ export const MAX_EMPTY = 10;
 export const MAX_QUERY = 14;
 export const MAX_RECENT = 4;
 
-/** Search without diacritics: NFD, đ -> d, lower case (as the prototype). */
-export function fold(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
-}
+export { fold };
+const commandText = (c: Command) => `${c.label} ${c.hint ?? ""} ${c.group}`;
 
 export function matches(command: Command, query: string): boolean {
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  const haystack = fold(`${command.label} ${command.hint ?? ""} ${command.group}`);
-  return words.every((w) => haystack.includes(w));
+  return searchMatcher(query)(commandText(command));
 }
 
 /** Recent first (no query), the ones starting with the first word first (query), capped. */
@@ -38,7 +35,8 @@ export function visibleCommands(commands: readonly Command[], query: string, rec
     return [...recents, ...listed.filter((c) => !seen.has(c.id))].slice(0, MAX_EMPTY);
   }
   const first = fold(q).split(/\s+/)[0] ?? "";
-  const found = commands.filter((c) => matches(c, q));
+  const match = searchMatcher(q);
+  const found = commands.filter(c => match(commandText(c)));
   const starts = found.filter((c) => fold(c.label).startsWith(first));
   return [...starts, ...found.filter((c) => !starts.includes(c))].slice(0, MAX_QUERY);
 }

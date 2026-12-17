@@ -25,15 +25,15 @@ describe("pageBreaks", () => {
     expect(pageBreaks([para(0, 600), head(10, 50), para(20, 300)], 700).breaks).toEqual([{ pos: 10, page: 2 }]);
   });
 
-  it("does not move a heading that already begins its page", () => {
+  it("keeps the first heading with an oversized paragraph rather than isolating it", () => {
     const { breaks } = pageBreaks([para(0, 690), head(10, 50), para(20, 800)], 700);
-    expect(breaks).toEqual([{ pos: 10, page: 2 }, { pos: 20, page: 3 }]);
+    expect(breaks).toEqual([{ pos: 10, page: 2 }]);
   });
 
-  it("lets a block taller than a page fill the pages it needs", () => {
+  it("extends an oversized atomic block without counting invisible page numbers", () => {
     expect(pageBreaks([para(0, 100), para(10, 1500), para(20, 100)], 700)).toEqual({
-      breaks: [{ pos: 10, page: 2 }],
-      pages: 4,
+      breaks: [{ pos: 10, page: 2 }, { pos: 20, page: 3 }],
+      pages: 3,
     });
   });
 
@@ -57,7 +57,7 @@ describe("geometryOf", () => {
 describe("messages", () => {
   it("speaks as the prototype does", () => {
     expect(pagedHr.menu).toBe("List podijeljen na stranice");
-    expect(pagedHr.on).toBe("List je podijeljen na stranice prema pravilima fakulteta.");
+    expect(pagedHr.on).toBe("Prikazani su razmaci između stranica.");
     expect(pagedHr.off).toBe("List je opet u jednom komadu.");
   });
 });

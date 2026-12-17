@@ -49,7 +49,12 @@ export default function DeadlinesCalendarPage() {
   } else if (read.kind === "denied") body = <StudentDenied base={base} />;
   else if (read.kind === "unavailable") {
     body = <LoadAlert title={homeText.errorHeading} body={homeText.errorBody} retry={{ label: homeText.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
-  } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
+  } else body = (
+    <>
+      <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />
+      <p><a href={appHref(base, "/student/moj-tjedan")}>{t.week}</a></p>
+    </>
+  );
 
   return (
     <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>

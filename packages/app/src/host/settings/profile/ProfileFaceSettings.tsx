@@ -39,7 +39,7 @@ export function ProfileFaceSettings({ presence = REAL_PRESENCE, photo = REAL_PHO
 function StatusCard({ port }: { port: PresencePort }) {
   const [kept, setKept] = useState<PresenceStatus | null | "loading" | "signedOut" | "unavailable">("loading");
   const [chosen, setChosen] = useState<string>(NONE);
-  const [touched, setTouched] = useState(false);
+  const changed = chosen !== (kept ?? NONE);
   const [saving, setSaving] = useState(false);
   const [line, setLine] = useState<Line>(null);
   const [attempt, setAttempt] = useState(0);
@@ -61,6 +61,7 @@ function StatusCard({ port }: { port: PresencePort }) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving || !changed) return;
     const status = presenceOf(chosen === NONE ? null : chosen);
     if (status === undefined) return;
     setSaving(true);
@@ -70,7 +71,6 @@ function StatusCard({ port }: { port: PresencePort }) {
     if (saved.kind === "saved") {
       setKept(saved.status);
       setChosen(saved.status ?? NONE);
-      setTouched(false);
       announceFace({ status: saved.status });
       setLine({ tone: "status", text: t.status.saved });
     } else setLine({ tone: "alert", text: saved.kind === "signedOut" ? t.status.signedOut : t.status.failed });
@@ -91,15 +91,16 @@ function StatusCard({ port }: { port: PresencePort }) {
           <form className={fields.fields} onSubmit={(event) => void save(event)}>
             <Select
               label={t.status.label}
+              busy={saving}
               value={chosen}
               options={options}
               onChange={(event) => {
                 setChosen(event.target.value);
-                setTouched(true);
+                setLine(null);
               }}
             />
             <div className={fields.actions}>
-              <Button type="submit" busy={saving} disabled={!touched && !saving}>{saving ? t.status.saving : t.status.save}</Button>
+              <Button type="submit" busy={saving} disabled={!changed}>{saving ? t.status.saving : t.status.save}</Button>
             </div>
             {line === null ? null : <p role={line.tone}>{line.text}</p>}
           </form>

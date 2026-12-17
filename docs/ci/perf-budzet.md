@@ -6,7 +6,7 @@ Zadatak: Daniel 13. 12. 2026. („brutalnije”, t. 1). Na svakom vlaku sistemsk
 
 `e2e/sistem/perf-budzet.sistem.ts` radi u sistemskom prolazu (`sistem.yml`, posao `sistem` u `ci.yml`, dio `ci-ok`). Pokreće se na svakom vlaku `vlak/*`, na svakom pushu u bazu i na PR-u koji dira editor ili `e2e/sistem/`.
 
-1. `demo-teacher` izradi izmišljeni kolegij, zadatak i kod za upis. `demo-student-2` se upiše i započne rad.
+1. `demo-teacher` izradi izmišljeni kolegij, zadatak i kod za upis. `demo-student-12` se upiše i započne rad.
 2. Student jednim lijepljenjem unese izmišljeni dokument od 500 odlomaka po 30 riječi (15 000 riječi). Test čeka potvrdu poslužitelja („Spremljeno na poslužitelju”).
 3. Slijede **tri ponavljanja**. Svako radi u svježem kontekstu preglednika, bez lokalnog dnevnika, pa se rad čita s poslužitelja:
    - `otvaranjeMs`: vrijeme od početka navigacije na rad do trenutka kad editor prikazuje cijeli dokument (98 % odlomaka ili njihovih zamjenskih okvira);

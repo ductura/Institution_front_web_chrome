@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 
 import styles from "./Dialog.module.css";
-import { FOCUSABLE, returnTarget, trappedIndex } from "./dialog-focus";
+import { availableIn, dialogStops, returnTarget, trappedIndex } from "./dialog-focus";
 
 export type DialogProps = {
   open: boolean;
@@ -23,6 +23,10 @@ export type DialogProps = {
   modal?: boolean;
   /** The prototype's `.dialog.wide` (900px): print preview. Only the editor look widens it. */
   wide?: boolean;
+  /** The package's modal shell (editor look): sans title row with a close X and a divider, dimmed and blurred backdrop. */
+  sheet?: boolean;
+  /** The close X's accessible name; required wording of the caller when `sheet` is set. */
+  closeLabel?: string;
 };
 
 /**
@@ -32,9 +36,10 @@ export type DialogProps = {
  * assistive technology too (`aria-modal`, NF-3 PR-18).
  */
 export function Dialog({
-  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false,
+  open, title, children, actions, onClose, dismissible = true, initialFocus, error, modal = true, wide = false, sheet = false, closeLabel = "Zatvori",
 }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const previousFocus = useRef<Element | null>(null);
   const titleId = useId();
 
@@ -44,7 +49,8 @@ export function Dialog({
     if (dialog === null || !open || !modal) return;
     previousFocus.current = document.activeElement;
     if (!dialog.open) dialog.showModal();
-    const first = initialFocus?.current ?? dialog.querySelector<HTMLElement>(FOCUSABLE) ?? dialog;
+    const preferred = initialFocus?.current ?? closeRef.current;
+    const first = preferred && availableIn(dialog, preferred) ? preferred : dialogStops(dialog)[0] ?? dialog;
     first.focus();
     return () => {
       if (dialog.open) dialog.close();
@@ -78,7 +84,7 @@ export function Dialog({
     }
     // Inline, the dialog is part of the page: Tab moves on through the page.
     if (event.key !== "Tab" || !modal) return;
-    const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE));
+    const items = dialogStops(event.currentTarget);
     const next = items[trappedIndex(items.indexOf(document.activeElement as HTMLElement), items.length, event.shiftKey)];
     event.preventDefault();
     next?.focus();
@@ -86,11 +92,19 @@ export function Dialog({
 
   if (!open) return null;
   return (
-    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : ""].filter(Boolean).join(" ")}
+    <dialog ref={ref} open={modal ? undefined : true} className={[styles.dialog, modal ? "" : styles.inline, wide ? styles.wide : "", sheet ? styles.sheet : ""].filter(Boolean).join(" ")}
       aria-labelledby={titleId} aria-modal={modal || undefined}
       onCancel={onCancel} onKeyDown={onKeyDown} onClick={onBackdropClick}>
+      {sheet ? (
+        <header className={styles.sheetHead}>
+          <h2 id={titleId} className={styles.sheetTitle}>{title}</h2>
+          <button ref={closeRef} type="button" className={styles.sheetClose} aria-label={closeLabel} onClick={onClose}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+      ) : null}
       <div className={styles.body}>
-        <h2 id={titleId} className={styles.title}>{title}</h2>
+        {sheet ? null : <h2 id={titleId} className={styles.title}>{title}</h2>}
         {children}
         {error ? <p role="alert" className={styles.error}>{error}</p> : null}
       </div>

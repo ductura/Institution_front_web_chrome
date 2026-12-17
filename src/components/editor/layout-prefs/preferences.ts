@@ -11,7 +11,7 @@ export const DEFAULT_HIDDEN_ROW: readonly RowPart[] = ["words"];
 /** ED-70 (prototype railcfg "Donji dijelovi"): the left sections a person may hide and reorder, in default order. */
 export const LEFT_PARTS = ["figures", "stash", "progress", "deadlines", "thread"] as const;
 export type LeftPart = (typeof LEFT_PARTS)[number];
-/** ED-70 ("Potpoglavlja"): "open" is the default and kept as no key. */
+/** ED-70 ("Potpoglavlja"): STUD-2 (package): "closed" is the default and kept as no key. */
 export const SUB_MODES = ["open", "closed", "active"] as const;
 export type SubMode = (typeof SUB_MODES)[number];
 /** ED-118 (prototype right.js "Dijelovi panela i redoslijed"): the right panel's groups, in default order. */
@@ -24,14 +24,14 @@ export const ALWAYS_SHOWN_GROUP: PanelGroup = "work";
  * `hideRow` (ED-37) lists the row parts switched off, in ROW_PARTS order; without it the row has the prototype's defaults
  * (DEFAULT_HIDDEN_ROW), so an empty list is kept: it means "show all".
  * `order` (ED-70) is the order of LEFT_PARTS when it differs from the default; `hideParts` the parts
- * switched off, in LEFT_PARTS order; `subs` the "Potpoglavlja" choice other than "open".
+ * switched off, in LEFT_PARTS order; `subs` the "Potpoglavlja" choice other than "closed".
  * `scope` (ED-116, right only, "Popisi prvo pokazuju") is kept only as "all"; without it lists open on this chapter.
  * `groups` (ED-118, right only) is the order of RIGHT_GROUPS when it differs from the default; `hideGroups`
  * the groups switched off, in RIGHT_GROUPS order. At least one group always stays shown.
  */
 export type LayoutPreferences = Record<Side, {
   layout: PanelLayout; mobile: MobileLayout; dense?: true; hideRow?: RowPart[];
-  order?: LeftPart[]; hideParts?: LeftPart[]; subs?: Exclude<SubMode, "open">; scope?: "all";
+  order?: LeftPart[]; hideParts?: LeftPart[]; subs?: Exclude<SubMode, "closed">; scope?: "all";
   groups?: PanelGroup[]; hideGroups?: PanelGroup[];
 }>;
 /** ED-116: what the comment and review lists of the right panel show first. */
@@ -67,7 +67,7 @@ function readSide(side: Side, value: unknown): LayoutPreferences[Side] {
     ...(hidden !== null && !isDefaultRow(hidden) ? { hideRow: hidden } : {}),
     ...(side === "left" && !isDefaultOrder(ordered) ? { order: ordered } : {}),
     ...(side === "left" && off.length > 0 ? { hideParts: off } : {}),
-    ...(side === "left" && (subs === "closed" || subs === "active") ? { subs } : {}),
+    ...(side === "left" && (subs === "open" || subs === "active") ? { subs } : {}),
     ...(side === "right" && scope === "all" ? { scope: "all" as const } : {}),
     ...(side === "right" && !isDefaultGroupOrder(groupsOrdered) ? { groups: groupsOrdered } : {}),
     ...(side === "right" && groupsOff.length > 0 ? { hideGroups: groupsOff } : {}),
@@ -149,10 +149,10 @@ export function withGroupShown(value: LayoutPreferences[Side], group: PanelGroup
   return hidden.length > 0 ? { ...rest, hideGroups: hidden } : rest;
 }
 
-/** The side with a "Potpoglavlja" choice; "open" leaves no key. */
+/** The side with a "Potpoglavlja" choice; "closed" leaves no key. */
 export function withSubs(value: LayoutPreferences[Side], subs: SubMode): LayoutPreferences[Side] {
   const next = { ...value };
-  if (subs === "open") delete next.subs; else next.subs = subs;
+  if (subs === "closed") delete next.subs; else next.subs = subs;
   return next;
 }
 

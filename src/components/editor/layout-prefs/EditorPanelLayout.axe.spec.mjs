@@ -72,8 +72,8 @@ try {
   await expect(page.getByRole("button", { name: "Izvori", exact: true })).toBeVisible();
   await axe(page);
 
-  // ED-STUD-LIST-VELICINA: the drawers start at 1410 (rail) and 1160 (panel), so those edges are checked too.
-  for (const width of [1410, 1250, 1160, 1050, 760, 640]) {
+  // ED-STUD-LIST-VELICINA: the drawers start at 1090 (rail) and 1160 (panel), so those edges are checked too.
+  for (const width of [1250, 1160, 1090, 1050, 760, 640]) {
     await page.setViewportSize({ width, height: 900 });
     await toggleRail.click();
     await expect(dialog).toBeVisible();

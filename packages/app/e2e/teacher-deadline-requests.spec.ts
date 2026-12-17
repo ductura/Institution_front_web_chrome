@@ -4,7 +4,7 @@
 // both themes, and the keyboard. The server is faked per test and keeps the state a decision changes; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
+import { settle, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const K1 = "6d1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
@@ -72,6 +72,7 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
 }
 
 async function axe(page: Page) {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }

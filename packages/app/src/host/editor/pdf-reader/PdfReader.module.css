@@ -1,0 +1,51 @@
+.content {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.file {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.nav,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.scroll {
+  max-inline-size: 100%;
+  overflow: auto;
+}
+
+/* The canvas and the text layer share this one fixed size, so they stay aligned; a narrow panel scrolls. */
+.page {
+  position: relative;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}
+
+.run {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  line-height: 1;
+}
+
+.run::selection {
+  background: Highlight;
+  color: transparent;
+}

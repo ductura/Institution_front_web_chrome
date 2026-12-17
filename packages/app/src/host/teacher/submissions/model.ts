@@ -6,34 +6,40 @@ import type { SubmissionsRead, SubmittedRow, VersionRead } from "../../../../../
 import { deriveBibliography, formatCitation } from "../../../../../editor-core/src/document/citation/index.ts";
 import { validateVersionedDocument } from "../../../../../editor-core/src/document/document/validate.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../../editor/citation-styles/catalog";
-import type { CanonicalDocumentV2 } from "../../../../../editor-core/src/document/document/schema.ts";
+import {
+  isMark, marksAreCanonical, type CanonicalDocumentV2, type CanonicalDocumentV3, type CanonicalDocumentV4, type InlineNode,
+} from "../../../../../editor-core/src/document/document/schema.ts";
 import { validateDocumentV4 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
-import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/schema.ts";
 import { submissionsMessages as text } from "./messages.hr";
 import { v4ViewMessages } from "./v4-view/messages.hr";
 
-export type DocumentBlock = { readonly kind: "heading" | "paragraph" | "bulletItem" | "quote"; readonly text: string };
+export type DocumentBlock = { readonly kind: "heading" | "paragraph" | "bulletItem" | "quote"; readonly text: string; readonly runs?: readonly InlineNode[] };
 export type DocumentView =
   | { readonly kind: "ready"; readonly blocks: readonly DocumentBlock[]; readonly literature?: readonly string[] }
+  | { readonly kind: "v3"; readonly document: CanonicalDocumentV3 }
   | { readonly kind: "v4"; readonly document: CanonicalDocumentV4 }
   | { readonly kind: "unreadable" };
 
 const KINDS: ReadonlySet<string> = new Set(["heading", "paragraph", "bulletItem", "quote"]);
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/**
- * The blocks of a submitted v1 or v2 document, or the whole validated document of a v4 one (formula,
- * code, box, table and image are shown by `v4-view/V4Blocks`, read only). Anything this view cannot show as it was submitted
- * (another schema version, an unknown block, a citation) makes the whole document unreadable
- * instead of being left out. ED-PREDAJE-PRIKAZ: a v2 citation is shown as its in-text form with the list of
- * literature under the text (the default style: the contract gives the teacher's read no citation style, TODO(ugovor)).
- */
+/** Keep the legacy plain-text representation when no formatting was submitted. */
+function legacyBlock(kind: DocumentBlock["kind"], runs: InlineNode[]): DocumentBlock {
+  const text = runs.map((run) => run.text).join("");
+  return runs.some((run) => run.marks.length > 0) ? { kind, text, runs } : { kind, text };
+}
+
+/** A read-only view. Validate v3 and v4 in their own formats and never rewrite the submitted bytes. */
 export function documentBlocks(document: string): DocumentView {
   let parsed: unknown;
   try {
     parsed = JSON.parse(document);
   } catch {
     return { kind: "unreadable" };
+  }
+  if (isObject(parsed) && parsed.schemaVersion === 3) {
+    const outcome = validateVersionedDocument(parsed);
+    return outcome.ok && outcome.doc.schemaVersion === 3 ? { kind: "v3", document: outcome.doc } : { kind: "unreadable" };
   }
   if (isObject(parsed) && parsed.schemaVersion === 4) {
     const outcome = validateDocumentV4(parsed);
@@ -46,12 +52,15 @@ export function documentBlocks(document: string): DocumentView {
   const blocks: DocumentBlock[] = [];
   for (const node of parsed.nodes as unknown[]) {
     if (!isObject(node) || typeof node.type !== "string" || !KINDS.has(node.type) || !Array.isArray(node.children)) return { kind: "unreadable" };
-    let joined = "";
+    const runs: InlineNode[] = [];
     for (const child of node.children as unknown[]) {
       if (!isObject(child) || child.type !== "text" || typeof child.text !== "string") return { kind: "unreadable" };
-      joined += child.text;
+      // Legacy previews can omit marks. Never silently flatten a supplied malformed mark list.
+      const marks = child.marks === undefined ? [] : child.marks;
+      if (!Array.isArray(marks) || !marks.every(isMark) || !marksAreCanonical(marks)) return { kind: "unreadable" };
+      runs.push({ type: "text", text: child.text, marks });
     }
-    blocks.push({ kind: node.type as DocumentBlock["kind"], text: joined });
+    blocks.push(legacyBlock(node.type as DocumentBlock["kind"], runs));
   }
   return { kind: "ready", blocks };
 }
@@ -63,11 +72,10 @@ function citedBlocks(parsed: Record<string, unknown>): DocumentView {
   if (!outcome.ok || outcome.doc.schemaVersion !== 2 || style === null) return { kind: "unreadable" };
   const doc: CanonicalDocumentV2 = outcome.doc;
   const bibliography = deriveBibliography(doc, style);
-  const blocks = doc.nodes.map((node): DocumentBlock => ({
-    kind: node.type,
-    text: node.children.map((child) => child.type === "citation"
-      ? (formatCitation(child, bibliography, style) ?? v4ViewMessages.citationOrphan) : child.text).join(""),
-  }));
+  const blocks = doc.nodes.map((node) => legacyBlock(node.type, node.children.map((child): InlineNode =>
+    child.type === "citation"
+      ? { type: "text", text: formatCitation(child, bibliography, style) ?? v4ViewMessages.citationOrphan, marks: [] }
+      : child)));
   return { kind: "ready", blocks, literature: bibliography.entries.map((entry) => entry.text) };
 }
 
@@ -106,7 +114,7 @@ export function canOpen(row: SubmittedRow): boolean {
 export type ForAssignment<T> = { readonly assignmentId: string } & T;
 export type ListState = ForAssignment<{ readonly read: SubmissionsRead }> | null;
 /** The open version panel: the row asked for and its read. */
-export type VersionPanel = ForAssignment<{ readonly row: SubmittedRow; readonly read: VersionRead | "loading" }> | null;
+export type VersionPanel = ForAssignment<{ readonly row: SubmittedRow; readonly read: VersionRead | "loading" | "changed" }> | null;
 
 /** Only what was read for the assignment shown now: another assignment's rows or version are never shown under it. */
 export function forAssignment<T extends ForAssignment<object>>(state: T | null, assignmentId: string): T | null {
@@ -115,7 +123,15 @@ export function forAssignment<T extends ForAssignment<object>>(state: T | null, 
 
 /** The panel after a version read answers: an answer for a row no longer open (another opened, or closed) is dropped. */
 export function answeredPanel(panel: VersionPanel, assignmentId: string, row: SubmittedRow, read: VersionRead): VersionPanel {
-  return forAssignment(panel, assignmentId)?.row.studentId === row.studentId ? { assignmentId, row, read } : panel;
+  const pending = forAssignment(panel, assignmentId);
+  if (!pending || pending.read !== "loading" || pending.row.studentId !== row.studentId ||
+    pending.row.revision !== row.revision || pending.row.documentId !== row.documentId) return panel;
+  // The endpoint is keyed by student, not revision. A later submission can win the race.
+  if (read.kind === "ready") {
+    if (read.version.studentId !== row.studentId) return { ...pending, read: { kind: "nepoznato" } };
+    if (read.version.revision !== row.revision) return { ...pending, read: "changed" };
+  }
+  return { ...pending, read };
 }
 
 /** Whether a list failure offers "Pokušaj ponovno": a refusal or a missing assignment is final, never retried. */

@@ -6,6 +6,8 @@ import { messagesHr as t } from "../../lib/i18n/messages.hr";
 import { useSheetTheme } from "../shell/useSheetTheme";
 
 import { EditorShellFrame } from "./layout/EditorShell";
+import { StudentMasthead, type StudentByline } from "./layout-prefs/StudentMasthead";
+import manuscript from "./layout-prefs/StudentManuscript.module.css";
 
 import styles from "./EditorPage.module.css";
 
@@ -28,6 +30,7 @@ export default function EditorPage({
   aside,
   banner = null,
   heading = true,
+  studentPreview,
   stand = null,
   children,
 }: {
@@ -39,7 +42,9 @@ export default function EditorPage({
   aside?: ReactNode;
   /** A note above the sheet, in the canvas (prototype `.ed-banner`: offline, submitted). */
   banner?: ReactNode;
-  /** False: no title on the sheet (a new work shows only its placeholder). */
+  /** Text assignments can show their cover before the student requests a work. */
+  studentPreview?: StudentByline;
+  /** Whether to draw the sheet title. */
   heading?: boolean;
   /** When given, shown in the canvas in place of the sheet (the work could not be opened, or is loading). */
   stand?: ReactNode;
@@ -48,14 +53,17 @@ export default function EditorPage({
   const theme = useSheetTheme();
   return (
     <EditorShellFrame
+      className={studentPreview ? manuscript.frame : undefined}
       header={topBar ?? <p className={styles.context}>{course !== null && title !== null ? `${course} / ${title}` : t.workspace.title}</p>}
       tools={toolbar}
       status={status}
     >
       {banner}
       {stand ?? (
-        <article className={`sheet ${styles.sheet}`} data-sheet-theme={theme} aria-label={t.workspace.documentLabel}>
-          {heading ? <h1 className={styles.title}>{title ?? t.workspace.documentUntitled}</h1> : null}
+        <article className={`sheet ${styles.sheet}${studentPreview ? ` ${manuscript.paper}` : ""}`} data-sheet-theme={theme} aria-label={t.workspace.documentLabel}>
+          {heading && (studentPreview
+            ? <StudentMasthead {...studentPreview} title={title ?? t.workspace.documentUntitled} />
+            : <h1 className={styles.title}>{title ?? t.workspace.documentUntitled}</h1>)}
           {children}
         </article>
       )}

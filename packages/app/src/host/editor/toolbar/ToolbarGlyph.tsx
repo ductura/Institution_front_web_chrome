@@ -2,25 +2,31 @@ import type { ReactNode } from "react";
 
 const hole = <><rect x="3" y="3" width="12" height="12" rx="2" strokeDasharray="2 2.2" /><text x="9" y="12.8" textAnchor="middle" fontSize="10" fontWeight="700" fill="currentColor" stroke="none">?</text></>;
 
+// Keep the student package's 24-unit Lucide drawings at their original stroke width.
+// See public/ogledni-rad/vendor/lucide-LICENSE.txt.
+const studentGlyphs: Record<string, ReactNode> = {
+  undo: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></>,
+  redo: <><path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13" /></>,
+  bold: <><path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8" /></>,
+  italic: <><line x1="19" x2="10" y1="4" y2="4" /><line x1="14" x2="5" y1="20" y2="20" /><line x1="15" x2="9" y1="4" y2="20" /></>,
+  underline: <><path d="M6 4v6a6 6 0 0 0 12 0V4" /><line x1="4" x2="20" y1="20" y2="20" /></>,
+  bulletList: <><path d="M3 5h.01" /><path d="M3 12h.01" /><path d="M3 19h.01" /><path d="M8 5h13" /><path d="M8 12h13" /><path d="M8 19h13" /></>,
+  quote: <><path d="M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /><path d="M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z" /></>,
+  more: <><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></>,
+};
+
 const glyphs: Record<string, ReactNode> = {
-  undo: <path d="M6.5 4 3 7.5 6.5 11M3 7.5h7.5a3.75 3.75 0 0 1 0 7.5H8" />,
-  redo: <path d="M11.5 4 15 7.5 11.5 11M15 7.5H7.5a3.75 3.75 0 0 0 0 7.5H10" />,
-  bold: <text x="9" y="14" textAnchor="middle" fontSize="14" fontWeight="700" fill="currentColor" stroke="none" fontFamily="Georgia, serif">B</text>,
-  italic: <text x="9" y="14" textAnchor="middle" fontSize="14" fontStyle="italic" fill="currentColor" stroke="none" fontFamily="Georgia, serif">I</text>,
   marker: <path d="m3.3 13 1-3.1 6.6-6.7 4 4-6.7 6.6H3.3ZM2.5 15.3h13" />,
-  bulletList: <><circle cx="3.5" cy="5" r=".9" fill="currentColor" /><circle cx="3.5" cy="9" r=".9" fill="currentColor" /><circle cx="3.5" cy="13" r=".9" fill="currentColor" /><path d="M7 5h8M7 9h8M7 13h8" /></>,
   numberedList: <path d="M3 3.5l1-.5v4M3 9.5c2-1.6 3.3.8 1.4 2.4L3 13h2.3M8 5h7M8 9h7M8 13h7" />,
-  quote: <path d="M4 6.5c0-1.5 1-2.5 2.5-2.5M4 6.5V9h2.5V6.5zM10 6.5C10 5 11 4 12.5 4M10 6.5V9h2.5V6.5zM4 12.5h10M4 15h6" />,
-  // The prototype's "Više" (toolbar2.js IC.more): three dots.
-  more: <><circle cx="4" cy="9" r="1.1" fill="currentColor" /><circle cx="9" cy="9" r="1.1" fill="currentColor" /><circle cx="14" cy="9" r="1.1" fill="currentColor" /></>,
   cntHole: hole,
   cntCmt: <path d="M3 4h12v8.5H8.5L5.5 15v-2.5H3z" />,
   cntSrc: <path d="M6 3C3.8 5.5 3.8 12.5 6 15M12 3c2.2 2.5 2.2 9.5 0 12M7 11.5l4-5" />,
 };
 
 export function toolbarGlyph(id: string) {
-  const shape = glyphs[id];
+  const student = studentGlyphs[id];
+  const shape = student ?? glyphs[id];
   if (!shape) return undefined;
-  return <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5"
+  return <svg width="18" height="18" viewBox={student ? "0 0 24 24" : "0 0 18 18"} fill="none" stroke="currentColor" strokeWidth={student ? 1.75 : 1.3}
     strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{shape}</svg>;
 }

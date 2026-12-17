@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Dialog, SearchField, Select, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
+import { Button, CalmFilters, CalmRow, CalmRows, Dialog, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -13,7 +13,7 @@ import {
   type BankEntry, type BankInput, type BankKind, type CommentBankPort,
 } from "../comment-bank/model";
 import { commentBankMessages as kinds } from "../comment-bank/messages.hr";
-import row from "../comment-bank/bank.module.css";
+import { todayLine } from "../../student/home/format";
 import { bankPageMessages as text } from "./messages.hr";
 import { BANK_MAX, BANK_PATH, bankHasRoom, withEntry, withoutEntry } from "./model";
 
@@ -70,6 +70,9 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const working = useRef(false);
+  // DIZ-MIRNO-BANKA: the calm header carries today's date; set after mount so the server page and the first paint agree.
+  const [today, setToday] = useState("");
+  useEffect(() => { setToday(todayLine(Date.now())); }, []);
 
   useEffect(() => {
     let live = true;
@@ -122,36 +125,41 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
 
   return (
     <>
-    <TeacherPage title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={() => setAttempt((n) => n + 1)}
+    <TeacherPage align="start" title={text.title} lead={today} notice={<p className="meta">{text.lead}</p>} loading={text.loading} read={teacherRead} retry={() => setAttempt((n) => n + 1)}
       unavailable={text.unavailable} retryLabel={text.retry} actions={() => back}
       ready={(all) => {
-        const shown = searchBank(all, query, kindFilter);
+        // Only the kinds the bank really holds are offered, and only when there are two of them to tell apart.
+        const kindCounts = BANK_KINDS.map((value) => ({ value, count: all.filter((e) => e.kind === value).length })).filter((k) => k.count > 0);
+        const activeKind = kindFilter !== null && kindCounts.some((k) => k.value === kindFilter) ? kindFilter : null;
+        const shown = searchBank(all, query, activeKind);
         return (
-          <section className="card" aria-label={text.title} data-testid="banka-stranica">
+          <section aria-label={text.title} data-testid="banka-stranica">
             <p className="note" data-testid="banka-broj">{text.countLabel}: {text.count(all.length, BANK_MAX)}</p>
             <SearchField fill label={text.search} value={query} onChange={setQuery} />
-            <Select label={text.kindFilter} value={kindFilter ?? ""} placeholder={text.allKinds}
-              options={BANK_KINDS.map((value) => ({ value, label: kinds.kinds[value] }))}
-              onChange={(e) => setKindFilter(e.target.value === "" ? null : (e.target.value as BankKind))} />
+            {all.length < 2 || kindCounts.length < 2 ? null : (
+              <CalmFilters label={text.kindFilter} value={activeKind ?? "all"} onChange={(value) => setKindFilter(value === "all" ? null : (value as BankKind))}
+                filters={[
+                  { value: "all", label: text.allKinds, count: all.length },
+                  ...kindCounts.map((k) => ({ value: k.value, label: kinds.kinds[k.value], count: k.count })),
+                ]} />
+            )}
             {all.length === 0 ? <p className="note" data-testid="banka-prazno">{text.empty}</p>
               : shown.length === 0 ? <p className="note" data-testid="banka-nema">{text.noMatch}</p> : (
-                <TaskCardList label={text.title}>
+                <CalmRows label={text.title}>
                   {shown.map((entry) => editing === entry.id ? (
-                    <li key={entry.id} className={`item ${row.row}`} data-testid="banka-unos">
-                      <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
-                    </li>
+                    <CalmRow key={entry.id} marks={{ "data-testid": "banka-unos" }} title={text.kindLine(entry.title, entry.label)}
+                      details={<EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />} />
                   ) : (
-                    // Each kind in its own hue, as each course on the student's cards; the text is the title.
-                    <TaskCard key={entry.id} as="li" slot={BANK_KINDS.indexOf(entry.kind)} marks={{ "data-testid": "banka-unos" }}
+                    <CalmRow key={entry.id} marks={{ "data-testid": "banka-unos" }}
                       title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label)}
-                      action={(
+                      actions={(
                         <>
                           <Button tone="secondary" size="small" busy={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>
                           <Button tone="secondary" size="small" busy={busy} onClick={() => setConfirming(entry)}>{text.remove}</Button>
                         </>
                       )} />
                   ))}
-                </TaskCardList>
+                </CalmRows>
               )}
             {editing === "new" ? <EntryForm initial={null} busy={busy} onSubmit={(input) => void add(input)} onCancel={() => setEditing(null)} />
               : bankHasRoom(all) ? <Button busy={busy} onClick={() => setEditing("new")}>{text.add}</Button>
