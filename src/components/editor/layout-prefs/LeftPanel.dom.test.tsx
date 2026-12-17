@@ -87,7 +87,8 @@ it("offers the chapter dialog only while the sheet accepts changes, even with no
   expect(dialogOffered("chapter")).toBe(true);
   expect(host.querySelector("[data-chapter-tail] button")?.textContent).toBe(leftHr.addChapter.title);
   act(() => editor.setEditable(false));
-  expect(host.querySelector("[data-chapter-tail]")).toBeNull();
+  expect(host.querySelector("[data-chapter-tail] button")).toBeNull();
+  expect(host.querySelector("[data-chapter-tail]")?.textContent).toBe("Kraj rada");
   expect(dialogOffered("chapter")).toBe(false);
   expect(requestDialog("chapter")).toBe(false);
 });
@@ -383,3 +384,4 @@ it("layout b: a reveal request selects the stash tab again after the person went
   act(() => { requestRevealSection("stash"); });
   expect(stash().getAttribute("aria-selected")).toBe("true");
 });
+

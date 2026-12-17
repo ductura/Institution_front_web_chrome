@@ -417,7 +417,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {hostSections?.sheetBottom?.(ctx)}
-      {!submitted && !signedOut && !reading && <SheetChapterAction />}
+      {!signedOut && !reading && <SheetChapterAction />}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
         fresh={phase === "ready" && editor?.isEmpty}
@@ -441,3 +441,5 @@ function useReconnected(online: boolean, pending: number | null, settled: boolea
   }, [online, pending, settled, shown]);
   return shown;
 }
+
+
