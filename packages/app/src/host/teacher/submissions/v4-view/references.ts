@@ -5,7 +5,7 @@ import {
   deriveBibliography, formatCitation, type Bibliography,
 } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type {
-  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4,
+  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { deriveChapters } from "../../../../../../editor-core/src/document/document/chapters.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../../../editor/citation-styles/catalog";
@@ -39,7 +39,7 @@ function inlineBlocks(nodes: readonly DocumentNodeV4[]): Inlines[] {
  * The citations, footnotes and literature of a v3 or v4 document. A citation of a source the document does not list is
  * shown as `citationOrphan`; a source cited more than once is listed once.
  */
-export function referencesOf(document: CanonicalDocumentV3 | CanonicalDocumentV4): References {
+export function referencesOf(document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5): References {
   const style = citationStyleOf(DEFAULT_STYLE_ID);
   const blocks = inlineBlocks(document.nodes);
   const atoms = blocks.flatMap((block) => block.children);
