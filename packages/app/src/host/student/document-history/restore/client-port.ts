@@ -5,6 +5,7 @@ import {
 } from "../../../../../../../src/client/time-machine.ts";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { postRevisionRestore } from "../../../../../../../src/client/revision-restore.ts";
+import { createOriginSegmentsPort, type OriginSegment } from "../../../../../../../src/client/origin-segments.ts";
 import { validateDocumentV4, validateVersionedDocument } from "@/domain/document";
 import type { SheetDocument } from "@/components/editor/evidence-session";
 import type { IsolatedEditResult } from "@/components/editor/isolated-edit";
@@ -31,8 +32,12 @@ export type RestoreEditor = {
   unconfirmed(): boolean;
   /** Changes the editor has reported in this tab; a change typed and confirmed during the reads moves it. */
   edits(): number;
-  /** One isolated edit, with the receipt bound to this exact operation even if later typing follows. */
-  isolate(document: SheetDocument, baseRevision: number, edits: number, fromRevision: number): Promise<IsolatedEditResult<RestoreApplication>>;
+  /**
+   * One isolated edit, with the receipt bound to this exact operation even if later typing follows. `origins`: the
+   * ranges of origin the server keeps for `fromRevision`, which the restored text takes (ORIG-VRACANJE-WEB).
+   */
+  isolate(document: SheetDocument, baseRevision: number, edits: number, fromRevision: number,
+    origins: readonly OriginSegment[]): Promise<IsolatedEditResult<RestoreApplication>>;
 };
 
 const head = (versions: readonly { revision: number }[]): number => versions.reduce((max, v) => Math.max(max, v.revision), 0);
@@ -68,11 +73,15 @@ export function clientRestorePort(editor: RestoreEditor, call: Call = createApi(
     if (read.kind !== "ready") return { kind: "unavailable" };
     const document = restorableDocument(read.document);
     if (document === null) return { kind: "unavailable" };
+    // ORIG-VRACANJE-WEB: the version comes back with its ranges of origin. Without an answer about them nothing is
+    // restored, as restored text without its kinds would lose the marks it had (null revision: none were kept).
+    const origins = await createOriginSegmentsPort(call).stored(documentId, fromRevision);
+    if (origins.kind !== "ready" || (origins.revision !== null && origins.revision !== fromRevision)) return { kind: "unavailable" };
     // Everything may have changed during the two reads, a change typed and already confirmed included.
     if (editor.signedOut()) return { kind: "signedOut" };
     if (editor.unconfirmed() || editor.edits() !== edits) return { kind: "stale", currentRevision: baseRevision };
     if (editor.documentId() !== documentId || !editor.writable()) return { kind: "unavailable" };
-    const saved = await editor.isolate(document, baseRevision, edits, fromRevision);
+    const saved = await editor.isolate(document, baseRevision, edits, fromRevision, origins.revision === null ? [] : origins.segments);
     if (saved.kind === "signedOut") return { kind: "signedOut" };
     if ("applied" in saved) {
       // The command already changed the sheet: never tell the student that nothing was changed.
