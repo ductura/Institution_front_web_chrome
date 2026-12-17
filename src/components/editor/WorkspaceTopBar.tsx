@@ -14,6 +14,8 @@ import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
 import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
+import { SaveStateDialog } from "./save-state/SaveStateDialog";
+import { requestConflictDialog, useSaveStateShown } from "./save-state/save-state-store";
 import { beforeCountText } from "./submission-rehearsal/declaration-gate";
 import { rehearsalMessagesHr as rehearsal } from "./submission-rehearsal/messages.hr";
 
@@ -143,7 +145,8 @@ export function WorkspaceTopBarView({
   onTheme,
   before = null,
   saved = null,
-}: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null; saved?: SaveChip | null }) {
+  onSaveState,
+}: Omit<WorkspaceTopBarProps, "useBeforeCount"> & { online: boolean; theme: SheetTheme; onTheme: (theme: SheetTheme) => void; before?: number | null; saved?: SaveChip | null; onSaveState?: () => void }) {
   const light = theme === "light";
   const slot = useContext(TopBarSlot);
   const tools = useContext(TopBarToolsSlot);
@@ -184,7 +187,13 @@ export function WorkspaceTopBarView({
         </nav>
         <div className={styles.group}>
           {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
-          {saved === null ? null : (
+          {/* ED-OGL-6 §12: with a live status bar it is the sample's `saveState` button that opens "Spremanje". */}
+          {saved === null ? null : onSaveState ? (
+            <button type="button" className={`${styles.cloud} ${styles.chipBtn}`} data-cloud={saved.dot} aria-label={saved.text} title={saved.text}
+              aria-haspopup="dialog" onClick={onSaveState}>
+              <Icon name="cloud" />
+            </button>
+          ) : (
             <span className={styles.cloud} data-cloud={saved.dot} role="img" aria-label={saved.text} title={saved.text}>
               <Icon name="cloud" />
             </span>
@@ -193,7 +202,10 @@ export function WorkspaceTopBarView({
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
-            {saved === null ? null : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
+            {/* ED-OGL-6 §12: with a live status bar the chip is the sample's `.saved` button that opens "Spremanje". */}
+            {saved === null ? null : onSaveState
+              ? <button type="button" className={`${styles.savedChip} ${styles.chipBtn}`} data-save={saved.dot} title={saved.text} aria-label={saved.text} aria-haspopup="dialog" onClick={onSaveState}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></button>
+              : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
@@ -313,7 +325,16 @@ export default function WorkspaceTopBar({ useBeforeCount = noCount, ...props }: 
   const theme = useSheetTheme();
   const before = useBeforeCount();
   const saved = useSaveChip();
-  return <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} saved={saved} />;
+  const shown = useSaveStateShown();
+  const [stateOpen, setStateOpen] = useState(false);
+  // ED-OGL-6 §12: "Spremanje" only beside a live status bar; on a conflict it leads to the conflict dialog when one is shown.
+  const onSaveState = shown === null ? undefined : () => { if (shown.level === "conflict" && requestConflictDialog()) return; setStateOpen(true); };
+  return (
+    <>
+      <WorkspaceTopBarView {...props} online={online} theme={theme} onTheme={setSheetTheme} before={before} saved={saved} onSaveState={onSaveState} />
+      {stateOpen && shown !== null ? <SaveStateDialog shown={shown} onClose={() => setStateOpen(false)} /> : null}
+    </>
+  );
 }
 
 /**

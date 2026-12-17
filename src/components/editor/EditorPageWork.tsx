@@ -52,7 +52,7 @@ import { SubmissionRehearsal, type SubmissionRehearsalProps } from "./submission
 import { BelowBar } from "./layout-prefs/below-bar";
 import { SheetChapterAction, type LeftSections } from "./layout-prefs/LeftPanel";
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
-import { PRINT_PREVIEW_EVENT } from "./print-export/print-event";
+import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "./print-export/print-event";
 import { TriggerPopover } from "./triggers/TriggerPopover";
 import { CoverCardMount } from "./pages/cover-card-mount";
 
@@ -344,7 +344,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     if (signedOut) return;
     const asked = (event: Event) => { event.preventDefault(); setPrintOpen(true); };
     document.addEventListener(PRINT_PREVIEW_EVENT, asked);
-    return () => document.removeEventListener(PRINT_PREVIEW_EVENT, asked);
+    const withdraw = offerPrintPreview();
+    return () => { withdraw(); document.removeEventListener(PRINT_PREVIEW_EVENT, asked); };
   }, [signedOut]);
   const ctx: HostSectionContext = { editor, assignmentId, documentId, session, submitted, signedOut, scope };
   const { phase, state, receiptVerified } = useLocalSaveRead();

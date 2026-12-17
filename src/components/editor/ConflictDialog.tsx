@@ -24,6 +24,7 @@ import styles from "./ConflictDialog.module.css";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { CONFLICT_DIALOG_EVENT } from "./save-state/save-state-store";
 import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
@@ -36,6 +37,13 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
   const [shown, setShown] = useState<Shown>({ kind: "loading" });
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
+
+  // ED-OGL-6 §12: the top bar's "Spremanje" leads here on a conflict; opening only shows the difference, as the button does.
+  useEffect(() => {
+    const asked = (event: Event) => { event.preventDefault(); setError(undefined); setOpen(true); };
+    document.addEventListener(CONFLICT_DIALOG_EVENT, asked);
+    return () => document.removeEventListener(CONFLICT_DIALOG_EVENT, asked);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
