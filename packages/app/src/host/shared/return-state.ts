@@ -139,10 +139,10 @@ export function useReturnScroll(ready = true) {
     };
     const restore = () => {
       if (!restoring || entry() !== key) return;
-      const top = target();
-      if (top === null) return stop();
-      window.scrollTo({ top, behavior: "instant" });
-      if (Math.abs(window.scrollY - top) < 1) stop();
+      const y = target();
+      if (y === null) return stop();
+      window.scrollTo({ top: y, behavior: "instant" });
+      if (Math.abs(window.scrollY - y) < 1) stop();
     };
     const remember = (event?: Event) => {
       if (restoring || entry() !== key) return;
