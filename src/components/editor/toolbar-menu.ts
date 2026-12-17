@@ -4,7 +4,7 @@
  * button patterns). No DOM here, so every key is unit-tested.
  */
 
-import { appChange } from "./origin/origin-tracker";
+import { appChange, asCarry, type Carry } from "./origin/origin-tracker";
 
 /** Roving focus among the toolbar's own buttons; -1 for a key it ignores. */
 export function rovingIndex(key: string, at: number, count: number): number {
@@ -160,11 +160,22 @@ export function convertBlock(editor: Writable | null, to: "quote" | "paragraph")
     const parent = $from.parent;
     const at = $from.before();
     const part = (from: number, end: number, type: any) => (end > from ? [type.create(parent.attrs, parent.content.cut(from, end))] : []); // eslint-disable-line @typescript-eslint/no-explicit-any
-    tr.replaceWith(at, $from.after(), [
+    const blocks = [
       ...part(0, $from.parentOffset, paragraph),
       quote.create(null, parent.content.cut($from.parentOffset, $to.parentOffset)),
       ...part($to.parentOffset, parent.content.size, paragraph),
-    ]);
+    ];
+    tr.replaceWith(at, $from.after(), blocks);
+    // Every part keeps the text it had, and with it its kinds (ORIG-PREMJESTI-WEB).
+    const moved: Carry[] = [];
+    let source = at + 1;
+    let target = at;
+    for (const block of blocks) {
+      moved.push({ from: source, to: source + block.content.size, at: target + 1 });
+      source += block.content.size;
+      target += block.nodeSize;
+    }
+    asCarry(tr, moved);
     return true;
   }).run();
   return true;

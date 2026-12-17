@@ -5,6 +5,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { documentCitations, documentSources, sourceLabel } from "@/components/editor/sources/proofs/proof-sources";
 import type { Source } from "@/components/editor/triggers/items";
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { plainCitePlaces } from "../marks/marks-model";
 
@@ -161,7 +162,8 @@ export function removeSourceTransaction(state: EditorState, sourceId: string): T
   const tr = state.tr;
   // From the end, so the earlier positions stay valid.
   for (const pos of places.reverse()) tr.replaceWith(pos, pos + 1, state.schema.text(PLAIN));
-  return tr.setDocAttribute("sources", sources.filter((s) => (s as { id?: unknown } | null)?.id !== sourceId));
+  // "[izvor]" is the application's placeholder, as the trigger's: it keeps no kind of origin (ORIG-PREMJESTI-WEB).
+  return asAppChange(tr.setDocAttribute("sources", sources.filter((s) => (s as { id?: unknown } | null)?.id !== sourceId)));
 }
 
 /** The stored source as a draft for the form "Uredi izvor"; null for a record the form cannot show. */
