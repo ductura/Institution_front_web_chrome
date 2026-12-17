@@ -553,7 +553,9 @@ describe("replay of a work of document v3 (INT-23)", () => {
       segment.captureContext.transactionFormat = format;
       return JSON.stringify(segment);
     };
-    for (const format of ["ductus-edit-steps-v2", "ductus-edit-steps-v5", "ductus-edit-steps-v9", "", 3, null]) {
+    // ED-OGL-POPISI: v5 is read now (the v5 replayer); v6 is the next unknown format.
+    expect(replayStepsFor({ segments: [other("ductus-edit-steps-v5")] })?.transactionFormat).toBe("ductus-edit-steps-v5");
+    for (const format of ["ductus-edit-steps-v2", "ductus-edit-steps-v6", "ductus-edit-steps-v9", "", 3, null]) {
       expect(replayStepsFor({ segments: [other(format)] })).toBeNull();
     }
     expect(replayStepsFor({ segments: ["{"] })).toBeNull();

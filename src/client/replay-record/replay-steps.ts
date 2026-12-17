@@ -98,3 +98,8 @@ export function createBrowserReplayStepsV3(): ReplayStepReplayer<PmNode> {
 export function createBrowserReplayStepsV4(): ReplayStepReplayer<PmNode> {
   return replayStepsOf(createBrowserAcademicReplayer(4));
 }
+
+/** ED-OGL-POPISI: `ductus-edit-steps-v5` (document v5, list levels) by the browser replayer of v5, in the same way. */
+export function createBrowserReplayStepsV5(): ReplayStepReplayer<PmNode> {
+  return replayStepsOf(createBrowserAcademicReplayer(5));
+}
