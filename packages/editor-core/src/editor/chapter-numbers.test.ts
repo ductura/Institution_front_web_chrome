@@ -197,8 +197,7 @@ describe("ChapterNumbers skipFrontBack (ED-OGL-2)", () => {
       [{ kind: "h", level: 2 }, "Tema"],
     ]);
     expect(decorated(editor).map(([, n]) => n)).toEqual(["1", "2"]);
-    editor.commands.setTextSelection(editor.state.doc.child(0).nodeSize + 3);
-    editor.commands.insertContentAt({ from: 1, to: 1 + "Sažetak".length }, "Cilj");
+    editor.view.dispatch(editor.state.tr.replaceWith(1, 1 + "Sažetak".length, editor.state.schema.text("Cilj")));
     expect(decorated(editor).map(([, n]) => n)).toEqual(["1", "2", "3"]);
     editor.destroy();
   });
@@ -212,3 +211,4 @@ describe("ChapterNumbers skipFrontBack (ED-OGL-2)", () => {
     editor.destroy();
   });
 });
+

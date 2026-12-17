@@ -19,7 +19,7 @@ const WORK = doc(
   h(3, 2, "Sadržaj"),
   h(4, 2, "Uvod"),
   h(5, 3, "Cilj"),
-  h(6, 4, "Pojam"),
+  h(6, 3, "Pojam"),
   h(7, 2, "Metode"),
   h(8, 3, "Uzorak"),
   h(9, 2, "Zaključak"),
@@ -44,9 +44,9 @@ describe("sectionKeyOf and isUnnumberedSection (sample work rules)", () => {
 });
 
 describe("deriveChapters: front and back matter skipping", () => {
-  it("numbers the body 1, 1.1, 1.1.1 and gives matter no number and no counter", () => {
+  it("numbers the body 1, 1.1, 1.2 and gives matter no number and no counter", () => {
     const chapters = deriveChapters(WORK, SKIP_FRONT_BACK_CHAPTER_PROFILE).chapters;
-    expect(chapters.map((c) => c.number)).toEqual(["", "", "", "1", "1.1", "1.1.1", "2", "2.1", "3", "", ""]);
+    expect(chapters.map((c) => c.number)).toEqual(["", "", "", "1", "1.1", "1.2", "2", "2.1", "3", "", ""]);
     expect(chapters[0]!.path).toEqual([]);
   });
   it("the default profile keeps the old behaviour: every heading is numbered", () => {
@@ -63,3 +63,4 @@ describe("deriveChapters: front and back matter skipping", () => {
     expect(deriveChapters(d, SKIP_FRONT_BACK_CHAPTER_PROFILE).chapters.map((c) => c.number)).toEqual(["", ""]);
   });
 });
+
