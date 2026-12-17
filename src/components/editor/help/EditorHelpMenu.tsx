@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { anchorBox, OPEN_FROM_MORE } from "../../../../packages/app/src/host/editor/toolbar/toolbar-fit";
+import { focusDocument } from "../../../../packages/app/src/host/student/onboarding/focus-document";
 import { useEditorOnboarding } from "../../../../packages/app/src/host/student/onboarding/useEditorOnboarding";
 import { editorHelpHr } from "../../../lib/i18n/messages.hr";
 import ToolbarMenu, { type MenuItem } from "../ToolbarMenu";
@@ -59,6 +60,8 @@ export function EditorHelpMenu({ onSelect, guideTarget }: { onSelect: (view: Edi
     <div className={modal ? `${styles.guideAnchor} ${styles.guideOpen}` : styles.guideAnchor} data-guide="">
       <EditorOnboarding locale={onboarding.locale} mode={modal && onboarding.mode !== null ? "help" : onboarding.mode} onExpand={onboarding.openFromHelp} onClose={(how) => {
         onboarding.close(how);
+        // ED-STUD-VODIC-FOKUS: the keyboard goes back into the text of the work; the help trigger is only the fallback.
+        if (focusDocument()) return;
         const trigger = menu.current?.querySelector<HTMLButtonElement>("button");
         if (trigger?.getClientRects().length) trigger.focus();
         else {

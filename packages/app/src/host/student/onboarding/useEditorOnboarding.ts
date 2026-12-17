@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { readJournalScope } from "../../../../../../src/components/editor/EditorPage.scope";
 import { parseInterfaceLocale, type InterfaceLocale } from "../../../../../../src/lib/i18n/locale";
-import { markOnboardingSeen, onboardingKey, onboardingSeen, opensByItself } from "./seen";
+import { markOnboardingSeen, onboardingKey, onboardingSeen } from "./seen";
 
 /** ED-05 (NF2-P20): the guide opens by itself this long after the work opens, as in the prototype. */
 export const ONBOARDING_DELAY_MS = 700;
@@ -43,8 +43,9 @@ export function useEditorOnboarding() {
       const start = () => {
         timer = setTimeout(() => {
           if (active && !openedFromHelp.current && !onboardingSeen(own, store)) {
-            // A student already writing keeps the keyboard and the sheet: the guide comes beside it, without the scrim.
-            setBeside(!opensByItself(document.activeElement, document.body));
+            // ED-STUD-VODIC-FOKUS: the guide that comes by itself never covers the text of the work: it hangs beside the
+            // sheet as a short notice, without the scrim, whether or not the student is already writing.
+            setBeside(true);
             setMode("automatic");
           }
         }, ONBOARDING_DELAY_MS);
