@@ -123,7 +123,7 @@ function stageItem(stage: WorkStage): ReactNode {
     h(Entry, {
       title: stage.name,
       hint: stage.note ? t.rad.mentorNote.replace("{note}", stage.note) : undefined,
-      end: h(State, { state: stage.state }, t.rad.stageState[stage.state]),
+      end: h(State, { state: stage.state, children: t.rad.stageState[stage.state] }),
     }),
   );
 }
