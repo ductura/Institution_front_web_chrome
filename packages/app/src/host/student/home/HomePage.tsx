@@ -135,13 +135,17 @@ export function HomePage() {
   // IDE-F3-WEB-POCETNA-SLJEDECE: the returns and the bell, read once the works are; either failing stays null.
   const [returns, setReturns] = useState<ReadonlyMap<string, ReturnedWork> | null>(null);
   const [unread, setUnread] = useState<UnreadNotice[] | null>(null);
+  // The section waits for both reads to settle, so its one action does not jump once they arrive.
+  const [sideReads, setSideReads] = useState(0);
   useEffect(() => {
     setReturns(null);
     setUnread(null);
+    setSideReads(0);
     if (read === null || read.kind !== "ready") return;
     let live = true;
-    void readReturns().then((result) => { if (live) setReturns(result); }).catch(() => undefined);
-    void readUnread(Date.now()).then((result) => { if (live) setUnread(result); }).catch(() => undefined);
+    const settled = () => { if (live) setSideReads((n) => n + 1); };
+    void readReturns().then((result) => { if (live) setReturns(result); }).catch(() => undefined).finally(settled);
+    void readUnread(Date.now()).then((result) => { if (live) setUnread(result); }).catch(() => undefined).finally(settled);
     return () => { live = false; };
   }, [read]);
 
@@ -167,7 +171,7 @@ export function HomePage() {
     const rows = flatRows(read.courses, read.states, extras);
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
-      <Next step={nextStep({ rows, now, returns, unread })} />
+      {sideReads < 2 ? null : <Next step={nextStep({ rows, now, returns, unread })} />}
       <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}
         onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
       </>

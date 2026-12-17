@@ -44,6 +44,19 @@ describe("IDE-F3-WEB-POCETNA-SLJEDECE nextStep", () => {
     expect(openRevision(row("x", "rad", 3), undefined)).toBe(false);
   });
 
+  it("claims no revision for a row whose state is not known, even with a return (it may be handed in again)", () => {
+    const rows = [row("u", "zadatak", 20, { unknown: true })];
+    const returns = new Map([["u", returned(2)]]);
+    expect(openRevision(rows[0]!, returns.get("u"))).toBe(false);
+    expect(nextStep({ rows, now: NOW, returns })).toMatchObject({ reason: "kasnije", label: t.openTask });
+  });
+
+  it("keeps a known open row whose deadline does not parse apart from the unknown state", () => {
+    const odd = row("odd", "rad", 0, { dueAt: "nije datum" });
+    expect(nextStep({ rows: [odd], now: NOW })).toMatchObject({ reason: "otvoreno", label: t.resume });
+    expect(nextStep({ rows: [odd, row("u", "zadatak", -1, { unknown: true })], now: NOW }).reason).toBe("nepoznato");
+  });
+
   it("claims no revision while the returns are not known", () => {
     expect(nextStep({ rows: [row("a", "rad", 20)], now: NOW, returns: null }).reason).toBe("kasnije");
   });
@@ -79,7 +92,7 @@ describe("IDE-F3-WEB-POCETNA-SLJEDECE nextStep", () => {
   });
 
   it("has a reason text for every reason", () => {
-    for (const reason of ["dorada", "rokProsao", "uskoro", "obavijesti", "kasnije", "nepoznato", "svePredano", "nema"] as const) {
+    for (const reason of ["dorada", "rokProsao", "uskoro", "obavijesti", "kasnije", "otvoreno", "nepoznato", "svePredano", "nema"] as const) {
       expect(t.next.reasons[reason]).toMatch(/\S/);
     }
   });
@@ -118,7 +131,7 @@ describe("IDE-F3-WEB-POCETNA-SLJEDECE reads", () => {
 describe("IDE-F3-WEB-POCETNA-SLJEDECE texts", () => {
   it("names the link apart from the list's own link, keeping the visible label in the name", () => {
     expect(t.next.linkName(t.openTask, "Rad x")).toBe("Sljedeće: Otvori zadatak: Rad x");
-    expect(t.next.linkName(t.next.notifications, null)).toBe("Sljedeće: Pročitaj obavijesti");
+    expect(t.next.linkName(t.next.notifications, null)).toBe("Sljedeće: Otvori najnoviju obavijest");
     expect(t.next.linkName(t.openTask, "Rad x").startsWith(t.openTask)).toBe(false);
   });
   it("never repeats a text of the list", () => {

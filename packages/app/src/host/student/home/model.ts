@@ -205,9 +205,10 @@ export type UnreadNotice = {
 /**
  * Why the home leads with this step, in the order the rule checks them: an open revision first, then open
  * work whose deadline has passed, then a deadline within SOON_DAYS, then unread notifications, then a later
- * deadline. A row whose state is not known never counts as late ("nepoznato" when nothing else leads).
+ * deadline. A row whose state is not known never counts as late, nor as an open revision ("nepoznato" when nothing
+ * else leads); a known open row whose deadline does not parse leads last as "otvoreno".
  */
-export type NextReason = "dorada" | "rokProsao" | "uskoro" | "obavijesti" | "kasnije" | "nepoznato" | "svePredano" | "nema";
+export type NextReason = "dorada" | "rokProsao" | "uskoro" | "obavijesti" | "kasnije" | "otvoreno" | "nepoznato" | "svePredano" | "nema";
 
 export type NextStep = {
   readonly reason: NextReason;
@@ -239,10 +240,11 @@ const instant = (iso: string | null | undefined): number => {
 
 /**
  * A return is still open while the work has not been handed in after it. A submitted row counts only when
- * its submission time is known and earlier than the return; an unknown time is not guessed as open.
+ * its submission time is known and earlier than the return; an unknown time is not guessed as open, and
+ * neither is a row whose state is not known (DIZ-ZADACI-STATUS: it may have been handed in again).
  */
 export function openRevision(row: TaskRow, returned: ReturnedWork | undefined): boolean {
-  if (returned === undefined) return false;
+  if (returned === undefined || row.unknown === true) return false;
   if (row.kind !== "predano") return true;
   const handedIn = row.submitted?.submittedAt;
   return typeof handedIn === "string" && Date.parse(handedIn) < Date.parse(returned.createdAt);
@@ -291,7 +293,9 @@ export function nextStep({ rows, now, returns, unread }: NextInput): NextStep {
   }
   const later = first(ahead, dueTime);
   if (later !== null) return rowStep("kasnije", later);
+  const unknown = open.find((row) => row.unknown === true);
+  if (unknown !== undefined) return rowStep("nepoznato", unknown);
   const rest = open[0];
-  if (rest !== undefined) return rowStep("nepoznato", rest);
+  if (rest !== undefined) return rowStep("otvoreno", rest);
   return { reason: rows.length > 0 ? "svePredano" : "nema", row: null, route: null, label: null, dueAt: null };
 }
