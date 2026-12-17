@@ -127,7 +127,7 @@ test("a student lands on Moji zadaci with the institution's name, without consol
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji zadaci");
-  await expect(page.getByText("Probni zadatak 1")).toBeVisible();
+  await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);
