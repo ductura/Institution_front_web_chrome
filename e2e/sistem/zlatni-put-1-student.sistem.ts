@@ -235,7 +235,8 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     // STUD-6 puts checks and the declaration in one dialog. Nothing blocks
     // the work itself, but submission still requires the server's confirmation.
     const declaration = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
-    await expect(declaration.getByText('Ništa ne blokira predaju.', { exact: true })).toBeVisible();
+    // The verdict speaks of the checks only (with or without warnings); the button below stays held.
+    await expect(declaration.getByText(/^Ništa ne blokira predaju\./)).toBeVisible();
     await expect(declaration.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
     const send = declaration.getByRole('button', { name: 'Potvrdi predaju', exact: true });
     await expect(send).toHaveAttribute('aria-disabled', 'true');

@@ -7,8 +7,9 @@ export const editorSubmitText = {
   checkTitle: "Prije predaje",
   blocked: "Rad se ne može predati.",
   blockedRest: "Riješite stavke u skupini „Zaustavljaju predaju” pa pokušajte ponovno.",
-  nothingBlocks: "Rad se može predati.",
-  canWithWarnings: "Rad se može predati. Stavke niže su samo upozorenja i ne zaustavljaju predaju.",
+  // A claim about the checks only: the declaration and its confirmation can still hold "Potvrdi predaju".
+  nothingBlocks: "Ništa ne blokira predaju.",
+  canWithWarnings: "Ništa ne blokira predaju. Stavke niže su samo upozorenja.",
   blocksGroup: "Zaustavljaju predaju",
   warnsGroup: "Samo upozorenja",
   goToPlace: "Idi na mjesto u radu",
