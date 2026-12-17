@@ -13,7 +13,10 @@ const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 const para = (n: number, text: string): JSONContent => ({ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: id(n) }, content: [{ type: "text", text }] });
 
 function editorWith(content: JSONContent[], editable = true): Editor {
-  return new Editor({ element: null, editable, extensions: createEditorExtensions(), content: { type: "doc", content } });
+  const editor = new Editor({ element: null, editable, extensions: createEditorExtensions(), content: { type: "doc", content } });
+  // Without a DOM the editor's state starts without the extension plugins (identity, history).
+  editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+  return editor;
 }
 function cursorIn(editor: Editor, index: number): void {
   let pos = 0;
