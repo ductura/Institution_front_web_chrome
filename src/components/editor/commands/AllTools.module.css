@@ -14,7 +14,8 @@
   text-overflow: ellipsis;
 }
 .input:focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; }
-.section h3 { margin: 15px 0 8px; font-size: 1.03rem; font-weight: 600; color: var(--ink); }
+/* editor.css r.173 `#modal h3` and r.210 `.modalBody h3`: the UI face (the sample resets h1-h4 to font-family inherit), not the serif. */
+.section h3 { margin: 15px 0 8px; font: 600 1.03rem/inherit var(--ff-ui, inherit); letter-spacing: normal; color: var(--ink); }
 .commands {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
@@ -55,7 +56,8 @@
  * mobile.css r.40-43 (@media max-width:760px): #modal becomes a bottom sheet. The shared Dialog's own rules are not touched; the
  * dialog that holds this marker is addressed with :has(), at a specificity above the shell's.
  */
-:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet) {
+:global(:root[data-editor-look]) :global(dialog[open][aria-modal="true"]):has(.sheet):has(.sheet) {
+  /* :has() twice: the shell's `.dialog.sheet.wide[aria-modal]` width (0,6,0) would otherwise win. */
   inset: auto 0 var(--modalBottom, 0px) 0;
   margin: auto 0 0;
   width: 100%;

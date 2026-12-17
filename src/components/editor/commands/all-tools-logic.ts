@@ -6,6 +6,11 @@
 import { foldSearch, searchMatcher, type Command } from "@ductura/ui";
 
 import { PALETTE_GROUPS } from "./palette-groups";
+import { SAMPLE_COMMANDS } from "./sample-commands";
+
+/** Place of a command in the sample's own key order (tools.js palette), so each group lists as the sample does; ours without a place go last. */
+const SAMPLE_ORDER = new Map(SAMPLE_COMMANDS.flatMap((entry, index) => (entry.ours ? [[`${entry.group}|${entry.ours}`, index] as const] : [])));
+const place = (group: string, id: string) => SAMPLE_ORDER.get(`${group}|${id}`) ?? Number.MAX_SAFE_INTEGER;
 
 export const RECENT_KEY = "ductura-ck-recent";
 export const MAX_RECENT = 4;
@@ -35,7 +40,7 @@ export function toolSections(commands: readonly Command[], query: string, recent
   const titles: string[] = [];
   for (const command of shown) if (!taken.has(command.id) && !titles.includes(command.group)) titles.push(command.group);
   titles.sort((a, b) => rank(a) - rank(b));
-  const sections: ToolSection[] = titles.map((title) => ({ title, items: shown.filter((command) => command.group === title && !taken.has(command.id)) }));
+  const sections: ToolSection[] = titles.map((title) => ({ title, items: shown.filter((command) => command.group === title && !taken.has(command.id)).sort((a, b) => place(title, a.id) - place(title, b.id)) }));
   return recents.length > 0 ? [{ title: recentTitle, items: recents, recent: true }, ...sections] : sections;
 }
 

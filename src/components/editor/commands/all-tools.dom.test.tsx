@@ -47,9 +47,14 @@ describe("Svi alati", () => {
     expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)?.textContent).toBe("Svi alati");
     expect(document.activeElement).toBe(input());
     expect(input().getAttribute("aria-controls")).toBe(document.querySelector('[role="listbox"]')!.id);
-    expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Rad", "Uz tekst", "Oblikovanje"]);
-    expect(options().map((o) => o.textContent)).toEqual(["Povijest rada", "Pronađi", "Podebljano", "Kurzivsamo uz uređivanje"]);
-    expect(input().getAttribute("aria-activedescendant")).toBe(options()[0]!.id);
+    expect([...document.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Rad", "Oblikovanje", "Uz tekst"]);
+    expect(options().map((o) => o.querySelector("b")!.textContent)).toEqual(["Povijest rada", "Podebljano", "Kurziv", "Pronađi"]);
+    // No visible subtitle; the reason stays as a title and a description. Nothing is highlighted until a key or hover.
+    expect(document.querySelector("small")).toBeNull();
+    expect(options()[2]!.getAttribute("title")).toBe("samo uz uređivanje");
+    expect(document.getElementById(options()[2]!.getAttribute("aria-describedby")!)?.textContent).toBe("samo uz uređivanje");
+    expect(options().every((o) => o.getAttribute("aria-selected") === "false")).toBe(true);
+    expect(input().getAttribute("aria-activedescendant")).toBeNull();
   });
 
   it("filters ignoring diacritics, lists chapters and sources for a query only, and says when nothing matches", () => {
@@ -66,21 +71,29 @@ describe("Svi alati", () => {
   it("moves with the arrow keys over runnable entries only and runs the active one on Enter", () => {
     render();
     press("ArrowDown");
+    expect(options()[0]!.getAttribute("aria-selected")).toBe("true");
+    press("ArrowDown");
     expect(options()[1]!.getAttribute("aria-selected")).toBe("true");
     press("ArrowDown");
-    expect(options()[2]!.getAttribute("aria-selected")).toBe("true");
+    expect(options()[3]!.getAttribute("aria-selected")).toBe("true"); // skips the disabled "Kurziv"
     press("ArrowDown");
-    expect(options()[0]!.getAttribute("aria-selected")).toBe("true"); // wraps over the disabled "Kurziv"
+    expect(options()[0]!.getAttribute("aria-selected")).toBe("true"); // wraps
     press("ArrowUp");
-    expect(options()[2]!.getAttribute("aria-selected")).toBe("true");
+    expect(options()[3]!.getAttribute("aria-selected")).toBe("true");
     press("Enter");
     expect(onClose).toHaveBeenCalledOnce();
-    expect(onRun).toHaveBeenCalledWith("bold");
+    expect(onRun).toHaveBeenCalledWith("find");
+  });
+
+  it("runs the first entry on Enter without any highlight, as the sample does", () => {
+    render();
+    press("Enter");
+    expect(onRun).toHaveBeenCalledWith("history");
   });
 
   it("does not run a disabled entry and closes on Escape", () => {
     render();
-    act(() => options()[3]!.click());
+    act(() => options()[2]!.click());
     expect(onRun).not.toHaveBeenCalled();
     press("Escape");
     expect(onClose).toHaveBeenCalledOnce();
@@ -88,7 +101,7 @@ describe("Svi alati", () => {
 
   it("runs a clicked command, remembers it, and shows it first under Nedavno next time", () => {
     render();
-    act(() => options()[1]!.click());
+    act(() => options()[3]!.click());
     expect(onRun).toHaveBeenCalledWith("find");
     expect(JSON.parse(localStorage.getItem(RECENT_KEY)!)).toEqual(["find"]);
     act(() => root!.render(<AllToolsDialog open={false} commands={commands} onRun={onRun} onClose={onClose} />));
@@ -144,7 +157,7 @@ describe("Svi alati: the sample's entry markup and phone sheet", () => {
 describe("toolSections", () => {
   it("puts unknown groups after the sample's and keeps the recent ones out of a typed query", () => {
     const sections = toolSections(commands, "", ["history"], "Nedavno");
-    expect(sections.map((s) => s.title)).toEqual(["Nedavno", "Uz tekst", "Oblikovanje"]);
+    expect(sections.map((s) => s.title)).toEqual(["Nedavno", "Oblikovanje", "Uz tekst"]);
     expect(toolSections(commands, "povijest", ["history"], "Nedavno").map((s) => s.title)).toEqual(["Rad"]);
     expect(toolSections(commands, "sum", [], "Nedavno").map((s) => s.title)).toEqual(["Izvori"]);
   });

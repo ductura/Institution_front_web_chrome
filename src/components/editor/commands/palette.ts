@@ -59,7 +59,8 @@ const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
-    id, label, run, hint, disabled, group: groupOf(id, text.palette),
+    id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
+    group: !state.editable && id === "outline" ? "Pregled" : groupOf(id, text.palette),
   });
   const edit = (fn: () => void) => () => {
     if (!editor.isDestroyed && editor.isEditable) fn();

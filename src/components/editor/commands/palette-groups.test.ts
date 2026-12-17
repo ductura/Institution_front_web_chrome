@@ -16,7 +16,7 @@ function editorWith(editable: boolean) {
 
 describe("palette groups and search (ED-OGL-3)", () => {
   it("names the sample's nine groups in its order, and every mapped command stands in one", () => {
-    expect(PALETTE_GROUPS).toEqual(["Rad", "Pogled", "Uz tekst", "Pregled", "Dokument", "Pisanje", "Umetanje", "Oblikovanje", "Literatura"]);
+    expect(PALETTE_GROUPS).toEqual(["Rad", "Pisanje", "Umetanje", "Oblikovanje", "Literatura", "Pogled", "Uz tekst", "Pregled", "Dokument"]);
     for (const group of Object.values(COMMAND_GROUP)) expect(PALETTE_GROUPS).toContain(group);
   });
 

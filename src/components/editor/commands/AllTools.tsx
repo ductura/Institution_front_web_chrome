@@ -64,7 +64,9 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
   const sections = useMemo(() => toolSections(named, query, recent, t.allTools.recent), [named, query, recent]);
   const flat = useMemo(() => sections.flatMap((section) => section.items), [sections]);
   const found = flat.findIndex((command) => command.id === chosen && !command.disabled);
-  const active = found >= 0 ? found : flat.findIndex((command) => !command.disabled);
+  const first = flat.findIndex((command) => !command.disabled);
+  // The sample opens with nothing highlighted (hover and arrow keys only); a typed query marks its first match, which Enter runs.
+  const active = found >= 0 ? found : query.trim() !== "" ? first : -1;
 
   useEffect(() => {
     if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView?.({ block: "nearest" });
@@ -85,16 +87,17 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
       onClose();
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      const next = stepTool(flat, active, event.key === "ArrowDown" ? 1 : -1);
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const next = stepTool(flat, active >= 0 ? active : step === 1 ? -1 : 0, step);
       setChosen(flat[next]?.id ?? null);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      run(flat[active]);
+      run(flat[active >= 0 ? active : first]);
     }
   };
 
   return (
-    <Dialog open={open} sheet wide title={t.allTools.title} closeLabel={t.allTools.close} onClose={onClose} initialFocus={field}>
+    <Dialog open={open} sheet wide title={t.allTools.title} closeLabel={t.allTools.close} onClose={onClose} initialFocus={narrow ? undefined : field}>
       <div className={narrow ? `${styles.root} ${styles.sheet}` : styles.root} data-narrow={narrow || undefined} />
       <label className={styles.field}>
         <span className={styles.label}>{t.allTools.search}</span>
@@ -114,9 +117,11 @@ export function AllToolsDialog({ open, commands, onRun, onClose }: Props) {
                 return (
                   <div key={command.id} id={`${listId}-${index}`} role="option" className={classes}
                     aria-selected={index === active} aria-disabled={command.disabled || undefined}
-                    onMouseMove={() => { if (!command.disabled) setChosen(command.id); }} onClick={() => run(command)}>
+                    aria-describedby={command.hint ? `${listId}-${index}-d` : undefined} title={command.hint || undefined}
+                    onClick={() => run(command)}>
                     <GlyphSvg markup={commandGlyph(command.id)} />
-                    <span><b>{command.label}</b>{command.hint ? <small>{command.hint}</small> : null}</span>
+                    <span><b>{command.label}</b></span>
+                    {command.hint ? <span id={`${listId}-${index}-d`} hidden>{command.hint}</span> : null}
                     <GlyphSvg markup={CHEVRON_GLYPH} size={15} />
                   </div>
                 );
