@@ -21,7 +21,7 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
   await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route("**/api/v1/teacher/works/" + DOCUMENT, (route) => route.fulfill({ json: {
-    documentId: DOCUMENT, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Probna",
+    documentId: DOCUMENT, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Izmišljena",
     assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
   } }));
   let current: ReturnType<typeof entry> | null = null;
@@ -67,10 +67,10 @@ test("nastavnik upisuje radnu ocjenu, vidi povijest, a ocjena je označena kao r
 test("student prije objave ne vidi ništa, a nakon objave vidi radnu ocjenu i povijest", async ({ page }) => {
   const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d6a";
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Probni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ocjena",
+    role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ocjena",
   } }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{
-    id: COURSE, name: "Probni kolegij", assignments: [{ id: ASSIGNMENT, title: "Probni rad", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, documentKind: "text", workKind: "spreadsheet" }],
+    id: COURSE, name: "Izmišljeni kolegij", assignments: [{ id: ASSIGNMENT, title: "Izmišljeni rad", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, documentKind: "text", workKind: "spreadsheet" }],
   }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ASSIGNMENT, workState: "in_progress" }] } }));
   const sheet = '{"kind":"spreadsheet","schemaVersion":1,"sheets":[{"cells":{},"columns":10,"id":"00000000-0000-4000-8000-000000000000","name":"List1","rows":100}]}';

@@ -54,7 +54,7 @@ async function fakeServer(page: Page) {
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
       case "/api/v1/process-summary/details": return detailsFail ? route.fulfill({ status: 503, json: { error: "unavailable" } })
         : route.fulfill({ json: { summary: SUMMARY, activeEditingMinutes: 12, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-11-10T09:10:00.000Z", to: "2026-11-10T09:10:00.000Z" } }] } });
-      case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Probno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
+      case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Izmišljeno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/comment-drafts`: return route.fulfill({ json: { drafts: [{ threadId: "00000000-0000-4000-8000-0000000000a9", commentId: "00000000-0000-4000-8000-0000000000a8", position: 1, text: "Probni nacrt.", anchor: null, state: "open", createdWindow: "2026-11-12T12:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/origin-thresholds`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review" }] } });
       case `/api/v1/works/${documentId}/assistant-match`: return route.fulfill({ json: { findings: [FINDING] } });
@@ -111,7 +111,7 @@ test("PG-7: the student's explanation is read before any conclusion, and the fin
   await fakeServer(page);
   await page.goto(`${review}?kartica=podrijetlo`);
   const section = page.locator('[data-nf5="PG-7"]');
-  await expect(section.getByText("Probno objašnjenje studenta.")).toBeVisible();
+  await expect(section.getByText("Izmišljeno objašnjenje studenta.")).toBeVisible();
   await expect(section.getByText(p.eventOrdinal(1))).toBeVisible();
   await expect(section.locator('[data-missing="finding-explanation"]')).toHaveCount(0);
   await expect(page.locator("[data-assistant-match-explained]")).toHaveText("Objašnjeno 0 od 1");

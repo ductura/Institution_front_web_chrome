@@ -37,7 +37,7 @@ const REDRAFT = {
 const RECONFIRMED = { ...CONFIRMED, currentRevision: 3, version: 7, payload: { ...PAYLOAD, revision: 3, declarationVersion: 7, confirmedAt: "2026-11-05T09:00:00.000000Z" } };
 
 const DOCUMENT = Buffer.from(JSON.stringify({
-  nodes: [{ id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Probni tekst o mjesnim knjižnicama.", marks: [] }] }],
+  nodes: [{ id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Izmišljeni tekst o mjesnim knjižnicama.", marks: [] }] }],
   schemaVersion: 1,
 }));
 const OPENED = {
@@ -48,7 +48,7 @@ const OPENED = {
     keyBase64Url: "MCowBQYDK2VwAyEA11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo", evidenceDomainId: "d21fe0a3-103c-42e5-a29e-c102f9030af5",
     purpose: "receipt", validFrom: "2026-01-01T00:00:00.000Z", validTo: null, revokedAt: null }],
 };
-const NOTE = { id: "00000000-0000-4000-8000-00000000b001", text: "Probna napomena uz rad.", createdAt: "2026-11-05T10:15:00.123Z" };
+const NOTE = { id: "00000000-0000-4000-8000-00000000b001", text: "Izmišljena napomena uz rad.", createdAt: "2026-11-05T10:15:00.123Z" };
 
 type Answers = {
   /** student.declaration-second.get; after a confirming PUT, `after`. */
@@ -168,10 +168,10 @@ for (const width of [390, 1280]) {
       await expect(field).toBeFocused();
       await expect(page.getByText("Vidi je nastavnik uz sažetak.", { exact: true })).toBeVisible();
       await axe(page, info, `napomena-obrazac-${width}-${theme}`);
-      await page.keyboard.type("Probna napomena uz rad.");
+      await page.keyboard.type("Izmišljena napomena uz rad.");
       await page.getByRole("button", { name: "Dodaj napomenu", exact: true }).click();
       await expect(page.getByText("Napomena je dodana.", { exact: true })).toBeVisible();
-      await expect(page.locator("#sb-notes").getByText(/Probna napomena uz rad\./)).toBeVisible();
+      await expect(page.locator("#sb-notes").getByText(/Izmišljena napomena uz rad\./)).toBeVisible();
     });
   }
 }
@@ -181,7 +181,7 @@ test("PR-6: an answer that does not add the note is an alert, and nothing is sho
   await student(page, { addNote: 503 });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
   await main(page).getByRole("link", { name: "Napomena (nije obavezna)" }).click();
-  await page.keyboard.type("Probna napomena uz rad.");
+  await page.keyboard.type("Izmišljena napomena uz rad.");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Nije potvrđeno je li napomena dodana." })).toBeVisible();
@@ -208,11 +208,11 @@ const W_COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 
 async function workspace(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: "c".repeat(64), sessionTag: "izmisljena-oznaka-prijave-nf3" },
+    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "c".repeat(64), sessionTag: "izmisljena-oznaka-prijave-nf3" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: W_COURSE, name: "Probni kolegij", assignments: [
-      { id: W_ID, title: "Probni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: W_COURSE, name: "Izmišljeni kolegij", assignments: [
+      { id: W_ID, title: "Izmišljeni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({

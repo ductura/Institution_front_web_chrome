@@ -33,7 +33,7 @@ const CONFIRMED = {
 };
 const request = (n: number, closedAt: string | null) => ({
   id: `00000000-0000-4000-8000-00000000c10${n}`, sourceId: `00000000-0000-4000-8000-00000000c20${n}`,
-  instruction: "Probna uputa: priložite stranicu s navodom.", dueAt: "2026-11-20T10:00:00.000Z",
+  instruction: "Izmišljena uputa: priložite stranicu s navodom.", dueAt: "2026-11-20T10:00:00.000Z",
   createdAt: "2026-11-01T10:00:00.000Z", closedAt,
 });
 

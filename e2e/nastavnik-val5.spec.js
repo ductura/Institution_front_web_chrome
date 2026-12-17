@@ -69,8 +69,8 @@ const fixturePaths = {
 const fixtureNames = { submitted: 'Probna Studentica B', open: 'Probni Student A', late: 'Probni Student C' };
 const requestId = '70000000-0000-4000-8000-000000000101';
 const requestName = 'Probna Podnositeljica';
-const requestTitle = 'Probni završni rad';
-const liveText = 'Probni tekst o obnovi gradskog vrta.';
+const requestTitle = 'Izmišljeni završni rad';
+const liveText = 'Izmišljeni tekst o obnovi gradskog vrta.';
 
 // The app routes still have TODO(ugovor) readers. Render the same components and
 // call the existing validators with fixtures on a loopback-only Vite server.
@@ -103,7 +103,7 @@ const receipt = ${JSON.stringify(receipt)};
 const request = { requestId: '${requestId}', studentName: '${requestName}', title: '${requestTitle}',
   workType: 'bachelor_thesis', requestedAt: '2026-12-20T09:00:00Z' };
 const { documentId, assignmentId, artifactSha256 } = receipt.payload;
-const assignmentTitle = 'Probni seminar';
+const assignmentTitle = 'Izmišljeni seminar';
 const studentId = '70000000-0000-4000-8000-000000000001';
 const openId = '70000000-0000-4000-8000-000000000002';
 const lateId = '70000000-0000-4000-8000-000000000003';
@@ -132,7 +132,7 @@ async function screen() {
   switch (path) {
     case paths.roster:
       // TODO(ugovor): the roster view needs title, type and documentId to open N-06.
-      return <CourseStudents result={{ kind: 'ready', courseName: 'Probni kolegij', students: [
+      return <CourseStudents result={{ kind: 'ready', courseName: 'Izmišljeni kolegij', students: [
         { studentId: openId, name: names.open, group: 'A', works: [] },
         { studentId, name: names.submitted, group: 'B', works: [
           { assignmentId, title: assignmentTitle, workType: 'seminar_paper', state: 'predano', documentId },

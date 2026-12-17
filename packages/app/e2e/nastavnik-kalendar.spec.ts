@@ -9,8 +9,8 @@ import { generatedServer } from "./viz/server";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
 const item = (over: Record<string, unknown>) => ({
-  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Probni zadatak", label: null, state: null,
-  assignmentId: T1, courseId: C1, courseName: "Probni seminar", mentorshipId: null, ...over,
+  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Izmišljeni zadatak", label: null, state: null,
+  assignmentId: T1, courseId: C1, courseName: "Izmišljeni seminar", mentorshipId: null, ...over,
 });
 const ITEMS = [
   item({}),
@@ -43,7 +43,7 @@ for (const width of [390, 1280]) {
       await page.goto("/aplikacija/nastavnik/kalendar");
       await setTheme(page, theme);
       await expect(main(page).getByRole("heading", { name: "Kalendar", level: 1 })).toBeVisible();
-      const link = main(page).getByRole("link", { name: "Otvori: Probni zadatak" });
+      const link = main(page).getByRole("link", { name: "Otvori: Izmišljeni zadatak" });
       await expect(link).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/predaje`);
       await expect(main(page).getByRole("link", { name: "Otvori: Probno produljenje" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
       await axe(page, info, `kalendar-${width}-${theme}`);

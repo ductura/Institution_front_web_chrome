@@ -30,7 +30,7 @@ function longDocument(paragraphCount: number): CanonicalDocumentV4 {
     const text = Array.from({ length: WORDS_PER_PARAGRAPH }, (_, w) => WORDS[(p * 7 + w * 3) % WORDS.length]).join(" ");
     nodes.push({ type: "paragraph", id: nid(p + 2), children: [{ type: "text", text: `${text}.`, marks: [] }] });
   }
-  return { schemaVersion: 4, sources: [], cover: { date: "studeni 2026.", place: "Zagreb", study: "Probni studij" }, nodes };
+  return { schemaVersion: 4, sources: [], cover: { date: "studeni 2026.", place: "Zagreb", study: "Izmišljeni studij" }, nodes };
 }
 
 async function serve(page: Page, stored: { document: string }, commits: { at: number; length: number }[]) {

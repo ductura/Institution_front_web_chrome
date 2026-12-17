@@ -12,19 +12,19 @@ import { mentorPlanText as t } from "../src/host/teacher/mentorships/messages.hr
 import { mentorshipRequestText as s } from "../src/host/student/mentorship-request/messages.hr";
 
 const STAGES = { milestones: [
-  { id: "00000000-0000-4000-8000-00000000e601", title: "Probna prijava teme", description: "Probni opis: naslov i tri rečenice o temi.",
+  { id: "00000000-0000-4000-8000-00000000e601", title: "Probna prijava teme", description: "Izmišljeni opis: naslov i tri rečenice o temi.",
     dueAt: "2026-10-20T10:00:00.000Z", state: "approved", everSubmitted: true, submittedRevisionId: 1, submittedAt: "2026-10-18T10:00:00.000Z",
-    revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: "2026-10-21T10:00:00.000Z", approvalMessage: "Probna poruka: tema je jasna." },
-  { id: "00000000-0000-4000-8000-00000000e602", title: "Probni nacrt uvoda", description: "",
+    revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: "2026-10-21T10:00:00.000Z", approvalMessage: "Izmišljena poruka: tema je jasna." },
+  { id: "00000000-0000-4000-8000-00000000e602", title: "Izmišljeni nacrt uvoda", description: "",
     dueAt: "2026-12-01T10:00:00.000Z", state: "revision_requested", everSubmitted: true, submittedRevisionId: 3, submittedAt: "2026-11-10T10:00:00.000Z",
-    revisionComment: "Probna napomena: proširiti metodu.", revisionDueAt: "2026-12-05T10:00:00.000Z", revisionRequestedAt: "2026-11-12T10:00:00.000Z",
+    revisionComment: "Izmišljena napomena: proširiti metodu.", revisionDueAt: "2026-12-05T10:00:00.000Z", revisionRequestedAt: "2026-11-12T10:00:00.000Z",
     approvedAt: null, approvalMessage: null },
 ] };
 const RECORDS = { records: [{
-  id: "00000000-0000-4000-8000-00000000e6a1", heldOn: "2026-11-14", revision: 3, topic: "Probna tema: metoda",
+  id: "00000000-0000-4000-8000-00000000e6a1", heldOn: "2026-11-14", revision: 3, topic: "Izmišljena tema: metoda",
   agreement: "Probni dogovor: dovršiti uvod do idućeg tjedna.", additions: [],
 }] };
-const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-00000000e603", position: 3, title: "Probna etapa", dueAt: null, submits: "current_version" }] };
+const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-00000000e603", position: 3, title: "Izmišljena etapa", dueAt: null, submits: "current_version" }] };
 
 type Sent = { method: string; path: string; body: unknown };
 
@@ -44,7 +44,7 @@ async function serveTeacher(page: Page, open: { status: number; json: unknown } 
     const body = req.postData() ? JSON.parse(req.postData() as string) as unknown : undefined;
     if (path.includes("milestone-plan") || path === "/api/v1/mentorships") sent.push({ method: req.method(), path, body });
     if (req.method() === "GET" && path === "/api/v1/teacher/courses") {
-      return route.fulfill({ json: { courses: [{ id: K1, name: "Probni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] } });
+      return route.fulfill({ json: { courses: [{ id: K1, name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] } });
     }
     if (req.method() === "GET" && path === `/api/v1/teacher/courses/${K1}/students`) return route.fulfill({ json: ROSTER });
     if (req.method() === "POST" && path === "/api/v1/mentorships") return route.fulfill(open);
@@ -68,8 +68,8 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   const first = plans.first();
   await expect(first.getByText("Etape, 1 od 2 odobreno")).toBeVisible();
   await first.getByText("Etape, 1 od 2 odobreno").click();
-  await expect(first.getByText("Probni opis: naslov i tri rečenice o temi.")).toBeVisible();
-  await expect(first.getByText("Probna napomena: proširiti metodu.")).toBeVisible();
+  await expect(first.getByText("Izmišljeni opis: naslov i tri rečenice o temi.")).toBeVisible();
+  await expect(first.getByText("Izmišljena napomena: proširiti metodu.")).toBeVisible();
   await expect(first.getByText("Probni dogovor: dovršiti uvod do idućeg tjedna.")).toBeVisible();
   await expect(first.getByRole("heading", { name: t.agreed.taskList.title })).toBeVisible();
   // F4-MEN-R01: the card offers the students of the teacher's courses; nothing is sent before the click.
@@ -94,11 +94,11 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   await dialog.getByRole("button", { name: t.plan.save }).click();
   await expect(dialog.getByText(t.plan.titleNeeded)).toBeVisible();
   expect(sent).toEqual([]);
-  await dialog.getByLabel(t.plan.title).fill("Probna etapa");
+  await dialog.getByLabel(t.plan.title).fill("Izmišljena etapa");
   await dialog.getByLabel(t.plan.submits).selectOption("topic_text");
   await dialog.getByRole("button", { name: t.plan.save }).click();
   await expect(first.getByText(t.plan.added)).toBeVisible();
-  expect(sent).toEqual([{ method: "POST", path: `/api/v1/works/${DOKUMENT_T1}/milestone-plan/milestones`, body: { title: "Probna etapa", submits: "topic_text" } }]);
+  expect(sent).toEqual([{ method: "POST", path: `/api/v1/works/${DOKUMENT_T1}/milestone-plan/milestones`, body: { title: "Izmišljena etapa", submits: "topic_text" } }]);
 
   await first.getByRole("button", { name: t.plan.template }).click();
   await page.getByRole("dialog", { name: t.plan.templateTitle }).getByRole("button", { name: t.plan.templateConfirm }).click();
@@ -115,12 +115,12 @@ test("F4-MEN-R01: the mentor opens a mentorship by keyboard; only the 201 says o
   expect(sent).toEqual([]);
   await card.getByLabel(t.open.student).selectOption(S1);
   await card.getByLabel(t.open.workType).selectOption("master_thesis");
-  await card.getByLabel(t.open.topic).fill("Probna tema rada");
+  await card.getByLabel(t.open.topic).fill("Izmišljena tema rada");
   await card.getByRole("button", { name: t.open.button }).focus();
   await page.keyboard.press("Enter");
   // The page reads again so the new mentorship shows; the note stays.
   await expect(page.getByRole("status").filter({ hasText: t.open.opened })).toBeVisible();
-  expect(sent).toEqual([{ method: "POST", path: "/api/v1/mentorships", body: { studentId: S1, workType: "master_thesis", topic: "Probna tema rada" } }]);
+  expect(sent).toEqual([{ method: "POST", path: "/api/v1/mentorships", body: { studentId: S1, workType: "master_thesis", topic: "Izmišljena tema rada" } }]);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ["dark", "light"] as const) {
@@ -160,7 +160,7 @@ const REQUESTS = { requests: [
 ] };
 
 const OPENED = { nextBefore: null, notifications: [{
-  id: "00000000-0000-4000-8000-00000000e6f1", targetId: M1, workType: "doctoral_thesis", topic: "Probna tema doktorata",
+  id: "00000000-0000-4000-8000-00000000e6f1", targetId: M1, workType: "doctoral_thesis", topic: "Izmišljena tema doktorata",
   mentorName: { givenName: "Vesna", familyName: "Probna" }, createdAt: "2026-11-20T10:00:00.000Z", readAt: null,
 }] };
 
@@ -182,7 +182,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByTestId("my-mentorship")).toHaveText(/Doktorski rad: mentor Vesna Probna/);
     await expect(page.getByTestId("my-mentorship")).toContainText(s.mine.openedNew);
     await expect(page.getByText(s.mine.openedOn.replace("{date}", "20. studenoga 2026."))).toBeVisible();
-    await expect(page.getByText("Tema: Probna tema doktorata")).toBeVisible();
+    await expect(page.getByText("Tema: Izmišljena tema doktorata")).toBeVisible();
     await expect(page.getByText(s.mine.empty)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     for (const theme of ["dark", "light"] as const) {

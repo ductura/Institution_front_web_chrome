@@ -28,8 +28,8 @@ async function session(page: Page, answer: "ok" | "down" = "ok") {
     { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, submitted: true, requestedMinute: "2026-12-15T22:00:00.000Z", afterDeadline: false, evidenceRecord: null },
   ] })));
   await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
-    { studentId: SIME, givenName: "Šime", familyName: "Novak", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-sime", workState: "submitted", title: "Probni esej", workType: "essay" }] },
-    { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-ana", workState: "submitted", title: "Probni esej", workType: "essay" }] },
+    { studentId: SIME, givenName: "Šime", familyName: "Novak", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-sime", workState: "submitted", title: "Izmišljeni esej", workType: "essay" }] },
+    { studentId: ANA, givenName: "Ana", familyName: "Kovač", groupName: null, assignments: [{ assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-ana", workState: "submitted", title: "Izmišljeni esej", workType: "essay" }] },
   ] })));
   const bulk = (suffix: string, build: (body: Record<string, unknown>) => unknown) =>
     page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/${suffix}`, (route) => {

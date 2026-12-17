@@ -19,12 +19,12 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function open(page: Page, workState: "not_started" | "in_progress" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { roles: ["student"], displayName: null, institution: { slug: "demo", displayName: "Probni fakultet" },
+    json: { roles: ["student"], displayName: null, institution: { slug: "demo", displayName: "Izmišljeni fakultet" },
       journalScope: SCOPE, sessionTag: "e".repeat(64) },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
-      { id: ID, title: "Probni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -229,14 +229,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Probni naslov poglavlja");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
     await expect(style).toHaveValue("paragraph");
     await style.selectOption({ label: "Poglavlje" });
-    await expect(editor.locator("h2", { hasText: "Probni naslov poglavlja" })).toBeVisible();
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
     await expect(style).toHaveValue("heading2");
     await style.selectOption({ label: "Tekst" });
     // The template (L7) opens with its own chapters; only the one turned back here must be gone.
-    await expect(editor.locator("h2", { hasText: "Probni naslov poglavlja" })).toHaveCount(0);
+    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
   });
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -245,7 +245,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Probni naslov poglavlja");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
@@ -308,7 +308,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("");
 
     // "…" on the chapter row puts the cursor there and opens "Više radnji" as a popover beside it (L2); Escape gives the focus back to it.
-    const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Probni naslov poglavlja/ });
+    const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Izmišljeni naslov poglavlja/ });
     await expect(more).toBeVisible();
     await more.click();
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
@@ -677,7 +677,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Probni naslov poglavlja");
+    await page.keyboard.type("Izmišljeni naslov poglavlja");
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
     const rail = page.locator('aside[aria-label="Struktura rada"]');
 

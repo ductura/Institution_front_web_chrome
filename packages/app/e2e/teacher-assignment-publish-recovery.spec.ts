@@ -18,7 +18,7 @@ const post = "POST " + postPath;
 
 const teacherSession = {
   roles: ["teacher"],
-  institution: { slug: "izmisljeni-fakultet", displayName: "Probni fakultet" },
+  institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
   displayName: null,
   journalScope: "a".repeat(64),
   sessionTag: "b".repeat(64),

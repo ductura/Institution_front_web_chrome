@@ -6,10 +6,10 @@ import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
-const MESSAGES = { messages: [{ id: "00000000-0000-4000-8000-0000000000a1", senderRole: "teacher", text: "Probna poruka mentora.", createdAt: "2026-11-04T10:00:00.000Z" }] };
+const MESSAGES = { messages: [{ id: "00000000-0000-4000-8000-0000000000a1", senderRole: "teacher", text: "Izmišljena poruka mentora.", createdAt: "2026-11-04T10:00:00.000Z" }] };
 const MILESTONES = { milestones: [
-  { id: "00000000-0000-4000-8000-0000000000b1", title: "Probna etapa: plan rada", description: "", dueAt: "2026-11-02T10:00:00.000Z", state: "approved" },
-  { id: "00000000-0000-4000-8000-0000000000b2", title: "Probna etapa: prvo poglavlje", description: "", dueAt: "2026-11-09T10:00:00.000Z", state: "open" },
+  { id: "00000000-0000-4000-8000-0000000000b1", title: "Izmišljena etapa: plan rada", description: "", dueAt: "2026-11-02T10:00:00.000Z", state: "approved" },
+  { id: "00000000-0000-4000-8000-0000000000b2", title: "Izmišljena etapa: prvo poglavlje", description: "", dueAt: "2026-11-09T10:00:00.000Z", state: "open" },
 ] };
 
 type Answers = { requests?: unknown; failMessages?: boolean; consent?: "none" | "given" };
@@ -67,7 +67,7 @@ for (const width of [390, 1280]) {
       await expect(card.getByRole("heading", { name: "Mentor", exact: true })).toBeVisible();
       // Stanje rada: no request ever, so the work is with the student; the next stage from the server.
       await expect(card.getByText("Rad je kod Vas", { exact: true })).toBeVisible();
-      await expect(card.getByText("Sljedeća etapa: Probna etapa: prvo poglavlje", { exact: false })).toBeVisible();
+      await expect(card.getByText("Sljedeća etapa: Izmišljena etapa: prvo poglavlje", { exact: false })).toBeVisible();
       // The mentor's message after the student's last one is new.
       await expect(card.getByText("Mentor: 1 novo", { exact: true })).toBeVisible();
       // The consultations live inside the card; what the server does not give says so.
@@ -84,7 +84,7 @@ test("MK-1: an open revision request says dorada with the mentor's instruction",
     "closed_as", "closed_is_own", "closed_window", "accepted_revision", "accepted_range_hash"].map((k) => [k, null]));
   const row = {
     ...nulls, request_id: "00000000-0000-4000-8000-0000000000c1", request_state: "open", request_version: 1, request_row_seq: 1,
-    version: 1, instruction: "Probna uputa: dopunite prvo poglavlje.", requested_revision: 1, opened_is_own: false,
+    version: 1, instruction: "Izmišljena uputa: dopunite prvo poglavlje.", requested_revision: 1, opened_is_own: false,
     opened_window: "2026-11-03T10:00:00.000Z",
     anchor: { nodeId: "00000000-0000-4000-8000-0000000000d1", quote: "probni", prefix: "", suffix: "", startHint: 0, endHint: 10 },
   };
@@ -94,7 +94,7 @@ test("MK-1: an open revision request says dorada with the mentor's instruction",
   await skipGuide(page);
   const card = await openMentor(page, 1280);
   await expect(card.getByText("Rad je kod Vas: dorada", { exact: true })).toBeVisible();
-  await expect(card.getByText("Probna uputa: dopunite prvo poglavlje.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Izmišljena uputa: dopunite prvo poglavlje.", { exact: true })).toBeVisible();
   await expect(card.getByText(/1 obvezni komentar otvoren/)).toBeVisible();
 });
 

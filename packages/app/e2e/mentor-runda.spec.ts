@@ -9,10 +9,10 @@ import { generatedServer } from "./viz/server";
 
 const RETURN = {
   id: "00000000-0000-4000-8000-0000000000e1", targetId: "00000000-0000-4000-8000-0000000000e2", documentId: "",
-  comment: "Probna napomena: dopunite zaključak jednim izvorom.", revisionDueAt: "2026-11-08T22:59:59.000Z",
+  comment: "Izmišljena napomena: dopunite zaključak jednim izvorom.", revisionDueAt: "2026-11-08T22:59:59.000Z",
   createdAt: "2026-11-04T10:00:00.000Z", readAt: null,
 };
-const RECORD = { id: "00000000-0000-4000-8000-0000000000f1", heldOn: "2026-11-02", revision: 2, topic: "Probna tema", agreement: "", additions: [] };
+const RECORD = { id: "00000000-0000-4000-8000-0000000000f1", heldOn: "2026-11-02", revision: 2, topic: "Izmišljena tema", agreement: "", additions: [] };
 const PLACE = { place: { nodeId: "00000000-0000-4000-8000-0000000000d1", offset: 0 }, updatedAt: "2026-11-03T10:00:00.000Z" };
 
 const TASKS = { tasks: [
@@ -52,7 +52,7 @@ async function student(page: Page, posted: unknown[], failReturns = false, ownRe
       return route.fulfill({ json: { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-04T10:00:00.000Z" }], nextBeforeRevision: null } });
     }
     if (req.method() === "GET" && path.endsWith("/compare")) {
-      return route.fulfill({ json: { from: 2, to: 4, blocks: [{ kind: "paragraph", change: "added", text: "Probni novi odlomak." }] } });
+      return route.fulfill({ json: { from: 2, to: 4, blocks: [{ kind: "paragraph", change: "added", text: "Izmišljeni novi odlomak." }] } });
     }
     if (req.method() === "GET" && path.endsWith("/sealed-self-note")) return route.fulfill({ json: { note: null, readingPlace: reading } });
     const result = server.answer("student", req.method(), path);
@@ -145,7 +145,7 @@ test("MK-8: a failed read of the returns says unavailable and reads again on req
 const WORK = {
   mentorshipId: "00000000-0000-4000-8000-000000000101", assignmentId: "00000000-0000-4000-8000-000000000102",
   documentId: "izmisljeni-rad-0001", student: { givenName: "Iva", familyName: "Probna" },
-  title: "Probni završni rad", workType: "bachelor_thesis", workState: "in_progress",
+  title: "Izmišljeni završni rad", workType: "bachelor_thesis", workState: "in_progress",
 };
 
 for (const width of [390, 1280]) {
@@ -156,7 +156,7 @@ for (const width of [390, 1280]) {
         const req = route.request();
         const path = new URL(req.url()).pathname;
         if (path.endsWith("/me")) {
-          return route.fulfill({ json: { role: "teacher", roles: ["teacher"], institution: { displayName: "Probni fakultet" }, institutionName: "Probni fakultet" } });
+          return route.fulfill({ json: { role: "teacher", roles: ["teacher"], institution: { displayName: "Izmišljeni fakultet" }, institutionName: "Izmišljeni fakultet" } });
         }
         if (path.endsWith("/teacher/mentorships")) return route.fulfill({ json: { works: [WORK] } });
         if (path.endsWith("/changes-since-review")) {
@@ -173,7 +173,7 @@ for (const width of [390, 1280]) {
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
       await setTheme(page, theme);
       const round = page.locator("[data-round-review]");
-      await expect(round.getByRole("heading", { name: "Pregled runde: Iva Probna" })).toBeVisible();
+      await expect(round.getByRole("heading", { name: "Pregled runde: Iva Izmišljena" })).toBeVisible();
       await expect(round.getByText("Od zadnjeg pregleda: novih ili izmijenjenih odlomaka 1, uklonjenih 1.")).toBeVisible();
       await expect(round.getByText("Nema zahtjeva uz tekst.")).toBeVisible();
       await expect(round.getByText("Je li student vidio vraćanje cijelog rada na doradu, Ductura još ne prikazuje.")).toBeVisible();

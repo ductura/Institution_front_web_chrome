@@ -8,7 +8,7 @@ const courseId = "00000000-0000-4000-8000-0000000000e1";
 const workId = V4_DOCUMENT_ID;
 const dueAt = "2099-12-15T22:59:00.000Z";
 const title = "Sintetična vježba o vrtovima";
-const courseName = "Sintetični kolegij";
+const courseName = "Izmišljeni kolegij";
 const vectors = JSON.parse(readFileSync(
   new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
 )) as typeof ContractVectors;
@@ -20,7 +20,7 @@ for (const role of ["student", "teacher"] as const) {
     const record = await buildRecordV4([[typeAtV4(1, "Sintetična"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Još jedna.")]]);
     const profile = vectors.find(v => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
     await page.route("**/api/v1/me", r => r.fulfill({ json: role === "teacher" ? { ...profile, roles: [role] }
-      : { role, institution: { displayName: "Sintetični fakultet" } } }));
+      : { role, institution: { displayName: "Izmišljeni fakultet" } } }));
     await page.route("**/api/v1/student/assignments", r => r.fulfill({ json: {
       courses: [{ id: courseId, name: courseName, assignments: [{ id: assignmentId, title, dueAt, noticeFirst: false }] }],
     } }));

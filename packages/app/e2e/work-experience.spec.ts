@@ -20,9 +20,9 @@ const RECEIPT = vector("student.submission.get", "potvrdeno");
 const PAYLOAD = (RECEIPT.receipt as { payload: { assignmentId: string; documentId: string; revision: number } }).payload;
 const ID = PAYLOAD.assignmentId;
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
-const TITLE = "Probni seminar o gradskim vrtovima";
-const CHAPTER = "Probno poglavlje o susjedstvu";
-const PARAGRAPH = "Stanari su u probnom vrtu dijelili sjeme, razgovarali o biljkama i zapisivali svoja opažanja.";
+const TITLE = "Izmišljeni seminar o gradskim vrtovima";
+const CHAPTER = "Izmišljeno poglavlje o susjedstvu";
+const PARAGRAPH = "Stanari su u izmišljenom vrtu dijelili sjeme, razgovarali o biljkama i zapisivali svoja opažanja.";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const VERSION_PATH = `/api/v1/works/${encodeURIComponent(PAYLOAD.documentId)}/versions/${PAYLOAD.revision}`;
 const VIEWS = [
@@ -54,9 +54,9 @@ async function institution(page: Page, initial: WorkState) {
     if (request.method() === "GET" && /^\/api\/v1\/works\/[^/]+\/versions\/[^/]+$/.test(path)) calls.versions.push(path);
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Probni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201",
+    role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201",
   } }));
-  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
     { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
   ] }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState }] } }));

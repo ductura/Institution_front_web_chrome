@@ -60,7 +60,7 @@ async function setQuestion(page: Page, value: string) {
 }
 async function addTerm(page: Page) {
   await dialog(page).getByLabel("Pojam ili kratica").fill("Pojam za provjeru");
-  await dialog(page).getByLabel("Kako se pojam shvaća u ovom radu").fill("Probno objašnjenje");
+  await dialog(page).getByLabel("Kako se pojam shvaća u ovom radu").fill("Izmišljeno objašnjenje");
   await dialog(page).getByRole("button", { name: "Dodaj u pojmovnik" }).click();
 }
 
