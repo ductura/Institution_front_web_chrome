@@ -344,7 +344,8 @@ label.title { cursor: pointer; }
 
  :global(html[data-face]) .title{font-family:var(--appearance-name);font-size:calc(clamp(17px,2cqw,19px)*var(--appearance-zoom,1));font-weight:var(--weight,580);line-height:1.32}
  :global(html[data-face]) .when, :global(html[data-face]) .ctime, :global(html[data-face]) .more, :global(html[data-face]) .open,  :global(html[data-face]) .ghead{font-size:calc(14px*var(--appearance-zoom,1))}
- :global(html[data-face]) .item{animation:none}
+ /* DIZ-POKRET-3 (Daniel 17. 12.): rows enter only from 1050 px up; on narrow screens they are simply there. */
+ @media (max-width: 1049.98px) { :global(html[data-face]) .item{animation:none} }
  :global(html[data-face]) .desk .search{position:absolute;inset:5px 0 auto auto;width:270px;max-width:100%;margin:0;box-sizing:border-box}
  :global(html[data-face]) .desk{min-width:0}
  :global(html[data-face][data-look=Minimal]) .item{grid-template-columns:1fr 66px auto;border:0;padding:13px 0}
