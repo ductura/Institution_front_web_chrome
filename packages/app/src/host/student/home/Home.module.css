@@ -56,10 +56,9 @@
 .codeInput::placeholder { color: var(--field-placeholder); opacity: 1; }
 .steps { display: grid; gap: 12px; text-align: left; width: 100%; }
 .step { background: var(--card); border: 1px solid var(--rule-2); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; text-align: left; width: 100%; }
-.skel { height: 12px; border-radius: 4px; background: var(--well); animation: skel 1.4s ease-in-out infinite alternate; }
+/* DIZ-POKRET-KOSTUR (Daniel 17. 12.): the motion package has no loops, so the loading placeholder stays still instead of blinking. */
+.skel { height: 12px; border-radius: 4px; background: var(--well); }
 .skel[data-w="40"] { width: 40%; } .skel[data-w="60"] { width: 60%; } .skel[data-w="80"] { width: 80%; }
-@keyframes skel { from { opacity: 0.55; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 @media (max-width: 900px) { .hero { padding-inline-end: 0; } }
 @media (max-width: 640px) {
   .card { padding: 16px; }
