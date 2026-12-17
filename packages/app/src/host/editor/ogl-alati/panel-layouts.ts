@@ -18,8 +18,8 @@ export type PanelCatalog = { readonly left: readonly string[]; readonly right: r
 export function presetsFor(catalog: PanelCatalog): readonly [SlotLayout, SlotLayout, SlotLayout] {
   const keep = (ids: readonly string[], wanted: readonly string[]) => ids.filter((id) => wanted.includes(id));
   return [
-    { left: keep(catalog.left, ["structure", "notes"]), right: keep(catalog.right, [ALWAYS_ON, "mentor"]) },
-    { left: keep(catalog.left, ["structure", "notes", "library", "outline"]), right: keep(catalog.right, [ALWAYS_ON, "sources", "mentor"]) },
+    { left: keep(catalog.left, ["progress", "thread"]), right: keep(catalog.right, [ALWAYS_ON, "comments"]) },
+    { left: keep(catalog.left, ["figures", "stash", "thread"]), right: keep(catalog.right, [ALWAYS_ON, "sources", "comments"]) },
     { left: [...catalog.left], right: [...catalog.right] },
   ];
 }
@@ -119,6 +119,8 @@ export function loadPanels(catalog: PanelCatalog, storage: Pick<Storage, "getIte
 export function savePanels(state: PanelsState, storage: Pick<Storage, "setItem"> | null = safeStorage()): void {
   try {
     storage?.setItem(PANELS_KEY, serialize(state));
+    // A mounted editor re-reads the choice (layout-prefs/panels-choice.ts).
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("ductura:panels-changed"));
   } catch {
     // Blocked storage: the choice holds for this visit only.
   }

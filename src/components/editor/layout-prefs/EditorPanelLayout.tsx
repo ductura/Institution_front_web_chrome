@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -24,6 +24,7 @@ import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
 import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
+import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
@@ -69,7 +70,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
   const docked = useSyncExternalStore(dockQuery.subscribe, dockQuery.snapshot, serverSnapshot);
-  const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
+  const [stored, setPrefs] = useState(DEFAULT_PREFERENCES);
+  // ED-OGL-7: the "Prilagodi panele" choice overrides what the side panels show and the order.
+  const [panelsTick, setPanelsTick] = useState(0);
+  const prefs = useMemo(() => applyPanelsChoice(stored, readPanelsChoice(phone)), [stored, phone, panelsTick]);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
   // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
@@ -103,7 +107,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setSizes(loadSettings());
     setSides(readVisibility());
     // ED-39: a width chosen in the shell's "Raspored" menu shows at once, and in the dialog.
-    return onSettingsChange(setSizes);
+    const onPanels = () => setPanelsTick((n) => n + 1);
+    window.addEventListener(PANELS_CHANGED, onPanels);
+    const stopSizes = onSettingsChange(setSizes);
+    return () => { window.removeEventListener(PANELS_CHANGED, onPanels); stopSizes(); };
   }, []);
 
   useEffect(() => {
@@ -225,7 +232,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   }, [revealAfterShow]);
 
   const setSide = (side: Side, value: LayoutPreferences[Side]) => {
-    const next = { ...prefs, [side]: value };
+    const next = { ...stored, [side]: value };
     writePreferences(next);
     setPrefs(next);
     if (side === "right") {
