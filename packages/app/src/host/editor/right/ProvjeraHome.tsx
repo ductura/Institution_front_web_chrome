@@ -5,6 +5,7 @@
 // chevron. Every row reads what the sub views read and opens the view that holds the detail. Nothing is edited here.
 import { useMemo } from "react";
 
+import { requestDialog, useDialogOffered } from "@/components/editor/commands/dialog-request";
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { holePositions } from "../praznine/holes";
@@ -81,13 +82,16 @@ const Clipboard = () => (
 );
 
 export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void }) {
+  const lekta = useDialogOffered("lekta");
   const settled = useSettledValue(doc, restMs);
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange), [settled, holes, wordRange]);
   const open = rows.filter((row) => row.ok === false).length;
   return (
     <div className={styles.root} data-provjera="">
-      <div className={styles.head}><h3>{p.title}</h3><span title={p.rules} className={styles.cap}><Cap /></span></div>
+      <div className={styles.head}><h3>{p.title}</h3>{lekta
+        ? <button type="button" className={styles.cap} data-bare="" aria-haspopup="dialog" onClick={() => requestDialog("lekta")}><Cap /> Lekta</button>
+        : <span title={p.rules} className={styles.cap}><Cap /></span>}</div>
       <div className={styles.card} data-provjera-count={open}><b>{open > 0 ? p.toReview(open) : p.nothingOpen}</b><p>{p.cardText}</p></div>
       <ul className={styles.list}>
         {rows.map((row) => (

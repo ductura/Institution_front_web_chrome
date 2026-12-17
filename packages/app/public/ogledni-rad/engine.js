@@ -74,12 +74,12 @@ function changed(origin='',immediate=false,silent=false){
  }
  forced=false;
  clearTimeout(paintTimer);
- if(immediate)repaint();else paintTimer=setTimeout(repaint,130)
+ if(immediate)repaint();else paintTimer=setTimeout(()=>{repaint();keepCursor()},130)
 }
 function repaint(){
  indexDoc();work.html=ed.innerHTML;
  const scrollOffset=$('.leftScroll')?.scrollTop||0;renderLeft();if($('.leftScroll'))$('.leftScroll').scrollTop=scrollOffset;
- bottom();renderRight(true);schedulePins();updateTools()
+ bottom();renderRight(true);layoutPages();schedulePins();updateTools()
 }
 function undo(redo=false){
  if(!editable())return;
@@ -139,6 +139,71 @@ function getAnchors(){
   let q=r.toString().trim();if(q)arr.push({pid:n.id,quote:q})
  }
  return arr
+}
+// Page furniture lives outside contenteditable. CSSOM moves blocks without changing
+// their attributes, so a resize cannot enter saved HTML, undo, or a revision.
+const pageStyles=new CSSStyleSheet();
+document.adoptedStyleSheets=[...document.adoptedStyleSheets,pageStyles];
+let pageFrame;
+function schedulePages(){
+ cancelAnimationFrame(pageFrame);
+ pageFrame=requestAnimationFrame(()=>{layoutPages();schedulePins()})
+}
+function layoutPages(){
+ cancelAnimationFrame(pageFrame);
+ if(composing)return;
+ const paper=$('#paper'),scroll=scrollBox.scrollTop;
+ pageStyles.replaceSync('');
+ $$(':scope > [data-page-band]',paper).forEach(n=>n.remove());
+ if(!prefs.pages||!paper.clientWidth)return;
+ const width=paper.clientWidth,gap=width<600?16:26,margin=width<600?42:60;
+ const height=Math.max(700,Math.round(width*29.7/21)),paperTop=paper.getBoundingClientRect().top;
+ const {numberStart,romanFront,numberPosition}=experience.numberingFor(work.profile);
+ const breaks=[],rules=[],blocks=[...ed.children];
+ // Read the uninterrupted manuscript once. Keep headings with the following
+ // block, and let an oversized table or paragraph extend its sheet intact.
+ const rects=blocks.map(n=>n.getBoundingClientRect());
+ let introPage=numberStart==='intro'?Infinity:1;
+ let previous=ed.getBoundingClientRect().top-paperTop,shift=0,start=0,force=!!work.fields.cover;
+ for(let i=0;i<blocks.length;i++){
+  const n=blocks[i],rect=rects[i];
+  if(n.hasAttribute('data-page')){
+   force=true;
+   if(rect.height)previous=rect.bottom-paperTop;
+   continue
+  }
+  const intro=introPage===Infinity&&n.matches('h2')&&experience.isIntro(n.textContent);
+  const heading=n.matches('h2,h3,h4'),next=blocks[i+1];
+  const pair=heading&&next&&!next.matches('h2,h3,h4,[data-page]');
+  const bottom=(pair?rects[i+1]:rect).bottom-paperTop;
+  if(force||i>0&&(intro||bottom+shift>start+height-margin)){
+   const end=Math.max(start+height,previous+shift+margin);
+   breaks.push(end);start=end+gap;
+   rules.push('#writing>:nth-child('+(i+1)+'){margin-top:'+(start+margin-previous-shift)+'px}');
+   shift=start+margin-(rect.top-paperTop)
+  }
+  if(intro)introPage=breaks.length+1;
+  force=false;previous=bottom;
+  if(pair)i++
+ }
+ rules.push('#paper{min-height:max(100%,'+(start+height)+'px);--page-gap:'+gap+'px;--page-margin:'+margin+'px}');
+ pageStyles.replaceSync(rules.join(''));
+ const skip=work.fields.cover&&numberStart==='intro'?1:0;
+ [...breaks,null].forEach((end,i)=>{
+  const band=document.createElement('div'),number=document.createElement('span');
+  band.dataset.pageBand=String(i+1);band.dataset.align=numberPosition;band.setAttribute('aria-hidden','true');
+  number.dataset.pageNumber='';
+  number.textContent=i<skip?'':experience.pageLabel(i+1-skip,introPage-skip,romanFront)??'';
+  band.append(number);
+  if(end===null)band.style.bottom='0';
+  else{
+   band.style.top=(end-margin)+'px';
+   const stripe=document.createElement('span');stripe.dataset.pageGap='';band.append(stripe)
+  }
+  paper.append(band)
+ });
+ // Measuring without gaps can temporarily clamp a scroll near the end.
+ scrollBox.scrollTop=scroll
 }
 function schedulePins(){
  cancelAnimationFrame(pinFrame);pinFrame=requestAnimationFrame(paintPins)

@@ -147,7 +147,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
   return <ReviewDialog wide title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} close={close}>
     {!preview && <p>Izdvoji komentare knjižnom oznakom i složi redoslijed dorade. Uređivanje plana ne mijenja komentare.</p>}
-    {documentId && !preview && <SharedPlan contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
+    {documentId && !preview && <SharedPlan submittedRevision={submitted ? revision : null} contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
     {preview && <p>Broj stavki u nacrtu ({rows.length})
       {due && <>, rok <time dateTime={due}>{due.split("-").reverse().join(". ")}.</time></>}</p>}
     {preview ? note && <div className={s.note}>{note}</div> :

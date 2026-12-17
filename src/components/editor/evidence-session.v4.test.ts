@@ -317,6 +317,71 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     expect(await offlineV3.load()).toEqual({ kind: "unavailable" });
     expect(await everything(stored)).toEqual(before);
   });
+
+  it.each(["initial load", "online load with a brief outage", "retry"] as const)("drains the restored v4 edit if the network returns during %s", async (phase) => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt prije prekida");
+    first.close();
+
+    let online = phase === "online load with a brief outage";
+    let reconnect: () => void = () => {};
+    let calls = 0;
+    const heldCall = phase === "retry" ? 2 : 1;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const { session } = sessionFor(journal, 4, [], {
+      network: {
+        online: () => online,
+        onOnline: (listen) => { reconnect = listen; return () => { reconnect = () => {}; }; },
+      },
+      open: async () => {
+        const call = ++calls;
+        if (call === heldCall) await held;
+        return call <= heldCall ? { status: "unavailable" } : opened(revisionZeroV4());
+      },
+    });
+    const loading = ready(session);
+    if (phase === "online load with a brief outage") online = false;
+    if (phase === "retry") {
+      await loading;
+      online = true;
+      reconnect();
+      online = false;
+    }
+    online = true;
+    reconnect();
+    reconnect();
+    expect(calls).toBe(heldCall);
+    release();
+    expect(await loading).toEqual(saved);
+    await session.settled();
+    expect(calls).toBe(heldCall + 1);
+    expect(session.snapshot().state).toBe("SYNCED");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(0);
+    expect(final.snapshot?.revision).toBe(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
+  });
+
+  it("makes only one catch-up attempt when online but the server stays unavailable", async () => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt ostaje na uređaju");
+    first.close();
+    const { session, opens } = sessionFor(journal, 4, [
+      { status: "unavailable" }, { status: "unavailable" }, opened(revisionZeroV4()),
+    ], { network: { online: () => true, onOnline: () => () => {} } });
+    expect(await ready(session)).toEqual(saved);
+    await session.settled();
+    expect(opens).toHaveLength(2);
+    expect(session.snapshot().state).toBe("LOCAL_DURABLE");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
+  });
 });
 
 describe("KR-V4-WEB: createDocumentSaver for a v4 sheet", () => {

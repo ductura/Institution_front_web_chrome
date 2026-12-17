@@ -1,6 +1,6 @@
 // WEB-NUZ-NZ NZ-2 and NZ-10: the N-17 port over createApi with a stand-in transport. One course or all,
 // the rows joined with the course's students, the submissions and the extensions; invented data only.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApi } from "../../../../../src/client/api";
 import { overviewPort } from "./overview";
@@ -74,7 +74,10 @@ describe("N-17 overview port (NZ-2, NZ-10)", () => {
     await overviewPort({ course: K1, task: null }, call).read();
     expect(asked.filter((p) => p === "team-view")).toHaveLength(1);
   });
-  it("reads only the course of `?kolegij=` and joins the version, the state and the document", async () => {
+  it("reads only the course of `?kolegij=` and joins the version, the state and the document", async ({ onTestFinished }) => {
+    // The writing phase is observable only between this fixture's opening and deadline.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-06T12:00:00Z"));
+    onTestFinished(() => { clock.mockRestore(); });
     const asked: string[] = [];
     const read = await overviewPort({ course: K1, task: null }, client(ANSWERS, asked)).read();
     expect(read.kind).toBe("ready");

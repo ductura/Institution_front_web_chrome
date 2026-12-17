@@ -247,3 +247,42 @@ test("a whole-work return opens formal resubmission and cannot send a paragraph 
   await expect(block.getByRole("button", { name: "Pošalji doradu" })).toHaveCount(0);
   expect(calls).toEqual([]);
 });
+
+for (const width of [320, 390, 1440]) test("three submissions compare only the selected receipts at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 640 : width === 390 ? 844 : 960 });
+  await student(page, { history: body => {
+    const first = (body.events as { receipt: { payload: object } }[])[0]!;
+    return { ...body, events: [3, 1, 2].map(attempt => {
+      const id = "00000000-0000-4000-8000-00000000c00" + attempt;
+      const revision = attempt * 3;
+      return { ...first, attempt, revision, id, submissionId: id, at: "2026-11-0" + attempt + "T11:00:00.000Z",
+        receipt: { ...first.receipt, payload: { ...first.receipt.payload, submissionId: id, revision, assignmentId: T3 } } };
+    }) };
+  } });
+  let calls = 0;
+  await page.route("**/works/*/compare?*", route => {
+    calls++;
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("from")).toBe("3");
+    expect(query.get("to")).toBe("9");
+    return route.fulfill({ json: { from: 3, to: 9, blocks: [
+      { change: "removed", kind: "paragraph", text: "Usporedili smo dva lokalna portala." },
+      { change: "added", kind: "paragraph", text: "Usporedili smo četiri lokalna portala tijekom ožujka." },
+    ] } });
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+  await setTheme(page, "dark");
+  await page.getByText("Usporedi predaje", { exact: true }).click();
+  const earlier = page.getByLabel("Ranija predaja");
+  await expect(earlier.locator("option:checked")).toHaveText("Predaja 2 (V6)");
+  await earlier.selectOption({ index: 0 });
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Usporedi tekst" }).click();
+  const panel = earlier.locator("xpath=ancestor::details[1]");
+  await expect(panel.locator("ins").first()).toBeVisible();
+
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByLabel("Kasnija predaja").selectOption({ index: 0 });
+  await expect(panel.locator("ins")).toHaveCount(0);
+  expect(calls).toBe(1);
+});

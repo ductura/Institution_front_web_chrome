@@ -86,13 +86,46 @@ function addStructure(){
  }
  closeModal(false);changed('Struktura rada',true);if(first)jump(first,true)
 }
+// Compare saved export settings, never the reader's font or zoom. An absent
+// verified rule stays unknown even if the default happens to match a suggestion.
+function exportDifferences(p,f){
+ const expected=formatFor(p),v=p.v;
+ const fonts=v.font?.[0].fontNameAllowed||[expected.font];
+ const sizes=v['font-size']?.[0].fontSizeAllowedPt||[expected.size];
+ const minimum=v.margins?.[0].minimum;
+ const matches={
+  font:fonts.some(name=>name.toLowerCase()===f.font.toLowerCase()),
+  'font-size':sizes.includes(f.size),'line-spacing':f.spacing===expected.spacing,
+  margins:f.margins.every((n,i)=>minimum?n>=expected.margins[i]:n===expected.margins[i]),
+  justify:f.justify===expected.justify,
+ };
+ return Object.keys(matches).filter(k=>v[k]&&!matches[k])
+}
 function ruleRows(p){
  const a=p.r,f=formatFor(p),list={font:a.font?.join(' / '),'font-size':a.size?.length?a.size.join(' / ')+' pt':'','line-spacing':a.spacing?num(a.spacing):'',margins:a.margins&&['top','right','bottom','left'].map(k=>num(a.margins[k]??'–')).join(' / ')+' cm',justify:a.justify?'Obostrano':'','paper-size':a.requireA4?'A4':''};
  const actual={font:f.font,'font-size':f.size+' pt','line-spacing':num(f.spacing),margins:f.margins.map(num).join(' / ')+' cm',justify:f.justify?'Obostrano':'Lijevo','paper-size':f.paper.map(num).join(' × ')+' cm'};
+ if(p.v.font?.[0].fontNameAllowed)actual.font=p.v.font[0].fontNameAllowed.join(' / ');
+ if(p.v['font-size']?.[0].fontSizeAllowedPt)actual['font-size']=p.v['font-size'][0].fontSizeAllowedPt.join(' / ')+' pt';
+ if(p.v.margins?.[0].minimum)actual.margins='Najmanje '+actual.margins;
+ const differences=exportDifferences(p,form());
  return Object.entries(sfLabels).map(([k,t])=>{
- const v=p.v[k],des=v?'Automatski pri izvozu':p.ad.includes(k)||list[k]?'Preporuka · provjeri':'Nije zadano';
- return `<div class="ruleRow"><span>${t}<small class="${v?'mint':''}">${des}</small></span><b>${esc(v?actual[k]:list[k]||'—')}</b></div>`
+ const v=p.v[k],diff=differences.includes(k);
+ const des=diff?'Izvoz odstupa':v?'Potvrđeno u profilu':p.ad.includes(k)||list[k]?'Preporuka · provjeri':'Nije zadano';
+ return `<div class="ruleRow"><span>${t}<small class="${diff?'amber':v?'mint':''}">${des}</small></span><b>${esc(v?actual[k]:list[k]||'—')}</b></div>`
  }).join('')
+}
+function lektaDialog(){
+ const f=form(),cited=new Set($$('[data-cite]',ed).map(x=>x.dataset.cite));
+ const used=work.sources.filter(s=>cited.has(s.id)).length;
+ const {numberStart,romanFront,numberPosition}=experience.numberingFor(work.profile);
+ const position=numberPosition==='right'?'dolje desno':'dolje u sredini';
+ const start=numberStart==='intro'?(romanFront?'rimski brojevi nakon naslovnice, a Uvod počinje brojem 1':'od Uvoda, počevši od 1'):'od prve stranice (početna postavka)';
+ const cover=work.fields.cover?work.fields.place||'Uključena u izvoz':editable()?'Uredi mjesto i godinu':'Bez zasebne naslovnice';
+ show('Lekta',entry('cover','','Naslovnica',cover)+
+  entry('page','','Oblik rada',f.font+', '+num(f.size)+' pt · Prored '+num(f.spacing)+' · '+position+', '+start)+
+  entry('right:sources','','Izvori','U radu '+work.sources.length+' · Citirano '+used)+
+  entry('right:check','','Usklađenost','Provjera trenutačnog teksta prema profilu i uputama zadatka')+
+  '<div class="foot">'+quiet('rules','Zahtjevi rada')+(editable()?soft('startWriting','Nastavi pisati'):soft('close','Zatvori'))+'</div>')
 }
 function limits(){
  const t=setup(),r=profile().r;return {min:t.min||r.wordMin||0,max:t.max||r.wordMax||0,refs:t.refs||r.minReferences||0}
@@ -151,12 +184,13 @@ function checks(){
  add('right:sources','Izvori',s+' u zbirci'+(l.refs?' · cilj '+l.refs:'')+' · '+unused.length+' bez povezanog navoda',s>=l.refs&&!unused.length&&s>0?true:s||l.refs?false:null);
  add('holes','Mjesta za dopunu',holes.length?holes.length+' u radu':'Nema oznaka za dopunu.',!holes.length);
  add('right:mentor','Mentor',unresolved.length?unresolved.length+' otvorenih tema':'Nema otvorenih tema.',!unresolved.length);
- add('page','Oblik stranice',Object.keys(work.styles).length?'Ručne postavke izvoza':Object.keys(p.v).length+' '+countLabel(Object.keys(p.v).length,'automatska postavka','automatske postavke','automatskih postavki')+' izvoza',null);
+ const diff=exportDifferences(p,form());
+ add('page','Oblik stranice',diff.length?'Izvoz odstupa · '+diff.map(k=>sfLabels[k]).join(', '):'Provjeri završnu datoteku prema uputama.',diff.length?false:null);
  return a
 }
 function checkPane(){
  let a=checks(),n=a.filter(x=>x.ok===false).length;
- return titleRow('Provjera',icon('rules','GraduationCap','Pravila profila'))+infoBox(n?'Za pregled · '+n:'Nema otvorenih upozorenja','Usporedba s odabranim profilom i uputama zadatka.')+
+ return titleRow('Provjera',(mentor?'':quiet('lekta','Lekta'))+icon('rules','GraduationCap','Pravila profila'))+infoBox(n?'Za pregled · '+n:'Nema otvorenih upozorenja','Usporedba s odabranim profilom i uputama zadatka.')+
  a.map(x=>entry(x.act,x.ok?'CircleCheck':x.ok===null?'Info':'CircleDashed',x.title,x.desc)).join('')+note('Orijentacijska provjera. Bez ocjene sadržaja ili autorstva.')+row('rehearsal','ClipboardCheck','Proba predaje')
 }
 function promptFor(name){
