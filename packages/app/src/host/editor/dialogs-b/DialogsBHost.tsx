@@ -7,6 +7,8 @@ import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../.
 import { requestFocusMode } from "../../../../../../src/components/editor/layout-prefs/focus-mode.ts";
 import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { withSelfNote } from "../assist";
+import { docParts } from "../ogl-alati/doc-parts";
+import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
 import { dialogsBHr as t } from "./messages.hr";
@@ -20,9 +22,13 @@ const nf = new Intl.NumberFormat("hr-HR");
 /** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
 export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const snapshot = useWorkSnapshot();
-  const words = useLocalWordsIfAny() ?? snapshot.total;
+  const fallbackWords = useLocalWordsIfAny() ?? snapshot.total;
   const editor = useLocalEditorIfAny();
-  const characters = editor && !editor.isDestroyed ? editor.state.doc.textContent.length : 0;
+  // ED-OGL-7: one counting rule (ogl-alati/word-count), only while the dialog is open.
+  const parts = open && editor && !editor.isDestroyed ? docParts(editor.getJSON()) : null;
+  const counted = parts ? countWorkWords(parts.blocks, parts.footnotes) : null;
+  const words = counted?.words ?? fallbackWords;
+  const characters = counted?.chars ?? 0;
   const go = (pos: number) => {
     onClose();
     if (!editor || editor.isDestroyed) return;

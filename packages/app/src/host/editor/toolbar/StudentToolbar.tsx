@@ -699,6 +699,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "recorded-help", label: "Što se bilježi" },
     { id: "readingSettings", label: readingSettingsHr.menu },
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
+    { id: "viewShape", label: oglAlatiHr.sentence.menuEntry, disabled: !editor },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
@@ -836,6 +837,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (link) link.click(); else toast(shellHr.teacherUnavailable);
         }
         else if (id === "viewShortcuts") requestShortcutList();
+        else if (id === "viewShape") requestDialog("shape");
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
         else if (id === "textSmaller" || id === "textLarger") onZoom(id === "textSmaller" ? -1 : 1);
         else if (id === "shell:dark" || id === "shell:light") setShellTheme(setShell(document.documentElement, localStore, id === "shell:light" ? "light" : "dark"));

@@ -1,0 +1,7 @@
+/* ED-OGL-7: the sample's `.sentence` and `.meter` (editor.css), on our tokens. */
+.sentence { margin: 18px 0; }
+.sentence p { margin: 7px 0 0; color: var(--ink-soft, var(--ink)); line-height: 1.55; }
+.sentenceHead { display: flex; align-items: center; gap: 10px; }
+.meter { flex: 1; max-width: 85%; height: 6px; border-radius: 3px; background: var(--rule); display: block; overflow: hidden; }
+.meter i { height: 100%; background: var(--accent); display: block; border-radius: inherit; transition: width 0.2s; }
+.sentenceHead b { color: var(--accent); font-size: 0.89rem; }

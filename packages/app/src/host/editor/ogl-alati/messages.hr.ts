@@ -15,4 +15,12 @@ export const oglAlatiHr = {
     manualTitle: "Kopiraj tekst",
     manualNote: "Preglednik ne dopušta kopiranje. Označi tekst i kopiraj ga ručno.",
   },
+  sentence: {
+    menuEntry: "Duljina rečenica",
+    title: "Duljina rečenica",
+    source: "Odabrani tekst ili odlomak",
+    note: "Duljine služe za usporedbu. Kratice i decimalne točke mogu utjecati na podjelu rečenica.",
+    empty: "Postavi kursor u odlomak ili označi tekst.",
+    close: "Zatvori",
+  },
 } as const;

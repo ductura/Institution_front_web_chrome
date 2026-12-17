@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { sentenceCountLabel, sentenceStats, splitSentences } from "./sentence-length";
+import { sentenceCountLabel, sentenceStats, splitSentences, wordCountLabel } from "./sentence-length";
+
+it("wordCountLabel uses Croatian plural forms", () => {
+  expect([1, 2, 5, 11, 21].map(wordCountLabel)).toEqual(["1 riječ", "2 riječi", "5 riječi", "11 riječi", "21 riječ"]);
+});
 
 describe("splitSentences", () => {
   it("splits on full stop, question and exclamation marks", () => {

@@ -28,6 +28,9 @@ export function sentenceStats(text: string): { sentences: SentenceInfo[]; totalW
   return { sentences, totalWords: counts.reduce((a, b) => a + b, 0), max };
 }
 
+/** "1 riječ", "2 riječi", "5 riječi". */
+export const wordCountLabel = (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? `${n} riječ` : `${n} riječi`);
+
 /** "1 rečenica", "2 rečenice", "5 rečenica" (Croatian plural forms). */
 export function sentenceCountLabel(n: number): string {
   const last = n % 10;
