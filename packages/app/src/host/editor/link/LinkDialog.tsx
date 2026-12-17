@@ -1,9 +1,11 @@
 "use client";
 
 // ED-127: the address of a link on the selected text (the prototype's acLink prompt, as a dialog).
-import { Button, Dialog, TextField } from "@ductura/ui";
-import { useState } from "react";
+// ED-OGL-4: the sample's sheet and field look.
+import { Button, Dialog } from "@ductura/ui";
+import { useRef, useState } from "react";
 
+import styles from "../shell/ogl-dialog.module.css";
 import { linkHr } from "./messages.hr";
 
 export function LinkDialog({ initial, onSave, onClose }: {
@@ -14,17 +16,20 @@ export function LinkDialog({ initial, onSave, onClose }: {
 }) {
   const [href, setHref] = useState(initial);
   const [refused, setRefused] = useState(false);
+  const first = useRef<HTMLInputElement>(null);
   const save = () => { if (!onSave(href)) setRefused(true); };
   return (
-    <Dialog open title={linkHr.title} onClose={onClose}
+    <Dialog open sheet title={linkHr.title} onClose={onClose} initialFocus={first}
       actions={<>
         <Button tone="quiet" onClick={onClose}>{linkHr.cancel}</Button>
         <Button disabled={href.trim() === ""} onClick={save}>{linkHr.save}</Button>
       </>}>
-      <TextField label={linkHr.address} value={href} placeholder={linkHr.placeholder} type="url" inputMode="url"
-        autoComplete="off" spellCheck={false} hint={linkHr.hint} error={refused ? linkHr.invalid : undefined}
-        onChange={(event) => { setHref(event.target.value); setRefused(false); }}
-        onKeyDown={(event) => { if (event.key === "Enter" && href.trim() !== "") { event.preventDefault(); save(); } }} />
+      <label className={styles.field}><span>{linkHr.address}</span>
+        <input ref={first} type="url" inputMode="url" value={href} placeholder={linkHr.placeholder} autoComplete="off" spellCheck={false}
+          aria-invalid={refused || undefined}
+          onChange={(event) => { setHref(event.target.value); setRefused(false); }}
+          onKeyDown={(event) => { if (event.key === "Enter" && href.trim() !== "") { event.preventDefault(); save(); } }} />
+        <small className={refused ? styles.error : styles.note}>{refused ? linkHr.invalid : linkHr.hint}</small></label>
     </Dialog>
   );
 }

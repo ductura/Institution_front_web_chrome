@@ -48,7 +48,7 @@ export function useRichBlocks(editor: Editor | null, schemaVersion: number | und
   const live = !!editor && !editor.isDestroyed;
   const active = live ? boxActive(editor) : null;
   const dialog = shown === null || !live ? null : shown === "box" ? (
-    <Dialog open title={m.boxTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
+    <Dialog open sheet title={m.boxTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
       <p>{m.boxHint}</p>
       <div role="group" aria-label={m.boxTitle}>
         {Object.entries(m.boxKinds).map(([kind, label]) => (
@@ -62,7 +62,7 @@ export function useRichBlocks(editor: Editor | null, schemaVersion: number | und
       <p role="status">{notice ?? ""}</p>
     </Dialog>
   ) : (
-    <Dialog open title={m.languageTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
+    <Dialog open sheet title={m.languageTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
       <p>{m.languageHint}</p>
       <div role="group" aria-label={m.languageTitle}>
         {LANGUAGE_CODES.map((code) => (

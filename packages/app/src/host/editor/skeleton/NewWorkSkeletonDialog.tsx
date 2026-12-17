@@ -18,7 +18,7 @@ export function NewWorkSkeletonDialog({ editor, profile, onClose, onDone }: { ed
     onClose();
   };
   return (
-    <Dialog open title={t.title} error={error} onClose={onClose} actions={<>
+    <Dialog open sheet title={t.title} error={error} onClose={onClose} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button onClick={confirm}>{t.confirm}</Button>
     </>}>

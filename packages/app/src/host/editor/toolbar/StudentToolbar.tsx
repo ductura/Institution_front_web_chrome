@@ -102,6 +102,7 @@ import { linkHr } from "../link/messages.hr";
 import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
 import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { InsertPalette } from "./InsertPalette";
+import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
@@ -929,15 +930,17 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "addons" && <EditorAddonsDialog work={assignmentId ?? documentId ?? workPartsKey} tools={workTools} choices={addons.choices} profileLabel={workProfile?.label} onClose={() => setDialog(null)} />}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
         onPick={(phrase) => { setDialog(null); setTimeout(() => { insertPhrase(editor, phrase); }, 0); }} />}
-      <Dialog open={dialog === "characters"} title={t.toolbar.specialChar} onClose={() => setDialog(null)}>
-        {chars.map(({ id, label }) => <Button key={id} tone="quiet" onClick={() => {
+      <Dialog open={dialog === "characters"} sheet title={t.toolbar.specialChar} onClose={() => setDialog(null)}>
+        <div className={oglStyles.palette}>
+        {chars.map(({ id, label }) => <button key={id} type="button" className={oglStyles.soft} onClick={() => {
           const ch = id.slice("char:".length);
           setDialog(null);
           if (!insertChar(editor, ch)) return;
           const next = pushRecent(recent, ch);
           setRecent(next);
           writeRecent(next);
-        }}>{label}</Button>)}
+        }}>{label}</button>)}
+        </div>
       </Dialog>
       {linkAt && editor && <LinkDialog initial={linkAt.href} onClose={() => setLinkAt(null)}
         onSave={(href) => {
