@@ -27,7 +27,9 @@ const LIST_ITEMS: readonly string[] = [BULLET_ITEM, ORDERED_ITEM];
 
 /** The depth of a pasted item: how many lists hold its list, at most the deepest level. */
 export function pastedListLevel(element: HTMLElement): number {
-  const own = Number(element.getAttribute("data-level"));
+  // No attribute is not level 0 (Number(null) is 0): only then is the depth of the lists counted.
+  const attribute = element.getAttribute("data-level");
+  const own = attribute === null || attribute.trim() === "" ? Number.NaN : Number(attribute);
   if (Number.isInteger(own) && own >= 0) return Math.min(own, MAX_EDITOR_LIST_LEVEL);
   let depth = -1;
   for (let node: HTMLElement | null = element; node; node = node.parentElement) {

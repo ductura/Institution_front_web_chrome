@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { Editor } from "@tiptap/core";
+import { Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
@@ -12,10 +12,10 @@ import { createHash } from "node:crypto";
 import type { JcsJsonValue } from "../document/forensics/jcs";
 import { createBrowserAcademicReplayer } from "../document/forensics/replay/edit-steps-versioned-browser-replayer";
 import { EvidenceRecorder, changeOf } from "./capture";
-import { listItemEnterV5, shiftListLevel } from "./extensions-v5";
+import { listItemEnterV5, pastedListLevel, shiftListLevel } from "./extensions-v5";
 import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV5, tiptapToCanonicalV5 } from "./interop-v4";
-import { createEditorExtensionsV5, sheetSchemaVersion } from "./schema";
+import { createEditorExtensionsV4, createEditorExtensionsV5, sheetSchemaVersion } from "./schema";
 
 // Document v5 (ED-OGL-POPISI): capture and replay of nested lists, alignment,
 // indent and strike, recorded from a headless editor as in the app. Synthetic data only.
@@ -138,6 +138,30 @@ describe("document v5 capture and replay", () => {
     }
     const tooDeep = { ...level, slice: { content: [{ type: "orderedItem", attrs: { level: 3, nodeId: null } }] } };
     expect(parseEditSteps(EDIT_STEP_FORMAT_V5, [tooDeep]).ok).toBe(false);
+  });
+
+  it("a pasted nested ul/ol becomes levels in v5 (at most 2) and stays flat in v4", () => {
+    // The node environment has no DOM: a stub with what pastedListLevel reads (tag, parent, data-level).
+    type Stub = { tagName: string; parentElement: Stub | null; getAttribute: (name: string) => string | null };
+    const el = (tagName: string, parentElement: Stub | null, level: string | null = null): Stub =>
+      ({ tagName, parentElement, getAttribute: (name) => (name === "data-level" ? level : null) });
+    const nest = (tags: string[]) => tags.reduce<Stub | null>((parent, tag) => el(tag, parent), null)!;
+    const at = (stub: Stub) => pastedListLevel(stub as unknown as HTMLElement);
+    expect(at(nest(["BODY", "UL", "LI"]))).toBe(0);
+    expect(at(nest(["BODY", "OL", "LI", "UL", "LI"]))).toBe(1);
+    expect(at(nest(["BODY", "UL", "LI", "OL", "LI", "UL", "LI"]))).toBe(2);
+    expect(at(nest(["BODY", "UL", "LI", "UL", "LI", "UL", "LI", "UL", "LI"]))).toBe(2);
+    expect(at(nest(["BODY", "P"]))).toBe(0);
+    // Our own copied HTML keeps its level; a level above the cap is cut to it.
+    expect(at(el("LI", nest(["BODY", "OL"]), "1"))).toBe(1);
+    expect(at(el("LI", nest(["BODY", "OL"]), "7"))).toBe(2);
+    // v4 has no level: its list items carry no such attribute, so a paste there stays flat.
+    const v4 = getSchema(createEditorExtensionsV4());
+    const v5 = getSchema(createEditorExtensionsV5());
+    for (const type of ["bulletItem", "orderedItem"]) {
+      expect(Object.keys(v4.nodes[type]!.spec.attrs ?? {})).not.toContain("level");
+      expect(Object.keys(v5.nodes[type]!.spec.attrs ?? {})).toContain("level");
+    }
   });
 
   it("round-trips every v5 field through the editor JSON", () => {
