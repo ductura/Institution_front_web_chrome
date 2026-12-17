@@ -78,3 +78,24 @@ export async function withdrawReview(call: Api, assignmentId: string, reviewId: 
   if (r === null) return { kind: "unknown" };
   return r.ok ? { kind: "done", value: undefined } : failedWrite(r);
 }
+
+export type Review = Body<"peer-review.review.get">;
+export type Decision = NonNullable<Input<"peer-review.moderation.post">["body"]>;
+export type DecisionResult = "done" | "signedOut" | "denied" | "conflict" | "closed" | "unknown";
+
+export async function readReview(call: Api, assignmentId: string, reviewId: string): Promise<Read<Review>> {
+  const r = await attempt(() => call("peer-review.review.get", { params: { assignmentId, reviewId }, query: undefined, body: undefined }));
+  if (r === null) return { kind: "unavailable" };
+  if (!r.ok) return failedRead(r);
+  return r.body.reviewId === reviewId ? { kind: "ok", value: r.body } : { kind: "unavailable" };
+}
+
+export async function moderateReview(call: Api, assignmentId: string, reviewId: string, body: Decision): Promise<DecisionResult> {
+  const r = await attempt(() => call("peer-review.moderation.post", { params: { assignmentId, reviewId }, query: undefined, body }));
+  if (r === null) return "unknown";
+  if (r.ok) return r.body.reviewId === reviewId ? "done" : "unknown";
+  if (isSignedOut(r)) return "signedOut";
+  if (r.status === 403) return "denied";
+  if (r.code === "closed") return "closed";
+  return r.status === 409 || isNotFound(r) ? "conflict" : "unknown";
+}

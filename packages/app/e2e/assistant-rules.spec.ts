@@ -3,6 +3,7 @@
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
 import { clickBarTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c59";
@@ -36,24 +37,24 @@ async function server(page: Page, notice: { status?: number; json?: unknown }) {
     notice.status ? route.fulfill({ status: notice.status, json: {} }) : route.fulfill({ json: notice.json }));
 }
 
-async function skipGuide(page: Page) {
-  const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-}
-
 async function openRules(page: Page, notice: { status?: number; json?: unknown } = { json: noticeBody() }) {
   await server(page, notice);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  if ((page.viewportSize()?.width ?? 1280) <= 640) {
-    const drawer = page.getByRole("button", { name: "Bočni panel" });
-    await drawer.focus();
+  const mobile = (page.viewportSize()?.width ?? 1280) <= 760;
+  const drawer = page.getByRole("dialog", { name: "Bočni panel" });
+  if (mobile) {
+    const toggle = page.getByRole("button", { name: "Bočni panel" });
+    await toggle.focus();
     await page.keyboard.press("Enter");
+    await expect(drawer).toBeVisible();
   }
-  const tab = page.getByRole("tab", { name: "Asistent" });
+  const tab = (mobile ? drawer : page).getByRole("tab", { name: /^Pomoćnik/ });
+  await expect(tab).toBeVisible();
   await tab.focus();
   await page.keyboard.press("Enter");
+  await expect(tab).toHaveAttribute("aria-selected", "true");
   const rules = page.locator("[data-assistant-rules]");
   await expect(rules).toBeVisible({ timeout: 15_000 });
   return rules;

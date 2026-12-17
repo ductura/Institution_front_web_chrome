@@ -1020,7 +1020,11 @@ export function scheduleAfterOutcome(
  */
 export function mayAttempt(schedules: RetrySchedules, documentId: string, nowMs: number): boolean {
   const schedule = schedules.get(documentId);
-  return schedule === undefined || nowMs >= schedule.notBefore;
+  // The runner checks the journal's (possibly longer) Retry-After first.
+  // Local backoff cannot extend beyond the jittered ceiling. A deadline
+  // further away belongs to an old clock, e.g. after reconnecting offline.
+  return schedule === undefined || nowMs >= schedule.notBefore ||
+    (Number.isFinite(nowMs) && schedule.notBefore - nowMs > MAX_BACKOFF_MS * (1 + BACKOFF_JITTER));
 }
 
 /**

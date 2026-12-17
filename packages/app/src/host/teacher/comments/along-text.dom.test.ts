@@ -8,6 +8,7 @@ import type { PlacedThread } from "@/components/teacher/TeacherComments";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { PlanContext } from "../n06/PlanContext";
 import { teacherCommentsMessages as t } from "./messages.hr";
 import TeacherCommentsPanel from "./TeacherCommentsPanel";
 
@@ -142,4 +143,104 @@ it("marks only a lost anchor and retains the comment actions and the jump to a p
 
   await act(async () => { button(cards[3]!, c.showInText)!.click(); });
   expect(onShow).toHaveBeenCalledExactlyOnceWith(moved.range);
+});
+
+it("filters answered threads as open, keeps replies while filtering and reveals a pin outside the filter", async () => {
+  const placed = PLACED.map((p, index): PlacedThread => ({
+    ...p, thread: { ...p.thread, state: index === 0 ? "resolved" : index === 1 ? "answered" : "open" },
+  }));
+  const onShow = vi.fn();
+  await render({ placed, readOnly: false, onShow });
+  expect(titles()).toHaveLength(2);
+  const panel = host!.querySelector<HTMLElement>("[data-studio-comments]")!;
+  const active = () => panel.querySelector<HTMLElement>("[data-active=true]");
+  expect(active()?.dataset.threadNumber).toBe("2");
+  await act(async () => panel.querySelector<HTMLButtonElement>(`button[aria-label="${t.next}"]`)!.click());
+  expect(active()?.dataset.threadNumber).toBe("3");
+  expect(onShow).toHaveBeenLastCalledWith(placed[2]!.range);
+  await act(async () => active()!.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+  const input = active()!.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Moja skica");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => { panel.dispatchEvent(new CustomEvent("studio-thread", { detail: 1 })); });
+  expect(titles()).toHaveLength(1);
+  expect(active()?.dataset.threadNumber).toBe("1");
+  expect(document.activeElement).toBe(active());
+  expect(active()?.querySelector("textarea")).toBeNull();
+  const filters = panel.querySelectorAll<HTMLButtonElement>(`[aria-label="${t.filterLabel}"] button`);
+  await act(async () => filters[2]!.click());
+  expect(titles()).toHaveLength(3);
+  expect(panel.querySelector<HTMLTextAreaElement>('[data-thread-number="3"] textarea')?.value).toBe("Moja skica");
+  await act(async () => filters[0]!.click());
+  await act(async () => panel.querySelector<HTMLButtonElement>(`button[aria-label="${t.previous}"]`)!.click());
+  expect(active()?.dataset.threadNumber).toBe("3");
+});
+
+it("shows verified chapter, category, linked quotes and only bookmarks open comments", async () => {
+  const toggle = vi.fn();
+  const onShow = vi.fn();
+  const next = PLACED[1]!;
+  const first = PLACED[0]!;
+  const placed: PlacedThread[] = [
+    { ...first, thread: { ...first.thread, kind: "sugg", also: [next.thread.anchor!],
+      comments: [{ id: "c1", role: "teacher", isOwn: true, body: "Dopuni metodologiju.",
+        createdWindow: "2026-12-10T12:00:00.000Z", deletedWindow: null }] } },
+    { ...next, thread: { ...next.thread, state: "resolved" } },
+  ];
+  host = document.body.appendChild(document.createElement("div"));
+  root = createRoot(host);
+  await act(async () => {
+    root!.render(createElement(PlanContext.Provider, { value: { included: () => true, toggle } },
+      createElement(TeacherCommentsPanel, {
+        documentId: "d1", outcome: { kind: "ok", threads: placed.map((p) => p.thread) }, placed,
+        nodeOrder: [{ id: "n2" }, { id: "h" as never, type: "heading", level: 1,
+          children: [{ type: "text", text: "Metoda", marks: [] }] }, { id: "n3" }],
+        draft: null, revision: 1, current: () => true, readOnly: false,
+        locate: (anchor) => anchor === next.thread.anchor ? next.range : null,
+        onReload: () => undefined, onDraftDone: () => undefined, onShow,
+      })));
+  });
+  const card = host.querySelector<HTMLElement>("article")!;
+  expect(card.dataset.kind).toBe("sugg");
+  expect(card.querySelector("header")?.textContent).toContain("Metoda");
+  await act(async () => card.querySelector<HTMLButtonElement>(`[aria-label="${t.removeFromPlan}"]`)!.click());
+  expect(toggle).toHaveBeenCalledExactlyOnceWith(1);
+  const links = [...card.querySelectorAll("button")].find((item) => item.textContent?.includes("2 povezana mjesta"))!;
+  await act(async () => links.click());
+  expect(card.querySelector("ol")?.textContent).toContain(messagesHr.comments.notPlaced);
+  await act(async () => card.querySelector<HTMLButtonElement>("ol button")!.click());
+  expect(onShow).toHaveBeenCalledExactlyOnceWith(next.range);
+  await act(async () => host!.querySelectorAll<HTMLButtonElement>(`[aria-label="${t.filterLabel}"] button`)[1]!.click());
+  expect(host.querySelector("article header")?.textContent).not.toContain("Metoda");
+  expect(host.querySelector("article [aria-pressed]")).toBeNull();
+});
+
+it("reveals collapsed answers and the quoted passage from the thread body, and retains an unfinished reply", async () => {
+  const onShow = vi.fn();
+  const entry = { id: "c1", body: "Zašto?", role: "teacher", isOwn: true, createdWindow: "2026-11-20T10:00:00Z", deletedWindow: null } as const;
+  const second = PLACED[1]!;
+  await render({ readOnly: false, onShow, placed: [PLACED[0]!, { ...second, thread: {
+    ...second.thread, comments: [entry, { ...entry, id: "c2", role: "student", body: "Zato.", isOwn: false }],
+  } }] });
+  const card = host!.querySelectorAll("article")[1]!;
+  const click = (name: string) => act(async () => [...card.querySelectorAll("button")].find((item) => item.textContent === name)!.click());
+  expect(card.textContent).toContain("1 odgovor");
+  expect(card.textContent).not.toContain("Zato.");
+  await act(async () => card.querySelector("p")!.click());
+  expect(onShow).toHaveBeenCalledExactlyOnceWith(second.range);
+  expect(card.textContent).toContain("Zato.");
+  await click(t.reply);
+  const input = card.querySelector("textarea")!;
+  expect(document.activeElement).toBe(input);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Moja skica");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click(t.cancel);
+  expect(input.form?.hidden).toBe(true);
+  await click(t.reply);
+  expect(input.value).toBe("Moja skica");
+  expect(onShow).toHaveBeenCalledTimes(1);
 });

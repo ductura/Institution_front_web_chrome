@@ -1,0 +1,173 @@
+import { readFile } from 'node:fs/promises';
+import { gzipSync } from 'node:zlib';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const replay = '[data-rp-window]';
+const play = replay + ' [data-play]';
+const picker = replay + ' [data-rp-v5] select[aria-label="Prijeđi na sesiju"]';
+const position = replay + ' [data-rp-v5] input[type=range]';
+
+// WebKit can lose Web Crypto after a navigation to about:blank. Create an
+// empty document in place in the disposable HTTPS tab, before any transfer.
+export async function preparePage(execute) {
+  const ok = await execute(`
+    if (location.href !== 'https://example.com/' || !window.isSecureContext || !window.crypto?.subtle) return false;
+    const head = document.createElement('head');
+    const policy = document.createElement('meta');
+    policy.httpEquiv = 'Content-Security-Policy';
+    policy.content = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+    head.append(policy);
+    document.documentElement.replaceChildren(head, document.createElement('body'));
+    window.parts = [];
+    return true;
+  `);
+  if (!ok) throw new Error('Expected secure test context');
+}
+
+export async function loadReplay(execute, stage) {
+  stage('secure replay document');
+  await preparePage(execute);
+  stage('read replay bundle');
+  const dist = new URL('../../packages/app/test-results/browserstack/', import.meta.url);
+  const [css, js] = await Promise.all(['player.css', 'player.js'].map(name => readFile(new URL(name, dist), 'utf8')));
+  const payload = gzipSync(css).toString('base64');
+  stage('transfer replay styles');
+  for (let i = 0; i < payload.length; i += 192000) {
+    await execute('window.parts.push(arguments[0]);', payload.slice(i, i + 192000));
+  }
+  stage('install replay styles');
+  await execute(`
+    document.documentElement.lang = 'hr';
+    document.documentElement.dataset.theme = 'dark';
+    const viewport = document.createElement('meta');
+    viewport.name = 'viewport';
+    viewport.content = 'width=device-width,initial-scale=1';
+    document.head.append(viewport);
+    const root = document.createElement('div');
+    root.id = 'app';
+    document.body.append(root);
+    const bytes = Uint8Array.from(atob(window.parts.join('')), c => c.charCodeAt(0));
+    delete window.parts;
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    window.stylesReady = new Response(stream).text().then(text => {
+      const styles = new CSSStyleSheet();
+      styles.replaceSync(text);
+      // Install the bundled fonts as binary faces, with no external requests.
+      for (let i = styles.cssRules.length - 1; i >= 0; i--) {
+        const rule = styles.cssRules[i];
+        if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
+        const prop = key => rule.style.getPropertyValue(key);
+        const data = prop('src').split('base64,')[1];
+        if (!data) continue;
+        const buffer = Uint8Array.from(atob(data.split(')')[0].replaceAll('"', '')), c => c.charCodeAt(0));
+        document.fonts.add(new FontFace(prop('font-family'), buffer, {
+          style: prop('font-style') || 'normal', weight: prop('font-weight') || 'normal',
+          unicodeRange: prop('unicode-range') || 'U+0-10FFFF'
+        }));
+        styles.deleteRule(i);
+      }
+      document.adoptedStyleSheets = [styles];
+    });
+  `);
+  // WebDriver runs the compiled test entry in the empty test document.
+  // No inline script tags, CSP changes or JavaScript evaluation of page data.
+  stage('transfer replay script');
+  await execute(`if (location.href !== 'https://example.com/' || !window.stylesReady) throw Error('Wrong page');
+    window.stylesReady.then(() => { ${js}\n });`);
+}
+
+export async function checkReplay({ execute, until, tap, choose, rotate, snapshot }) {
+  const read = () => execute(`
+    const [button, select, range] = Array.from(arguments, s => document.querySelector(s));
+    if (!button || !select || !range) return null;
+    const r = button.getBoundingClientRect();
+    const visible = el => {
+      const b = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    };
+    return {
+      n: Number(range.value), session: Number(select.value),
+      playing: button.getAttribute('aria-pressed') === 'true',
+      ready: visible(button) && visible(select) && Math.abs(r.x + r.width / 2 - innerWidth / 2) <= 2
+    };
+  `, play, picker, position);
+  const expect = predicate => until(async () => {
+    const state = await read();
+    return state?.ready && predicate(state) && state;
+  });
+  const first = await expect(s => s.session === 1 && !s.playing);
+  await snapshot('session-1');
+  await choose(picker, 2);
+  const second = await expect(s => s.session === 2 && !s.playing && s.n > first.n);
+  await snapshot('session-2');
+  let paused = second;
+  for (const label of ['pause', 'resume-pause']) {
+    await tap(play);
+    const moving = await expect(s => s.playing && s.n > paused.n && s.session === 2);
+    await tap(play);
+    paused = await expect(s => !s.playing && s.n >= moving.n && s.session === 2);
+    await sleep(600);
+    const still = await read();
+    if (still?.n !== paused.n || still.playing) throw new Error('Playback moved while paused');
+    await snapshot(label);
+  }
+  for (const orientation of ['LANDSCAPE', 'PORTRAIT']) {
+    await rotate(orientation);
+    await expect(s => !s.playing && s.session === 2 && s.n === paused.n);
+    await snapshot('session-' + orientation.toLowerCase());
+  }
+  await choose(picker, 4);
+  await expect(s => s.session === 4 && !s.playing && s.n > paused.n);
+  const image = replay + ' [data-rich="image"] canvas';
+  await until(() => execute(`
+    const canvas = document.querySelector(arguments[0]);
+    if (!canvas) return false;
+    canvas.closest('figure').scrollIntoView({ block: 'center', behavior: 'instant' });
+    return !canvas.hidden && canvas.width === 32 && canvas.height === 16;
+  `, image));
+  await until(() => execute(`
+    const sheet = document.querySelector('[data-rp-window] [role=document]');
+    return sheet?.querySelector('u')?.textContent === 'Obilazak'
+      && sheet.querySelector('table td')?.textContent === 'Javor'
+      && !!sheet.querySelector('[data-rich=formula] math')
+      && sheet.querySelector('figure canvas')?.getClientRects().length > 0;
+  `));
+  await snapshot('rich-document');
+  await choose(picker, 1);
+  await expect(s => s.session === 1 && s.n === first.n && !s.playing);
+  await snapshot('session-return');
+  await tap(replay + ' button[aria-label="Zatvori"]');
+  const press = async selector => {
+    await until(() => execute(`
+      const el = document.querySelector(arguments[0]);
+      if (!el?.getClientRects().length) return false;
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return true;
+    `, selector));
+    await tap(selector);
+  };
+  await press('[data-tracks] button[aria-expanded]:not([aria-controls])');
+  const history = '[data-sentence-history]';
+  await press(history + ' button[aria-pressed]');
+  await until(() => execute(`
+    const range = document.querySelector('[data-sentence-history] input[type=range]');
+    return range && Number(range.value) > 0 && Number(range.value) < Number(range.max)
+      && document.querySelector('[data-rp-window]').hidden;
+  `));
+  await snapshot('sentence-history');
+  await press('[data-tracks] button[aria-controls="rp-details"]');
+  await press('#rp-details > details > summary');
+  const details = '#rp-details > details ';
+  await press(details + '[role=group][aria-label="Sesije"] button:nth-child(2)');
+  await press(details + 'button[aria-label="Reproduciraj samo sesiju 2"]');
+  await until(() => execute(`
+    const line = document.querySelector('#rp-details > details [data-lane]');
+    const range = document.querySelector('#rp-details > details input[aria-label="Promjena u sesiji"]');
+    return line && Number(range?.value) > Number(line.dataset.first)
+      && line.querySelector('[data-written]').innerText.trim().length > 0
+      && !!document.querySelector('#rp-details > details button[aria-label="Zaustavi reprodukciju sesije 2"]')
+      && document.querySelector('[data-rp-window]').hidden;
+  `));
+  await snapshot('session-details');
+  await press(details + 'button[aria-label="Zaustavi reprodukciju sesije 2"]');
+}

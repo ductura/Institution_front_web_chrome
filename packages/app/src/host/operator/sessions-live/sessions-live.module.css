@@ -93,3 +93,20 @@
   align-items: center;
   gap: var(--space-3, 12px);
 }
+
+/* Keep every role reachable without panning the filter on a phone. */
+@media (max-width: 640px) {
+  .capsule { inline-size: 100%; }
+  .capsule > [role="group"] {
+    flex-wrap: wrap;
+    border-radius: 18px;
+  }
+  .capsule > [role="group"] > button {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    justify-content: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -108,6 +108,9 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       // N-01 of packages/app lists the teacher's courses without a per-assignment link to "Brz put"
       // (AssignmentFacts links /nastavnik/brz-put without ?zadatak=; open finding in INT-10), so
       // the course is checked on the home page and "Brz put" is opened by its address.
+      const group = teacherPage.getByRole('main').getByRole('button').filter({ hasText: course });
+      await expect(group).toHaveAttribute('aria-expanded', 'false');
+      await group.click();
       await expect(teacherPage.getByRole('heading', { name: course, exact: true })).toBeVisible();
       await teacherPage.goto(fastPath);
       await expect(teacherPage).toHaveURL(fastPath);
@@ -212,7 +215,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       commentedInUi = { workPath, comment: uiComment, revision: submittedRevision };
     });
 
-    await test.step('Prijedlog izmjene uz predani odlomak: poslužitelj ga objavi ili pošteno odbije jer je rad predan', async () => {
+    await test.step('Predani rad odbija prijedlog izmjene i ne stvara novu nit', async () => {
       const proposal = `Kompostiramo lišće i košenu travu (${randomUUID().slice(0, 8)}).`;
       const paragraph = teacherPage.getByRole('document', { name: t.liveView.documentLabel })
         .locator(`p[data-node-id="${nodeId}"]`);
@@ -229,15 +232,22 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       const form = panel.getByRole('form', { name: commentText.newTitle, exact: true });
       await expect(form).toBeVisible();
       await form.getByRole('textbox', { name: commentText.suggestion.label }).fill(proposal);
-      // The answer of the server is what is asserted: the proposal is stored (200, and it is in a thread) or refused
-      // with a documented client error because the work is submitted; a 5xx or no request at all fails the step.
+      // A valid proposal on a submitted revision must conflict without writing a thread.
+      const before = await postFromBrowser(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(before.status).toBe(200);
       const [answer] = await Promise.all([
         teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/comments/create`
           && response.request().method() === 'POST' && response.request().postDataJSON()?.suggestion === proposal, { timeout: 30_000 }),
         form.getByRole('button', { name: commentText.newSubmit, exact: true }).click(),
       ]);
-      expect([200, 403, 409, 422], `Prijedlog izmjene: HTTP ${answer.status()}`).toContain(answer.status());
-      if (answer.status() === 200) await expect(panel.getByRole('article').filter({ hasText: proposal })).toBeVisible();
+      expect(answer.request().postDataJSON()).toMatchObject({
+        documentId, anchor: { nodeId }, revision: submittedRevision, suggestion: proposal,
+      });
+      expect(answer.status()).toBe(409);
+      expect(await answer.json()).toMatchObject({ code: 'conflict' });
+      const after = await postFromBrowser(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(after.status).toBe(200);
+      expect(after.body.comments).toEqual(before.body.comments);
     });
 
     await test.step('Usporedba verzija: stranica se otvara, a uz jednu poslanu verziju kaže da usporedbe još nema', async () => {
@@ -261,9 +271,39 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await expect(teacherPage.getByText(n09Messages.empty, { exact: true }), 'Predani rad ima promjene za prikaz').toHaveCount(0);
     });
 
+    await test.step('Studio na predaji prikazuje odlomak iz V1 i privatne radnje nastavnika', async () => {
+      await teacherPage.goto(workPath);
+      await teacherPage.getByRole('button', { name: 'Studio', exact: true }).click();
+      const studio = teacherPage.frameLocator('iframe[title="Ductura Studio"]');
+      const search = studio.getByRole('searchbox', { name: 'Pretraži sve alate' });
+      await search.fill('60');
+      await search.press('Enter');
+      await studio.getByRole('button', { name: 'Zabilježi etapu', exact: true }).click();
+      // The label is truncated at 56 characters. Include the start of this run's unique ID.
+      const linked = studio.locator('#wt-linked');
+      await expect(linked).toContainText(quote.slice(0, 50));
+      await expect(linked).not.toContainText(UNCONFIRMED_V2);
+      await expect(studio.locator('.wt-stage')).toContainText('Privatni zapis');
+      const draftMenu = studio.locator('.wt-stage .wt-actions > summary');
+      const prepare = studio.locator('.wt-stage [data-do=prepare-entry]');
+      await expect(prepare).toBeHidden();
+      await draftMenu.click();
+      await expect(prepare).toBeVisible();
+      await draftMenu.press('Escape');
+      await expect(prepare).toBeHidden();
+      await expect(draftMenu).toBeFocused();
+      await studio.locator('.wt-stage [data-do=cancel]').click();
+      await studio.locator('button.d-logo').click();
+      await search.fill('13');
+      await search.press('Enter');
+      await studio.locator('#as-blind-note').focus();
+      await expect(studio.locator('#as-comment-info')).toBeVisible();
+    });
+
     await test.step('Drugi nastavnik iz iste ustanove ne vidi predaju ni kroz popis ni izravnim otvaranjem', async () => {
       const otherPage = await other.newPage();
       await signInTeacher(otherPage, false);
+      await otherPage.getByRole('button', { name: 'Proširi sve', exact: true }).click();
       await expect(otherPage.getByRole('heading', { name: otherCourse, exact: true })).toBeVisible();
       await expect(otherPage.getByText(title, { exact: true })).toHaveCount(0);
       const [foreignList] = await Promise.all([

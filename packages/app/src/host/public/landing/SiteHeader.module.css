@@ -1,16 +1,28 @@
-/* DAN-1520: header of koncepti/naslovnica (.vrh), on the shared tokens. */
+/* DAN-1520: header of koncepti/naslovnica (.vrh), on the shared tokens.
+   DIZ-JAVNA-DORADE A: fixed, marks the section being read, and below 1031 px the sections move into a menu. */
 .header {
-  position: absolute;
+  --edge-x: max(40px, calc((100% - 1200px) / 2));
+
+  position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 3;
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 26px 40px;
+  height: var(--header-space);
+  padding: 0 var(--edge-x);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
+  transition: box-shadow 0.25s ease;
+}
+
+/* Once the page has moved, the bar gets a ground of its own so the text never runs under the links. */
+.stuck {
+  background: color-mix(in srgb, var(--ground) 93%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 13%, transparent);
 }
 
 .home,
@@ -25,6 +37,7 @@
   text-decoration: none;
   font: 600 23px/1 var(--ff-ui);
   letter-spacing: -0.03em;
+  min-height: 44px;
 }
 
 .home svg {
@@ -38,9 +51,11 @@
   align-items: center;
   font: 500 15px var(--ff-ui);
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .nav a {
+  position: relative;
   text-decoration: none;
   color: var(--ink-3);
   min-height: 44px;
@@ -49,8 +64,28 @@
   transition: color 0.2s;
 }
 
-.nav a:hover {
+.nav a:hover,
+.nav a[aria-current] {
   color: var(--ink);
+}
+
+/* The section being read: a hairline under its name. */
+.nav .section::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s;
+}
+
+.nav .section[aria-current]::after,
+.nav .section:hover::after {
+  transform: scaleX(1);
 }
 
 .nav .signIn {
@@ -61,9 +96,121 @@
   color: var(--accent-hover);
 }
 
+.theme {
+  display: inline-flex;
+  align-items: center;
+}
+
+.trigger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.trigger:hover {
+  background: var(--hover);
+}
+
+.trigger:focus-visible,
+.pocket a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The menu of the narrow header. */
+.pocket {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: var(--edge-x);
+  width: min(330px, calc(100% - 2 * var(--edge-x)));
+  max-height: calc(100dvh - var(--header-space) - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 14px 10px;
+  border: 1px solid var(--rule-2);
+  border-radius: 18px;
+  background: var(--raised, var(--ground));
+  box-shadow: 0 18px 48px -16px #0f0f0e90;
+  display: flex;
+  flex-direction: column;
+}
+
+.pocket[hidden] {
+  display: none;
+}
+
+.pocket a {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  text-decoration: none;
+  font: 500 16px/1.4 var(--ff-ui);
+}
+
+.pocket a:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.pocket a:hover {
+  background: var(--hover);
+}
+
+.pocket a[aria-current] {
+  color: var(--accent);
+}
+
+/* The theme switch lives in the menu only where the bar has no room for it. */
+.pocketTheme {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 6px 8px 0;
+  border-top: 1px solid var(--rule-2);
+  color: var(--ink-3);
+  font: 500 15px var(--ff-ui);
+}
+
+/* The sections (about 819 px wide) no longer fit beside the mark from here down. */
+@media (max-width: 1030px) {
+  .nav {
+    gap: 20px;
+  }
+
+  .nav .section {
+    display: none;
+  }
+
+  .trigger {
+    display: inline-flex;
+  }
+}
+
+@media (min-width: 1031px) {
+  .pocket {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .header {
-    padding: 16px 20px;
+    --edge-x: 20px;
+
+    gap: 8px;
   }
 
   .home {
@@ -77,10 +224,25 @@
   }
 
   .nav {
-    gap: 20px;
+    gap: 12px;
+  }
+}
+
+/* From 320 px: mark, sign-in and menu fit in one row; the theme switch moves into the menu. */
+@media (max-width: 530px) {
+  .theme {
+    display: none;
   }
 
-  .nav .section {
-    display: none;
+  .pocketTheme {
+    display: flex;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .nav a,
+  .nav .section::after {
+    transition: none;
   }
 }

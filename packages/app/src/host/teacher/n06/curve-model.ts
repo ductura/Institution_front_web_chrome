@@ -127,9 +127,16 @@ export function curveOf(rows: readonly SessionRow[], months: readonly string[]):
   return { unit, total, points, gold, ends, amounts, levels, ...axis(t0, t1, X, months), pins };
 }
 
-/** The session whose end on the line is nearest to x (in chart units). */
-export function nearestSession(ends: readonly Pt[], x: number): number {
+/** Prefer a dot within a 44 px touch target. Else keep the calendar position along the x axis. */
+export function nearestSession(ends: readonly Pt[], x: number, y?: number): number {
   let best = 0;
-  ends.forEach(([ex], i) => { if (Math.abs(ex - x) < Math.abs(ends[best]![0] - x)) best = i; });
-  return best;
+  let hit: number | null = null;
+  let distance = 22;
+  ends.forEach(([ex, ey], i) => {
+    if (Math.abs(ex - x) < Math.abs(ends[best]![0] - x)) best = i;
+    if (y === undefined) return;
+    const d = Math.hypot(ex - x, ey - y);
+    if (d < distance) { hit = i; distance = d; }
+  });
+  return hit ?? best;
 }

@@ -32,9 +32,11 @@ export type ShellViewProps = {
   readonly mode?: ShellMode;
   /** Whether the work can be written in; a locked work's shortcut list omits the writing keys. */
   readonly editable?: boolean;
+  /** Only the live host mounts history and the editor command/shortcut handlers. */
+  readonly historyAvailable?: boolean;
 };
 
-export function ShellView({ children, teacherHref, writeHref, mode = "write", editable = true }: ShellViewProps) {
+export function ShellView({ children, teacherHref, writeHref, mode = "write", editable = true, historyAvailable = true }: ShellViewProps) {
   const [state, setView] = useState<View>(DEFAULT_VIEW);
   // ED-PROTO-JEDNAKO (L3): "Samo naslovi" is one switch, shared with the ≡ in the rail's head (outline-only.ts).
   const outlineOn = useSyncExternalStore(watchOutlineOnly, outlineOnly, () => false);
@@ -88,7 +90,7 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
             ]} />
         )}
         {/* PIL-D8-PRECACI (P-D8): the shortcut list; the bar's "Prečaci" button (below), Prikaz, Ctrl+/ or "?" outside a text field open it. */}
-        {mode === "write" && <EditorShortcutListHost editable={editable} />}
+        {mode === "write" && historyAvailable && <EditorShortcutListHost editable={editable} />}
       </div>
       {view.outlineOnly ? (
         <p role="status" className={styles.banner}>{t.outlineBanner}{" "}
@@ -98,7 +100,7 @@ export function ShellView({ children, teacherHref, writeHref, mode = "write", ed
   );
   // The prototype's header has "Povijest" and "Prečaci" (nf2.js header(), `.nf2h`), right after the view switch: the same actions
   // as Prikaz and the layout menu ("Povijest i usporedba", the one shortcut list).
-  const tools = mode === "write" ? (
+  const tools = mode === "write" && historyAvailable ? (
     <>
       <TopBarButton title="Povijest i usporedba" icon="history" onClick={() => requestWorkHistory()}>Povijest</TopBarButton>
       <TopBarButton title="Prečaci (Ctrl+/)" icon="keys" onClick={() => requestShortcutList()}>Prečaci</TopBarButton>

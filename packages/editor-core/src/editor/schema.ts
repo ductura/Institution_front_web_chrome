@@ -20,7 +20,7 @@
  * tables, horizontal rules), none of which exist in the F1 schema.
  */
 
-import { Extension, type Editor, type Extensions } from "@tiptap/core";
+import { Extension, Mark, type Editor, type Extensions } from "@tiptap/core";
 import Bold from "@tiptap/extension-bold";
 import Document from "@tiptap/extension-document";
 import Heading from "@tiptap/extension-heading";
@@ -58,6 +58,13 @@ import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
 import { createNodeIdentityPlugin, mintMissingIds, repeatedNodeIds, type NodeIdMinter } from "./identity";
 import { NODE_ID_ATTRIBUTE } from "./interop";
+
+// Render canonical v4 content. Only the host knows whether a work can write
+// underline, so this mark must not opt in to HTML paste or a key binding.
+const Underline = Mark.create({
+  name: "underline",
+  renderHTML: ({ HTMLAttributes }) => ["u", HTMLAttributes, 0],
+});
 
 export { NODE_ID_ATTRIBUTE };
 
@@ -342,6 +349,7 @@ export const DocumentV4 = DocumentV2.extend({
 export const V4_EXTENSION_NAMES = [
   ...V3_EXTENSION_NAMES,
   "orderedItem",
+  "underline",
   "sup",
   "sub",
   "highlight",
@@ -377,6 +385,7 @@ export function createEditorExtensionsV4(placeholder: string = DEFAULT_PLACEHOLD
     Text,
     Bold,
     Italic,
+    Underline,
     Sup,
     Sub,
     Highlight,

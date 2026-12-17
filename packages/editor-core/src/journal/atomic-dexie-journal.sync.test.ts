@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { indexedDB, IDBKeyRange } from "fake-indexeddb";
 import Dexie from "dexie";
 import { emptyDocument, type DocumentTransaction } from "../document/document";
@@ -7,6 +7,7 @@ import {
   outcomeToEvents, planDrain, type CommitReceiptVerification, type DrainOutcome,
 } from "../sync/drain";
 import type { PendingTransaction } from "../sync/journal-types";
+import { LocalDocumentSaver } from "./local-document-saver";
 import { AtomicDexieJournal, JournalError } from "./atomic-dexie-journal";
 
 /**
@@ -232,5 +233,78 @@ describe("F-3 3a: recordAnswer", () => {
     await journal.destroyForLogout();
     expect(await rejection(journal.beginSend(ID, first!))).toBe("logout_in_progress");
     expect(await rejection(journal.recordAnswer(ID, first!, signed(1), null))).toBe("logout_in_progress");
+  });
+});
+
+describe("Local saving after background synchronization", () => {
+  it("uses a single queue snapshot if an acknowledgement arrives as the full queue is rechecked", async () => {
+    const scope = freshScope();
+    const journal = open(scope);
+    const [first, second] = await queued(journal, 2);
+    const runner = open(scope);
+    await runner.beginSend(ID, first!);
+    const saver = new LocalDocumentSaver(journal, ID, {
+      now: () => new Date(UTC), newTransactionId: () => "tx-3",
+      limits: { maxPendingRows: 2, maxPendingChars: 1e6 },
+    });
+    await saver.load();
+    const read = journal.read.bind(journal);
+    const refresh = vi.spyOn(journal, "read").mockImplementationOnce(async (id) => {
+      // The background runner finishes after the cached budget said full.
+      await answer(runner, first!, signed(1), verification(first!, 1), "LOCAL_DURABLE");
+      return read(id);
+    });
+    saver.edit();
+    await saver.propose(tx("tx-3").document);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(saver.snapshot()).toMatchObject({ state: "LOCAL_DURABLE", failure: null });
+    const saved = await runner.read(ID);
+    expect(saved.pending.map(row => row.tx.clientTransactionId)).toEqual([second!.tx.clientTransactionId, "tx-3"]);
+    expect(saved.snapshot?.revision).toBe(1);
+  });
+
+  it("recognizes a newer writer even when it fills the slot just freed by an acknowledgement", async () => {
+    const scope = freshScope();
+    const journal = open(scope);
+    const [first] = await queued(journal, 1);
+    const saver = new LocalDocumentSaver(journal, ID, {
+      now: () => new Date(UTC), newTransactionId: () => "my-edit",
+      limits: { maxPendingRows: 1, maxPendingChars: 1e6 },
+    });
+    await saver.load();
+    const runner = open(scope);
+    await runner.beginSend(ID, first!);
+    await answer(runner, first!, signed(1), verification(first!, 1), "SYNCED");
+    await runner.saveLocal(ID, tx("other-edit", 1), UTC, 1);
+    saver.edit();
+    await saver.propose(tx("my-edit").document);
+    expect(saver.snapshot()).toMatchObject({ state: "ERROR", failure: "stale" });
+    expect((await runner.read(ID)).pending.map(row => row.tx.clientTransactionId)).toEqual(["other-edit"]);
+  });
+
+  it.each(["rows", "characters"])("reclaims acknowledged %s without reopening or dropping outstanding edits", async (bound) => {
+    const scope = freshScope();
+    const journal = open(scope);
+    const [first, second] = await queued(journal, 2);
+    const chars = JSON.stringify(first!.tx).length;
+    const saver = new LocalDocumentSaver(journal, ID, {
+      now: () => new Date(UTC), newTransactionId: () => "tx-3",
+      limits: bound === "rows" ? { maxPendingRows: 2, maxPendingChars: 1e6 }
+        : { maxPendingRows: 100, maxPendingChars: 2 * chars },
+    });
+    await saver.load();
+    expect(saver.snapshot().capacity).toBe("full");
+    saver.edit();
+    await saver.propose(tx("tx-3").document);
+    expect(saver.snapshot().failure).toBe("limit");
+
+    const runner = open(scope);
+    await runner.beginSend(ID, first!);
+    await answer(runner, first!, signed(1), verification(first!, 1), "LOCAL_DURABLE");
+    await saver.propose(tx("tx-3").document);
+    expect(saver.snapshot()).toMatchObject({ state: "LOCAL_DURABLE", failure: null, capacity: "full" });
+    const saved = await open(scope).read(ID);
+    expect(saved.pending.map(row => row.tx.clientTransactionId)).toEqual([second!.tx.clientTransactionId, "tx-3"]);
+    expect(saved.snapshot?.revision).toBe(1);
   });
 });

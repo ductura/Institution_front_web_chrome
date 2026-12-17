@@ -40,7 +40,7 @@
 import type { Transaction } from "@tiptap/pm/state";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import {
-  createContext, startTransition, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
+  createContext, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type MouseEvent, type ReactNode,
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
@@ -88,6 +88,7 @@ import { blockedLastSavedText } from "./blocked-notice";
 import { StoppedReport } from "./stopped-report/StoppedReport";
 import { endRun } from "./run-refs";
 import { livePublishAction } from "./live-hold";
+import { scheduleOpeningPreview } from "./opening-preview";
 import { nothingHeld, type LogoutPlan } from "./logout-plan";
 
 /** Quiet time after the last change before a candidate is proposed. */
@@ -465,6 +466,9 @@ export function LocalDocumentProvider({
     if (live) publisherRef.current?.offer(live);
   });
 
+  // The schema and observers belong to the sheet. Saving and recounting words
+  // should not rebuild every extension on each render of the provider.
+  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -474,7 +478,7 @@ export function LocalDocumentProvider({
     // DashEllipsis: " - " becomes " – " and "..." becomes "…" (ED-48).
     // PIL-K-SPREMANJE-V3: the v3 schema (footnote, cross reference) only for a confirmed v3 work.
     // KR-V4-WEB: the v4 schema only for a confirmed v4 work.
-    extensions: [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension],
+    extensions,
     editable: false,
     immediatelyRender: false,
     injectCSS: false, // app/prosemirror.css (DAN-489)
@@ -504,22 +508,43 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
-  // Daniel 12. 12.: writing shows no frame around the text. The focus ring stays while the text was only reached by
-  // Tab (keyboard users must see where focus went); the first click or key other than Tab marks the text as being
-  // written in, and the ring goes until focus leaves it (`data-writing`, editor/shell/prototype-look.css).
+  // A click and a programmatic return from a dialog also match :focus-visible.
+  // Reserve the margin cue for Tab and the keyboard skip link. Keep pointer handling
+  // on the text itself so focus changes elsewhere never disturb a selection.
   useEffect(() => {
     if (!editor) return;
-    const dom = editor.view.dom as HTMLElement;
-    const writing = () => { dom.dataset.writing = ""; };
-    const key = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
-    const left = () => { delete dom.dataset.writing; };
+    const dom = editor.view.dom;
+    const owner = dom.ownerDocument;
+    let tabbing = false;
+    const key = (event: KeyboardEvent) => { tabbing = event.key === "Tab"; };
+    const reset = () => { tabbing = false; };
+    const writing = () => { dom.dataset.manuscriptEntry = "writing"; };
+    const typing = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
+    const enter = (event: FocusEvent) => {
+      if (tabbing || (event.relatedTarget instanceof Element && event.relatedTarget.matches('a[href="#tekst-rada"]'))) {
+        dom.dataset.manuscriptEntry = "keyboard";
+      }
+      reset();
+    };
+    const left = () => { delete dom.dataset.manuscriptEntry; };
+    owner.addEventListener("keydown", key, true);
+    owner.addEventListener("keyup", reset, true);
+    owner.addEventListener("pointerdown", reset, true);
+    dom.addEventListener("focus", enter);
     dom.addEventListener("pointerdown", writing);
-    dom.addEventListener("keydown", key);
+    dom.addEventListener("keydown", typing);
+    dom.addEventListener("beforeinput", writing);
     dom.addEventListener("focusout", left);
     return () => {
+      owner.removeEventListener("keydown", key, true);
+      owner.removeEventListener("keyup", reset, true);
+      owner.removeEventListener("pointerdown", reset, true);
+      dom.removeEventListener("focus", enter);
       dom.removeEventListener("pointerdown", writing);
-      dom.removeEventListener("keydown", key);
+      dom.removeEventListener("keydown", typing);
+      dom.removeEventListener("beforeinput", writing);
       dom.removeEventListener("focusout", left);
+      left();
     };
   }, [editor]);
 
@@ -533,7 +558,13 @@ export function LocalDocumentProvider({
     const typing = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
     editor.emit = function deferredEmit(this: typeof editor, ...args: Parameters<typeof emit>) {
       const event = typeof window === "undefined" ? undefined : window.event;
-      if (!deferred.has(args[0] as string) || !event || !typing.has(event.type)) return emit.apply(this, args);
+      // Formatting and undo change the save indicator in the same event as the document.
+      // Keep IME and AltGr input on the ordinary typing path.
+      const command = event?.type === "keydown" && event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey) && !event.altKey && !event.isComposing;
+      if (!deferred.has(args[0] as string) || !event || command || !typing.has(event.type)) return emit.apply(this, args);
+      // Retire the previous save claim with the first edit of a new batch.
+      // Otherwise closing the tab on that stale claim can beat the journal write.
+      if (args[0] === "update" && !dirtyRef.current) return emit.apply(this, args);
       let out!: ReturnType<typeof emit>;
       startTransition(() => { out = emit.apply(this, args); });
       return out;
@@ -673,22 +704,29 @@ export function LocalDocumentProvider({
       const { saver, evidence } = createDocumentSaver({
         journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
       });
+      let publisher: LivePublisher | null = null;
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
       // old saver reports then must not come back as the next lock's notice.
       const unsubscribe = saver.subscribe((next) => {
-        if (disposed) return;
-        // A transition (Daniel 7. 12.: at most 20 ms a letter): the first letter after a pause changes the saving
-        // state inside the browser's input event, where React would draw the whole page before the letter.
-        startTransition(() => setSnapshot((old) => (sameSnapshot(old, next) ? old : next)));
+        // load() publishes its final snapshot below together with the document.
+        // Avoid a second render for intermediate notifications before it is attached.
+        if (disposed || saverRef.current !== saver) return;
+        // A command must retire the previous receipt as soon as its change appears.
+        // Subsequent keystrokes run in deferredEmit's transition. Background
+        // notifications can still yield to input (20 ms per letter).
+        const publish = () => setSnapshot((old) => (sameSnapshot(old, next) ? old : next));
+        if (next.state === "EDITING" || next.state === "SAVING_LOCAL") publish();
+        else startTransition(publish);
         // A submission closed the package, or the server's work differs: the
         // sheet takes no more text, as nothing more would be kept or sent.
         if (writingClosed(next) && readyRef.current) {
           readyRef.current = false;
+          // Cancel queued and in-flight live writes as soon as the saver closes.
+          publisher?.stop();
           if (!editor.isDestroyed) editor.setEditable(false, false);
         }
       });
       // This run's own values: the refs are shared with the next run (F-125 t. 2).
-      let publisher: LivePublisher | null = null;
       let locked: LockedLogout | null = null;
       let offConfirmed: () => void = () => {};
       const origins = evidence ? new OriginReporter(createOriginSegmentsPort(), documentId) : null;
@@ -771,15 +809,23 @@ export function LocalDocumentProvider({
         // sheet publishes under exactly these rules (INT-26): the gate does not
         // read the version.
         const submitted = saver.snapshot().closedBy === "submission";
-        publisher = livePublishAllowed({ signedIn: markTag !== null, noticeAcknowledged: livePublish, submitted })
+        publisher = livePublishAllowed({ signedIn: markTag !== null, noticeAcknowledged: livePublish, submitted }) && readyRef.current
           ? createLivePublisher({
-            documentId, current: () => !ended(), held: () => heldRef.current,
+            documentId, current: () => !disposed && !ended(), held: () => heldRef.current || !readyRef.current,
             onRejectedChange: (rejected) => { if (!disposed) setLiveRejected(rejected); },
           }) : null;
         publisherRef.current = publisher;
         const own = publisher;
-        const shown = result.document ? liveOf(result.document) : null;
-        if (own && shown) own.offer(shown);
+        // A kept local version was applied before the publisher was installed.
+        // Offer that validated document instead of the superseded opening state.
+        const shown = kept ? sheetCandidate(editor, sheet)?.doc : result.document;
+        if (own && shown) {
+          scheduleOpeningPreview(abort.signal, editsNow, () => {
+            if (publisherRef.current === own && !writingClosed(saver.snapshot()) && !own.halted()) {
+              own.offer(liveOf(shown));
+            }
+          });
+        }
         // The teacher view holds it from the start: what was offered waits.
         if (!heldRef.current) own?.start();
         locked = {
@@ -803,7 +849,7 @@ export function LocalDocumentProvider({
               editor.setEditable(true, false);
             }
             // "Ostani" in the teacher view keeps the publisher held (#882).
-            if (!heldRef.current) own?.start();
+            if (readyRef.current && !heldRef.current) own?.start();
           },
           clear: async () => {
             try {
@@ -882,7 +928,7 @@ export function LocalDocumentProvider({
       window.removeEventListener("storage", recheck);
       window.removeEventListener("pageshow", recheck);
     };
-  }, [editor, scope, documentId, assignmentId, markTag, markAt, livePublish, sheet, reloadKey]);
+  }, [editor, scope, documentId, assignmentId, markTag, markAt, livePublish, sheet, reloadKey, editsNow]);
 
   // A change between writing and the teacher view (#882): the run's own
   // publisher stops at once, an answer in flight included, and starts again

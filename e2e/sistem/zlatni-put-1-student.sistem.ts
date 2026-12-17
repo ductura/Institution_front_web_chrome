@@ -5,7 +5,7 @@ import { expect, test, type Response } from '@playwright/test';
 import { canonicalizeJcs } from '../../packages/editor-core/src/document/forensics/jcs';
 import { webOrigin } from './stog';
 import { UNCONFIRMED_V2, journalHolds, describePageOnFailure, dismissGuide, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork, int03Names } from './svjez-zadatak';
+import { createFreshAssignment, enrolAndStartWork, int03Names, postFromPage } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -55,10 +55,19 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     try {
       const teacherPage = await teacher.newPage();
       await signInThroughPreloader(teacherPage, 'demo-teacher');
-      return await createFreshAssignment(teacherPage, {
+      const fresh = await createFreshAssignment(teacherPage, {
         ...int03Names(new Date(), runId),
         workType: 'seminar_paper', aiPolicy: 'partially_allowed', aiPurposes: ['proofreading', 'literature_search'],
       });
+      // New assignments default to optional on the server. INT-03 exercises a required declaration.
+      const rule = await teacherPage.evaluate(async (id) => {
+        const response = await fetch(`/api/v1/teacher/assignments/${id}/declaration-required`, {
+          method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ required: true }),
+        });
+        return { status: response.status, body: await response.json() };
+      }, fresh.assignmentId);
+      expect(rule).toMatchObject({ status: 200, body: { required: true } });
+      return fresh;
     } finally {
       await teacher.close();
     }
@@ -121,6 +130,50 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   });
   const { revision } = savedWork;
 
+  await test.step('Prije predaje student u editoru odgovara na komentar mentora uz spremljenu reviziju', async () => {
+    const teacher = await browser.newContext({ baseURL: webOrigin });
+    try {
+      const teacherPage = await teacher.newPage();
+      await signInThroughPreloader(teacherPage, 'demo-teacher');
+      const { documentId } = savedWork;
+      const question = `Koje ste lišće koristili za kompost (${runId})?`;
+      const answer = `Koristili smo lišće jabuke (${runId}).`;
+      const created = await postFromPage(teacherPage, '/api/v1/comments/create', {
+        documentId, revision, body: question, anchor: null,
+      });
+      expect(created.status).toBe(200);
+      expect(created.body).toMatchObject({ id: expect.any(String) });
+      const threadId = created.body.id as string;
+
+      // Reopen the saved draft to fetch the mentor's new thread before the simulated outage.
+      await page.reload();
+      await expect(editor).toBeEditable({ timeout: 30_000 });
+      await dismissGuide(page);
+      await expect(editor).toContainText(paragraphs[0]);
+      const card = page.locator('[data-comments-root] [data-cid]').filter({ hasText: question });
+      await expect(card).toBeVisible({ timeout: 15_000 });
+      await expect(card).toHaveAttribute('data-cid', threadId);
+      await card.locator('[data-act="reply"]').click();
+      await card.getByRole('textbox').fill(answer);
+      const [reply] = await Promise.all([
+        page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/comments/reply`)),
+        card.getByRole('textbox').press('Control+Enter'),
+      ]);
+      await expectHttp200(reply, 'Odgovor studenta');
+      expect(reply.request().postDataJSON()).toMatchObject({ threadId, body: answer });
+      await expect(card.getByText(answer, { exact: true })).toBeVisible();
+
+      const listed = await postFromPage(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(listed.status).toBe(200);
+      expect(listed.body.comments).toEqual(expect.arrayContaining([
+        expect.objectContaining({ threadId, position: 1, authorRole: 'teacher', body: question, revision }),
+        expect.objectContaining({ threadId, position: 2, authorRole: 'student', body: answer, revision }),
+      ]));
+    } finally {
+      await teacher.close();
+    }
+  });
+
   await test.step('INT-14: lokalna verzija V2 ostaje na uređaju jer poslužitelj ne odgovara', async () => {
     // The commit of V2 reaches the network, but its answer never comes back (A08, N03): the device
     // keeps V2, the server keeps V1. The held requests are aborted once the work is submitted.
@@ -148,17 +201,17 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
 
   const work = await test.step('Potvrda Izjave i pregled spremljenih odlomaka prije predaje', async () => {
     await dismissGuide(page);
-    // ED-PREDAJA: "Predaja rada" in the top bar (the prototype's header, nf2.js header()) opens the editor's
-    // submission dialog, "Provjera", "Izjava", "Potvrda", over the same steps as /predaja (useSubmit,
-    // useDeclarationConfirm). The link is opened from the keyboard, as a keyboard user does.
+    // ED-PREDAJA: "Predaj rad" in the top bar (the prototype's header, nf2.js header()) opens the editor's
+    // submission dialog. Checks and the declaration share the first screen. The link opens from the keyboard.
     // The dialog reads the server's revision when it opens, as step 4 ("slanje") does.
+    const submitLink = page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaj rad: 1 stvar prije predaje', exact: true });
+    await expect(submitLink).toHaveAttribute('href', submissionPath);
+    await submitLink.focus();
+    await expect(submitLink).toBeFocused();
     const [opened] = await Promise.all([
       page.waitForResponse((response) => isPost(response, `${webOrigin}/api/v1/evidence/open`)
         && response.request().postDataJSON()?.assignmentId === assignmentId),
-      (async () => {
-        await page.getByRole('banner', { name: 'Zadatak i prikaz' }).getByRole('link', { name: 'Predaja rada', exact: true }).focus();
-        await page.keyboard.press('Enter');
-      })(),
+      page.keyboard.press('Enter'),
     ]);
     await expect(page).toHaveURL(workPath);
     await expectHttp200(opened, 'Čitanje spremljene revizije za predaju');
@@ -179,14 +232,12 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     for (const paragraph of paragraphs) expect(snapshot.toString('utf8')).toContain(paragraph);
     expect(snapshot.toString('utf8'), 'INT-14: predaja čita potvrđeni V1, ne lokalni V2').not.toContain(UNCONFIRMED_V2);
 
-    // "Provjera": nothing blocks the submission, "Dalje" goes to "Izjava".
-    const check = page.getByRole('dialog', { name: 'Prije predaje', exact: true });
-    await expect(check.getByText('Ništa ne blokira predaju.')).toBeVisible();
-    await check.getByRole('button', { name: 'Dalje', exact: true }).click();
-
-    // "Izjava": sending stays closed until the server holds the confirmed declaration.
-    const declaration = page.getByRole('dialog', { name: 'Izjava', exact: true });
-    const send = declaration.getByRole('button', { name: 'Predaj rad', exact: true });
+    // STUD-6 puts checks and the declaration in one dialog. Nothing blocks
+    // the work itself, but submission still requires the server's confirmation.
+    const declaration = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
+    await expect(declaration.getByText('Ništa ne blokira predaju.', { exact: true })).toBeVisible();
+    await expect(declaration.getByRole('region', { name: 'Izjava o ljudskoj pomoći' })).toBeVisible();
+    const send = declaration.getByRole('button', { name: 'Potvrdi predaju', exact: true });
     await expect(send).toHaveAttribute('aria-disabled', 'true');
     // PIL-K-IZJAVA: the declaration is filled and saved on the server before it can be confirmed.
     await declaration.getByRole('button', { name: 'Spremi izjavu' }).click();
@@ -196,6 +247,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
     // Checked only once the server holds the confirmation (no optimistic tick).
     await confirmBox.click();
     await expect(confirmBox).toBeChecked();
+    await expect(send).toBeEnabled();
     await expect(send).not.toHaveAttribute('aria-disabled', 'true');
     await send.click();
     await expect(page.getByRole('dialog', { name: 'Predati rad?', exact: true })).toBeVisible();
@@ -270,6 +322,10 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   await test.step('Ponovno otvaranje rada dopušta samo čitanje', async () => {
     await page.goto(workPath);
     await expect(page).toHaveURL(workPath);
+    await expect(page.getByRole('status').filter({ hasText: 'Tekst je zaključan.' }).getByRole('link', { name: 'Otvori potvrdu o predaji' })).toBeVisible();
+    // In the student footer, the full save / lock status lives under the details button.
+    const details = statusBar.getByRole('button', { name: 'Više o stanju rada' });
+    if (await details.isVisible()) await details.click();
     await expect(statusBar.getByText('Rad je predan, tekst je zaključan', { exact: true })).toBeVisible();
     await expect(editor.and(page.locator('[contenteditable="true"], [contenteditable="plaintext-only"]'))).toHaveCount(0);
 

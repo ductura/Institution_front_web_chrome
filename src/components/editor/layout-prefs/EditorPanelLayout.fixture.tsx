@@ -19,6 +19,7 @@ const editor = new Editor({
 
 // The fixture exercises the real editor schema and selection without a session or a database.
 export const useLocalEditor = () => editor;
+export const useLocalEditorIfAny = () => editor;
 
 createRoot(document.getElementById("root")!).render(
   <EditorPanelLayout title={sample.title} header={<header>Ductura</header>}

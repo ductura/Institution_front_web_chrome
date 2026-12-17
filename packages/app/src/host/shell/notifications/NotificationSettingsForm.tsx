@@ -77,7 +77,8 @@ export function NotificationSettingsForm({ notifications = unavailableNotificati
  */
 function TeacherKinds({ inbox }: { inbox: InboxTransport }) {
   const [muted, setMuted] = useState<readonly string[] | "loading" | "unavailable">("loading");
-  const [failed, setFailed] = useState(false);
+  const labels = useLocale().app.profile.notifications;
+  const [status, setStatus] = useState<Status>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -88,12 +89,15 @@ function TeacherKinds({ inbox }: { inbox: InboxTransport }) {
 
   const toggle = async (kind: WorkEventKind, shown: boolean) => {
     setBusy(true);
-    setFailed(false);
+    setStatus({ tone: "status", text: labels.saving });
     const kept = await readMutedKinds(inbox);
     const next = kept === null ? null : await writeMutedKinds(inbox, shown ? kept.filter((k) => k !== kind) : [...new Set([...kept, kind])]);
     setBusy(false);
-    if (next === null) setFailed(true);
-    else setMuted(next);
+    if (next === null) setStatus({ tone: "alert", text: teacherSettings.failed });
+    else {
+      setMuted(next);
+      setStatus({ tone: "status", text: labels.saved });
+    }
   };
 
   return (
@@ -113,7 +117,7 @@ function TeacherKinds({ inbox }: { inbox: InboxTransport }) {
                 onChange={(event) => void toggle(kind, event.target.checked)}
               />
             ))}
-            {failed ? <p role="alert">{teacherSettings.failed}</p> : null}
+            {status === null ? null : <p role={status.tone}>{status.text}</p>}
           </>
         )}
     </section>

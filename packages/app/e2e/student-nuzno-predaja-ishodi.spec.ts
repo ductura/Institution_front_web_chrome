@@ -5,6 +5,7 @@
 // the submission set per test. Every person, course, text and identifier is invented.
 import { createHash } from "node:crypto";
 
+import { skipGuide } from "./fixtures/guide";
 import { axe, setTheme } from "./a11y/check";
 import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
@@ -248,4 +249,91 @@ test("PR-9: an unknown outcome is one message, read again when the connection re
   await expect(page.getByRole("button", { name: "Prijavi problem" })).toBeVisible();
   await expect(submitButton(page)).toHaveCount(0);
   await axe(page, info, "predaja-nepoznato-treci");
+});
+
+for (const width of [320, 390, 1440]) test("final revision review before submission at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 640 : width === 390 ? 844 : 960 });
+  await student(page);
+  const createdAt = "2026-11-05T11:20:00.000Z";
+  const id = "00000000-0000-4000-8000-00000000e401";
+  await page.route("**/works/*/revision-due", route => route.fulfill({ json: {
+    returned: { round: 1, revisionDueAt: null, returnedAt: createdAt },
+  } }));
+  await page.route("**/student/assignments/*/submission/history", route => route.fulfill({ json: {
+    withdrawalAllowed: false, dueAt: EXCEPTION_UNTIL,
+    events: [{ kind: "submission", id, submissionId: id, attempt: 1, revision: 1, at: createdAt, afterDeadline: false, receipt: null }],
+  } }));
+  let comparisons = 0;
+  await page.route("**/works/*/compare?*", route => {
+    comparisons++;
+    expect(new URL(route.request().url()).searchParams.get("from")).toBe("1");
+    return route.fulfill({ json: { from: 1, to: 2, blocks: [
+      { kind: "paragraph", change: "removed", text: "U radu uspoređujem dva portala." },
+      { kind: "paragraph", change: "added", text: "U radu uspoređujem tri lokalna portala." },
+    ] } });
+  });
+  const response = { seq: 1, kind: "response", state: "revised", text: "Dopunjen je uvod.", createdAt };
+  const accepted = { seq: 2, kind: "decision", state: "accepted", text: null, createdAt };
+  const items = ["Dodaj izvor.", "Dopuni uvod.", "Objasni uzorak."].map((text, i) => ({
+    id: "00000000-0000-4000-8000-00000000e41" + i, position: i + 1, text, nodeId: null,
+    steps: i === 0 ? [] : i === 1 ? [response] : [response, accepted],
+  }));
+  await page.route("**/works/*/revision-plans", route => route.fulfill({ json: {
+    plans: [{ id, revision: 1, createdAt, items }],
+  } }));
+  await page.route("**/comments/list", route => route.fulfill({ json: { comments: [
+    { threadId: id, commentId: id, position: 1, authorRole: "teacher", isOwn: false,
+      body: "Koji je izvor podataka?", anchor: null, state: "open", createdWindow: createdAt, deletedWindow: null, revision: 1 },
+  ] } }));
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
+  await setTheme(page, "dark");
+  const review = page.getByRole("region", { name: "Pregled dorade" });
+  await expect(review).toContainText("Prihvaćeno 1 od 3");
+  expect(comparisons).toBe(0);
+  await review.getByText("Izmjene teksta od zadnje predaje").click();
+  await expect(review.locator("ins").first()).toBeVisible();
+  for (const [label, value] of [["Otvoreni komentari nastavnika", "Koji je izvor podataka?"], ["Za doradu", "1. Dodaj izvor."],
+    ["Čeka pregled nastavnika", "Dopunjen je uvod."]] as const) {
+    await review.locator("summary").filter({ hasText: label }).click();
+    await expect(review.getByText(value, { exact: true })).toBeVisible();
+  }
+  expect(await review.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await submitButton(page).click();
+  await expect(page.getByRole("dialog", { name: "Predati rad?" })).toBeVisible();
+});
+
+test("final revision review stays hidden for a first submission", async ({ page }) => {
+  await student(page);
+  await page.route("**/works/*/revision-due", route => route.fulfill({ json: { returned: null } }));
+  const read = page.waitForResponse(r => r.url().endsWith("/revision-due"));
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
+  await read;
+  await expect(submitButton(page)).toBeEnabled();
+  await expect(page.getByRole("region", { name: "Pregled dorade" })).toHaveCount(0);
+});
+
+test("final revision review keeps the editor confirmation available if the plan fails", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const server = generatedServer("prototip");
+  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+  await page.route("**/api/v1/**", route => {
+    const req = route.request();
+    const result = server.answer("student", req.method(), new URL(req.url()).pathname);
+    return result === "hang" ? undefined : route.fulfill(result);
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
+  await skipGuide(page);
+  await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20000 });
+  await page.route("**/api/v1/evidence/open", route => route.fulfill({ json: OPENED }));
+  await page.route("**/declaration-v2", route => route.fulfill({ json: CONFIRMED }));
+  await page.route("**/works/*/revision-due", route => route.fulfill({ json: {
+    returned: { round: 1, revisionDueAt: null, returnedAt: "2026-11-05T11:20:00.000Z" },
+  } }));
+  await page.route("**/works/*/revision-plans", route => route.fulfill({ status: 503, json: { status: "unavailable" } }));
+  await page.route("**/comments/list", route => route.fulfill({ json: { comments: [] } }));
+  await page.getByRole("banner", { name: "Zadatak i prikaz" }).getByRole("link", { name: /^Predaj rad/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Predaj rad", exact: true });
+  await expect(dialog.getByText("Plan dorade nije dostupan.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Potvrdi predaju" }).click();
+  await expect(page.getByRole("dialog", { name: "Predati rad?" })).toBeVisible();
 });

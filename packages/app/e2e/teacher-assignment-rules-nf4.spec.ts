@@ -49,6 +49,10 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
     posts.push(route.request().postDataJSON());
     return route.fulfill(json({ id: A1 }, 201));
   });
+  await page.route(`**/api/v1/teacher/assignments/${A1}/declaration-required`, (route) => {
+    calls.push(`declaration ${route.request().method()} ${route.request().postData()}`);
+    return route.fulfill(json({ required: true, changedAt: null }));
+  });
   await page.route(`**/api/v1/teacher/assignments/${A1}/submission-withdrawal`, (route) => {
     calls.push(`withdrawal ${route.request().postData()}`);
     return route.fulfill(json({ allowed: false, changedAt: "2026-11-24T10:00:00.000Z" }));
@@ -83,7 +87,7 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   await page.getByRole("button", { name: "Objavi zadatak" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ groupIds: [G1], aiSummaryOnly: true, externalToolsAllowed: false, aiPurposes: ["literature_search"] });
-  await expect.poll(() => calls).toEqual(['late PUT {"lateSubmissionAllowed":false}', 'withdrawal {"allowed":false}']);
+  await expect.poll(() => calls).toEqual(['late PUT {"lateSubmissionAllowed":false}', 'withdrawal {"allowed":false}', 'declaration PUT {"required":true}']);
 });
 
 test("NZ-3: no group ticked is refused with a sentence", async ({ page }) => {

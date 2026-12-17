@@ -54,13 +54,24 @@ describe("the cover a v4 work keeps", () => {
     expect(coverV4Of(draft("x".repeat(200), "Zagreb", "")).ok).toBe(true);
   });
 
-  it("fills the dialog from a kept cover and the general values", () => {
-    expect(coverDraftOf(null)).toMatchObject({ study: "", place: "Zagreb", date: "" });
+  it("fills the dialog from the kept cover without assuming the student's city", () => {
+    expect(coverDraftOf(null)).toMatchObject({ study: "", place: "", date: "" });
+    expect(coverDraftOf({ study: "Izmišljeni studij" })).toMatchObject({ study: "Izmišljeni studij", place: "", date: "" });
     expect(coverDraftOf({ place: "Split", date: "studeni 2026." })).toMatchObject({ study: "", place: "Split", date: "studeni 2026." });
   });
 });
 
 describe("setting the cover on the sheet", () => {
+  it("reopening and saving a blank or partial cover adds no place or extra step", () => {
+    const { editor, changes } = v4Sheet();
+    expect(applyCover(editor, coverDraftOf(readCover(editor)))).toBe("unchanged");
+    expect(applyCover(editor, draft("Izmišljeni studij", "", ""))).toBe("set");
+    expect(applyCover(editor, coverDraftOf(readCover(editor)))).toBe("unchanged");
+    expect(readCover(editor)).toEqual({ study: "Izmišljeni studij" });
+    expect(changes()).toBe(1);
+    editor.destroy();
+  });
+
   it("writes coverSet steps the server's replayer takes: set, changed, removed", async () => {
     const { editor, recorder, changes } = v4Sheet();
     expect(readCover(editor)).toBeNull();

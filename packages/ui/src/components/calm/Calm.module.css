@@ -175,3 +175,10 @@ summary.head:focus-visible { outline: var(--focus-width) solid var(--focus-ring)
   .highlight .title { font-size: 28px; line-height: 33px; }
   .aside { justify-items: start; text-align: start; padding: 14px 0 0; border-block-start: 0.8px solid var(--calm-line-2); }
 }
+
+:global(html[data-look="Compact"]) .row { padding-block: 6px; }
+:global(html[data-look="Minimal"]) .row { border-color: transparent; box-shadow: none; }
+:global(html[data-look="Glass"]) .row { background-color: var(--mist); }
+:global(html[data-look="Focus"]) .row { padding-block: 22px; }
+
+:global(html[data-look] [data-page="true"]) .row .title { font: 600 var(--fs-title-sm)/1.35 var(--ff-ui); }

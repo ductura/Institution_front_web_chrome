@@ -69,6 +69,24 @@ describe("capture and replay of a v4 work", () => {
     expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
   });
 
+  it("replays adding and partially removing underline from revision zero", async () => {
+    const { built, replayed } = await run((state, record) => {
+      record(state().tr.insertText("Čitač", 1));
+      const mark = state().schema.marks.underline!.create();
+      record(state().tr.addMark(1, 6, mark));
+      record(state().tr.removeMark(3, 6, mark));
+    });
+    const steps = built.segment.events.flatMap((event) => event.steps);
+    expect(steps).toContainEqual({ stepType: "addMark", from: 1, to: 6, mark: { type: "underline" } });
+    expect(steps).toContainEqual({ stepType: "removeMark", from: 3, to: 6, mark: { type: "underline" } });
+    const canonicalDocument = new TextDecoder().decode(built.document);
+    expect(JSON.parse(canonicalDocument).nodes[0].children).toEqual([
+      { type: "text", text: "Či", marks: ["underline"] },
+      { type: "text", text: "tač", marks: [] },
+    ]);
+    expect(replayed).toEqual({ ok: true, canonicalDocument, documentSha256: built.segment.finalDocumentHash });
+  });
+
   it("an atom block in, one field of it changed, then removed", async () => {
     const { built, replayed } = await run((state, record) => {
       record(state().tr.insert(state().doc.content.size, state().schema.nodes.table!.create(table)));

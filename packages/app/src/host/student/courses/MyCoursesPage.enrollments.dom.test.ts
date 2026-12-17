@@ -19,6 +19,8 @@ vi.mock("@/client/api", async (original) => ({
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
+import { ReturnContext } from "../../shared/return-state";
+import * as display from "../../settings/display/Appearance";
 import { MyCoursesPage } from "./CoursesPages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,21 +32,36 @@ const task = { id: "t1", title: "Izmišljeni esej", dueAt: "2099-01-01T00:00:00.
 const enrolment = (courseId: string, courseName: string) => ({ courseId, courseName, academicYear: "2026/2027", group: null, enrolledAt: "2026-10-01T08:00:00.000Z" });
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; enrollments.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; enrollments.mockReset(); vi.restoreAllMocks(); });
 
-async function page(courses: unknown[]) {
+async function page(courses: unknown[], visits = new Map<string, Map<string, unknown>>()) {
   const { readCourses } = await import("./read");
   (readCourses as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: "ready", courses, states: null });
   const host = document.createElement("main");
   host.setAttribute("lang", "hr");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(MyCoursesPage, {}))); });
+  await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(ReturnContext.Provider, { value: visits }, h(MyCoursesPage, {})))); });
   return host;
 }
 const headings = (host: HTMLElement) => Array.from(host.querySelectorAll('section[aria-labelledby^="kolegij-"] h2')).map((e) => e.textContent);
 
 describe("Moji kolegiji with enrolments", () => {
+  it("returns to the course selected by the Focus pager even after the list changes order", async () => {
+    vi.spyOn(display, "useAppearance").mockReturnValue(display.parseAppearance('{"look":"Focus"}'));
+    const visits = new Map<string, Map<string, unknown>>();
+    const courses = [A, B, "c"].map(id => ({ id, name: "Kolegij " + id, assignments: [] }));
+    enrollments.mockResolvedValue({ ok: true, status: 200, body: { enrollments: [] } });
+    const host = await page(courses, visits);
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Sljedeće"]')!.click());
+    expect(headings(host)).toEqual(["Kolegij " + B]);
+    act(() => root?.unmount());
+    host.remove();
+    const returned = await page([courses[0], courses[2], courses[1]], visits);
+    expect(headings(returned)).toEqual(["Kolegij " + B]);
+    expect(returned.textContent).toContain("3 od 3");
+  });
+
   it("shows an enrolled course without a task with the no-task message, and does not double a course both lists have", async () => {
     enrollments.mockResolvedValue({ ok: true, status: 200, body: { enrollments: [enrolment(A, "Kolegij sa zadatkom"), enrolment(B, "Kolegij bez zadatka")] } });
     const host = await page([{ id: A, name: "Kolegij sa zadatkom", assignments: [task] }]);

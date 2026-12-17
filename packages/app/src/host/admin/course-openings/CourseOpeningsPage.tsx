@@ -1,5 +1,6 @@
 "use client";
 
+import { useTableVisit } from "../../shared/useTableVisit";
 import { Button, Card, DataTable, Dialog, Select, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useState } from "react";
 
@@ -102,12 +103,13 @@ function stateText(o: Opening, names: readonly MergeTarget[]) {
 function YearCard({ year, openings, names, onAct }: {
   year: string; openings: readonly Opening[]; names: readonly MergeTarget[]; onAct: (o: Opening, mode: Mode) => void;
 }) {
+  const tableVisit = useTableVisit("openings." + year);
   const columns: DataTableColumn<Opening>[] = [
-    { id: "name", header: t.colName, cell: nameOf, rowHeader: true },
-    { id: "opened", header: t.colOpenedAt, cell: (o) => date.format(new Date(o.openedAt)) },
-    { id: "ai", header: t.colAiPolicy, cell: (o) => t.aiPolicy[o.aiPolicy] },
+    { id: "name", sortValue: nameOf, header: t.colName, cell: nameOf, rowHeader: true },
+    { id: "opened", sortValue: (o) => new Date(o.openedAt), header: t.colOpenedAt, cell: (o) => date.format(new Date(o.openedAt)) },
+    { id: "ai", sortValue: (o) => t.aiPolicy[o.aiPolicy], header: t.colAiPolicy, cell: (o) => t.aiPolicy[o.aiPolicy] },
     {
-      id: "state", header: t.colState,
+      id: "state", sortValue: (o) => t.state[o.state], header: t.colState,
       cell: (o) => (
         <>
           <span>{stateText(o, names)}</span>
@@ -127,7 +129,9 @@ function YearCard({ year, openings, names, onAct }: {
   ];
   return (
     <Card title={fill(t.yearHeading, { year })} level={2}>
-      <DataTable caption={fill(t.yearCaption, { year })} columns={columns} rows={openings} rowKey={(o) => o.courseId} empty={t.empty} />
+      <DataTable {...tableVisit} summaryColumn="state" searchText={nameOf}
+        columnPicker={{ scope: "course-openings", optional: ["opened", "ai"] }}
+        caption={fill(t.yearCaption, { year })} columns={columns} rows={openings} rowKey={(o) => o.courseId} empty={t.empty} />
     </Card>
   );
 }

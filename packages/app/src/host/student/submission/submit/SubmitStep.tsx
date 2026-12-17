@@ -9,6 +9,7 @@
 import { Button, Dialog, StepActions, StepCheck, StepKv, StepLoading, StepNav, StepPanel, StepSpinner } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
+import { RevisionReview } from "../revision-review/RevisionReview";
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { LoadAlert } from "../../../states/States";
 import RequestPanel, { type RequestPort } from "../../courses/extension-request/RequestPanel";
@@ -107,6 +108,7 @@ function Step(props: SubmitStepProps) {
       )}
       {(work.kind === "empty" || ready !== null) && (next === null || next.retry) && (
         <StepPanel title={t.title} tag={panelTag} busy={sending}>
+          {ready && !offline && <RevisionReview assignmentId={assignmentId} key={ready.documentId + ":" + ready.revision} work={ready} />}
           {work.kind === "empty" && <p className="note" role="status">{t.empty}</p>}
           {ready !== null && offline && (
             <>

@@ -46,3 +46,10 @@ describe("the curve of Kako je rad nastao (PRIKAZ-RADA-GRAF)", () => {
     expect(curveOf([], MONTHS)).toBeNull();
   });
 });
+
+it("distinguishes vertically stacked dots and keeps horizontal selection away from the dots", () => {
+  const ends = [[100, 160], [102, 40], [104, 20]] as const;
+  expect(nearestSession(ends, 100, 43)).toBe(1);
+  expect(nearestSession(ends, 101, 19)).toBe(2);
+  expect(nearestSession(ends, 100, 90)).toBe(0);
+});

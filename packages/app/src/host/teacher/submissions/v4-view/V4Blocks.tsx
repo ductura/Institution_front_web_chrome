@@ -6,7 +6,7 @@ import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import "./katex/katex.css";
 
 import type {
-  CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
+  CanonicalDocumentV3, CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
@@ -27,7 +27,7 @@ type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 const ReferencesContext = createContext<References>(NO_REFERENCES);
 
 export default function V4Blocks({ document, marks = [] }: {
-  document: CanonicalDocumentV4;
+  document: CanonicalDocumentV3 | CanonicalDocumentV4;
   marks?: readonly TextRange[];
 }) {
   const byBlock = new Map<string, TextRange[]>();
@@ -41,7 +41,7 @@ export default function V4Blocks({ document, marks = [] }: {
   const references = referencesOf(document);
   return (
     <ReferencesContext.Provider value={references}>
-      <article data-v4="true">
+      <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
           : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}
@@ -65,7 +65,7 @@ function Block({ node, number, marks }: {
     // The number is derived from the block order (never stored), as the editor and the export do.
     case "orderedItem": return <p data-node-id={node.id}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
-    case "formula": return <Formula tex={node.tex} display />;
+    case "formula": return <Formula tex={node.tex} display itemId={node.id} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
     case "box": return <Box kind={node.kind} paragraphs={node.children} marks={marks} />;
     case "table": return <Table node={node} />;
@@ -73,24 +73,31 @@ function Block({ node, number, marks }: {
   }
 }
 
-export function Formula({ tex, display }: { tex: string; display: boolean }) {
+export function Formula({ tex, display, itemId }: { tex: string; display: boolean; itemId?: string }) {
+  const item = itemId ? { "data-studio-item": itemId, "data-kind": "formula", "data-caption": tex } : {};
   const out = renderTex(tex, display);
-  if (out.html === "") return <code>{tex}</code>;
+  if (out.html === "") return <code {...item}>{tex}</code>;
   const body = <span dangerouslySetInnerHTML={{ __html: out.html }} />;
   if (out.ok) // No role/aria-label on the wrapper: it would hide the MathML that KaTeX writes for screen readers.
-  return display ? <div>{body}</div> : body;
+  return display ? <div {...item}>{body}</div> : body;
   return (
-    <span data-invalid="true">
+    <span data-invalid="true" {...item}>
       <code>{tex}</code> <small role="note">{text.formulaInvalid}</small>
     </span>
   );
 }
 
-function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
+export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> & { marks: readonly TextNodeV4["marks"][number][] }; marked?: boolean }) {
   const has = (m: string) => node.marks.some((x) => (typeof x === "string" ? x : x.type) === m);
   let out: ReactNode = node.text;
   if (has("sup")) out = <sup>{out}</sup>;
   if (has("sub")) out = <sub>{out}</sub>;
+  if (has("underline")) out = <u>{out}</u>;
+  for (const mark of node.marks) {
+    if (typeof mark === "string") continue;
+    if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
+    if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;
+  }
   if (has("italic")) out = <em>{out}</em>;
   if (has("bold")) out = <strong>{out}</strong>;
   return marked ? <mark className={commentStyles.mark}>{out}</mark> : out;
@@ -106,7 +113,10 @@ function Inline({ node }: { node: InlineNodeV4 }) {
       const number = references.footnoteNumbers.get(node);
       return <sup data-atom={node.type} aria-label={number === undefined ? undefined : text.footnoteMark(number)}>{number}</sup>;
     }
-    case "crossReference": return <span data-atom={node.type}>{text.crossReference}</span>;
+    case "crossReference": {
+      const number = references.chapterNumbers.get(node.targetId);
+      return <span data-atom={node.type}>{number === undefined ? text.crossReference : text.chapter(number)}</span>;
+    }
   }
 }
 
@@ -156,7 +166,7 @@ function Table({ node }: { node: Extract<DocumentNodeV4, { type: "table" }> }) {
   const body = node.header ? rest : node.rows;
   return (
     <table>
-      <caption>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
+      <caption data-studio-item={node.id} data-kind="table" data-caption={node.title}>{text.tableLabel}{node.title ? `: ${node.title}` : ""}{node.source ? `. ${text.source}: ${node.source}` : ""}</caption>
       {node.header && head !== undefined && <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>}
       <tbody>{body.map((row, r) => <tr key={r}>{row.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
     </table>

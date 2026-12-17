@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@ductura/ui";
-import { useState } from "react";
+import { Button, hrCount } from "@ductura/ui";
+import { useId, useState } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { deadlinesIcs, exportable, ICS_FILE } from "./calendar";
@@ -19,23 +19,33 @@ function saveFile(text: string): void {
  * with the deadlines of the unsubmitted tasks. With none left the button stays focusable but dimmed and says why.
  */
 export function DeadlinesExport({ rows, save = saveFile }: { rows: readonly TaskRow[]; save?: (text: string) => void }) {
-  const [said, setSaid] = useState("");
-  const open = exportable(rows).length > 0;
+  const note = useId();
+  const [result, setResult] = useState<"empty" | "failed" | number | null>(null);
+  const count = exportable(rows).length;
+  const open = count > 0;
+  const failed = open && result === "failed";
+  const allSubmitted = rows.length > 0 && rows.every(row => row.kind === "predano");
   const run = () => {
-    const file = deadlinesIcs(rows, Date.now());
-    if (file === null) { setSaid(t.icsNone); return; }
     try {
+      const file = deadlinesIcs(rows, Date.now());
+      if (!file) { setResult("empty"); return; }
       save(file.text);
-      setSaid(t.icsDone.replace("{n}", String(file.count)));
+      setResult(file.count);
     } catch {
-      setSaid(t.icsFailed);
+      setResult("failed");
     }
   };
   return (
     <div className={styles.ics}>
-      <Button tone="secondary" aria-disabled={!open || undefined} aria-describedby="po-ics-n" onClick={run}>{t.icsButton}</Button>
-      <span className={styles.meta} id="po-ics-n">{open ? t.icsNote : t.icsAllSubmitted}</span>
-      <p className={styles.meta} role="status">{said}</p>
+      <Button tone="secondary" aria-disabled={!open || undefined} aria-describedby={failed ? note + "-error" : note} onClick={run}>
+        {failed ? t.retry : t.icsButton}
+      </Button>
+      <span className={styles.meta} id={note}>{open ? <><strong>{hrCount(count, t.desk.deadlineForms)}</strong>{". "}{t.icsNote}</> : allSubmitted ? t.icsAllSubmitted : t.icsNone}</span>
+      {failed ? <p className={styles.meta} role="alert" id={note + "-error"}>{t.icsFailed}</p> : null}
+      <p className={styles.meta} role="status">
+        {open && typeof result === "number" ? t.icsDone.replace("{n}", String(result))
+          : !open && result === "empty" ? t.icsNone : null}
+      </p>
     </div>
   );
 }

@@ -56,4 +56,33 @@ describe("middleware headers (SIG-CSP-WEB)", () => {
     expect(headers.get("reporting-endpoints")).toBeNull();
     expect(headers.get("content-security-policy-report-only")).toBe("require-trusted-types-for 'script'");
   });
+
+  it("lets Office for the web frame the Word add-in pane and no other page (PROC-DODATAK-WORD)", () => {
+    const pane = run("/aplikacija/dodatak-word").headers.get("content-security-policy") ?? "";
+    expect(pane).toMatch(/frame-ancestors 'self' https:\/\/\*\.officeapps\.live\.com/);
+    expect(pane).toMatch(/script-src [^;]*'nonce-[^']+'/);
+    for (const path of ["/aplikacija", "/aplikacija/student/moji-zadaci", "/aplikacija/dodatak-word/drugo"]) {
+      expect(run(path).headers.get("content-security-policy")).toMatch(/frame-ancestors 'none'$/);
+    }
+  });
+});
+
+describe("Studio 60 document boundaries", () => {
+  it("only permits the opaque review document to be framed, without access to the API", () => {
+    const headers = run("/aplikacija/studio60/review.html").headers;
+    const csp = headers.get("content-security-policy") ?? "";
+    expect(headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(csp).toContain("connect-src 'none'");
+    expect(csp).toContain("sandbox allow-scripts allow-downloads");
+    expect(csp).not.toContain("allow-same-origin");
+    for (const name of ["index", "draft"]) {
+      const sample = run("/studio60/" + name + ".html").headers.get("content-security-policy");
+      expect(sample).toContain("frame-ancestors 'none'");
+      expect(sample).toContain("connect-src 'none'");
+    }
+    for (const name of ["/studio60/review.html/more", "/teacher/studio60/index.html", "/studio60/another.html"]) {
+      expect(run(name).headers.get("content-security-policy")).toContain("'strict-dynamic'");
+    }
+  });
 });

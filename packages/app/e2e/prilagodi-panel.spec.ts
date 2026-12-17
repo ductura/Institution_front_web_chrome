@@ -19,6 +19,13 @@ async function skipGuide(page: Page) {
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
 
+// STUD-2: "Prilagodi panel" sits in the menu that the rail's last row "Prikaz" opens.
+async function openCustomise(page: Page) {
+  const view = page.locator("details[data-rail-view]");
+  if (!(await view.evaluate((d) => (d as HTMLDetailsElement).open))) await view.locator("> summary").click();
+  await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
+}
+
 test("ED-39: Prilagodi panel chooses the width and the density, and keeps them", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
@@ -30,7 +37,7 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   const railWidth = async () => Math.round((await rail.boundingBox())?.width ?? 0);
   const before = await railWidth();
 
-  await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
+  await openCustomise(page);
   const dialog = page.getByRole("dialog", { name: "Prilagodi panel" });
   await expect(dialog.getByText("Postavke vrijede samo za Vas")).toBeVisible();
   const width = dialog.getByRole("group", { name: "Širina na računalu" });
@@ -47,7 +54,7 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await dialog.getByRole("button", { name: "Gotovo" }).click();
 
   // Opened again, the dialog shows the same choice without a reload.
-  await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
+  await openCustomise(page);
   await expect(dialog.getByRole("group", { name: "Širina na računalu" }).getByRole("button", { name: "Široka" }))
     .toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Gotovo" }).click();
@@ -56,7 +63,7 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await skipGuide(page);
   await expect(rail).toBeVisible();
   await expect.poll(railWidth).toBeGreaterThan(before);
-  await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
+  await openCustomise(page);
   await expect(dialog.getByRole("group", { name: "Gustoća" }).getByRole("button", { name: "Zbijeno" })).toHaveAttribute("aria-pressed", "true");
 
   // "Vrati zadano" brings back the narrow width and the airy density.

@@ -15,6 +15,7 @@
 // the work is left in plain paragraphs and bold, as a student would.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
+import type { CanonicalDocumentV4 } from '../../packages/editor-core/src/document/document/schema';
 import { axe } from '../support/axe.js';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, signInDemoStudent } from './student';
@@ -111,6 +112,28 @@ async function writeParagraph(page: Page, text: string) {
   await expect(blocks.last()).toHaveText(text);
 }
 
+// An earlier save of the same words without formatting can finish during the click.
+// Listen before toggling and require a receipt for the exact paragraph and mark state.
+async function commitUnderline(page: Page, text: string, underlined: boolean, toggle: () => Promise<void>) {
+  const [commit] = await Promise.all([
+    page.waitForResponse((response) => {
+      if (response.url() !== `${webOrigin}/api/v1/evidence/commit` || response.request().method() !== 'POST'
+        || [202, 426].includes(response.status())) return false;
+      const encoded = response.request().postDataJSON()?.document;
+      if (typeof encoded !== 'string') return false;
+      const snapshot = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as CanonicalDocumentV4;
+      return snapshot.schemaVersion === 4 && snapshot.nodes.some((node) => node.type === 'paragraph'
+        && node.children.every((part) => part.type === 'text' && part.marks.includes('underline') === underlined)
+        && node.children.map((part) => part.type === 'text' ? part.text : '').join('') === text);
+    }, { timeout: 30_000 }),
+    toggle(),
+  ]);
+  expect(commit.status()).toBe(200);
+  const saved = await commit.json();
+  expect(saved.status).toMatch(/^(committed|duplicate)$/);
+  expect(saved.receipt?.status).toBe('signed');
+}
+
 /** Selects the paragraph holding `text` (the caret is in it). */
 async function selectParagraph(page: Page, text: string) {
   await editorOf(page).getByText(text, { exact: true }).click();
@@ -178,6 +201,34 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await second.close();
   });
 
+  test('Podcrtavanje v4 ostaje na poslužitelju nakon otvaranja bez lokalnog dnevnika', async ({ browser, page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await openWork(page, assignmentId);
+    const text = line('Podcrtani čaj');
+    await writeParagraph(page, text);
+    await selectParagraph(page, text);
+    await commitUnderline(page, text, true, () => tool(page, 'Podcrtano').click());
+    await expect(editorOf(page).locator('u', { hasText: text })).toHaveCount(1);
+    await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
+    await page.close();
+
+    const fresh = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1920, height: 1000 } });
+    try {
+      const reopened = await fresh.newPage();
+      await signInDemoStudent(reopened);
+      await openWork(reopened, assignmentId);
+      const marked = editorOf(reopened).locator('u', { hasText: text });
+      await expect(marked).toHaveCount(1);
+      await selectParagraph(reopened, text);
+      await commitUnderline(reopened, text, false, () => reopened.keyboard.press('ControlOrMeta+u'));
+      await expect(marked).toHaveCount(0);
+      await expect(editorOf(reopened)).toContainText(text);
+      await expect(saveChipOf(reopened)).toHaveText(SYNCED, { timeout: 20_000 });
+    } finally {
+      await fresh.close();
+    }
+  });
+
   test('WEB-15: svaki gumb trake mijenja tekst i prati odabir', async ({ page }) => {
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
@@ -199,26 +250,33 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // STUD-0 (Daniel 13. 12.): the tools have their own row above the sheet, so they fold only on a narrow window; at
-    // 520 px Popis and Blok-citat are in Više. From there they still change the text, and a tool that is on comes back
-    // to the bar, where it shows it and turns off.
-    await page.setViewportSize({ width: 520, height: 900 });
+    // On phones the formatting row stays fixed, even when a list or quote is selected.
+    // Use Više for both toggles and check that widening the same document shows the active tool.
+    const phone = { width: 520, height: 900 };
+    const desktop = { width: 1920, height: 1000 };
+    await page.setViewportSize(phone);
     const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
+    const menu = page.getByRole('menu', { name: 'Više', exact: true });
     for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
       const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });
-      await selectParagraph(page, text);
-      await expect(tool(page, name)).toBeHidden();
-      await more.click();
-      await page.getByRole('menu', { name: 'Više', exact: true }).getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+      const toggleFromMore = async () => {
+        await selectParagraph(page, text);
+        await expect(tool(page, name)).toBeHidden();
+        await more.click();
+        await menu.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+      };
+      await toggleFromMore();
       await expect(block).toHaveCount(1);
-      await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true');
+      await page.setViewportSize(desktop);
       await selectParagraph(page, text);
-      await tool(page, name).click();
+      await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true');
+      await page.setViewportSize(phone);
+      await toggleFromMore();
       await expect(block).toHaveCount(0);
     }
 
     // On a wide window they are on the bar, where each shows whether it is on.
-    await page.setViewportSize({ width: 1920, height: 1000 });
+    await page.setViewportSize(desktop);
     for (const name of ['Popis', 'Blok-citat']) {
       await selectParagraph(page, text);
       const before = await editor.innerHTML();
@@ -231,13 +289,13 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
     // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
     // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
-    const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Odlomak'] as const;
+    const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Tekst'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
     const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
     for (const name of STYLES) {
       await selectParagraph(page, text);
       await blockStyle.selectOption({ label: name });
-      await expect(heading).toHaveCount(name === 'Odlomak' ? 0 : 1);
+      await expect(heading).toHaveCount(name === 'Tekst' ? 0 : 1);
       // The select follows the line: back in it, it still names the style just chosen.
       await selectParagraph(page, text);
       await expect(blockStyle.locator('option:checked')).toHaveText(name);

@@ -28,10 +28,11 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import {
   atomLabel, changeAt, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nearestStep, nodeText, paragraphOption,
-  paragraphEdits, replayBlocks, replaySources, sourceLabel, splitByEdit, stepsOf, timelineOf,
+  changeSourceLabel, paragraphEdits, replayBlocks, replaySources, splitByEdit, stepsOf, timelineOf,
   type ChangePart, type ParagraphEdit,
 } from "./replay-view";
 import styles from "./ReplayView.module.css";
+import type { ReceiptScope } from "./receipt-read";
 
 const t = messagesHr.replay;
 
@@ -39,7 +40,7 @@ type Player = Extract<ReplayPlayer, { ok: true }>;
 type Outcome = ReplayOutcome | { kind: "loading" };
 
 /** The replay of `documentId` while mounted; nothing more is read once the session ends here. */
-export function useReplay(documentId: string, session: SessionMark | null) {
+export function useReplay(documentId: string, session: SessionMark | null, submitted?: ReceiptScope & { revision: number }) {
   // The last answer and the reading it answers; any other reading is still loading.
   const [read, setRead] = useState<{ key: string; outcome: ReplayOutcome } | null>(null);
   const [ended, setEnded] = useState(false);
@@ -57,17 +58,23 @@ export function useReplay(documentId: string, session: SessionMark | null) {
   }, [tag, at]);
   // Asked right before every request: false once the session has ended (F-093).
   const current = useCallback(() => !(watchRef.current?.ended() ?? false), []);
-  const key = `${documentId}#${attempt}`;
+  const revision = submitted?.revision;
+  const studentAssignment = submitted?.role === "student" ? submitted.assignmentId : null;
+  const key = JSON.stringify([documentId, attempt, revision, studentAssignment]);
   useEffect(() => {
     if (ended) return;
     let live = true;
     // Asked again when the answer lands: an end heard by no event still keeps it off the page.
-    loadReplay(documentId, current).then(
+    const request = revision === undefined ? loadReplay(documentId, current)
+      : import("./receipt-read").then(({ readReceiptReplay }) => readReceiptReplay(documentId, revision,
+        studentAssignment === null ? { role: "teacher" } : { role: "student", assignmentId: studentAssignment },
+        () => live && current()));
+    request.then(
       (outcome) => { if (live && current()) setRead({ key, outcome }); },
       () => { if (live && current()) setRead({ key, outcome: { kind: "unavailable" } }); },
     );
     return () => { live = false; };
-  }, [documentId, current, ended, key]);
+  }, [documentId, current, ended, key, revision, studentAssignment]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // D-118: once the session has ended in this browser the record is gone from the page.
   const outcome: Outcome = read !== null && read.key === key ? read.outcome : { kind: "loading" };
@@ -176,7 +183,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     return entry?.entry === "change" ? [{ ordinal: ordinal(id), removed: entry.removed, inserted: entry.inserted }] : [];
   });
   const edits = n > 0 ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>();
-  const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts);
+  const live = n === 0 || change === null ? t.startLive : describeChange(n, change.kind, parts, change);
 
   const shownNode = nodes.find((node) => node.id === shownId);
   const rows = shownHistory === null ? [] : historyRows(shownHistory, n, shownNode === undefined ? null : nodeText(shownNode));
@@ -198,7 +205,7 @@ export function ReplayPlayerView({ player }: { player: Player }) {
     "div",
     { className: styles.player },
     change === null ? null : h("p", { className: styles.srcLine },
-      h("span", null, t.sourceLine), h("span", { className: styles.srcTag }, sourceLabel(change.source))),
+      h("span", null, t.sourceLine), h("span", { className: styles.srcTag }, changeSourceLabel(change))),
     ...here.map((g) => {
       const words = gapWords(g.gap, g.beforeIndex);
       return h(GapMark, { key: `${g.gap}-${g.beforeIndex}`, text: words.text, note: words.note });

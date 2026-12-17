@@ -3,6 +3,9 @@
 export const workTeamText = {
   title: "Moj tim",
   lead: "Neki zadaci se rade u timu. Svaki član piše vlastiti dio rada; ovdje vidite svoj tim i što je u njegovim dijelovima zabilježeno.",
+  sharedLead: "Ovaj se zadatak piše u zajedničkom radu tima. Ovdje vidite članove svojeg tima.",
+  sharedNotice: "Članovi tima vide sadržaj i promjene zajedničkog rada.",
+  openSharedWork: "Otvori zajednički rad",
   back: "Natrag na zadatak",
   loading: "Učitavanje tima…",
   unavailable: "Tim trenutačno nije dostupan. Pokušajte ponovno.",
@@ -29,6 +32,7 @@ export const workTeamText = {
     leave: "Napusti tim",
     leaving: "Napušta se…",
     leaveHint: "Tim možete napustiti dok niste predali svoj dio. Ponovno Vas može dodati samo nastavnik.",
+    sharedLeaveHint: "Nakon izlaska više niste član ovog tima. Ponovno Vas može dodati samo nastavnik.",
   },
   confirmLeave: {
     title: "Napustiti tim?",

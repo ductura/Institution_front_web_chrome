@@ -37,6 +37,7 @@ const n = (path: string, screen: string, shell: ShellKind, narrow = false, own =
 export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   s("/prijava", "S-01 Prijava", "none", false, true),
   s("/student/moji-zadaci", "S-02 Početna", "side"),
+  s("/student/moj-tjedan", "Moj tjedan", "side"),
   s("/student/moji-kolegiji", "S-03 Moji kolegiji", "side"),
   s("/student/moji-kolegiji/[courseId]", "Stranica kolegija", "side"),
   s("/student/upis-u-kolegij", "S-04 Upis kodom", "side", true),
@@ -50,6 +51,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   s("/student/izvoz-kodiranja", "Izvoz kodiranja", "side"),
   s("/student/kodiranje", "Kodiranje", "side"),
   s("/student/zadatak/[id]/moj-tim", "Moj tim", "side", true),
+  s("/student/zadatak/[id]/dokument-iz-worda", "Poveži dokument iz Worda", "side", true),
   s("/student/zadatak/[id]/recenzija-radova", "Recenzija radova", "side", true),
   s("/student/zadatak/[id]/recenzija-radova/primljene", "Primljene recenzije", "side", true),
   s("/student/zadatak/[id]/recenzija-radova/rad/[taskId]", "Recenzija rada", "side", true),

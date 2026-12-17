@@ -6,8 +6,8 @@
 .group legend { padding-inline: 4px; color: var(--ink); font-weight: 600; }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .embedded { padding: 0; }
-.embedded, .embedded .fields { gap: 6px; }
-.embedded .group { border: 0; padding: 0; gap: 6px; }
+.embedded, .embedded .fields { gap: 10px; }
+.embedded .group { border: 0; padding: 0; gap: 10px; }
 .embedded .group legend { padding: 0; font-size: var(--fs-sm); font-weight: 400; color: var(--ink-3); }
 .embedded .fields > .group > legend,
 .embedded .group > .group:only-of-type > legend {

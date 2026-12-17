@@ -39,6 +39,8 @@ describe("works view (WEB-10)", () => {
   it("only narrows the rows: words of the title or course, without diacritics, and the year", () => {
     expect(filterWorks(ITEMS, { q: "", year: "" })).toEqual(ITEMS);
     expect(filterWorks(ITEMS, { q: "citanje", year: "" }).map((i) => i.assignmentId)).toEqual([A1]);
+    const renamed = ITEMS.map(item => ({ ...item, title: "Obrada čeličnih ploča u Đakovu" }));
+    expect(filterWorks(renamed, { q: "dakovu celicnih", year: "2026/2027" }).map(i => i.assignmentId)).toEqual([A1, A2]);
     expect(filterWorks(ITEMS, { q: "kolegij b", year: "" }).map((i) => i.assignmentId)).toEqual([A3]);
     expect(filterWorks(ITEMS, { q: "", year: "2026/2027" }).map((i) => i.assignmentId)).toEqual([A1, A2]);
     expect(filterWorks(ITEMS, { q: "esej", year: "2026/2027" })).toEqual([]);

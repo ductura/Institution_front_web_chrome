@@ -10,6 +10,7 @@ import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { momentHr } from "../../student/work/frame";
 import { WRITING_SESSION_EVENT } from "./session-request";
+import { publishSessionGoal } from "./session-goal";
 import { writingSessionHr as t } from "./messages.hr";
 import {
   appendLog, DEFAULT_GOAL, loadLog, loadSession, MINUTE_GOALS, minutesOf, recentSessions, saveSession, startSession,
@@ -75,6 +76,12 @@ export function WritingSessionHost({ editor, scope, workId, readOnly }: {
   }, []);
   const words = useWords(editor, session !== null);
   const now = useNow(session !== null);
+  // STUD-2: the rail's meter reads the words written in the session against its goal ("Današnji cilj").
+  const written = session && words !== null ? words - session.startWords : null;
+  useEffect(() => {
+    publishSessionGoal(!readOnly && session && written !== null ? { written, goal: session.goalWords } : null);
+  }, [readOnly, session, written]);
+  useEffect(() => () => publishSessionGoal(null), []);
   if (readOnly) return null;
 
   const begin = () => {

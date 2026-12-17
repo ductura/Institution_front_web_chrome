@@ -35,6 +35,8 @@ const SHAPES = {
   check: <path d="M20 6 9 17l-5-5" />,
   checks: <><path d="M18 6 7 17l-5-5" /><path d="m22 10-7.5 7.5L13 16" /></>,
   calendar: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></>,
+  // "Moj tjedan": a week of days, a calendar with its day marks (Lucide calendar-days).
+  week: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /><path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /><path d="M8 18h.01" /><path d="M12 18h.01" /><path d="M16 18h.01" /></>,
   comment: <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />,
   layers: <><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="m2 12 8.58 3.91a2 2 0 0 0 1.66 0L21 12" /><path d="m2 17 8.58 3.91a2 2 0 0 0 1.66 0L21 17" /></>,
   submitted: <><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>,
@@ -80,6 +82,7 @@ const BY_PATH: readonly (readonly [string, RailIconName])[] = [
   ["/student/dnevnik-prakse", "journal"],
   ["/student/rokovi-u-kalendar", "calendar"],
   ["/student/zahtjev-za-mentorstvo", "mentor"],
+  ["/student/moj-tjedan", "week"],
   ["/student/moji-zadaci", "tasks"],
   ["/student/nastavi-pisati", "workspace"],
   ["/student/upis-u-kolegij", "key"],

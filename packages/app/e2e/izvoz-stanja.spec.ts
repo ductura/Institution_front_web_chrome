@@ -23,6 +23,8 @@ test("the overview offers CSV and Excel for a task and for a course, and downloa
   await otvori(page, OVERVIEW, "puno");
   const courses = page.getByTestId("n17-course-exports");
   await expect(courses).toBeVisible();
+  await courses.locator("summary").click();
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   await expect(courses.getByText(NOTICE).first()).toBeVisible();
   const courseCsv = courses.getByRole("link", { name: /^Preuzmi CSV: / }).first();
   await expect(courseCsv).toHaveAttribute("href", /\/api\/v1\/teacher\/courses\/[^/]+\/status-export\?format=csv$/);
@@ -52,6 +54,7 @@ test("the submissions page offers the export of its own assignment with the note
 test("the export links are reachable by keyboard and axe finds nothing blocking in either theme", async ({ page }) => {
   for (const screen of [OVERVIEW, SUBMISSIONS]) {
     await otvori(page, screen, "puno");
+    if (screen === OVERVIEW) await page.getByRole("button", { name: "Proširi sve" }).click();
     const first = page.getByRole("link", { name: /^Preuzmi CSV/ }).first();
     await first.focus();
     await expect(first).toBeFocused();
