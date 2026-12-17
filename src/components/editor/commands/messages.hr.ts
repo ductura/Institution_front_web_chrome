@@ -73,4 +73,13 @@ export const editorCommandsHr = {
   writingStart: "Sesija pisanja: započni",
   writingEnd: "Sesija pisanja: završi",
   defenceSkeleton: "Kostur za obranu",
+  // ED-OGL-3 §2.1: the sample's "Svi alati" dialog (tools.js palette).
+  allTools: {
+    title: "Svi alati",
+    search: "Pretraži naredbe",
+    placeholder: "Upiši naziv alata…",
+    empty: "Nema rezultata.",
+    close: "Zatvori",
+    recent: "Nedavno",
+  },
 } as const;

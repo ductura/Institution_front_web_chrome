@@ -2,7 +2,7 @@
 
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditorState } from "@tiptap/react";
-import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
+import { Button, ShortcutsDialog } from "@ductura/ui";
 
 import { requestFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
@@ -10,6 +10,7 @@ import { askComment } from "../../../../packages/app/src/host/editor/comments/as
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
+import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { paletteActions } from "./palette";
@@ -110,8 +111,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         {typeof children !== "function" ? commandTrigger : null}
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
-      <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
-        placeholder={t.palettePlaceholder} onClose={close}
+      <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false)} onClose={close} />
     </>
