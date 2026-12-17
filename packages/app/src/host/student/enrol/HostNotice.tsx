@@ -10,6 +10,7 @@ import type { StudentNoticeRead } from "../../../../../../src/client/student-not
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "../../../../../../src/components/student/notice-gate.ts";
 import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr.ts";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line.ts";
+import { LinkArrow } from "@ductura/ui";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 import { noticeText } from "./messages.hr";
@@ -216,7 +217,7 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
           <h2>{view.title}</h2>
           <div className={styles.done}>
             <p role="status">{s.confirmed.replace("{time}", time(state.at))}</p>
-            <p><a className="btn" href={editorHref}>{s.openEditor}</a></p>
+            <p><a className="btn" href={editorHref}>{s.openEditor}<LinkArrow /></a></p>
           </div>
         </section>
         {note ? <p className={styles.window} role="status">{note}</p> : null}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
+import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -102,7 +102,7 @@ function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: st
 function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; base: Base; label: string; whenId: string; lead?: boolean }) {
   return (
     <a className={styles.open} data-tone={lead ? "primary" : "secondary"} aria-label={t.openFor.replace("{action}", label).replace("{title}", row.title)}
-      aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<span className={styles.arrow} aria-hidden="true">→</span></a>
+      aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<LinkArrow /></a>
   );
 }
 

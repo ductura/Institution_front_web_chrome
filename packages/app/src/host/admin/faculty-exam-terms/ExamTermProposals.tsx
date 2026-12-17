@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog, Notice } from "@ductura/ui";
+import { Button, Dialog, LinkArrow, Notice } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "@/client/api";
@@ -64,7 +64,7 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
                 <dt>{t.period}</dt><dd>{rangeText(p.startsOn, p.endsOn, "hr")}</dd>
                 {p.partOf !== null && <><dt>{t.partOf}</dt><dd>{p.partOf.name}</dd></>}
                 {p.scopeNote !== null && <><dt>{t.scope}</dt><dd>{p.scopeNote}</dd></>}
-                <dt>{t.source}</dt><dd><a href={p.sourceUrl} title={p.sourceUrl} rel="noopener noreferrer" target="_blank">{hostOf(p.sourceUrl)}</a></dd>
+                <dt>{t.source}</dt><dd><a href={p.sourceUrl} title={p.sourceUrl} rel="noopener noreferrer" target="_blank">{hostOf(p.sourceUrl)}<LinkArrow external /></a></dd>
                 <dt>{t.sha}</dt><dd><code title={p.sourceSha256}>{groupedHash(p.sourceSha256)}</code></dd>
                 <dt>{t.tool}</dt><dd>{p.tool}</dd>
               </dl>

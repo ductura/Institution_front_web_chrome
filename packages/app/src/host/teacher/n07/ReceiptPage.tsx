@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, Details, PageFrame, PageState } from "@ductura/ui";
+import { Button, Card, Details, LinkArrow, PageFrame, PageState } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi, goToSignIn } from "@/client/api";
@@ -79,7 +79,7 @@ export function ReceiptPanel({ view, onRetry, onCopy, verifyHref, intro }: {
         <div className={stack.acts}><Button tone="secondary" onClick={() => onCopy(view.fingerprint)}>{text.copy}</Button></div>
         <StateBlock title={text.record}><span>{view.record}</span><span className="meta">{text.recordKept}</span></StateBlock>
         <p className="note">{text.verifyNote}</p>
-        {view.verifyPath !== null && <a href={verifyHref(view.verifyPath)}>{text.verifyLink}</a>}
+        {view.verifyPath !== null && <a href={verifyHref(view.verifyPath)}>{text.verifyLink}<LinkArrow /></a>}
         <div className={styles.qr}><QrSample hex={view.fingerprint} /><p className="meta">{text.qrNote}</p></div>
       </div>
     </Card>
@@ -181,7 +181,7 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
           <div className={stack.acts}>
             {view.kind === "submitted" && <Button tone="secondary" disabled={pdfBusy} onClick={() => void savePdf()}>{pdfBusy ? text.pdfLoading : text.pdf}</Button>}
             {rev.action}
-            <a className="btn secondary" href={appHref(base, "/nastavnik/brz-put")}>{text.fastPath}</a>
+            <a className="btn secondary" href={appHref(base, "/nastavnik/brz-put")}>{text.fastPath}<LinkArrow /></a>
           </div>
         </Card>
       )}

@@ -2,7 +2,7 @@
 
 // PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's panel, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { Button, StepActions, StepDetails, StepKv, StepLoading, StepPanel, StepSection, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { Button, StepActions, StepDetails, StepKv, StepLoading, StepPanel, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
@@ -210,7 +210,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
           <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
             <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
-              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}</a>} />
+              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
           ))}</TaskCardList>
         )}
         <p className="meta">{s.pastes.meta}</p>
@@ -256,7 +256,7 @@ function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead,
           </>
         )}</Extra>
         <p className="meta">{t.provenance.meta}</p>
-        <a href={workHref}>{t.provenance.link}</a>
+        <a href={workHref}>{t.provenance.link}<LinkArrow /></a>
       </Part>
     </>
   );

@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, Card, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
+import { Button, Card, LinkArrow, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -67,7 +67,7 @@ export function WorkIndex() {
     return frame(
       <Card level={2} title={t.inProgress}>
         <p>{t.none}</p>
-        <p><a href={appHref(base, "/student/moji-zadaci")}>{t.toTasks}</a></p>
+        <p><a href={appHref(base, "/student/moji-zadaci")}>{t.toTasks}<LinkArrow /></a></p>
       </Card>,
     );
   }

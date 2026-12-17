@@ -21,6 +21,7 @@ export const weeklyPlanText = {
   kind: { presentation: "Prezentacija", literature: "Literatura" },
   open: "Otvori",
   openNamed: "Otvori: {title}",
+  openNamedNewTab: "Otvori: {title} (otvara se u novoj kartici)",
   sizeKb: "{n} KB",
   sizeMb: "{n} MB",
   // Teacher.

@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Button, StepActions, StepDetails, StepKv, StepLoading, StepMono, StepNav, StepPanel, StepQr, StepSection, StepSub, ToastRegion, useToasts,
+  Button, LinkArrow, StepActions, StepDetails, StepKv, StepLoading, StepMono, StepNav, StepPanel, StepQr, StepSection, StepSub, ToastRegion, useToasts,
 } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -121,7 +121,7 @@ export default function ReceiptScreen({
     return (
       <StepPanel title={t.panelTitle}>
         {!withdrawn && <p className="note">{t.empty}</p>}
-        <StepLink href={workHref}>{t.toWork}</StepLink>
+        <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
       </StepPanel>
     );
   }
@@ -133,7 +133,7 @@ export default function ReceiptScreen({
           <p className="note" role="status">{view.lead}</p>
           {kvs(view.rows)}
           <StepLink href={retryHref}>{t.check}</StepLink>
-          <StepLink href={workHref}>{t.toWork}</StepLink>
+          <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
           {home}
         </StepPanel>
       </>
@@ -173,7 +173,7 @@ export default function ReceiptScreen({
         <p className="note">{t.verifyLead}</p>
         {checkHref === undefined
           ? <p className="note" role="note">{t.verifyUnavailable}</p>
-          : <StepLink href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyTitle}</StepLink>}
+          : <StepLink href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyTitle}<LinkArrow /></StepLink>}
         <StepQr>{t.qrNote}</StepQr>
         {read.kind === "potvrdeno" && <ReceiptLogCheck receipt={read.receipt} />}
         <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />

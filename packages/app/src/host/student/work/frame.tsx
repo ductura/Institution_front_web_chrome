@@ -3,7 +3,7 @@
 // VIZ-S3 (S: E-7): the pieces of the workspace frame that are not the editor:
 // the notes of the prototype's `.ed-banner`, the loading card `.ed-load` and the
 // footer for the variants without an editor. Texts are in messages.hr.ts.
-import { Button, Skeleton } from "@ductura/ui";
+import { Button, LinkArrow, Skeleton } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useOnline } from "../../../../../../src/client/online-status.ts";
@@ -79,7 +79,7 @@ export function SubmittedBanner({ assignmentId, base, lead, read = serverWithdra
     <div className={styles.banner} role="status">
       <p>{lead ? <b>{lead} </b> : null}{workText.submittedBody}</p>
       <div className={styles.actions}>
-        <a href={receipt}>{workText.openReceipt}</a>
+        <a href={receipt}>{workText.openReceipt}<LinkArrow /></a>
         {withdrawable ? <a href={`${receipt}#${WITHDRAW_HASH}`}>{workText.withdraw}</a> : null}
       </div>
     </div>

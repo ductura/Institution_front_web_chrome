@@ -5,7 +5,7 @@
 // "Ta sesija" panel with arrows to step through, and the share of the work as its "Nastanak teksta". Measures per
 // D-317: a fact, not a verdict. With the rhythm off, neither pauses nor rhythm are shown.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { reducedMotion } from "@ductura/ui";
+import { LinkArrow, reducedMotion } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { replayLink } from "../n09/entry";
@@ -93,7 +93,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
       <header className={styles.head}>
         <h2 id="kako-je-nastao">{text.timeline}</h2>
         {SAMPLE_ON && <p className={styles.sample}>{text.timelineSample}</p>}
-        {compact && <a href={summaryHref}>{text.timelineMore}</a>}
+        {compact && <a href={summaryHref}>{text.timelineMore}<LinkArrow /></a>}
       </header>
       {sum === null ? <p className={styles.muted}>{text.timelineEmpty}</p> : <>
         {/* One board in three rows (Daniel 5. 12., example 5): the figures, the curve, then the session beside the share. */}
@@ -142,7 +142,7 @@ export default function ProcessTimeline({ documentId, summary, replayHref, repla
                   {rhythm !== null && rhythm.bursts > 0 && <li>{text.sRhythm}: {text.rhythmLine(countHr(rhythm.bursts, "niz", "niza", "nizova"), rhythm.medianGapMs)}</li>}
                   {open.pastes.map((p) => <li key={p.at.from} className={styles.paste}><i aria-hidden="true" />{text.sPastes}: {at(p.at.from)}, {characters(p.characters)}</li>)}
                 </ul>
-                {replayHref !== null && <a className={`btn ${styles.replay}`} href={replayLink(replayHref, replayOrigin, SAMPLE_ON ? undefined : { kind: "session", at: open.from })}>{text.sReplay}<span aria-hidden="true">→</span></a>}
+                {replayHref !== null && <a className={`btn ${styles.replay}`} href={replayLink(replayHref, replayOrigin, SAMPLE_ON ? undefined : { kind: "session", at: open.from })}>{text.sReplay}<LinkArrow /></a>}
               </div>
             </section>
           )}

@@ -39,6 +39,7 @@ import { accessDeniedEntries } from "./access-denied";
 import { portableRecordEntries } from "./portable-record";
 import { studentDataExportEntries } from "./student-data-export";
 import { practiceBadgeEntries } from "./practice-badge";
+import { linkArrowEntries } from "./link-arrow";
 import { taskCardEntries } from "./task-card";
 import { themeSwitchEntries } from "./theme-switch";
 import { chartEntries } from "./charts";
@@ -318,6 +319,7 @@ export const ENTRIES = {
   ...portableRecordEntries,
   ...studentDataExportEntries,
   ...practiceBadgeEntries,
+  ...linkArrowEntries,
   ...taskCardEntries,
   ...themeSwitchEntries,
   ...chartEntries,

@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -51,9 +52,9 @@ function CourseRow({ course, ports }: { course: TeacherCourse; ports: CourseCode
       </dl>
       <div className="acts">
         <a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}
-          aria-label={`${t.students}: ${course.name}`}>{t.students}</a>
+          aria-label={`${t.students}: ${course.name}`}>{t.students}<LinkArrow /></a>
         {role === "holder"
-          ? <a className="btn secondary small" href={appHref(base, issueCodeHref(course))} aria-label={`${t.issueCode}: ${course.name}`}>{t.issueCode}</a>
+          ? <a className="btn secondary small" href={appHref(base, issueCodeHref(course))} aria-label={`${t.issueCode}: ${course.name}`}>{t.issueCode}<LinkArrow /></a>
           : null}
       </div>
     </li>
