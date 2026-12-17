@@ -20,6 +20,8 @@ import { Button, Dialog, DiffView } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
+import styles from "./ConflictDialog.module.css";
+
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
@@ -67,6 +69,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         {t.open}
       </button>
       {/* Use the workspace's ink and surface together, independent of the sheet theme. */}
+      {/* ED-OGL-6 §12, styling only: the sample editor's `saveState` infoBox and `.preview`; behaviour unchanged. */}
       {open && createPortal(<Dialog
         open
         title={t.title}
@@ -81,7 +84,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
           </>
         )}
       >
-        <p>{t.intro}</p>
+        <p className={styles.infoBox}>{t.intro}</p>
         {shown.kind === "loading" ? <p role="status">{t.loading}</p> : null}
         {shown.kind === "unavailable" ? (
           <p role="alert">{t.unavailable} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
@@ -91,8 +94,8 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         ) : null}
         {shown.kind === "ready" ? (
           <>
-            <p>{t.diffHeading}</p>
-            <DiffView parts={shown.parts} />
+            <p className={styles.heading}>{t.diffHeading}</p>
+            <div className={styles.preview}><DiffView parts={shown.parts} /></div>
             <p>{t.takeServerHelp}</p>
             <p>{t.keepLocalHelp}</p>
           </>

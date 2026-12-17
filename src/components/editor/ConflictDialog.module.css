@@ -1,0 +1,36 @@
+/* ED-OGL-6 §12: the sample editor's `saveState` sheet (public/ogledni-rad editor.css: .infoBox, #modal h3,
+   .preview with its ins/del), drawn with the sheet's --pk-* tokens. */
+.infoBox {
+  margin: 0 0 4px;
+  padding: 15px 16px;
+  border: 1px solid var(--pk-edge, var(--rule-2));
+  border-radius: 13px;
+  background: var(--pk-soft, transparent);
+}
+
+.heading {
+  margin: 14px 0 9px;
+  font-size: 1.03rem;
+  font-family: inherit;
+  font-weight: 540;
+}
+
+.preview [role="group"] > p:not([aria-hidden]) {
+  margin-block: 12px;
+  padding: 15px;
+  border-radius: 10px;
+  background: var(--pk-paper, var(--paper));
+  color: var(--work-ink, inherit);
+  font: 1.08rem/1.5 Newsreader, Georgia, serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview ins {
+  background: #66bd844d;
+  text-decoration: none;
+}
+
+.preview del {
+  background: #da806b4d;
+}
