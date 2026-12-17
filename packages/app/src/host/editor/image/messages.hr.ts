@@ -1,7 +1,7 @@
 // F4-PM2-R05: tekstovi umetanja i prikaza slike u studentskom editoru. Poruke o odbijanju su postojeće (tableImageMessages.failed).
 export const imageHostHr = {
   insert: "Slika…",
-  pickerLabel: "Odaberi sliku (PNG ili JPEG, do 5 MB)",
+  pickerLabel: "Odaberi sliku (PNG, JPEG ili WebP, do 12 MB)",
   disabledSchema: "Slike traže rad u novom obliku dokumenta.",
   disabledReadOnly: "Rad se ne može uređivati.",
   disabledNoWork: "Slika se može umetnuti tek kad je rad otvoren.",

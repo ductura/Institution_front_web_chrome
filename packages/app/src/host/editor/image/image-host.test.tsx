@@ -108,7 +108,7 @@ describe("useImageHost", () => {
     expect(message().textContent).toBe("Slika je veća od 5 MB.");
     expect(message().getAttribute("role")).toBe("alert");
     await pick(new File([BYTES], "a.gif", { type: "image/gif" }));
-    expect(message().textContent).toBe("Slika mora biti PNG ili JPEG.");
+    expect(message().textContent).toBe("Odaberi PNG, JPEG ili WebP sliku do 12 MB.");
     expect(big.calls).toHaveLength(1);
   });
 
