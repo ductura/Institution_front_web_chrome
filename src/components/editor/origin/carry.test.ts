@@ -56,7 +56,7 @@ function sheet(blocks: Record<string, string> = { [A]: "Uvod. ", [B]: "Kraj." })
   };
   // Unmounted checks read the editor as writable (as in toolbar-menu.test.ts).
   Object.defineProperty(e, "isEditable", { get: () => true, configurable: true });
-  /** The next change takes `kind` whatever its source (a key in the same task could make it typed). */
+  /** The next change takes `kind`, whatever kind the change itself would take. */
   const force = (kind: SegmentKind | null) => { next = kind; };
   return { e, tracker, endOf, put, select, kinds, confirmed, force };
 }
@@ -117,6 +117,15 @@ describe("ORIG-PREMJESTI-WEB: kinds go with the text the application moves", () 
     s.force("typed");
     expect(selectionToQuote(s.e)).toBe(true);
     expect(s.kinds()).toEqual([["Tuđe", "pasted_unknown"], ["moje", "typed"], ["tuđe", "pasted_unknown"]]);
+  });
+
+  it("a selection with its own quotation marks moves without them and keeps its kinds", () => {
+    const s = sheet({ [A]: "Uvod. " });
+    s.put(s.endOf(0), "„Navod.”", "pasted_unknown");
+    s.select(7, s.endOf(0));
+    expect(selectionToQuote(s.e)).toBe(true);
+    expect(s.e.state.doc.child(1).textContent).toBe("Navod.");
+    expect(s.kinds()).toEqual([["Navod.", "pasted_unknown"]]);
   });
 
   it("a declared carry whose text differs at the target is unknown_input, never without a kind", () => {
