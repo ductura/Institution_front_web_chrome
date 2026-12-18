@@ -33,6 +33,13 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(read.history.events.map((e) => e.kind)).toEqual(["submission"]);
   });
 
+  it("reads one's own submissions, where the server sends teamConfirmedAt as null on every one", async () => {
+    const { body } = vector("history").response as { body: { events: { kind: string }[] } };
+    const withNull = { ...body, events: body.events.map((e) => (e.kind === "submission" ? { ...e, teamConfirmedAt: null } : e)) };
+    const read = await readStudentHistory(async () => ({ ok: true, status: 200, body: withNull }), ASSIGNMENT);
+    expect(read.kind).toBe("ready");
+  });
+
   it("reads an empty history and a switched-off withdrawal", async () => {
     expect(await readStudentHistory(answering("empty"), ASSIGNMENT)).toMatchObject({ kind: "ready", history: { withdrawalAllowed: false, events: [] } });
   });
