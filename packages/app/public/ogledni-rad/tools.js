@@ -1,6 +1,7 @@
 "use strict";
 const cmds={...toolsMap,shape:['ChartNoAxesColumn','Duljina rečenica'],changes:['GitCompare','Izmjene od zadnje predaje'],prevChange:['ArrowLeft','Prethodna izmjena'],nextChange:['ArrowRight','Sljedeća izmjena'],rowParts:['ListTree','Sadržaj i komentari'],unlink:['Unlink2','Ukloni poveznicu'],panels:['LayoutGrid','Prilagodi panele'],
  works:['Folders','Moji radovi'],newWork:['FilePlus2','Novi rad'],editWork:['PencilLine','Naslov i profil'],duplicate:['CopyPlus','Napravi radnu kopiju'],facts:['FileText','Podaci o radu'],rules:['GraduationCap','Zahtjevi fakulteta i nastavnika'],assignment:['ClipboardPenLine','Upute nastavnika'],page:['FileText','Oblik stranice'],chapter:['Plus','Novo poglavlje'],order:['ListOrdered','Redoslijed poglavlja'],planner:['Target','Cilj, rokovi i zadaci'],history:['History','Povijest rada'],compare:['Columns2','Usporedi predaje'],origin:['FileClock','Izmjene i podrijetlo'],minutes:['NotebookPen','Zapisnici konzultacija'],templates:['BookCopy','Predlošci komentara'],export:['FileDown','Izvoz rada'],submit:['Send','Predaja rada'],visibility:['Eye','Što vidi mentor?'],outline:['ScanText','Prve rečenice'],seams:['Waypoints','Prijelazi u tekstu'],terms:['WholeWord','Česti pojmovi'],helpWriting:['Lightbulb','Smjernice za pisanje'],holes:['SquarePen','Mjesta za dopunu'],notes:['NotebookPen','Moje bilješke'],defense:['Speech','Priprema za obranu'],timer:['Timer','Vrijeme za pisanje'],plan:['ClipboardCheck','Plan dorade'],style:['Type','Stil i poravnanje'],xref:['Hash','Unakrsna uputnica'],inline:['Sigma','Formula unutar retka'],chem:['FlaskConical','Kemijska formula'],pageBreak:['SeparatorHorizontal','Prijelom stranice'],toc:['ListTree','Sadržaj'],cover:['BookText','Naslovnica'],part:['Blocks','Dijelovi rada'],importDoc:['FileUp','Uvezi Word ili tekst'],bank:['BookMarked','Vlastite fraze'],variant:['CopyPlus','Varijante odlomka'],stash:['BookmarkPlus','Spremi isječak'],library:['FolderOpen','Prilozi i isječci'],moveUp:['MoveUp','Pomakni odlomak gore'],moveDown:['MoveDown','Pomakni odlomak dolje'],sentenceUp:['ArrowUp','Pomakni rečenicu gore'],sentenceDown:['ArrowDown','Pomakni rečenicu dolje'],toFoot:['Asterisk','Odabir u fusnotu'],transform:['CaseSensitive','Velika i mala slova'],source:['BookOpen','Novi izvor'],bibliography:['Library','Uskladi literaturu'],citationStyle:['Quote','Stil citiranja'],importBib:['FileUp','Uvoz izvora'],bookmark:['Bookmark','Označi mjesto'],settings:['SlidersHorizontal','Prikaz i čitanje'],custom:['LayoutGrid','Prilagodi alate'],about:['CircleHelp','Vodič kroz editor'],shortcuts:['Keyboard','Prečaci'],stats:['ChartNoAxesColumn','Statistika rada'],focus:['Maximize','Fokus'],role:['Eye','Promijeni ulogu'],copy:['Copy','Kopiraj tekst'],rehearsal:['ClipboardCheck','Proba predaje'],replay:['CirclePlay','Reprodukcija predaja'],private:['LockKeyhole','Bilješke mentora'],docx:['FileDown','Preuzmi DOCX'],print:['Printer','Ispis i PDF'],reformat:['Paintbrush','Primijeni oblikovanje'],tables:['Table2','Uredi tablicu'],addons:['Blocks','Dodatni alati'],voice:['AudioLines','Glasovni alati'],
+ lekta:['GraduationCap','Lekta'],
  'right:sources':['BookOpen','Izvori'],'right:mentor':['MessagesSquare','Razgovori'],'right:check':['ListChecks','Provjera rada'],'right:assist':['Lightbulb','Pomoćnik'],'mode:read':['BookOpen','Čitanje'],'mode:write':['PenLine','Pisanje']
 };
 const commandRow=k=>entry(k,cmds[k]?.[0]||'Circle',cmds[k]?.[1]||k);
@@ -9,7 +10,7 @@ const group=(t,keys)=>'<h3>'+t+'</h3><div class="commands">'+rows(keys)+'</div>'
 const insertKeys='chapter cite source table image footnote xref link math inline chem code hole chars pageBreak part toc cover importDoc bank';
 function palette(add=false){
  let groups=add?[['Dodaj u tekst',insertKeys]]:mentor?[['Pregled','newComment plan history compare replay private templates minutes assignment rules export'],['Čitanje','find copy readAloud settings stats about shortcuts role']]:
- [['Rad','newWork works facts rules history compare export submit rehearsal visibility'],['Pogled','mode:write mode:read right:check focus settings panels custom stats shortcuts about role'],['Uz tekst','find right:mentor newComment plan minutes right:sources right:assist notes library planner timer readAloud'],['Pregled','changes prevChange nextChange outline seams terms holes defense helpWriting origin shape rowParts'],['Dokument','page citationStyle docx print copy duplicate']];
+ [['Rad','newWork works lekta facts rules history compare export submit rehearsal visibility'],['Pogled','mode:write mode:read right:check focus settings panels custom stats shortcuts about role'],['Uz tekst','find right:mentor newComment plan minutes right:sources right:assist notes library planner timer readAloud'],['Pregled','changes prevChange nextChange outline seams terms holes defense helpWriting origin shape rowParts'],['Dokument','page citationStyle docx print copy duplicate']];
  if(editable()&&!add)groups.splice(1,0,['Pisanje','style structure chapter editWork order bookmark stash variant dictate'],['Umetanje',insertKeys],['Oblikovanje','undo redo bold italic underline strike sub sup list number quote highlight clean unlink tables moveUp moveDown sentenceUp sentenceDown transform toFoot'],['Literatura','importBib bibliography']);
  show(add?'Umetni':'Svi alati',field('toolQuery','Pretraži naredbe','','Upiši naziv alata…','search')+'<div id="allTools">'+groups.map(([t,keys])=>'<section>'+group(t,keys)+'</section>').join('')+'</div><p hidden id="noTools">Nema rezultata.</p>','wide',small()?'':'#toolQuery')
 }
@@ -25,13 +26,22 @@ function settings(){
  Object.entries({spell:'Provjera pravopisa preglednika',gutter:'Brojevi komentara uz rub',marks:'Istakni komentirana mjesta',chapterCount:'Broj riječi po poglavlju',typewriter:'Zadrži redak pisanja u sredini',smooth:'Postupno pomicanje',pages:'Prikaži odvojene stranice',pilcrow:'Prikaži znakove odlomaka'}).map(([k,t])=>checkbox('set'+k,t,prefs[k])).join('')+
  note('Ove su postavke za čitanje na zaslonu. Za Word i PDF koristi oblik stranice.')+'<div class="flex wrap">'+soft('custom','Prilagodi alate','LayoutGrid')+(!mentor?soft('panels','Prilagodi panele','PanelRight')+soft('rowParts','Sadržaj i komentari','ListTree'):'')+'</div>'+footer('storeSettings','Primijeni','Check'),'wide')
 }
+function coverDialog(){
+ const fields=editable()?field('placeYear','Mjesto i godina',work.fields.place)+checkbox('includeCover','Uključi naslovnicu pri izvozu',work.fields.cover)+footer('applyCover','Spremi','Check'):
+  infoBox(work.fields.cover?'Uključena u izvoz':'Bez zasebne naslovnice',work.fields.place||'');
+ show('Naslovnica',infoBox(school(profile()).n,work.author+'\n'+work.name+'\n'+work.mentor)+fields)
+}
 function pageForm(){
  const f=form(),p=profile();
- show('Oblik stranice',infoBox(p.label,Object.keys(p.v).length+' '+countLabel(Object.keys(p.v).length,'potvrđena postavka','potvrđene postavke','potvrđenih postavki')+'. Ostale vrijednosti su početne ili ručno odabrane.')+
+ const diff=exportDifferences(p,f);
+ const detail=diff.length?'Izvoz odstupa od profila · '+diff.map(k=>sfLabels[k]).join(', '):'Postavke za izvoz. Povećanje i pismo za čitanje vrijede samo za zaslon.';
+ const rules=infoBox(p.label,detail)+'<details'+(diff.length?' open':'')+'><summary>Pravila profila i preporuke</summary>'+ruleRows(p)+'</details>';
+ if(!editable())return show('Oblik stranice',rules+infoBox('Postavke izvoza',f.font+' · '+f.size+' pt · prored '+num(f.spacing)+'\nPoravnanje · '+(f.justify?'obostrano':'lijevo')+'\nMargine od gornje udesno · '+f.margins.map(num).join(' / ')+' cm\nPapir · '+f.paper.map(num).join(' × ')+' cm'));
+ show('Oblik stranice',rules+
  '<div class="grid2">'+field('fontPrint','Pismo',f.font)+field('sizePrint','Veličina (pt)',f.size,'','number','step=".5"')+field('spacePrint','Prored',f.spacing,'','number','step=".05"')+select('alignPrint','Poravnanje',{left:'Lijevo',both:'Obostrano'},f.justify?'both':'left')+
  f.margins.map((n,i)=>field('margin'+i,['Gore','Desno','Dolje','Lijevo'][i]+' (cm)',n,'','number','step=".1"')).join('')+'</div>'+
  note('Papir · '+f.paper.map(num).join(' × ')+' cm. Ručne izmjene odnose se na izvoz ovog rada.')+
- (editable()?footer('storePage','Spremi','Check','defaultPage','Vrati profil'):''),'wide')
+ footer('storePage','Spremi','Check','defaultPage','Vrati profil'),'wide')
 }
 function planner(){
  show('Moj plan',field('thesis','Istraživačko pitanje',work.thesis,'','area')+field('hypotheses','Hipoteze ili glavne tvrdnje',work.hypotheses||'','Jedna tvrdnja po retku','area')+'<div class="grid2">'+field('goal','Dnevni cilj u riječima',work.goal,'','number')+field('due','Osobni rok',work.personalDue||work.due,'','date')+'</div>'+
@@ -182,8 +192,7 @@ function editAction(a,id,offset){
   const dest=resolve(val('place'));ed.insertBefore(h,dest);ed.insertBefore(p,dest);changed('Novo poglavlje',true);jump(h.id,true);break}
  case 'order':ordering();break;
  case 'reorder':reorder(+id,+offset);break;
- case 'cover':show('Naslovnica',infoBox(school(profile()).n,work.author+'\n'+work.name+'\n'+work.mentor)+field('placeYear','Mjesto i godina',work.fields.place)+checkbox('includeCover','Uključi naslovnicu pri izvozu',work.fields.cover)+footer('applyCover','Spremi','Check'));break;
- case 'applyCover':work.fields.cover=$('#includeCover').checked;work.fields.place=val('placeYear');save();closeModal();layoutPages();schedulePins();break;
+ case 'applyCover':work.fields.cover=$('#includeCover').checked;work.fields.place=val('placeYear');save();closeModal();renderMast();renderRight(true);layoutPages();schedulePins();break;
  case 'toc':{
   let h=displayHeads.find(x=>x.key==='toc');
   if(!h){beforeAction();ed.insertAdjacentHTML('afterbegin','<h2>Sadržaj</h2>');changed('Dodan sadržaj',true)}
@@ -240,7 +249,15 @@ function editAction(a,id,offset){
  case 'cite':case 'citation':citation(id);break;
  case 'insertCite':{
   const s=work.sources.find(x=>x.id===id);if(!val('citeValue'))return warn('Dodaj oblik navoda.');
-  insertHTML('<a data-cite="'+s.id+'" data-page-no="'+esc(val('pageNo'))+'" href="#'+s.id+'">'+esc(val('citeValue'))+'</a> ','Umetnut navod');break}
+  // Cite the selected passage without replacing it.
+  let prefix='',suffix=' ';
+  if(selection&&!selection.collapsed){
+   if(!/\s$/.test(selection.toString()))prefix=' ';
+   const next=selection.endContainer.nodeValue?.[selection.endOffset];
+   if(next&&/[\s.,;:!?)]/.test(next))suffix='';
+   selection.collapse(false)
+  }
+  insertHTML(prefix+'<a data-cite="'+s.id+'" data-page-no="'+esc(val('pageNo'))+'" href="#'+s.id+'">'+esc(val('citeValue'))+'</a>'+suffix,'Umetnut navod');break}
  case 'saveSource':{
   const item={id:id||uid(),who:val('who'),short:val('shortWho'),year:val('year'),type:val('srcType'),name:val('srcName'),out:val('publisher'),url:val('url'),custom:val('manualCite')};
   if(!item.who||!item.year||!item.name||item.url&&!safeURL(item.url))return warn('Provjeri autora, godinu, naslov i poveznicu.');

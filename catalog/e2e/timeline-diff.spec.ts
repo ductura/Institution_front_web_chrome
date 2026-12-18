@@ -37,7 +37,7 @@ test("the replay can be played, paused and scrubbed by keyboard", async ({ page 
   await page.clock.runFor(45);
   await expect(play).toBeFocused();
   await expect(slider).toHaveValue("3");
-  await expect(player.locator("xpath=ancestor::dd").getByText("Izmišljeni školski vrt raste.")).toBeVisible();
+  await expect(player.locator("xpath=ancestor::dd").getByText("Ogledni školski vrt raste.")).toBeVisible();
   await slider.press("Home");
   await expect(slider).toHaveValue("0");
 });

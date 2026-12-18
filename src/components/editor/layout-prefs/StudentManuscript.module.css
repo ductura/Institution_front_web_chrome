@@ -73,6 +73,7 @@
     font: 500 .86rem / 1.55 var(--ff-ui);
     border-bottom: 1px solid var(--hairline);
   }
+  .byline .details { flex-basis: 100%; min-width: 0; }
   .byline span + span::before {
     content: "";
     display: inline-block;

@@ -90,7 +90,7 @@ describe("WorkHistoryHost", () => {
     await act(async () => { el.querySelector<HTMLButtonElement>("[data-work-history] li button")!.click(); });
     await settle();
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.readOnly("Verzija 3"));
-    expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Izmišljeni odlomak verzije 3.");
+    expect(el.querySelector("[data-version-text='3']")?.textContent).toContain("Ogledni odlomak verzije 3.");
     const back = [...el.querySelectorAll("button")].find((b) => b.textContent === t.back)!;
     await act(async () => { back.click(); });
     expect(el.querySelector("dialog h2")?.textContent).toBe(t.title);

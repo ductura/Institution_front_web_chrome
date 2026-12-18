@@ -38,7 +38,7 @@ function opening(jcs: string, over: Partial<EvidenceOpening> = {}): EvidenceOpen
 /** A v3 work at revision 7, as another device left it: verified only with the revision zero proof. */
 function laterV3(): EvidenceOpening {
   const doc: CanonicalDocumentV3 = {
-    ...revisionZeroDocumentV3(), nodes: [paragraphNode(REVISION_ZERO_NODE_ID, [textNode("Izmišljeni uvod")])],
+    ...revisionZeroDocumentV3(), nodes: [paragraphNode(REVISION_ZERO_NODE_ID, [textNode("Ogledni uvod")])],
   };
   return opening(canonicalizeJcs(doc), {
     currentRevision: 7, headSegmentHash: "c".repeat(64), lastSequenceTo: 3,
@@ -201,12 +201,13 @@ describe("PIL-K-V3-BEZ-MREZE: the upgrade to version 5 loses nothing", () => {
     const journal = kit.open(scope);
     expect(await journal.readEvidence("stari-v1")).toMatchObject({ meta: v1Meta, pending: [] });
     const db = raw(journal);
-    expect(db.verno).toBe(5);
+    expect(db.verno).toBe(6);
     expect({
       snapshots: await db.table("snapshots").toArray(), meta: await db.table("meta").toArray(),
       salvage: await db.table("salvage").toArray(), timings: await db.table("timings").toArray(),
     }).toEqual(before);
     expect(await works(journal).count()).toBe(0);
+    expect(await db.table("restoreIntents").count()).toBe(0);
     // The old v3 record has no stored opening: unavailable without the server, as before.
     expect(await journal.readVerifiedWork(DOC)).toBeNull();
     // Its next verified open stores one, and from then on it opens offline.

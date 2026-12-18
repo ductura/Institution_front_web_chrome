@@ -19,7 +19,7 @@ for (const proto of [Range.prototype, Element.prototype] as { getClientRects: un
 }
 
 const WORK = "00000000-0000-4000-8000-0000000000e7";
-const TEXT = "Izmišljena rečenica o vrtu.";
+const TEXT = "Sintetična rečenica o vrtu.";
 let editor: Editor | null = null;
 let root: Root | null = null;
 afterEach(() => {
@@ -39,13 +39,13 @@ async function mount(version: number | undefined = 3, replayHref?: string) {
 }
 
 /** Selects "rečenica" (positions 12..20 in the paragraph) and lets the bubble settle. */
-async function select(from = 12, to = 20) {
+async function select(from = 12, to = 20, settle = from !== to) {
   await act(async () => {
     editor!.view.focus();
     editor!.view.dispatch(editor!.state.tr.setSelection(TextSelection.create(editor!.state.doc, from, to)));
     await new Promise((r) => setTimeout(r, 20));
   });
-  if (from !== to) await vi.waitFor(() => expect(bubble()).not.toBeNull());
+  if (settle) await vi.waitFor(() => expect(bubble()).not.toBeNull());
 }
 const bubble = () => document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Radnje za označeni tekst"]');
 const button = (name: string) => [...(bubble()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === name)!;
@@ -57,7 +57,45 @@ describe("SelectionBubble", () => {
     expect(bubble()).toBeNull();
     await select();
     expect([...bubble()!.querySelectorAll("button")].map((b) => b.textContent))
-      .toEqual(["Komentar", "Navod", "U blok-citat", "U fusnotu", "Odloži"]);
+      .toEqual(["Komentar", "Navod", "U blok-citat", "U fusnotu", "Odloži", "Više"]);
+  });
+
+  it("shows over one letter, over two, and over a selection made backwards (ED-ODABIR-KRATKI)", async () => {
+    await mount();
+    await select(12, 13);
+    expect(bubble()).not.toBeNull();
+    await select(5, 5);
+    await select(18, 16);
+    expect(bubble()).not.toBeNull();
+  });
+
+  it("stays away over spaces alone", async () => {
+    await mount();
+    await select(11, 12, false);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(bubble()).toBeNull();
+  });
+
+  it("waits while the mouse button is down and comes on release", async () => {
+    await mount();
+    await act(async () => { editor!.view.dom.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    await act(async () => {
+      editor!.view.focus();
+      editor!.view.dispatch(editor!.state.tr.setSelection(TextSelection.create(editor!.state.doc, 12, 20)));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(bubble()).toBeNull();
+    await act(async () => { document.dispatchEvent(new Event("pointerup")); await new Promise((r) => setTimeout(r, 20)); });
+    expect(bubble()).not.toBeNull();
+  });
+
+  it("widens the selection to the sentence or the paragraph through Više", async () => {
+    await mount();
+    await select(12, 13);
+    await act(async () => { button("Više").click(); });
+    await act(async () => { document.querySelector<HTMLElement>('[data-more-pop] [data-unit="sentence"]')!.click(); });
+    const { from, to } = editor!.state.selection;
+    expect(editor!.state.doc.textBetween(from, to)).toBe(TEXT);
   });
 
   it("links only the selected paragraph ID to the student's own record", async () => {
@@ -90,7 +128,7 @@ describe("SelectionBubble", () => {
     await mount();
     await select();
     await act(async () => { button("Odloži").click(); });
-    expect(editor!.state.doc.textContent).toBe("Izmišljena  o vrtu.");
+    expect(editor!.state.doc.textContent).toBe("Sintetična  o vrtu.");
     expect(JSON.stringify(Object.values({ ...localStorage }))).toContain("rečenica");
   });
 

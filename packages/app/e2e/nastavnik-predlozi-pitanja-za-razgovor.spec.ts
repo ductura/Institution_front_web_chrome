@@ -47,7 +47,7 @@ for (const width of [1440, 1250, 1050, 400]) {
 
     // Edit the first one and save it: the server is asked once, with the edited text, and the draft leaves the list.
     const first = items.first().getByRole("textbox");
-    await first.fill("Izmišljeno uređeno pitanje o metodi?");
+    await first.fill("Ogledno uređeno pitanje o metodi?");
     await items.first().getByRole("button", { name: "Spremi pitanje" }).click();
     await expect(main(page).getByText("Pitanje je spremljeno na poslužitelju.")).toBeVisible();
     expect(seen.filter((s) => s.startsWith("POST") && s.endsWith("/interview/questions"))).toHaveLength(1);

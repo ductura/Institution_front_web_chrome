@@ -9,7 +9,7 @@ const fail = (status: number, code: string): KeyDatesCall => async () => ({ ok: 
 // A probe answer in the shape of the contract's 200 (invented dates only).
 const ANSWER = { dates: [
   { kind: "deadline", id: "00000000-0000-4000-8000-000000000001", at: "2026-12-14T22:59:00.000Z" },
-  { kind: "milestone", id: "00000000-0000-4000-8000-000000000002", at: "2026-11-30T09:00:00.000Z", title: "Izmišljena etapa" },
+  { kind: "milestone", id: "00000000-0000-4000-8000-000000000002", at: "2026-11-30T09:00:00.000Z", title: "Ogledna etapa" },
   { kind: "consultation", id: "00000000-0000-4000-8000-000000000003", at: "2026-12-01T13:00:00.000Z", state: "countered" },
 ] };
 

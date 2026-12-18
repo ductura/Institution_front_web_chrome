@@ -6,7 +6,7 @@ Zadatak: Daniel 13. 12. 2026. („brutalnije”, t. 1). Na svakom vlaku sistemsk
 
 `e2e/sistem/perf-budzet.sistem.ts` radi u sistemskom prolazu (`sistem.yml`, posao `sistem` u `ci.yml`, dio `ci-ok`). Pokreće se na svakom vlaku `vlak/*`, na svakom pushu u bazu i na PR-u koji dira editor ili `e2e/sistem/`.
 
-1. `demo-teacher` izradi izmišljeni kolegij, zadatak i kod za upis. `demo-student-2` se upiše i započne rad.
+1. `demo-teacher` izradi izmišljeni kolegij, zadatak i kod za upis. `demo-student-12` se upiše i započne rad.
 2. Student jednim lijepljenjem unese izmišljeni dokument od 500 odlomaka po 30 riječi (15 000 riječi). Test čeka potvrdu poslužitelja („Spremljeno na poslužitelju”).
 3. Slijede **tri ponavljanja**. Svako radi u svježem kontekstu preglednika, bez lokalnog dnevnika, pa se rad čita s poslužitelja:
    - `otvaranjeMs`: vrijeme od početka navigacije na rad do trenutka kad editor prikazuje cijeli dokument (98 % odlomaka ili njihovih zamjenskih okvira);
@@ -69,3 +69,20 @@ Ručne dokazne runove ne pokreći na headu otvorenog PR-a: crvena provjera `sist
 ## Ista mjerna podloga (ED-LIVE-MJERENJE, LEKTA-PRAVOPIS-BRZINA)
 
 Sonde i statistika su u `e2e/sistem/perf-mjera.ts`: otvaranje (`installOpenProbe`, `readOpen`), unos (`startInputProbe`, `readInputProbe`, `keystrokeToPaint`), `stats`, `median`, izmišljeni dugi dokument (`longParagraphs`) i namjerno usporenje (`installSlowdown`). Sonde unosa iste su kao u `packages/app/e2e/editor-typing-latency.spec.ts` (PERF-1). Zadaci ED-LIVE-MJERENJE i LEKTA-PRAVOPIS-BRZINA uvoze ovaj modul i dodaju svoje mjere kao nova polja u `medijan`. Ako mjera treba postati vrata, dodaje se prag u istu datoteku proračuna.
+
+## Runneri i prag otvaranja (ZEL-WEB-OTVARANJE-NORM, 17. 12. 2026.)
+
+Main je 17. 12. pao na `otvaranjeNormMs` (856a4fe2: 4949,9 ms, 4e289bca: 4972,4 ms; prag je bio 4758 ms). Uzrok nije kod: oba crvena runa izvela su se na runneru `AMD EPYC 9V45`, a preračun na referentni runner na njemu pretjeruje (kalibracija je brža nego što je brzo cijelo otvaranje, jer otvaranje uključuje poslužitelj i mrežu koji se ne skaliraju s procesorom).
+
+Izmjereno na 59 runova sistema (push i pull_request, 15. do 17. 12., bez namjernog usporenja), po modelu CPU-a:
+
+| CPU | Runova | Kalibracija (ms) | Sirovo otvaranje (ms) | `otvaranjeNormMs` medijan | Raspon |
+|---|---:|---:|---:|---:|---|
+| AMD EPYC 9V74 | 19 | 48 | 2027 | 4142,5 | 3898,3–4397,7 |
+| AMD EPYC 7763 | 15 | 56,6 | 2512 | 4461,5 | 4105,6–4541,9 |
+| AMD EPYC 9V45 | 12 | 36 | 1700 | 4703 | 4311,6–5041,6 |
+| Intel Xeon 8573C | 5 | 51,3 | 2291 | 4572,3 | 4463–4632,2 |
+| Intel Xeon 6975P-C | 4 | 39,3 | 1686 | 4288,8 | 4155,8–4352,4 |
+| Intel Xeon 6973P-C | 3 | 38,7 | 1879 | 4579,6 | 4518,4–4718,6 |
+
+Isti kod daje 4,1 do 5,0 s ovisno o runneru; na 9V45 ima i starijih runova ispod sumnjivih commitova (25e118fb: 4633,9 ms; 7e1a0e39: 4703 ms; ac5e2377: 4807,9 ms). Sirovo otvaranje na 9V45 je najbrže (1,6 do 1,9 s), što isključuje usporenje koda. Prag po pravilu iz ovog dokumenta (medijan + 20 %) preračunan je na ovim runovima: 4758 → 5315 ms. `unosP95NormMs` ostaje 93 ms. Predloženo za kasnije: bolji preračun (npr. samo dio mjere skaliran kalibracijom) ili prag po modelu CPU-a.

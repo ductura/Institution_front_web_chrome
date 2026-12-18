@@ -9,7 +9,7 @@ import { startWorkText as s } from "../src/host/student/start-work/messages.hr";
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 const WORK = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-const TITLE = "Izmišljeni seminar o gradskim vrtovima";
+const TITLE = "Ogledni seminar o gradskim vrtovima";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const START = `**/api/v1/assignments/${ID}/start`;
 
@@ -18,10 +18,10 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
   const seen = { starts: 0, made: 0 };
   let started = false;
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
       { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
@@ -80,7 +80,7 @@ test("a new text assignment already shows its own cover and waits for Start on a
   const paper = page.locator("main > article.sheet");
   await expect(paper.locator(":scope > h1")).toHaveText(TITLE);
   await expect(paper.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
-  await expect(paper).toContainText("Izmišljeni fakultet");
+  await expect(paper).toContainText("Ogledni fakultet");
   await expect(startButton(page)).toBeVisible();
   await expect(paper.locator('[contenteditable="true"]')).toHaveCount(0);
   await page.screenshot({path: "test-results/editor-roles/new-work-320.jpg", quality: 90, animations: "disabled", caret: "hide"});
@@ -94,7 +94,7 @@ test("a new text assignment already shows its own cover and waits for Start on a
 test("the first start mounts the editable sheet and chapter controls without a reload", async ({ page }) => {
   const seen = await server(page);
   await page.route("**/api/v1/me", route => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" },
       journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-1402" },
   }));
   await page.goto(`/aplikacija/student/radni-prostor/${ID}`);

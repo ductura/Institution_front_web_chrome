@@ -7,7 +7,7 @@ import { currentReturn, latestReturn, openRequests, saidView, withReturn } from 
 
 const NOW = new Date("2026-11-22T10:00:00");
 const ret = (documentId: string, createdAt: string, revisionDueAt: string | null = "2026-11-27T22:59:59.000Z") =>
-  ({ documentId, comment: `Izmišljena napomena ${createdAt}`, revisionDueAt, createdAt });
+  ({ documentId, comment: `Ogledna napomena ${createdAt}`, revisionDueAt, createdAt });
 const req = (state: RevisionRequest["state"]) => ({ id: state, state, versions: [] }) as unknown as RevisionRequest;
 
 describe("latestReturn", () => {
@@ -36,7 +36,7 @@ describe("saidView", () => {
   });
   it("words the return, its deadline and the open requests", () => {
     const view = saidView(ret("rad-a", "2026-11-20T10:00:00.000Z"), [req("open"), req("reopened"), req("accepted")], NOW);
-    expect(view?.comment).toBe("Izmišljena napomena 2026-11-20T10:00:00.000Z");
+    expect(view?.comment).toBe("Ogledna napomena 2026-11-20T10:00:00.000Z");
     expect(view?.due).toContain("(za 5 dana)");
     expect(view?.open).toBe("2 otvorena zahtjeva uz tekst");
     expect(view?.returned).toMatch(/^Vraćeno na doradu /);

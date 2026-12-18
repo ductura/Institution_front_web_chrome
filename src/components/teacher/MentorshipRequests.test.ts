@@ -66,7 +66,7 @@ function deps(call: MentorshipCall | null) {
   const seen = { refresh: 0, signIn: 0 };
   return { seen, deps: { call, refresh: () => { seen.refresh += 1; }, signIn: () => { seen.signIn += 1; } } };
 }
-const ONE = request(1, "Iva Izmišljena");
+const ONE = request(1, "Iva Ogledna");
 
 describe("submitDecision over a synthetic transport (B-6)", () => {
   it("\"Odbij\" → \"Odbij zahtjev\" sends the trimmed reason, then drops the request and reads the page again", async () => {
@@ -122,13 +122,13 @@ describe("submitDecision over a synthetic transport (B-6)", () => {
 describe("MentorshipRequests", () => {
   it("draws each request with its student, type and both decisions; no title (the server sends none)", () => {
     const html = renderToStaticMarkup(h(MentorshipRequestsView, {
-      read: { kind: "ready", requests: [request(1, "Iva Izmišljena"), request(2, null)] }, here: HERE, call: null,
+      read: { kind: "ready", requests: [request(1, "Iva Ogledna"), request(2, null)] }, here: HERE, call: null,
     }));
     const shown = text(html);
     expect(shown).toContain(t.title);
-    expect(shown).toContain("Iva Izmišljena Završni rad Zahtjev poslan");
+    expect(shown).toContain("Iva Ogledna Završni rad Zahtjev poslan");
     expect(shown).toContain(`${t.unnamed} Završni rad Zahtjev poslan`);
-    expect(html).toContain(`aria-label="${t.approve}: Iva Izmišljena"`);
+    expect(html).toContain(`aria-label="${t.approve}: Iva Ogledna"`);
     expect(html).toContain(`aria-label="${t.decline}: ${t.unnamed}"`);
     expect(shown).not.toContain(t.approved);
   });

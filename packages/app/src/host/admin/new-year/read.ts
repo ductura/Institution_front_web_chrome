@@ -1,6 +1,6 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
-import { failed, type FailedKind, type Read } from "../../institution/reads";
+import { failed, type Read } from "../../institution/reads";
 import { isAcademicYear, type PreviewCourse } from "./model";
 
 const PREVIEW = "institution.admin-year-opening-preview.post";
@@ -54,4 +54,3 @@ export async function openYear(year: string, sourceCourseIds: readonly string[],
   }
 }
 
-export type { FailedKind };

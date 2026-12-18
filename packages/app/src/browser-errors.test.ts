@@ -11,7 +11,7 @@ import ErrorBoundary from "./ErrorBoundary";
 import { PAGES } from "./routes";
 
 // DAN-1568. Invented values only; SECRET stands for text that must never leave the browser.
-const SECRET = "Izmišljeni tekst rada 4f1c ana.izmisljena@student.example.invalid";
+const SECRET = "Ogledni tekst rada 4f1c ana.izmisljena@student.example.invalid";
 
 function reporter(send?: (record: BrowserErrorRecord) => unknown, route = "/student/moji-zadaci") {
   const sent: BrowserErrorRecord[] = [];
@@ -30,7 +30,7 @@ describe("createBrowserErrorReporter", () => {
     expect(made.report("error", error)).toBe(true);
     expect(sent).toEqual([{ appVersion: "1.2.3", errorClass: "type_error", kind: "error", page: "assignments" }]);
     expect(Object.keys(sent[0]!)).toEqual(["appVersion", "errorClass", "kind", "page"]);
-    expect(JSON.stringify(sent)).not.toContain("Izmišljeni");
+    expect(JSON.stringify(sent)).not.toContain("Ogledni");
     expect(JSON.stringify(sent)).not.toContain("example.invalid");
     expect(JSON.stringify(sent)).not.toContain("3f0e7c0a");
   });
@@ -143,7 +143,7 @@ describe("ErrorBoundary", () => {
     const html = renderToStaticMarkup(boundary.render());
     expect(html).toContain(t.errorPage.errorTitle);
     expect(html).toContain(t.auth.retry);
-    expect(html).not.toContain("Izmišljeni");
+    expect(html).not.toContain("Ogledni");
   });
 
   it("tells that a render failed without the error, and survives a report that throws", () => {

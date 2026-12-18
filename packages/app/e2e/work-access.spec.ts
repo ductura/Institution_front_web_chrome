@@ -4,10 +4,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const ANA = "0b6d7a9e-3c1f-4c2a-9d5e-1a2b3c4d5e01";
 const IVO = "0b6d7a9e-3c1f-4c2a-9d5e-1a2b3c4d5e02";
-const COURSE = { id: "5f0c2d1e-8a7b-4c6d-9e0f-112233445566", name: "Izmišljeni kolegij iz metodologije", academicYear: "2026/2027" };
+const COURSE = { id: "5f0c2d1e-8a7b-4c6d-9e0f-112233445566", name: "Ogledni kolegij iz metodologije", academicYear: "2026/2027" };
 const START = Date.parse("2026-12-10T09:00:00.000Z");
 
 /** Sixty openings, newest first; every seventh is an anonymous peer review. */
@@ -19,10 +19,10 @@ const ENTRIES = Array.from({ length: 60 }, (_, i) => {
     at: new Date(START - i * 37 * 60_000).toISOString(),
     readerRole: peer ? "peer_reviewer" : ana ? "teacher" : "mentor",
     surface: ["live_view", "replay", "submitted_text"][i % 3],
-    reader: peer ? null : { id: ana ? ANA : IVO, name: ana ? { givenName: "Ana", familyName: "Izmišljena" } : { givenName: "Ivo", familyName: "Primjerić" } },
+    reader: peer ? null : { id: ana ? ANA : IVO, name: ana ? { givenName: "Ana", familyName: "Ogledna" } : { givenName: "Ivo", familyName: "Primjerić" } },
     work: i % 3 === 0
-      ? { documentId: "demo-rad-seminar-2", assignmentTitle: "Seminarski rad o izmišljenom gradu", owner: { givenName: "Marta", familyName: "Testić" } }
-      : { documentId: "demo-rad-esej-1", assignmentTitle: "Esej o izmišljenom pokusu", owner: null },
+      ? { documentId: "demo-rad-seminar-2", assignmentTitle: "Seminarski rad o oglednom gradu", owner: { givenName: "Marta", familyName: "Testić" } }
+      : { documentId: "demo-rad-esej-1", assignmentTitle: "Esej o oglednom pokusu", owner: null },
     course: COURSE,
   };
 });
@@ -72,7 +72,7 @@ test("the administrator reads the trail, pages, filters by person, work and peri
   await table.getByRole("row").filter({ hasText: "Ivo Primjerić" }).first().getByRole("button", { name: "Samo ova osoba" }).click();
   await expect(page.getByLabel("Identifikator osobe")).toHaveValue(IVO);
   expect(Object.fromEntries(reads.at(-1)!)).toEqual({ personId: IVO });
-  await expect(table.getByRole("row").filter({ hasText: "Ana Izmišljena" })).toHaveCount(0);
+  await expect(table.getByRole("row").filter({ hasText: "Ana Ogledna" })).toHaveCount(0);
 
   await table.getByRole("row").nth(1).getByRole("button", { name: "Samo ovaj rad" }).click();
   expect(reads.at(-1)?.get("documentId")).toMatch(/^demo-rad-/);

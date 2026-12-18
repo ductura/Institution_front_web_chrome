@@ -38,7 +38,7 @@ const task = (id: string, title: string, dueAt: string) => ({
   id, title, workType: "essay", opensAt: "2026-10-01T08:00:00.000Z", dueAt, currentVersion: 1, enrolledStudents: 3,
 });
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  id: K1, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [task(A1, "Kućno kompostiranje", "2099-12-15T22:59:00.000Z"), task(A2, "Prikaz članka", "2020-11-08T22:59:00.000Z")],
 } as unknown as TeacherCourse;
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
@@ -105,7 +105,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
   it("Daniel 8. 12.: the course is a group head and each assignment a card with one link, the rest behind the chevron", async () => {
     const host = await mount();
     const head = host.querySelector(`h2#kolegij-${K1}`)!;
-    expect(head.textContent).toContain("Izmišljeni kolegij");
+    expect(head.textContent).toContain("Ogledni kolegij");
     const cards = [...host.querySelectorAll("ul[role=list] > li")];
     expect(cards.map((card) => card.querySelector("a")?.textContent)).toEqual(["Brz put kroz radove", "Brz put kroz radove"]);
     expect(cards[1]?.textContent).toContain(`${t.due} 8. 11. 2020. u 23:59, ${t.deadlinePassed}`);
@@ -253,20 +253,25 @@ describe("N-01 compact course list", () => {
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE] })));
     });
-    // DIZ-MIRNO-KOLEGIJI: calm rows in a named list; one course shows no views.
-    expect(host.querySelector(`ul[aria-label="${t.title}"] li`)?.textContent).toContain("Izmišljeni kolegij");
+    // Daniel 18. 12.: the course is a group whose count is the number of its rows; one course shows no views.
+    const rows = [...host.querySelectorAll(`ul[aria-label^="${t.title}: "] > li`)];
+    expect(rows).toHaveLength(2);
     expect(host.querySelector(`[aria-label="${t.viewsLabel}"]`)).toBeNull();
     expect(host.textContent).toContain("2026/2027");
-    expect(host.textContent).toContain("2 zadatka");
     expect(host.textContent).toContain("Kućno kompostiranje");
-    const open = [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    expect(open).toEqual([[t.openCourse, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]]);
     const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    expect(heading.lastElementChild?.textContent).toBe(String(rows.length));
+    const links = [...host.querySelectorAll("a")].map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")]);
+    expect(links[0]).toEqual([`${t.openCourse}: ${COURSE.name}`, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]);
+    // Rows by deadline: the passed one first.
+    expect(links.slice(1).map(([label]) => label)).toEqual(["Predaje za Prikaz članka", "Predaje za Kućno kompostiranje"]);
     expect(heading.getAttribute("aria-expanded")).toBe("false");
     expect(host.querySelector("a")?.closest("[hidden]")).not.toBeNull();
     await act(async () => heading.click());
     expect(host.querySelector("a")?.closest("[hidden]")).toBeNull();
-    expect(host.querySelector("li button")).toBeNull();
+    // No nested "Zadaci (n)": each row opens its own entries.
+    expect(host.querySelector("summary")).toBeNull();
+    expect(rows.every((row) => row.querySelector("button[aria-expanded]") !== null)).toBe(true);
   });
 
   it("reads only the expanded course team and drops the previous count on reopening", async () => {
@@ -295,24 +300,26 @@ describe("N-01 compact course list", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const quiet = { ...COURSE, id: "k2", name: "Izmišljeni mirni kolegij", assignments: [] };
+    const quiet = { ...COURSE, id: "k2", name: "Ogledni mirni kolegij", assignments: [] };
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE, quiet] })));
     });
     const views = host.querySelector(`[aria-label="${t.viewsLabel}"]`);
     expect(views?.textContent).toContain(t.viewAll);
     expect(views?.textContent).toContain(t.viewQuiet);
-    const items = () => [...host.querySelectorAll(`ul[aria-label="${t.title}"] > li`)].length;
+    const items = () => host.querySelectorAll("section[data-appearance-card]").length;
     expect(items()).toBe(2);
-    // The counts follow the data: 2 courses, 1 with a deadline still to come, 1 without; read by name and drawn by value.
+    // Daniel 18. 12.: a view counts the rows it shows, as the group heads do: the course with a deadline still to
+    // come has 2 rows, the quiet one none (it still opens, to show the course); read by name and drawn by value.
     const buttons = [...(views?.querySelectorAll("button") ?? [])];
-    expect(buttons.map((b) => b.textContent)).toEqual([`${t.viewAll}, 2`, `${t.viewSoon}, 1`, `${t.viewQuiet}, 1`]);
-    const drawn = buttons.map((b) => (b.querySelector('[aria-hidden="true"]') as HTMLElement).style.getPropertyValue("--calm-n"));
-    expect(drawn).toEqual(["2", "1", "1"]);
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([`${t.viewAll}, 2`, `${t.viewSoon}, 2`, `${t.viewQuiet}, 0`]);
+    expect(buttons.map((b) => b.disabled)).toEqual([false, false, false]);
+    const drawn = buttons.map((b) => (b.querySelector('[aria-hidden="true"]') as HTMLElement).style.getPropertyValue("--n"));
+    expect(drawn).toEqual(["2", "2", "0"]);
     const bare = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(t.viewQuiet))!;
     await act(async () => bare.click());
     expect(items()).toBe(1);
-    expect(host.textContent).toContain("Izmišljeni mirni kolegij");
+    expect(host.textContent).toContain("Ogledni mirni kolegij");
   });
 });
 

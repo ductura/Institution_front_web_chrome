@@ -49,3 +49,18 @@ export const studentGradeHr = {
   reasonIs: (reason: string): string => `Razlog: ${reason}`,
   historyHeading: "Povijest ocjene",
 } as const;
+
+// IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own check against the rubric while writing. A personal note:
+// no grade, no level, no number or sum, never sent to the teacher.
+export const selfCheckHr = {
+  heading: "Samoprovjera po kriterijima",
+  note: "Osobna bilješka: vidite je samo Vi, u ovom pregledniku. Ne šalje se nastavniku i nije ocjena.",
+  part: (name: string) => `Dio: ${name}`,
+  wholeWork: "Tekst prije prvog poglavlja",
+  marks: { ispunjeno: "Mislim da je ispunjeno", radim: "Još radim na tome" },
+  markOf: (mark: string, criterion: string) => `${mark}: ${criterion}`,
+  overview: "Pregled po kriterijima",
+  status: { ispunjeno: "Označeno kao ispunjeno", radim: "U radu", neoznaceno: "Još nije označeno" },
+  inParts: (parts: string) => `u dijelovima: ${parts}`,
+  notSaved: "Bilješka se ne može spremiti u ovom pregledniku; vrijedi dok je stranica otvorena.",
+} as const;

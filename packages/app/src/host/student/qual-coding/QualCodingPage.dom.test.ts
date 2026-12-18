@@ -19,7 +19,7 @@ type Answer = { ok: true; status: number; body: unknown } | { ok: false; status:
 const M = "11111111-1111-4111-8111-111111111111";
 const C1 = { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Motivacija", description: "Zašto pristupa", order: 0 };
 const C2 = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", name: "Prepreke", description: "", order: 1 };
-const MATERIAL = { id: M, title: "Intervju A", kind: "interview", text: "Prvi izmišljeni redak.\n\nDrugi izmišljeni redak.", createdOn: "2026-04-01", segmentCount: 0, locked: false };
+const MATERIAL = { id: M, title: "Intervju A", kind: "interview", text: "Prvi sintetični redak.\n\nDrugi sintetični redak.", createdOn: "2026-04-01", segmentCount: 0, locked: false };
 const SEG = { id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", codeId: C2.id, paragraph: 2, start: 0, end: 5, quote: "Drugi", memo: "bilješka", createdOn: "2026-04-02" };
 const SEG_FIRST = { id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", codeId: C1.id, paragraph: 0, start: 0, end: 5, quote: "Prvi ", memo: null, createdOn: "2026-04-02" };
 const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body });
@@ -175,7 +175,7 @@ describe("QualCodingPage in the browser", () => {
     await type(host.querySelectorAll("textarea")[host.querySelectorAll("textarea").length - 1]!, " prva misao ");
     await click(button(t.markWholeAria.replace("{n}", "3")));
     const post = d.calls.find((c) => c.id === "student.qual-segments.post")!;
-    expect(post.input).toEqual({ params: { id: M }, query: undefined, body: { codeId: C1.id, anchor: { paragraph: 2, start: 0, end: 23, quote: "Drugi izmišljeni redak." }, memo: "prva misao" } });
+    expect(post.input).toEqual({ params: { id: M }, query: undefined, body: { codeId: C1.id, anchor: { paragraph: 2, start: 0, end: 23, quote: "Drugi sintetični redak." }, memo: "prva misao" } });
     expect(text()).toContain(t.marked);
   });
 
@@ -201,7 +201,7 @@ describe("QualCodingPage in the browser", () => {
     expect(d.calls.some((c) => c.id === "student.qual-segments.post")).toBe(false);
     select(lines[0]!, 5, lines[0]!, 15);
     await click(button(t.markSelected));
-    expect(d.calls.find((c) => c.id === "student.qual-segments.post")!.input.body).toEqual({ codeId: C1.id, anchor: { paragraph: 0, start: 5, end: 15, quote: "izmišljeni" } });
+    expect(d.calls.find((c) => c.id === "student.qual-segments.post")!.input.body).toEqual({ codeId: C1.id, anchor: { paragraph: 0, start: 5, end: 15, quote: "sintetični" } });
   });
 
   it("does not say the passage was marked when the server refuses or the answer is lost", async () => {

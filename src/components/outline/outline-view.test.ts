@@ -7,7 +7,7 @@ import { outlineTree, type OutlineRow } from "./outline-tree";
 
 // Invented headings only. Index:   0      1        2          3     4       5        6
 const levels = [1, 2, 3, 1, 2, 3, 4];
-const rows: OutlineRow[] = levels.map((level, i) => ({ entry: { id: `n${i}`, level, text: `Izmišljeno ${i}`, pos: i * 10 }, number: null }));
+const rows: OutlineRow[] = levels.map((level, i) => ({ entry: { id: `n${i}`, level, text: `Ogledno ${i}`, pos: i * 10 }, number: null }));
 const tree = outlineTree(rows);
 const at = (active: number, collapsed: readonly number[] = []) => activeRow(tree, rows, active, collapsedSet(tree, collapsed));
 

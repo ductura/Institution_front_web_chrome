@@ -60,7 +60,7 @@ async function openReview(page: Page, version: number | "empty" = 1, lastParagra
           { id: "a2", kind: "table", caption: "Prinosi", after: 2, section: "4" },
           { id: "a3", kind: "formula", caption: "a+b", after: 3, section: "4" },
         ] : [],
-        sources: [{ id: "s01", name: "Izmišljeni izvor", who: "I. Izmišljeni", year: "2020", blocks: ["2"] }],
+        sources: [{ id: "s01", name: "Ogledni izvor", who: "I. Ogledni", year: "2020", blocks: ["2"] }],
       });
     });
     document.body.appendChild(frame);

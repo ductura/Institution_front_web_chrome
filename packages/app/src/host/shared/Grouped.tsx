@@ -6,6 +6,8 @@ import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
 
 type Bucket<T> = { label: string; items: T[] };
+/** How the list is drawn: by the primary key, by the alternative one, or as one flat list. */
+export type GroupMode = "primary" | "secondary" | "flat";
 type Props<T> = {
   items: readonly T[];
   scope: string;
@@ -18,7 +20,7 @@ type Props<T> = {
   queryTrigger?: object;
   search?: (item: T) => string | readonly string[];
   count?: (items: readonly T[]) => number;
-  children: (items: readonly T[], expanded?: boolean, term?: string) => ReactNode;
+  children: (items: readonly T[], expanded?: boolean, term?: string, mode?: GroupMode) => ReactNode;
 };
 
 export function Grouped<T>({
@@ -169,10 +171,10 @@ export function Grouped<T>({
         </div>
       ) : focus ? (
         <FocusList key={mode + query} items={sequence} pager={pager}>
-          {subset => children(subset, true, term)}
+          {subset => children(subset, true, term, flat ? "flat" : (mode as GroupMode))}
         </FocusList>
       ) : flat ? (
-        <div className={animate ? css.reveal : undefined}>{children(visible, true, term)}</div>
+        <div className={animate ? css.reveal : undefined}>{children(visible, true, term, "flat")}</div>
       ) : (
         entries.map(([id, group]) => {
           const open = isOpen(id);
@@ -190,7 +192,7 @@ export function Grouped<T>({
                 <strong>{group.label}</strong>
                 <span>{count ? count(group.items) : group.items.length}</span>
               </button>
-              <div hidden={!open}>{children(group.items, open, term)}</div>
+              <div hidden={!open}>{children(group.items, open, term, mode as GroupMode)}</div>
             </section>
           );
         })

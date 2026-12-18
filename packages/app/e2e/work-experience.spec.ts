@@ -20,9 +20,9 @@ const RECEIPT = vector("student.submission.get", "potvrdeno");
 const PAYLOAD = (RECEIPT.receipt as { payload: { assignmentId: string; documentId: string; revision: number } }).payload;
 const ID = PAYLOAD.assignmentId;
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d42";
-const TITLE = "Izmišljeni seminar o gradskim vrtovima";
-const CHAPTER = "Izmišljeno poglavlje o susjedstvu";
-const PARAGRAPH = "Stanari su u izmišljenom vrtu dijelili sjeme, razgovarali o biljkama i zapisivali svoja opažanja.";
+const TITLE = "Ogledni seminar o gradskim vrtovima";
+const CHAPTER = "Ogledno poglavlje o susjedstvu";
+const PARAGRAPH = "Stanari su u oglednom vrtu dijelili sjeme, razgovarali o biljkama i zapisivali svoja opažanja.";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const VERSION_PATH = `/api/v1/works/${encodeURIComponent(PAYLOAD.documentId)}/versions/${PAYLOAD.revision}`;
 const VIEWS = [
@@ -54,9 +54,9 @@ async function institution(page: Page, initial: WorkState) {
     if (request.method() === "GET" && /^\/api\/v1\/works\/[^/]+\/versions\/[^/]+$/.test(path)) calls.versions.push(path);
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201",
+    role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201",
   } }));
-  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
     { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
   ] }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState }] } }));
@@ -304,12 +304,61 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
     await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
     // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
-    await expect.poll(() => gap.evaluate((el) => Math.abs(
-      el.getBoundingClientRect().width - el.closest("article")!.getBoundingClientRect().width,
-    ))).toBeLessThan(2);
+    await expect.poll(() => gap.evaluate((el) => {
+      // Reflow can replace the selected band between Playwright's lookup and evaluation.
+      const sheet = el.closest("article");
+      return sheet ? Math.abs(el.getBoundingClientRect().width - sheet.getBoundingClientRect().width) : Infinity;
+    })).toBeLessThan(2);
+    if (width !== 320) {
+      await expect(page.locator("[data-one-bar] a[aria-label^='Ductura'] svg").first()).toBeVisible();
+      if (width === 1440) await page.locator('[data-status-act="lekta"]').click();
+      else {
+        await page.locator('[data-student-tools] [data-toolbar-action="more"]').click();
+        await page.getByRole("menuitem", { name: "Lekta", exact: true }).click();
+      }
+      const lekta = page.getByRole("dialog", { name: "Lekta", exact: true });
+      await expect(lekta.locator('[data-lekta="cover"]')).toBeDisabled();
+      await expect(lekta.locator('[data-lekta="format"]')).toContainText("Uvod počinje brojem 1");
+      await lekta.locator('[data-lekta="check"]').click();
+      await expect(lekta.locator('[data-lekta-result="sections"]')).toContainText("Svi obvezni odjeljci postoje.");
+      await page.keyboard.press("Escape");
+      await expect(lekta.locator('[data-lekta="format"]')).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(lekta).not.toBeVisible();
+    }
     await gap.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await settle(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await page.screenshot({ path: info.outputPath(`introduction-${width}.jpg`), quality: 90, caret: "hide" });
+  }
+});
+
+test("Lekta and the Ductura mark stay inside the sample workspace", async ({ page }, info) => {
+  await sample(page, "dark");
+  const writing = page.locator("#writing");
+  const original = await writing.innerText();
+  const mark = page.locator('#head .brand img[src="./favicon.svg"]');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+    await expect(mark).toBeVisible();
+    await expect.poll(() => mark.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    if (width === 390) {
+      await page.locator(':is(#tools, #dock) [data-act="commands"]:visible').click();
+      await page.locator('#allTools [data-act="lekta"]').click();
+    } else await page.locator('#bottom [data-act="lekta"]').click();
+    const modal = page.locator("#modal");
+    await expect(modal.locator("#modalHeading")).toHaveText("Lekta");
+    for (const label of ["Naslovnica", "Oblik rada", "Izvori", "Usklađenost"]) await expect(modal).toContainText(label);
+    await settle(page);
+    await page.screenshot({ path: info.outputPath(`sample-lekta-${width}.jpg`), quality: 90 });
+    await modal.locator('[data-act="page"]').click();
+    await expect(modal.locator("#fontPrint")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(modal).not.toBeVisible();
+    await writing.focus();
+    await expect(writing).toBeFocused();
+    await expect(writing).toHaveCSS("outline-style", "none");
+    await expect(writing).toHaveCSS("box-shadow", "none");
+    expect(await writing.innerText()).toBe(original);
   }
 });

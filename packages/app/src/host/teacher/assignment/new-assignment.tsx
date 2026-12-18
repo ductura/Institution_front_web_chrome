@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@ductura/ui";
+import { Card, LinkArrow } from "@ductura/ui";
 
 import { createApi } from "@/client/api";
 import { readTeacherCourses } from "@/components/teacher/teacher-courses-read";
@@ -28,7 +28,7 @@ export default function NewAssignmentPage({ courseId }: { courseId?: string | st
           return selected ? <AssignmentForm key={selected.id} course={selected} cancelHref={href("/nastavnik/moji-kolegiji")} /> : (
             <Card title={t.title}>
               <p role="alert">{t.missing}</p>
-              <p><a href={href(path)}>{assignmentSetupHr.choose}</a></p>
+              <p><a href={href(path)}>{assignmentSetupHr.choose}<LinkArrow /></a></p>
             </Card>
           );
         }

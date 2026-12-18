@@ -22,9 +22,9 @@ for (const width of [1440, 390]) {
     const dialog = page.getByRole("dialog", { name: "Dodaj poglavlje" });
     const add = dialog.getByRole("button", { name: "Dodaj", exact: true });
     const title = dialog.getByRole("textbox", { name: "Naslov" });
-    const chapter = "Izmišljena analiza vrtova";
-    const subheading = "Izmišljeni uvjeti mjerenja";
-    const intro = "Izmišljeni uvodni pregled";
+    const chapter = "Ogledna analiza vrtova";
+    const subheading = "Ogledni uvjeti mjerenja";
+    const intro = "Ogledni uvodni pregled";
     await clickBarTool(page, "insert", /^Umetni ›/u);
     await page.getByRole("menuitem", { name: "Dodaj poglavlje" }).click();
     await add.click();

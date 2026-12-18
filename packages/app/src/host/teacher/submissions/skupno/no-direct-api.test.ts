@@ -10,7 +10,7 @@ const DIR = import.meta.dirname;
 describe("no direct API in the bulk actions", () => {
   it("source files hold no network primitive and no API URL", () => {
     const files = readdirSync(DIR).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f));
-    expect(files.length).toBeGreaterThanOrEqual(6);
+    expect(files.length).toBeGreaterThanOrEqual(5);
     for (const file of files) expect({ file, hit: FORBIDDEN.test(readFileSync(join(DIR, file), "utf8")) }).toEqual({ file, hit: false });
   });
 

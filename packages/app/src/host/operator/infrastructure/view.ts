@@ -44,7 +44,6 @@ export function hostReports(host: InfrastructureMetrics["host"]): boolean {
 }
 
 export const CONNECTION_ORDER = ["mainDatabase", "logsDatabase", "legalDatabase", "storage", "signing", "queue"] as const;
-export type ConnectionId = (typeof CONNECTION_ORDER)[number];
 
 /** How a connection's state reads at a glance: fine, broken, or not known. */
 export const toneOf: (state: ConnectionState) => Status = statusOf;

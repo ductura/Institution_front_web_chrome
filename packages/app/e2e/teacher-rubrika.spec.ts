@@ -21,16 +21,16 @@ const SOURCE = "b15e6f70-8192-4da4-8ea5-f6081829a015";
 const NEW_ID = "12345678-0000-4000-8000-000000000001";
 const DOCUMENT = "izmisljeni-rad-0001";
 const current = {
-  assignmentId: EDITED, courseId: course.id, versionNo: 2, title: "Izmišljeni seminar", instructions: "Upute za izmišljeni zadatak.",
+  assignmentId: EDITED, courseId: course.id, versionNo: 2, title: "Ogledni seminar", instructions: "Upute za ogledni zadatak.",
   workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: "2027-01-31T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["proofreading"], evidenceProfile: "basic", importAllowed: false, wordMin: 1500, wordMax: 2500,
 };
-const levels = (p: string) => [1, 2, 3].map((n) => ({ label: `${p} ${n}`, descriptor: `Izmišljeni opis ${n}.` }));
+const levels = (p: string) => [1, 2, 3].map((n) => ({ label: `${p} ${n}`, descriptor: `Ogledni opis ${n}.` }));
 type Criterion = { id: string; title: string; levels: { label: string; descriptor: string }[] };
 const criterion = (id: string, title: string): Criterion => ({ id, title, levels: levels(title) });
 const courses = { courses: [{ ...course, assignments: [
-  { id: EDITED, title: "Izmišljeni seminar", workType: "seminar_paper", opensAt: current.opensAt, dueAt: current.dueAt, currentVersion: 2, enrolledStudents: 3 },
-  { id: SOURCE, title: "Izmišljeni referat", workType: "essay", opensAt: current.opensAt, dueAt: current.dueAt, currentVersion: 1, enrolledStudents: 3 },
+  { id: EDITED, title: "Ogledni seminar", workType: "seminar_paper", opensAt: current.opensAt, dueAt: current.dueAt, currentVersion: 2, enrolledStudents: 3 },
+  { id: SOURCE, title: "Ogledni referat", workType: "essay", opensAt: current.opensAt, dueAt: current.dueAt, currentVersion: 1, enrolledStudents: 3 },
 ] }] };
 
 /** The fake server's rubrics: the version only counts up when a PUT carries the version that is stored. */
@@ -58,12 +58,12 @@ test("create: criteria taken over from another assignment are shown, can be edit
   const puts: Parameters<typeof fakeServer>[2] = [];
   await fakeServer(page, rubrics, puts);
   await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${course.id}`);
-  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni novi zadatak");
+  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni novi zadatak");
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
 
   await page.getByRole("button", { name: take.action }).click();
-  await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Izmišljeni referat` });
+  await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Ogledni referat` });
   await page.getByRole("button", { name: take.take }).click();
   await expect(page.getByText(take.taken(2))).toBeVisible();
   // Shown in the form before anything is saved, and editable.
@@ -122,8 +122,8 @@ test("edit: criteria are taken over from another assignment into the form and sa
   await page.goto(`/aplikacija/nastavnik/zadatak/${EDITED}/uredi`);
   await page.getByRole("button", { name: take.action }).click();
   const options = await page.getByLabel(take.assignment).locator("option").allTextContents();
-  expect(options).not.toContain(`${course.name}: Izmišljeni seminar`);
-  await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Izmišljeni referat` });
+  expect(options).not.toContain(`${course.name}: Ogledni seminar`);
+  await page.getByLabel(take.assignment).selectOption({ label: `${course.name}: Ogledni referat` });
   await page.getByRole("button", { name: take.take }).click();
   await expect(page.getByLabel("Naziv kriterija", { exact: true })).toHaveCount(2);
   expect(puts).toHaveLength(0);
@@ -134,9 +134,9 @@ test("edit: criteria are taken over from another assignment into the form and sa
 });
 
 test("the student reads the criteria of the assignment without points, sum or grade", async ({ page }) => {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201" } }));
-  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Izmišljeni kolegij", assignments: [
-    { id: EDITED, title: "Izmišljeni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-0201" } }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: course.id, name: "Ogledni kolegij", assignments: [
+    { id: EDITED, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
   ] }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: EDITED, workState: "in_progress" }] } }));
   await page.route(`**/api/v1/student/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
@@ -160,10 +160,10 @@ test("the teacher marks levels on a work, without a number, sum or order", async
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
   await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route(`**/api/v1/teacher/works/${DOCUMENT}`, (route) => route.fulfill({ json: {
-    documentId: DOCUMENT, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Izmišljena", assignmentId: EDITED,
+    documentId: DOCUMENT, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Ogledna", assignmentId: EDITED,
     state: "predano", prevDocumentId: null, nextDocumentId: null } }));
   await page.route(`**/api/v1/teacher/assignments/${EDITED}/rubric`, (route) => route.fulfill({ json: { version: 3, criteria: [criterion("tema", "Tema rada")] } }));
-  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/rubric`, (route) => route.fulfill({ json: { rubricVersion: 3, marks: [{ criterionId: "tema", level: 2, note: "Izmišljena napomena." }] } }));
+  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/rubric`, (route) => route.fulfill({ json: { rubricVersion: 3, marks: [{ criterionId: "tema", level: 2, note: "Ogledna napomena." }] } }));
   const definitionPath = `/api/v1/teacher/works/${DOCUMENT}/rubric-publication/definition`;
   await page.route("**" + definitionPath, (route) =>
     route.fulfill({ status: 404, json: { code: "not_found" } }));
@@ -176,7 +176,7 @@ test("the teacher marks levels on a work, without a number, sum or order", async
   await expect(page.getByRole("heading", { name: "Kriteriji ocjenjivanja" })).toBeVisible();
   await expect(page.getByText("Tema rada").first()).toBeVisible();
   // The stored mark (level 2, with its note) is shown as the server has it; no number, sum or order is named.
-  await expect(page.getByLabel("Bilješka za kriterij Tema rada")).toHaveValue("Izmišljena napomena.");
+  await expect(page.getByLabel("Bilješka za kriterij Tema rada")).toHaveValue("Ogledna napomena.");
   await expect(page.getByRole("radio", { checked: true })).toHaveCount(1);
   // Scoped to the rubric: the process view above it (N-06 timeline, origin share) legitimately shows its own percentages,
   // which are shares of the text's origin, not points; the rubric itself must name no number or sum.

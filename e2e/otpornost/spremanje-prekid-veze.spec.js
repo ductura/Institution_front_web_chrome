@@ -1,6 +1,6 @@
 // WEB-E2E-OTPORNOST e2e-spremanje-prekid-veze: scenariji otpornosti spremanja
 // razvojnog editora. Samo novi testovi; postojeći (editor-persists, dev-save-status)
-// ostaju kakvi jesu. Tekst je izmišljen. Stupci matrice dijele memorijski API
+// ostaju kakvi jesu. Tekst je ogledni. Stupci matrice dijele memorijski API
 // (workers: 1), pa se tekst jedinstveno označava stupcem i vremenom.
 import { test, expect } from '@playwright/test';
 import {

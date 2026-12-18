@@ -93,6 +93,24 @@ describe("DeclarationDialog (PD-10)", () => {
     expect(document.querySelector("dialog")?.textContent).not.toContain(t.staleNotice);
   });
 
+  it("the focus stays on the box after the server confirms (WCAG 2.4.3), and the box stays enabled", async () => {
+    const s = server(STALE);
+    const view = await show(s);
+    view.box().focus();
+    expect(document.activeElement).toBe(view.box());
+    await act(async () => view.box().click());
+    await settle();
+    expect(s.puts).toEqual([expect.objectContaining({ confirm: true })]);
+    expect(view.box().checked).toBe(true);
+    expect(view.box().disabled).toBe(false);
+    expect(document.activeElement).toBe(view.box());
+    // A second click on the held box sends nothing and keeps the focus.
+    await act(async () => view.box().click());
+    await settle();
+    expect(s.puts).toHaveLength(1);
+    expect(document.activeElement).toBe(view.box());
+  });
+
   it("an empty declaration cannot be confirmed from the dialog", async () => {
     const s = server({ ...DRAFT, draft: null });
     const view = await show(s);

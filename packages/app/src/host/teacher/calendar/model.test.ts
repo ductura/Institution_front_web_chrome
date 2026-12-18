@@ -9,8 +9,8 @@ const A1 = "00000000-0000-4000-8000-0000000000a1";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
 const item = (over: Partial<CalendarItem>): CalendarItem => ({
-  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Izmišljeni zadatak", label: null, state: null,
-  assignmentId: A1, courseId: C1, courseName: "Izmišljeni kolegij", mentorshipId: null, ...over,
+  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Ogledni zadatak", label: null, state: null,
+  assignmentId: A1, courseId: C1, courseName: "Ogledni kolegij", mentorshipId: null, ...over,
 });
 
 describe("weeks and ranges", () => {
@@ -54,7 +54,7 @@ describe("filters", () => {
   });
   it("lists the courses alphabetically, with one choice for items without a course last", () => {
     expect(courseOptions(items)).toEqual([
-      { value: C2, label: "Drugi kolegij" }, { value: C1, label: "Izmišljeni kolegij" }, { value: NO_COURSE, label: "Bez kolegija" },
+      { value: C2, label: "Drugi kolegij" }, { value: C1, label: "Ogledni kolegij" }, { value: NO_COURSE, label: "Bez kolegija" },
     ]);
     expect(courseOptions([])).toEqual([]);
   });
@@ -88,8 +88,8 @@ describe("links and lines", () => {
     expect(itemHref(item({ kind: "mentorship_milestone" }))).toBe("/nastavnik/radovi-uz-mentora");
   });
   it("writes the kind, the course, the state and the label", () => {
-    expect(metaText(item({}))).toBe("Rok zadatka, Izmišljeni kolegij");
-    expect(metaText(item({ kind: "extension", state: "requested", label: "Izmišljena oznaka" }))).toBe("Produljenje roka, Izmišljeni kolegij, Zatraženo, Izmišljena oznaka");
+    expect(metaText(item({}))).toBe("Rok zadatka, Ogledni kolegij");
+    expect(metaText(item({ kind: "extension", state: "requested", label: "Ogledna oznaka" }))).toBe("Produljenje roka, Ogledni kolegij, Zatraženo, Ogledna oznaka");
     expect(metaText(item({ kind: "mentorship_due", courseName: null }))).toBe("Rok mentoriranog rada");
   });
 });

@@ -2,12 +2,12 @@
 
 import { PageFrame, PageState } from "@ductura/ui";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { todayLine } from "./student/home/format";
 
 import {
-  appHref, MentoredWorks, readMentoredWorks, readTeacherCourses, TeacherCourses,
-  type MentoredWorksCall, type TeacherCoursesCall,
+  appHref, readTeacherCourses,
+  type TeacherCoursesCall,
 } from "../../../../src/components/index.ts";
 import { messagesHr as t } from "../../../../locales/hr.ts";
 import { createApi, goToSignIn, leaveFor, readSession, signInHref } from "../../../../src/client/api.ts";
@@ -24,12 +24,12 @@ import { courseRulesMessages } from "./teacher/course-rules/messages.hr";
 import { courseRulesPath } from "./teacher/course-rules/model";
 import { CourseTasks, InterruptedPublish } from "./teacher/assignment-facts/AssignmentFacts";
 import { assignmentCardMessages as card } from "./teacher/assignment-card/messages.hr";
-import { teacherShellHr } from "./teacher/shell/messages.hr";
 import { TeacherPage, type TeacherRead } from "./teacher/shell/TeacherPage";
 import { CourseQuestionnaires } from "./teacher/questionnaire/Questionnaires";
 import { CourseTeachingTeam } from "./teacher/teaching-team/TeachingTeam";
 import { CourseRhythm } from "./teacher/input-rhythm/mounts";
 import { WeeklyPlan } from "./student/courses/weekly-plan/WeeklyPlan";
+import desk from "./student/home/TasksDesk.module.css";
 import SignInScreen from "./signin/SignInScreen";
 import { signInViewOf, skipTarget } from "./signin/sign-in-view";
 
@@ -44,15 +44,6 @@ export function PendingPage() {
       <h1>{page.label}</h1>
       <p>{hostText.pending}</p>
     </section>
-  );
-}
-
-/** A public page not yet connected: outside the shell, so with its own main. */
-export function PublicPendingPage() {
-  return (
-    <main id="sadrzaj" tabIndex={-1}>
-      <PendingPage />
-    </main>
   );
 }
 
@@ -113,7 +104,6 @@ export function useTeacherRead<T>(base: Base, read: () => Promise<TeacherRead<T>
 }
 
 const coursesCall = () => createApi() as unknown as TeacherCoursesCall;
-const mentorshipsCall = () => createApi() as unknown as MentoredWorksCall;
 
 function useTeacherCourses(base: Base) {
   return useTeacherRead(base, async () => {
@@ -157,10 +147,10 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
           tasks={(c) => <CourseTasks course={c} />}
           extra={(c) => <>
             <CourseRhythm courseId={c.id} name={c.name} />
-            <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
+            <div className="acts"><a className={desk.open} href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {courseRulesMessages.cardLink}
             </a></div>
-            {c.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
+            {c.assignments.length > 0 && <div className="acts"><a className={desk.open} href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
               {courseCopyMessages.cardLink}
             </a></div>}
             <CourseTeachingTeam courseId={c.id} courseName={c.name} />
@@ -168,16 +158,4 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
             <WeeklyPlan courseId={c.id} role="teacher" assignments={c.assignments.map((a) => ({ id: a.id, title: a.title }))} />
           </>} />}
   </PageFrame>;
-}
-
-/** N-16 "Radovi uz mentora" over teacher.mentorships.get. */
-export function MentoredWorksPage() {
-  const { base } = useHost();
-  const [read, retry] = useTeacherRead(base, async () => {
-    const result = await readMentoredWorks(mentorshipsCall());
-    return result.kind === "ready" ? { kind: "ready", value: result.works } : result;
-  });
-  const mw = t.mentoredWorks;
-  return <TeacherPage title={mw.title} lead={mw.lead} loading={teacherShellHr.loadingMentorships} read={read} retry={retry} unavailable={mw.unavailable} retryLabel={mw.retry}
-    ready={(works) => <MentoredWorks works={works} />} />;
 }

@@ -124,13 +124,12 @@
   }
 }
 @keyframes settle {
+  /* Daniel 18. 12.: switching the grouping only fades the rows in; nothing slides down. */
   from {
     opacity: 0;
-    transform: translateY(7px);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

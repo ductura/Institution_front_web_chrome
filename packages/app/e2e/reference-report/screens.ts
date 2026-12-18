@@ -35,11 +35,11 @@ export const SCREENS: readonly ReportScreen[] = [
     reference: "m2-student-reference/snimke/pocetna-kolegiji",
   },
   {
-    id: "N-01", route: "/nastavnik/moji-kolegiji", role: "teacher", heading: "Moji kolegiji", content: "Izmišljeni kolegij nastavnika",
+    id: "N-01", route: "/nastavnik/moji-kolegiji", role: "teacher", heading: "Moji kolegiji", content: "Ogledni kolegij nastavnika",
     reference: "m2-nastavnik-reference/snimke/n01",
   },
   {
-    id: "N-16", route: "/nastavnik/radovi-uz-mentora", role: "teacher", heading: "Radovi uz mentora", content: "Izmišljeni diplomski rad",
+    id: "N-16", route: "/nastavnik/radovi-uz-mentora", role: "teacher", heading: "Radovi uz mentora", content: "Ogledni diplomski rad",
     reference: "m2-nastavnik-reference/snimke/n04-n16",
   },
 ];

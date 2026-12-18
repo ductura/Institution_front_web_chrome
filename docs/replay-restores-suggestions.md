@@ -2,7 +2,7 @@
 
 ## Ugovor i opseg
 
-Izvor je vlasnikov zahtjev u razgovoru 14. prosinca 2026.: dovršiti reprodukciju `restores` i `suggestions` za studenta i nastavnika, zadržati provjere integriteta i pripremiti tri odabrana izgleda. Spajanje u `main` nije dopušteno bez nove izričite potvrde.
+Izvor je vlasnikov zahtjev u razgovoru 14. prosinca 2026.: dovršiti reprodukciju `restores` i `suggestions` za studenta i nastavnika, zadržati provjere integriteta i pripremiti tri odabrana izgleda. Vlasnik je naknadno izričito odobrio spajanje; redoviti obvezni gateovi i dalje određuju smije li se provjereni commit spojiti.
 
 Rad se nastavlja na `df051b67ee997a03059d5ffd0d2e4c5b04eb9fb0` ([PR #2183](https://github.com/ductura/Institution_front_web_chrome/pull/2183)). Ranija lokalna grana nije dovršila prijenos prije prekida i nije pronađena u obnovljenom radnom prostoru ni među GitHub objektima. Zato se ne primjenjuje stari diff preko novog reproduktora. Novi main već uklanja prvotnu bezuvjetnu zabranu oznaka i ima zajednički N09, studentske nacrte, ciljanu navigaciju i provjeru predane verzije. Ti se ulazi zadržavaju.
 
@@ -47,7 +47,7 @@ Palete koriste boje iz tih priloga u zajedničkom rasporedu N09. To nisu tri zas
 
 **Što bi promjenu moglo oboriti na QA-i?** Označavanje običnog unosa kao vraćanja; gubitak dijela prihvaćenog prijedloga ili preklapanja; prikaz pogrešnog dokumenta „Prije”; gubitak zaštite predane verzije; različito značenje iste promjene između uloga; tekst koji ostaje nakon odjave; neobrazložena razlika prema referenci.
 
-## Provjere aktualnog nastavka
+## Provjere čitanja i prikaza reprodukcije
 
 Izvršeno na ovoj grani, s oglednim ugovornim odgovorima i stvarnim graditeljima kanonskih zapisa:
 
@@ -101,10 +101,10 @@ E2E_SKIP_BUILD=1 pnpm exec playwright test e2e/replay-annotations.spec.ts e2e/re
 
 ## Granice potvrđenog rezultata
 
-- Predmet promjene je čitanje i prikaz postojećih valjanih oznaka. Trenutačni `RestoreHost` vraća sadržaj kroz editor i ne poziva `work.restore.post`; postojeći prihvat prijedloga ne izdvaja uvijek primjenu u zaseban v4 segment. Ova grana ne tvrdi da će svaki takav postupak u produkciji proizvesti novu oznaku. To zahtijeva zasebnu provjeru puta spremanja.
+- Gornja mjerenja odnose se na čitanje i prikaz postojećih valjanih oznaka. Naknadni nastavak povezuje stvarno vraćanje i prihvaćanje s točno potvrđenim revizijama; njegov ugovor, trajni red oznaka i zasebne regresije opisani su u [Zapisivanju vraćanja i prihvaćenih prijedloga](replay-producers.md). Verzija dokumenta i dokaznog segmenta razlikuju se: obična izmjena dokumenta v4 legitimno se zapisuje kao segment v2.
 - Nastavnikova otvorena predaja zadržava provjeru potvrde, digesta, dokumenta, revizije i točnog heada kroz `loadSubmittedReplay`. Studentski ulaz zadržava postojeći gate potvrde i poslužiteljski odsječak predaje; ovdje mu nije dodana zasebna Ed25519 provjera potvrde.
 - Testovi telefona koriste dimenzije preglednika; nisu izvođenje na fizičkom iPhoneu ili Androidu. Ovdje nije proveden cijeli produkcijski stog s pravom predajom.
-- Tijekom rada `main` je napredovao na `b309df6ada5494808fbfe96364f8d672ee45d538` ([PR #2185](https://github.com/ductura/Institution_front_web_chrome/pull/2185)); usporedba pokazuje samo opt-in BrowserStack workflow, dokumentaciju, CI skripte i njihove testove. Reprodukcijski kod nije promijenjen. Ova pripremljena grana zadržava dokumentiranu bazu `df051b67`.
-- Neovisni pregled pomoćnog agenta otklonio je razlike trećeg ulaza, kaskade boja i podrijetla nakon praznine. To je savjetodavni pregled, ne kanonski review ili QA PASS. `main` i objava aplikacije čekaju vlasnikovu izričitu potvrdu i redovite gateove.
+- Tijekom početne pripreme `main` je napredovao na `b309df6ada5494808fbfe96364f8d672ee45d538` ([PR #2185](https://github.com/ductura/Institution_front_web_chrome/pull/2185)); tadašnja usporedba pokazala je samo opt-in BrowserStack workflow, dokumentaciju, CI skripte i njihove testove. Reprodukcijski kod nije promijenjen. Početna priprema koristila je bazu `df051b67`; konačni [PR #2187](https://github.com/ductura/Institution_front_web_chrome/pull/2187) spojen je kao `33841a2f2c05d604518ef9e3bd994d80f2964422`. Nastavak zapisivanja i njegova završna izgradnja te 34/34 pregledničke regresije dokumentirani su u [Zapisivanju vraćanja i prihvaćenih prijedloga](replay-producers.md).
+- Neovisni pregled pomoćnog agenta otklonio je razlike trećeg ulaza, kaskade boja i podrijetla nakon praznine. To je savjetodavni pregled, ne kanonski review ili QA PASS. Vlasnik je 14. prosinca 2026. izričito odobrio spajanje; redoviti obvezni gateovi i dalje određuju smije li se provjereni commit spojiti.
 
 `pnpm orch:overlap` i `pnpm orch:preflight` ne postoje u ovom repozitoriju.

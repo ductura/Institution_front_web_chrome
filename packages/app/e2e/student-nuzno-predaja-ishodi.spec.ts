@@ -14,8 +14,8 @@ import { generatedServer } from "./viz/server";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const CONFIRMED = {
-  submitted: false, currentRevision: 2, version: 5, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, uploads: [],
+  submitted: false, currentRevision: 2, version: 5, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, uploads: [],
   state: "confirmed", draft: null, declarationSha256: "d".repeat(64),
   payload: {
     declarationSchema: "ductura-declaration-v1", declarationId: "00000000-0000-4000-8000-0000000000d1", declarationVersion: 5,
@@ -30,8 +30,8 @@ const CONFIRMED = {
 const DOCUMENT = Buffer.from(JSON.stringify({
   nodes: [
     { id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Kućno kompostiranje u gradu [izvor] širi se među susjedima.", marks: [] }] },
-    { id: "8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46", type: "heading", level: 1, children: [{ type: "text", text: "2. Izmišljena analiza", marks: [] }] },
-    { id: "9c4f3e82-7d5a-4b01-86e3-f28a1b0d4c57", type: "paragraph", children: [{ type: "text", text: "Broj izmišljenih kućanstava [?] raste.", marks: [] }] },
+    { id: "8b3e2d71-6c4f-4a90-b5d2-e17f0a9c3b46", type: "heading", level: 1, children: [{ type: "text", text: "2. Ogledna analiza", marks: [] }] },
+    { id: "9c4f3e82-7d5a-4b01-86e3-f28a1b0d4c57", type: "paragraph", children: [{ type: "text", text: "Broj oglednih kućanstava [?] raste.", marks: [] }] },
   ],
   schemaVersion: 1,
 }));
@@ -114,7 +114,7 @@ for (const width of [390, 1280]) {
       // WEB-PREDAJA-SAZETO: the places are one card; its list opens under it.
       await openWorkFolds(page, ["Mjesta za izvor"]);
       await expect(page.getByRole("link", { name: "Odlomak 1 ([izvor])" })).toBeVisible();
-      await expect(page.getByRole("link", { name: "2. Izmišljena analiza, odlomak 1 ([?])" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "2. Ogledna analiza, odlomak 1 ([?])" })).toBeVisible();
       // WEB-V17-FORMAT-CHECK: the form check is real now; the invented text is below the invented 100-word minimum.
       // WEB-PREDAJA-SAZETO: the form check is one card; its list opens under it.
       await openWorkFolds(page, ["Pravila oblika"]);

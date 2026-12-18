@@ -37,11 +37,11 @@ describe("entry screen (DIZ-ULAZ-D)", () => {
   });
 
   it("stopped, it has one h1, the note and the reason, and is no status", () => {
-    const html = render("zaustavljeno", "Izmišljeno održavanje");
+    const html = render("zaustavljeno", "Ogledno održavanje");
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain("Zaustavljeno");
     expect(html).toContain("Pokušajte kasnije");
-    expect(html).toContain("<strong>Razlog:</strong> Izmišljeno održavanje");
+    expect(html).toContain("<strong>Razlog:</strong> Ogledno održavanje");
     expect(html).not.toContain('role="status"');
     expect(html).not.toContain("Traje dulje");
   });

@@ -5,7 +5,7 @@
 // and the pointer that stops at the end of a session. The geometry comes from the record (curve-model.ts); a click or
 // Enter chooses the session the panel below opens.
 import { useEffect, useRef } from "react";
-import { reducedMotion } from "@ductura/ui";
+import { LinkArrow, reducedMotion } from "@ductura/ui";
 import rough from "roughjs";
 
 import { annotate } from "../../public/landing/annotate";
@@ -322,7 +322,7 @@ export default function WorkCurve({ curve, rows, chosen, onChoose, replayHref }:
             <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 2.5v10l2.8-2.6 1.9 4.1 1.8-.8-1.9-4.1H12z" /></svg>
             {text.actionChoose}
           </span>
-          {replayHref !== null && <a className={styles.actionLink} href={replayHref}>{text.actionReplay}</a>}
+          {replayHref !== null && <a className={styles.actionLink} href={replayHref}>{text.actionReplay}<LinkArrow /></a>}
         </p>
         <p className={styles.curveHint}><i className={styles.goldKey} aria-hidden="true" />{curve.unit === "minutes" ? text.curveHintMinutes : text.curveHint}</p>
       </div>

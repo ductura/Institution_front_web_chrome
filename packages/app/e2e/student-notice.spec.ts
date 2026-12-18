@@ -3,11 +3,11 @@ import { expect, test, type Page } from "./fixtures/test";
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 const PATH = `/student/zadatak/${ID}`;
 const API = `**/api/v1/student/assignments/${ID}/notice`;
-const TITLE = "Izmišljeni seminar o kompostiranju";
+const TITLE = "Ogledni seminar o kompostiranju";
 const TIME = "2026-11-03T09:20:00.000Z";
 const notice = {
   assignmentId: ID, versionNo: 2, templateVersion: 1, title: TITLE,
-  instructions: "Opišite izmišljeni pokus kompostiranja.",
+  instructions: "Opišite ogledni pokus kompostiranja.",
   workType: "seminar_paper", opensAt: "2025-11-02T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading"], evidenceProfile: "basic",
   wordMin: 1500, wordMax: 3000, readAt: null, acknowledgedAt: null,
@@ -15,7 +15,7 @@ const notice = {
 
 async function studentSession(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
   }));
 }
 

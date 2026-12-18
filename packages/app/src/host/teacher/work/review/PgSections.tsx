@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, LinkArrow, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createPortal } from "react-dom";
@@ -126,7 +126,7 @@ export function Notes({ documentId, extras }: { documentId: string; extras: Revi
 const PLACE_COLUMNS = (jumpHref: string): readonly DataTableColumn<Place>[] => [
   { id: "when", header: t.colWhen, cell: (row) => row.when },
   { id: "what", header: t.colWhat, cell: (row) => row.what },
-  { id: "jump", header: t.colJump, cell: (row) => <a href={replayLink(jumpHref, "review", { kind: "place", at: row.at })} data-jump={row.at}>{t.placesJump}</a> },
+  { id: "jump", header: t.colJump, cell: (row) => <a href={replayLink(jumpHref, "review", { kind: "place", at: row.at })} data-jump={row.at}>{t.placesJump}<LinkArrow /></a> },
 ];
 
 /** „Važna mjesta”: no automatic playback, no live region; a place can locate the containing session only. */

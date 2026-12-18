@@ -22,9 +22,9 @@ const ID = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const T1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
 const T2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
 const links = { syllabus: null, merlin: null, studomat: null, examTerms: null };
-const bare = { courseId: ID, name: "Uvod u izmišljenu povijest", academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [], links, source: null, retrievedAt: null };
+const bare = { courseId: ID, name: "Uvod u oglednu povijest", academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [], links, source: null, retrievedAt: null };
 const full = {
-  ...bare, ects: 5.5, semester: "winter", status: "mandatory", holder: "Izmišljena Nastavnica",
+  ...bare, ects: 5.5, semester: "winter", status: "mandatory", holder: "Ogledna Nastavnica",
   hours: [{ form: "P", hours: 30 }, { form: "S", hours: 15 }],
   links: { ...links, merlin: "https://merlin.example.invalid/kolegij" },
   source: "isvu_public", retrievedAt: "2026-10-01T08:00:00.000Z",
@@ -80,27 +80,27 @@ describe("Stranica kolegija", () => {
   });
 
   it("draws the syllabus of the course, read for this course only (NF-KOL-SILABUS-WEB)", async () => {
-    syllabus.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, syllabus: { summary: "Izmišljeni sažetak silabusa.", outcomes: [], units: [], gradingNote: null, source: "teacher", enteredByRole: "holder", enteredAt: "2026-12-01T10:00:00.000Z" } } });
+    syllabus.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, syllabus: { summary: "Ogledni sažetak silabusa.", outcomes: [], units: [], gradingNote: null, source: "teacher", enteredByRole: "holder", enteredAt: "2026-12-01T10:00:00.000Z" } } });
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(syllabus).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
-    expect(host.querySelector('[data-testid="silabus"]')?.textContent).toContain("Izmišljeni sažetak silabusa.");
+    expect(host.querySelector('[data-testid="silabus"]')?.textContent).toContain("Ogledni sažetak silabusa.");
   });
 
   it("opens the extension request under a task still open, never under a submitted one (NF-S-PRODULJ-WEB)", async () => {
-    const host = await page(ok({ course: bare, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted")], passingRules: null }));
-    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Izmišljeni esej"]')).not.toBeNull();
-    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Izmišljeni sažetak"]')).toBeNull();
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Ogledni esej", "in_progress"), task(T2, "Ogledni sažetak", "submitted")], passingRules: null }));
+    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Ogledni esej"]')).not.toBeNull();
+    expect(host.querySelector('button[aria-label="Zahtjev za produljenje roka: Ogledni sažetak"]')).toBeNull();
     expect(host.querySelector('[data-testid="produljenje-panel"]')).toBeNull();
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Zahtjev za produljenje roka: Izmišljeni esej"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Zahtjev za produljenje roka: Ogledni esej"]')!.click());
     expect(host.querySelectorAll('[data-testid="produljenje-panel"]')).toHaveLength(1);
   });
 
   it("draws the header, the tasks, the rules and the links of a full answer", async () => {
-    const host = await page(ok({ course: full, assignments: [task(T1, "Izmišljeni esej", "in_progress"), task(T2, "Izmišljeni sažetak", "submitted"), task(T3, "Izmišljeni prikaz", "not_started", "2020-03-02T10:00:00.000Z")], passingRules: rules }));
+    const host = await page(ok({ course: full, assignments: [task(T1, "Ogledni esej", "in_progress"), task(T2, "Ogledni sažetak", "submitted"), task(T3, "Ogledni prikaz", "not_started", "2020-03-02T10:00:00.000Z")], passingRules: rules }));
     expect(course).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
     expect(host.querySelector("h1")?.textContent).toBe(bare.name);
     const text = host.textContent ?? "";
-    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Izmišljena Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "Rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
+    for (const s of ["2026./27.", "Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "30 P, 15 S", "Osnovni podaci iz ISVU-a", "Predano 1 od 3", "Rok je prošao", "Nastavi pisati", "Kako se polaže", "7. tjedan", "nema", "50 % za prolaz", "Predan esej.", "izvrstan", "dovoljan", "Izvor: nositelj kolegija"]) expect(text).toContain(s);
     // DIZ-KARTICE-KOLEGIJ-STUDENT: each element is a card; the sum and the pass mark follow the cards.
     const elements = host.querySelector('ul[aria-label="Elementi provjere"]');
     expect(Array.from(elements?.querySelectorAll(":scope > li") ?? []).map((li) => li.textContent)).toEqual([
@@ -114,7 +114,12 @@ describe("Stranica kolegija", () => {
     expect(host.textContent).toContain("Ukupno 50, 50 % za prolaz");
     expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).not.toBeNull();
     expect(host.querySelector(`a[href="/aplikacija/student/radni-prostor/${T2}/predaja/potvrda"]`)).not.toBeNull();
-    expect(host.querySelector('a[href="https://merlin.example.invalid/kolegij"]')?.textContent).toBe("Merlin");
+    const merlin = host.querySelector('a[href="https://merlin.example.invalid/kolegij"]');
+    expect(merlin?.textContent).toBe("Merlin (otvara se u novoj kartici)");
+    expect(merlin?.getAttribute("target")).toBe("_blank");
+    expect(merlin?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(merlin?.querySelector("svg[aria-hidden='true'][data-link-arrow='external']")).not.toBeNull();
+    expect(merlin?.querySelector("span.visually-hidden")?.textContent).toBe(" (otvara se u novoj kartici)");
     expect(host.querySelector('a[href="/aplikacija/student/moji-kolegiji"]')).not.toBeNull();
     // DIZ-KARTICE-KOLEGIJI: no style attribute; the only one jsdom shows is the task card's bar, set through the CSSOM.
     expect(Array.from(host.querySelectorAll("[style]")).map((e) => e.getAttribute("style")).filter((s) => !/^--left: [\d.]+;$/u.test(s ?? ""))).toEqual([]);
@@ -139,7 +144,7 @@ describe("Stranica kolegija", () => {
 
   it("names the rules as the teacher does and lists the required literature next to the links", async () => {
     literature.mockResolvedValue(ok({ sources: [
-      { id: "s1", record: { id: "s1", type: "book", authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }], year: 2019, title: "Izmišljena povijest", publisher: "Izmišljena naklada" } },
+      { id: "s1", record: { id: "s1", type: "book", authors: [{ kind: "person", family: "Ogledna", given: "Ana" }], year: 2019, title: "Ogledna povijest", publisher: "Ogledna naklada" } },
       { id: "s2", record: { id: "s2", type: "book", authors: [{ kind: "organization", name: "Zavod za primjere" }], year: 2017, title: "Kratki uvod", publisher: "Zavod za primjere" } },
     ] }));
     const host = await page(ok({ course: full, assignments: [], passingRules: rules }));
@@ -148,10 +153,10 @@ describe("Stranica kolegija", () => {
     const lit = host.querySelector('section[aria-labelledby="kolegij-literatura"]');
     expect(lit?.textContent).toContain("2 naslova");
     expect(Array.from(lit?.querySelectorAll("li") ?? []).map((li) => li.textContent)).toEqual([
-      "Izmišljena povijestA. Izmišljena, Izmišljena naklada, 2019.",
+      "Ogledna povijestA. Ogledna, Ogledna naklada, 2019.",
       "Kratki uvodZavod za primjere, 2017.",
     ]);
-    expect(host.querySelector('section[aria-labelledby="kolegij-vise"]')?.textContent).toBe("PovezniceMerlinmaterijali s nastave");
+    expect(host.querySelector('section[aria-labelledby="kolegij-vise"]')?.textContent).toBe("PovezniceMerlin (otvara se u novoj kartici)materijali s nastave");
     expect(await violations(host)).toEqual([]);
   });
 
@@ -182,9 +187,9 @@ describe("Stranica kolegija", () => {
 
   it("a failed announcements read does not hide the course page, and does not say there are none", async () => {
     announcements.mockResolvedValue({ ok: false, status: 503 });
-    const host = await page(ok({ course: bare, assignments: [task(T1, "Izmišljeni esej", "in_progress")], passingRules: null }));
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Ogledni esej", "in_progress")], passingRules: null }));
     await act(async () => { await new Promise((done) => setTimeout(done, 0)); });
-    expect(host.textContent).toContain("Izmišljeni esej");
+    expect(host.textContent).toContain("Ogledni esej");
     expect(host.textContent).toContain("Obavijesti kolegija trenutačno nisu dostupne.");
     expect(host.textContent).not.toContain("još nije objavio obavijest");
   });
