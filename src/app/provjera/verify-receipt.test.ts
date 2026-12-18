@@ -7,7 +7,7 @@ const code = { receiptId: "00000000-0000-4000-8000-00000000c0de", fingerprint: "
 const metadata = {
   submittedAt: "2026-11-20T10:15:30.123456Z",
   signedAt: "2026-11-20T10:15:31.654321Z",
-  keyId: "izmisljeni-kljuc-potvrde",
+  keyId: "06e3fd8fda29bb60",
 };
 
 function respond(body: object, status = 200) {
