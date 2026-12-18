@@ -588,7 +588,7 @@ describe("3d-1c QA t. 8: the rest of the table", () => {
     ["a removed letter", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga fraz", 10, 11))],
     ["another phrase", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga riječ", 11, 11))],
     ["a second replace", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga fraza", 11, 11).insertText("z", 1))],
-    ["a change in two blocks", (t: Setup) => t.view.dispatch(t.editor.state.tr.delete(14, 15).insertText(" druga fraza", 11, 11))],
+    ["a change in two blocks", (t: Setup) => t.view.dispatch(t.editor.state.tr.replaceWith(11, 15, t.editor.schema.text(" druga fraza")))],
   ])("ED-KEYLESS-FRAZA-WEB: a dictated phrase whose change also brings %s is unattributed", async (_name, act) => {
     const t = setup(["Prva fraza\u00a0", "Drugi odlomak"]);
     t.select(11);
