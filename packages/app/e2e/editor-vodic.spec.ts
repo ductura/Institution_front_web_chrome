@@ -1,0 +1,127 @@
+// ED-VODIC: the first work opens the spotlight tour ("Vodič") by itself, focus on its "Dalje" button. Only "Završi" or
+// "Preskoči vodič" mark it seen; a tour closed with Esc (or left open and reloaded) comes back next time. Pomoć > Vodič
+// starts it again at any time. Invented assignment, invented server.
+import { axe, hiddenFocus, setTheme } from "./a11y/check";
+
+import { expect, test, type Page } from "./fixtures/test";
+
+const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5b";
+const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e2a";
+const SCOPE = "b".repeat(64);
+const TAG = "izmisljena-oznaka-prijave-0005";
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
+
+async function server(page: Page) {
+  await page.route("**/api/v1/me", (route) => route.fulfill({
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+  }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o planinskim stazama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    ] }] },
+  }));
+  await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
+    json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
+  }));
+  // evidence/open: the shared fake answers with the contract's own opened work (fixtures/test).
+}
+
+const tour = (page: Page) => page.locator('[role="dialog"][aria-labelledby="tour-title"]');
+const editor = (page: Page) => page.locator('.ProseMirror[contenteditable="true"]').first();
+
+async function open(page: Page) {
+  await page.goto(PATH);
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+}
+
+/** The tour stays away: it would have come 700 ms after opening. */
+async function staysAway(page: Page) {
+  await page.waitForTimeout(2000);
+  await expect(tour(page)).toHaveCount(0);
+}
+
+test("the first work opens the tour by itself, focus on Dalje; Dalje and Natrag step through it", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await expect(tour(page)).toBeVisible();
+  await expect(tour(page)).toContainText(/1 od \d+/u);
+  await expect(tour(page).getByRole("heading", { name: "Načini rada" })).toBeVisible();
+  await expect(tour(page).getByRole("button", { name: "Dalje" })).toBeFocused();
+  await expect(tour(page).getByRole("button", { name: "Natrag" })).toHaveCount(0);
+  await tour(page).getByRole("button", { name: "Dalje" }).click();
+  await expect(tour(page)).toContainText(/2 od \d+/u);
+  await tour(page).getByRole("button", { name: "Natrag" }).click();
+  await expect(tour(page)).toContainText(/1 od \d+/u);
+  await expect(tour(page).getByRole("heading", { name: "Načini rada" })).toBeVisible();
+});
+
+test("the tour locks the editor behind it: a click on the sheet does not reach it", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await expect(tour(page)).toBeVisible();
+  const sheetBox = await editor(page).boundingBox();
+  await page.mouse.click(sheetBox!.x + 8, sheetBox!.y + 8);
+  await expect(tour(page)).toBeVisible();
+  await expect(editor(page)).not.toBeFocused();
+});
+
+test("left open or closed with Esc, the tour comes back with the next visit", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await expect(tour(page)).toBeVisible();
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await expect(tour(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tour(page)).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await expect(tour(page)).toBeVisible();
+});
+
+test("'Preskoči vodič' marks it seen: it does not come back by itself", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await tour(page).getByRole("button", { name: "Preskoči vodič" }).click();
+  await expect(tour(page)).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await staysAway(page);
+});
+
+test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it", async ({ page }) => {
+  await server(page);
+  await open(page);
+  await expect(tour(page)).toBeVisible();
+  const next = tour(page).getByRole("button", { name: "Dalje" });
+  while (await next.count()) await next.click();
+  await tour(page).getByRole("button", { name: "Završi" }).click();
+  await expect(tour(page)).toHaveCount(0);
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await staysAway(page);
+  await page.getByRole("button", { name: "Pomoć", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Vodič" }).click();
+  await expect(tour(page)).toBeVisible();
+  await expect(tour(page)).toContainText(/1 od \d+/u);
+});
+
+for (const width of [390, 1280]) {
+  for (const theme of ["dark", "light"] as const) {
+    test(`a11y: ${width} px, ${theme}: the tour passes axe, no overflow, focus stays on its card`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await setTheme(page, theme);
+      await server(page);
+      await open(page);
+      await expect(tour(page)).toBeVisible();
+      await axe(page, test.info(), `vodic ${width} ${theme}`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow).toBe(0);
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press("Tab");
+        expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"][aria-labelledby="tour-title"]'))).toBe(true);
+      }
+      expect(await hiddenFocus(page)).toEqual([]);
+    });
+  }
+}

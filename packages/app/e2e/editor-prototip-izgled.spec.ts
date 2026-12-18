@@ -419,12 +419,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // The "Prvi koraci" guide opens by itself with the first work and lies over the bar; Escape closes it
-    // (first-steps.spec.ts), so the clicks below reach the tabs.
-    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+    // The "Vodič" tour opens by itself with the first work and lies over the bar; Escape closes it
+    // (editor-vodic.spec.ts), so the clicks below reach the tabs.
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading").first().press("Escape");
+      await page.keyboard.press("Escape");
       await expect(guide).toBeHidden();
     }
     // The student package puts Mentor first and uses icons above the labels.
@@ -498,10 +498,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   // ED-PROTOTIP-USKLADI (7, list): the sheet against editor.css `.sheet` (105), `#ed` (106-115), `.status` (76), the phone (300-319).
   async function closeGuide(page: Page) {
-    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading").first().press("Escape");
+      await page.keyboard.press("Escape");
       await expect(guide).toBeHidden();
     }
   }
@@ -875,10 +875,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1280: the sources' search shows its whole placeholder and shares one row with the buttons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await open(page);
-    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading").first().press("Escape");
+      await page.keyboard.press("Escape");
       await expect(guide).toBeHidden();
     }
     await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Izvori/u }).click();

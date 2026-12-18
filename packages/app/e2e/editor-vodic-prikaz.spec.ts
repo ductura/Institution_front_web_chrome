@@ -1,5 +1,5 @@
-// ED-CIJELI: "Prvi koraci" is in the Prikaz menu (last row, hint "kratak uvod") and opens the guide from there, also
-// after the first-visit notice was skipped; focus lands on its heading, Esc closes it. Invented assignment, invented server.
+// ED-VODIC: "Vodič" is in the Prikaz menu (last row, hint "obilazak sučelja") and starts the tour from there, also
+// after the first-visit tour was skipped; Esc closes it. Invented assignment, invented server.
 import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
@@ -24,32 +24,31 @@ async function open(page: Page) {
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 }
 
-// The guide asked for is a modal dialog (prototype #dlg); the notice beside the sheet stays a region.
-const guide = (page: Page) => page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+const tour = (page: Page) => page.locator('[role="dialog"][aria-labelledby="tour-title"]');
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
-test("Prikaz offers 'Prvi koraci' with its hint and opens the guide on its heading", async ({ page }) => {
+test("Prikaz offers 'Vodič' with its hint and starts the tour on its first step", async ({ page }) => {
   await open(page);
   await skipGuide(page);
-  await expect(guide(page)).toHaveCount(0);
+  await expect(tour(page)).toHaveCount(0);
 
   await clickBarTool(page, "view", /^Prikaz ›/u);
-  const item = page.getByRole("menuitem", { name: /^Prvi koraci/ });
+  const item = page.getByRole("menuitem", { name: /^Vodič/ });
   await expect(item).toBeVisible();
-  await expect(item).toContainText("kratak uvod");
+  await expect(item).toContainText("obilazak sučelja");
   await item.click();
 
-  await expect(guide(page)).toBeVisible();
-  await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
-  await expect(guide(page)).toContainText("Prvi koraci 1 od 3");
-  await guide(page).getByRole("button", { name: "Dalje" }).click();
-  await expect(guide(page)).toContainText("Prvi koraci 2 od 3");
+  await expect(tour(page)).toBeVisible();
+  await expect(tour(page).getByRole("heading", { name: "Načini rada" })).toBeVisible();
+  await expect(tour(page)).toContainText(/1 od \d+/u);
+  await tour(page).getByRole("button", { name: "Dalje" }).click();
+  await expect(tour(page)).toContainText(/2 od \d+/u);
 
-  await guide(page).getByRole("heading", { name: "Naredbe s /" }).press("Escape");
-  await expect(guide(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(tour(page)).toHaveCount(0);
   // Seen once, it stays away by itself, but the menu still opens it.
   await clickBarTool(page, "view", /^Prikaz ›/u);
-  await page.getByRole("menuitem", { name: /^Prvi koraci/ }).click();
-  await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
+  await page.getByRole("menuitem", { name: /^Vodič/ }).click();
+  await expect(tour(page).getByRole("heading", { name: "Načini rada" })).toBeVisible();
 });
