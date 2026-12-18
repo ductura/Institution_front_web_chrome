@@ -5,6 +5,10 @@ import * as entry from "./index";
 // DAN-927 (927-b1): the public names of the editor-core entry @/editor.
 // A change here is a change of the package surface and needs review.
 const PUBLIC_NAMES = [
+    // ED-OGL-POPISI: the document v5 editor (extensions-v5.ts).
+    "BLOCK_ATOM_FIELDS_V5", "BulletItemV5", "ImageV5", "MAX_EDITOR_LIST_LEVEL", "OrderedItemV5", "ParagraphV5",
+    "SchemaV5Marker", "Strike", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "isEditorV5",
+    "listItemBackspaceV5", "listItemEnterV5", "pastedListLevel", "shiftListLevel", "tiptapToCanonicalV5",
     "ArrowCollapse", "BULLET_ITEM", "BULLET_ITEM_HTML_ATTRIBUTE", "BULLET_ITEM_HTML_VALUE", "BULLET_MARKER",
     "BulletItem", "CITATION", "CITATION_HTML_ATTRIBUTE",
     "CITATION_LOCATOR_HTML_ATTRIBUTE", "CITATION_SOURCE_HTML_ATTRIBUTE", "CITATION_UNMARK_META",

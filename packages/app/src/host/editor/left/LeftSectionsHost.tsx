@@ -116,7 +116,7 @@ const parseDayStart = (raw: unknown): DayStart | null => {
 function useDailyGoal(workId: string | undefined, total: number, now: Date): { written: number; goal: number } | null {
   const [plan] = useDeviceValue("plan", workId ?? "", parsePlan, EMPTY_PLAN);
   const [start, setStart] = useDeviceValue("day-start", workId ?? "", parseDayStart, null);
-  const day = zagrebDay(now);
+  const day = zagrebDay(now.toISOString()) ?? "";
   // An empty count is the text not read yet, so the day starts at the first words the page knows.
   useEffect(() => { if (workId && total > 0 && start?.day !== day) setStart({ day, words: total }); }, [workId, total, start?.day, day, setStart]);
   if (!workId || !plan.goal) return null;

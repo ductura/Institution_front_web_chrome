@@ -326,7 +326,11 @@
 }
 
 /* ED-OGL-6 §12: the save chip as the sample's `saveState` button (.saved), opening "Spremanje". */
-.chipBtn { margin: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; min-block-size: 32px; }
+.chipBtn { margin: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; min-block-size: 39px; }
+/* The sample's `.saved .icon { color: var(--green) }` and its gold `--btn` on "Predaj rad" (theme.css, both themes). */
+:root[data-editor-look] .one .savedChip:not([data-save="err"]) svg, :root[data-editor-look] .one .savedChip:not([data-save="err"]) svg * { stroke: var(--ogl-green); }
+:root[data-editor-look] .one .acts .pri { background: var(--ogl-btn); }
+:root[data-editor-look] .one .acts .pri:hover { background: var(--ogl-btn-hover); }
 .chipBtn:hover { color: var(--ink, inherit); }
 .chipBtn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
 /* ED-OGL-1: the sample's mobile.css head: brand 1.55rem from 1090 px, 1.32rem from 382 px; the role button keeps its eye only from 920 px (.role span). */

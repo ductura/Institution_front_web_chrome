@@ -67,8 +67,8 @@ describe("rail footer", () => {
     try {
       // The first visit of the day keeps the count it finds, so nothing is written yet.
       expect(await footText("rad-cilj", now)).toBe("Današnji cilj0 % | 0% | 0 od 700 riječi");
-      expect(JSON.parse(localStorage.getItem(storageKey("day-start", "rad-cilj"))!)).toEqual({ day: zagrebDay(now), words: 1200 });
-      localStorage.setItem(storageKey("day-start", "rad-cilj"), JSON.stringify({ day: zagrebDay(now), words: 1000 }));
+      expect(JSON.parse(localStorage.getItem(storageKey("day-start", "rad-cilj"))!)).toEqual({ day: zagrebDay(now.toISOString()), words: 1200 });
+      localStorage.setItem(storageKey("day-start", "rad-cilj"), JSON.stringify({ day: zagrebDay(now.toISOString()), words: 1000 }));
       expect(await footText("rad-cilj", now)).toBe("Današnji cilj29 % | 29% | 200 od 700 riječi");
       // Without a goal in the plan the foot stays the work's scope.
       expect(await footText("rad-bez-cilja", now)).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");

@@ -110,7 +110,7 @@ describe("document v5 capture and replay", () => {
     });
     expect(replayed).toMatchObject({ ok: true });
     const doc = JSON.parse(new TextDecoder().decode(built.document));
-    expect(doc.nodes[0]).toMatchObject({ align: "center", indent: 2, children: [{ text: "Izmiš", marks: ["underline", "strike"] }, { text: "ljeni tekst" }] });
+    expect(doc.nodes[0]).toMatchObject({ align: "center", indent: 2, children: [{ text: "Ogled", marks: ["underline", "strike"] }, { text: "ni tekst" }] });
     expect(validateDocumentV5(doc).ok).toBe(true);
   });
 

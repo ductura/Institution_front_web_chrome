@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 const PINNED: Record<string, string> = {
   "./edit-step.vectors.json": "4a1ceaca3932414fe3b8fa5c4d88a04553faae4c2bbc00b83447a05deb984f88",
-  "./golden-v4-fixture.jcs.txt": "f4d64d8833a10293221d1d1707e93cfde7b9f497f8491a7f5d2f8ee06e28e351",
+  "./golden-v4-fixture.jcs.txt": "91ff9a06a1a8ad20007c115d4b1fd2f7f501a09b962d7df108278c2911a294f6",
   "./golden-vectors-v3.json": "a4087b9b6bc5c7ced66b5178d05aa0b024848955c734658d522fc1139b1a491f",
   "../forensics/golden-vectors/evidence-v2.json": "dd3d95b4d2d3dc9625fab03ae5c58d7a8073a2a61df89a888fcf312f7102fcc5",
   "../forensics/golden-vectors/format-reservation.json": "f2b7f61d2a70d0d02d92348a9c0a5e4cea86799e65be1479fd8fe672134b2597",

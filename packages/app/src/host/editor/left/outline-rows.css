@@ -38,10 +38,10 @@
   flex: none; inline-size: 20px; min-inline-size: 0; padding: 0; align-self: center; justify-content: center; min-block-size: 0; block-size: 28px;
 }
 
-/* Chapter rows: 40 px (STUD-2 round 7), 8 px padding, 10 px gap, .912rem at 460; the number muted; the current row gold on the soft ground at 570. */
+/* Chapter rows: the sample's .chapter, 35 px, 6/8 px padding, 10 px gap, .912rem at 460; the number muted; the current row gold on the soft ground at 570. */
 :root[data-editor-look] .outline__item { position: relative; }
 :root[data-editor-look] .outline__item.l2 > .outline__link {
-  min-block-size: max(40px, var(--target)); gap: 10px; padding: 8px; align-items: center; font-size: 0.912rem; font-weight: 460;
+  min-block-size: max(35px, var(--target)); gap: 10px; padding: 6px 8px; align-items: center; font-size: 0.912rem; font-weight: 460;
 }
 :root[data-editor-look] .outline__item.l2 > .outline__link > .rt { font-weight: 460; }
 :root[data-editor-look] .outline__link > .rnum { min-inline-size: 17px; text-align: center; font-size: inherit; color: var(--ink-3); }
@@ -82,7 +82,7 @@
 @media (min-width: 1091px) {
   :root[data-editor-look] aside [data-density="airy"] ol.outline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin: 0; }
   :root[data-editor-look] aside [data-density]:not([data-density="dense"]) .outline__item.l2 > .outline__link {
-    min-block-size: max(42px, var(--target));
+    min-block-size: max(35px, var(--target));
   }
   :root[data-editor-look] aside .outline__item:has(> [aria-current="location"]) { border-radius: 8px; }
   :root[data-editor-look] aside .outline__item > .outline__link[aria-current="location"] { background: transparent; }

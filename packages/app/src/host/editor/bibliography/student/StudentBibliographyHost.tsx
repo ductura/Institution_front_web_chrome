@@ -38,9 +38,10 @@ type Props = {
   /**
    * ED-OGL-7: drawn inside the sample's "Uskladi literaturu" window (sample tools.js `bibliography`, opened from the
    * sources list, which also draws "Uvezi"): the sample's note, one box per source and its footer, then our own state of
-   * the literature as folded sample rows. Called when the window closes.
+   * the literature as folded sample rows. Called when the window closes. Without it (the sources list's own inline
+   * literature) only our state of the literature is drawn.
    */
-  inWindow: { onClose: () => void };
+  inWindow?: { onClose: () => void };
 };
 
 const MAX_FILE = 1_000_000;
@@ -186,8 +187,8 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
   const cited = stats.filter((s) => s.places.length > 0).length;
   return <div className={styles.content}>
-    <SampleSync json={json} sources={sources} style={style} onClose={inWindow.onClose}
-      cited={new Set(stats.filter((s) => s.places.length > 0).map((s) => s.id))} />
+    {inWindow && <SampleSync json={json} sources={sources} style={style} onClose={inWindow.onClose}
+      cited={new Set(stats.filter((s) => s.places.length > 0).map((s) => s.id))} />}
     <h3 className={o.group}>{t.heading}</h3>
     <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}
       {" "}{t.stateDevice}</p>

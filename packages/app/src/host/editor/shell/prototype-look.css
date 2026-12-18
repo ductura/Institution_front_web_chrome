@@ -45,6 +45,7 @@
   --rule-2: var(--line);
   --rule: var(--line2);
   --glass-rim: var(--line);
+  --ogl-green: #89c7ac; --ogl-btn: #e8c88e; --ogl-btn-hover: #f2d6a2;
 }
 /* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
    (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
@@ -89,11 +90,13 @@
 /* "Pregled ispisa" is also an entry of "Izvezi ▾"; the prototype keeps it only there, at every width. */
 :root[data-editor-look] [data-editor-chrome] [data-print-open] { display: none; }
 
-/* ED-CIJELI toolbar look: the prototype's `.tb` has a 4 px radius (the shared small radius is 5) and
-   `#tools` is exactly 44 px high, border included. Where the bar does not fit one row (641 to 1050 px, the panels
+/* Toolbar look as the sample paper: the tool buttons have an 8 px radius and `#tools` is exactly
+   44 px high, border included. Where the bar does not fit one row (641 to 1050 px, the panels
    are drawers) it keeps wrapping, as the accessible reflow, and only the radius changes. */
 @media (pointer: fine) and (min-width: 641px) {
-  :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 4px !important; }
+  :root[data-editor-look] [data-editor-chrome] button:not([role="menuitem"], [role="menu"] *, dialog *, [role="dialog"] *) { border-radius: 8px !important; }
+  /* Sample paper `.ib.tool`: 34 x 36 px with an 8 px radius, in the 44 px row. */
+  :root[data-editor-look] [data-editor-chrome] :is(button[data-tool], [data-tool] button[aria-haspopup], [role="toolbar"] button) { min-block-size: 36px; }
 }
 @media (pointer: fine) and (min-width: 1051px) {
   /* The outer tools row holds the 44 px row and the find bar under it (STUD-0), so it grows with them. */
@@ -652,6 +655,7 @@
   --rule: var(--line2);
   --rule-2: var(--line);
   --glass-rim: var(--line);
+  --ogl-green: #2d7153; --ogl-btn: #866523; --ogl-btn-hover: #765218;
   /* STUD-0: the package's light frame (theme.css [data-theme=light]); the canvas stays darker for the Word-like page. */
   --chrome: #faf9f6;
   --raised: #fffefa;
@@ -759,7 +763,7 @@
 :root[data-editor-look] [data-rail-group="history"] { --row-icon: url("./tool-icons/rail-history.svg"); }
 :root[data-editor-look] [data-rail-sections] details[data-rail-group] > div { padding: 2px 0 6px 14px; }
 /* The package's rows carry no ▸; the open state is told by the parts showing under the row (and `open` for assistive tech). */
-:root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary { justify-content: flex-start; }
+:root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary { justify-content: flex-start; line-height: 1.28; }
 :root[data-editor-look] [data-rail-sections] details[data-rail-group] > summary::after { content: none; }
 /* In the left drawer the close button sits over the card's corner; the card's switch makes room for it. */
 :root[data-editor-look] dialog[data-drawer-side="left"] [data-rail-faculty] { padding-inline-end: 48px; }
@@ -779,15 +783,15 @@
 :root[data-editor-look] [data-rail-row="thesis"] .rail-thesis > span { font-size: inherit; -webkit-line-clamp: 1; }
 /* "Pronađi alat" (package `.leftRows` first row): the search icon, the label and the key in a quiet frame at the end. */
 :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) {
-  display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 39px; margin: 0; padding: 8px; border: 0;
+  display: flex; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 33px; margin: 0; padding: 6px 8px; border: 0;
   border-radius: var(--radius-sm); background: transparent; font-size: 0.912rem; font-weight: 460; color: var(--ink-2); justify-content: flex-start;
 }
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"]::before {
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/find.svg") center / contain no-repeat; mask: url("./tool-icons/find.svg") center / contain no-repeat;
 }
-/* STUD-2 (package "Literatura" under the chapters): the book, then the word, on the chapters' 42 px row; it leads to the list under the text. */
-:root[data-editor-look] button[data-rail-row="literature"] { min-block-size: max(42px, var(--target)); margin-top: 2px; }
+/* STUD-2 (package "Literatura" under the chapters): the book, then the word, on the chapters' 35 px row (sample .chapter); it leads to the list under the text. */
+:root[data-editor-look] button[data-rail-row="literature"][data-rail-row="literature"] { min-block-size: max(35px, var(--target)); margin-top: 3px; }
 :root[data-editor-look] button[data-rail-row="literature"]:hover { background: var(--hover); }
 :root[data-editor-look] button[data-rail-row="literature"]::before {
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);

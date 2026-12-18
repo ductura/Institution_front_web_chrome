@@ -17,7 +17,8 @@ const template: { answer: { ok: boolean; status: number; body?: unknown } } = { 
 const lifecycle: { workState: "not_started" | "in_progress"; completeStart: (() => void) | null } = { workState: "in_progress", completeStart: null };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
-vi.mock("../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
+// The real top bar (below) reads the host context further down, so the module stays real and only useHost is stood in for.
+vi.mock("../context", async (importOriginal) => ({ ...(await importOriginal<object>()), useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   browserTransport: async () => new Response("{}"),

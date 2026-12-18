@@ -58,7 +58,8 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
   });
   it("ED-OGL-4: the typed text replaces the selection and carries the link", () => {
     const e = make();
-    expect(applyLink(e, "primjer.invalid", { from: 12, to: 17 }, "novi izvor")).toBe("done");
+    // "izvor" is 9 to 14 (the paragraph opens at 0, its text at 1).
+    expect(applyLink(e, "primjer.invalid", { from: 9, to: 14 }, "novi izvor")).toBe("done");
     expect(e.getText()).toBe("Ogledni novi izvor na mreži.");
     expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
   });
