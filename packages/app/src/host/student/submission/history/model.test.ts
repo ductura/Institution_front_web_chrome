@@ -26,6 +26,13 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(withdrawal.receipt?.payload.receiptSchema).toBe("ductus-submission-withdrawal-receipt-v1");
   });
 
+  it("reads a team submission that carries the team confirmation time (contract 1.331.0)", async () => {
+    const read = await readStudentHistory(answering("team-history"), ASSIGNMENT);
+    expect(read.kind).toBe("ready");
+    if (read.kind !== "ready") return;
+    expect(read.history.events.map((e) => e.kind)).toEqual(["submission"]);
+  });
+
   it("reads an empty history and a switched-off withdrawal", async () => {
     expect(await readStudentHistory(answering("empty"), ASSIGNMENT)).toMatchObject({ kind: "ready", history: { withdrawalAllowed: false, events: [] } });
   });
