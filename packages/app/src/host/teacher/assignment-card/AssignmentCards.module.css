@@ -59,6 +59,13 @@
   gap: var(--space-2);
 }
 
+/* Daniel 18. 12.: the task's own rhythm setting folds like the rows around it, not inside a box. */
+details.fold.fold { border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
+details.fold.fold > summary { justify-self: start; min-height: 40px; padding: 0 6px; border: 0; border-radius: 10px; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); }
+details.fold.fold[open] > summary { border-bottom: 0; }
+details.fold.fold > summary:hover { color: var(--ink); background: var(--hover); }
+details.fold.fold > div { padding: 0 0 var(--space-1); }
+
 .code {
   margin: 0;
   justify-self: start;
