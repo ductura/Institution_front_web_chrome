@@ -55,7 +55,7 @@ function Body({ onClose, catalog, onSaved }: { onClose: () => void; catalog: Pan
         </select>
       </OglField>
       <OglField name={t.layout}>
-        <select value={String(slot)} onChange={(e) => setState((s) => chooseSlot(s, device, Number(e.currentTarget.value) as Slot))}>
+        <select value={String(slot)} onChange={(e) => { const next = Number(e.currentTarget.value) as Slot; setState((s) => chooseSlot(s, device, next)); }}>
           {t.layouts.map((label, i) => <option key={label} value={String(i)}>{label}</option>)}
         </select>
       </OglField>

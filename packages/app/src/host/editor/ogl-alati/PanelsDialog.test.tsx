@@ -41,11 +41,12 @@ describe("Prilagodi panele", () => {
     const rad = boxes.find((b) => b.closest("[data-key]")?.textContent?.includes(t.rightNames.work));
     expect(rad?.checked).toBe(true);
     expect(rad?.disabled).toBe(true);
-    const progress = boxes.find((b) => b.closest("[data-key]")?.textContent?.includes(t.leftNames.progress));
+    // Napredak and Bilješke are on by default (panel-layouts DEFAULTS); Rokovi is off.
+    const progress = boxes.find((b) => b.closest("[data-key]")?.textContent?.includes(t.leftNames.deadlines));
     expect(progress?.checked).toBe(false);
     act(() => { progress?.click(); });
     act(() => { button(t.save).click(); });
-    expect(loadPanels(PANEL_CATALOG).desktop.slots[0].left).toContain("progress");
+    expect(loadPanels(PANEL_CATALOG).desktop.slots[0].left).toContain("deadlines");
     expect(localStorage.getItem(PANELS_KEY)).not.toBeNull();
   });
   it("moves a panel in the chosen layout and restores the presets", () => {

@@ -42,7 +42,9 @@ describe("ED-70: Donji dijelovi", () => {
     // STUD-2 (decision 13. 12.): the parts sit in the rail's three groups, each in the person's order, Zahtjevi last of
     // the structure and Povijest alone in the history.
     const inGroup = (group: string) => [...el.querySelectorAll(`[data-rail-group="${group}"] details > summary`)].map((x) => x.textContent);
-    expect(inGroup("structure")).toEqual([s.deadlines, `${s.figures} (0)`, s.progress, s.requirements]);
+    expect(inGroup("structure")).toEqual([s.deadlines, s.figures, s.progress, s.requirements]);
+    // ED-RASPORED: the count is the summary's chip (::after), so the shared Details keeps a plain text summary.
+    expect(el.querySelector<HTMLElement>('[data-rail-section="figures"]')!.style.getPropertyValue("--rail-count")).toBe('"0"');
     expect(inGroup("notes")).toEqual([s.thread]);
     expect(inGroup("history")).toEqual([s.history]);
   });

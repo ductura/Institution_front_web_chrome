@@ -60,10 +60,11 @@ describe("the toolbar's sample answers (ED-OGL-3C)", () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(study, "Politologija");
       study!.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "Spremi naslovnicu");
+    // ED-OGL-4: the sample's footer says "Spremi".
+    const save = [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Spremi") as HTMLButtonElement | undefined;
     act(() => { save!.click(); });
     expect(readCover(v5)?.study).toBe("Politologija");
-    expect(document.body.textContent).not.toContain("Spremi naslovnicu");
+    expect(document.querySelector("dialog input")).toBeNull();
   });
 
   it("opens the table at the caret through Umetni › Uredi tablicu", () => {
