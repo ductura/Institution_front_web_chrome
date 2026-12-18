@@ -312,10 +312,11 @@ function StudentWork(props: StudentProps) {
     <Dialog wide sheet open={open} title="Portfelj napretka" dismissible={!data.busy} onClose={close}>
       <OglScope />
       <div className={`${o.flex} ${o.between} ${o.wrap}`}>
-        <h3 className={o.group}>Moji osvrti</h3>
-        {data.items && <strong>Radova · {works.size}</strong>}
-        <button type="button" className={o.quiet} disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</button>
-        {!adding && <button type="button" className={o.primary} disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</button>}
+        <h3 className={o.group}>Moji osvrti{data.items && <small> Radova: {works.size}</small>}</h3>
+        <span className={o.flex}>
+          <button type="button" className={o.quiet} disabled={data.busy} onClick={() => void data.refresh("manual")}>Osvježi</button>
+          {!adding && <button type="button" className={o.primary} disabled={data.busy} onClick={() => { setAdding(true); setConfirm(null); }}>Novi osvrt</button>}
+        </span>
       </div>
       <OglNote>Privatni osvrt sprema se uz rad i vidiš ga samo ti. Podijeljeni osvrt i odgovor vide nastavnici ovog zadatka.</OglNote>
       <Status data={data} ogl />
@@ -348,7 +349,7 @@ function StudentWork(props: StudentProps) {
         </label>
         {work === "current" && excerpt && <button type="button" className={o.soft} disabled={data.busy || form.text.length + excerpt.length + 4 > 1800}
           onClick={() => setForm({ ...form, text: [form.text, "„" + excerpt + "”"].filter(Boolean).join("\n\n") })}>Dodaj označeni primjer iz rada</button>}
-        {share && otherTitle && <p className={o.note}>Naslov uz osvrt · {otherTitle}</p>}
+        {share && otherTitle && <p className={o.note}>Naslov uz osvrt: {otherTitle}</p>}
         <label className={o.check}><input type="checkbox" checked={share} disabled={data.busy} onChange={e => setShare(e.target.checked)} /><span>Prikaži i mentoru</span></label>
         <div className={o.foot}>
           <button type="button" className={o.quiet} disabled={data.busy} onClick={() => { setAdding(false); setShare(false); data.setNotice(""); }}>Odustani</button>
@@ -495,7 +496,7 @@ export function TeacherPortfolio({ title, onClose, ...access }: Access & { title
         <aside className={styles.card}>
           <div className={styles.row}>
             <h3>Osvrti po vještini</h3>
-            {data.items && <strong>Radova · {workNames(items).size}</strong>}
+            {data.items && <strong>Radova: {workNames(items).size}</strong>}
           </div>
           {["", ...names].map(id => <button key={id} type="button" aria-pressed={selected === id}
             onClick={() => setSkill(id)} className={styles.filter}>

@@ -9,7 +9,8 @@
   --btn-text: #fff; --btn-hover: #765218; --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
   --exercise-danger: #94452e; --exercise-ink: #282824; --paper: #fdfcf8; --etched: #bc9856;
 }
-:global([data-editor-look][data-theme="dark"] dialog[aria-modal="true"]):has(.scope) {
+:global([data-editor-look][data-theme="dark"] dialog[aria-modal="true"]):has(.scope),
+:global([data-theme="dark"] [data-editor-look] dialog[aria-modal="true"]):has(.scope) {
   --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844; --gold: #e4c185; --btn: #e8c88e;
   --btn-text: #282218; --btn-hover: #f2d6a2; --green: #89c7ac; --exercise-card: #292a29; --exercise-field: #1f201f;
   --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: #2d2e2c; --etched: #d4b270;
@@ -96,24 +97,24 @@
 
 
 /* #modal (editor.css): centred by margin:auto, at most 90dvh high, the font of the sample, a 35 px wide X */
-:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) {
+:global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
   font-family: Instrument, "Segoe UI", sans-serif; margin: auto; inset: 0; max-height: 90dvh;
 }
-:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > button { width: 35px; min-width: 35px; }
+:global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { width: 35px; min-width: 35px; }
 /* #modal[open] (editor.css): the window rises 7 px and fades in from 0.4 over 0.15 s; mobile.css turns it off under reduced motion. */
-:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) { animation: oglOpen 0.15s ease-out; }
+:global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) { animation: oglOpen 0.15s ease-out; }
 @keyframes oglOpen { from { opacity: 0.4; transform: translateY(7px); } }
 @media (prefers-reduced-motion: reduce) {
-  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) { animation: none; }
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) { animation: none; }
   :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { transition: none; }
 }
 /* #modal h2: a dialog opened from the right panel (Proba predaje) must not take the panel's small uppercase headings */
-:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > h2 {
+:global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > h2 {
   font-size: 18.88px; font-weight: 600; letter-spacing: -0.02em; text-transform: none; color: var(--text); margin: 0;
 }
 
 /* Keyboard focus: a gold ring on the X and every control of the sample dialogs (Daniel 18. 12.); the mouse look stays the sample's. */
-:global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) :is(header > button, .primary, .quiet, .field :is(input, textarea, select)):focus-visible {
+:global(:is(:root[data-editor-look], :root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) :is(header > button, .primary, .quiet, .field :is(input, textarea, select)):focus-visible {
   outline: 2px solid var(--gold); outline-offset: 2px;
 }
 
@@ -121,13 +122,13 @@
 @media (max-width: 760px) {
   /* #modal[open]: a bottom sheet over the full width, rounded on top only; it overrides Dialog's centred card, only in the sample dialogs */
   /* :root:root outweighs Dialog's .dialog.sheet.wide width rule */
-  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) {
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) {
     width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); margin: auto 0 0; inset: auto 0 0 0; border-radius: 20px 20px 0 0;
   }
-  :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header { padding: 11px 15px 11px 18px; }
-  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: 17.6px; }
-  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > button { height: 40px; }
-  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:is(:root[data-editor-look], :root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header { padding: 11px 15px 11px 18px; }
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: 17.6px; }
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header > button { height: 40px; }
+  :global(:is(:root:root[data-editor-look], :root:root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
   :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 40px; }
   :global([data-editor-look]) .foot { gap: 6px; }
