@@ -76,6 +76,10 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
       <p className={styles.brief}>{view.instructions}</p>
       <div className={styles.rule}>
         <h2 id="alati">{s.toolsHeading}</h2>
+        {/* AI-RAZINA-OBAVIJEST-IME: the rule's own name; a value this app does not know is not named, not guessed. */}
+        {Object.hasOwn(noticeText.level, view.aiPolicy) ? (
+          <p data-ai-level={view.aiPolicy}>{noticeText.level[view.aiPolicy as keyof typeof noticeText.level]}</p>
+        ) : null}
         <p className={styles.source}>{ruleBy}</p>
         {allowed.length ? (
           <>

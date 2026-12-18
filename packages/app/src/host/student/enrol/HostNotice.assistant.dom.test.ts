@@ -85,3 +85,20 @@ describe("HostNotice purpose reasons (ED-D-SVRHE)", () => {
     expect(found).toBe("×|hidden");
   });
 });
+
+describe("HostNotice names the tool rule (AI-RAZINA-OBAVIJEST-IME)", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  const level = (view: Record<string, unknown>) =>
+    render(view, (host) => `${host.querySelector("[data-ai-level]")?.textContent ?? ""}|${host.querySelectorAll("[data-ai-level]").length}`);
+  it("names each rule in its own words, inside the tools section, so partly allowed and allowed no longer look alike", async () => {
+    expect(await level({ ...base, aiPolicy: "prohibited", aiPurposes: [] })).toBe("Razina: alati nisu dopušteni.|1");
+    expect(await level({ ...base })).toBe("Razina: alati su djelomično dopušteni.|1");
+    expect(await level({ ...base, aiPolicy: "encouraged" })).toBe("Razina: alati su dopušteni.|1");
+    const inTools = await render({ ...base }, (host) => String(host.querySelector("[data-ai-level]")?.closest("section")?.getAttribute("aria-labelledby")));
+    expect(inTools).toBe("alati");
+  });
+  it("names nothing for a rule this app does not know", async () => {
+    expect(await level({ ...base, aiPolicy: "experimental" })).toBe("|0");
+    expect(await level({ ...base, aiPolicy: "toString" })).toBe("|0");
+  });
+});

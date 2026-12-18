@@ -16,6 +16,7 @@ import { HostContext } from "./context";
 import { InstitutionLoading } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
 import { useDocumentTitle } from "./document-title";
+import { useFocusAfterNavigation } from "./focus-after-navigation";
 import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
@@ -98,6 +99,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     if (resolved?.kind === "redirect") navigate(resolved.to, true);
   }, [resolved, navigate]);
 
+  // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
+  useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
   useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
 
   if (session === null) return route === "/" && !keepsSignIn
