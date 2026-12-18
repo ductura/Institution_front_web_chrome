@@ -337,7 +337,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
     <SideIcon side="left" open={leftOpen} />
-    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg>
   </Button>;
   const rightToggle = <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
     aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
@@ -407,11 +407,11 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
  * prototype shell (the /rad route); the prototype look masks the same drawing from tool-icons/panel-*.svg.
  */
 function SideIcon({ side, open }: { side: Side; open: boolean }) {
-  const x = side === "left" ? 7.25 : 10.75;
-  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-    {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
-    <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
-    <path d={`M${x} 3.25v11.5`} />
+  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    {open && <rect x={side === "left" ? 3 : 15} y="3" width="6" height="18" fill="currentColor" fillOpacity="0.4" stroke="none" />}
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d={side === "left" ? "M9 3v18" : "M15 3v18"} />
   </svg>;
 }
+
 

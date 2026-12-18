@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
 
+import { Icon } from "../../shell/sample-icons";
 import styles from "./thread.module.css";
 
 export type ThreadKind = "must" | "sugg" | "praise" | "q" | null;
@@ -77,7 +78,7 @@ export function ThreadCard(props: ThreadCardProps) {
         {headExtra}
         {menu ? <button type="button" className={styles.dots} data-card-dots="" aria-haspopup="true" aria-expanded={open} aria-label={moreLabel}
           onClick={() => setOpen((on) => !on)}>
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><circle cx="3" cy="8" r="1.4" /><circle cx="8" cy="8" r="1.4" /><circle cx="13" cy="8" r="1.4" /></svg>
+          <Icon name="Ellipsis" size={16} />
         </button> : null}
       </header>
       {quote != null ? (onShowQuote

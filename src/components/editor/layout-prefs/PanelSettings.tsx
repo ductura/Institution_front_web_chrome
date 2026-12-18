@@ -99,9 +99,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
         <OglIcon name="SlidersHorizontal" size={17} /><span>{title}</span>
       </button>
       : <button ref={opener} type="button" className={styles.ib} aria-haspopup="dialog" aria-label={title} title={title} onClick={() => setOpen(true)}>
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-          <path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />
-        </svg>
+        <OglIcon name="SlidersHorizontal" size={20} />
       </button>}
     {open && <div {...{ onCancel: (event: SyntheticEvent) => event.stopPropagation() }}
       onKeyDown={(event) => { if (event.defaultPrevented) event.stopPropagation(); }}>
@@ -159,3 +157,4 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
     </div>}
   </>;
 }
+

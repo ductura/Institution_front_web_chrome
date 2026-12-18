@@ -111,7 +111,7 @@ export function SheetChapterAction() {
   if (!enabled) return <div className={leftStyles.chapterTail} data-chapter-tail=""><span>{leftHr.addChapter.endOfWork}</span></div>;
   return <div className={leftStyles.chapterTail} data-chapter-tail="">
     <Button tone="quiet" aria-haspopup="dialog" onClick={open}>
-      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M5 12h14M12 5v14" />
       </svg>
       {leftHr.addChapter.title}
@@ -343,7 +343,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
         aria-label={foldName} title={foldName} onClick={() => foldAll(!allFolded)}><span aria-hidden="true" /></Button>}
       {editor && !editor.isDestroyed && editor.isEditable && <Button tone="quiet" className="outline__add" aria-haspopup="dialog"
         aria-label={leftHr.addChapter.title} title={leftHr.addChapter.title} onClick={() => setAdding(true)}>
-        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
           <path d="M5 12h14M12 5v14" />
         </svg>
       </Button>}
@@ -526,4 +526,5 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
         aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>
   </>;
 }
+
 

@@ -14,7 +14,6 @@ import { useContextAlerts } from "./context-alerts";
 import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
-import { PANEL_ICONS } from "./panel-icons";
 import { PlanTarget } from "../../../../packages/app/src/host/editor/comments/PlanTarget";
 import { StudentPanelIcon } from "../../../../packages/app/src/host/editor/right/StudentPanelIcon";
 import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
@@ -211,8 +210,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       <div className={styles.iconStrip} role="group" aria-label={messagesHr.workspace.panelTabs}>
         {groups.map((group) => <Button key={group} tone="quiet" aria-pressed={shown === group} title={label(group)}
           onClick={() => onSelect(!drawer && shown === group ? null : group)}>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={PANEL_ICONS[group]} /></svg>
+          <StudentPanelIcon name={group} size={20} />
           <span>{t.groups[group]}{badge(group)}</span>
         </Button>)}
       </div>
@@ -222,3 +220,4 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     {layout !== "c" && sections.footer ? <div className={styles.rightFooter} data-panel-footer="">{sections.footer}</div> : null}
   </div></GroupCountReport.Provider></OpenCommentsReport.Provider>;
 }
+
