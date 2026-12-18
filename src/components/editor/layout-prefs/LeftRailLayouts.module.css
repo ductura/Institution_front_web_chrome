@@ -34,8 +34,10 @@
 :global(:root[data-editor-look]) .chapter[aria-current] { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); color: var(--accent); font-weight: 570; }
 :global(:root[data-editor-look]) .chapter > span:last-child[aria-hidden] { margin-inline-start: auto; flex: none; color: var(--ink-3); }
 :global(:root[data-editor-look]) .depth1 { padding-inline-start: 19px; font-size: 0.875rem; }
-:global(:root[data-editor-look]) .cardBody { display: grid; gap: 2px; min-inline-size: 0; flex: 1; }
-:global(:root[data-editor-look]) .cardMeta { display: grid; }
+/* The words line trails the title (sample `.chapter small`, margin-left: auto). */
+:global(:root[data-editor-look]) .cardBody { display: flex; align-items: center; gap: 10px; min-inline-size: 0; flex: 1; }
+:global(:root[data-editor-look]) .cardBody > span:first-child { min-inline-size: 0; flex: 1; }
+:global(:root[data-editor-look]) .cardMeta { display: flex; margin-inline-start: auto; }
 :global(:root[data-editor-look]) .cardMeta small { font: 500 0.78rem var(--ff-ui, inherit); color: var(--ink-3); font-variant-numeric: tabular-nums; }
 /* `[data-progress]::after`: a 2 px line at the foot of the row. */
 :global(:root[data-editor-look]) .chapter .cardBar { position: absolute; inset-inline: 2px; inset-block: auto 0; block-size: 2px; margin: 0; opacity: 0.7; }
@@ -55,9 +57,11 @@
 :global(:root[data-editor-look]) .row > span[aria-hidden] { margin-inline-start: auto; flex: none; color: var(--ink-3); }
 :global(:root[data-editor-look]) .row[data-rail-section]::before {
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
-  -webkit-mask: var(--row-icon, none) center / contain no-repeat; mask: var(--row-icon, none) center / contain no-repeat;
+  -webkit-mask: var(--row-icon, url("../../../../packages/app/src/host/editor/shell/tool-icons/rail-chapter.svg")) center / contain no-repeat;
+  mask: var(--row-icon, url("../../../../packages/app/src/host/editor/shell/tool-icons/rail-chapter.svg")) center / contain no-repeat;
 }
-:global(:root[data-editor-look]) :is(.leftRows, .page) { display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); }
+:global(:root[data-editor-look]) .page { display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); }
+:global(:root[data-editor-look]) .leftRows { display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); }
 :global(:root[data-editor-look]) .empty { margin: 0; padding: 28px 10px; text-align: center; color: var(--ink-3); }
 
 @media (pointer: coarse), (max-width: 640px) {
