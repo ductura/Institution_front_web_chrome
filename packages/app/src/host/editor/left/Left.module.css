@@ -7,9 +7,7 @@
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }
 .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule, currentColor); font-size: 0.8125em; }
 /* ED-PANEL-RADNJE: the title stays in view while the long sheet scrolls under it. */
-.menuTitle { position: sticky; inset-block-start: -6px; z-index: 1; margin: -6px -6px 4px; padding: 12px 15px 8px; overflow-wrap: anywhere; background: var(--raised, var(--card, Canvas)); border-block-end: 1px solid var(--rule-2, rgba(0, 0, 0, 0.12)); }
-.menu { display: flex; flex-direction: column; min-inline-size: 250px; inline-size: 311px; max-inline-size: 100%; }
-.menu > .chOpts, .menu > .rinfo { padding-inline: 9px; }
+[data-chapter-sheet] > .chOpts, [data-chapter-sheet] > .rinfo { padding-inline: 9px; }
 /* ED-PANEL-RADNJE: the own fields sit on the sheet's 9px inset, apart from each other and from the actions under them. */
 .sheet { display: flex; flex-direction: column; gap: 12px; margin-block: 10px 6px; padding: 12px 9px; border-block: 1px solid var(--rule, rgba(0, 0, 0, 0.15)); }
 .marks { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: 6px; }
@@ -58,11 +56,6 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
 .fl > span { display: block; }
 .flOk > b { color: var(--synced, var(--ink-3, inherit)); }
 /* Prototype `#pop .mi`: a plain text row, no border. */
-.mi { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; inline-size: 100%; text-align: start; padding: 7px 9px; border: 0; border-radius: var(--radius-sm, 6px); min-block-size: 34px; background: transparent; font: inherit; color: inherit; cursor: pointer; }
-.mi:hover:not(:disabled) { background: var(--hover, rgba(0, 0, 0, 0.05)); }
-.mi:disabled { opacity: 0.5; cursor: default; }
-.pad { padding: 8px 9px; }
-.dueBox { padding: 4px 9px; }
 .facts dt { font-size: 0.8125em; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3, var(--ink-soft, inherit)); }
 .facts dd { margin: 0; }
 .facts dd[data-unavailable] { color: var(--ink-soft, inherit); }
