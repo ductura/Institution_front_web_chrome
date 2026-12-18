@@ -55,6 +55,7 @@ export const SCREEN_FRAMES: readonly ScreenFrame[] = [
   s("/student/zadatak/[id]/recenzija-radova", "Recenzija radova", "side", true),
   s("/student/zadatak/[id]/recenzija-radova/primljene", "Primljene recenzije", "side", true),
   s("/student/zadatak/[id]/recenzija-radova/rad/[taskId]", "Recenzija rada", "side", true),
+  s("/student/skica/[skicaId]", "Skica", "side"),
   s("/student/radni-prostor/[assignmentId]", "Radni prostor", "none", false, true),
   s("/student/radni-prostor/[assignmentId]/kako-vidi-nastavnik", "Kako vidi nastavnik", "none", false, true),
   s("/student/radni-prostor/[assignmentId]/predaja", "S-31 Izjava", "none", false, true),
