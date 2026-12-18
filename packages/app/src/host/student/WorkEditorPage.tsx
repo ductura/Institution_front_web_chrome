@@ -35,6 +35,7 @@ import { nextPath } from "../../bases";
 import { useHost } from "../context";
 import { useLocale } from "../../i18n";
 import { usePageTitle, workTitle } from "../page-title";
+import { ChapterReads, chapterReadsFor } from "../editor/chapter-length/chapter-reads";
 import { EditorSessionControls } from "../editor/save-status/EditorSessionControls";
 import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/AssistantMatchNoticeHost";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
@@ -258,7 +259,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             row.id.toLowerCase() === assignmentId && row.noticeFirst === false));
         return setShown({
           kind: "page",
-          node: <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
+          node: <ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
+            <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
@@ -354,7 +356,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <ReadAloudHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
-            </>} />,
+            </>} />
+          </ChapterReads.Provider>,
         });
       }
       if (read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet) {
