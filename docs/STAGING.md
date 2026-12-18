@@ -18,6 +18,8 @@ Rezultat builda upisan je u opis PR-a (odjeljak „Trag”).
 
 ## 2. Postavke projekta u Vercelu
 
+Staging na Vercelu u Cloudflareu ostaje **DNS only** (bez proxyja). Produkcija (Render iza Cloudflarea) opisana je u [DEPLOY.md](DEPLOY.md).
+
 | Postavka | Vrijednost |
 | --- | --- |
 | Repo | `ductura/Institution_front_web_chrome` |
