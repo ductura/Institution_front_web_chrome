@@ -2,12 +2,18 @@
 // ED-OGL-3: "Svi alati" for a student writing a work lists every group as the sample's palette does: its names, in its
 // order, ours without a sample place after them; entries the page cannot run stay listed, disabled with a reason.
 import { Editor } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
+import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
+import { OPEN_PANEL_EVENT } from "../layout-prefs/open-panel";
+import { REVEAL_SECTION_EVENT } from "../layout-prefs/reveal-section";
+import { IMPORT_SOURCES_REQUEST } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
+import { panelSettingsOffered, requestPanelSettings } from "../layout-prefs/panel-settings-request";
 
 import { toolSections } from "./all-tools-logic";
 import { commandGlyph, sampleTitle } from "./command-glyphs";
+import { offerDialog } from "./dialog-request";
 import { paletteActions } from "./palette";
 import { PALETTE_GROUPS } from "./palette-groups";
 import { SAMPLE_COMMANDS } from "./sample-commands";
@@ -63,5 +69,79 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
   it("keeps the sample entries out of a read-only work", () => {
     const locked = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: false });
     expect(paletteActions(locked, () => {}).some((a) => a.id.startsWith("sample:"))).toBe(false);
+  });
+
+  it("opens the overviews of the open work once their dialog is on the page (ED-OGL-3b)", () => {
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    expect(find("outline")?.disabled).toBe(true);
+    const off = offerDialog("oglViews");
+    try {
+      for (const id of ["outline", "seams", "terms", "holes"]) {
+        expect(find(id)?.disabled, id).toBeFalsy();
+        expect(find(id)?.run, id).toBeTypeOf("function");
+      }
+    } finally { off(); }
+  });
+
+  it("wires the plan, consultation records, goal and stash to the panels that already hold them (ED-OGL-3b)", () => {
+    vi.useFakeTimers();
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    const heard: string[] = [];
+    const panel = (e: Event) => heard.push(`panel:${String((e as CustomEvent<unknown>).detail)}`);
+    const section = (e: Event) => heard.push(`section:${(e as CustomEvent<{ id: string }>).detail.id}`);
+    document.addEventListener(OPEN_PANEL_EVENT, panel);
+    document.addEventListener(REVEAL_SECTION_EVENT, section);
+    try {
+      for (const id of ["plan", "minutes", "planner", "library"]) {
+        expect(find(id)?.disabled, id).toBeFalsy();
+        find(id)?.run?.();
+      }
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+      document.removeEventListener(OPEN_PANEL_EVENT, panel);
+      document.removeEventListener(REVEAL_SECTION_EVENT, section);
+    }
+    expect(heard).toEqual(["panel:work", "panel:work", "section:progress", "section:stash"]);
+  });
+
+  it("opens the toolbar dialogs for changes since the last submission and the citation style only while the toolbar is there", () => {
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    expect(find("changes")?.disabled).toBe(true);
+    expect(find("citationStyle")?.disabled).toBe(true);
+    const offDiff = offerToolbarAction("diff");
+    const offCite = offerToolbarAction("citation");
+    try {
+      expect(find("changes")?.disabled).toBeFalsy();
+      expect(find("citationStyle")?.disabled).toBeFalsy();
+    } finally { offDiff(); offCite(); }
+  });
+  it("opens the literature import and check through the Literatura panel and its list (ED-OGL-3b)", () => {
+    vi.useFakeTimers();
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    const heard: string[] = [];
+    const panel = (e: Event) => heard.push(`panel:${String((e as CustomEvent<unknown>).detail)}`);
+    const imp = (e: Event) => { e.preventDefault(); heard.push("import"); };
+    document.addEventListener(OPEN_PANEL_EVENT, panel);
+    document.addEventListener(IMPORT_SOURCES_REQUEST, imp);
+    try {
+      expect(find("importBib")?.disabled).toBeFalsy();
+      expect(find("bibliography")?.disabled).toBeFalsy();
+      find("importBib")?.run?.();
+      find("bibliography")?.run?.();
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+      document.removeEventListener(OPEN_PANEL_EVENT, panel);
+      document.removeEventListener(IMPORT_SOURCES_REQUEST, imp);
+    }
+    expect(heard).toEqual(["import", "panel:sources"]);
+  });
+
+  it("offers Sadržaj i komentari only while the left panel settings are on the page", () => {
+    const find = () => paletteActions(writable(), () => {}).find((a) => a.id === "sample:rowParts");
+    expect(panelSettingsOffered("left")).toBe(false);
+    expect(find()?.disabled).toBe(true);
+    expect(requestPanelSettings("left")).toBe(false);
   });
 });

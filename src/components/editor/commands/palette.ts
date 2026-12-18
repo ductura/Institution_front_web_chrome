@@ -26,6 +26,7 @@ import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
 import { sampleDoorsA } from "./palette-sample-a";
 import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
+import { sampleDoorsB } from "./palette-sample-b";
 import { readingOf } from "../../../../packages/app/src/host/editor/read-aloud/ReadAloudHost";
 import { addParagraphVariant } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
@@ -195,6 +196,7 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
   const present = new Map(commands.map((command) => [command.id, command]));
   const editable = editor.isEditable;
   const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
+    ...sampleDoorsB(later),
     lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
     page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
     export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,

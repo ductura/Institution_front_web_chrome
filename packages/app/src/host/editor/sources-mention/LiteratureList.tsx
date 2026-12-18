@@ -17,7 +17,7 @@ import {
   addSourceTransaction, citationCount, citedSourcesIn, editSourceTransaction, jumpTo, linkPlaceTransaction, listedSources,
   placeExcerpt, unsourcedCitationPlaces, removeSourceTransaction, sourceDraftOf,
 } from "./mention-model";
-import { EDIT_SOURCE_REQUEST } from "./new-source-request";
+import { EDIT_SOURCE_REQUEST, IMPORT_SOURCES_REQUEST } from "./new-source-request";
 import { sourcesMentionHr as t } from "./messages.hr";
 import { bibSources } from "../bibliography/student/bibliography-model";
 import { ImportRefs } from "../bibliography/student/StudentBibliographyHost";
@@ -61,6 +61,12 @@ export function LiteratureList() {
     };
     document.addEventListener(EDIT_SOURCE_REQUEST, listen);
     return () => document.removeEventListener(EDIT_SOURCE_REQUEST, listen);
+  }, []);
+  // ED-OGL-3b: "Uvoz izvora" in Svi alati opens the import dialog of this list.
+  useEffect(() => {
+    const listen = (event: Event) => { event.preventDefault(); setOpen({ kind: "import" }); };
+    document.addEventListener(IMPORT_SOURCES_REQUEST, listen);
+    return () => document.removeEventListener(IMPORT_SOURCES_REQUEST, listen);
   }, []);
   const allPlaces = useMemo(() => (doc ? unsourcedCitationPlaces(doc) : []), [doc]);
   // ED-PROTO-IZVORI (prototype right.js scopeBar, vSrc): "Ovo poglavlje / Cijeli rad", the chapter under the cursor.
