@@ -63,3 +63,20 @@ export const receiptText = {
   saveLead: "Za Vas, mentora i osobnu pohranu: PDF s QR kodom i otiskom teksta.",
   downloadFailed: "Zapis trenutačno nije moguće preuzeti. Pokušajte ponovno.",
 } as const;
+
+// PREDAJA-OZNAKA-LOGIKA (ductura/.github docs/analize/2026-12-18/undertext-analiza-1812.md §3.4): one short stamp of a
+// signed submission, from what the receipt and the server's reads already hold. Facts only, no percentages.
+export const stampText = {
+  submitted: "Predano {when}",
+  submittedLate: "Predano {when}, nakon roka",
+  code: "Kod {code}",
+  tools: {
+    prohibited: "Alati: nisu dopušteni",
+    partially_allowed: "Alati: djelomično dopušteni",
+    encouraged: "Alati: dopušteni",
+  },
+  declarationGiven: "Izjava: da",
+  declarationNotAsked: "Izjava: nije tražena",
+  method: "Potvrda v{n}",
+  separator: " · ",
+} as const;
