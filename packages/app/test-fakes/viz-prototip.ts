@@ -16,7 +16,6 @@ export type Odgovor = { readonly status: number; readonly body: unknown };
 
 export const NASLOV = "Čitanje naglas i razvoj rječnika u prvim razredima";
 export const FAKULTET = "Fakultet političkih znanosti";
-export const STUDENT = "Student A";
 export const MENTOR = { givenName: "Nastavnik", familyName: "A" } as const;
 export const ROK = "2026-11-30T23:59:00+01:00";
 export const ROK_DORADE = "2026-11-24T23:59:00+01:00";

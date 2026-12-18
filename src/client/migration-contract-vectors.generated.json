@@ -33853,7 +33853,7 @@
         "match": true,
         "submittedAt": "2026-11-20T10:15:30.123456Z",
         "signedAt": "2026-11-20T10:15:31.654321Z",
-        "keyId": "izmisljeni-kljuc-potvrde-1"
+        "keyId": "06e3fd8fda29bb60"
       }
     }
   },
@@ -42909,6 +42909,69 @@
             "at": "2026-12-20T22:05:11.000Z",
             "afterDeadline": false,
             "receipt": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "route": "student.submission-history.get",
+    "name": "team-history",
+    "request": {
+      "params": {
+        "assignmentId": "00000000-0000-4000-8000-0000000000a1"
+      },
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-00000000000000000000000000"
+      }
+    },
+    "response": {
+      "status": 200,
+      "contentType": "application/json",
+      "headers": {
+        "cache-control": "no-store"
+      },
+      "body": {
+        "withdrawalAllowed": true,
+        "dueAt": "2026-12-20T22:59:00.000Z",
+        "events": [
+          {
+            "kind": "submission",
+            "id": "5b0c3e2a-7d14-4f6b-9a8e-1c2d3e4f5a01",
+            "attempt": 1,
+            "submissionId": "5b0c3e2a-7d14-4f6b-9a8e-1c2d3e4f5a01",
+            "revision": 7,
+            "at": "2026-12-20T21:14:05.123Z",
+            "afterDeadline": false,
+            "receipt": {
+              "payload": {
+                "receiptSchema": "ductus-submission-receipt-v2",
+                "submissionId": "5b0c3e2a-7d14-4f6b-9a8e-1c2d3e4f5a01",
+                "evidenceDomainId": "00000000-0000-4000-8000-0000000000d1",
+                "principalId": "00000000-0000-4000-8000-0000000000e1",
+                "assignmentId": "00000000-0000-4000-8000-0000000000a1",
+                "assignmentVersion": 2,
+                "documentId": "izmisljeni-rad-predaje-0001",
+                "evidencePackageId": "izmisljeni-paket-0001",
+                "revision": 7,
+                "artifactSha256": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+                "evidenceHeadSegmentHash": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+                "evidenceRecord": "continuous",
+                "requestedAt": "2026-12-20T21:14:05.123456Z",
+                "dueAt": "2026-12-20T22:59:00.000000Z",
+                "afterDeadline": false,
+                "signedAt": "2026-12-20T21:14:06.004321Z"
+              },
+              "payloadDigestSha256": "c3c9f04a1911bd4d032a9f71956b646cde7f743c08d6ea266a53413da1758e5a",
+              "signature": {
+                "algorithm": "Ed25519",
+                "keyId": "izmisljeni-kljuc-ustanove",
+                "keyVersion": "1",
+                "signatureEncoding": "raw",
+                "signatureBase64Url": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ"
+              }
+            },
+            "teamConfirmedAt": "2026-12-20T21:14:05.123Z"
           }
         ]
       }
@@ -86534,6 +86597,20 @@
             "segmentRef": null,
             "unknownInput": true
           }
+        ],
+        "lektaEdits": [
+          {
+            "blockId": "1b0c2d3e-4f50-4a61-8b72-0c1d2e3f4a51",
+            "start": 12,
+            "end": 17,
+            "before": "kuca"
+          },
+          {
+            "blockId": "1b0c2d3e-4f50-4a61-8b72-0c1d2e3f4a51",
+            "start": 30,
+            "end": 30,
+            "before": "je je"
+          }
         ]
       }
     }
@@ -86565,7 +86642,8 @@
             "kind": "pasted_unknown",
             "segmentRef": null
           }
-        ]
+        ],
+        "lektaEdits": []
       }
     }
   },
@@ -86585,7 +86663,8 @@
       "contentType": "application/json",
       "body": {
         "revision": null,
-        "segments": []
+        "segments": [],
+        "lektaEdits": []
       }
     }
   },
@@ -86990,7 +87069,7 @@
         "content-type": "application/json",
         "content-length": "2097153"
       },
-      "rawBody": "{\"heldOn\":\"2026-11-18\",\"revision\":3,\"topic\":\"Izmišljena struktura rada\",\"agreement\":\"Dodati zaključak do petka.\"}"
+      "rawBody": "{\"heldOn\":\"2026-11-18\",\"revision\":3,\"topic\":\"Struktura rada\",\"agreement\":\"Dodati zaključak do petka.\"}"
     },
     "response": {
       "status": 413,
@@ -138334,7 +138413,7 @@
         "match": true,
         "submittedAt": "2026-11-20T10:15:30.123456Z",
         "signedAt": "2026-11-20T10:15:31.654321Z",
-        "keyId": "izmisljeni-kljuc-potvrde-1"
+        "keyId": "06e3fd8fda29bb60"
       }
     }
   },
@@ -217179,6 +217258,73 @@
         "messageKey": "errors.invalidInput",
         "status": 422,
         "requestId": "00000000-0000-4000-8000-000000233817"
+      }
+    }
+  },
+  {
+    "route": "work.origin-segments.post",
+    "name": "recorded-with-lekta-edits",
+    "request": {
+      "headers": {
+        "cookie": "__Host-ductus_session=izmisljeni-token-rada-000000000000000000001",
+        "origin": "https://ductura.example.invalid",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json"
+      },
+      "params": {
+        "documentId": "izmisljeni-rad-0001"
+      },
+      "body": {
+        "revision": 9,
+        "segments": [
+          {
+            "blockId": "1b0c2d3e-4f50-4a61-8b72-0c1d2e3f4a51",
+            "start": 0,
+            "end": 48,
+            "kind": "typed"
+          },
+          {
+            "blockId": "1b0c2d3e-4f50-4a61-8b72-0c1d2e3f4a51",
+            "start": 48,
+            "end": 131,
+            "kind": "assistant_match",
+            "segmentRef": "odlomak-2"
+          },
+          {
+            "blockId": "2c1d0e9f-8a7b-4c6d-9e5f-1a2b3c4d5e62",
+            "start": 0,
+            "end": 72,
+            "kind": "imported_file"
+          }
+        ],
+        "lektaEdits": [
+          {
+            "blockId": "1b0c2d3e-4f50-4a61-8b72-0c1d2e3f4a51",
+            "start": 12,
+            "end": 17,
+            "before": "kuca"
+          },
+          {
+            "blockId": "1b0c2d3e-4f50-4a61-8b72-0c1d2e3f4a51",
+            "start": 30,
+            "end": 30,
+            "before": "je je"
+          },
+          {
+            "blockId": "2c1d0e9f-8a7b-4c6d-9e5f-1a2b3c4d5e62",
+            "start": 5,
+            "end": 9,
+            "before": ""
+          }
+        ]
+      }
+    },
+    "response": {
+      "status": 201,
+      "contentType": "application/json",
+      "body": {
+        "revision": 9,
+        "recorded": 3
       }
     }
   }

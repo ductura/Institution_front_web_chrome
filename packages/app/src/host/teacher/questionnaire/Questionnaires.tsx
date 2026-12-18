@@ -17,6 +17,7 @@ import {
 } from "./model";
 import { questionnaireMessages as text } from "./messages.hr";
 import styles from "./questionnaire.module.css";
+import desk from "../../student/home/TasksDesk.module.css";
 
 /** "12. studenoga 2026." for an ISO day; anything else is shown as it came. */
 export function longDay(iso: string): string {
@@ -350,8 +351,8 @@ export function CourseQuestionnaires({ courseId, courseName }: { courseId: strin
   const port = useMemo(() => questionnairePort(createApi()), []);
   return (
     <div>
-      <Button type="button" tone="quiet" aria-label={`${text.title}, ${courseName}`} aria-expanded={open} aria-controls={panelId}
-        onClick={() => setOpen(!open)}>{text.title}</Button>
+      <button type="button" className={desk.more} aria-label={`${text.title}, ${courseName}`} aria-expanded={open} aria-controls={panelId}
+        onClick={() => setOpen(!open)}>{text.title}<svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
       <div id={panelId} hidden={!open}>
         {open && <QuestionnairePanel courseId={courseId} courseName={courseName} port={port}
           onSignedOut={() => goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"))} exportHref={(id) => appHref(base, exportPath(id))} />}

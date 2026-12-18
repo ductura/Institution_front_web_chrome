@@ -31,10 +31,6 @@ async function readSubmittedDocument(documentId: string, revision: number): Prom
   }
 }
 
-export async function readSubmittedText(documentId: string, revision: number): Promise<readonly SubmittedBlock[] | null> {
-  return submittedBlocksOf(await readSubmittedDocument(documentId, revision));
-}
-
 async function readLoaded(documentId: string, revision: number): Promise<Loaded | null> {
   const raw = await readSubmittedDocument(documentId, revision);
   const blocks = submittedBlocksOf(raw);

@@ -42,7 +42,7 @@ describe("SheetLiteratureView", () => {
   it("numeric styles say how the numbers go", () => {
     const shown = effectiveStyle({ kind: "style", id: "ieee", style: citationStyleOf("ieee")! });
     const html = renderToStaticMarkup(h(SheetLiteratureView, { json: docOf(sources, cite("s-Prvi")), shown }));
-    expect(html).toContain("[1] Babić, Ana (2020) Prvi.");
+    expect(html).toContain("[1] A. Babić, Prvi. Zagreb: Ogledna naklada, 2020.");
     expect(html).toContain("Brojevi idu redom kojim se izvori prvi put spominju.");
   });
 

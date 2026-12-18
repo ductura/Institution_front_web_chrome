@@ -47,7 +47,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
@@ -61,11 +61,7 @@ import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
 import { reviewMessages } from "./host/teacher/work/review/messages.hr";
-import { practiceJournalText } from "./host/student/practice-journal/messages.hr";
-import { qualExportText } from "./host/student/qual-export/messages.hr";
 import { qualCodingText } from "./host/student/qual-coding/messages.hr";
-import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
-import { questionnaireText } from "./host/student/questionnaire/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
 import { addinWordText } from "./host/student/addin-word/messages.hr";
@@ -78,7 +74,7 @@ import { SECURITY_CONTACT_PATH, securityContactPage } from "./host/legal/securit
 import { INFO_PAGES } from "./host/public/pages/content.hr";
 import { isOldAddress, movedAddress, sharedMovedAddress } from "./host/addresses";
 
-export { BASES, type Base } from "./bases";
+export {  type Base } from "./bases";
 
 /** The base of every path: /aplikacija is the only prefix the app is served under (D-318). */
 export function baseOf(_pathname: string): Base {

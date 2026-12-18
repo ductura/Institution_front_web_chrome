@@ -15,6 +15,8 @@ export const formulaDialogHr = {
     sum: "suma",
     integral: "integral",
     chem: "kemijska formula",
+    quantity: "broj i jedinica",
+    calculation: "proračun po koracima",
     matrix: "matrica 2×2",
   },
   holes: "Popunite sva prazna mjesta (□) ili ih obrišite.",

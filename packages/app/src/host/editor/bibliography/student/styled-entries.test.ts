@@ -37,9 +37,9 @@ describe("styledLiterature", () => {
     const out = styledLiterature(doc, style("ieee"));
     expect(out.entries.map((e) => [e.number, e.sourceId])).toEqual([[1, "s-Prvi"], [2, "s-Treći"], [3, "s-Drugi"]]);
     expect(out.entries.map((e) => e.text)).toEqual([
-      "[1] Babić, Ana (2020) Prvi. Zagreb: Ogledna naklada.",
-      "[2] Anić, Ana (2020) Treći. Zagreb: Ogledna naklada.",
-      "[3] Anić, Ana (2020) Drugi. Zagreb: Ogledna naklada.",
+      "[1] A. Babić, Prvi. Zagreb: Ogledna naklada, 2020.",
+      "[2] A. Anić, Treći. Zagreb: Ogledna naklada, 2020.",
+      "[3] A. Anić, Drugi. Zagreb: Ogledna naklada, 2020.",
     ]);
     expect(out.citations.map((c) => c.text)).toEqual(["[1, str. 12–14]", "[2]", "[3]", "[1]"]);
   });

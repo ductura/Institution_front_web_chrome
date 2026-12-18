@@ -9,7 +9,6 @@ import type { BackupsData } from "./read";
 export const BACKUP_STALE_AFTER_HOURS = 26;
 
 export type BackupRow = { readonly id: string; readonly label: string; readonly value: string; readonly tone?: "ok" | "bad" };
-export type BackupWarning = "noCopy" | "stale" | "restoreFailed" | "noRestore" | "failedSince";
 export type BackupView = { readonly rows: BackupRow[]; readonly warnings: string[]; readonly empty: boolean };
 
 const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });

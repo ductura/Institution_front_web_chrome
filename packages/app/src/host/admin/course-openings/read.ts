@@ -1,6 +1,6 @@
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
-import { failed, readAdminCourses, type FailedKind, type Read } from "../../institution/reads";
+import { failed, readAdminCourses, type Read } from "../../institution/reads";
 import type { MergeTarget, Opening } from "./model";
 
 const LIST = "institution.admin-course-openings.get";
@@ -59,4 +59,3 @@ export async function decide(courseId: string, decision: Decision, options: ApiO
   }
 }
 
-export type { FailedKind };

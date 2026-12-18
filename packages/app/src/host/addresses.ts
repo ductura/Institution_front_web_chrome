@@ -6,8 +6,6 @@
 
 /** The role spaces of the app: each role's pages live under its own prefix (the operator's under /operater). */
 export const STUDENT_SPACE = "/student";
-export const TEACHER_SPACE = "/nastavnik";
-export const ADMIN_SPACE = "/ustanova";
 
 /** Each role's home: the first page of its bar. */
 export const STUDENT_HOME = "/student/moji-zadaci";

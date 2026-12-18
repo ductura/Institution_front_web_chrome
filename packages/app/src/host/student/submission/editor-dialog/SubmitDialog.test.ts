@@ -223,6 +223,18 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 });
   });
 
+  it("the focus stays on the declaration box after the server confirms (WCAG 2.4.3)", async () => {
+    const s = server(DRAFT);
+    await show(s);
+    const box = document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)!;
+    box.focus();
+    await click(box);
+    expect(s.puts).toEqual([expect.objectContaining({ confirm: true })]);
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(false);
+    expect(document.activeElement).toBe(box);
+  });
+
   it("a declaration the server already holds goes straight through; Natrag on Potvrda sends nothing", async () => {
     submitWork.mockResolvedValue({ kind: "nepoznato" });
     await show(server(CONFIRMED));

@@ -232,7 +232,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {ready !== null && (
           <>
             <label className={og.check} htmlFor={EDITOR_CONFIRM_ID}>
-              <input type="checkbox" id={EDITOR_CONFIRM_ID} checked={decl.confirm === "saved"} disabled={!decl.confirmable}
+              <input type="checkbox" id={EDITOR_CONFIRM_ID} checked={decl.confirm === "saved"} disabled={ready.declared === null}
                 aria-describedby={ready.declared === null ? CONFIRM_WHY_ID : undefined}
                 onChange={(event) => void decl.send(event.target.checked)} />
               <span id={CONFIRM_LINE_ID}>{decl.again ? dt.confirmAgain : dt.confirm}</span>

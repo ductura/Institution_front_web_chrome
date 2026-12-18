@@ -41,11 +41,12 @@ function doc(): CanonicalDocumentV3 {
 }
 
 const styles = [
-  { name: "ieee", config: ieeeConfig, open: "[", close: "]", marker: (n: number) => `[${n}]` },
-  { name: "vancouver", config: vancouverConfig, open: "(", close: ")", marker: (n: number) => `${n}.` },
+  // first: the whole first list line; IEEE has its own form (initials first, year last), Vancouver keeps the shared one.
+  { name: "ieee", config: ieeeConfig, open: "[", close: "]", marker: (n: number) => `[${n}]`, first: "[1] A. Žagar, Izvor 3. Zagreb: Ogledna naklada, 2020." },
+  { name: "vancouver", config: vancouverConfig, open: "(", close: ")", marker: (n: number) => `${n}.`, first: "1. Žagar, Ana (2020) Izvor 3. Zagreb: Ogledna naklada." },
 ] as const;
 
-describe.each(styles)("stil $name", ({ name, config, open, close, marker }) => {
+describe.each(styles)("stil $name", ({ name, config, open, close, marker, first }) => {
   const style = parseCitationStyle(config);
 
   it("is accepted by parseCitationStyle as a numeric style", () => {
@@ -67,7 +68,7 @@ describe.each(styles)("stil $name", ({ name, config, open, close, marker }) => {
       `${marker(2)} `,
       `${marker(3)} `,
     ]);
-    expect(bibliography.entries[0]!.text).toBe(`${marker(1)} Žagar, Ana (2020) Izvor 3. Zagreb: Ogledna naklada.`);
+    expect(bibliography.entries[0]!.text).toBe(first);
   });
 
   it("formats in-text marks with the Croatian page label and en dash", () => {

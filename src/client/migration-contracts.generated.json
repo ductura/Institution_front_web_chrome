@@ -24193,6 +24193,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "teamConfirmedAt": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       },
@@ -47629,6 +47640,41 @@
                       }
                     }
                   }
+                },
+                "lektaEdits": {
+                  "maxItems": 10000,
+                  "description": "Since API 1.374.0, always sent by this server: the Lekta changes recorded with the ranges of the revision answered, in the order recorded; empty when none (or no revision).",
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "blockId",
+                      "start",
+                      "end",
+                      "before"
+                    ],
+                    "properties": {
+                      "blockId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "start": {
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "type": "integer"
+                      },
+                      "end": {
+                        "minimum": 0,
+                        "maximum": 10000000,
+                        "type": "integer"
+                      },
+                      "before": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -49670,6 +49716,41 @@
               },
               "changeId": {
                 "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "lektaEdits": {
+          "maxItems": 10000,
+          "description": "Since API 1.374.0: the Lekta changes standing in this revision, each {blockId, start, end, before}: the range of code points where Lekta's text stands (end at or above start; an empty range is a deletion, and then before is not empty) and the text Lekta replaced, verbatim, without a control character other than a line break or tab (a code block has them). Changes of one block do not overlap. Recorded with the ranges and never later; absent records none.",
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "blockId",
+              "start",
+              "end",
+              "before"
+            ],
+            "properties": {
+              "blockId": {
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                "type": "string"
+              },
+              "start": {
+                "minimum": 0,
+                "maximum": 10000000,
+                "type": "integer"
+              },
+              "end": {
+                "minimum": 0,
+                "maximum": 10000000,
+                "type": "integer"
+              },
+              "before": {
+                "maxLength": 2000,
                 "type": "string"
               }
             }
