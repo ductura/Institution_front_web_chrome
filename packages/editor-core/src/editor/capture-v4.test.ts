@@ -58,7 +58,7 @@ async function run(edit: (state: () => EditorState, record: (tr: Transaction) =>
 describe("capture and replay of a v4 work", () => {
   it("text, marks with attributes, a code block, an inline formula", async () => {
     const { built, replayed } = await run((state, record) => {
-      record(state().tr.insertText("Izmišljeni tekst", 1));
+      record(state().tr.insertText("Sintetični tekst", 1));
       record(state().tr.addMark(1, 6, state().schema.marks.highlight!.create({ color: "#f2d24b" })));
       record(state().tr.addMark(7, 10, state().schema.marks.lang!.create({ lang: "en" })));
       record(state().tr.addMark(7, 10, state().schema.marks.sup!.create()));
@@ -72,13 +72,13 @@ describe("capture and replay of a v4 work", () => {
 
   it("a typed @-query replaced by a citation and its space (an inline slice that starts with an atom)", async () => {
     const source = {
-      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Izmišljena knjiga", year: 2021,
-      authors: [{ kind: "person", family: "Izmišljena", given: "Ana" }], place: "Zagreb", publisher: "Izmišljena naklada",
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Sintetična knjiga", year: 2021,
+      authors: [{ kind: "person", family: "Sintetična", given: "Ana" }], place: "Zagreb", publisher: "Sintetična naklada",
     };
     const { built, replayed } = await run((state, record) => {
       record(state().tr.setDocAttribute("sources", [source]));
-      record(state().tr.insertText("Izmišljeni tekst @Izm", 1));
-      const end = 1 + "Izmišljeni tekst @Izm".length;
+      record(state().tr.insertText("Sintetični tekst @Izm", 1));
+      const end = 1 + "Sintetični tekst @Izm".length;
       const citation = state().schema.nodes.citation!.create({ sourceId: source.id, locator: null });
       record(state().tr.replaceWith(end - 4, end, Fragment.fromArray([citation, state().schema.text(" ")])));
       record(state().tr.insertText("dalje.", end - 4 + 2));
@@ -156,7 +156,7 @@ describe("capture and replay of a v4 work", () => {
   it("a cover set to the one it is is not written, and the rest of the change still is", async () => {
     const { replayed, built } = await run((state, record) => {
       record(state().tr.setDocAttribute("cover", { place: "Zagreb" }));
-      record(state().tr.insertText("Izmišljeni tekst", 1).setDocAttribute("cover", { place: "Zagreb" }));
+      record(state().tr.insertText("Sintetični tekst", 1).setDocAttribute("cover", { place: "Zagreb" }));
       record(state().tr.insertText(" i dalje", 17).setDocAttribute("cover", null).setDocAttribute("cover", { place: "Zagreb" }));
     });
     const kinds = built.segment.events.flatMap((event) => event.steps).map((step) => (step as { stepType: string }).stepType);

@@ -15,7 +15,7 @@ const ANA = "b6000000-0000-4000-8000-000000000001";
 const SIME = "b6000000-0000-4000-8000-000000000002";
 const DOCUMENT = "izmisljeni-rad-ana";
 const PUBLISHED_AT = "2026-12-13T10:00:00.000Z";
-const NOTE = "Izmišljena privatna bilješka.";
+const NOTE = "Ogledna privatna bilješka.";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const levels = [{ label: "Početna", descriptor: "" }, { label: "Razvijena", descriptor: "" }, { label: "Cjelovita", descriptor: "" }];
 const criteria = [{ id: "struktura", title: "Struktura", levels }, { id: "argument", title: "Argument", levels }];

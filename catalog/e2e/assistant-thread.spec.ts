@@ -18,14 +18,14 @@ test("shows a plain-text conversation, accepts multiline input and announces the
   await expect(log).toHaveText("Još nema poruka.");
   await field.fill("  ");
   await expect(send).toBeDisabled();
-  await field.fill("Izmišljeno pitanje");
+  await field.fill("Ogledno pitanje");
   await field.press("Enter");
-  await expect(field).toHaveValue("Izmišljeno pitanje\n");
+  await expect(field).toHaveValue("Ogledno pitanje\n");
   await expect(log).toHaveText("Još nema poruka.");
-  await field.fill("Izmišljeno pitanje\n<b>Primjer</b>");
+  await field.fill("Ogledno pitanje\n<b>Primjer</b>");
   await send.press("Enter");
   await expect(log.getByRole("listitem")).toHaveCount(2);
-  expect(await log.locator("li p").first().textContent()).toBe("Izmišljeno pitanje\n<b>Primjer</b>");
+  expect(await log.locator("li p").first().textContent()).toBe("Ogledno pitanje\n<b>Primjer</b>");
   await expect(log.locator("b")).toHaveCount(0);
   await expect(log.getByRole("listitem").last()).toContainText("Pomoćnik");
   await expect(example.getByRole("status")).toBeEmpty();

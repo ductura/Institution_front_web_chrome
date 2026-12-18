@@ -25,7 +25,7 @@ import { originOfChange } from "./origin-tracker";
 
 const kindOf = (seen: readonly Transaction[]) => originOfChange(seen, sourceOfChange(seen, NO_OBSERVATION));
 
-function sheet(text = "Izmišljeni tekst rada.") {
+function sheet(text = "Sintetični tekst rada.") {
   const editor = new Editor({
     element: null, extensions: createEditorExtensions(""),
     content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] },
@@ -66,17 +66,17 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
   });
 
   it("a spelling fix chosen from the dictionary keeps no kind", () => {
-    const { editor } = sheet("Izmišljeni tekts.");
+    const { editor } = sheet("Sintetični tekts.");
     const hit = { pos: 12, word: "tekts" } as SpellHit;
     const tr = replaceHit(editor.state, hit, "tekst");
-    expect(tr.doc.textContent).toBe("Izmišljeni tekst.");
+    expect(tr.doc.textContent).toBe("Sintetični tekst.");
     expect(kindOf([tr])).toBeNull();
   });
 
   it("an accepted mentor's suggestion keeps no kind (no new kind on the wire)", () => {
     const { editor } = sheet();
     const tr = acceptanceTransaction(editor.state, { from: 12, to: 17, insert: "sadržaj" }, "demo-prijedlog");
-    expect(tr.doc.textContent).toBe("Izmišljeni sadržaj rada.");
+    expect(tr.doc.textContent).toBe("Sintetični sadržaj rada.");
     expect(kindOf([tr])).toBeNull();
   });
 
@@ -85,8 +85,8 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
     const schema = getSchema(createEditorExtensionsV2());
     const doc = schema.nodeFromJSON({
       type: "doc",
-      attrs: { sources: [{ id: sourceId, type: "book", authors: [{ kind: "organization", name: "Izmišljeni institut" }], year: 2026, title: "Izmišljeni izvor", place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" }] },
-      content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, content: [{ type: "text", text: "Izmišljeni opis." }] }],
+      attrs: { sources: [{ id: sourceId, type: "book", authors: [{ kind: "organization", name: "Sintetični institut" }], year: 2026, title: "Sintetični izvor", place: "Sintetični grad", publisher: "Sintetični nakladnik" }] },
+      content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" }, content: [{ type: "text", text: "Sintetični opis." }] }],
     });
     const state = EditorState.create({ doc, selection: TextSelection.create(doc, 1, 10) });
     const tr = insertCitation(state, citationRange(state)!, sourceId, "14")!;
@@ -100,7 +100,7 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
       footnote: { inline: true, atom: true, group: "inline", attrs: { text: {} } },
       crossReference: { inline: true, atom: true, group: "inline", attrs: { targetId: {} } },
     } });
-    const doc = schema.node("doc", null, schema.node("paragraph", null, schema.text("Izmišljeni tekst")));
+    const doc = schema.node("doc", null, schema.node("paragraph", null, schema.text("Sintetični tekst")));
     const state = EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
     const tr = insertAcademicAtom(state, 3, "crossReference", { targetId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" })!;
     expect(tr.doc.textContent).toContain(" ");
@@ -109,7 +109,7 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
 
   it("the Literatura form is citation-form, which keeps no kind (sources.ts, unchanged: CITATION_FORM_META)", () => {
     const { editor, seen } = sheet();
-    expect(writeSource(editor, "(Izmišljeni, 2026)", null)).toBe(true);
+    expect(writeSource(editor, "(Sintetični, 2026)", null)).toBe(true);
     expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("citation-form");
     expect(kindOf(seen)).toBeNull();
   });

@@ -17,7 +17,7 @@ const STUDENTS: RosterStudent[] = [
   { studentId: "2", name: "Ivan Babić", group: null, works: [w("not_submitted")] },
   { studentId: "3", name: "Marta Čović", group: null, works: [w("writing")] },
 ];
-const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }) };
+const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students: STUDENTS } }) };
 
 describe("CourseStudents filters (NZ-11)", () => {
   let root: Root | undefined;

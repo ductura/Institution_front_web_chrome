@@ -14,7 +14,7 @@ import { validateDocumentV4 } from "./validate-v4";
  * zero hash is the contract's own, the fixture's was computed outside the
  * code with `sha256sum` over `golden-v4-fixture.jcs.txt`.
  */
-const FIXTURE_SHA256 = "f4d64d8833a10293221d1d1707e93cfde7b9f497f8491a7f5d2f8ee06e28e351";
+const FIXTURE_SHA256 = "91ff9a06a1a8ad20007c115d4b1fd2f7f501a09b962d7df108278c2911a294f6";
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 
 describe("document v4 golden vectors", () => {

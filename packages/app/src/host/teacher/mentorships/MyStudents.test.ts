@@ -14,7 +14,7 @@ import type { OverviewCall } from "./overview-read";
 const NOW = Date.parse("2026-12-01T11:00:00.000Z");
 const work = (n: number, family: string, extra: Partial<MentoredWork> = {}): MentoredWork => ({
   mentorshipId: `00000000-0000-4000-8000-00000000000${n}`, assignmentId: "00000000-0000-4000-8000-000000000100", documentId: `izmisljeni-rad-${n}`,
-  student: { givenName: "Student", familyName: family }, title: `Izmišljeni rad ${n}`, workType: "bachelor_thesis", workState: "in_progress", ...extra,
+  student: { givenName: "Student", familyName: family }, title: `Ogledni rad ${n}`, workType: "bachelor_thesis", workState: "in_progress", ...extra,
 });
 const milestone = (state: string) => ({
   id: "00000000-0000-4000-8000-0000000000e1", title: "Nacrt", description: "", dueAt: "2026-11-28T12:00:00.000Z", state, everSubmitted: state !== "not_submitted",
@@ -59,9 +59,9 @@ describe("Moji studenti card (MK-11)", () => {
     expect(host.querySelector("h2")?.textContent).toBe(t.title);
     expect(list(host)?.children).toHaveLength(3);
     expect(cells(host)).toEqual([
-      ["Student B", "Završni rad „Izmišljeni rad 2”", "Etapa: Nacrt", "čeka Vas: etapa „Nacrt” je na pregledu"],
-      ["Student A", "Završni rad „Izmišljeni rad 1”", "Etapa: Nacrt", "kod studenta, rok je bio prije 3 dana"],
-      ["Student C", "Diplomski rad „Izmišljeni rad 3”", `Etapa: ${t.stageFinal}`, t.submitted],
+      ["Student B", "Završni rad „Ogledni rad 2”", "Etapa: Nacrt", "čeka Vas: etapa „Nacrt” je na pregledu"],
+      ["Student A", "Završni rad „Ogledni rad 1”", "Etapa: Nacrt", "kod studenta, rok je bio prije 3 dana"],
+      ["Student C", "Diplomski rad „Ogledni rad 3”", `Etapa: ${t.stageFinal}`, t.submitted],
     ]);
     const link = list(host)!.querySelector("a")!;
     expect(link.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/izmisljeni-rad-2");
@@ -73,7 +73,7 @@ describe("Moji studenti card (MK-11)", () => {
     const host = await show(server(() => false));
     const select = host.querySelector("select")!;
     await act(async () => { select.value = "master_thesis"; select.dispatchEvent(new Event("change", { bubbles: true })); });
-    expect(cells(host).map((row) => row.slice(0, 2))).toEqual([["Student C", "Diplomski rad „Izmišljeni rad 3”"]]);
+    expect(cells(host).map((row) => row.slice(0, 2))).toEqual([["Student C", "Diplomski rad „Ogledni rad 3”"]]);
     await act(async () => { select.value = "doctoral_thesis"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(list(host)).toBeNull();
     expect(host.textContent).toContain(t.emptyFilter);
@@ -91,7 +91,7 @@ describe("Moji studenti card (MK-11)", () => {
   it("when some reads fail those rows say 'not available' and the rest stays", async () => {
     const host = await show(server((d) => d === "izmisljeni-rad-1"));
     expect(host.querySelector('[role="status"]')?.textContent).toContain(t.partly);
-    expect(cells(host).at(-1)).toEqual(["Student A", "Završni rad „Izmišljeni rad 1”", `Etapa: ${t.stageUnknown}`, t.unknown]);
+    expect(cells(host).at(-1)).toEqual(["Student A", "Završni rad „Ogledni rad 1”", `Etapa: ${t.stageUnknown}`, t.unknown]);
   });
 
   it("shows nothing when there are no works (the page says so above)", async () => {

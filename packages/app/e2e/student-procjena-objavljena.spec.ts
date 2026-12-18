@@ -10,7 +10,7 @@ import { generatedServer } from "./viz/server";
 const LV = [{ label: "Početna", descriptor: "" }, { label: "Razvijena", descriptor: "Razvijeni opis." }, { label: "Cjelovita", descriptor: "Cjeloviti opis." }];
 const publication = {
   id: "00000000-0000-4000-8000-000000336a02", rubricVersion: 2, selectedLevels: [{ criterionId: "tema", level: 2 }, { criterionId: "argument", level: 1 }],
-  feedback: "Izmišljeno obrazloženje nastavnika.", replaces: "00000000-0000-4000-8000-000000336a01", publishedAt: "2026-12-10T10:00:00.000Z",
+  feedback: "Ogledno obrazloženje nastavnika.", replaces: "00000000-0000-4000-8000-000000336a01", publishedAt: "2026-12-10T10:00:00.000Z",
   criteria: [{ id: "tema", title: "Tema rada", levels: LV }, { id: "argument", title: "Argument", levels: LV }],
 };
 
@@ -54,7 +54,7 @@ test("the published levels, the explanation, the date and the mark of a correcti
   await expect(levels.first()).toContainText("Argument");
   await expect(levels.nth(1)).toContainText("Tema rada");
   await expect(levels.nth(1)).toContainText("Razina 3 od 3: Cjelovita");
-  await expect(page.getByTestId("assessment-feedback")).toHaveText("Izmišljeno obrazloženje nastavnika.");
+  await expect(page.getByTestId("assessment-feedback")).toHaveText("Ogledno obrazloženje nastavnika.");
   await expect(page.getByTestId("assessment-published")).toContainText("10. prosinca 2026.");
   await expect(page.getByTestId("assessment-corrected")).toBeVisible();
   await expect(page.getByTestId("assessment-levels")).not.toContainText(/bod|%|zbroj/i);

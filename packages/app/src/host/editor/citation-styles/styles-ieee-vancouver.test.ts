@@ -18,7 +18,7 @@ import type { CanonicalDocumentV3, DocumentSource, NodeId, SourceId } from "../.
 const id = (i: number) => `${i.toString(16).padStart(8, "0")}-aaaa-4aaa-8aaa-aaaaaaaaaaaa` as SourceId;
 const nodeId = "00000001-1111-4111-8111-111111111111" as NodeId;
 const book = (i: number, family: string): DocumentSource =>
-  ({ id: id(i), type: "book", authors: [{ kind: "person", family, given: "Ana" }], year: 2020, title: `Izvor ${i}`, place: "Zagreb", publisher: "Izmišljena naklada" }) as DocumentSource;
+  ({ id: id(i), type: "book", authors: [{ kind: "person", family, given: "Ana" }], year: 2020, title: `Izvor ${i}`, place: "Zagreb", publisher: "Ogledna naklada" }) as DocumentSource;
 
 // Cited order 3, 1, 2, 3: first citation decides numbers, not the alphabet or the array order.
 function doc(): CanonicalDocumentV3 {
@@ -67,7 +67,7 @@ describe.each(styles)("stil $name", ({ name, config, open, close, marker }) => {
       `${marker(2)} `,
       `${marker(3)} `,
     ]);
-    expect(bibliography.entries[0]!.text).toBe(`${marker(1)} Žagar, Ana (2020) Izvor 3. Zagreb: Izmišljena naklada.`);
+    expect(bibliography.entries[0]!.text).toBe(`${marker(1)} Žagar, Ana (2020) Izvor 3. Zagreb: Ogledna naklada.`);
   });
 
   it("formats in-text marks with the Croatian page label and en dash", () => {

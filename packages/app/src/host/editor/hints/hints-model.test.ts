@@ -36,7 +36,7 @@ describe("hints in the text (ED-82)", () => {
   });
 
   it("asks a source for a claim without a citation, not for one with it", () => {
-    const doc = docOf(p("Brojna istraživanja pokazuju učinak čitanja. Poznato je da djeca uče ", cite(), "."), p("Smatra se da (Izmišljena, 2021) vrijedi."));
+    const doc = docOf(p("Brojna istraživanja pokazuju učinak čitanja. Poznato je da djeca uče ", cite(), "."), p("Smatra se da (Ogledna, 2021) vrijedi."));
     const claims = findHints(doc, { enabled: only("claim") });
     expect(claims.map((x) => textOf(doc, x))).toEqual(["Brojna istraživanja pokazuju učinak čitanja."]);
   });

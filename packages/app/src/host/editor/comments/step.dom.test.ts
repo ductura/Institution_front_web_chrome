@@ -67,7 +67,7 @@ describe("previous / next comment", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const sel = () => ({ from: 5, to: 20, quote: "Izmišljeni označeni tekst.", at: Date.now(), sameParagraph: true });
+    const sel = () => ({ from: 5, to: 20, quote: "Ogledni označeni tekst.", at: Date.now(), sameParagraph: true });
     await act(async () => {
       root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(), selection: sel, docSize: () => 100, onJump: () => {} }));
     });
@@ -75,12 +75,12 @@ describe("previous / next comment", () => {
     const field = document.querySelector("textarea") as HTMLTextAreaElement;
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-      set.call(field, "Izmišljeni novi komentar.");
+      set.call(field, "Ogledni novi komentar.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await press(t.publish);
     expect(host.querySelectorAll("li[data-cid]").length).toBe(4);
-    expect(host.textContent).toContain("Izmišljeni novi komentar.");
+    expect(host.textContent).toContain("Ogledni novi komentar.");
     expect(host.textContent).toContain(t.stepNone(4));
     await press(t.prevComment);
     expect(host.textContent).toContain(t.stepAt(4, 4));

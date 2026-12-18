@@ -15,7 +15,7 @@ const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, 
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const levels = (p: string) => [1, 2, 3].map((n) => ({ label: `${p} ${n}`, descriptor: "" }));
 const crit = (id: string, title: string) => ({ id, title, levels: levels(title) });
-const COURSES = { courses: [{ id: "c1", name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited",
+const COURSES = { courses: [{ id: "c1", name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited",
   assignments: [{ id: "A1", title: "Ovaj zadatak" }, { id: "b2", title: "Drugi zadatak" }] }] };
 
 describe("RubricLive", () => {
@@ -118,7 +118,7 @@ describe("RubricLive", () => {
     });
     await act(async () => { button(take.action).click(); });
     const select = document.querySelector("select")!;
-    expect([...select.options].map((o) => o.textContent)).toEqual([take.choose, "Izmišljeni kolegij: Drugi zadatak"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual([take.choose, "Ogledni kolegij: Drugi zadatak"]);
     await act(async () => { select.value = "b2"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     await act(async () => { button(take.take).click(); });
     expect(titleInput().value).toBe("Iz drugog");

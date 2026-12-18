@@ -5,7 +5,7 @@ import { readActionLog } from "./read";
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const NOW = new Date("2026-12-11T10:00:00.000Z");
 const entry = (seq: number, over: Record<string, unknown> = {}) => ({
-  seq, at: `2026-12-10T10:0${seq}:00.000Z`, actorKind: "account", actorId: null, actorRole: "teacher", actorName: { givenName: "Ana", familyName: "Izmišljena" },
+  seq, at: `2026-12-10T10:0${seq}:00.000Z`, actorKind: "account", actorId: null, actorRole: "teacher", actorName: { givenName: "Ana", familyName: "Ogledna" },
   systemJob: null, action: "work_read", subjectKind: "work", subjectId: null, requestId: null, sessionId: null, deviceLabel: null, ...over,
 });
 const api = (answer: Answer) => vi.fn(async () => answer) as never;
@@ -20,7 +20,7 @@ describe("readActionLog", () => {
   });
   it("gives rows newest first and the next cursor", async () => {
     const r = await readActionLog(api({ ok: true, status: 200, body: { entries: [entry(1), entry(2, { action: "grade_changed" })], next: 1 } }), NOW, null);
-    expect(r).toMatchObject({ kind: "ok", next: 1, rows: [{ seq: 2, action: "Ocjena promijenjena", actor: "Ana Izmišljena (nastavnik)" }, { seq: 1, action: "Otvoren vaš rad" }] });
+    expect(r).toMatchObject({ kind: "ok", next: 1, rows: [{ seq: 2, action: "Ocjena promijenjena", actor: "Ana Ogledna (nastavnik)" }, { seq: 1, action: "Otvoren vaš rad" }] });
   });
   it("an empty page is ok with no rows, not an error", async () => {
     expect(await readActionLog(api({ ok: true, status: 200, body: { entries: [], next: null } }), NOW, null)).toMatchObject({ kind: "ok", rows: [], next: null });

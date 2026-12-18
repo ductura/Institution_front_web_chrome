@@ -76,18 +76,18 @@ describe("canonical v4 suggestion application", () => {
       sourceId };
     const marks: MarkV4[] = ["bold", { type: "lang", lang: "hr" }, provenance];
     const before: CanonicalDocumentV4 = { schemaVersion: 4, sources: [], nodes: [{ type: "paragraph", id: NODE,
-      children: [{ type: "text", text: "Izmišljeni stari tekst ostaje.", marks }] }] };
-    const suggestion = suggestionFor("Izmišljeni stari tekst ostaje.", "stari tekst", "novi tekst");
+      children: [{ type: "text", text: "Ogledni stari tekst ostaje.", marks }] }] };
+    const suggestion = suggestionFor("Ogledni stari tekst ostaje.", "stari tekst", "novi tekst");
     const state = stateOf(before);
     const { plan, tr, after } = projected(state, suggestion);
     expect(tr.steps.map((step) => step.toJSON().stepType)).toEqual(["replace"]);
     expect((after.nodes[0] as ParagraphNodeV4).children).toEqual([
-      { type: "text", text: "Izmišljeni ", marks },
+      { type: "text", text: "Ogledni ", marks },
       { type: "text", text: "novi tekst", marks: ["bold", { type: "lang", lang: "hr" }] },
       { type: "text", text: " ostaje.", marks },
     ]);
     expect((await expectedAcceptance(before, after, state.doc, plan, suggestion))?.text).toBe(canonicalizeJcs(after));
-    expect(before.nodes[0]).toMatchObject({ children: [{ text: "Izmišljeni stari tekst ostaje.", marks }] });
+    expect(before.nodes[0]).toMatchObject({ children: [{ text: "Ogledni stari tekst ostaje.", marks }] });
   });
 
   it("refuses an anchored quote that crosses an inline formula", () => {

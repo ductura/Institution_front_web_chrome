@@ -10,8 +10,8 @@ import { generatedServer } from "./viz/server";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
-  submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, declarationSha256: null, uploads: [],
+  submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, declarationSha256: null, uploads: [],
 };
 const DRAFT = {
   ...BASE, state: "draft", payload: null,

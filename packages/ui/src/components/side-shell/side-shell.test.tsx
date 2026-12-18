@@ -112,10 +112,10 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   });
 
   it("shows the institution's name under the person in the account menu when there is one", () => {
-    mount({ context: "Izmišljeni fakultet", person: { name: "Ana Ivić", role: "Student" } });
+    mount({ context: "Ogledni fakultet", person: { name: "Ana Ivić", role: "Student" } });
     act(() => accountButton().click());
     const menu = host.querySelector<HTMLElement>(`#${CSS.escape(accountButton().getAttribute("aria-controls")!)}`)!;
-    expect(menu.firstElementChild?.textContent).toContain("Izmišljeni fakultet");
+    expect(menu.firstElementChild?.textContent).toContain("Ogledni fakultet");
   });
 
   it("marks the teacher's frame, which the tokens widen (prototype.css)", () => {
@@ -433,9 +433,9 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("shows the institution under the word in the header, and no row without a name", () => {
-    mount({ context: "Izmišljeni fakultet" });
+    mount({ context: "Ogledni fakultet" });
     const inst = side().querySelector("p")!;
-    expect(inst.textContent).toBe("Izmišljeni fakultet");
+    expect(inst.textContent).toBe("Ogledni fakultet");
     expect(side().firstElementChild?.contains(inst)).toBe(true);
     act(() => root!.unmount());
     host.remove();
@@ -654,7 +654,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     const account = vi.fn((className: string | undefined, art: ReactNode | null) => <button type="button" className={className}>{art}<span>Odjava</span></button>);
     document.documentElement.setAttribute("data-theme", "dark"); // before mount: the switch reads the page's theme when it mounts
     mount({
-      person: { name: "Ana Ivić", role: "Student", status: { tone: "online", label: "Na mreži" } }, context: "Izmišljeni fakultet",
+      person: { name: "Ana Ivić", role: "Student", status: { tone: "online", label: "Na mreži" } }, context: "Ogledni fakultet",
       profile: { href: "/profil", label: "Postavke profila" },
       help: (linkClass, art) => <button type="button" className={linkClass}>{art}<span>Prijavi problem</span></button>,
       account,
@@ -663,7 +663,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
     const top = menu.firstElementChild as HTMLElement;
     expect(top.textContent).toContain("Ana Ivić");
-    expect(top.textContent).toContain("Izmišljeni fakultet");
+    expect(top.textContent).toContain("Ogledni fakultet");
     expect(top.querySelector("[data-size='large'] [data-tone='online']")).not.toBeNull();
     const rows = [...menu.querySelectorAll<HTMLElement>("a, button")].map((row) => row.textContent);
     expect(rows).toEqual(["Postavke profila", "Grafit", "Svijetli", "Kako Ductura radi", "Prijavi problem", "Odjava"]);
@@ -683,18 +683,18 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("takes the institution, the links and Odjava out of the foot on the rail and the phone; the first paint keeps them", () => {
-    mount({ context: "Izmišljeni fakultet" });
+    mount({ context: "Ogledni fakultet" });
     expect(host.querySelector('[data-theme-switch][title^="Promijeni"]')).toBeNull();
     expect(side().querySelector(".izb, [role='group'] a")?.textContent).toBe("Kako Ductura radi");
     wide = false;
     act(() => root!.unmount());
     host.remove();
-    mount({ context: "Izmišljeni fakultet" });
+    mount({ context: "Ogledni fakultet" });
     expect(host.querySelector('[data-theme-switch][title^="Promijeni"]')).toBeNull();
     expect(side().querySelector("[role='group'] a")?.textContent).toBe("Kako Ductura radi");
-    const at = firstPaint({ context: "Izmišljeni fakultet" });
+    const at = firstPaint({ context: "Ogledni fakultet" });
     expect(at.querySelector('[data-theme-switch][title^="Promijeni"]')).not.toBeNull();
-    expect(at.querySelector("aside p")?.textContent).toBe("Izmišljeni fakultet");
+    expect(at.querySelector("aside p")?.textContent).toBe("Ogledni fakultet");
   });
 
   it("shows the handle's hint after half a second at rest, not before, and the marks while dragging", () => {
@@ -734,7 +734,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("has no axe findings with the group and the open avatar menu", async () => {
-    mount({ items: OSTALO, person: { name: "Ana Ivić", role: "Student" }, context: "Izmišljeni fakultet" });
+    mount({ items: OSTALO, person: { name: "Ana Ivić", role: "Student" }, context: "Ogledni fakultet" });
     act(() => avatar().click());
     const result = await axe.run(host, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(result.violations.map((v) => v.id)).toEqual([]);

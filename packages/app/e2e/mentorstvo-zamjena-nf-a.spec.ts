@@ -11,7 +11,7 @@ const ASSIGNMENT = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e02";
 const SUBSTITUTE = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2b99";
 const SUBSTITUTION = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2bc1";
 const WORKS = [{
-  mentorshipId: M1, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-a", student: { givenName: "Student", familyName: "A" }, title: "Izmišljeni rad o gradu",
+  mentorshipId: M1, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-a", student: { givenName: "Student", familyName: "A" }, title: "Ogledni rad o gradu",
   workType: "bachelor_thesis", workState: "in_progress",
 }];
 const row = (part: string, status: string) => ({
@@ -28,7 +28,7 @@ async function serve(page: Page, role: "teacher" | "student", state: { rows: unk
   const sent: Sent[] = [];
   await page.clock.setFixedTime(new Date(TODAY));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Izmišljeni fakultet" }, institutionName: "Izmišljeni fakultet" },
+    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
   }));
   await page.route("**/api/v1/teacher/mentorships", (route) => route.fulfill({ json: { works: WORKS } }));
   await page.route("**/api/v1/teacher/mentorship-requests", (route) => route.fulfill({ json: { requests: [] } }));

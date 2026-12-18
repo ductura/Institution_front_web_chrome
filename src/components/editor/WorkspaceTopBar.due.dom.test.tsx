@@ -29,7 +29,7 @@ afterEach(() => {
 
 // The deadline line is the one bar's (the tools merged into its centre).
 const bar = (props: Record<string, unknown>) => h(TopBarCenterSlot.Provider, { value: h("div", null, "alati") },
-  h(WorkspaceTopBarView, { assignmentId: "00000000-0000-4000-8000-000000000024", title: "Izmišljeni rad", online: true, theme: "light", onTheme: () => {}, ...props } as Parameters<typeof WorkspaceTopBarView>[0]));
+  h(WorkspaceTopBarView, { assignmentId: "00000000-0000-4000-8000-000000000024", title: "Ogledni rad", online: true, theme: "light", onTheme: () => {}, ...props } as Parameters<typeof WorkspaceTopBarView>[0]));
 const due = () => host.querySelector("[data-due]")?.getAttribute("data-due");
 
 it("turns to soon at 24 hours before the deadline and to passed at it, while open", () => {

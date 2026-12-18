@@ -15,7 +15,7 @@ const STUDENTS: RosterStudent[] = [
   { studentId: "1", name: "Ana Šarić", group: "Grupa A/1", works: [] },
   { studentId: "2", name: "Ivan Babić", group: "Grupa B", works: [] },
 ];
-const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }) };
+const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students: STUDENTS } }) };
 
 describe("CourseStudents group link", () => {
   let root: Root | undefined;
@@ -40,7 +40,7 @@ describe("CourseStudents group link", () => {
       document.body.append(host);
       root = createRoot(host);
       const slot = h("div", { "data-testid": "slot-objave" }, "Nova objava");
-      const here: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students } }) };
+      const here: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students } }) };
       await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port: here, announcements: slot }))); });
       expect(host.querySelectorAll('[data-testid="slot-objave"]')).toHaveLength(1);
       act(() => root?.unmount());

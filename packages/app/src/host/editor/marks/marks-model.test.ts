@@ -13,7 +13,7 @@ const schema = new Schema({
 });
 const p = (...c: ReturnType<typeof schema.text | typeof schema.node>[]) => schema.node("paragraph", null, c);
 const doc = schema.node("doc", null, [
-  p(schema.text("Uvod [?] i (Izmišljeni, 2020) tekst.")),
+  p(schema.text("Uvod [?] i (Ogledni, 2020) tekst.")),
   p(schema.text("Drugi "), schema.node("citation", { sourceId: "s", rq: "r1" }), schema.text(" odlomak.")),
 ]);
 

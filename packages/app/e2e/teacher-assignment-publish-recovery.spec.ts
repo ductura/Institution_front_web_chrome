@@ -9,7 +9,7 @@ import { publishHr } from "../src/host/teacher/publish/messages.hr";
 const { courses: [course, otherCourse] } = JSON.parse(
   readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8"),
 )["teacher.courses.get"];
-const title = "Izmišljena prekinuta objava";
+const title = "Ogledna prekinuta objava";
 const otherKey = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c10";
 const savedId = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
 const coursesPath = "/api/v1/teacher/courses";
@@ -18,7 +18,7 @@ const post = "POST " + postPath;
 
 const teacherSession = {
   roles: ["teacher"],
-  institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+  institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
   displayName: null,
   journalScope: "a".repeat(64),
   sessionTag: "b".repeat(64),

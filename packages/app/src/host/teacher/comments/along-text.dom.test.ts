@@ -27,7 +27,7 @@ const drawText = () => {
   for (const [id, top] of [["n1", 100], ["n2", 400], ["n3", 2000]] as const) {
     const p = text.appendChild(document.createElement("p"));
     p.setAttribute("data-node-id", id);
-    p.textContent = `Izmišljeni odlomak ${id}.`;
+    p.textContent = `Ogledni odlomak ${id}.`;
     p.getBoundingClientRect = rect(top, top + 80);
   }
 };
