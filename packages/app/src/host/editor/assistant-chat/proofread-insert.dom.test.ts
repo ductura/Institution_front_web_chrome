@@ -7,7 +7,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { AI_TRANSFER_META, aiTransferText, createEditorExtensionsV4 } from "@/editor";
+import { aiTransferOfTransaction, aiTransferText, createEditorExtensionsV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 
 import { assistantChatHr } from "./messages.hr";
@@ -61,7 +61,7 @@ describe("accepted proofreading changes in the work", () => {
     expect((await put(editor, SENT, ANSWER, parts, decideAll(parts, "accepted"))).outcome).toBe("inserted");
     expect(texts(editor)).toEqual(["Uvod.", `Prije. ${ANSWER} Poslije.`]);
     expect(seen).toHaveLength(1);
-    expect(seen[0]!.getMeta(AI_TRANSFER_META)).toBeNull();
+    expect(aiTransferOfTransaction(seen[0]!)).toBeNull();
     editor.destroy();
   });
 
@@ -146,7 +146,7 @@ describe("accepted proofreading changes in the work", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]!.steps).toHaveLength(1);
     expect(aiTransferText(seen)).toBe(ANSWER);
-    expect(seen[0]!.getMeta(AI_TRANSFER_META)).toEqual(LINK);
+    expect(aiTransferOfTransaction(seen[0]!)).toEqual(LINK);
     expect(texts(editor)).toEqual(["Uvod.", `Prije. ${ANSWER} Poslije.`]);
     editor.destroy();
   });
@@ -190,14 +190,14 @@ describe("accepted proofreading changes in the work", () => {
     const partial = editorWith(SENT);
     const server = recorder();
     expect((await put(partial.editor, SENT, ANSWER, parts, new Map([[1, "accepted"], [0, "rejected"]]), server.record)).outcome).toBe("inserted");
-    expect(partial.seen[0]!.getMeta(AI_TRANSFER_META)).toBeNull();
+    expect(aiTransferOfTransaction(partial.seen[0]!)).toBeNull();
     partial.editor.destroy();
     const sent = "Grad je imao velik broj stanovnika.";
     const answer = "Grad je imao\nvelik broj, stanovnika.";
     const joined = proofreadParts(sent, answer)!;
     const broken = editorWith(sent);
     expect((await put(broken.editor, sent, answer, joined, decideAll(joined, "accepted"), server.record)).outcome).toBe("inserted");
-    expect(broken.seen[0]!.getMeta(AI_TRANSFER_META)).toBeNull();
+    expect(aiTransferOfTransaction(broken.seen[0]!)).toBeNull();
     broken.editor.destroy();
     expect(server.calls).toEqual([]);
   });

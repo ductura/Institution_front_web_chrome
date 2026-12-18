@@ -922,12 +922,12 @@
 :root[data-editor-look] [data-rail-view-menu] {
   position: absolute; inset-block-end: calc(100% + 8px); inset-inline-start: -6px; z-index: 5; display: grid; gap: 4px; min-inline-size: 200px;
   padding: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm); background: var(--chrome); box-shadow: 0 10px 28px #0003;
-  font-size: 12px; color: var(--ink-3);
+  font-family: Instrument, "Segoe UI", sans-serif; font-size: 0.86rem; color: var(--ink-3);
 }
 :root[data-editor-look] [data-rail-view-menu] > span { padding: 2px 6px; font-weight: 500; color: var(--ink-2); }
 :root[data-editor-look] [data-rail-view-menu] > button {
   inline-size: auto; min-inline-size: 0; block-size: auto; padding: 6px; border: 0; display: block; text-align: start; background: transparent; box-shadow: none;
-  border-radius: var(--radius-sm); font-size: 12px; font-weight: 500; color: var(--ink-2); text-decoration: none;
+  border-radius: var(--radius-sm); font-size: 0.86rem; font-weight: 500; color: var(--ink-2); text-decoration: none;
 }
 :root[data-editor-look] [data-rail-view-menu] > button:hover { background: var(--hover); color: var(--ink); }
 :root[data-editor-look] [data-rail-view] > summary::before {

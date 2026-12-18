@@ -28,4 +28,5 @@
 }
 .calendarButton:hover:not(:disabled) { background: var(--hover); }
 .calendarButton:disabled { cursor: not-allowed; color: var(--ink-3); }
-.popover { position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + 4px); z-index: 20; }
+/* Daniel 17. 12.: the calendar opens in the flow under the field and pushes the form down, it does not cover it. */
+.popover { margin-block-start: 4px; }

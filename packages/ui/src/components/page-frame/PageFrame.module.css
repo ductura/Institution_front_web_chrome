@@ -27,5 +27,5 @@ p.lede { margin: 0; max-inline-size: 60ch; color: var(--ink-2); }
   letter-spacing: -.03em; overflow-wrap: anywhere;
 }
 :global(html[data-look] [data-page="true"]) .lede {
-  font: 450 var(--fs-md)/1.5 var(--ff-ui); max-inline-size: 72ch;
+  font: 450 var(--fs-md)/1.5 var(--ff-ui); max-inline-size: 72ch; margin-block-start: 8px;
 }
