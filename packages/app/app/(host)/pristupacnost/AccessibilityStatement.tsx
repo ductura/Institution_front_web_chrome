@@ -23,7 +23,7 @@ export default function AccessibilityStatement() {
   const body = ENFORCEMENT_BODY;
   const [before = "", after = ""] = t.preparation.prepared.split("{date}");
   return (
-    <main id="sadrzaj" tabIndex={-1} className={`page ${styles.statement}`}>
+    <main id="sadrzaj" tabIndex={-1} className={`page ${styles.statement}`} data-page="true">
       <PageFrame title={t.title} lede={t.intro} back={{ href: appHref(base, "/"), label: t.home }}>
         <Card title={t.status.heading} level={2}>
           <p>{t.scope}</p>

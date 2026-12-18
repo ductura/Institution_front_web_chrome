@@ -124,12 +124,19 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         </>
       ) : null}
       {ready && !filtered ? (
-        <section aria-labelledby="sample-work-heading">
-          <h2 id="sample-work-heading">Ogledni diplomski rad</h2>
-          <a className={own.reset} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
-            Politička participacija mladih u digitalnom dobu
-          </a>
-          <p>Isprobaj pisanje, komentare mentora i predaju. Primjer se otvara u novoj kartici. Izmjene ostaju u njoj do zatvaranja i ne šalju se nastavniku.</p>
+        // Daniel 18. 12.: the sample is one row like a work row, title, two short lines and its own button, with room.
+        <section aria-labelledby="sample-work-heading" className={own.sample}>
+          <h2 id="sample-work-heading" className={own.groupTitle}>Ogledni diplomski rad</h2>
+          <div className={own.sampleRow}>
+            <div className={own.sampleText}>
+              <h3>Politička participacija mladih u digitalnom dobu</h3>
+              <p>Isprobaj pisanje, komentare mentora i predaju na gotovom primjeru.</p>
+              <p className={own.sampleNote}>Otvara se u novoj kartici. Izmjene ostaju samo u njoj i ne šalju se nastavniku.</p>
+            </div>
+            <a className={own.sampleOpen} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
+              Otvori primjer
+            </a>
+          </div>
         </section>
       ) : null}
       {/* KONZ-STUDENT-WEB: who opened the works and sessions and who changed a grade (student.action-log.get). */}
