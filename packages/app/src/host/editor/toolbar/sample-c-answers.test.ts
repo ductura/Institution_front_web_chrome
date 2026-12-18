@@ -9,7 +9,8 @@ import { createEditorExtensionsV2, createEditorExtensionsV5 } from "../../../../
 
 import { SELECTION_ACTION_EVENT } from "../selection-bubble/selection-action-event";
 import { requestToolbarAction, toolbarActionOffered } from "./palette-request";
-import { coverOpen, useSampleCAnswers } from "./sample-c-answers";
+import { readCover } from "@/components/editor/pages/cover-v4";
+import { coverOpen, useSampleCAnswers, type SampleCAnswers } from "./sample-c-answers";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -36,9 +37,9 @@ function sheet(v5: boolean) {
   return editor;
 }
 
-function mount(editor: Editor, schemaVersion: number) {
+function mount(editor: Editor, schemaVersion: number, doors: Partial<SampleCAnswers> = {}) {
   const Probe = () => useSampleCAnswers({ editor, writeOk: true, schemaVersion, coverRules: [], link: shut, formula: shut,
-    inlineFormula: shut, chem: shut, codeBlock: shut, pageBreak: shut, workParts: shut, marker: shut });
+    inlineFormula: shut, chem: shut, codeBlock: shut, pageBreak: shut, workParts: shut, marker: shut, editTable: shut, ...doors });
   host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   act(() => { root!.render(createElement(Probe)); });
@@ -53,7 +54,25 @@ describe("the toolbar's sample answers (ED-OGL-3C)", () => {
     mount(v5, 5);
     expect(toolbarActionOffered("cover")).toBe(true);
     act(() => { requestToolbarAction("cover"); });
-    expect(document.body.textContent).toContain("Spremi naslovnicu");
+    const study = document.querySelector<HTMLInputElement>("dialog input");
+    expect(study).not.toBeNull();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(study, "Politologija");
+      study!.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const save = [...document.querySelectorAll("button")].find((b) => b.textContent === "Spremi naslovnicu");
+    act(() => { save!.click(); });
+    expect(readCover(v5)?.study).toBe("Politologija");
+    expect(document.body.textContent).not.toContain("Spremi naslovnicu");
+  });
+
+  it("opens the table at the caret through Umetni › Uredi tablicu", () => {
+    const edit = vi.fn();
+    const editor = sheet(true);
+    mount(editor, 5, { editTable: { run: edit, enabled: true } });
+    expect(toolbarActionOffered("editTable")).toBe(true);
+    act(() => { requestToolbarAction("editTable"); });
+    expect(edit).toHaveBeenCalledTimes(1);
   });
 
   it("opens the sample's case menu and runs the picked case on the selection after it closes", () => {

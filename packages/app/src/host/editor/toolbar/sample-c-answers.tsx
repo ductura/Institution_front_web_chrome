@@ -28,6 +28,8 @@ export type SampleCAnswers = {
   pageBreak: Door;
   workParts: Door;
   marker: Door;
+  /** Umetni › Uredi tablicu…, the table dialog of the table at the caret (the palette offers it only in a table). */
+  editTable: Door;
 };
 
 /** Whether the work's cover can be edited now (the same state CoverCard and Lekta › Naslovnica read). */
@@ -46,6 +48,7 @@ export function useSampleCAnswers(a: SampleCAnswers): ReactNode {
   useToolbarActionRequest("pageBreak", a.pageBreak.run, a.writeOk && a.pageBreak.enabled);
   useToolbarActionRequest("workParts", a.workParts.run, a.writeOk && a.workParts.enabled);
   useToolbarActionRequest("marker", a.marker.run, a.writeOk && a.marker.enabled);
+  useToolbarActionRequest("editTable", a.editTable.run, a.writeOk && a.editTable.enabled);
 
   const [cover, setCover] = useState(false);
   const [caseMenu, setCaseMenu] = useState(false);
