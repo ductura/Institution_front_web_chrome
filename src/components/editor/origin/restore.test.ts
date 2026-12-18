@@ -52,7 +52,8 @@ function sheet(blocks: Record<string, string> = { [A]: "Sadašnji tekst." }) {
       state: e.state,
       dispatch: (tr: Transaction) => e.view.dispatch(declare ? asRestore(asAppChange(tr), { blocks: new Map(Object.entries(blocks)), segments }) : tr),
     };
-    expect(replaceWithStoredDocumentV4(view, doc, { asEdit: true }).ok).toBe(true);
+    // The replacement validates the document itself; `ok` proves it took this one.
+    expect(replaceWithStoredDocumentV4(view, doc as unknown as Parameters<typeof replaceWithStoredDocumentV4>[1], { asEdit: true }).ok).toBe(true);
   };
   const confirmed = () => {
     const out = new Map<string, string>();
@@ -69,7 +70,7 @@ function sheet(blocks: Record<string, string> = { [A]: "Sadašnji tekst." }) {
   return { e, restore, kinds, type };
 }
 
-const range = (blockId: string, start: number, end: number, kind: SegmentKind): OriginSegment => ({ blockId, start, end, kind, segmentRef: null });
+const range = (blockId: string, start: number, end: number, kind: SegmentKind): OriginSegment => ({ blockId, start, end, kind });
 
 describe("ORIG-VRACANJE-WEB: a restore brings back the restored version's ranges", () => {
   it("the restored text takes the version's kinds; text between them keeps none, as in that version", () => {
