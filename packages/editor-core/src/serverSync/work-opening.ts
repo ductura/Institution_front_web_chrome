@@ -1,9 +1,9 @@
-import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4 } from "../document/document/edit-step";
+import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5 } from "../document/document/edit-step";
 import {
-  REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256,
+  REVISION_ZERO_SHA256, REVISION_ZERO_V2_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256,
 } from "../document/document/revision-zero";
-import type { CanonicalDocumentV4, DocumentSchemaVersion, VersionedDocument } from "../document/document/schema";
-import { verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
+import type { CanonicalDocumentV4, CanonicalDocumentV5, DocumentSchemaVersion, VersionedDocument } from "../document/document/schema";
+import { verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../document/document/snapshot";
 import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
 import type { EvidenceStepFormat } from "../document/forensics/evidence-segment-v2";
 import { SLIDES_REVISION_ZERO_SHA256, type SlidesDocument } from "../slides/model";
@@ -26,8 +26,9 @@ export type RevisionZeroProof = Readonly<{ documentId: string; sha256: string }>
  * KR-V4-WEB: the schema of a verified text work. 4 only for a work the
  * server confirmed as v4 (`verifyWorkOpeningV4`); `DocumentSchemaVersion`
  * itself stays 1 | 2 | 3, so no other reader takes a v4 document.
+ * ED-OGL-POPISI: 5 in the same way, only with the v5 revision zero as proof.
  */
-export type WorkSchemaVersion = DocumentSchemaVersion | 4;
+export type WorkSchemaVersion = DocumentSchemaVersion | 4 | 5;
 
 const verified = Symbol("verified work opening");
 
@@ -66,6 +67,13 @@ export function slidesOf(work: VerifiedWorkOpening): SlidesDocument | null {
 export function v4Of(work: VerifiedWorkOpening): CanonicalDocumentV4 | null {
   return work.documentKind === undefined && work.schemaVersion === 4
     ? (work.document as unknown as CanonicalDocumentV4)
+    : null;
+}
+
+/** ED-OGL-POPISI: the v5 document of an opening of a confirmed v5 work, or null for any other opening. */
+export function v5Of(work: VerifiedWorkOpening): CanonicalDocumentV5 | null {
+  return work.documentKind === undefined && work.schemaVersion === 5
+    ? (work.document as unknown as CanonicalDocumentV5)
     : null;
 }
 
@@ -142,18 +150,21 @@ async function verifyWorkOpeningV4(
   expectedDocumentId: string,
   opened: OpeningInput,
   proof: RevisionZeroProof,
+  version: 4 | 5 = 4,
 ): Promise<VerifiedWorkOpening | null> {
+  // ED-OGL-POPISI: v5 is the same check with its own revision zero, reader and step format.
+  const zero = version === 5 ? REVISION_ZERO_V5_SHA256 : REVISION_ZERO_V4_SHA256;
   const { documentId, currentRevision, documentHash, document, headSegmentHash, lastSequenceTo } = opened;
   if (documentId !== expectedDocumentId || documentId.length === 0 ||
       !Number.isSafeInteger(currentRevision) || currentRevision < 0) return null;
-  if (proof.documentId !== documentId || proof.sha256 !== REVISION_ZERO_V4_SHA256) return null;
-  const snapshot = await verifyDocumentSnapshotV4(document);
+  if (proof.documentId !== documentId || proof.sha256 !== zero) return null;
+  const snapshot = await (version === 5 ? verifyDocumentSnapshotV5 : verifyDocumentSnapshotV4)(document);
   if (!snapshot.ok || snapshot.sha256 !== documentHash) return null;
   if (currentRevision === 0 &&
-      (snapshot.sha256 !== REVISION_ZERO_V4_SHA256 || lastSequenceTo !== 0 || headSegmentHash !== null)) return null;
+      (snapshot.sha256 !== zero || lastSequenceTo !== 0 || headSegmentHash !== null)) return null;
   return Object.freeze({
     [verified]: true as const, documentId, revision: currentRevision, snapshotSha256: snapshot.sha256,
-    schemaVersion: 4 as const, transactionFormat: EDIT_STEP_FORMAT_V4,
+    schemaVersion: version, transactionFormat: version === 5 ? EDIT_STEP_FORMAT_V5 : EDIT_STEP_FORMAT_V4,
     document: snapshot.document as unknown as VersionedDocument,
   });
 }
@@ -172,6 +183,7 @@ export async function verifyWorkOpening(
   if (opened.documentKind === "slides") return verifySlidesWorkOpening(expectedDocumentId, opened, proof);
   if (opened.documentKind === "spreadsheet") return verifySheetWorkOpening(expectedDocumentId, opened, proof);
   if (proof?.sha256 === REVISION_ZERO_V4_SHA256) return verifyWorkOpeningV4(expectedDocumentId, opened, proof);
+  if (proof?.sha256 === REVISION_ZERO_V5_SHA256) return verifyWorkOpeningV4(expectedDocumentId, opened, proof, 5);
   const { documentId, currentRevision, documentHash, document, headSegmentHash, lastSequenceTo } = opened;
   if (documentId !== expectedDocumentId || documentId.length === 0 ||
       !Number.isSafeInteger(currentRevision) || currentRevision < 0) return null;
@@ -219,7 +231,9 @@ export async function matchesWorkOpening(
   const [segment, snapshot] = await Promise.all([
     verifyCanonicalEvidencePayloadV2(tx.segment, opening.transactionFormat),
     // KR-V4-WEB: a v4 work's snapshot by the v4 reader alone; any other by the versioned one, which refuses v4.
-    opening.schemaVersion === 4 ? verifyDocumentSnapshotV4(tx.document) : verifyVersionedDocumentSnapshot(tx.document),
+    opening.schemaVersion === 4 ? verifyDocumentSnapshotV4(tx.document)
+      : opening.schemaVersion === 5 ? verifyDocumentSnapshotV5(tx.document)
+      : verifyVersionedDocumentSnapshot(tx.document),
   ]);
   return segment.ok && snapshot.ok && segment.sha256 === tx.segmentHash &&
     segment.segment.documentId === documentId && snapshot.document.schemaVersion === opening.schemaVersion &&

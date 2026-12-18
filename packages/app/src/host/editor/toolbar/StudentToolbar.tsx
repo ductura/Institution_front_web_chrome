@@ -99,6 +99,7 @@ import { editorAddonsHr } from "../editor-addons/messages.hr";
 import { useEditorAddons } from "../editor-addons/useEditorAddons";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
+import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
 import { listenLinkKey } from "./link-key";
 import { applyLink, linkActive, linkAvailable, linkTextOf, removeLink } from "../link/link-commands";
@@ -565,6 +566,19 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-OGL-3b: "Izmjene od zadnje predaje" and "Stil citiranja" in Svi alati open the dialogs of the View menu.
   useToolbarActionRequest("diff", () => setDialog("diff"), Boolean(documentId));
   useToolbarActionRequest("citation", () => setDialog("citation"));
+  // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
+  const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
+  const tableItem = blocks.items.find((i) => i.id === "table");
+  const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
+    link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
+    formula: { run: () => formula.open("block"), enabled: addons.formulaOn && formula.availability.enabled },
+    inlineFormula: { run: () => formula.open("inline"), enabled: addons.formulaOn && formula.availability.enabled },
+    chem: { run: () => formula.openChem(), enabled: addons.formulaOn && workTools.includes("chem") && formula.chem.enabled },
+    codeBlock: { run: () => code.open(code.inBlock), enabled: (addons.codeOn || code.inBlock) && code.availability.enabled },
+    pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },
+    workParts: { run: () => openWorkParts(null), enabled: true },
+    marker: { run: () => setMarkerOpen(true), enabled: markerSupported },
+    editTable: { run: () => blocks.run("table"), enabled: !!tableItem && !tableItem.disabled } });
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
@@ -646,7 +660,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "importText", label: importTextLabel, disabled: !writeOk, ...(writeOk ? {} : { hint: "Rad se ne može uređivati." }) },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
     { id: "phrase", label: t.toolbar.insertItems.phrase, disabled: !writeOk },
-    { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || confirmedWorkSchemaVersion !== 4, hint: confirmedWorkSchemaVersion === 4 ? undefined : insertBlocksHr.disabledSchema },
+    { id: "variant", label: t.toolbar.insertItems.variant, disabled: !writeOk || (confirmedWorkSchemaVersion !== 4 && confirmedWorkSchemaVersion !== 5), hint: confirmedWorkSchemaVersion === 4 || confirmedWorkSchemaVersion === 5 ? undefined : insertBlocksHr.disabledSchema },
     // ED-127: the prototype's acLink and acLinkDel; v4 works only, as the mark is there only.
     // Whether the caret is in a link is read on the click: the snapshot does not follow the caret.
     { id: "link", label: linkHr.insert, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
@@ -921,6 +935,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
+      {sampleC}
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
       {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}
       {dialog === "fillHole" && editor && <FillHoleDialog onClose={() => setDialog(null)} onSave={(text) => {

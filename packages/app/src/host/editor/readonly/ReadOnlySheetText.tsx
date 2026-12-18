@@ -20,7 +20,7 @@ import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop
 import { canonicalToTiptapV3 } from "../../../../../editor-core/src/editor/interop-v3";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import {
-  createEditorExtensions, createEditorExtensionsV3, createEditorExtensionsV4,
+  createEditorExtensions, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
 } from "../../../../../editor-core/src/editor/schema";
 import { createApi } from "../../../../../../src/client/api";
 import { readAttachment, type AttachmentRead } from "../../../../../../src/client/work-attachments";
@@ -53,6 +53,8 @@ const ReadOnlyLook = Extension.create({
 
 /** The schema the student writes this version in, and the text projected into it with the same interop. */
 function editorOf(document: LiveTextDocument): { version: number; extensions: () => Extensions; content: unknown } {
+  // ED-OGL-POPISI: a v5 text in the v5 schema, so its list levels, alignment and strike show as written.
+  if (document.schemaVersion === 5) return { version: 5, extensions: () => createEditorExtensionsV5(""), content: canonicalToTiptapV4(document) };
   if (document.schemaVersion === 4) return { version: 4, extensions: () => createEditorExtensionsV4(""), content: canonicalToTiptapV4(document) };
   if (document.schemaVersion === 3) return { version: 3, extensions: () => createEditorExtensionsV3(""), content: canonicalToTiptapV3(document) };
   return { version: 1, extensions: () => createEditorExtensions(""), content: canonicalToTiptap(document) };

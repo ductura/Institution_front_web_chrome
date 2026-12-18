@@ -76,8 +76,10 @@ describe("teacher's read-only view of a v4 document", () => {
     expect(out).toContain(v4ViewMessages.formulaInvalid);
   });
 
-  it("a v5 document, a damaged v4 one and bad JSON are unreadable, not empty", () => {
-    expect(documentBlocks(json({ ...FIXTURE_V4, schemaVersion: 5 })).kind).toBe("unreadable");
+  it("an unknown (v6) document, a damaged v4 one and bad JSON are unreadable, not empty", () => {
+    // ED-OGL-POPISI: v5 is now read (see submitted-text-v5.test.ts); v6 is the next unknown version.
+    expect(documentBlocks(json({ ...FIXTURE_V4, schemaVersion: 6 })).kind).toBe("unreadable");
+    expect(documentBlocks(json({ ...FIXTURE_V4, schemaVersion: 5 })).kind).toBe("v4");
     expect(documentBlocks(json({ ...FIXTURE_V4, nodes: [{ type: "codeBlock", id: "x", children: [] }] })).kind).toBe("unreadable");
     expect(documentBlocks(json({ ...FIXTURE_V4, nodes: [{ type: "script", id: "x" }] })).kind).toBe("unreadable");
     expect(documentBlocks(json({ ...FIXTURE_V4, nodes: "x" })).kind).toBe("unreadable");

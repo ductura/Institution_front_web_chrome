@@ -7,12 +7,13 @@
 
 import {
   DOCUMENT_SCHEMA_VERSION_V4,
-  MARK_V4_ORDER,
+  MARK_V5_ORDER,
   markV4Type,
   newNodeId,
   paragraphNode,
   type BoxNode,
   type CanonicalDocumentV4,
+  type CanonicalDocumentV4Plus,
   type DocumentNodeV4,
   type InlineNodeV4,
   type MarkV4,
@@ -26,7 +27,8 @@ export function canonicalMarksV4(marks: readonly MarkV4[]): MarkV4[] {
   for (const mark of marks) {
     if (!byType.has(markV4Type(mark))) byType.set(markV4Type(mark), mark);
   }
-  return MARK_V4_ORDER.flatMap((type) => (byType.has(type) ? [byType.get(type)!] : []));
+  // MARK_V5_ORDER is MARK_V4_ORDER with `strike`, which no v4 text holds.
+  return MARK_V5_ORDER.flatMap((type) => (byType.has(type) ? [byType.get(type)!] : []));
 }
 
 function normalizeChildren(children: readonly InlineNodeV4[]): InlineNodeV4[] {
@@ -62,15 +64,18 @@ function normalizeNode(node: DocumentNodeV4): DocumentNodeV4 {
   }
 }
 
-/** A new document; `doc` is never mutated. Idempotent. */
-export function normalizeDocumentV4(doc: CanonicalDocumentV4, uuidFn?: () => string): CanonicalDocumentV4 {
+/** A new document of the same version (4 or 5); `doc` is never mutated. Idempotent. */
+export function normalizeDocumentV4<D extends CanonicalDocumentV4Plus = CanonicalDocumentV4>(
+  doc: D,
+  uuidFn?: () => string,
+): D {
   const normalized = doc.nodes.map(normalizeNode);
   return {
-    schemaVersion: DOCUMENT_SCHEMA_VERSION_V4,
+    schemaVersion: doc.schemaVersion === 5 ? 5 : DOCUMENT_SCHEMA_VERSION_V4,
     nodes: normalized.length === 0 ? [paragraphNode(newNodeId(uuidFn)) as DocumentNodeV4] : normalized,
     sources: structuredClone(doc.sources),
     ...(doc.cover !== undefined ? { cover: structuredClone(doc.cover) } : {}),
-  };
+  } as D;
 }
 
 /** JSON data equality; a key holding `undefined` counts as absent. */
@@ -95,12 +100,12 @@ function without(node: unknown): unknown {
 }
 
 /** Full equality, node ids included; an absent field is not an existing one. */
-export function documentsEqualV4(a: CanonicalDocumentV4, b: CanonicalDocumentV4): boolean {
+export function documentsEqualV4(a: CanonicalDocumentV4Plus, b: CanonicalDocumentV4Plus): boolean {
   return jsonEqual(a, b);
 }
 
 /** Equality ignoring the `id` of every block (also in a box). */
-export function contentEqualV4(a: CanonicalDocumentV4, b: CanonicalDocumentV4): boolean {
+export function contentEqualV4(a: CanonicalDocumentV4Plus, b: CanonicalDocumentV4Plus): boolean {
   return jsonEqual(without(a), without(b));
 }
 
@@ -114,7 +119,7 @@ export type TextBlockV4 = {
  * a code block a block with its text, an inline formula has no characters,
  * a table, image, formula and page break no text (contract §11).
  */
-export function textBlocksOfV4(doc: CanonicalDocumentV4): TextBlockV4[] {
+export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
   const blocks: TextBlockV4[] = [];
   const visit = (node: DocumentNodeV4 | BoxNode): void => {
     switch (node.type) {
@@ -142,7 +147,7 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4): TextBlockV4[] {
  * code block, a table cell, a figure title and source and a formula are not
  * counted; an inline formula and any other atom separate words (§11).
  */
-export function documentWordCountV4(doc: CanonicalDocumentV4): number {
+export function documentWordCountV4(doc: CanonicalDocumentV4Plus): number {
   let total = 0;
   const count = (children: readonly InlineNodeV4[]): void => {
     const text = children.map((child) => (child.type === "text" ? child.text : " ")).join("");

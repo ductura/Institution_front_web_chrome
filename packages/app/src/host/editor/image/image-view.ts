@@ -16,7 +16,7 @@ export type LoadAttachment = (attachmentId: string) => Promise<AttachmentRead>;
 /** Slika se umeće samo u v4: čvor `image` s poljem `attachmentId` u shemi. */
 export function supportsImages(schema: Schema, schemaVersion: number | undefined): boolean {
   const node = schema.nodes.image;
-  return schemaVersion === 4 && !!node && !node.isInline && !!node.spec.attrs && "attachmentId" in node.spec.attrs && "attachmentSha256" in node.spec.attrs;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!node && !node.isInline && !!node.spec.attrs && "attachmentId" in node.spec.attrs && "attachmentSha256" in node.spec.attrs;
 }
 
 export function imageAvailability(schema: Schema, schemaVersion: number | undefined, editable: boolean, hasWork: boolean): ImageAvailability {

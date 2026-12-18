@@ -82,6 +82,13 @@ export const editorCommandsHr = {
     readAloudHint: "odlomak s kursorom",
     cursorParagraph: "odlomak s kursorom",
     inLink: "kursor u poveznici",
+    // ED-OGL-3C: the sample's case menu (tools.js transform) and the hint of an entry that needs a table.
+    caseTitle: "Promijeni odabir",
+    caseUp: "VELIKA SLOVA",
+    caseLow: "mala slova",
+    caseFirst: "Početno veliko slovo",
+    inTable: "kursor u tablici",
+    addon: "uključuje se u Dodacima editora",
   },
   // ED-OGL-3 §2.1: the sample's "Svi alati" dialog (tools.js palette).
   allTools: {

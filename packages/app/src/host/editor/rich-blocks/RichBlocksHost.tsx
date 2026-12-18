@@ -21,7 +21,7 @@ const NEEDS_V4 = "Traži rad u novom obliku dokumenta.";
 export function richBlockSupport(editor: Editor | null, schemaVersion: number | undefined, id: "box" | "language"): { enabled: true } | { enabled: false; reason: string } {
   if (!editor || editor.isDestroyed) return { enabled: false, reason: "" };
   const known = id === "box" ? !!editor.schema.nodes.box : !!editor.schema.marks.lang;
-  if (schemaVersion !== 4 || !known) return { enabled: false, reason: NEEDS_V4 };
+  if ((schemaVersion !== 4 && schemaVersion !== 5) || !known) return { enabled: false, reason: NEEDS_V4 };
   if (!editor.isEditable) return { enabled: false, reason: "Rad se ne može uređivati." };
   return { enabled: true };
 }
