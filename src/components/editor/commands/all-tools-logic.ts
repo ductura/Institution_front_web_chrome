@@ -6,10 +6,16 @@
 import { foldSearch, searchMatcher, type Command } from "@ductura/ui";
 
 import { PALETTE_GROUPS } from "./palette-groups";
-import { SAMPLE_COMMANDS } from "./sample-commands";
+import { SAMPLE_COMMANDS, sampleEntryId } from "./sample-commands";
 
-/** Place of a command in the sample's own key order (tools.js palette), so each group lists as the sample does; ours without a place go last. */
-const SAMPLE_ORDER = new Map(SAMPLE_COMMANDS.flatMap((entry, index) => (entry.ours ? [[`${entry.group}|${entry.ours}`, index] as const] : [])));
+/**
+ * Place of a command in the sample's own key order (tools.js palette), so each group lists as the sample does: our
+ * command that answers the entry, or the entry's own `sample:` id where none of ours does. Ours without a place go last.
+ */
+const SAMPLE_ORDER = new Map<string, number>(SAMPLE_COMMANDS.flatMap((entry, index) => [
+  [`${entry.group}|${sampleEntryId(entry)}`, index] as const,
+  ...(entry.ours ? [[`${entry.group}|${entry.ours}`, index] as const] : []),
+]));
 const place = (group: string, id: string) => SAMPLE_ORDER.get(`${group}|${id}`) ?? Number.MAX_SAFE_INTEGER;
 
 export const RECENT_KEY = "ductura-ck-recent";

@@ -15,7 +15,8 @@
 }
 .input:focus-visible { outline: 2px solid var(--pk-focus); outline-offset: 2px; }
 /* editor.css r.173 `#modal h3` and r.210 `.modalBody h3`: the UI face (the sample resets h1-h4 to font-family inherit), not the serif. */
-.section h3 { margin: 15px 0 8px; font: 600 1.03rem/inherit var(--ff-ui, inherit); letter-spacing: normal; color: var(--ink); }
+/* Longhands: `font: 600 1.03rem/inherit …` is invalid (inherit cannot stand in the shorthand), so the browser dropped it whole. */
+.section h3 { margin: 14px 0 9px; font-family: var(--ff-ui, inherit); font-size: 1.03rem; font-weight: 600; line-height: inherit; letter-spacing: normal; color: var(--ink); }
 .commands {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
