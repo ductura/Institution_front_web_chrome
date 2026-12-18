@@ -1,18 +1,19 @@
 "use client";
 
-// PRIKAZ-RADA-WEB-STUDENT: the teacher's facts column and bottom bar in "Kako vidi nastavnik", from the same routes the
+// PRIKAZ-RADA-WEB-STUDENT: the teacher's facts column and bottom bar on the submitted work (ED-MENTOR-POGLED moved them
+// here from the removed separate teacher page), from the same routes the
 // teacher's view reads (projection.process-summary.post, work.versions.get, work.origin-thresholds.get and the signed
 // receipt), so the student sees what the teacher sees (P-1 2.2).
 import { useEffect, useState } from "react";
 
-import { createApi } from "../../../../../../../src/client/api.ts";
-import { fetchProcessSummary, type SummaryOutcome } from "../../../../../../../src/client/process-summary.ts";
+import { createApi } from "../../../../../../src/client/api.ts";
+import { fetchProcessSummary, type SummaryOutcome } from "../../../../../../src/client/process-summary.ts";
 
-import ProcessTimeline from "../../../teacher/n06/ProcessTimeline";
-import StatusBar from "../../../teacher/n06/StatusBar";
-import WorkFacts from "../../../teacher/n06/WorkFacts";
+import ProcessTimeline from "../../teacher/n06/ProcessTimeline";
+import StatusBar from "../../teacher/n06/StatusBar";
+import WorkFacts from "../../teacher/n06/WorkFacts";
 import styles from "./facts.module.css";
-import { teacherViewText as t } from "./messages.hr";
+import { submittedWorkHr } from "./submitted-work.messages.hr";
 
 const ALWAYS = (): boolean => true;
 
@@ -44,7 +45,7 @@ export function useStudentSummary(documentId: string | null): SummaryOutcome | n
 
 /** PRIKAZ-RADA-GRAF: "Kako je rad nastao" across the student's sheet, under the heading, as wide as the text. */
 export function StudentTimeline({ documentId, summary, replayHref }: { documentId: string; summary: SummaryOutcome | null; replayHref: string }) {
-  return <div className={styles.timeline}><ProcessTimeline replayOrigin="teacherView" documentId={documentId} summary={summary} replayHref={replayHref} /></div>;
+  return <div className={styles.timeline}><ProcessTimeline replayOrigin="submitted" documentId={documentId} summary={summary} replayHref={replayHref} /></div>;
 }
 
 export default function StudentFacts({ assignmentId, documentId, summary, replayHref }: {
@@ -59,7 +60,7 @@ export default function StudentFacts({ assignmentId, documentId, summary, replay
   const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
   return (
     <div className={styles.facts}>
-      <section className={styles.card} aria-label={t.factsColumn}>
+      <section className={styles.card} aria-label={submittedWorkHr.factsColumn}>
         {/* The student has no page that compares versions; the teacher's link to it is left out. */}
         <WorkFacts documentId={documentId} current={ALWAYS} summary={summary} submittedAt={receipt?.submittedAt ?? null}
           replayHref={replayHref} compareHref={null} />

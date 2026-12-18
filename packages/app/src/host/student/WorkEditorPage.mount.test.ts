@@ -206,9 +206,13 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     template.answer = { ok: false, status: 500 };
     expect(await mounted.startContent!(ID)).toBeNull();
   });
-  it("the text editor's shell links \"Kako vidi nastavnik\" to the student's own read-only view (F4-EDI-R14)", async () => {
-    const link = (await open()).querySelector("a[href$='/student/radni-prostor/" + ID + "/kako-vidi-nastavnik']");
-    expect(link).not.toBeNull();
+  // ED-MENTOR-POGLED (replaces F4-EDI-R14's link): the mentor's view is a switch on this page, not a separate route.
+  it("the text editor offers the mentor's view as a switch on the same page, with no link to a separate teacher page", async () => {
+    const el = await open();
+    expect(el.querySelector("a[href*='kako-vidi-nastavnik']")).toBeNull();
+    const sw = el.querySelector<HTMLButtonElement>("button[data-mentor-switch]");
+    expect(sw?.textContent).toContain("Mentor");
+    expect(sw?.getAttribute("aria-pressed")).toBe("false");
   });
   it("F4-V13-R03: the slides editor offers .pptx and PDF, off with the reason until the server confirmed", async () => {
     kinds.documentKind = "slides";

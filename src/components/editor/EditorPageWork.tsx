@@ -19,6 +19,8 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import type { Editor } from "@tiptap/react";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { ReadingSlot } from "./WorkspaceTopBar";
+import { setMentorView, useMentorView } from "./experience/mentor-view";
+import { requestPanel } from "./layout-prefs/open-panel";
 
 import { openWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { useOnline } from "@/client/online-status";
@@ -321,22 +323,35 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const supplements = useRows();
   const [printOpen, setPrintOpen] = useState(false);
   const [reading, setReading] = useState(false);
+  // ED-MENTOR-POGLED: the sample's role switch (engine.js toggleRole). Off when a work opens and when it closes (engine.js:17).
+  const mentor = useMentorView();
+  useEffect(() => { setMentorView(false); return () => setMentorView(false); }, [documentId]);
+  useEffect(() => {
+    if (!mentor) return;
+    setReading(false);
+    // tab='mentor', filter='open': the right panel turns to the Mentor tab, which shows its open topics.
+    requestPanel("comments");
+  }, [mentor]);
+  const locked = reading || mentor;
   // A temporary ProseMirror veto leaves the provider in charge of the lock, session and submission.
   // Removing the veto never enables a sheet the provider has made read-only.
   useEffect(() => {
-    if (!reading || !editor || editor.isDestroyed) return;
+    if (!locked || !editor || editor.isDestroyed) return;
     const key = new PluginKey("studentReading");
     editor.commands.blur();
     editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
     const leave = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], [role=dialog], [role=menu]")) setReading(false);
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], [role=dialog], [role=menu]")) {
+        setReading(false);
+        setMentorView(false);
+      }
     };
     document.addEventListener("keydown", leave);
     return () => {
       document.removeEventListener("keydown", leave);
       if (!editor.isDestroyed) editor.unregisterPlugin(key);
     };
-  }, [editor, reading]);
+  }, [editor, locked]);
   const signedOut = useLocalSignedOut();
   const submitted = useLocalSubmitted();
   // ED-06: "Izvezi ▾ → Pregled ispisa" opens this page's print preview.
@@ -386,7 +401,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       </>}
       tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
         {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
-        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={reading}>
+        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={locked}>
         {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, underlineAvailable, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
@@ -418,7 +433,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {hostSections?.sheetBottom?.(ctx)}
-      {!signedOut && !reading && <SheetChapterAction />}
+      {!submitted && !signedOut && !locked && <SheetChapterAction />}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
         fresh={phase === "ready" && editor?.isEmpty}

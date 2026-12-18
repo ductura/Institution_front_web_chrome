@@ -231,13 +231,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         inertReason={frame.variant === "prazno" ? workText.notStarted : undefined} compact={frame.variant === "puno"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
-      // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
-      // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
+      // WEB-2136: "samo naslovi" and panel widths, only where the panels are (the full editor). ED-MENTOR-POGLED:
+      // the mentor's view is the top bar's "Mentor" on this page, not a separate route.
       const studentReplay = frame.variant === "puno" && kind === "text" && !spreadsheet && kept === null
         ? `${here}/reprodukcija` : undefined;
       const topBar = frame.variant !== "greska" && kind === "text" && !spreadsheet
-        ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}
-          teacherHref={frame.variant === "prazno" ? undefined : appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>
+        ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}>
             <TopBarEndSlot.Provider value={studentReplay ? <StudentReplayLink href={studentReplay} /> : null}>
               {bar}
             </TopBarEndSlot.Provider>

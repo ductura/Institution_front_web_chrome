@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
@@ -8,6 +8,7 @@ import { commentsHr } from "../comments/messages.hr";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
 import { StudentPanelIcon } from "./StudentPanelIcon";
+import { useMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import "./right-panel.css";
 
 type Show = "open" | "solved" | "all";
@@ -20,9 +21,14 @@ const m = editorPanelLayoutsHr.mentorTab;
  * are the Comments card's (comments/CommentsPanel), which keeps every function; only the view is filtered here
  * (data-show on the root, data-resolved on a card) and the foot calls the card's own step and ask requests.
  */
-export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode; canAsk?: boolean }) {
+export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = true }: { children: ReactNode; onOpenPlan?: (() => void) | undefined; chrome?: ReactNode; canAsk?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const [show, setShow] = useState<Show>("open");
+  // ED-MENTOR-POGLED (engine.js toggleRole, filter='open'): the mentor's view opens on the open topics, and the
+  // student only looks: no question or comment is written from it.
+  const mentor = useMentorView();
+  useEffect(() => { if (mentor) setShow("open"); }, [mentor]);
+  const canAsk = askAllowed && !mentor;
   const [more, setMore] = useState(false);
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
 
@@ -39,45 +45,6 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { chi
     watch.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-resolved"] });
     return () => watch.disconnect();
   }, []);
-
-  // The card's "⋯" menu lives on the card element (data-menu); the actions stay the Comments card's own buttons.
-  const closeMenus = (except?: Element | null) => {
-    root.current?.querySelectorAll("[data-cid][data-menu]").forEach((card) => {
-      if (card === except) return;
-      card.removeAttribute("data-menu");
-      card.querySelector("[data-card-dots]")?.setAttribute("aria-expanded", "false");
-    });
-  };
-  useEffect(() => {
-    const away = (event: Event) => {
-      const card = event.target instanceof Element ? event.target.closest("[data-cid][data-menu]") : null;
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        if (card && root.current?.contains(card)) card.querySelector<HTMLButtonElement>("[data-card-dots]")?.focus();
-        closeMenus();
-      } else if (!card) closeMenus();
-    };
-    document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", away);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", away); };
-  }, []);
-  const onThreadClick = (event: MouseEvent<HTMLDivElement>) => {
-    const target = event.target as Element;
-    const card = target.closest<HTMLElement>("[data-cid]");
-    if (!card) return;
-    const dots = target.closest("[data-card-dots]");
-    if (dots) {
-      const open = !card.hasAttribute("data-menu");
-      closeMenus(card);
-      card.toggleAttribute("data-menu", open);
-      dots.setAttribute("aria-expanded", String(open));
-      return;
-    }
-    // A click on the quote is "Pokaži u tekstu"; a click on a menu action closes the menu after the action ran.
-    if (target.closest("[data-menu] [class*='actions'] button")) { closeMenus(); return; }
-    const quote = target.closest("[class*='quote']");
-    if (quote && quote.tagName !== "BUTTON" && !quote.closest("[class*='also']")) card.querySelector<HTMLButtonElement>("[data-act='show']")?.click();
-  };
 
   const total = counts.open + counts.solved;
   const visible = show === "all" ? total : counts[show];
@@ -110,7 +77,7 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk = true }: { chi
     </div>
     {chrome ? <div className="mentor-tab__chrome">{chrome}</div> : null}
     {total > 0 && visible === 0 && <p className="rail-empty" role="status">{commentsHr.empty}</p>}
-    <div className="mentor-tab__threads" onClick={onThreadClick}>{children}</div>
+    <div className="mentor-tab__threads">{children}</div>
     <div className="mentor-tab__foot">
       <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
         <StudentPanelIcon name="prev" />

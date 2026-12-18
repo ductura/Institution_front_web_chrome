@@ -34,6 +34,7 @@ import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/s
 import { linkActive, removeLink } from "../../../../packages/app/src/host/editor/link/link-commands";
 import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
+import { mentorView, mentorViewHr, setMentorView } from "../experience/mentor-view";
 import { askPrintPreview } from "../print-export/print-event";
 import { requestCommentStep } from "../../../../packages/app/src/host/editor/comments/comment-step";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
@@ -63,6 +64,12 @@ function openToolbarMenu(tool: string): void {
  * palette in its read mode (toolbar2.js, flag "smije i kad je rad predan"). Focus mode stays (WEB-1605).
  */
 const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work", "tab:assistant", "shortcuts", "find", "findList", "history", "rules", "compare", "customise", "focus", "copy", "outline", "docx", "print"]);
+
+/**
+ * ED-MENTOR-POGLED: the mentor's command set of the sample (tools.js:12, "Pregled" and "Čitanje"), as far as this page
+ * has each door. The student only looks: no new mentor comment, private note or template is written from here; "role" returns to writing.
+ */
+const MENTOR = new Set(["tab:comments", "nextComment", "prevComment", "history", "compare", "rules", "docx", "print", "find", "copy", "reading", "stats", "shortcuts", "outline", "focus"]);
 
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
@@ -161,7 +168,8 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   ];
   return [
     // ED-46 (P2-18): a submitted work lists only what it still allows, not a page of disabled writing tools.
-    ...(state.editable ? [...commands, ...sampleActions(editor, commands, later, edit)] : commands.filter(({ id }) => READABLE.has(id))),
+    ...(mentorView() ? [...commands.filter(({ id }) => MENTOR.has(id)), action("role", mentorViewHr.back, () => setMentorView(false))]
+      : state.editable ? [...commands, ...sampleActions(editor, commands, later, edit)] : commands.filter(({ id }) => READABLE.has(id))),
     // Chapters and sources come with a typed query only (prototype: "Poglavlja" and "Izvori" under the commands).
     ...numberedHeadings(editor.state.doc).filter(({ title }) => title).map(({ pos, title, number }): Action => ({
       id: `heading:${pos}`, group: text.chapters, label: `${number} ${title}`.trim(), hint: text.goTo, searchOnly: true,

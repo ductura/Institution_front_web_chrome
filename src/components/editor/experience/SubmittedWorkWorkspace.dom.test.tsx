@@ -107,7 +107,9 @@ function mode(id: WorkMode) {
 function expectNoWriting() {
   expect(host.querySelector('[contenteditable="true"], [contenteditable="plaintext-only"]')).toBeNull();
   expect(openJournal).not.toHaveBeenCalled();
-  expect(api.calls.every(({ operation }) => operation.endsWith(".get"))).toBe(true);
+  // Reads only: the facts column asks the read-only process summary, which the API names with .post.
+  const READS = new Set(["projection.process-summary.post"]);
+  expect(api.calls.every(({ operation }) => operation.endsWith(".get") || READS.has(operation))).toBe(true);
 }
 
 describe("SubmittedWorkWorkspace", () => {
@@ -136,6 +138,14 @@ describe("SubmittedWorkWorkspace", () => {
     expect(mode("check").getAttribute("aria-current")).toBe("page");
     await act(async () => { mode("read").click(); });
     expect(mode("read").getAttribute("aria-current")).toBe("page");
+    expectNoWriting();
+  });
+
+  it("shows how the work came about only here, on the submitted work: the facts column reads the summary of the submitted document", async () => {
+    await mount();
+    expect(host.querySelector("section[aria-label='Činjenice o radu']")).not.toBeNull();
+    expect(api.calls.filter(({ operation }) => operation === "projection.process-summary.post").map(({ input }) => input))
+      .toEqual([{ params: undefined, query: undefined, body: { documentId: RECEIPT.documentId } }]);
     expectNoWriting();
   });
 

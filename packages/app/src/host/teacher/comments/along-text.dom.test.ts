@@ -62,7 +62,7 @@ const render = async ({
 const pick = (text: string) =>
   ([...host!.querySelectorAll("[role=group] button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined) ?? null;
 const toggle = () => pick(t.along.button);
-const titles = () => [...host!.querySelectorAll("article header b")].map((b) => b.textContent);
+const titles = () => [...host!.querySelectorAll("article [data-card-quote]")].map((b) => b.textContent);
 
 beforeEach(() => {
   wide = true;
@@ -138,10 +138,10 @@ it("marks only a lost anchor and retains the comment actions and the jump to a p
     expect(card.querySelector("textarea")).not.toBeNull();
   }
   for (const card of cards.slice(0, 3)) {
-    expect(button(card, c.showInText)).toBeUndefined();
+    expect(card.querySelector("button[data-card-quote]")).toBeNull();
   }
 
-  await act(async () => { button(cards[3]!, c.showInText)!.click(); });
+  await act(async () => { cards[3]!.querySelector<HTMLButtonElement>("button[data-card-quote]")!.click(); });
   expect(onShow).toHaveBeenCalledExactlyOnceWith(moved.range);
 });
 

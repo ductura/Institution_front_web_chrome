@@ -12,6 +12,7 @@ import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
+import { useMentorView } from "@/components/editor/experience/mentor-view";
 
 import { commentReturn } from "../../teacher/n09/entry";
 import { CommentReplay } from "./CommentReplay";
@@ -19,6 +20,7 @@ import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
+import { ThreadCard } from "../right/thread/ThreadCard";
 import styles from "./comments.module.css";
 import { cssZoomOf } from "@ductura/ui";
 import { commentTop, type AnchorView } from "../marks/comment-anchors";
@@ -96,6 +98,9 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   }, [load, projectPlace]);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
+  // ED-MENTOR-POGLED (tools.js:359): the mentor's view lists the topics of the whole work, not one chapter.
+  const mentor = useMentorView();
+  useEffect(() => { if (mentor) setWholeWork(true); }, [mentor]);
   const [turn, setTurn] = useState<TurnFilter>(null);
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
   // SessionComments remounts on a document or session change. Every thread keeps
@@ -539,17 +544,31 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id} data-comment-kind={c.kind} data-resolved={c.resolved ? "" : undefined}>
-              <div className={styles.meta}>
-                {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
-                {/* STUD-4: only the Mentor tab shows it (right/right-panel.css); a <small>, so the pill rules do not catch it. */}
-                {!c.general && !c.place.lost && chapterOf?.(c.place) ? <small className={styles.muted} data-card-chapter="">{chapterOf(c.place)}</small> : null}
-                <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
-                {label && <PillTag tone={isMine(tn, role) ? "me" : "neutral"}>{label}</PillTag>}
-                {/* STUD-4: the Mentor tab's card menu ("⋯"); toggled there (right/MentorTab), hidden everywhere else. */}
-                <button type="button" className={styles.dots} data-card-dots="" aria-haspopup="true" aria-expanded="false" aria-label={t.cardMore}>⋯</button>
-              </div>
-              {c.general ? <p className={styles.muted}>{t.generalNote}</p> : <p className={styles.quote}>„{c.place.quote}”</p>}
+            <ThreadCard key={c.id} id={c.id} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+              state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
+              chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
+              quote={c.general ? null : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
+              foot={replyFor === c.id && can.reply ? null : (
+                <>
+                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
+                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}>{t.rework}</Button>}
+                </>
+              )}
+              menu={replyFor === c.id && can.reply ? null : (
+                <>
+                  {can.quick && (["clarify", "disagree"] as const).map((q) => (
+                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
+                  ))}
+                  {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
+                  {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
+                  {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
+                  {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
+                  {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
+                  {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                </>
+              )}>
+              {c.general ? <p className={styles.muted}>{t.generalNote}</p> : null}
               {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
               <p className={styles.body}>{c.text}</p>
               {/* ED-D-PRIJEDLOG (prototype app.js): the teacher's proposed text, decided by the student while the work is open. */}
@@ -568,10 +587,6 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                 </div>
               )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
-              <div className={styles.actions} data-jump-row="">
-                {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
-                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
-              </div>
               {c.also.length > 0 && (
                 <div className={styles.also}>
                   <p className={styles.sub}>{t.alsoTitle(c.also.length)}</p>
@@ -620,20 +635,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                     <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>
                 </div>
-              ) : (
-                <div className={styles.actions}>
-                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
-                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" className={styles.rework} onClick={() => onJump(c.place)}>{t.rework}</Button>}
-                  {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
-                  ))}
-                  {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
-                  {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
-                  {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
-                  {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
-                  {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
-                </div>
-              )}
+              ) : null}
               {backFor === c.id && (
                 <div>
                   <label className={styles.label}>{t.sendBackLabel}
@@ -645,7 +647,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                   </div>
                 </div>
               )}
-            </li>
+            </ThreadCard>
           );
         })}
       </ul>
