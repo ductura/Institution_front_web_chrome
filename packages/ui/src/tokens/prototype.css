@@ -629,6 +629,17 @@ textarea.input {
   text-align: center;
 }
 
+/* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule, as the
+   Card component. Only the Glass look keeps the panel; dialogs, sheets and the writing surface keep their own. */
+html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
 .list {
   display: grid;
   gap: var(--space-2);
@@ -1224,10 +1235,10 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   padding-left: 0;
   list-style: none;
 }
-[data-shell-role] .page ul:not([class]) > li { padding-left: 1.1em; text-indent: -1.1em; }
-[data-shell-role] .page ul:not([class]) > li::before { content: "– " / ""; }
-/* At 13.5 px a list of links needs its own spacing to keep the 24 px target (WCAG 2.5.8). */
-[data-shell-role] .page ul:not([class]) > li:has(> a) { padding-block: 0.25em; }
+/* Daniel 18. 12.: no dashes; a plain list reads as rows under a hairline, like every other list. */
+[data-shell-role] .page ul:not([class]) > li { padding-block: 8px; border-bottom: 1px solid var(--rule-2); }
+[data-shell-role] .page ul:not([class]) > li:last-child { border-bottom: 0; }
+/* The 8 px rows above already keep a list of links at the 24 px target (WCAG 2.5.8). */
 
 /* DIZ-TRAKA-TABLET (Daniel 8. 12.): from 641 px the shell keeps its rail, so the workspace stays framed as on a
    computer; globals.css (byte for byte the Ductus source) makes it edge to edge below 800 px. */
