@@ -38,10 +38,9 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
   });
 
   it("opens every other group with the sample's entries, in its order and with its names", () => {
-    // The sample's "Velika i mala slova" opens a case menu; ours in its place is one case command with its own name.
-    const name = (entry: (typeof SAMPLE_COMMANDS)[number]) => (entry.id === "transform" ? "Promijeni odabir: VELIKA SLOVA" : entry.name);
+    // ED-OGL-3C: "Velika i mala slova" is the sample's own entry again, opening its case menu (CaseDialog).
     for (const group of PALETTE_GROUPS) {
-      const expected = SAMPLE_COMMANDS.filter((entry) => entry.group === group).map(name);
+      const expected = SAMPLE_COMMANDS.filter((entry) => entry.group === group).map((entry) => entry.name);
       expect(labelsOf(group).slice(0, expected.length), group).toEqual(expected);
     }
   });

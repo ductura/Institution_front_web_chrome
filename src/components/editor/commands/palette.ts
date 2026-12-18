@@ -25,6 +25,7 @@ import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
 import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
+import { sampleDoorsC } from "./palette-sample-c";
 import { readingOf } from "../../../../packages/app/src/host/editor/read-aloud/ReadAloudHost";
 import { addParagraphVariant } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
 import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
@@ -204,6 +205,7 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
     sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
     sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
     unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    ...sampleDoorsC(editor, later, edit),
   };
   return SAMPLE_COMMANDS.flatMap((entry): Action[] => {
     const own = entry.ours ? present.get(entry.ours) : undefined;

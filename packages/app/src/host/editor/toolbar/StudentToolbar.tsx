@@ -94,6 +94,7 @@ import { editorAddonsHr } from "../editor-addons/messages.hr";
 import { useEditorAddons } from "../editor-addons/useEditorAddons";
 import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
+import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
 import { listenLinkKey } from "./link-key";
 import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
@@ -546,6 +547,17 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useToolbarActionRequest("prevChange", () => stepChange(-1), !!editor && !!documentId);
   // The palette's "Posebni znak" opens the same dialog as the Umetni menu's item.
   useToolbarActionRequest("characters", () => setDialog("characters"), writeOk);
+  // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
+  const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
+  const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
+    link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
+    formula: { run: () => formula.open("block"), enabled: addons.formulaOn && formula.availability.enabled },
+    inlineFormula: { run: () => formula.open("inline"), enabled: addons.formulaOn && formula.availability.enabled },
+    chem: { run: () => formula.openChem(), enabled: addons.formulaOn && workTools.includes("chem") && formula.chem.enabled },
+    codeBlock: { run: () => code.open(code.inBlock), enabled: (addons.codeOn || code.inBlock) && code.availability.enabled },
+    pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },
+    workParts: { run: () => openWorkParts(null), enabled: true },
+    marker: { run: () => setMarkerOpen(true), enabled: markerSupported } });
   // ED-99: "Tipografija dok tipkam", on until switched off; the server's markup shows it on.
   const typo = useSyncExternalStore(subscribeTypingTypography, () => typingTypographyOn(), () => true);
   // ED-PRAVOPIS: read on every switch, load or dictionary change; the count is read with the editor's state.
@@ -887,6 +899,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
+      {sampleC}
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
       {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
