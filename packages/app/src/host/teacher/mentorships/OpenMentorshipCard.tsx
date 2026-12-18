@@ -5,7 +5,8 @@
 // optional topic; mentorship.open.post opens it and the student gets a notification. A note follows only the
 // server's answer (B-6); after an opening the page reads again so the new mentorship shows.
 import { useEffect, useState } from "react";
-import { Button, Card, Select, TextField } from "@ductura/ui";
+import { Button, Select, TextField } from "@ductura/ui";
+import styles from "./MentorshipsPage.module.css";
 
 import { WORK_TYPES, type MentorshipWorkType } from "../../../../../../src/client/mentorship";
 import { mentorPlanText as t } from "./messages.hr";
@@ -65,28 +66,38 @@ export function OpenMentorshipCard({ call, onOpened, onSignedOut, justOpened = f
 
   const options = students?.kind === "ready" ? students.students.map((s) => ({ value: s.studentId, label: s.name })) : [];
   return (
-    <Card level={2} title={t.open.title}>
-      <p>{t.open.lead}</p>
-      {students?.kind === "unavailable" && (
-        <>
-          <p role="alert">{t.open.studentsUnavailable}</p>
-          <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.open.retry}</Button></p>
-        </>
-      )}
-      {students?.kind === "ready" && students.students.length === 0 && <p>{t.open.noStudents}</p>}
-      <div data-testid="open-mentorship">
-        <Select label={t.open.student} value={studentId} options={[{ value: "", label: t.open.studentPlaceholder }, ...options]}
-          onChange={(event) => setStudentId(event.target.value)} />
-        <Select label={t.open.workType} value={workType} options={WORK_TYPES.map((value) => ({ value, label: t.open.workTypes[value] }))}
-          onChange={(event) => setWorkType(event.target.value as MentorshipWorkType)} />
-        <TextField label={t.open.topic} value={topic} error={checkedTopic.ok ? undefined : t.open.topicTooLong}
-          onChange={(event) => setTopic(event.target.value)} />
-        <p><Button tone="secondary" busy={busy} disabled={students?.kind !== "ready" || students.students.length === 0}
-          onClick={() => void open()}>
-          {busy ? t.open.opening : t.open.button}
-        </Button></p>
+    // Daniel 18. 12.: a quiet fold, closed by default (open after an opening, so its note stays visible).
+    <details className={styles.fold} open={justOpened || undefined}>
+      <summary>{t.open.title}</summary>
+      <div className={styles.foldBody}>
+        <p className={styles.quiet}>{t.open.lead}</p>
+        {students?.kind === "unavailable" && (
+          <>
+            <p role="alert" className={styles.quiet}>{t.open.studentsUnavailable}</p>
+            <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.open.retry}</Button></p>
+          </>
+        )}
+        {students?.kind === "ready" && students.students.length === 0 && <p className={styles.quiet}>{t.open.noStudents}</p>}
+        <div data-testid="open-mentorship" className={styles.foldBody}>
+          <div className={styles.fields}>
+            <Select className={styles.wide} label={t.open.student} value={studentId} options={[{ value: "", label: t.open.studentPlaceholder }, ...options]}
+              onChange={(event) => setStudentId(event.target.value)} />
+            <Select label={t.open.workType} value={workType} options={WORK_TYPES.map((value) => ({ value, label: t.open.workTypes[value] }))}
+              onChange={(event) => setWorkType(event.target.value as MentorshipWorkType)} />
+          </div>
+          <div className={styles.fields}>
+            <TextField className={styles.wide} label={t.open.topic} value={topic} error={checkedTopic.ok ? undefined : t.open.topicTooLong}
+              onChange={(event) => setTopic(event.target.value)} />
+          </div>
+          <div className={styles.act}>
+            <Button tone="secondary" busy={busy} disabled={students?.kind !== "ready" || students.students.length === 0}
+              onClick={() => void open()}>
+              {busy ? t.open.opening : t.open.button}
+            </Button>
+          </div>
+        </div>
+        {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       </div>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-    </Card>
+    </details>
   );
 }

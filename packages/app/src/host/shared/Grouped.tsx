@@ -1,7 +1,7 @@
 "use client";
 import { Button, SearchField, hrCount, searchMatcher } from "@ductura/ui";
 import { useReturnScroll, useReturnState } from "./return-state";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAppearance } from "../settings/display/Appearance";
 import css from "./Grouped.module.css";
 
@@ -134,13 +134,24 @@ export function Grouped<T>({
           onChange={updateQuery}
         />
       )}
-      {filters}
+      {/* Daniel 18. 12.: the filters, the grouping and "Proširi sve" share one row, as on the student's tasks. */}
       <div className={css.controls}>
-        <select
-          aria-label="Grupiranje"
+        {filters}
+        <span className={css.end}>
+          {!focus && !flat && entries.length > 0 && (
+            <button type="button" className={css.quiet} onClick={() => setOpen(entries.map(([key]) => key), !all)}>
+              {all ? "Sažmi sve" : "Proširi sve"}
+            </button>
+          )}
+        </span>
+        <GroupMenu
           value={mode}
-          onChange={(event) => {
-            const next = event.target.value;
+          options={[
+            { value: "primary", label },
+            ...(alternative ? [{ value: "secondary", label: alternative.label }] : []),
+            { value: "flat", label: "Bez grupiranja" },
+          ]}
+          onChange={next => {
             transition(next === "flat");
             select(next);
             resetPosition(0);
@@ -150,16 +161,7 @@ export function Grouped<T>({
               /* optional */
             }
           }}
-        >
-          <option value="primary">{label}</option>
-          {alternative && <option value="secondary">{alternative.label}</option>}
-          <option value="flat">Bez grupiranja</option>
-        </select>
-        {!focus && !flat && entries.length > 0 && (
-          <button type="button" onClick={() => setOpen(entries.map(([key]) => key), !all)}>
-            {all ? "Sažmi sve" : "Proširi sve"}
-          </button>
-        )}
+        />
       </div>
       {visible.length === 0 ? (
         <div className={css.empty}>
@@ -197,6 +199,55 @@ export function Grouped<T>({
           );
         })
       )}
+    </div>
+  );
+}
+
+/**
+ * The grouping chooser, built like the order menu on the student's tasks: a quiet button whose
+ * choices open in the page and push the list down; closed, the row folds to nothing and is inert.
+ */
+function GroupMenu({ value, options, onChange }: {
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const current = options.find(option => option.value === value) ?? options[0]!;
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
+  return (
+    <div className={css.menu} ref={root} onKeyDown={event => {
+      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      toggle.current?.focus();
+    }}>
+      <button ref={toggle} type="button" className={css.menuBtn} aria-expanded={open} aria-controls={id}
+        aria-label={`Grupiranje: ${current.label}`} onClick={() => setOpen(was => !was)}>
+        <span aria-hidden="true">{current.label}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <div className={css.pop} id={id} role="group" aria-label="Grupiranje" data-open={open} inert={!open}>
+        <div className={css.popInner}>
+          {options.map(option => (
+            <button key={option.value} type="button" aria-pressed={option.value === value}
+              onClick={() => { onChange(option.value); setOpen(false); toggle.current?.focus(); }}>{option.label}</button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,39 @@
+/* Kolegiji i kodovi (Daniel 18. 12.): dense rows on hairlines, no cards. Labels on ink-2, values on ink,
+   the code state in a tabular monospace column, quiet actions in the row. Host tokens only. */
+
+.list { list-style: none; margin: 0; padding: 0; border-block-start: 1px solid var(--rule-2); }
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.4fr) minmax(0, 2.6fr) auto;
+  align-items: baseline;
+  gap: 4px 20px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--rule-2);
+}
+
+.name { margin: 0; font-size: 0.9375rem; font-weight: 600; line-height: 1.3; color: var(--ink); }
+
+.facts { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; min-inline-size: 0; }
+.fact { display: grid; grid-template-columns: auto 1fr; gap: 0 6px; align-items: baseline; font-size: 0.8125rem; }
+.fact dt { color: var(--ink-2); }
+.fact dd { margin: 0; color: var(--ink); }
+/* The state is a sentence ("Vrijedi do …"), not the code itself: UI face, tabular figures. */
+.code { font-variant-numeric: tabular-nums; font-weight: 500; }
+
+.acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 14px; }
+.act {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 0.8125rem; font-weight: 500; color: var(--ink);
+  text-decoration: underline; text-decoration-color: var(--rule-2); text-underline-offset: 3px;
+}
+.act:hover { text-decoration-color: currentColor; }
+.act:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+.empty { display: grid; justify-items: start; gap: 6px; padding-block: 12px; border-block-start: 1px solid var(--rule-2); max-inline-size: 28rem; }
+.emptyTitle { margin: 0; font-size: 0.9375rem; font-weight: 600; color: var(--ink); }
+.emptyLead { margin: 0; font-size: 0.8125rem; color: var(--ink-2); }
+
+@media (max-width: 720px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .acts { justify-content: flex-start; }
+}

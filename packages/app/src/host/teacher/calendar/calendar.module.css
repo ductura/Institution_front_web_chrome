@@ -1,0 +1,31 @@
+.bar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; margin-block-end: 12px; }
+.nav { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Filters take their own row, side by side, instead of stacking at the right edge. */
+.filters { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; flex: 1 1 100%; }
+.filters > * { flex: 0 1 15rem; min-inline-size: 10rem; }
+.heading { font-size: 1.0625rem; margin: 0 0 6px; padding-block-end: 6px; border-block-end: 2px solid var(--ink); }
+.count { color: var(--ink-2); font-size: 0.875rem; margin: 0 0 6px; }
+.days { display: block; border-block-start: 1px solid var(--rule-2); }
+.day {
+  display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 4px 20px; padding: 6px 0;
+  border-block-end: 1px solid var(--rule-2); min-width: 0;
+}
+.dayName { font-size: 0.9375rem; font-weight: 600; color: var(--ink); margin: 0; font-variant-numeric: tabular-nums; }
+.day[data-weekend="true"] .dayName { color: var(--ink-3); font-weight: 500; }
+.day[data-today="true"] { border-inline-start: 0; background: var(--well); box-shadow: inset 0 -2px 0 var(--ink); /* gold only for the action */ padding-inline: 8px; }
+.day[data-today="true"] .dayName { color: var(--ink); }
+.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; min-width: 0; }
+.item {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px;
+  padding: 3px 0; border-block-start: 1px solid var(--rule-2);
+}
+.item:first-child { border-block-start: 0; }
+.item a { color: var(--ink); font-weight: 500; text-decoration-color: var(--rule-2); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.item a:hover { text-decoration-color: currentColor; }
+.meta { color: var(--ink-2); font-size: 0.875rem; font-variant-numeric: tabular-nums; margin: 0; text-align: end; }
+@media (max-width: 40rem) {
+  .day { grid-template-columns: minmax(0, 1fr); }
+  .item { grid-template-columns: minmax(0, 1fr); }
+  .meta { text-align: start; }
+  .filters { margin-inline-start: 0; }
+}

@@ -327,7 +327,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
     <section className={styles.course} aria-labelledby={head ? id : undefined} aria-label={head ? undefined : course.name}>
       {/* Daniel 8. 12.: the course is a group head, as on the student's "Moji zadaci"; its tasks are the cards. */}
       {head ? <TaskGroupHead id={id} slot={courseSlot(course.name)} name={course.name} count={course.assignments.length} /> : null}
-      <dl className={page.facts}>
+      <dl className={`${page.facts} ${styles.facts}`}>
         <Field name={t.role}>{unknown(roleText)}</Field>
         <Field name={t.enrolled}>{unknown(team.done ? enrolledText(team.view) : null)}</Field>
         <Field name={t.codeField}>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</Field>
@@ -451,7 +451,7 @@ function CoursesList({ courses }: { courses: readonly TeacherCourse[] }) {
     <div className={`${desk.desk} ${styles.courses}`}>
       <Grouped items={shown} label="Po kolegiju" scope="teacher-courses" by={course=>course.name} identity={course=>course.id}
         filters={courses.length < 2 ? null : (
-          <SegmentedControl slide className={`${desk.filters} ${styles.views}`} label={t.viewsLabel} value={view}
+          <SegmentedControl slide className={desk.filters} label={t.viewsLabel} value={view}
             onChange={(value) => setView(value as CoursesView)}
             options={views.map(([value, label]) => ({
               value, label: <>{label}<Num n={rows(value)} /></>, ariaLabel: `${label}, ${rows(value)}`,

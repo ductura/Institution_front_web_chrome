@@ -91,16 +91,18 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   );
 
   function ready(value: { asked: RequestsRead; works: MentoredWork[] }) {
+    // WEB-V19-DNEVNIK-MENTOR: the way into the practice journals of the mentored students, a quiet link in the heading's row.
+    const journalLink = (
+      <a className={styles.quietLink} title={mentorJournalText.title} href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")}
+        data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}<LinkArrow /></a>
+    );
     return (
         <>
           {/* One list of the works: "Moji studenti" (stage and turn); the plain list only stands in while it cannot be read. */}
           {value.works.length === 0 ? (
             <Card level={2} center title={mw.empty}><p className="note">{mw.emptyHint}</p></Card>
-          ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
-          {/* WEB-V19-DNEVNIK-MENTOR: the way into the practice journals of the mentored students. */}
-          <Card level={2} title={mentorJournalText.title}>
-            <p><a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}<LinkArrow /></a></p>
-          </Card>
+          ) : <MyStudents works={value.works} call={overview} base={base} journal={journalLink} fallback={<WorksList works={value.works} base={base} />} />}
+          {value.works.length === 0 && <p className={styles.quiet}>{journalLink}</p>}
           {/* WEB-NF6-RUNDA (MK-8): "Pregled runde" of each started work. */}
           {roundWorks(value.works).map((w) => (
             <RoundReview key={w.documentId} work={{ documentId: w.documentId, name: w.name, href: appHref(base, w.path) }} />

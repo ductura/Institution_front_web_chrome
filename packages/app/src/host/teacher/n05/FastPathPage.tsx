@@ -18,6 +18,7 @@ import { useHost } from "../../context";
 import { TeacherPage, useTeacherRead } from "../../pages";
 import { TeacherFrame } from "../shell/TeacherPage";
 import { fastPathHostText as t } from "./messages.hr";
+import s from "./FastPath.module.css";
 import { assignmentOf, detailLines, fastPathPath, fastPathRead, fastPathTasks, stateText, type FastPathAnswer } from "./model";
 
 const fp = messagesHr.fastPath;
@@ -55,13 +56,13 @@ function TaskChooser({ tasks, current }: { tasks: Tasks; current: string }) {
   }, [tasks, current]);
   if (tasks.length === 0) return null;
   return (
-    <form className="card" onSubmit={(event) => {
+    <form className={s.chooser} onSubmit={(event) => {
       event.preventDefault();
       if (chosen !== "" && chosen !== current) router.push(nextPath(base, fastPathPath(chosen)));
     }}>
       <Select label={t.task} value={chosen} options={[...tasks]} placeholder={listed ? undefined : fp.pickAssignment}
         onChange={(event) => setChosen(event.target.value)} />
-      <div className="acts"><Button type="submit" tone="secondary">{t.open}</Button></div>
+      <Button type="submit" tone="secondary">{t.open}</Button>
     </form>
   );
 }
@@ -74,7 +75,7 @@ export default function FastPathPage({ read = readFastPath }: { read?: (assignme
   if (assignmentId === null) {
     return (
       <TeacherFrame title={t.title} lead={t.lead}>
-        <section className="card"><p className="note" role="status">{tasks === null ? t.tasksLoading : fp.pickAssignment}</p></section>
+        <section><p className={s.muted} role="status">{tasks === null ? t.tasksLoading : fp.pickAssignment}</p></section>
       </TeacherFrame>
     );
   }
@@ -106,9 +107,9 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
   const [chosenId, setChosenId] = useState(sorted[0]?.id);
   if (sorted.length === 0) {
     return (
-      <section className="card center" aria-labelledby="brz-put-prazno">
+      <section className={s.empty} aria-labelledby="brz-put-prazno">
         <h2 id="brz-put-prazno">{t.emptyTitle}</h2>
-        <p className="note" role="status">{t.emptyText}</p>
+        <p role="status">{t.emptyText}</p>
       </section>
     );
   }
@@ -121,26 +122,28 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
       onClick={() => to && setChosenId(to.id)}>{label}</button>
   );
   return (
-    <div className="fp">
-      <nav className="card fp-list" aria-label={fp.studentsLabel} style={{ padding: 12 }}>
-        <p className="meta">{fp.studentsTitle}</p>
-        {sorted.map((s) => (
-          <a key={s.id} href="#brz-put" aria-current={s.id === current.id ? "true" : undefined}
-            onClick={(event) => { event.preventDefault(); setChosenId(s.id); }}>
-            {fullName(s)}<span data-work={s.work}>{stateText(s)}</span>
+    <div className={s.layout}>
+      <nav className={s.list} aria-label={fp.studentsLabel}>
+        <p className={s.listTitle}>{fp.studentsTitle}</p>
+        {sorted.map((st) => (
+          <a key={st.id} href="#brz-put" aria-current={st.id === current.id ? "true" : undefined}
+            onClick={(event) => { event.preventDefault(); setChosenId(st.id); }}>
+            {fullName(st)}<span data-work={st.work}>{stateText(st)}</span>
           </a>
         ))}
-        <p className="meta">{fp.orderNote}</p>
+        <p className={s.note}>{fp.orderNote}</p>
       </nav>
-      <section className="card" aria-labelledby="brz-put-student">
-        <h2 id="brz-put-student">{fullName(current)}</h2>
-        {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
-          : <p className="note" role="status">{t.notStarted}</p>}
-        <div className="sb-acts">
-          {step(sorted[index - 1], t.previous)}
-          {step(sorted[index + 1], t.next)}
-          {work && <a className="btn" href={hrefOf(work)}>{fp.openWork}<LinkArrow /></a>}
+      <section className={s.main} aria-labelledby="brz-put-student">
+        <div className={s.head}>
+          <h2 id="brz-put-student">{fullName(current)}</h2>
+          <div className={s.nav}>
+            {step(sorted[index - 1], t.previous)}
+            {step(sorted[index + 1], t.next)}
+            {work && <a className="btn" href={hrefOf(work)}>{fp.openWork}<LinkArrow /></a>}
+          </div>
         </div>
+        {current.record ? <Work student={current} record={current.record} summaryHref={work && hrefOf(`${work}#${SUMMARY_ANCHOR}`)} />
+          : <p className={s.muted} role="status">{t.notStarted}</p>}
       </section>
     </div>
   );
@@ -148,7 +151,7 @@ export function FastPathBody({ students, hrefOf }: { students: readonly FastPath
 
 function Work({ student, record, summaryHref }: { student: FastPathStudent; record: FastPathRecord; summaryHref: string | null }) {
   const text = (
-    <article className="sheet ed-sheet" data-sheet-theme="light" aria-label={fp.textLabel} style={{ padding: 24 }}>
+    <article className={`sheet ed-sheet ${s.sheet}`} data-sheet-theme="light" aria-label={fp.textLabel}>
       {textRuns(record.blocks).map((run, i) => {
         if (run.kind === "heading") return <h3 key={i}>{run.texts[0]}</h3>;
         if (run.kind === "bulletItem") return <ul key={i}>{run.texts.map((s, j) => <li key={j}>{s}</li>)}</ul>;
@@ -159,16 +162,18 @@ function Work({ student, record, summaryHref }: { student: FastPathStudent; reco
   );
   // The shared tabs (Daniel 4 Dec 2026): the open tab's pill slides, as everywhere else in the app.
   const summary = (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div className={s.summary}>
       <ProcessSummaryView summary={record.summary} />
       {summaryHref && <a href={summaryHref}>{c.openSummary}<LinkArrow /></a>}
     </div>
   );
   return (
     <>
-      {detailLines(student, record).map((line) => (
-        <div key={line.key} className="sb-kv"><span>{line.label}</span><b data-line={line.key}>{line.value}</b></div>
-      ))}
+      <dl className={s.facts}>
+        {detailLines(student, record).map((line) => (
+          <div key={line.key} style={{ display: "contents" }}><dt>{line.label}</dt><dd><b data-line={line.key}>{line.value}</b></dd></div>
+        ))}
+      </dl>
       <PanelTabs label={fp.viewLabel} tabs={[
         { id: "text", label: fp.views.text, content: text },
         { id: "summary", label: fp.views.summary, content: summary },

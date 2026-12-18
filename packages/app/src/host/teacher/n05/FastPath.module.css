@@ -1,0 +1,33 @@
+.chooser { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 0 0 16px; }
+.chooser > :first-child { flex: 0 1 28rem; min-inline-size: 0; max-inline-size: 28rem; }
+.chooser select { inline-size: 100%; max-inline-size: 28rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { display: grid; gap: 4px; padding: 12px 0; border-top: 1px solid var(--rule-2); }
+.empty h2 { margin: 0; font-size: var(--fs-md, 1rem); }
+.empty p { margin: 0; color: var(--ink-2); }
+
+.layout { display: grid; grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr); gap: 20px; align-items: start; }
+.list { display: grid; gap: 0; align-content: start; }
+.list h3, .listTitle { margin: 0 0 6px; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; }
+.list a { display: grid; gap: 1px; padding: 6px 8px; border-bottom: 1px solid var(--rule-2); color: var(--ink); text-decoration: none; line-height: 1.3; }
+.list a:hover { background: var(--hover); }
+.list a[aria-current="true"] { background: var(--hover); font-weight: 600; }
+.list a span { color: var(--ink-2); font-size: var(--fs-sm); font-weight: 400; }
+.note { margin: 8px 0 0; color: var(--ink-2); font-size: var(--fs-sm); }
+
+.main { display: grid; gap: 12px; min-inline-size: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.head h2 { margin: 0; font-size: var(--fs-lg, 1.25rem); }
+.nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nav button { padding: 4px 10px; min-block-size: 0; font-size: var(--fs-sm); }
+.facts { display: grid; grid-template-columns: repeat(2, auto 1fr); justify-content: start; gap: 4px 16px; margin: 0; padding: 8px 0; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
+.facts dt { color: var(--ink-2); font-size: var(--fs-sm); }
+.facts dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facts dd b { font-weight: 600; }
+.sheet { padding: 16px; }
+.summary { display: grid; gap: 8px; }
+.muted { margin: 0; color: var(--ink-2); }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .facts { grid-template-columns: auto 1fr; }
+}

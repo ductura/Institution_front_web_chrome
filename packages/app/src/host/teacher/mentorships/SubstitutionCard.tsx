@@ -4,7 +4,8 @@
 // confirms), sees the state of each proposal and may end one; a teacher who substitutes sees the works held in a substitution
 // with the period marked. Each read is its own: its failure says "unavailable" and never hides the rest of the page.
 import { useEffect, useState } from "react";
-import { Button, Card, Select, Tag, TextField } from "@ductura/ui";
+import { Button, Select, Tag, TextField } from "@ductura/ui";
+import styles from "./MentorshipsPage.module.css";
 
 import { substitutionText as t } from "./messages.hr";
 import {
@@ -89,9 +90,12 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
   const mine = read?.kind === "ready" ? asMentor(read.items) : [];
   const substituting = read?.kind === "ready" ? asSubstitute(read.items) : [];
   return (
-    <Card level={2} title={t.title}>
-      <p>{t.lead}</p>
-      {read === null && <p role="status">{t.loading}</p>}
+    // Daniel 18. 12.: a quiet fold, closed by default; the form inside is two short rows.
+    <details className={styles.fold}>
+      <summary>{t.title}</summary>
+      <div className={styles.foldBody}>
+      <p className={styles.quiet}>{t.lead}</p>
+      {read === null && <p role="status" className={styles.quiet}>{t.loading}</p>}
       {(read?.kind === "unavailable" || read?.kind === "signedOut") && (
         <>
           <p role="alert">{read.kind === "signedOut" ? t.signedOut : t.unavailable}</p>
@@ -100,9 +104,9 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
       )}
       {read?.kind === "ready" && (
         <>
-          <h3>{t.mine.title}</h3>
-          {mine.length === 0 ? <p>{t.mine.empty}</p> : (
-            <ul>
+          <h3 className={styles.h}>{t.mine.title}</h3>
+          {mine.length === 0 ? <p className={styles.quiet}>{t.mine.empty}</p> : (
+            <ul className={styles.rows}>
               {mine.map((item) => {
                 const student = nameOfMentorship(item.mentorshipId);
                 return (
@@ -127,9 +131,9 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
           )}
           {substituting.length > 0 && (
             <>
-              <h3>{t.substitute.title}</h3>
-              <p>{t.substitute.lead}</p>
-              <ul>
+              <h3 className={styles.h}>{t.substitute.title}</h3>
+              <p className={styles.quiet}>{t.substitute.lead}</p>
+              <ul className={styles.rows}>
                 {substituting.map((item) => (
                   <li key={item.substitutionId} data-testid="substitution-held">
                     <strong>{t.substitute.row(t.workTypes[item.workType], fullName(item.mentorName) ?? t.student.unnamedMentor)}</strong>{" "}
@@ -143,22 +147,27 @@ export function SubstitutionCard({ call, mentorships, onSignedOut }:
           )}
         </>
       )}
-      <h3>{t.propose.title}</h3>
-      {mentorships.length === 0 ? <p>{t.propose.noMentorships}</p> : (
-        <div data-testid="substitution-form">
-          <Select label={t.propose.mentorship} value={mentorshipId} error={field.mentorship}
-            options={[{ value: "", label: t.propose.mentorshipPlaceholder }, ...mentorships.map((m) => ({ value: m.mentorshipId, label: m.name }))]}
-            onChange={(event) => setMentorshipId(event.target.value)} />
-          <TextField label={t.propose.substitute} hint={t.propose.substituteHint} error={field.substitute} value={substituteId}
-            autoComplete="off" spellCheck={false} onChange={(event) => setSubstituteId(event.target.value)} />
-          <TextField label={t.propose.from} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
-          <TextField label={t.propose.to} type="date" value={to} error={field.period} onChange={(event) => setTo(event.target.value)} />
-          <p><Button tone="secondary" busy={busy === "propose"} disabled={busy !== null && busy !== "propose"} onClick={() => void propose()}>
-            {busy === "propose" ? t.propose.sending : t.propose.button}
-          </Button></p>
+      <h3 className={styles.h}>{t.propose.title}</h3>
+      {mentorships.length === 0 ? <p className={styles.quiet}>{t.propose.noMentorships}</p> : (
+        <div data-testid="substitution-form" className={styles.foldBody}>
+          <div className={styles.fields}>
+            <Select className={styles.wide} label={t.propose.mentorship} value={mentorshipId} error={field.mentorship}
+              options={[{ value: "", label: t.propose.mentorshipPlaceholder }, ...mentorships.map((m) => ({ value: m.mentorshipId, label: m.name }))]}
+              onChange={(event) => setMentorshipId(event.target.value)} />
+            <TextField className={styles.wide} label={t.propose.substitute} hint={t.propose.substituteHint} error={field.substitute} value={substituteId}
+              autoComplete="off" spellCheck={false} onChange={(event) => setSubstituteId(event.target.value)} />
+          </div>
+          <div className={styles.fields}>
+            <TextField className={styles.date} label={t.propose.from} type="date" value={from} onChange={(event) => setFrom(event.target.value)} />
+            <TextField className={styles.date} label={t.propose.to} type="date" value={to} error={field.period} onChange={(event) => setTo(event.target.value)} />
+            <Button tone="secondary" busy={busy === "propose"} disabled={busy !== null && busy !== "propose"} onClick={() => void propose()}>
+              {busy === "propose" ? t.propose.sending : t.propose.button}
+            </Button>
+          </div>
         </div>
       )}
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
-    </Card>
+      </div>
+    </details>
   );
 }

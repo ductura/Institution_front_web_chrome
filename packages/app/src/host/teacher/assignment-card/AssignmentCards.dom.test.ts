@@ -259,7 +259,7 @@ describe("N-01 compact course list", () => {
     expect(host.querySelector(`[aria-label="${t.viewsLabel}"]`)).toBeNull();
     expect(host.textContent).toContain("2026/2027");
     expect(host.textContent).toContain("Kućno kompostiranje");
-    const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    const heading = host.querySelector<HTMLButtonElement>('button[aria-expanded]:not([aria-label^="Grupiranje:"])')!;
     expect(heading.lastElementChild?.textContent).toBe(String(rows.length));
     const links = [...host.querySelectorAll("a")].map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")]);
     expect(links[0]).toEqual([`${t.openCourse}: ${COURSE.name}`, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]);
@@ -284,7 +284,7 @@ describe("N-01 compact course list", () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses })));
     });
     expect(teamReads.count).toBe(0);
-    const heading = host.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+    const heading = host.querySelector<HTMLButtonElement>('button[aria-expanded]:not([aria-label^="Grupiranje:"])')!;
     await act(async () => heading.click());
     expect(teamReads.count).toBe(1);
     expect(host.textContent).toContain(`0 ${t.students.many}`);

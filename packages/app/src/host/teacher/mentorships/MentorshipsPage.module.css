@@ -1,3 +1,78 @@
-/* The cards of N-16 one under the other, as the student's Moji zadaci. */
-.stack { display: grid; gap: var(--space-4); min-width: 0; }
+/* N-16 "Radovi uz mentora" (Daniel 18. 12.): the page was spread over the whole width. Now sections are a short
+   heading over a hairline, lists are rows on thin lines (no cards), rarely used forms fold into a quiet <details>,
+   fields are no wider than their content needs and related fields share a row. The same module serves the key-dates
+   timeline (also on the student's request page): a new CSS file would reorder the built stylesheets. */
+.stack { display: grid; gap: 20px; min-width: 0; }
 
+.section { display: grid; gap: 8px; min-width: 0; padding-block-start: 10px; border-block-start: 1px solid var(--line-2); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+.h { margin: 0; font: 600 15px/1.3 var(--ff-ui); color: var(--ink); }
+.quiet { margin: 0; max-inline-size: 68ch; color: var(--ink-2); font: 450 13px/1.45 var(--ff-ui); }
+.quietLink { color: var(--ink-2); font: 500 13px/1.3 var(--ff-ui); text-underline-offset: 3px; }
+.quietLink:hover { color: var(--ink); }
+.filter { max-inline-size: 16rem; }
+
+/* Moji studenti: a row is the student, the work with its stage and state, and one link. */
+.rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) auto;
+  gap: 2px 16px;
+  align-items: baseline;
+  min-width: 0;
+  padding: 7px 2px;
+  border-block-end: 1px solid var(--line);
+}
+.rows > li:not(.row) { padding: 6px 2px; border-block-end: 1px solid var(--line); font: 450 14px/1.45 var(--ff-ui); color: var(--ink); }
+.rowName { font: 600 14px/1.35 var(--ff-ui); color: var(--ink); overflow-wrap: anywhere; }
+.rowMeta { display: flex; flex-wrap: wrap; gap: 0 14px; min-width: 0; color: var(--ink-2); font: 450 13px/1.45 var(--ff-ui); }
+.rowMeta [data-tone="near"] { color: var(--ink); font-weight: 600; }
+.rowLink { color: var(--ink); font: 550 13px/1.3 var(--ff-ui); text-underline-offset: 3px; white-space: nowrap; }
+.rowLink[data-tone="primary"] { text-decoration-thickness: 2px; }
+.rowLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+
+/* A quiet fold, closed by default. */
+.fold { display: grid; min-width: 0; border-block-start: 1px solid var(--line-2); }
+.fold > summary {
+  display: flex; align-items: center; gap: 8px; min-block-size: 36px;
+  color: var(--ink); font: 600 14px/1.3 var(--ff-ui); cursor: pointer; list-style: none;
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: "›"; inline-size: 12px; color: var(--ink-3); transition: rotate 0.15s ease; }
+.fold[open] > summary::before { rotate: 90deg; }
+.fold > summary:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.foldBody { display: grid; gap: 8px; padding-block: 2px 6px; min-width: 0; }
+.fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.fields > * { flex: 1 1 12rem; min-width: 0; max-inline-size: 18rem; }
+.fields > .date { flex: 0 1 10rem; max-inline-size: 10rem; }
+.fields > .wide { flex: 1 1 16rem; max-inline-size: 28rem; }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Radne bilješke: entries as a date column and the text, the field at reading width, the button beside it. */
+.notes { list-style: none; margin: 0; padding: 0; display: grid; }
+.notes li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 2px 14px; padding: 5px 2px; border-block-end: 1px solid var(--line); font: 450 14px/1.45 var(--ff-ui); color: var(--ink); }
+.notes li > br { display: none; }
+.notes time, .notes .when { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.noteForm { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.noteForm > .noteArea { flex: 1 1 20rem; max-inline-size: 40rem; min-width: 0; }
+
+/* Vremenska crta: the date in a column on the left, the event on the right, the same letters throughout. */
+.timeline { display: grid; gap: 4px; min-width: 0; }
+.timeline h3 { margin: 6px 0 0; color: var(--ink-3); font: 600 11.5px/1.3 var(--ff-ui); letter-spacing: 0.06em; text-transform: uppercase; }
+.timeline ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.timeline li {
+  display: grid; grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr); gap: 2px 14px;
+  max-inline-size: 44rem; padding: 4px 2px; border-block-end: 1px solid var(--line);
+  font: 450 14px/1.4 var(--ff-ui); color: var(--ink);
+}
+.timeline li > .when { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.timeline li > strong { font-weight: 500; }
+.timeline p { margin: 0; font: 450 13px/1.45 var(--ff-ui); color: var(--ink-2); }
+.timeline [data-today] { margin-block: 2px; padding-block-start: 3px; border-block-start: 1px solid var(--ink-3); }
+.timeline [data-today] strong { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+.timeline .quiet { max-inline-size: 68ch; }
+
+@media (max-width: 640px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .notes li, .timeline li { grid-template-columns: minmax(0, 1fr); }
+}

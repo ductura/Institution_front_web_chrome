@@ -104,6 +104,16 @@
   .button[aria-busy="true"]::before, .labels > span[data-label="busy"]::before { animation: none; }
   .button[data-done]:not([aria-busy="true"])::after { animation: none; box-shadow: 0 0 0 2px var(--btn-glow); }
 }
+/* Daniel 18. 12.: the gold button moves like the student's buttons: it lifts 1 px under the pointer with a
+   brighter glow, and an arrow inside it steps forward. Never in the editor's look, never with reduced motion. */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  :global(:root:not([data-editor-look])) .button:not([data-tone]) { transition: box-shadow 0.18s, transform 0.12s, translate 0.12s; }
+  :global(:root:not([data-editor-look])) .button:not([data-tone]):hover:not(:active, :disabled, [aria-disabled="true"]) {
+    translate: 0 -1px; box-shadow: 0 12px 26px -8px var(--btn-glow);
+  }
+  :global(:root:not([data-editor-look])) .button :global(svg:last-child:not(:first-child)) { transition: translate 0.15s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :global(:root:not([data-editor-look])) .button:not([data-tone]):hover :global(svg:last-child:not(:first-child)) { translate: 2px 0; }
+}
 
 
 

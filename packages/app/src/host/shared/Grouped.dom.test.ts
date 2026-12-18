@@ -6,6 +6,16 @@ import { Grouped } from "./Grouped";
 import { ReturnContext } from "./return-state";
 import { AppearanceProvider, parseAppearance } from "../settings/display/Appearance";
 
+const NAMES: Record<string, string> = { flat: "Bez grupiranja", secondary: "Po statusu" };
+/** Opens the grouping menu and picks a grouping, as the person does; "primary" is the first choice. */
+async function chooseGrouping(host: HTMLElement, mode: string) {
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label^="Grupiranje:"]')!.click());
+  const choices = Array.from(host.querySelectorAll<HTMLButtonElement>('[role=group][aria-label="Grupiranje"] button'));
+  const pick = mode === "primary" ? choices[0]! : choices.find(button => button.textContent === NAMES[mode])!;
+  await act(async () => pick.click());
+}
+const grouping = (host: HTMLElement) => host.querySelector('[aria-label^="Grupiranje:"]')?.getAttribute("aria-label");
+
 it("keeps all entries closed by default, groups equal names by course ID and remembers flat view", async () => {
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -19,19 +29,15 @@ it("keeps all entries closed by default, groups equal names by course ID and rem
     children: (items) => h("p", null, items.join("")),
   });
   await act(async () => root.render(list));
-  expect(host.querySelectorAll("[aria-expanded=false]")).toHaveLength(2);
+  expect(host.querySelectorAll('[aria-expanded=false]:not([aria-label^="Grupiranje:"])')).toHaveLength(2);
   expect(host.querySelectorAll("[hidden] p")).toHaveLength(2);
-  await act(async () => host.querySelector("button")!.click());
+  await act(async () => Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Proširi sve")!.click());
   expect(host.querySelectorAll("[hidden] p")).toHaveLength(0);
-  const select = host.querySelector("select")!;
-  await act(async () => {
-    select.value = "flat";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await chooseGrouping(host, "flat");
   expect(host.querySelector("p")?.textContent).toBe("aba");
   await act(async () => root.render(null));
   await act(async () => root.render(list));
-  expect(host.querySelector("select")?.value).toBe("flat");
+  expect(grouping(host)).toBe("Grupiranje: Bez grupiranja");
   await act(async () => root.unmount());
   localStorage.clear();
 });
@@ -95,11 +101,7 @@ it("restores the Focus position on return and resets it for a new grouping", asy
     await draw(false);
     await draw(true);
     expect(host.querySelector("p")?.textContent).toBe("B");
-    const select = host.querySelector("select")!;
-    await act(async () => {
-      select.value = "flat";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await chooseGrouping(host, "flat");
     expect(host.querySelector("p")?.textContent).toBe("A");
   } finally {
     await act(async () => root.unmount());
@@ -139,11 +141,7 @@ it("clears a failed search without resetting filters or grouping and restores fo
       initialQuery: "nepoznato",
       children: items => h("p", null, items.join("")),
     })));
-    const select = host.querySelector("select")!;
-    await act(async () => {
-      select.value = "flat";
-      select.dispatchEvent(new Event("change", { bubbles: true }));
-    });
+    await chooseGrouping(host, "flat");
     await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
     const field = host.querySelector<HTMLInputElement>("input[type=search]")!;
     const clear = Array.from(host.querySelectorAll("button")).find(button => button.textContent === "Izbriši upit");
@@ -151,7 +149,7 @@ it("clears a failed search without resetting filters or grouping and restores fo
     await act(async () => clear!.click());
     expect(document.activeElement).toBe(field);
     expect(field.value).toBe("");
-    expect(select.value).toBe("flat");
+    expect(grouping(host)).toBe("Grupiranje: Bez grupiranja");
     expect(host.querySelector<HTMLInputElement>("input[type=checkbox]")?.checked).toBe(true);
     expect(host.textContent).toContain("Iva Horvat");
     expect(host.textContent).not.toContain("Izbriši upit");
@@ -171,16 +169,13 @@ it.each([false, true])("changes only visible groups and remembers each grouping 
     initialQuery: searching ? "ana" : "", search: () => "Ana",
     children: rows => h("p", null, rows.join("")),
   })));
-  const switchMode = (mode: string) => act(async () => {
-    const select = host.querySelector("select")!;
-    select.value = mode;
-    select.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  const toggleAll = () => act(async () => host.querySelector<HTMLButtonElement>("select + button")!.click());
+  const switchMode = (mode: string) => chooseGrouping(host, mode);
+  const toggleAll = () => act(async () => Array.from(host.querySelectorAll("button"))
+    .find(button => /^(Proširi|Sažmi) sve$/.test(button.textContent ?? ""))!.click());
   const open = () => Array.from(host.querySelectorAll("button[aria-expanded=true] strong"), e => e.textContent);
   try {
     await draw(["A", "B"]);
-    await act(async () => host.querySelector<HTMLButtonElement>("button[aria-expanded]")!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-expanded]:not([aria-label^="Grupiranje:"])')!.click());
     await draw(["B"]);
     await toggleAll();
     await draw(["A", "B"]);

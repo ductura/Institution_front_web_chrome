@@ -4,11 +4,12 @@
 // answers the mentor alone). It reads on its own: a failure says "unavailable" with a retry, never "none",
 // and never hides the rest of the page. A note is added once and not edited; after the server's 201 the list
 // is read again, so what is shown is what the server holds.
-import { Button, Card, TextArea } from "@ductura/ui";
+import { Button, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatDateHr } from "@/lib/i18n/hr";
 import { mentorNotesText as t } from "./messages.hr";
+import styles from "./MentorshipsPage.module.css";
 import { addNote, NOTE_MAX, readNotes, type NotesCall, type NotesRead, type NoteOutcome } from "./notes-port";
 
 const said: Record<Exclude<NoteOutcome, "saved" | "signedOut">, string> = {
@@ -59,25 +60,34 @@ export function MentorNotes({ mentorshipId, name, call, onSignedOut }:
   const retry = <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button>;
   return (
     <div data-testid="mentor-notes" data-state={read === null ? "loading" : read.kind}>
-      <Card title={t.title(name)} busy={read === null}
-        error={read?.kind === "unavailable" ? t.unavailable : read?.kind === "notFound" ? t.notFound : read?.kind === "signedOut" ? t.signedOut : undefined}>
-        <p className="note">{t.lead}</p>
-        {read?.kind === "ready" && (read.notes.length === 0 ? <p>{t.empty}</p> : (
-          <ul>{read.notes.map((n) => (
-            <li key={n.id}><span className="meta">{formatDateHr(n.createdAt)}</span><br />
-              {n.body.split("\n").map((line, i) => <span key={i}>{i > 0 && <br />}{line}</span>)}</li>
-          ))}</ul>
-        ))}
-        {read?.kind === "ready" && (
-          <>
-            {ok && <p role="status">{t.saved}</p>}
-            <TextArea label={t.field} hint={t.hint} value={text} error={error} disabled={busy}
-              onChange={(event) => { setText(event.currentTarget.value); setError(undefined); setOk(false); }} />
-            {error === t.unknown && <p><Button tone="quiet" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>{t.refresh}</Button></p>}
-            <p><Button busy={busy} disabled={busy} onClick={() => void save()}>{busy ? t.saving : t.add}</Button></p>
-          </>
-        )}
-      </Card>
+      {/* Daniel 18. 12.: the notes fold into a quiet <details>; a failed read stays visible beside it. */}
+      <details className={styles.fold} open={read !== null && read.kind !== "ready" ? true : undefined}>
+        <summary>{t.title(name)}</summary>
+        <div className={styles.foldBody} aria-busy={read === null || undefined}>
+          {read === null ? <p role="status" className={styles.quiet}>{t.loading}</p> : null}
+          {read?.kind === "unavailable" || read?.kind === "notFound" || read?.kind === "signedOut"
+            ? <p role="alert" className={styles.quiet}>{read.kind === "unavailable" ? t.unavailable : read.kind === "notFound" ? t.notFound : t.signedOut}</p>
+            : null}
+          <p className={styles.quiet}>{t.lead}</p>
+          {read?.kind === "ready" && (read.notes.length === 0 ? <p className={styles.quiet}>{t.empty}</p> : (
+            <ul className={styles.notes}>{read.notes.map((n) => (
+              <li key={n.id}><span className={styles.when}>{formatDateHr(n.createdAt)}</span><br />
+                <span>{n.body.split("\n").map((line, i) => <span key={i}>{i > 0 && <br />}{line}</span>)}</span></li>
+            ))}</ul>
+          ))}
+          {read?.kind === "ready" && (
+            <>
+              {ok && <p role="status" className={styles.quiet}>{t.saved}</p>}
+              <div className={styles.noteForm}>
+                <TextArea className={styles.noteArea} rows={3} label={t.field} hint={t.hint} value={text} error={error} disabled={busy}
+                  onChange={(event) => { setText(event.currentTarget.value); setError(undefined); setOk(false); }} />
+                <Button busy={busy} disabled={busy} onClick={() => void save()}>{busy ? t.saving : t.add}</Button>
+              </div>
+              {error === t.unknown && <p><Button tone="quiet" disabled={busy} onClick={() => setAttempt((n) => n + 1)}>{t.refresh}</Button></p>}
+            </>
+          )}
+        </div>
+      </details>
       {read?.kind === "unavailable" && <p>{retry}</p>}
     </div>
   );

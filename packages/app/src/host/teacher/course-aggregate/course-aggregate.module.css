@@ -1,16 +1,27 @@
-/* DIZ-POPR-TABLICE (d09, d12), DIZ-KARTICE-KOLEGIJ-ZBIRNO (Daniel 8. 12.): the aggregate on tokens, a task
-   card per state of work with its share as a bar on the dark-theme tokens in the card's action; no inline styles. */
-.note { color: var(--ink-2); }
-.table { min-width: 0; }
-.share { display: grid; grid-template-columns: minmax(4rem, 1fr) auto; align-items: center; gap: var(--space-2); min-width: 0; }
-/* A <progress> carries the share without an inline width. The track is a quiet rim on the card's own glass,
-   the fill the accent token (the same pair as the assistant budget bar), so it reads in both themes. */
-.track {
-  appearance: none; inline-size: 100%; block-size: 10px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
-  background: var(--accent-soft); color: var(--accent); overflow: hidden;
+/* Zbirni pregled (Daniel 18. 12.): one tight, connected block. A measure is one row on a hairline: its name and
+   count on the left, the bar and the share, right-aligned in tabular figures, on the right. No cards, no inline styles. */
+.note { color: var(--ink-2); font-size: 0.875rem; line-height: 1.45; margin: 0 0 6px; max-inline-size: 60ch; }
+.table { min-width: 0; margin-block-start: 8px; border-block-start: 1px solid var(--rule-2); }
+.list { list-style: none; margin: 0; padding: 0; }
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 20rem); align-items: center; gap: 4px 20px;
+  padding: 6px 0; border-block-end: 1px solid var(--rule-2); min-width: 0;
 }
-.track::-webkit-progress-bar { background: var(--accent-soft); }
+.name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+.title { color: var(--ink); font-size: 0.9375rem; font-weight: 500; margin: 0; }
+.count { color: var(--ink-2); font-size: 0.875rem; font-variant-numeric: tabular-nums; margin: 0; }
+.share { display: grid; grid-template-columns: minmax(4rem, 1fr) 3.5rem; align-items: center; gap: var(--space-2); min-width: 0; }
+.share > .value, .share > .quiet { text-align: end; }
+/* A <progress> carries the share without an inline width: a thin quiet track, the accent token as fill. */
+.track {
+  appearance: none; inline-size: 100%; block-size: 6px; border: 1px solid var(--rule-2); border-radius: var(--radius-sm);
+  background: transparent; color: var(--accent); overflow: hidden;
+}
+.track::-webkit-progress-bar { background: transparent; }
 .track::-webkit-progress-value { background: var(--accent); border-radius: var(--radius-sm); }
 .track::-moz-progress-bar { background: var(--accent); border-radius: var(--radius-sm); }
-.value { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; }
-.quiet { color: var(--ink-3); }
+.value { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 500; font-size: 0.9375rem; }
+.quiet { color: var(--ink-2); font-size: 0.875rem; }
+.suppressed h3 { font-size: 1rem; margin: 0 0 4px; }
+.suppressed p { color: var(--ink-2); margin: 0; max-inline-size: 60ch; }
+@media (max-width: 40rem) { .row { grid-template-columns: minmax(0, 1fr); } }

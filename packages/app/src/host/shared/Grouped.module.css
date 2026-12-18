@@ -13,8 +13,106 @@
 }
 .controls {
   flex-wrap: wrap;
-  justify-content: space-between;
+  gap: 8px 12px;
   margin-bottom: 12px;
+  min-width: 0;
+}
+/* The filters keep their own width; the quiet actions stand at the end of the row. */
+.controls > :first-child:not(.end) {
+  flex: 0 1 auto;
+  max-width: 100%;
+  margin: 0;
+}
+.end {
+  display: flex;
+  margin-inline-start: auto;
+}
+/* Daniel 18. 12.: the grouping opens in the page and pushes the list down, as on the student's tasks. */
+.menu {
+  display: contents;
+}
+.controls .menuBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 8px;
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.menuBtn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: rotate 0.2s var(--ease, ease);
+}
+.menuBtn[aria-expanded="true"] svg {
+  rotate: 180deg;
+}
+.controls .quiet {
+  color: var(--ink-2);
+}
+.controls .menuBtn:hover,
+.controls .quiet:hover {
+  color: var(--ink);
+}
+.pop {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-block-start: -8px;
+  opacity: 0;
+  transition: grid-template-rows 140ms var(--ease, ease), opacity 140ms var(--ease, ease);
+}
+.pop[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition-duration: 210ms;
+}
+.popInner {
+  display: grid;
+  justify-content: end;
+  align-content: start;
+  min-height: 0;
+  overflow: hidden;
+}
+.controls .popInner > button {
+  min-inline-size: 180px;
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--ink-2);
+  text-align: start;
+}
+.popInner > button:first-child {
+  margin-block-start: 4px;
+}
+.controls .popInner > button:hover {
+  color: var(--ink);
+}
+.controls .popInner > button[aria-pressed="true"] {
+  color: var(--gold);
+}
+.end > button:focus-visible,
+.menuBtn:focus-visible,
+.popInner > button:focus-visible {
+  outline: var(--focus-width, 2px) solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.popInner > button:focus-visible {
+  outline-offset: -2px;
+}
+/* On a phone the grouping button wraps to its own line on the left; its choices open under it. */
+@media (max-width: 560px) {
+  .popInner { justify-content: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pop,
+  .menuBtn svg {
+    transition: none;
+  }
 }
 .search {
   margin-bottom: 12px;
@@ -30,8 +128,10 @@
   margin: 0;
   color: var(--ink-2);
 }
-.controls select,
-.controls button,
+/* Only the list's own buttons; the filters keep their own switch exactly as on the student's tasks. */
+.end > button,
+.menuBtn,
+.popInner > button,
 .pager button,
 .heading {
   font: inherit;
@@ -43,15 +143,9 @@
   min-height: 44px;
   border-radius: 8px;
 }
-.controls select {
-  appearance: auto;
-  max-width: 100%;
-}
-.controls option {
-  background: Canvas;
-  color: CanvasText;
-}
-.controls button:hover,
+.end > button:hover,
+.menuBtn:hover,
+.popInner > button:hover,
 .heading:hover,
 .pager button:hover {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
@@ -76,6 +170,14 @@
   flex: 1;
   height: 1px;
   background: var(--rule-2);
+  order: 1;
+}
+/* Daniel 18. 12.: the counts stand one under another at the right edge. */
+.heading span {
+  order: 2;
+  min-width: 2.2em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .heading svg {
   flex: none;

@@ -12,6 +12,7 @@ import type { readTeam } from "../../teacher/teaching-team/team-read";
 import { roleOf, type CardRole } from "../../teacher/assignment-card/model";
 import { codeFieldText, issueCodeHref } from "./model";
 import { courseCodesMessages as t } from "./messages.hr";
+import css from "./courseCodes.module.css";
 
 type Answer = Parameters<typeof codeStateOf>[0];
 export type TeamAnswer = Awaited<ReturnType<typeof readTeam>>;
@@ -43,18 +44,18 @@ function CourseRow({ course, ports }: { course: TeacherCourse; ports: CourseCode
   const id = `kodovi-${course.id}`;
   const roleText = role === "holder" ? card.roleHolder : role === "collaborator" ? card.roleCollaborator : t.roleUnknown;
   return (
-    <li className="card" data-testid="kolegij-kod" aria-labelledby={id}>
-      <h2 id={id}>{course.name}</h2>
-      <dl>
-        <div><dt>{t.year}</dt><dd>{course.academicYear}</dd></div>
-        <div><dt>{card.role}</dt><dd>{roleText}</dd></div>
-        <div><dt>{card.codeField}</dt><dd data-testid="kolegij-kod-stanje">{codeFieldText(role, state)}</dd></div>
+    <li className={css.row} data-testid="kolegij-kod" aria-labelledby={id}>
+      <h2 id={id} className={css.name}>{course.name}</h2>
+      <dl className={css.facts}>
+        <div className={css.fact}><dt>{t.year}</dt><dd>{course.academicYear}</dd></div>
+        <div className={css.fact}><dt>{card.role}</dt><dd>{roleText}</dd></div>
+        <div className={css.fact}><dt>{card.codeField}</dt><dd className={css.code} data-testid="kolegij-kod-stanje">{codeFieldText(role, state)}</dd></div>
       </dl>
-      <div className="acts">
-        <a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}
+      <div className={css.acts}>
+        <a className={css.act} href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}
           aria-label={`${t.students}: ${course.name}`}>{t.students}<LinkArrow /></a>
         {role === "holder"
-          ? <a className="btn secondary small" href={appHref(base, issueCodeHref(course))} aria-label={`${t.issueCode}: ${course.name}`}>{t.issueCode}<LinkArrow /></a>
+          ? <a className={css.act} href={appHref(base, issueCodeHref(course))} aria-label={`${t.issueCode}: ${course.name}`}>{t.issueCode}<LinkArrow /></a>
           : null}
       </div>
     </li>
@@ -66,12 +67,12 @@ export default function CourseCodesPage({ courses, ports }: { courses: readonly 
   const { base } = useHost();
   if (courses.length === 0) {
     return (
-      <section className="card center" data-testid="kolegiji-prazno">
-        <h2>{t.empty}</h2>
-        <p className="note">{t.emptyLead}</p>
-        <a className="btn secondary" href={appHref(base, "/nastavnik/moji-kolegiji")}>{t.toCourses}</a>
+      <section className={css.empty} data-testid="kolegiji-prazno">
+        <h2 className={css.emptyTitle}>{t.empty}</h2>
+        <p className={css.emptyLead}>{t.emptyLead}</p>
+        <a className={css.act} href={appHref(base, "/nastavnik/moji-kolegiji")}>{t.toCourses}</a>
       </section>
     );
   }
-  return <ul aria-label={t.listLabel} className="list-plain">{courses.map((course) => <CourseRow key={course.id} course={course} ports={ports} />)}</ul>;
+  return <ul aria-label={t.listLabel} className={css.list}>{courses.map((course) => <CourseRow key={course.id} course={course} ports={ports} />)}</ul>;
 }

@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 
-import { loadAggregate, type AggregateView, type CourseAggregatePort, type CourseAssignment, type MeasureKey, type MeasureView } from "./model";
+import { loadAggregate, type AggregateView, type CourseAggregatePort, type CourseAssignment, type MeasureView } from "./model";
 import { courseAggregateMessages as text } from "./messages.hr";
 import styles from "./course-aggregate.module.css";
-
-/** The hue of each measure's card (Daniel 8. 12.: the task cards of "Moji zadaci"); the title carries the meaning. */
-const SLOTS: Readonly<Record<MeasureKey, number>> = { submitted: 2, inProgress: 0, notStarted: 4 };
 
 /**
  * The course aggregate (WEB-1706; M6.10, N-17): shares of a closed list of measures, no names and no
@@ -56,7 +53,7 @@ export default function CourseAggregate(
         {view?.kind === "empty" ? <p>{text.empty}</p> : null}
         {view?.kind === "practiceOnly" ? <p role="status">{text.practiceOnly}</p> : null}
         {view?.kind === "suppressed" ? (
-          <div data-state="suppressed" role="status">
+          <div data-state="suppressed" role="status" className={styles.suppressed}>
             <h3>{text.suppressedTitle}</h3>
             <p>{text.suppressedBody}</p>
           </div>
@@ -68,12 +65,17 @@ export default function CourseAggregate(
             <p className={styles.note}>{text.note}</p>
             {view.practiceLeftOut > 0 ? <p className={styles.note}>{text.practiceLeftOut}</p> : null}
             <div data-chart="aggregate" aria-label={view.chartAlt} role="group" className={styles.table}>
-              <TaskCardList label={text.chartTitle}>
+              <ul aria-label={text.chartTitle} className={styles.list}>
                 {view.measures.map((m) => (
-                  <TaskCard key={m.key} as="li" slot={SLOTS[m.key]} marks={{ "data-measure": m.key }} title={m.label}
-                    meta={m.shown ? text.countOf(m.count, view.students) : text.measureSuppressedNote} action={share(m)} />
+                  <li key={m.key} data-measure={m.key} className={styles.row}>
+                    <div className={styles.name}>
+                      <span className={styles.title}>{m.label}</span>
+                      <span className={styles.count}>{m.shown ? text.countOf(m.count, view.students) : text.measureSuppressedNote}</span>
+                    </div>
+                    {share(m)}
+                  </li>
                 ))}
-              </TaskCardList>
+              </ul>
             </div>
           </>
         ) : null}

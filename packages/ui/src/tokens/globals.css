@@ -252,6 +252,12 @@ button {
   border-radius: var(--radius-sm);
 }
 
+/* A heading or <main> focused by the router after navigation is not a control: no ring (Daniel 18. 12.). */
+h1[tabindex="-1"]:focus-visible,
+main[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 .skip-link {
   position: absolute;
   left: 8px;

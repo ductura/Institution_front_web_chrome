@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button, Card } from "@ductura/ui";
+import { useEffect, useId, useState } from "react";
+import { Button } from "@ductura/ui";
+
+import styles from "../mentorships/MentorshipsPage.module.css";
 
 import { loadKeyDates, timelineOf, type KeyDatesPort, type KeyDatesView, type TimelineRow } from "./model";
 import { keyDatesMessages as text } from "./messages.hr";
@@ -11,7 +13,7 @@ function Rows({ rows, list }: { rows: readonly TimelineRow[]; list: string }) {
     <ol data-list={list}>
       {rows.map((r) => (
         <li key={`${r.kind}:${r.id}`} data-kind={r.kind}>
-          <strong>{r.label}: </strong><time dateTime={new Date(r.epoch).toISOString()}>{r.when}</time> ({r.relative})
+          <strong>{r.label}: </strong><span className={styles.when}><time dateTime={new Date(r.epoch).toISOString()}>{r.when}</time> ({r.relative})</span>
         </li>
       ))}
     </ol>
@@ -40,8 +42,8 @@ export default function KeyDates({ mentorshipId, port, title = text.title, now =
     : view?.kind === "ready" ? (() => {
       const line = timelineOf(view.rows, now());
       return (
-        <div data-list="key-dates">
-          <p className="note">{text.note}</p>
+        <div data-list="key-dates" className={styles.timeline}>
+          <p className={styles.quiet}>{text.note}</p>
           <h3>{text.past}</h3>
           {line.past.length === 0 ? <p>{text.nothingPast}</p> : <Rows rows={line.past} list="past" />}
           <p data-today=""><strong>{line.today}</strong></p>
@@ -50,12 +52,16 @@ export default function KeyDates({ mentorshipId, port, title = text.title, now =
         </div>
       );
     })() : undefined;
-  // "empty" passes no content, so the card says text.empty; a failed read is never shown as an empty list.
+  // Daniel 18. 12.: no card; a short heading over a hairline. "empty" says text.empty; a failed read is never shown as an empty list.
+  const id = useId();
   return (
     <div data-testid="key-dates" data-state={view?.kind ?? "loading"}>
-      <Card level={2} title={title} busy={view === null} empty={text.empty} error={view?.kind === "signedOut" ? text.signedOut : undefined}>
-        {body}
-      </Card>
+      <section className={styles.section} aria-labelledby={id} aria-busy={view === null || undefined}>
+        <h2 id={id} className={styles.h}>{title}</h2>
+        {view === null ? <p role="status" className={styles.quiet}>{text.loading}</p>
+          : view.kind === "signedOut" ? <p role="alert" className={styles.quiet}>{text.signedOut}</p>
+            : body ?? <p className={styles.quiet}>{text.empty}</p>}
+      </section>
     </div>
   );
 }
