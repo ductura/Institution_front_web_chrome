@@ -18,7 +18,7 @@
   display: inline-grid; place-items: center; flex: none; inline-size: 22px; block-size: 22px; border-radius: 50%;
   background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 .79rem/1 Instrument, "Segoe UI", sans-serif;
 }
-.num::before { content: counter(thread); }
+.num:empty::before { content: counter(thread); }
 .active .num { background: var(--spot); color: var(--accent-ink); }
 .label { color: var(--spot); font: 500 .84rem/1.28 Instrument, "Segoe UI", sans-serif; }
 .label[data-tone="warn"] { color: var(--warn); }

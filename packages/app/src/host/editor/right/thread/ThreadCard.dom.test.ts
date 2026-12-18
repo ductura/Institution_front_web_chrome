@@ -37,6 +37,23 @@ describe("ThreadCard", () => {
     expect(li.querySelector('[data-act="reply"]')).not.toBeNull();
   });
 
+  it("renders as an article with its own number, extra head content, root props and content below the foot", () => {
+    root = createRoot(host);
+    act(() => root!.render(card("t", {
+      as: "article", number: 7, headExtra: h("button", { type: "button", "data-pin": "" }, "Pin"),
+      rootProps: { tabIndex: 0, "data-thread-number": 7, "aria-label": "Komentar 7" },
+      below: h("form", { "data-below": "" }), menu: undefined, quote: "Navod", quoteTitle: "Cijeli navod",
+    })));
+    const article = q("article[data-cid=t]");
+    expect(article.getAttribute("aria-label")).toBe("Komentar 7");
+    expect(article.getAttribute("data-thread-number")).toBe("7");
+    expect(article.querySelector("header")!.textContent).toContain("7");
+    expect(article.querySelector("header [data-pin]")).not.toBeNull();
+    expect(article.querySelector("[data-card-dots]")).toBeNull();
+    expect(article.querySelector("[data-card-quote]")!.getAttribute("title")).toBe("Cijeli navod");
+    expect(article.querySelector(".foot ~ [data-below], [data-below]")).not.toBeNull();
+  });
+
   it("opens the menu from the dots and closes the other card's menu", () => {
     render("a", "b");
     const first = q('[data-cid="a"]');
