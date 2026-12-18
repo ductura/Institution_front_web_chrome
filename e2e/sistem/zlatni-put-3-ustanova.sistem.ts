@@ -145,9 +145,7 @@ test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja p
         const teacher = await browser.newPage({ baseURL: webOrigin });
         try {
           await signIn(teacher, 'demo-teacher-2', teacherCourses, 'teacher');
-          const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
-          await expect(group).toHaveAttribute('aria-expanded', 'false');
-          await group.click();
+          // N-01 lists every course as a row headed by its name; there is no group to expand.
           await expect(teacher.getByRole('heading', { name: courseName, exact: true })).toBeVisible();
           const response = await teacher.request.get('/api/v1/teacher/courses');
           await expect(response).toBeOK();

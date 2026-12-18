@@ -33,9 +33,7 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       const { assignmentId, code } = await createFreshAssignment(teacher, { courseName, title: assignmentTitle });
 
       await teacher.reload();
-      const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
-      await expect(group).toHaveAttribute('aria-expanded', 'false');
-      await group.click();
+      // N-01 lists every course as a row headed by its name; there is no group to expand.
       await expect(teacher.getByRole('heading', { name: courseName, exact: true })).toBeVisible();
       return { assignmentId, code };
     });
