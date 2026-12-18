@@ -27,6 +27,8 @@ const forksOnly = [
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
   "src/host/editor/sheet-export/SheetExport.dom.test.ts",
+  "src/host/editor/sheet-import/SheetImport.dom.test.ts",
+  "src/host/editor/sheet-import/plan.test.ts",
   "src/host/editor/sheet/SheetPage.test.ts",
   "src/host/editor/source-notebook/notebook.test.ts",
   "src/host/editor/sources-mention/mention-model.test.ts",
