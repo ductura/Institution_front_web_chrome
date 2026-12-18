@@ -38,7 +38,7 @@ describe("DirectEditSetting sklop", () => {
   };
   const badge = (host: HTMLElement) => host.querySelector("[data-direct-edit-badge]")?.getAttribute("data-direct-edit-badge");
   const revoke = async (host: HTMLElement) => {
-    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === text.revoke) as HTMLButtonElement;
+    const button = [...host.querySelectorAll("button")].find((b) => b.querySelector("b")?.textContent === text.revoke) as HTMLButtonElement;
     await act(async () => { button.click(); });
   };
 
@@ -80,15 +80,23 @@ describe("DirectEditSetting sklop", () => {
     const held = heldPort();
     const host = await mount(held.port, true);
     expect(badge(host)).toBe("on");
-    expect(host.querySelectorAll("button")).toHaveLength(0);
+    const rows = host.querySelectorAll("button");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.disabled).toBe(true);
+    expect(host.textContent).toContain(text.submittedLocked);
+    await act(async () => { rows[0]!.click(); });
     expect(held.writes).toEqual([]);
   });
 
-  it("odjeljak je imenovan svojim naslovom", async () => {
+  it("the setting is one row (icon, title, mark, chevron) in a group named by its title, reachable by keyboard", async () => {
     const host = await mount(heldPort().port);
-    const section = host.querySelector("section") as HTMLElement;
-    const heading = host.querySelector("h2") as HTMLElement;
-    expect(section.getAttribute("aria-labelledby")).toBe(heading.id);
-    expect(section.hasAttribute("aria-label")).toBe(false);
+    const group = host.querySelector("[role=group]") as HTMLElement;
+    expect(group.getAttribute("aria-label")).toBe(text.title);
+    const row = group.querySelector("button") as HTMLButtonElement;
+    expect(row.querySelectorAll("svg")).toHaveLength(2);
+    expect(row.querySelector("b")?.textContent).toBe(text.revoke);
+    expect(row.querySelector("small")?.textContent).toBe(host.querySelector("[data-direct-edit-badge]")?.textContent);
+    row.focus();
+    expect(document.activeElement).toBe(row);
   });
 });
