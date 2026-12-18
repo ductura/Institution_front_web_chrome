@@ -47,6 +47,18 @@ async function open(page: Page, workState: "not_started" | "in_progress" = "in_p
 
 const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
 
+test.describe("ED-OGL-OSNOVA the editor look is in the first HTML", () => {
+  test("the raw response of both editor pages has data-editor-look on <html>, other pages do not", async ({ page }) => {
+    const htmlTag = async (path: string) => {
+      const response = await page.request.get(path);
+      return /<html\b[^>]*>/i.exec(await response.text())?.[0] ?? "";
+    };
+    expect(await htmlTag(PATH)).toMatch(/\sdata-editor-look(=""|\s|>)/);
+    expect(await htmlTag(`${PATH}/kako-vidi-nastavnik`)).toMatch(/\sdata-editor-look(=""|\s|>)/);
+    expect(await htmlTag("/aplikacija/student")).not.toContain("data-editor-look");
+  });
+});
+
 test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1280: 32 px controls, frameless bar words, the text's focus still visible", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
