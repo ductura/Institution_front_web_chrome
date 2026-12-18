@@ -135,7 +135,7 @@
 .center { grid-area: center; min-width: 0; display: flex; align-items: center; }
 .named { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.3; }
 .titleRow { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* ED-TRAKA-GORE: while writing, the one bar has no view switch ("Kako vidi nastavnik" is in Prikaz); its link stays in the page
+/* ED-TRAKA-GORE: while writing, the one bar has no view switch (the mentor's view is in Prikaz); its link stays in the page
    for Prikaz to follow, and the shortcut list's host beside it stays mounted. In the teacher's view the switch leads back. */
 .one [data-shell-mode="write"] > :is([role="group"], [id="shell-teacher-note"]) { display: none; }
 .one .title { max-width: 26ch; font-size: 15px; text-align: left; }
@@ -278,7 +278,7 @@
   .one .rule { display: none; }
 }
 
-/* The phone has a teacher-view eye in the slot already. Keep the labelled
+/* On the phone the mentor's view is in Prikaz (ED-MENTOR-POGLED). Keep the labelled
    button at tablet widths, where the slot is collapsed. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }

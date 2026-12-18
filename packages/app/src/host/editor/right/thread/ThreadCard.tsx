@@ -44,7 +44,7 @@ export type ThreadCardProps = {
 };
 
 /**
- * One thread of the Mentor panel, the same for the student, the teacher and "Kako vidi nastavnik".
+ * One thread of the Mentor panel, the same for the student, the teacher and the student's mentor view.
  * Role differences are only in what the container passes as `foot` and `menu` (sample `card(c)`, workspace.js).
  */
 export function ThreadCard(props: ThreadCardProps) {

@@ -1,6 +1,6 @@
 "use client";
 
-// Dio 0 (Daniel 7. 12.): the teacher, live and in "Kako vidi nastavnik", sees the student's text drawn by the same editor
+// Dio 0 (Daniel 7. 12.): the teacher, live, sees the student's text drawn by the same editor
 // the student writes in, read only, with the teacher's open comments marked in it, instead of a renderer of its own.
 // The text is the verified live copy from the server (useLiveView), never what this device holds; nothing here saves.
 // As SubmittedWork's ReadOnlyEditor, the editor owns a host div of its own, so React never draws into its DOM.

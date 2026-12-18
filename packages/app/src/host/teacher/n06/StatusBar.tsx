@@ -4,7 +4,7 @@ import { workFrameMessages as text } from "./messages.hr";
 
 /**
  * PRIKAZ-RADA-WEB: the bottom bar of a work read only (state, version, words, sessions). The teacher's view and the
- * student's "Kako vidi nastavnik" draw the same bar (P-1 2.2); a part the page cannot read is left out.
+ * student's submitted work draw the same bar (P-1 2.2); a part the page cannot read is left out.
  */
 export default function StatusBar({ version, words = null, sessions = null }: {
   /** The submitted version, or null while the work is being written. */

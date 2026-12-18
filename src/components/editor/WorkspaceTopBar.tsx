@@ -12,6 +12,7 @@ import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
+import { mentorViewHr, setMentorView, toggleMentorView, useMentorView } from "./experience/mentor-view";
 import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { SaveStateDialog } from "./save-state/SaveStateDialog";
@@ -53,8 +54,8 @@ export type WorkspaceTopBarProps = {
 };
 
 /**
- * What the shell puts between the title and the actions (the view switch
- * "Pisanje / Kako vidi nastavnik", prototype `.seg`). The host provides it; without a
+ * What the shell puts between the title and the actions (the shortcut list's host; the view
+ * switch to a separate teacher page is gone, ED-MENTOR-POGLED). The host provides it; without a
  * provider the bar has nothing there.
  */
 export const TopBarSlot = createContext<ReactNode>(null);
@@ -117,7 +118,7 @@ export const ReadingSlot = createContext<{ active: boolean; change: (active: boo
 export const ReviewSlot = createContext<{ active: boolean; resume: () => void } | null>(null);
 
 const MODES = { label: "Način rada", write: WORK_EXPERIENCE_MODES[0].label, read: WORK_EXPERIENCE_MODES[1].label,
-  check: WORK_EXPERIENCE_MODES[2].label, mentor: "Mentor", submit: "Predaj rad", teacher: "Kako vidi nastavnik" } as const;
+  check: WORK_EXPERIENCE_MODES[2].label, mentor: mentorViewHr.button, submit: "Predaj rad" } as const;
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
@@ -155,6 +156,7 @@ export function WorkspaceTopBarView({
   const center = useContext(TopBarCenterSlot);
   const reading = useContext(ReadingSlot);
   const review = useContext(ReviewSlot);
+  const mentorOn = useMentorView();
   const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
   if (center !== null) {
     return (
@@ -175,12 +177,12 @@ export function WorkspaceTopBarView({
         <div className={styles.center}>{center}</div>
         <nav className={styles.tabs} aria-label={MODES.label}>
           <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || readOnly} onClick={review?.resume ?? (() => reading?.change(false))} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
+            disabled={inert || readOnly} onClick={() => { setMentorView(false); (review?.resume ?? (() => reading?.change(false)))(); }} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
           <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || (!reading && !readOnly)} onClick={() => readOnly ? review?.resume() : reading?.change(true)} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
+            disabled={inert || (!reading && !readOnly)} onClick={() => { setMentorView(false); if (readOnly) review?.resume(); else reading?.change(true); }} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
           {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
           <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { reading?.change(false); requestPanel("review"); }}
+            disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { setMentorView(false); reading?.change(false); requestPanel("review"); }}
             aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
             title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
             <Icon name="check" />{MODES.check}
@@ -199,7 +201,7 @@ export function WorkspaceTopBarView({
               <Icon name="cloud" />
             </span>
           )}
-          {/* The view switch "Pisanje / Kako vidi nastavnik" stays a click away; it gives way (scrolls) before "Predaja rada". */}
+          {/* The shell's slot gives way (scrolls) before "Predaja rada". */}
           {slot === null ? null : <span className={styles.slot}>{slot}</span>}
           <span className={styles.acts}>
             {/* Package `.saved`: the status bar's chip, mirrored (display only; the status bar says it aloud). */}
@@ -209,9 +211,10 @@ export function WorkspaceTopBarView({
               : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
-            {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher} disabled={inert}
-              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
+            {/* Package `.role` (ED-MENTOR-POGLED): the sample's role switch on this same page; a second click returns to writing. */}
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={mentorOn ? mentorViewHr.on : mentorViewHr.off}
+              aria-pressed={mentorOn} data-mentor-switch="" disabled={inert || readOnly}
+              onClick={toggleMentorView}><Icon name="eye" />{MODES.mentor}</button>
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} onTab />
             {end}
           </span>

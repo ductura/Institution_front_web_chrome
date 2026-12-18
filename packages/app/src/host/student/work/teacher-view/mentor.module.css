@@ -1,7 +1,0 @@
-/* The words on a card of "Kako vidi nastavnik" (ogledni rad editor.css `.feedback`, `.previewReply`), in editor tokens. */
-.panel { --mentor-pad: 14px; --mentor-bottom: 14px; display: flex; flex-direction: column; padding: 12px var(--mentor-pad) var(--mentor-bottom); }
-.list { display: contents; list-style: none; margin: 0; padding: 0; }
-.body { margin: 0; color: var(--ink); font: 440 .95rem/1.51 Instrument, "Segoe UI", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
-.date, .note { margin: 4px 0 0; color: var(--ink-3); font: 400 .8rem/1.4 Instrument, "Segoe UI", sans-serif; }
-.reply { margin: 8px 0 0; color: var(--ink-2); font: 400 .9rem/1.4 Instrument, "Segoe UI", sans-serif; overflow-wrap: anywhere; }
-.reply small { color: var(--ink-3); font-size: .8rem; }

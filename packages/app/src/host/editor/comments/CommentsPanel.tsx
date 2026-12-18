@@ -12,6 +12,7 @@ import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
+import { useMentorView } from "@/components/editor/experience/mentor-view";
 
 import { commentReturn } from "../../teacher/n09/entry";
 import { CommentReplay } from "./CommentReplay";
@@ -97,6 +98,9 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   }, [load, projectPlace]);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
+  // ED-MENTOR-POGLED (tools.js:359): the mentor's view lists the topics of the whole work, not one chapter.
+  const mentor = useMentorView();
+  useEffect(() => { if (mentor) setWholeWork(true); }, [mentor]);
   const [turn, setTurn] = useState<TurnFilter>(null);
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
   // SessionComments remounts on a document or session change. Every thread keeps

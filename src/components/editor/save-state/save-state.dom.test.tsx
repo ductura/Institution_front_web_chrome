@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../commands/work-history-event";
+import { mentorView, setMentorView, watchMentorView } from "../experience/mentor-view";
 import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "../print-export/print-event";
 import WorkspaceTopBar, { TopBarCenterSlot, WorkspaceTopBarView } from "../WorkspaceTopBar";
 import { ConflictDialog } from "../ConflictDialog";
@@ -75,14 +76,15 @@ describe("SaveStateDialog", () => {
 
   it("offers Povijest rada, Izvoz rada and Što vidi mentor? while each has a target, and each leads there", () => {
     takeBack.push(offerWorkHistory(), offerPrintPreview());
+    // ED-MENTOR-POGLED: "Što vidi mentor?" leads to the top bar's Mentor switch on this page (no separate route).
     const shell = document.createElement("div");
-    shell.dataset.shellMode = "write";
-    const link = document.createElement("a");
-    link.setAttribute("aria-label", "Kako vidi nastavnik");
-    shell.append(link);
+    const sw = document.createElement("button");
+    sw.dataset.mentorSwitch = "";
+    shell.append(sw);
     document.body.append(shell);
-    const linked = vi.fn((e: Event) => e.preventDefault());
-    link.addEventListener("click", linked);
+    setMentorView(false);
+    const linked = vi.fn();
+    const stop = watchMentorView(linked);
     const history = vi.fn((e: Event) => e.preventDefault());
     const printed = vi.fn((e: Event) => e.preventDefault());
     document.addEventListener(WORK_HISTORY_EVENT, history);
@@ -94,6 +96,10 @@ describe("SaveStateDialog", () => {
     act(() => entries()[1].click());
     act(() => entries()[2].click());
     expect([history.mock.calls.length, printed.mock.calls.length, linked.mock.calls.length, onClose.mock.calls.length]).toEqual([1, 1, 1, 3]);
+    expect(mentorView()).toBe(true);
+    stop();
+    setMentorView(false);
+    shell.remove();
     document.removeEventListener(WORK_HISTORY_EVENT, history);
     document.removeEventListener(PRINT_PREVIEW_EVENT, printed);
   });
