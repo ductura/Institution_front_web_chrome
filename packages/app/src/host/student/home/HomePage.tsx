@@ -114,11 +114,14 @@ export function HomePage() {
     setRead(null);
     void (async () => {
       const result = await readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]);
-      // WEB-STUDENT-KOLEGIJI: an enrolled course without a task still shows; a failed read leaves the task-only list.
-      const merged: WorksRead = result.kind === "ready"
-        ? { ...result, courses: mergeEnrollments(result.courses, await readEnrollments(() => createApi() as unknown as EnrollmentsCall)) }
-        : result;
-      if (live) setRead(merged);
+      if (!live) return;
+      if (result.kind !== "ready") return setRead(result);
+      const enrollments = await readEnrollments(() => createApi() as unknown as EnrollmentsCall);
+      if (!live) return;
+      // Preserve available tasks, but never infer zero courses from a failed enrollment read.
+      setRead(enrollments === null && result.courses.length === 0
+        ? { kind: "unavailable" }
+        : { ...result, courses: mergeEnrollments(result.courses, enrollments) });
     })();
     return () => {
       live = false;

@@ -1,11 +1,12 @@
 "use client";
 
 import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import { PinButton } from "../../shell/pins/PinButton";
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { LoadAlert } from "../../states/States";
 import { counts, courseSlot, courseStats, groupByCourse, inWeek, isLate, matchesFilter, taskMatcher, urgency, type DeskFilter } from "./desk";
@@ -35,6 +36,51 @@ export function Num({ n }: { n: number }) {
       <span className={styles.sr}>{n}</span>
     </>
   );
+}
+
+/** Move the selection immediately, then swap the list while it is transparent.
+ * Only one set of live task controls exists, even during rapid reversals. */
+function useTaskFilter() {
+  const [selected, select] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
+  const [leaving, setLeaving] = useState<DeskFilter | null>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const animation = useRef<Animation | null>(null);
+  const filter = leaving ?? selected;
+
+  useEffect(() => () => animation.current?.cancel(), []);
+  useLayoutEffect(() => {
+    const node = results.current;
+    const previous = animation.current;
+    if (!node || leaving !== null || !previous) return;
+    previous.cancel();
+    animation.current = node.animate(
+      [{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
+      { duration: 230, easing: "cubic-bezier(.2,.8,.2,1)" },
+    );
+  }, [leaving]);
+
+  function change(next: DeskFilter) {
+    if (next === selected) return;
+    const node = results.current;
+    const reduced = document.documentElement.matches('[data-animation="less"], [data-animation="off"], [data-display-motion="reduce"]')
+      || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    select(next);
+    if (!node?.animate || reduced) {
+      animation.current?.cancel();
+      animation.current = null;
+      setLeaving(null);
+      return;
+    }
+    // A second click during exit only changes the destination.
+    if (leaving !== null) return;
+    const opacity = getComputedStyle(node).opacity;
+    animation.current?.cancel();
+    setLeaving(filter);
+    const exit = node.animate([{ opacity }, { opacity: 0 }], { duration: 145, easing: "ease-in", fill: "forwards" });
+    animation.current = exit;
+    exit.onfinish = () => { if (animation.current === exit) setLeaving(null); };
+  }
+  return { selected, filter, change, results };
 }
 
 /** Submitted of all, as a small ring in the course hue; the text beside it says the same, so it is hidden from assistive technology. */
@@ -80,10 +126,10 @@ export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | u
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
+function DetailsPanel({ id, toggleId, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; toggleId: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
   const details = useDetails(assignmentId, true);
   return (
-    <div className={styles.details} id={id} role="region" aria-live="polite" aria-busy={details.kind === "loading"}>
+    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} aria-live="polite" aria-busy={details.kind === "loading"}>
       {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
         : details.kind === "unavailable" ? <p className={styles.dnote}>{t.detailsUnavailable}</p>
         : <>
@@ -114,7 +160,9 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
 export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
   const { label } = rowAction(row.kind, row.unknown === true);
-  const clock = rowClock(row.dueAt, now);
+  // A submitted row must never present the deadline as the time of submission.
+  const displayAt = row.kind === "predano" ? row.submitted?.submittedAt ?? "" : row.dueAt;
+  const clock = rowClock(displayAt, now);
   const near = row.kind === "predano" ? null : nearTag(row.dueAt, now);
   const deadline = deadlineTag(row, now);
   // The deadline is said once: a near one as its phrase with the short date and time, a passed one as its own phrase with the day.
@@ -140,7 +188,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
-      {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={tone} /></span>}
+      {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
         {lead ? (
@@ -193,7 +241,10 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
         {row.kind === "obavijest" ? null : (
           <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={panelId}
-            aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => setOpen((was) => !was)}>
+            aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => {
+              setFocusPlan(0);
+              setOpen((was) => !was);
+            }}>
             <span aria-hidden="true">{t.details}</span>
             <svg className={styles.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg>
           </button>
@@ -201,7 +252,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }
@@ -228,51 +279,6 @@ export function weekSummary(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unk
 
 export { ListSkeleton as TasksSkeleton } from "../../states/ListSkeleton";
 
-/**
- * DIZ-ZADACI-SREDINA (DAN-1623): the order as a quiet button at the end of the bar that opens a small menu of
- * the two orders. Escape and selection restore focus. Moving outside keeps focus at its destination.
- */
-function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) => void }) {
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: Event) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-    };
-  }, [open]);
-  return (
-    <div className={styles.order} ref={root} onKeyDown={event => {
-      if (!open || event.key !== "Escape" || event.nativeEvent.isComposing) return;
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      toggle.current?.focus();
-    }}>
-      <button ref={toggle} type="button" className={styles.orderBtn} aria-expanded={open} aria-controls="po-poredak"
-        aria-label={`${t.orderLabel}: ${t.orders[order]}`} onClick={() => setOpen((was) => !was)}>
-        <span aria-hidden="true">{t.orders[order]}</span>
-        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
-      </button>
-      {/* Daniel 17. 12.: the orders open in the page and push the list down, as the notifications make room;
-          closed, the row is folded to nothing and inert, so it is neither seen nor reached. */}
-      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} data-open={open} inert={!open}>
-        <div className={styles.popInner}>
-          {ORDERS.map((value) => (
-            <button key={value} type="button" aria-pressed={order === value}
-              onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const shareText =(stat: { submitted: number; total: number } | undefined) =>
   stat === undefined ? null : t.submittedOf.replace("{n}", String(stat.submitted)).replace("{total}", String(stat.total));
 
@@ -295,9 +301,10 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   useReturnScroll();
   const [query, setQuery] = useReturnState("tasks:query", "");
   const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
-  const [filter, setFilter] = useStoredChoice<DeskFilter>("filter", "all", FILTERS);
+  const { selected, filter, change, results } = useTaskFilter();
   const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
-  const stats = useMemo(() => new Map(courseStats(rows).map((stat) => [stat.course, stat])), [rows]);
+  const statesKnown = onRetryStates === undefined;
+  const stats = useMemo(() => new Map(courseStats(statesKnown ? rows : []).map((stat) => [stat.course, stat])), [rows, statesKnown]);
   const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
   const count = useMemo(() => counts(searched, now), [searched, now]);
   // The "Rok prošao" view stays put while the student types: it is offered by all rows, not by the search.
@@ -328,7 +335,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
   const recover = () => {
     if (!matchesElsewhere) setQuery("");
-    if (!clearQueryOnly) setFilter("all");
+    if (!clearQueryOnly) change("all");
     if (clearQueryOnly) searchField.current?.focus();
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
   };
@@ -356,72 +363,76 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
       {onRetryStates === undefined ? null : <LoadAlert body={t.desk.unknownNotice} retry={{ label: t.retry, onRetry: onRetryStates }} />}
       {/* The guide reads the address (useSearchParams), so only it waits for the client. */}
       <Suspense fallback={null}><Guide /></Suspense>
-      {/* DAN-1623: the views as underlined tabs over a rule, each with its count; the order at the end. */}
-      <div ref={filterBar} className={styles.bar}>
-        {/* Daniel 13. 12.: the views keep our sliding switch. */}
-        <SegmentedControl
-          slide
-          className={styles.filters}
-          label={t.desk.filterLabel}
-          value={filter}
-          onChange={(value) => setFilter(value as DeskFilter)}
-          options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+      <div ref={filterBar}>
+        <InlineChoice<Order> id="po-poredak" label={t.orderLabel} value={order} onChange={onOrder}
+          options={ORDERS.map(value => ({ value, label: t.orders[value] }))}
+          before={
+            <SegmentedControl
+              slide
+              className={styles.filters}
+              label={t.desk.filterLabel}
+              value={selected}
+              onChange={(value) => change(value as DeskFilter)}
+              options={tabs.map((tab) => ({ value: tab.value, label: <>{tab.label}<Num n={tab.n} /></>, disabled: tab.disabled }))}
+            />
+          }
         />
-        <OrderMenu order={order} onOrder={onOrder} />
       </div>
-      {shown.length === 0 ? (
-        <div className={styles.empty}>
-          <p role="status">{matchesElsewhere ? t.desk.outsideView
-            : searching ? t.desk.noMatches
-            : filter === "week" ? t.desk.noWeek
-            : filter === "late" && !onRetryStates ? t.desk.noLate
-            : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
-          {searching || filter !== "all" ? (
-            <Button tone="secondary" onClick={recover}>
-              {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
-          {visible.map((group) => {
-            const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
-            const head = (
-              <>
-                <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
-                <h3 className={styles.ghead}>
-                  {group.heading}
-                  {/* The count is quiet to the eye and read as "3 zadatka" after the name. */}
-                  <span className={styles.gcount} aria-hidden="true">{group.rows.length}</span>
-                  <span className={styles.sr}>{`, ${hrCount(group.rows.length, t.desk.taskForms)}`}</span>
-                </h3>
-                {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
-                {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
-                <span className={styles.grule} aria-hidden="true" />
-              </>
-            );
-            const list = (
-              <ul className={styles.list}>
-                {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
-              </ul>
-            );
-            // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
-            return (
-              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} data-return-group={`${order}:${group.key}`}
-                open={!folded.includes(foldKey)}
-                onToggle={event => {
-                  const closed = !event.currentTarget.open;
-                  setFolded(old => closed === old.includes(foldKey) ? old
-                    : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
-                }}>
-                <summary className={styles.gtop}>{head}</summary>
-                {list}
-              </details>
-            );
-          })}
-        </>
-      )}
+      <div className={styles.results} ref={results} data-order={order}>
+        {shown.length === 0 ? (
+          <div className={styles.empty}>
+            <p role="status">{matchesElsewhere ? t.desk.outsideView
+              : searching ? t.desk.noMatches
+              : filter === "week" ? t.desk.noWeek
+              : filter === "late" && !onRetryStates ? t.desk.noLate
+              : filter === "submitted" && !onRetryStates ? t.desk.noSubmitted : t.desk.empty}</p>
+            {searching || filter !== "all" ? (
+              <Button tone="secondary" onClick={recover}>
+                {matchesElsewhere ? t.desk.showMatches.replace("{count}", String(searched.length)) : clearQueryOnly ? t.desk.clearQuery : t.desk.showAll}
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
+            {visible.map((group) => {
+              const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+              const head = (
+                <>
+                  <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
+                  <h3 className={styles.ghead}>
+                    <span>{group.heading}</span>
+                    {/* The count is quiet to the eye and read as "3 zadatka" after the name. */}
+                    <span className={styles.gcount} aria-hidden="true">{group.rows.length}</span>
+                    <span className={styles.sr}>{`, ${hrCount(group.rows.length, t.desk.taskForms)}`}</span>
+                  </h3>
+                  {group.progress === null ? null : <Ring submitted={group.progress.submitted} total={group.progress.total} />}
+                  {group.share === null ? null : <span className={styles.gshare}>{group.share}</span>}
+                  <span className={styles.grule} aria-hidden="true" />
+                </>
+              );
+              const list = (
+                <ul className={styles.list}>
+                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
+                </ul>
+              );
+              // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
+              return (
+                <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} data-return-group={`${order}:${group.key}`}
+                  open={!folded.includes(foldKey)}
+                  onToggle={event => {
+                    const closed = !event.currentTarget.open;
+                    setFolded(old => closed === old.includes(foldKey) ? old
+                      : closed ? [...old, foldKey] : old.filter(key => key !== foldKey));
+                  }}>
+                  <summary className={styles.gtop}>{head}</summary>
+                  {list}
+                </details>
+              );
+            })}
+          </>
+        )}
+      </div>
     </section>
   );
 }
