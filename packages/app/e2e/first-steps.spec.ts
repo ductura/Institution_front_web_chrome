@@ -77,9 +77,15 @@ test("a student already writing gets the short notice beside the sheet; 'Pokaži
   await expect(guide(page)).toContainText("Prvi koraci su u izborniku Prikaz, ako ih želite pogledati.");
   await expect(guide(page)).not.toContainText("Prvi koraci 1 od 3");
   await expect(guide(page).getByRole("heading", { name: "Prvi koraci" })).not.toBeFocused();
+  // ED-OGL-6: the short notice is the sample's #toast, one compact row at the bottom centre: low, inside the
+  // window, and below the work's title instead of over it.
   const box = await guide(page).boundingBox();
-  expect(box!.width).toBeLessThanOrEqual(30 * 16);
-  expect(box!.height).toBeLessThan(220);
+  const viewport = page.viewportSize()!;
+  expect(box!.width).toBeLessThanOrEqual(viewport.width * 0.92 + 1);
+  expect(box!.height).toBeLessThan(120);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height - 40);
+  const title = await page.locator(".ProseMirror h1, [data-work-title]").first().boundingBox();
+  if (title) expect(box!.y).toBeGreaterThan(title.y + title.height);
   await guide(page).getByRole("button", { name: "Pokaži vodič" }).click();
   await expect(guide(page).getByRole("heading", { name: "Navod s @" })).toBeFocused();
   await expect(guide(page)).toContainText("Oko 2 minute Prvi koraci 1 od 3");

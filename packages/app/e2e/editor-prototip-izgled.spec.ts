@@ -688,11 +688,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(view).toHaveText("Prikaz");
     await view.click();
     await expect(variant.locator("[data-rail-view-menu] > span")).toHaveCSS("font-weight", "500");
-    // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500, at the panel's 12 px.
+    // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500. ED-OGL-6: at the sample's menu
+    // size, 0.86rem of the 16 px root.
     const customise = variant.getByRole("button", { name: /Prilagodi/u });
     await expect(customise).toHaveCSS("text-decoration-line", "none");
     await expect(customise).toHaveCSS("font-weight", "500");
-    await expect(customise).toHaveCSS("font-size", "12px");
+    await expect(customise).toHaveCSS("font-size", "13.76px");
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");

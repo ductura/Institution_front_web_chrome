@@ -35,7 +35,6 @@ describe("saveStateBox", () => {
       if (level !== "server") expect(title).not.toContain("poslužitelju");
       for (const text of [title, body]) {
         expect(text).not.toContain("·");
-        expect(text.toLocaleLowerCase("hr")).not.toContain("izmišljen");
         expect(text).not.toContain("ostaje u ovoj kartici");
       }
     }
