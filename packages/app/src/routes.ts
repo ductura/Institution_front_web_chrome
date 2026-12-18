@@ -51,6 +51,9 @@ import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SES
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
+import { ADMIN_GUIDE, TEACHER_GUIDE } from "./host/help/guide";
+import { teacherGuideHr } from "./host/teacher/guide/messages.hr";
+import { adminGuideHr } from "./host/admin/guide/messages.hr";
 import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
 import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
@@ -319,6 +322,9 @@ export const PAGES: readonly Page[] = [
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },
+  // UPUTE-NASTAVNIK-ADMIN: the teacher's and the administrator's guides, static text; reached from the rail's foot.
+  { path: TEACHER_GUIDE, label: teacherGuideHr.title, kind: "pending", roles: ["teacher"], current: TEACHER_GUIDE },
+  { path: ADMIN_GUIDE, label: adminGuideHr.title, kind: "pending", roles: ["admin"], current: ADMIN_GUIDE },
   // NF-7 OA-5: "Moja prava", static help for everyone signed in.
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
