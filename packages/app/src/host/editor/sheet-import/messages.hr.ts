@@ -13,13 +13,13 @@ export const sheetImportHr = {
   reading: "Čitam datoteku…",
   readOnly: "Rad je predan, pa se tablica ne može mijenjati.",
   sourceSheet: "List u datoteci",
-  hiddenSuffix: " (skriven)",
+  hiddenSuffix: " (nije vidljiv u Excelu)",
   targetSheet: "List u kojem se tablica zamjenjuje",
   previewHeading: "Pregled uvoza",
   summary: (file: string, rows: number, columns: number, cells: number) =>
     `${file}: ${rows} ${plural(rows, "redak", "retka", "redaka")}, ${columns} ${plural(columns, "stupac", "stupca", "stupaca")}, popunjenih ćelija: ${cells}.`,
   replaces: (name: string, has: number) =>
-    has === 0 ? `List „${name}” je prazan; uvoz ga popunjava.` : `Uvoz zamjenjuje cijeli sadržaj lista „${name}” (popunjenih ćelija: ${has}). Prethodno stanje ostaje u spremljenim verzijama.`,
+    has === 0 ? `List „${name}” je prazan; uvoz ga popunjava.` : `Uvoz zamjenjuje cijeli sadržaj lista „${name}” (popunjenih ćelija: ${has}).`,
   confirm: "Uvezi",
   confirming: "Uvozim…",
   cancel: "Odustani",
