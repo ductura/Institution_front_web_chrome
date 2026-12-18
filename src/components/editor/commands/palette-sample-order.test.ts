@@ -55,7 +55,8 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
       expect(commandGlyph(a.id), a.id).not.toBe(commandGlyph("unknown-id"));
       expect(`${a.label} ${a.hint ?? ""}`).not.toMatch(/·|izmišljen/i);
     }
-    expect(actions.find((a) => a.id === "sample:bookmark")?.disabled).toBe(true);
+    expect(actions.find((a) => a.id === "sample:bookmark")?.disabled).toBe(false);
+    expect(actions.find((a) => a.id === "sample:duplicate")?.disabled).toBe(true);
     expect(actions.find((a) => a.id === "sample:variant")?.disabled).toBe(false);
   });
 

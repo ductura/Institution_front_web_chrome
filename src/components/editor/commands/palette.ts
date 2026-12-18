@@ -24,6 +24,7 @@ import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
 import { groupOf } from "./palette-groups";
+import { sampleDoorsA } from "./palette-sample-a";
 import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
 import { readingOf } from "../../../../packages/app/src/host/editor/read-aloud/ReadAloudHost";
 import { addParagraphVariant } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
@@ -204,6 +205,7 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
     sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
     sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
     unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    ...sampleDoorsA(editor, later),
   };
   return SAMPLE_COMMANDS.flatMap((entry): Action[] => {
     const own = entry.ours ? present.get(entry.ours) : undefined;
@@ -212,6 +214,7 @@ function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?:
     if (own) return [{ ...own, ...base }];
     const door = entry.ours ? undefined : doors[entry.id];
     if (door?.run) return [{ ...base, run: door.run, hint: door.hint, disabled: door.disabled ?? false }];
+    if (door?.hint) return [{ ...base, hint: door.hint, disabled: true }];
     return [{ ...base, hint: sampleHint(entry), disabled: true }];
   });
 }
