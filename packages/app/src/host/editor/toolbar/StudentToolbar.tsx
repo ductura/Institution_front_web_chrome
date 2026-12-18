@@ -39,6 +39,7 @@ import {
 } from "@/components/editor/toolbar-menu";
 import { askPrintPreview, askWordDownload } from "@/components/editor/print-export/print-event";
 import { insertSourceAction } from "../sources-mention/new-source-request";
+import { exportText } from "@/components/editor/EarlierDraft";
 import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
@@ -58,8 +59,9 @@ import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import EvidenceExport from "../../student/evidence/EvidenceExport";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
-import { pageFormatOf } from "../page-format/page-format-of";
-import { keepPaged, readPaged, watchPaged } from "../paged/paged";
+import { useWorkPageFormat } from "../page-format/use-work-page-format";
+import { keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
+import { LektaDialog } from "../lekta/LektaDialog";
 import { PagedSheet } from "../paged/PagedSheet";
 import { pagedHr } from "../paged/messages.hr";
 import { useActiveProfile } from "../areas/skeleton/active-profile";
@@ -68,7 +70,9 @@ import { skeletonMessages } from "../areas/skeleton/messages.hr";
 import { NewWorkSkeletonDialog } from "../skeleton/NewWorkSkeletonDialog";
 import { newWorkSkeletonAvailability } from "../skeleton/new-work-skeleton";
 import { newWorkSkeletonMessages } from "../skeleton/messages.hr";
-import { assignmentIdFromPath, downloadLatex, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
+import { createApi } from "../../../../../../src/client/api.ts";
+import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
+import { assignmentIdFromPath, downloadLatexPackage, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
 import { SpeechControls } from "@/components/editor/addons/SpeechControls";
 import { readingOf, useEditorReading } from "../read-aloud/ReadAloudHost";
@@ -151,12 +155,23 @@ async function copyWorkText(editor: Editor | null): Promise<boolean> {
 /** What the toast says after "Stavi tekst rada u međuspremnik" (prototype ACT.copy). */
 export const copyToastText = (ok: boolean): string => ok ? toolbarBehaviourHr.copyDone : toolbarBehaviourHr.copyFailed;
 
-/** The "Izvezi" menu in the prototype's order (features.js menu-export): Word, the print preview, then the copy. */
+/** Read the current draft locally, including unsubmitted edits and numbered footnotes. */
+function downloadWorkText(editor: Editor | null): boolean {
+  if (!editor || editor.isDestroyed) return false;
+  try {
+    exportText(textWithFootnotes(editor), "rad.txt");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function exportMenuItems(editor: Editor | null): { id: string; label: string; disabled?: boolean; hint?: string }[] {
   return [
     { id: "docx", label: t.toolbar.exportItems.docx, hint: toolbarBehaviourHr.exportDocxHint },
     { id: "print", label: t.toolbar.exportItems.print, hint: toolbarBehaviourHr.exportPrintHint },
     { id: "copy", label: toolbarBehaviourHr.exportCopy, disabled: !editor || editor.isDestroyed },
+    { id: "txt", label: toolbarBehaviourHr.exportTxt, disabled: !editor || editor.isDestroyed },
   ];
 }
 
@@ -406,7 +421,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
   const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -433,16 +448,20 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
-  const [paged, setPaged] = useState(false);
-  useEffect(() => { setPaged(readPaged()); return watchPaged(setPaged); }, []);
+  const [pageView, setPageView] = useState<PageView>("paper");
+  useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
+  const paged = pageView !== "continuous";
+  const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
+  const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
+  useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
   useDialogRequest("pageFormat", () => setDialog("pageFormat"));
   useDialogRequest("reading", () => setDialog("reading"));
   const [pageEstimate, setPageEstimate] = useState(false);
   useEffect(() => { setPageEstimate(readPageEstimate()); return watchPageEstimate(setPageEstimate); }, []);
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
-  const pageFormat = useMemo(() => pageFormatOf(workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null), [workProfile]);
+  const { format: pageFormat, read: formatRules } = useWorkPageFormat(assignmentId, workProfile);
   const writeOk = live(editor) && state.editable;
   const showUnderline = hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion);
   const onUnderline = useCallback(() => {
@@ -655,13 +674,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(dialogOffered("marks") ? [{ id: "viewMarks", label: marksHr.legend.open }] : []),
     // Prototype toolbar2.js 124: offered only where the gutter can be drawn (wider than 1050 px).
     ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewGutter", label: `${gutterOn ? "✓ " : ""}${marksHr.gutterToggle}` }] : []),
-    ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [{ id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` }] : []),
+    ...(typeof window !== "undefined" && showGutter(window.innerWidth) ? [paged
+      ? { id: "viewPageEstimate", label: marksHr.pages.toggle, disabled: true, hint: pagedHr.estimateHint }
+      : { id: "viewPageEstimate", label: `${pageEstimate ? "✓ " : ""}${marksHr.pages.toggle}` }] : []),
     { kind: "heading", label: "Pisanje" },
     ...spellingItems(spelling ? menuState(spelling, editor) : null, editorSpellingHr.next),
     { id: "viewAddons", label: editorAddonsHr.title, hint: editorAddonsHr.menuHint },
     typoItem(typo),
     { kind: "heading", label: toolbarBehaviourHr.viewPagesGroup },
     { id: "viewPages", label: `${paged ? "✓ " : ""}${pagedHr.menu}` },
+    { id: "a4", label: `${pageView === "a4" ? "✓ " : ""}${pagedHr.print}` },
     { id: "pageFormat", label: pagesMessages.formatTitle },
     { kind: "heading", label: "Traka" },
     { id: "customise", label: toolbarBehaviourHr.customise },
@@ -786,9 +808,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "guide") requestEditorGuide();
         else if (id === "readingSettings") setDialog("reading");
         else if (id === "pageFormat") setDialog("pageFormat");
-        else if (id === "viewPages") {
-          keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on);
-        }
+        else if (id === "viewPages") togglePages();
+        else if (id === "a4") toggleA4();
         else if (id === "structure") requestStructureRail();
         else if (id === "draftStructure") setDialog("structure");
         else if (id === "viewDiff") setDialog("diff");
@@ -826,7 +847,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         onSelect={(id) => {
           if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
-          else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
+          else if (id === "latex") {
+            // The pictures of the work are read through the shared client; a work with pictures is saved as rad.zip.
+            void downloadLatexPackage(editor, confirmedWorkSchemaVersion, latexStyle, (attachmentId) => readAttachment(createApi(), attachmentId))
+              .then((done) => toast(!done.ok ? done.reason : done.images > 0 ? stemHr.latex.donePackage(done.images) : stemHr.latex.done), () => toast(stemHr.latex.failed));
+          }
+          else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
@@ -853,9 +879,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           },
           overflowTools,
           phoneMore: [
+            ...(editor && assignmentId ? [{ id: "lekta", label: "Lekta" }] : []),
             ...(readingMode ? [{ id: "reading-view", label: toolbarBehaviourHr.readingView }] : []),
             ...(editor && !editor.isDestroyed ? [{ id: "words", label: `${countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " "))} ${pluralHr(countTextWords(editor.state.doc.textBetween(0, editor.state.doc.content.size, " ", " ")), "riječ", "riječi", "riječi")}`, readOnly: true }] : []), { id: "self-note", label: statusHostHr.selfNote.open, readOnly: !assignmentId }],
           onPhoneMore: (id) => {
+            if (id === "lekta") setDialog("lekta");
             if (id === "reading-view") readingMode?.change(true);
             if (id === "self-note" && assignmentId) requestSelfNote(assignmentId);
           },
@@ -919,8 +947,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           return true;
         }} />}
       {dialog === "citation" && <EditorCitationSettings onClose={() => setDialog(null)} />}
+      {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
+        schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} onClose={() => setDialog(null)} />}
       {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)} />}
-      <PagedSheet editor={editor} format={pageFormat} />
+      <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
         shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),
@@ -931,8 +961,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           { id: "clean", label: toolbarBehaviourHr.viewCleanText, checked: clean, onToggle: toggleClean },
           { id: "typo", label: toolbarBehaviourHr.viewTypo, checked: typo, onToggle: () => toast(setTypingTypography(!typo) ? toolbarBehaviourHr.typoOn : toolbarBehaviourHr.typoOff) },
           { id: "gutter", label: marksHr.gutterToggle, checked: gutterOn, onToggle: () => keepGutter(!gutterOn) },
-          { id: "pageEstimate", label: marksHr.pages.toggle, checked: pageEstimate, onToggle: () => keepPageEstimate(!pageEstimate) },
-          { id: "paged", label: pagedHr.menu, checked: paged, onToggle: () => { keepPaged(!paged); toast(paged ? pagedHr.off : pagedHr.on); } },
+          ...(!paged ? [{ id: "pageEstimate", label: marksHr.pages.toggle, checked: pageEstimate, onToggle: () => keepPageEstimate(!pageEstimate) }] : []),
+          { id: "paged", label: pagedHr.menu, checked: paged, onToggle: togglePages },
+          { id: "a4", label: pagedHr.print, checked: pageView === "a4", onToggle: toggleA4 },
         ],
       }} />
       {v3.dialog}

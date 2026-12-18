@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Card, Checkbox, FieldGrid, Notice, PageFrame, Select, TextField } from "@ductura/ui";
+import { ActionRow, Button, Card, Checkbox, FieldGrid, LinkArrow, Notice, PageFrame, Select, TextField } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
@@ -135,7 +135,7 @@ export default function SettingsPage() {
         )}
         <Card title={t.keyTitle} level={2}>
           <p>{t.keyBody}</p>
-          <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}</a></p>
+          <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
         </Card>
         <Card title={t.ipTitle} level={2}>
           <p>{t.ipBody}</p>

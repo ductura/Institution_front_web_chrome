@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const ME = { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const HASH = "d".repeat(64);
 // A 1x1 PNG: the bytes the fake "server" hands back for the picture's address.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGOQ1zT+DwACYQF7Sm4kEQAAAABJRU5ErkJggg==", "base64");

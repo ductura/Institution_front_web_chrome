@@ -18,8 +18,8 @@ HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 const ID = "00000000-0000-4000-8000-00000000c0a1";
-const book = { id: ID, type: "book", title: "Izmišljeni vrt", year: 2026, place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik",
-  authors: [{ kind: "organization", name: "Izmišljeni institut" }] };
+const book = { id: ID, type: "book", title: "Ogledni vrt", year: 2026, place: "Ogledni grad", publisher: "Ogledni nakladnik",
+  authors: [{ kind: "organization", name: "Ogledni institut" }] };
 
 let root: Root | null = null;
 afterEach(() => { act(() => root?.unmount()); root = null; current?.destroy(); current = null; document.body.innerHTML = ""; });

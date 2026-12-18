@@ -1,4 +1,4 @@
-import { formatDateTimeHr, pluralHr } from "../../../../../../src/lib/i18n/hr";
+import { pluralHr } from "../../../../../../src/lib/i18n/hr";
 import { groupHr } from "../../../../../../src/lib/i18n/length-line";
 import type { OriginBasis, OriginComposition, OriginKind, OriginSegment, OriginShare } from "./origin";
 import { ORIGIN_KINDS } from "./origin";
@@ -64,5 +64,3 @@ export function rhythmCell(c: OriginComposition, segment: OriginSegment): string
   if (!c.rhythmRecorded) return null;
   return segment.gapsMs === undefined || segment.gapsMs.length === 0 ? t.rhythmNone : segment.gapsMs.join(" ");
 }
-
-export const segmentTime = (segment: OriginSegment): string => formatDateTimeHr(segment.at);

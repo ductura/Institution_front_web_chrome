@@ -19,7 +19,7 @@ const six = (rated: Partial<Record<string, 0 | 1 | 2>>, note: string | null = nu
   CRITERION_IDS.map((id) => ({ id, label: `workingCriteria.${id}`, assessment: rated[id] ?? null, note: id === "topic" ? note : null }));
 const TWO = {
   teachers: [
-    { teacherId: "00000000-0000-4000-8000-0000000000a1", teacherName: { givenName: "Izmišljena", familyName: "Nastavnica" }, criteria: six({ topic: 2, sources: 1 }, "Jasno postavljeno pitanje.") },
+    { teacherId: "00000000-0000-4000-8000-0000000000a1", teacherName: { givenName: "Ogledna", familyName: "Nastavnica" }, criteria: six({ topic: 2, sources: 1 }, "Jasno postavljeno pitanje.") },
     { teacherId: "00000000-0000-4000-8000-0000000000a2", teacherName: null, criteria: six({ language: 0 }) },
   ],
 };
@@ -45,7 +45,7 @@ describe("StudentCriteria", () => {
     const sections = host.querySelectorAll("section");
     expect(sections).toHaveLength(2);
     expect(sections[0]?.textContent).toContain("Kriteriji ocjene: 2 od 6");
-    expect(sections[0]?.textContent).toContain("Nastavnik: Izmišljena Nastavnica");
+    expect(sections[0]?.textContent).toContain("Nastavnik: Ogledna Nastavnica");
     expect(sections[0]?.textContent).toContain("vrlo dobro");
     expect(sections[0]?.textContent).toContain("Jasno postavljeno pitanje.");
     expect(sections[1]?.textContent).toContain("Kriteriji ocjene: 1 od 6");

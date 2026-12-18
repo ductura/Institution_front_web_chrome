@@ -14,8 +14,8 @@
  * unavailable, never shown in part. The reader keeps the last document it
  * accepted, so a lost connection only marks the reader's own connection.
  *
- * Timing (4.12 t. 7): one request in flight, the next one second after the
- * last answer while the page is visible, and after a failure a back-off from
+ * Timing (4.12 t. 7): one request in flight, one second after a change,
+ * then slower while the visible document stays the same. Failures back off from
  * two seconds doubling up to thirty. These are client constants, not the
  * thresholds P-01 to P-04, and the page never shows them.
  *
@@ -58,6 +58,12 @@ export function liveDocumentDigest(tag: string | null): string | null {
 export const LIVE_STATE_HEADER = "ductus-live-state";
 
 export const LIVE_READ_INTERVAL_MS = 1000;
+function liveInterval(stableMs: number): number {
+  if (stableMs >= 180_000) return 15_000;
+  if (stableMs >= 30_000) return 5_000;
+  return LIVE_READ_INTERVAL_MS;
+}
+
 export const LIVE_RETRY_FIRST_MS = 2000;
 export const LIVE_RETRY_MAX_MS = 30_000;
 
@@ -164,7 +170,7 @@ export type LiveReaderOptions = {
   /** Origin of the API; the page's own origin by default (tests). */
   readonly baseUrl?: string;
   readonly visibility?: VisibilitySource;
-  /** The clock for `shownAt` and `changedAt`; a test passes its own. */
+  /** The clock for receipt times and polling; a test passes its own. */
   readonly now?: () => number;
   readonly timers?: {
     set(run: () => void, ms: number): unknown;
@@ -176,7 +182,11 @@ const documentVisibility: VisibilitySource = {
   isVisible: () => document.visibilityState === "visible",
   subscribe(onChange) {
     document.addEventListener("visibilitychange", onChange);
-    return () => document.removeEventListener("visibilitychange", onChange);
+    window.addEventListener("focus", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+      window.removeEventListener("focus", onChange);
+    };
   },
 };
 
@@ -198,6 +208,8 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
   let inFlight = false;
   let timer: unknown = null;
   let retryMs = 0;
+  let stableSince: number | null = null;
+  let refreshPending = false;
 
   const publish = (next: Partial<LiveView>) => {
     view = { ...view, ...next };
@@ -224,10 +236,16 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
       publish({ connection: "signedOut" });
       return;
     }
+    refreshPending = false;
     inFlight = true;
     const read = await readLiveState(options.documentId, view.hash, fetcher, options.baseUrl);
     inFlight = false;
     if (stopped) return;
+    if (!current()) {
+      publish({ connection: "signedOut" });
+      return;
+    }
+    const previous = view;
     switch (read.kind) {
       // Once the submitted revision is shown, no answer replaces it (#826 A5);
       // only the connection is kept, so 401, 404 and the session end still clear it.
@@ -262,17 +280,25 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
         publish({ connection: read.kind });
         return;
       case "unavailable":
+        stableSince = null;
         retryMs = retryMs === 0 ? LIVE_RETRY_FIRST_MS : Math.min(retryMs * 2, LIVE_RETRY_MAX_MS);
         publish({ connection: "retrying" });
-        schedule(retryMs);
+        schedule(refreshPending ? 0 : retryMs);
         return;
     }
-    schedule(LIVE_READ_INTERVAL_MS);
+    const received = now();
+    if (stableSince === null || previous.hash !== view.hash || previous.submitted !== view.submitted) {
+      stableSince = received;
+    }
+    schedule(refreshPending ? 0 : liveInterval(received - stableSince));
   }
 
   const unsubscribe = visibility.subscribe(() => {
-    // Back on screen: read now rather than wait out a timer set while hidden.
-    if (visibility.isVisible() && !inFlight) schedule(0);
+    if (!visibility.isVisible()) return;
+    // Coalesce focus and visibility events without overlapping reads.
+    stableSince = null;
+    if (inFlight) refreshPending = true;
+    else schedule(0);
   });
   void tick();
 

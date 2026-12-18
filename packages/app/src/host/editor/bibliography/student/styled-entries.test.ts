@@ -8,7 +8,7 @@ import { citationToCopy, effectiveStyle, styledLiterature, toSource, withVia } f
 
 // Synthetic data only: invented authors, titles and publishers.
 const book = (family: string, title: string, year = 2020, extra: Record<string, unknown> = {}) =>
-  ({ id: `s-${title}`, type: "book", authors: [{ kind: "person", family, given: "Ana" }], year, title, place: "Zagreb", publisher: "Izmišljena naklada", ...extra });
+  ({ id: `s-${title}`, type: "book", authors: [{ kind: "person", family, given: "Ana" }], year, title, place: "Zagreb", publisher: "Ogledna naklada", ...extra });
 type Node = { type: string; attrs?: Record<string, unknown>; content?: Node[] };
 const cite = (sourceId: string, locator?: string): Node => ({ type: "citation", attrs: locator === undefined ? { sourceId } : { sourceId, locator } });
 const docOf = (sources: unknown[], ...citations: Node[]): Node =>
@@ -23,9 +23,9 @@ describe("styledLiterature", () => {
   it("fpzg: author-date entries in alphabetical order with year suffixes, in-text in text order", () => {
     const out = styledLiterature(doc, style("fpzg"));
     expect(out.entries.map((e) => e.text)).toEqual([
-      "Anić, Ana (2020a) Drugi. Zagreb: Izmišljena naklada.",
-      "Anić, Ana (2020b) Treći. Zagreb: Izmišljena naklada.",
-      "Babić, Ana (2020) Prvi. Zagreb: Izmišljena naklada.",
+      "Anić, Ana (2020a) Drugi. Zagreb: Ogledna naklada.",
+      "Anić, Ana (2020b) Treći. Zagreb: Ogledna naklada.",
+      "Babić, Ana (2020) Prvi. Zagreb: Ogledna naklada.",
     ]);
     expect(out.entries.every((e) => e.number === undefined)).toBe(true);
     expect(out.citations.map((c) => c.text)).toEqual(["(Babić, 2020: 12–14)", "(Anić, 2020b)", "(Anić, 2020a)", "(Babić, 2020)"]);
@@ -37,9 +37,9 @@ describe("styledLiterature", () => {
     const out = styledLiterature(doc, style("ieee"));
     expect(out.entries.map((e) => [e.number, e.sourceId])).toEqual([[1, "s-Prvi"], [2, "s-Treći"], [3, "s-Drugi"]]);
     expect(out.entries.map((e) => e.text)).toEqual([
-      "[1] Babić, Ana (2020) Prvi. Zagreb: Izmišljena naklada.",
-      "[2] Anić, Ana (2020) Treći. Zagreb: Izmišljena naklada.",
-      "[3] Anić, Ana (2020) Drugi. Zagreb: Izmišljena naklada.",
+      "[1] A. Babić, Prvi. Zagreb: Ogledna naklada, 2020.",
+      "[2] A. Anić, Treći. Zagreb: Ogledna naklada, 2020.",
+      "[3] A. Anić, Drugi. Zagreb: Ogledna naklada, 2020.",
     ]);
     expect(out.citations.map((c) => c.text)).toEqual(["[1, str. 12–14]", "[2]", "[3]", "[1]"]);
   });

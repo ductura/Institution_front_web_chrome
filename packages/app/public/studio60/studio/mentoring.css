@@ -62,7 +62,15 @@
 .d30 .mn-advice-draft textarea{isolation:isolate}
 
 /* Private notes in the mounted teacher workspace, including rotated phones. */
-@media(max-width:760px),(max-width:920px) and (max-height:540px){
+@media(max-width:760px){
+  /* The tabs already have 64px. Extend the 43px action hit area into the gap
+     without shifting the paper or reducing the height of the tabs. */
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other]){position:relative}
+  .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other])::after{content:"";position:absolute;inset:-2px 0}
+}
+@media(min-width:761px) and (max-width:920px) and (max-height:540px){
   .studio-review .d30 :is([data-do=mn-lens-save],[data-do=mn-lens-other],[data-do=mn-lens],#mn-lens-pick,#mn-privacy){min-height:44px}
+}
+@media(max-width:760px),(max-width:920px) and (max-height:540px){
   .studio-review .d30 :is(#mn-lens-text,#mn-lens-pick,#mn-privacy){font-size:max(1rem,16px)}
 }

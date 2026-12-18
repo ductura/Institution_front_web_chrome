@@ -245,12 +245,31 @@ jobs:
       # instaliraju se kao i prije.
       - name: Playwright version
         id: pw
-        run: echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=$(node -p "require('./package.json').devDependencies['@playwright/test']")" >> "$GITHUB_OUTPUT"
+          echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
       - name: Browser cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-root-${{ github.event_name == 'pull_request' && 'engines' || 'matrix' }}
+      # The root suite also needs Firefox and WebKit. Seed a cold cache
+      # from Chromium on the same runner image, then save the larger set separately.
+      - name: System package cache
+        id: apt-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+          restore-keys: apt-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
+      - name: System packages from the cache
+        run: |
+          set -euo pipefail
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99ductura-keep-debs > /dev/null
+          mkdir -p ~/.cache/apt-debs
+          n=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)
+          find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' -exec sudo cp -t /var/cache/apt/archives/ {} +
+          echo "apt cache: $n package file(s)"
       # e2e matrica (DAN-755): svi preglednici matrice; chrome i msedge su
       # pravi Google Chrome i Microsoft Edge, obvezni u CI-ju. Na pull
       # requestu chromium, firefox i webkit (PM2-R13, plan M0.3); chrome, edge i
@@ -261,6 +280,19 @@ jobs:
       - name: Instalacija preglednika (pull request, chromium, firefox, webkit)
         if: ${{ github.event_name == 'pull_request' }}
         run: bash scripts/ci/pw-install-deps.sh - install --with-deps chromium firefox webkit
+      - name: Keep the fetched system packages
+        id: apt-keep
+        if: steps.apt-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          find /var/cache/apt/archives -maxdepth 1 -type f -name '*.deb' -exec cp -t ~/.cache/apt-debs {} +
+          echo "count=$(find ~/.cache/apt-debs -maxdepth 1 -type f -name '*.deb' | wc -l)" >> "$GITHUB_OUTPUT"
+      - name: Save the system package cache
+        if: steps.apt-cache.outputs.cache-hit != 'true' && steps.apt-keep.outputs.count != '0'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/apt-debs
+          key: apt-root-${{ runner.arch }}-${{ steps.pw.outputs.image }}-pw${{ steps.pw.outputs.version }}
       - name: Funkcionalni testovi
         env:
           DUCTURA_PR_ENGINES: ${{ github.event_name == 'pull_request' }}
@@ -405,6 +437,12 @@ jobs:
       - name: Tekst-lint (Croatian interface texts)
         if: matrix.part == 'checks'
         run: pnpm run tekst:lint
+      # ZEL-WEB-MRTVI-KOD: no dead code outside the editor and packages/ui. knip (knip.json)
+      # for files, exports, types and dependencies; scripts/mrtvi-kod for unused classes of
+      # CSS modules and keys of locales/. Every exception names its reason in those files.
+      - name: Dead code (knip, CSS module classes, locale keys)
+        if: matrix.part == 'checks'
+        run: pnpm run mrtvi-kod
       - name: Typecheck of src/client
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client

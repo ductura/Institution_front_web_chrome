@@ -22,7 +22,7 @@ export const hr = {
   },
   shell: {
     skipToContent: "Preskoči na sadržaj",
-    demoBadge: "Demo, izmišljeni podaci",
+    demoBadge: "Demo, ogledni podaci",
     // Design v3 shell (#476 6314969336): only static labels and the role the
     // server read; no names or counts the app does not have.
     sideNav: "Bočna navigacija",
@@ -149,7 +149,7 @@ export const hr = {
     demo: {
       pageTitle: "O aplikaciji",
       screensTitle: "Kako izgleda",
-      screensLead: "Snimke zaslona iz aplikacije. Ustanova, kolegiji, osobe i radovi na njima su izmišljeni.",
+      screensLead: "Snimke zaslona iz aplikacije. Ustanova, kolegiji, osobe i radovi na njima su ogledni.",
       shots: {
         studentTasks: "Student: zadaci s rokovima na jednom mjestu",
         studentWriting: "Student: pisanje rada u uređivaču zadatka",
@@ -157,11 +157,11 @@ export const hr = {
         teacherWork: "Nastavnik: rad studenta s komentarima uz odlomke",
       },
       tryTitle: "Isprobaj demo",
-      tryBody: "Demo je zasebna inačica aplikacije s izmišljenom ustanovom, kolegijima i radovima. U njoj nema stvarnih osoba ni radova.",
+      tryBody: "Demo je zasebna inačica aplikacije s oglednom ustanovom, kolegijima i radovima. U njoj nema stvarnih osoba ni radova.",
       tryButton: "Isprobaj demo",
       signInTitle: "Imate račun ustanove?",
     },
-    previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, izmišljeni podaci",
+    previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, ogledni podaci",
     previewSignature: "DUC 371.3, rad 07",
     previewTitle: "Gradski promet i održiva mobilnost",
     previewSection: "1. Uvod",
@@ -174,7 +174,7 @@ export const hr = {
     previewCommentPlace: "uz odlomak 2",
     previewComment:
       "Dobar smjer. Pitanje suzite na jedan grad i navedite razdoblje koje promatrate.",
-    previewNote: "Izmišljeni primjer",
+    previewNote: "Ogledni primjer",
     forWhomTitle: "Dvije uloge, isti prikaz rada.",
     forWhomLead: `Sažetak nastanka rada isti je za studenta i nastavnika. ${APP_NAME} ne ocjenjuje proces pisanja.`,
     studentEyebrow: "Za studente",
@@ -285,13 +285,13 @@ export const hr = {
       placeholder: "Počnite pisati prvu rečenicu…",
       sampleText: "Gradovi sve češće mijenjaju pravila prometa.",
       sampleComment: "Suzite na jedan grad i navedite razdoblje.",
-      sampleCommentPlace: "uz odlomak 1, mentor (izmišljen)",
+      sampleCommentPlace: "uz odlomak 1, mentor (ogledni)",
       loading: "Učitavam probni prostor…",
     },
     replay: {
       eyebrow: "Premotavanje",
       title: "Vratite se kroz nastanak odlomka.",
-      lead: "Mentor zadatka i student mogu premotati kako je tekst nastajao, korak po korak. Ovo je izmišljen primjer, nitko ga nije napisao.",
+      lead: "Mentor zadatka i student mogu premotati kako je tekst nastajao, korak po korak. Ovo je ogledni primjer, nitko ga nije napisao.",
       empty: "Odlomak je na početku prazan.",
       start: "Početak",
       during: "Tijekom pisanja",
@@ -1279,7 +1279,7 @@ export const hr = {
   recordLimits: {
     title: "Što zapis ne može pokazati",
     lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: utipkan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
-    exampleTitle: "Dvije izmišljene povijesti",
+    exampleTitle: "Dvije ogledne povijesti",
     exampleA:
       "Student A napisao je svoj tekst izvan Ducture i uvezao ga odjednom. Zapis pokazuje jedan uvoz.",
     exampleB:

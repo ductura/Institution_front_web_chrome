@@ -9,7 +9,7 @@ const NOW = Date.parse("2026-12-01T11:00:00.000Z");
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const work = (n: number, family: string, extra: Partial<MentoredWork> = {}): MentoredWork => ({
   mentorshipId: id(n), assignmentId: id(100 + n), documentId: `izmisljeni-rad-${n}`, student: { givenName: "Student", familyName: family },
-  title: `Izmišljeni rad ${n}`, workType: "bachelor_thesis", workState: "in_progress", ...extra,
+  title: `Ogledni rad ${n}`, workType: "bachelor_thesis", workState: "in_progress", ...extra,
 });
 const stage = (title: string, state: MilestoneEntry["state"], dueAt: string | null = null, revisionDueAt: string | null = null): MilestoneEntry =>
   ({ title, state, dueAt, revisionDueAt });

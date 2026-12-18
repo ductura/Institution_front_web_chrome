@@ -111,7 +111,7 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
     });
 
     await test.step('B: drugi student u istom pregledniku ne vidi rad ni dnevnik kartice A', async () => {
-      await signInDemoStudent(tabB, 'demo-student-2');
+      await signInDemoStudent(tabB, 'demo-student-12');
       const me = await tabB.request.get('/api/v1/me');
       await expect(me).toBeOK();
       await expect(tabB.getByText(sentence)).toHaveCount(0);

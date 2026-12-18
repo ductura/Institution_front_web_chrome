@@ -9,7 +9,6 @@ export type ExerciseCriterion = { id: string; title: string; levels: readonly Le
 type PublicationOperation = MigrationOperations["teacher.exercise-rubric-publication.put"];
 export type PublicationInput = PublicationOperation["body"];
 export type ExerciseLevel = PublicationInput["selectedLevels"][number]["level"];
-export type Publication = NonNullable<MigrationOperations["student.exercise-rubric-publication.get"]["success"]["body"]["publication"]>;
 type Failure = { kind: "signedOut" | "notFound" | "unavailable" };
 export const FEEDBACK_MAX = 2_000;
 

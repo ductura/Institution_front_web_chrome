@@ -1,10 +1,15 @@
 /* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet in the middle and the player
    bar under it, the mark's facts above the bar; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
 .video {
+  --history-bg: #2b2c29;
+  --history-edge: #ffffff21;
+  --history-ink: #f8f7f1;
+  --history-muted: #c3c4bb;
+  --history-gold: #e2c283;
   --rp-paste-line: #d19a2a;
   --rp-paste-big: #d0473a;
-  --rp-del-mark: #5b8fd0;
-  --rp-del-line: #7aa3d6;
+  --rp-del-mark: #c55147;
+  --rp-del-line: #e68a7e;
   /* The ground under the bar and the marks' ring: the page's own dark. */
   --rp-ground: #242422;
   --rp-ui: var(--font-ui-latin, "Ductura UI"), var(--ff-ui);
@@ -357,8 +362,8 @@
 
 /* A session as a region of a multitrack (Daniel 10. 12.): each its own colour, quiet until the replay is in it. */
 .lane {
-  /* Where the playhead stands in the line, from the line's left edge: the words run through this place. */
-  --rp-needle: calc(68px + (100% - 90px) * 0.42);
+  /* The highlight follows the caret. */
+  --rp-needle: 20px;
   position: relative;
   overflow: hidden;
   /* A filled block with no outline (Daniel 10. 12.): the session's colour alone says whose it is. */
@@ -375,25 +380,18 @@
 
 @media (max-width: 560px) {
   .lane {
-    --rp-needle: calc(16px + (100% - 38px) * 0.42);
+    --rp-needle: 16px;
   }
 }
 
-/* The empty runs before and after a line's words, so the first and the last word can reach the playhead's place. */
-.laneLead,
-.laneTail {
-  display: inline-block;
-  height: 1px;
-}
+/* Hidden future words leave no baseline. Reserve the same row before the first
+   character, including a session that starts with a paste or deletion. */
+.written { display:inline-block; vertical-align:middle; height:2em; line-height:2em; white-space:pre; }
+.laneTail { display:inline-block; width:42%; height:1px; }
+.laneText .playhead { margin-inline:0; }
 
-.laneLead {
-  width: 42%;
-}
-
-.laneTail {
-  width: 58%;
-}
-
+.laneText [hidden] { display:none; }
+.laneText .noWords { color:var(--ink-2); font:400 15px var(--rp-ui); }
 /* A session's head: its name (the jump to its start) and, at the right, its own play button. */
 .laneTop {
   display: flex;
@@ -567,7 +565,9 @@
   scrollbar-width: none;
   white-space: nowrap;
   cursor: grab;
-  padding: 12px 22px 18px 68px;
+  padding: 12px 20px 18px;
+  overflow-anchor: none;
+  scroll-behavior: auto;
   color: var(--ink);
   font-family: var(--rp-words);
   font-size: 18px;
@@ -684,26 +684,6 @@
   content: "";
 }
 
-/* While the line follows the replay the playhead stands still over it and the words run through: the one in the words
-   only keeps its place, and the same line with its round head is drawn on the session's block. */
-.lane[data-here][data-follow] .playhead {
-  visibility: hidden;
-}
-
-.lane[data-here][data-follow]::after {
-  position: absolute;
-  bottom: 6px;
-  left: calc(var(--rp-needle) - 3px);
-  width: 8px;
-  height: 60px;
-  background:
-    radial-gradient(circle at 50% 6px, var(--accent) 3.6px, transparent 4.4px),
-    linear-gradient(var(--accent), var(--accent)) no-repeat 50% 0 / 2px 100%;
-  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 65%, transparent));
-  content: "";
-  pointer-events: none;
-}
-
 /* As karaoke: the words ahead of the replay in the secondary ink (still readable, axe) with their marks only hinted, the
    change shown lit. */
 .pieceAhead {
@@ -746,61 +726,12 @@
     transition: stroke 200ms ease;
   }
 
-  .laneList[data-motion="full"] .pieceNow {
-    animation: rp-write 110ms ease-out both;
-  }
-
-  .laneList[data-motion="full"] .pieceDelete.pieceNow {
-    animation: rp-write 110ms ease-out both, rp-strike 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-
-  .laneList[data-motion="full"] .piecePaste.pieceNow {
-    animation: rp-write 110ms ease-out both, rp-under 460ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-
-  .laneList[data-motion="full"] .piecePaste.piecePasteBig.pieceNow {
-    animation: rp-write 110ms ease-out both, rp-under-big 620ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-
   /* Standing still, the playhead breathes like a caret that waits. */
   .laneList[data-playing="false"] .playhead {
     animation: rp-breathe 1.8s ease-in-out infinite;
   }
 
-  .laneList[data-playing="false"] .lane[data-here][data-follow]::after {
-    animation: rp-breathe-still 1.8s ease-in-out infinite;
-  }
-}
 
-@keyframes rp-breathe-still {
-  50% {
-    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 95%, transparent));
-  }
-}
-
-@keyframes rp-write {
-  from {
-    background-color: color-mix(in srgb, var(--ink) 34%, transparent);
-    opacity: 0.4;
-  }
-}
-
-@keyframes rp-strike {
-  from {
-    background-size: 0 1.5px;
-  }
-}
-
-@keyframes rp-under {
-  from {
-    background-size: 0 2px;
-  }
-}
-
-@keyframes rp-under-big {
-  from {
-    background-size: 0 2px, 0 2px, 0 100%;
-  }
 }
 
 @keyframes rp-breathe {
@@ -1022,8 +953,8 @@
   --rp-paste: #f6e3b8;
   --rp-paste-ink: #6b4a06;
   --rp-paste-line: #d19a2a;
-  --rp-del: #e3ecf7;
-  --rp-del-ink: #1f4f86;
+  --rp-del: #fce6e1;
+  --rp-del-ink: #8b3029;
 }
 
 /* Daniel 10. 12.: the text exactly as in the editor. Its serif (editor-fonts.css, loaded by the page), the sheet's 16.5 px
@@ -1089,6 +1020,16 @@
 }
 
 /* What the change typed is plain text with the caret after it, as in the prototype. */
+.pop[data-tint="on"] .typed, .replaced {
+  background: #d7f0de;
+  color: #155336;
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.play { touch-action: manipulation; user-select: none; }
+.play svg { pointer-events: none; }
+
 .typed {
   background: none;
   color: inherit;
@@ -1195,7 +1136,7 @@
   font-family: var(--rp-ui);
 }
 
-.video .lanesTop .keyItem {
+.video .lanesCard .keyItem {
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
@@ -1214,6 +1155,15 @@
   border-radius: 22px;
   background: rgb(30 30 28 / 90%);
   font-family: var(--rp-ui);
+}
+
+/* In the light theme the card is light, so its dark text keeps its contrast (WCAG 1.4.3). */
+:global(html[data-theme="light"]) .popCard {
+  background: rgb(255 255 255 / 72%);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:global(html[data-theme="light"]) .popCard .resumePosition {
+  color: #704b12;
 }
 
 .popCard p {
@@ -1655,4 +1605,230 @@
 }
 @media (max-height: 680px) {
   .pop .play { width: 44px; height: 44px; }
+}
+
+/* Keep the transport in the same palette as the writing history. */
+.pop .bar:has([data-rp-v5]) {
+  min-width: 0;
+  padding-top: 0;
+  box-shadow: 0 -4px 24px #12110f0a;
+}
+
+.pop .bar:has([data-rp-v5]) .play {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(var(--rp-play1), var(--rp-play2));
+  color: var(--rp-playInk);
+  border-radius: 50%;
+  box-shadow: none;
+  padding: 0;
+}
+
+.pop .bar:has([data-rp-v5]) .play:hover:not(:disabled) {
+  background: var(--rp-play1);
+  scale: 1;
+}
+
+.pop .bar:has([data-rp-v5]) .speed {
+  background: var(--rp-surface);
+  border-radius: 8px;
+  color: var(--rp-ink);
+  appearance:none;
+  -webkit-appearance:none;
+  padding-inline:0;
+  min-width: 48px;
+  text-align:center;
+  text-align-last:center;
+}
+
+.pop .bar:has([data-rp-v5]) .speed:hover { background: var(--rp-hover); }
+.pop .bar:has([data-rp-v5]) :focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
+.pop .bar:has([data-rp-v5]) .legend { right: 8px; }
+
+/* Use the player's existing embedded typefaces and its user-selected text scale. */
+.pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+  font-size: calc(clamp(1.125rem, 1.42vw, 1.4375rem) * var(--tz, 1));
+  line-height: 1.78;
+}
+.pop:has([data-rp-v5]) .sheet p { text-align: start; margin-bottom: .85em; }
+.pop:has([data-rp-v5]) .sheet h2 { font-size: 1.28em; line-height: 1.2; }
+.pop:has([data-rp-v5]) .sheet h3,
+.pop:has([data-rp-v5]) .sheet h4 { font-size: 1.08em; }
+
+@media (max-width: 720px) {
+  .pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+    font-size: calc(1rem * var(--tz, 1));
+    line-height: 1.72;
+  }
+  .pop .bar:has([data-rp-v5]) .legend { right: auto; }
+}
+
+/* In a short landscape window, preserve a scrollable reading area above the tracks. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pop:has([data-rp-v5]) {
+    overflow-y: auto;
+    grid-template-rows: auto minmax(9rem, 1fr) auto;
+  }
+}
+
+/* Keep the key outside the active clips, including when the device rotates. */
+.pop .bar:has([data-rp-v5]) .legend { top: 0; bottom: auto; right: 0; left: auto; }
+.pop .bar:has([data-rp-v5]) .legendOpen { height: 36px; min-height: 36px; }
+
+.popCard .resumePosition {
+  display: block;
+  min-height: 44px;
+  padding: 6px 0;
+  background: transparent;
+  color: #eacd90;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The detail view follows one session and its recorded paragraph versions. */
+.video .journal > summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  list-style:none;
+  gap:20px;
+  padding:22px 0;
+  font:460 26px/1.2 var(--rp-display);
+  letter-spacing:-.02em;
+}
+.journal > summary::-webkit-details-marker { display:none; }
+.journal > summary::after {
+  content:"";
+  flex:none;
+  width:9px;
+  height:9px;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+  margin-right:12px;
+}
+.journal[open] > summary::after { transform:rotate(225deg); }
+.journal .lanesCard { background:none; padding:0; border:0; box-shadow:none; }
+.journal .lanesTop { margin-bottom:16px; }
+.journal .lanesTop > div:first-child {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+.journal .tabs {
+  display:grid;
+  width:100%;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));
+  padding:0;
+  gap:4px;
+  border-radius:0;
+  background:none;
+}
+.journal .tab {
+  min-height:46px;
+  border-radius:5px 5px 0 0;
+  border-bottom:2px solid color-mix(in srgb,var(--tone) 34%,transparent);
+  padding:0 6px;
+  font-size:15px;
+}
+.journal .tab[aria-current],.journal .tab:hover {
+  border-color:var(--tone);
+  background:color-mix(in srgb,var(--tone) 12%,transparent);
+  color:var(--ink);
+}
+.journal .tab[aria-current] { font-weight:650; }
+.journal .lane { border-radius:9px; }
+.journal .keys { margin:2px 0 20px; font-size:13px; }
+.sessionScrub {
+  display:flex;
+  gap:14px;
+  align-items:center;
+  font:500 14px/1.4 var(--rp-ui);
+  font-variant-numeric:tabular-nums;
+  color:var(--ink-2);
+  margin:8px 0;
+}
+.sessionScrub input { min-width:0; flex:1; height:44px; margin:0; accent-color:var(--accent); cursor:pointer; }
+.journal .folds { gap:0; }
+.journal .fold { background:none; border-radius:0; border-top:1px solid var(--rule); box-shadow:none; }
+.journal .fold summary { border-radius:0; padding:0 8px 0 0; min-height:58px; }
+.journal .foldBody { padding:0 0 20px; }
+.journal .fold[aria-labelledby="replay-history"] .foldTitle { font:460 23px/1.25 var(--rp-display); }
+.journal .versions {
+  color:var(--history-ink);
+  background:var(--history-bg);
+  border:1px solid var(--history-edge);
+  list-style:none;
+  padding:0 22px;
+  border-radius:12px;
+  margin:0;
+}
+.versions li {
+  display:grid;
+  grid-template-columns:minmax(155px,26%) minmax(0,1fr);
+  gap:18px;
+  padding:22px 0;
+  overflow-wrap:anywhere;
+}
+.versions li + li { border-top:1px solid var(--history-edge); }
+.versions .breakNote { display:block; font-size:15px; }
+.versions .stamp { display:flex; flex-direction:column; gap:5px; font:500 14px/1.45 var(--rp-ui); }
+.versions .stamp strong { font-weight:550; color:var(--history-ink); }
+.versions li:first-child .stamp strong { color:var(--history-gold); }
+.versions .stamp > span,.versions small { color:var(--history-muted); font:400 14px/1.4 var(--rp-ui); }
+.versions p { color:var(--history-ink); margin:0 0 6px; font:400 21px/1.4 var(--rp-display); }
+.journal .versions + p { margin:0; font-size:14px; line-height:1.55; }
+@media(max-width:680px) {
+  .video .journal > summary { font-size:22px; }
+  .journal .tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .journal .tab { font-size:14px; }
+  .journal .versions { padding:0 16px; }
+  .versions li { grid-template-columns:1fr; gap:9px; padding:16px 0; }
+  .versions .stamp { flex-direction:row; justify-content:space-between; flex-wrap:wrap; }
+  .versions p { font-size:19px; }
+  .journal .keys { gap:8px 14px; }
+}
+
+.sessionScrub .bounds { order:1; font-variant-numeric:tabular-nums; }
+.journal .keys .keyItem { align-items:center; }
+.journal .keySession { background:currentColor; opacity:.65; }
+.journal .laneHead[aria-current] .laneName { color:var(--ink); }
+@media(max-width:450px) {
+  .journal .keys { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 6px; }
+  .sessionScrub { gap:8px; }
+}
+
+/* In comparison mode removals live on the earlier sheet. */
+.pop[data-compare="on"] .gone { display: none; }
+.pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
+.pop[data-compare="on"] [data-diff] {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.pop[data-compare="on"] [data-diff="added"] {
+  background: #d7ecdf;
+  color: #15563c;
+  text-decoration: underline;
+  text-decoration-color: #428268;
+  text-underline-offset: 0.16em;
+}
+.pop[data-compare="on"] [data-diff="removed"] {
+  background: #f5dfda;
+  color: #883a31;
+  text-decoration: line-through;
+}
+.pop[data-compare="on"] :global(.sheet[data-sheet-theme="dark"]) [data-diff="added"] {
+  background: #234b3d;
+  color: #ccf8df;
+  text-decoration-color: #83cba3;
+}
+.pop[data-compare="on"] :global(.sheet[data-sheet-theme="dark"]) [data-diff="removed"] {
+  background: #582e2c;
+  color: #ffd2c9;
 }

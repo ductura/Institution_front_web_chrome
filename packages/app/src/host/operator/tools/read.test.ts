@@ -16,7 +16,7 @@ describe("alati: katalog i trag", () => {
   });
 
   it("ime ili adresa uz pokretanje ne prolaze; u tragu je samo oznaka računa", () => {
-    const data = parseTools(list([run("cache_clear", { actorName: "Iva Izmišljena", email: "iva@example.invalid" })]));
+    const data = parseTools(list([run("cache_clear", { actorName: "Iva Ogledna", email: "iva@example.invalid" })]));
     expect(JSON.stringify(data)).not.toMatch(/Iva|example/);
     expect(data?.runs[0]?.actorId).toBe("0b6d6f1e-3c1a-4f7e-9a51-2f4a7d3c9e10");
   });

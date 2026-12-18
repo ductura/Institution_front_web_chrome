@@ -4,7 +4,7 @@ import { EditorState, TextSelection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  AI_TRANSFER_META, createEditorExtensions, FIND_REPLACE_META, NODE_ID_ATTRIBUTE, tiptapToCanonical,
+  asAiTransfer, asFindReplace, createEditorExtensions, NODE_ID_ATTRIBUTE, tiptapToCanonical,
 } from "@/editor";
 import { applyKeptDocument } from "../conflict-resolution";
 import type { OriginRecordAnswer, OriginSegment, OriginSegmentsPort, OriginStoredAnswer } from "@/client/origin-segments";
@@ -20,7 +20,7 @@ import { canonicalTextBlocks, originOfChange, originOfSource } from "./origin-tr
 const DOCUMENT = "demo-rad-podrijetlo";
 const A = "aaaaaaaa-0000-4000-8000-aaaaaaaaaaaa";
 const B = "bbbbbbbb-0000-4000-8000-bbbbbbbbbbbb";
-const TEXT_A = "Izmišljeni uvod.";
+const TEXT_A = "Ogledni uvod.";
 const TEXT_B = "Drugi odlomak.";
 
 type Change = readonly Transaction[];
@@ -89,7 +89,7 @@ describe("originOfChange", () => {
     const undone = s.change((current) => { let out: Transaction | null = null; undo(current, (tr) => { out = tr; }); return out ?? current.tr; });
     expect(undone.some((tr) => tr.docChanged)).toBe(true);
     expect(originOfChange(undone, "unattributed")).toBeNull();
-    expect(originOfChange(s.change((current) => current.tr.insertText("y", end).setMeta(FIND_REPLACE_META, true)), "unattributed")).toBeNull();
+    expect(originOfChange(s.change((current) => asFindReplace(current.tr.insertText("y", end))), "unattributed")).toBeNull();
     expect(originOfChange(s.change((current) => current.tr.insertText("„", end, end + 1)), "unattributed")).toBeNull();
     expect(originOfChange(s.change((current) => current.tr.insertText(" – ", end, end + 1)), "unattributed")).toBeNull();
     expect(originOfChange(s.insertAt(end, "Rečenica koju je umetnuo program."), "unattributed")).toBe("unknown_input");
@@ -120,9 +120,21 @@ describe("originOfChange", () => {
     const s = sheet();
     const link = { aiTransferId: "demo-prijenos", aiTransferSha256: "0".repeat(64) };
     for (const meta of [link, null]) {
-      const accepted = s.change((current) => current.tr.insertText(" Ispravljeno.", s.endOf(A)).setMeta(AI_TRANSFER_META, meta));
+      const accepted = s.change((current) => asAiTransfer(current.tr.insertText(" Ispravljeno.", s.endOf(A)), meta));
       expect(originOfChange(accepted, "unattributed")).toBe("assistant_inserted");
       expect(originOfChange(accepted, "ai-transfer")).toBe("assistant_inserted");
+    }
+  });
+
+  it("ORIG-REGISTAR-WEB: a forged meta is neither a find and replace nor an assistant's text", () => {
+    const s = sheet();
+    const link = { aiTransferId: "demo-prijenos", aiTransferSha256: "0".repeat(64) };
+    // The keys the marks had as metas: any code holding the view could set them.
+    const forgedReplace = s.change((current) => current.tr.insertText("Umetnuto.", s.endOf(A)).setMeta("findReplace$", true));
+    expect(originOfChange(forgedReplace, "unattributed")).toBe("unknown_input");
+    for (const meta of [link, null]) {
+      const forgedTransfer = s.change((current) => current.tr.insertText("Umetnuto.", s.endOf(A)).setMeta("aiTransfer$", meta));
+      expect(originOfChange(forgedTransfer, "unattributed")).toBe("unknown_input");
     }
   });
 });
@@ -162,7 +174,7 @@ describe("OriginReporter (PM1-R01)", () => {
     const reporter = new OriginReporter(port, DOCUMENT);
     const start = s.endOf(A);
     reporter.note(s.insertAt(start, "abcdef"), "paste");
-    reporter.note(s.change((current) => current.tr.insertText("XY", start + 3).setMeta(FIND_REPLACE_META, true)), "unattributed");
+    reporter.note(s.change((current) => asFindReplace(current.tr.insertText("XY", start + 3))), "unattributed");
     await reporter.confirmed(3, s.confirmedDoc());
     const base = points(TEXT_A);
     expect(record.mock.calls[0]![2]).toEqual([

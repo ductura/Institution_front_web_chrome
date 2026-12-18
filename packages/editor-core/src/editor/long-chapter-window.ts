@@ -38,7 +38,7 @@ export const longChapterKey = new PluginKey<LongChapterState>("longChapterWindow
 
 /** `viewport` is the range of block indexes near the screen; null until the observer has reported (everything is realized). */
 type Viewport = { readonly lo: number; readonly hi: number };
-type LongChapterState = { selected: number; count: number; viewport: Viewport | null; set: DecorationSet };
+type LongChapterState = { selected: number; count: number; viewport: Viewport | null; set: DecorationSet; refreshing?: boolean };
 type Meta = { viewport: Viewport | null };
 
 /** Index of the top-level block that holds the selection head. */
@@ -284,6 +284,23 @@ class RealBlockView implements NodeView {
   destroy(): void { unwatch(this.view, this.dom); }
 }
 
+// Collapsing the first viewport creates hundreds of placeholders at once.
+// Resolving every position separately scans the preceding siblings each time.
+// A ProseMirror document is immutable, so the top-level offsets remain valid
+// for this document only. Nested paragraphs must still be drawn by ProseMirror.
+const topLevelOffsets = new WeakMap<PmNode, Set<number>>();
+function isTopLevel(doc: PmNode, pos: number): boolean {
+  if (doc.childCount < LONG_CHAPTER_MIN_BLOCKS) return doc.resolve(pos).depth === 0;
+  let offsets = topLevelOffsets.get(doc);
+  if (!offsets) {
+    const starts = new Set<number>();
+    doc.forEach((_node, offset) => { starts.add(offset); });
+    topLevelOffsets.set(doc, starts);
+    offsets = starts;
+  }
+  return offsets.has(pos);
+}
+
 function paragraphView(label: string) {
   return (node: PmNode, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]): NodeView => {
     // undefined: ProseMirror draws the paragraph itself (nested paragraphs, no observer).
@@ -294,7 +311,7 @@ function paragraphView(label: string) {
     if (decorations.some(isRealizedDecoration)) return new RealBlockView(node, view, getPos);
     const pos = getPos();
     if (pos === undefined || pos > view.state.doc.content.size) return drawnByProseMirror;
-    if (view.state.doc.resolve(pos).depth !== 0) return drawnByProseMirror;
+    if (!isTopLevel(view.state.doc, pos)) return drawnByProseMirror;
     return isFar(view, decorations) ? new PlaceholderView(node, view, getPos, label) : new RealBlockView(node, view, getPos);
   };
 }
@@ -322,11 +339,23 @@ export const LongChapterWindow = Extension.create<Options>({
             const meta = tr.getMeta(longChapterKey) as Meta | undefined;
             const viewport = meta ? meta.viewport : value.viewport;
             // Typing inside a block keeps its decorations (mapped); a moved caret, a changed number of blocks or window redraws them.
-            if (selected === value.selected && count === value.count && viewport === value.viewport) {
+            if (!value.refreshing && selected === value.selected && count === value.count && viewport === value.viewport) {
               return tr.docChanged ? { ...value, set: value.set.map(tr.mapping, tr.doc) } : value;
             }
             const clipped = viewport && count > 0 ? { lo: Math.min(viewport.lo, count - 1), hi: Math.min(viewport.hi, count - 1) } : viewport;
-            return { selected, count, viewport: clipped, set: nearBlocks(state.doc, selected, LONG_CHAPTER_NEAR, clipped) };
+            const set = nearBlocks(state.doc, selected, LONG_CHAPTER_NEAR, clipped);
+            // Far paragraphs and short documents both lack decorations. On crossing the
+            // threshold, force ProseMirror to update reused paragraph views once.
+            // Appended transactions run before the view receives the updated state.
+            const crossed = (count < LONG_CHAPTER_MIN_BLOCKS) !== (value.count < LONG_CHAPTER_MIN_BLOCKS);
+            if ((crossed || (value.refreshing && tr.getMeta("appendedTransaction"))) && supportsPlaceholders()) {
+              const refresh: Decoration[] = [];
+              state.doc.forEach((node, pos) => {
+                if (node.type.name === "paragraph") refresh.push(Decoration.node(pos, pos + node.nodeSize, {}, { refresh: count >= LONG_CHAPTER_MIN_BLOCKS }));
+              });
+              return { selected, count, viewport: clipped, set: set.add(state.doc, refresh), refreshing: true };
+            }
+            return { selected, count, viewport: clipped, set };
           },
         },
         props: {

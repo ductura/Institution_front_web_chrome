@@ -19,7 +19,7 @@ export function attachment(over: Partial<Attachment> = {}): Attachment {
     sha256: AB_SHA,
     version: 1,
     description: {
-      title: "Izmišljeni skup podataka",
+      title: "Ogledni skup podataka",
       authors: ["Horvat, A.", "Istraživačka skupina {Demo} \\ ~ and"],
       year: 2026,
       versionLabel: null,
@@ -27,7 +27,7 @@ export function attachment(over: Partial<Attachment> = {}): Attachment {
       license: "CC BY 4.0",
       includeInSubmission: true,
     },
-    citation: { reference: "Horvat, A. (2026). Izmišljeni skup podataka [Skup podataka].", inText: "(Horvat, 2026)" },
+    citation: { reference: "Horvat, A. (2026). Ogledni skup podataka [Skup podataka].", inText: "(Horvat, 2026)" },
     ...over,
   };
 }

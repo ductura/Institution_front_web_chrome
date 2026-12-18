@@ -10,7 +10,7 @@ import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 const t = messagesHr.workspace;
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
-const TITLE = "Izmišljeni seminar o gradskim vrtovima";
+const TITLE = "Ogledni seminar o gradskim vrtovima";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const SCOPE = "a".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0001";
@@ -24,10 +24,10 @@ const drop: Answer = (route) => route.abort("internetdisconnected");
 async function server(page: Page, open: Answer[], frame?: Answer) {
   const seen = { opens: 0 };
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => frame ? frame(route) : route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
       { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
@@ -84,7 +84,7 @@ test("sheet: no network, then Pokušaj ponovno reads again and names the new cau
 test("sheet: a sign-in without a journal scope, sign in again and come back to this work", async ({ page }) => {
   const seen = await server(page, [refuse(503)]);
   await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } } }));
+    route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
   await page.goto(PATH);
   const box = alert(page);
   await expect(box).toHaveAttribute("data-open-failure", "signedOut");

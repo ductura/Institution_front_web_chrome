@@ -3,15 +3,20 @@
 import { PageFrame, PageState, reducedMotion, SegmentedControl } from "@ductura/ui";
 // The editor's serif, so the sheet's text is the editor's (Daniel 10. 12.).
 import "@ductura/ui/editor-fonts.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
+import { positionScope, useReplayPosition } from "./useReplayPosition";
 import type { SessionMark } from "@/client/session-marks";
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 import { displayMessages as dm } from "./display.messages.hr";
 import { changeKindOf, useReplayDisplay } from "./display";
 import { LookDialog } from "./Look";
+import { Explore } from "./Explore";
+import exploreCss from "./Explore.module.css";
+import { sessionColors } from "../session-colors";
+import { Tracks } from "./Tracks";
 import { MobileRow } from "./MobileRow";
 import { ParagraphDialog } from "./ParagraphDialog";
 import display from "./Display.module.css";
@@ -19,7 +24,7 @@ import palettes from "./Palette.module.css";
 import { useReplay } from "@/components/replay/ReplayView";
 import replayStyles from "@/components/replay/ReplayView.module.css";
 import {
-  annotationLabel, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
+  annotationLabel, editOf, deletedOption, deletedParagraphs, describeChange, fill, gapWords, historyRows, nodeText, paragraphEdits, paragraphOption, replayBlocks,
   replaySources, stepsOf, type ChangePart, type ParagraphEdit,
 } from "@/components/replay/replay-view";
 import type { DocumentNode, DocumentNodeV3 } from "@/domain/document";
@@ -29,11 +34,14 @@ import { replayStart } from "./start";
 import type { ReplayTarget } from "./entry";
 import { useReplayEntry } from "./useReplayEntry";
 import { usePasteThreshold } from "./usePasteThreshold";
+import { comparePages, comparisonBeat } from "./comparison";
+import { SelectionReplay } from "./SelectionReplay";
+import { chaptersOf, type Portion } from "./portions";
 import { n09Messages as m } from "./messages.hr";
 import type { ReplaySession } from "@/client/replay";
 
 import {
-  DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
+  type PlaybackMode, DEFAULT_SPEED, followingStep, keyAction, parseSpeed, playable, precedingStep, sessionAt, sessionDate, sessionMinutes, sessionSpans, sourceTag, stepDelay, stepsIn, SPEEDS,
   type Speed,
   PARAGRAPH_SELECTOR,
 } from "./model";
@@ -44,6 +52,7 @@ import { advance, bigPastes, bigPiece, cutAt, historiesOf, markPercent, marksOf,
 import { originsAt, originsBefore } from "./sheet";
 import { Stage, Text } from "./Stage";
 import { Deck } from "./Deck";
+import { V5Timeline } from "./V5Timeline";
 import { Rail } from "./Rail";
 import { Panel } from "./Panel";
 import { TopBar } from "./TopBar";
@@ -59,8 +68,6 @@ import { useTaskCrumb } from "../n06/task-context";
 
 const t = messagesHr.replay;
 const sw = messagesHr.workspace;
-/** Each session's region colour, in turn (as GarageBand's regions); none is the marks' amber, blue or red. */
-const LANE_HUES = ["#6f9f86", "#8b7fd0", "#4a9db0", "#b07a9c"];
 /** The letters a mark is shown on in the key: a type specimen, not a word (hidden from assistive technology). */
 const LEGEND_SAMPLE = "Abc";
 type Player = Extract<ReplayPlayer, { ok: true }>;
@@ -77,6 +84,17 @@ function Fold({ id, title, open, children }: { id: string; title: string; open?:
   );
 }
 
+// Only compensate for layout above a clicked control. Keep the page scrollable.
+function restoreHeight(element: HTMLElement, anchorY: number) {
+  for (let box = element.parentElement; box; box = box.parentElement) {
+    if (box === document.scrollingElement || /auto|scroll/.test(getComputedStyle(box).overflowY)) {
+      const delta = element.getBoundingClientRect().top - anchorY;
+      if (Math.abs(delta) < 1) break;
+      box.scrollTop += delta;
+    }
+  }
+}
+
 const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number | null => {
   const i = nodes?.findIndex((node) => node.id === id) ?? -1;
   return i < 0 ? null : i + 1;
@@ -86,8 +104,8 @@ const ordinalIn =(nodes: readonly DocumentNodeV3[] | null, id: string): number |
  * The player over one verified record; `n` is the change shown (from 1; 0 only for a record with gaps and no change).
  * `pasteAbove` is the faculty's threshold of a large paste as the process summary gives it, or null when it was not read.
  */
-export function N09Player({ player, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
-  player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
+export function N09Player({ player, positionKey = null, positionSession = null, sessions = [], target = null, intro, pasteAbove = null, onBookmark, onTextOnly, onParagraph }: {
+  positionSession?: SessionMark | null; positionKey?: string | null; player: Player; sessions?: readonly ReplaySession[]; target?: ReplayTarget | null; intro?: string; pasteAbove?: number | null;
   /** REP-4: the keys B and F and Enter on a paragraph ask the page for these; with none given the key does nothing. */
   onBookmark?: () => void; onTextOnly?: () => void; onParagraph?: (blockId: string) => void;}) {
   const allChanges = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), [player]);
@@ -95,17 +113,23 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // One initial seek per entry. A subsequent summary read or manual navigation must never rewind playback.
   const [start] = useState(() => replayStart(target, allChanges, spans));
   const [n, setN] = useState(start?.index ?? player.total);
-  const [scoped, setScoped] = useState<string | null>(start?.paragraph ?? null);
+  const [portion, setPortion] = useState<Portion | null>(null);
+  const setScoped = (id: string | null) => { setPortion(null); setParagraphScope(id); };
+  const [scoped, setParagraphScope] = useState<string | null>(start?.paragraph ?? null);
   const [playing, setPlaying] = useState(false);
+  const [mode, setMode] = useState<PlaybackMode>("smart");
   const [speed, setSpeed] = useState<Speed>(DEFAULT_SPEED);
-  const [pauseAtMarks, setPauseAtMarks] = useState(true);
+  const [pauseAtMarks, setPauseAtMarks] = useState(false);
+  const [pauseBetweenSessions, setPauseBetweenSessions] = useState(false);
   // The number of the one session that plays alone, from its own row, or null. The slider and the bar are always the whole
   // work's (Daniel 10. 12.): a session alone only bounds where playback runs, it never narrows the slider.
   const [only, setOnly] = useState<number | null>(null);
   // ED-REPRODUKCIJA-RED (Daniel 11. 12.): the sheet and the bar live in a window over the whole screen, opened by a button
   // on the page; the page itself keeps the sessions, one at a time.
   const [popOpen, setPopOpen] = useState(start !== null);
+  const saved = useReplayPosition(positionKey, player.total, popOpen, n, positionSession);
   const openRef = useRef<HTMLButtonElement>(null);
+  const jumpOrigin = useRef<{ button: HTMLElement; anchorY: number } | null>(null);
   const fromRef = useRef<HTMLElement | null>(null);
   // What a move made on the page with the window closed is said as; the open window says its own moves.
   const [said, setSaid] = useState("");
@@ -123,39 +147,47 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const bookmarks = useBookmarks();
   const [peekAt, setPeekAt] = useState<number | null>(null);
   const [repeatEnd, setRepeatEnd] = useState<number | null>(null);
-  const finalNodes = useMemo(() => replayBlocks(player.documentAt(player.total)) ?? [], [player]);
-  const nodes = useMemo(() => replayBlocks(player.documentAt(n)), [player, n]);
-  const priorNodes = useMemo(() => (n > 0 ? replayBlocks(player.documentBefore(n)) : null), [player, n]);
-  const change = useMemo(() => player.entries.flatMap((e) => (e.entry === "change" && e.change.index === n ? [e.change] : []))[0] ?? null, [player, n]);
+  const finalDocument = useMemo(() => player.documentAt(player.total), [player]);
+  const finalBlocks = useMemo(() => replayBlocks(finalDocument), [finalDocument]);
+  const finalNodes = finalBlocks ?? [];
+  const currentDocument = useMemo(() => n === player.total ? finalDocument : player.documentAt(n), [player, n, finalDocument]);
+  const nodes = useMemo(() => currentDocument === finalDocument ? finalBlocks : replayBlocks(currentDocument), [currentDocument, finalDocument, finalBlocks]);
+  const priorDocument = useMemo(() => n > 0 ? player.documentBefore(n) : null, [player, n]);
+  const priorNodes = useMemo(() => priorDocument === null ? null : replayBlocks(priorDocument), [priorDocument]);
+  const change = allChanges[n - 1] ?? null;
   const gaps = useMemo(() => player.entries.flatMap((e) => (e.entry === "gap" ? [e] : [])), [player]);
   const deleted = useMemo(() => deletedParagraphs(
     allChanges, new Set(finalNodes.map((node) => node.id)),
   ), [allChanges, finalNodes]);
+  const chapters = useMemo(() => chaptersOf(finalNodes), [finalNodes]);
   const scopeOptions = useMemo(() => (
     <>
       <option value="">{m.scopeChipWhole}</option>
+      {chapters.length > 0 && <optgroup label="Poglavlja">
+        {chapters.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+      </optgroup>}
       {spans.map((s) => <option key={s.number} value={`s:${s.number}`}>{m.lanePlay(s.number)}</option>)}
       {finalNodes.map((node, i) => <option key={`p:${node.id}`} value={`p:${node.id}`}>{paragraphOption(i + 1, node)}</option>)}
       {deleted.map((id) => <option key={`p:${id}`} value={`p:${id}`}>{deletedOption(player.paragraphHistory(id))}</option>)}
     </>
-  ), [spans, finalNodes, deleted, player]);
+  ), [chapters, spans, finalNodes, deleted, player]);
   const onlySpan = useMemo(() => spans.find((s) => s.number === only) ?? null, [spans, only]);
   const wholeSteps = useMemo(() => playable(stepsOf(player.total, null)), [player]);
   const steps = useMemo(
-    () => (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
-    [player, scoped, wholeSteps],
+    () => portion?.steps ?? (scoped === null ? wholeSteps : playable(stepsOf(player.total, player.paragraphHistory(scoped)))),
+    [portion, player, scoped, wholeSteps],
   );
   const playSteps = useMemo(() => stepsIn(steps, onlySpan), [steps, onlySpan]);
   // A session played alone waits one step before its first change. For a later session that step is the last change of
   // the session before it: the sheet is then shown as that session found it, with no change marked on it and none said,
   // so a change of the session before is never shown as the session's own.
-  const held = onlySpan !== null && n === onlySpan.first - 1;
+  const held = portion?.baseline === n || (onlySpan !== null && n === onlySpan.first - 1);
   // The cards name that session already, not the one before it.
   const hereSession = held ? onlySpan : sessionAt(spans, n);
   const place = Math.max(0, steps.reduce((p, s, i) => (s <= n ? i : p), 0));
 
   // ED-REPRODUKCIJA-VIDEO: the paragraph histories are read once; the marks are the pastes and the larger deletions.
-  const histories = useMemo(() => historiesOf(player.entries.flatMap((e) => (e.entry === "change" ? [e.change] : [])), player.paragraphHistory), [player]);
+  const histories = useMemo(() => historiesOf(allChanges, player.paragraphHistory), [allChanges, player]);
   const marks = useMemo(() => marksOf(histories), [histories]);
   // Pause and jump on the same marks the reader sees (including replacements).
   const markList = useMemo(() => {
@@ -168,86 +200,95 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // summary's own line (more characters at once than the faculty's threshold); with no threshold read nothing is set apart.
   const bigPaste = useMemo(() => bigPastes(marks, pasteAbove), [marks, pasteAbove]);
 
-  // The sessions' words run on one line each, like karaoke: the line slides by itself so the change shown stays in view
-  // (a session passed shows its end, one ahead its start). The teacher can still slide a line by hand; it has no scrollbar.
+  // Each session reveals only its recorded changes through the current step.
+  const lanePlaying = useRef(false);
+  useLayoutEffect(() => { lanePlaying.current = playing && !popOpen; }, [playing, popOpen]);
   const lanesRef = useRef<HTMLOListElement>(null);
-  // Which ends of a line have words out of view, so only those edges fade.
-  // The empty run before and after a line's words: it lets the first and the last word reach the playhead's place.
-  const laneEnds = (line: HTMLElement) => {
-    const lead = line.querySelector<HTMLElement>("[data-lead]")?.offsetWidth ?? 0;
-    const tail = line.querySelector<HTMLElement>("[data-tail]")?.offsetWidth ?? 0;
-    // The words' start at the line's left edge, and their end at its right one (a short line just stays at its start).
-    return { lead, start: lead, end: Math.max(lead, line.scrollWidth - line.clientWidth - tail) };
-  };
   const markEdges = (line: HTMLElement) => {
-    const { start, end } = laneEnds(line);
-    const atStart = line.scrollLeft <= start + 1;
-    const atEnd = line.scrollLeft >= end - 1;
-    line.dataset.edge = atStart && atEnd ? "none" : atStart ? "start" : atEnd ? "end" : "middle";
+    const tail = line.querySelector<HTMLElement>("[data-tail]")?.offsetWidth ?? 0;
+    const atEnd = line.scrollLeft >= line.scrollWidth - line.clientWidth - tail - 1;
+    line.dataset.edge = line.scrollLeft < 1 ? atEnd ? "none" : "start" : atEnd ? "end" : "middle";
   };
-  // A line slid by hand no longer follows the replay, so its playhead goes back into the words, where the change shown is.
+  const glide = useRef<{ frame: number; cancel?: () => void }>({ frame: 0 });
   const lineScrolled = (line: HTMLElement) => {
     markEdges(line);
-    if (!glide.current.aims.has(line) && Math.abs(line.scrollLeft - Number(line.dataset.aim ?? line.scrollLeft)) > 2) delete line.closest("li")?.dataset.follow;
+    if (Math.abs(line.scrollLeft - Number(line.dataset.aim ?? line.scrollLeft)) > 2) glide.current.cancel?.();
   };
-  // The playhead stands still and the words run through it: each line eases toward where the change shown sits under the
-  // playhead's place, frame by frame, so a new step only moves the aim (a smooth scroll started anew each step would stutter).
-  const glide = useRef<{ aims: Map<HTMLElement, number>; frame: number }>({ aims: new Map(), frame: 0 });
-  // The lines are aimed again when the window's width changes, since the playhead's place is a share of the line's width.
+  // Recalculate the line after rotation or resizing.
   // The end of a drag under way, so a drag the browser cancels or the page leaves still lets go of the window.
   const dragStop = useRef<(() => void) | null>(null);
+  const [cursor, setCursor] = useState<{ index: number } | null>(null);
+  const [positioned, setPositioned] = useState(start !== null);
+  const revealStep = (index: number) => {
+    setPositioned(true);
+    if (expanded && index > 0) setCursor({ index });
+  };
+  const [exploreAt, setExploreAt] = useState(n);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [expanded, setExpanded] = useState(start?.paragraph != null);
   const [laneWidth, setLaneWidth] = useState(0);
   useEffect(() => {
     const resized = () => setLaneWidth(window.innerWidth);
     window.addEventListener("resize", resized);
     return () => window.removeEventListener("resize", resized);
   }, []);
-  useEffect(() => {
+  useEffect(() => () => { dragStop.current?.(); }, []);
+  // Follow the actual end of the written prefix. Short lines start at the left
+  // margin, then the paper travels left under the caret as the record grows.
+  useLayoutEffect(() => {
+    const line = lanesRef.current?.querySelector<HTMLElement>("[data-lane]");
+    const head = line?.querySelector<HTMLElement>("[data-here]");
+    const written = line?.querySelector<HTMLElement>("[data-written]");
+    if (!line || !head || !written) return;
     const g = glide.current;
-    return () => { if (g.frame !== 0) cancelAnimationFrame(g.frame); g.frame = 0; g.aims.clear(); dragStop.current?.(); };
-  }, []);
-  useEffect(() => {
-    const list = lanesRef.current;
-    if (list === null) return;
-    const g = glide.current;
-    const eased = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && !reducedMotion() && typeof requestAnimationFrame === "function";
-    const step = () => {
-      for (const [line, aim] of g.aims) {
-        // A row taken off the page (another session is shown now) never reaches its aim: it is let go of.
-        if (!line.isConnected) { g.aims.delete(line); continue; }
-        const d = aim - line.scrollLeft;
-        if (Math.abs(d) <= 1) { line.scrollLeft = aim; g.aims.delete(line); }
-        else line.scrollLeft += Math.sign(d) * Math.max(1, Math.abs(d) * 0.2);
-        markEdges(line);
-      }
-      g.frame = g.aims.size > 0 ? requestAnimationFrame(step) : 0;
-    };
-    for (const line of list.querySelectorAll<HTMLElement>("[data-lane]")) {
-      const first = Number(line.dataset.first);
-      const last = Number(line.dataset.last);
-      const here = line.querySelector<HTMLElement>("[data-here]");
-      const { lead, start, end } = laneEnds(line);
-      // How far the playhead is into the line's own words; slid by that much, it stands where the words began.
-      const into = here === null ? 0 : here.getBoundingClientRect().left - line.getBoundingClientRect().left + line.scrollLeft - lead
-        - (Number.parseFloat(getComputedStyle(line).paddingLeft) || 0);
-      let left = n < first ? start : n > last || here === null ? end : into;
-      left = Math.max(0, Math.min(left, line.scrollWidth - line.clientWidth));
-      // While a line follows the replay its playhead is drawn standing still over it (data-follow), not in the moving words.
+    const bounds = line.getBoundingClientRect();
+    const scale = line.clientWidth && bounds.width ? bounds.width / line.clientWidth : 1;
+    const padding = Number.parseFloat(getComputedStyle(line).paddingLeft) || 0;
+    const width = Math.max(0, (head.getBoundingClientRect().left - bounds.left) / scale + line.scrollLeft - padding);
+    const previous = Number(line.dataset.width ?? 0);
+    const sequential = Number(line.dataset.step) === n - 1;
+    line.dataset.width = String(width);
+    line.dataset.step = String(n);
+    const limit = Math.max(0, line.clientWidth - padding * 2) * 0.58;
+    const show = (x: number) => {
+      const remaining = Math.max(0, width - x);
+      written.style.clipPath = remaining > 0 ? `inset(-8px ${remaining}px -8px 0)` : "";
+      head.style.transform = remaining > 0 ? `translateX(-${remaining}px)` : "";
+      const left = Math.max(0, Math.min(x - limit, line.scrollWidth - line.clientWidth));
       line.dataset.aim = String(left);
-      const lane = line.closest("li");
-      if (lane !== null) lane.dataset.follow = "";
-      if (eased) g.aims.set(line, left);
-      else { line.scrollLeft = left; markEdges(line); }
-    }
-    if (eased && g.frame === 0 && g.aims.size > 0) g.frame = requestAnimationFrame(step);
-  }, [n, laneWords, laneWidth]);
+      line.scrollLeft = left;
+      line.closest("li")?.style.setProperty("--rp-needle", (padding + x - line.scrollLeft) + "px");
+      markEdges(line);
+    };
+    const stop = () => {
+      if (g.frame) cancelAnimationFrame(g.frame);
+      g.frame = 0;
+      written.style.clipPath = "";
+      head.style.transform = "";
+    };
+    g.cancel = stop;
+    const smooth = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === false && !reducedMotion()
+      && typeof requestAnimationFrame === "function";
+    const animate = smooth && lanePlaying.current && sequential && width > previous &&
+      !written.querySelector("mark[data-new],del[data-new]") && width - previous < Math.max(700, line.clientWidth);
+    const started = performance.now();
+    const draw = (time: number) => {
+      if (!line.isConnected) return;
+      const progress = animate ? Math.min(1, Math.max(0, time - started) / 295) : 1;
+      show(previous + (width - previous) * progress);
+      g.frame = progress < 1 ? requestAnimationFrame(draw) : 0;
+    };
+    show(animate ? previous : width);
+    if (smooth && (animate || !line.clientWidth)) g.frame = requestAnimationFrame(draw);
+    return () => { stop(); g.cancel = undefined; };
+  }, [n, laneWords, laneWidth, expanded, detailsOpen, held, popOpen]);
   // Dragging a line slides it by hand; the next step of the replay brings the change shown back into view.
   const dragLine = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     const line = e.currentTarget;
     const x = e.clientX;
     const left = line.scrollLeft;
-    glide.current.aims.delete(line);
+    glide.current.cancel?.();
     const move = (ev: PointerEvent) => { line.scrollLeft = left - (ev.clientX - x); };
     const stop = () => {
       window.removeEventListener("pointermove", move);
@@ -265,34 +306,74 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   };
   // "Prije" and "Ponovi" follow only the changes before this one; a resume checkpoint cannot inherit earlier paste marks.
   const peeking = peekAt === n && priorNodes !== null;
+  const pasteHistories = useMemo(() => new Map([...histories].filter(([, entries]) =>
+    entries.some(e => e.entry === "change" && pasted(e.source)))), [histories]);
   const origins = useMemo(() => {
     const shown = peeking ? priorNodes : nodes;
-    return new Map((shown ?? []).map((node) => [node.id,
-      (peeking ? originsBefore : originsAt)(histories.get(node.id) ?? [], n, nodeText(node))] as const));
-  }, [peeking, priorNodes, nodes, histories, n]);
+    return new Map((shown ?? []).flatMap(node => {
+      const history = pasteHistories.get(node.id);
+      if (!history) return [];
+      return [[node.id, (peeking ? originsBefore : originsAt)(history, n, nodeText(node))] as const];
+    }));
+  }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
+  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
+  const [compare, setCompare] = useState(false);
+  const [pinned, setPinned] = useState<{
+    label: string; document: typeof priorDocument; blocks: typeof priorNodes;
+  } | null>(null);
+  const [comparisonSpeed, setComparisonSpeed] = useState<Speed>(1);
+  const referenceNodes = pinned !== null ? pinned.blocks : held || n === 0 ? nodes : priorNodes;
+  const comparedNodes = peeking ? priorNodes : nodes;
+  const differences = useMemo(() => compare && referenceNodes && comparedNodes
+    ? comparePages(referenceNodes, comparedNodes) : null, [compare, referenceNodes, comparedNodes]);
   const next = followingStep(steps, n);
   // Where playback goes on to: inside the session that plays alone, or through the whole work.
   const playNext = followingStep(playSteps, n);
+  // Only the whole work can pause between sessions. A gap isn't a session:
+  // show the checkpoint even in a fast batch, then keep playing.
+  const sessionStops = useMemo(() => {
+    if (portion || !pauseBetweenSessions || !popOpen || scoped !== null || onlySpan || repeatEnd !== null) return null;
+    return new Set(spans.slice(0, -1).map(s => s.last));
+  }, [portion, pauseBetweenSessions, popOpen, scoped, onlySpan, repeatEnd, spans]);
+  const boundaries = useMemo(() => {
+    const indices = new Set(gaps.map(g => g.beforeIndex));
+    if (pauseAtMarks || mode !== "steady") for (const index of markAt) indices.add(index);
+    sessionStops?.forEach(index => indices.add(index));
+    return indices;
+  }, [gaps, pauseAtMarks, mode, markAt, sessionStops]);
   useEffect(() => {
     if (!playing) return;
     // A session that ran out lets go of its bound, so "Nastavi" and the large button play on through the whole work.
     if (playNext === null) { setPlaying(false); setOnly(null); return; }
-    // One key a tick: the fastest speed is 15 ms a key, about one frame of the browser. A tick moves on from the step at or
+    // Batch changes faster than a frame, stopping at the first required mark or repeat boundary. A tick moves on from the step at or
     // before the change shown (playFrom), so the first step is not skipped, and advance never moves past a mark.
-    const delay = stepDelay(speed);
+    const beat = compare ? comparisonBeat(touchedHistories.reduce((size, { history }) => {
+      const row = history.find(e => e.entry === "change" && e.index === n);
+      return row?.entry === "change" ? Math.max(size, row.inserted.length, row.removed.length) : size;
+    }, 0)) / comparisonSpeed : stepDelay(speed);
+    const delay = popOpen ? beat / (mode === "brief" ? 6 : 1) : 320;
     // Before the first step of what plays (the empty sheet, or the work as the session found it) the replay holds a beat.
     const hold = playFrom(playSteps, n) < 0;
-    const tick = hold ? 900 : Math.max(16, delay);
+    const frame = Math.max(16, delay);
+    const tick = hold ? (popOpen ? 900 : 200) : mode === "smart" && !pauseAtMarks && markAt.has(n) ? Math.max(frame, 420) : frame;
     const timer = setTimeout(() => {
-      const to = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(tick / delay), pauseAtMarks ? markAt : null)]!;
+      const candidate = playSteps[advance(playSteps, playFrom(playSteps, n), hold ? 1 : Math.round(frame / delay), boundaries)]!;
+      const to = repeatEnd !== null && repeatEnd >= n ? Math.min(candidate, repeatEnd) : candidate;
       setN(to);
       if (repeatEnd !== null && to >= repeatEnd) { setPlaying(false); setRepeatEnd(null); return; }
-      if (pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
+      if (popOpen && pauseAtMarks && markAt.has(to)) { setPlaying(false); setStoppedAt(to); }
+      else if (sessionStops?.has(to)) setPlaying(false);
     }, tick);
     return () => clearTimeout(timer);
-  }, [playing, playNext, speed, playSteps, n, pauseAtMarks, markAt, repeatEnd]);
+  }, [playing, popOpen, playNext, mode, speed, compare, comparisonSpeed, touchedHistories, playSteps, n, pauseAtMarks, markAt, repeatEnd, sessionStops, boundaries]);
   // ED-REPRODUKCIJA-VIDEO C: when playback stops on a mark by itself, "Nastavi" on the mark's card takes the focus.
+  useEffect(() => {
+    if (!playing || popOpen) return;
+    const pause = () => { if (document.hidden) setPlaying(false); };
+    document.addEventListener("visibilitychange", pause);
+    return () => document.removeEventListener("visibilitychange", pause);
+  }, [playing, popOpen]);
   const [stoppedAt, setStoppedAt] = useState<number | null>(null);
   const goRef = useRef<HTMLButtonElement>(null);
   // The card goes with the mark once playback moves on, so "Nastavi" hands the focus to the play button and the keys keep working.
@@ -312,12 +393,13 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   }, [stoppedAt, n]);
   // The window's sheet follows the writing by itself (Daniel 11. 12.). The sheet's own region is the only thing
   // that scrolls; it moves only when the place written at leaves a calm band, so the page does not twitch at every key.
+  const beforeRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const legendRef = useRef<HTMLButtonElement>(null);
   const [popEl, setPopEl] = useState<HTMLDivElement | null>(null);
   // How the window is shown (REP-5): frame and text size are kept in this browser; the sheet's paper is the shared sheet theme.
-  const { frame, zoom, palette, setFrame, setZoom, setPalette, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
+  const { tint, setTint, frame, zoom, palette, setFrame, setZoom, setPalette, textOnly, setTextOnly, toggleTextOnly } = useReplayDisplay();
   const [lookOpen, setLookOpen] = useState(false);
   const [paragraphId, setParagraphId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -379,11 +461,31 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     if (playing && at >= box.height * 0.65) { stage.scrollTop += at - box.height * 0.58; return; }
     const calm = playing || reducedMotion();
     stage.scrollTo({ top: stage.scrollTop + at - box.height * 0.45, behavior: calm ? "auto" : "smooth" });
-  }, [popOpen, n, playing, follow]);
+  }, [popOpen, n, playing, follow, compare]);
+
+  // Align by block identity rather than by a percentage of two different page lengths.
+  useEffect(() => {
+    const before = beforeRef.current;
+    const after = stageRef.current;
+    if (!compare || !before || !after || !follow) return;
+    const align = () => {
+      const active = after.querySelector<HTMLElement>('[data-focus="on"]') ?? before.querySelector<HTMLElement>('[data-focus="on"]');
+      if (!active) { if (n === 0) before.scrollTop = 0; return; }
+      const selector = '[data-node-id="' + CSS.escape(active.dataset.nodeId!) + '"]';
+      const target = before.querySelector<HTMLElement>(selector);
+      if (!target) { before.scrollTop = after.scrollTop; return; }
+      const box = before.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
+      const offset = after.contains(active) ? active.getBoundingClientRect().top - after.getBoundingClientRect().top : box.height * 0.3;
+      before.scrollTop += rect.top - box.top - Math.max(-rect.height + 24, Math.min(box.height * 0.65, offset));
+    };
+    align();
+    after.addEventListener("scroll", align);
+    return () => after.removeEventListener("scroll", align);
+  }, [compare, n, pinned, follow, zoom, peeking]);
 
   const shownId = scoped ?? change?.blockIds[0] ?? null;
   const shownHistory = useMemo(() => (shownId === null ? null : player.paragraphHistory(shownId)), [player, shownId]);
-  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
 
   // REP-3: the paragraph's number after change `index` (or before it, for a paragraph that change removed).
   // Stable across steps (it depends on the player only), so the panel's cache of numbers is not cleared on every step.
@@ -392,15 +494,56 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     [player],
   );
 
-  const searchIndex = useMemo(() => buildSearchIndex(histories, player.total), [histories, player.total]);
-  useEffect(() => {
-    if (start !== null) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
-  }, [start]);
+  // Opening the paragraph scope also expands the disclosures. Only an explicit
+  // explorer move may drive the session preview, never a change in the full player.
+  const tabAnchor = useRef<{ step: number; y: number } | null>(null);
+  const lastPreview = useRef<number | null>(null);
+  const followSelection = useCallback((step: number) => {
+    const anchor = tabAnchor.current;
+    tabAnchor.current = null;
+    if (anchor?.step === step && lanesRef.current) restoreHeight(lanesRef.current, anchor.y);
+    const nextPreview = detailsOpen ? step : null;
+    if (lastPreview.current === nextPreview) return;
+    lastPreview.current = nextPreview;
+    if (nextPreview === null || nextPreview < 1 || popOpen || scoped !== null) return;
+    setOnly(null);
+    setPlaying(false);
+    setPositioned(true);
+    setN(nextPreview);
+  }, [detailsOpen, popOpen, scoped]);
 
+  const searchIndex = useMemo(() => buildSearchIndex(histories, player.total), [histories, player.total]);
+  // Focus the newly visible window before paint, so an immediate Escape
+  // reaches its key handler even if the opening tap was on a touch screen.
+  useLayoutEffect(() => {
+    if (popOpen) (playRef.current?.disabled ? closeRef : playRef).current?.focus();
+  }, [popOpen]);
+
+  const searchFrom = useRef<HTMLElement | null>(null);
+  const theme = useSheetTheme();
   if (nodes === null) return <p className={replayStyles.state} role="alert">{t.unavailable}</p>;
 
   const ordinal = (id: string) => ordinalIn(nodes, id) ?? ordinalIn(priorNodes, id);
   const peek = peekAt === n;
+  // The single-page replay groups consecutive typing. Here the two pages are
+  // one verified step apart, so highlight only that step, even inside a run.
+  const sheetEdits = () => {
+    if (n === 0 || held || peek) return new Map<string, ParagraphEdit>();
+    if (!compare) return paragraphEdits(touchedHistories, n, nodes);
+    const edits = new Map<string, ParagraphEdit>();
+    const touched = new Set(change?.blockIds);
+    const prior = new Map(priorNodes?.map(node => [node.id, node]));
+    for (const node of nodes) {
+      if (!touched.has(node.id)) continue;
+      const before = prior.get(node.id);
+      const text = nodeText(node);
+      const edit = editOf(before ? nodeText(before) : null, text, text);
+      if (edit) edits.set(node.id, edit);
+    }
+    return edits;
+  };
+  const referenceLabel = pinned?.label ?? (n === 0 || held ? "Početno stanje" : "Prije promjene " + n);
+  const referenceDocument = pinned !== null ? pinned.document : held || n === 0 ? currentDocument : priorDocument;
   // "Ponovi": a paste, delete or replace shows the sheet before it for a moment; typing plays again from before its first key.
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
@@ -431,6 +574,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const choose = (id: string | null) => {
     setOnly(null);
     setPeekAt(null);
+    if (id !== null) setExpanded(true);
     setScoped(id);
     if (id === null) return;
     const own = playable(stepsOf(player.total, player.paragraphHistory(id)));
@@ -443,7 +587,6 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   // A move made on the whole work's controls that leaves the session playing alone ends that session's turn.
   // REP-4: the search reads the record up to its last step, the submission cut, and finds what was taken out as well.
   // The control the search was opened from; the window opens from it when a result is chosen (the window's own opener is `fromRef`).
-  const searchFrom = useRef<HTMLElement | null>(null);
   const openSearch = (from: HTMLElement | null = document.activeElement instanceof HTMLElement ? document.activeElement : null) => { setPlaying(false); searchFrom.current = from; setDialog("search"); };
   const openHelp = () => { setPlaying(false); setDialog("help"); };
   const jumpFromSearch = (to: number) => { setScoped(null); showPop(searchFrom.current); seek(to); };
@@ -453,6 +596,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     setRepeatEnd(null);
     setStoppedAt(null);
     if (to === null) return;
+    if (portion && !steps.includes(to)) setPortion(null);
     if (onlySpan !== null && (to < onlySpan.first || to > onlySpan.last)) setOnly(null);
     setN(to);
   };
@@ -475,7 +619,11 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const tabTo = (number: number) => {
     const span = spans.find((s) => s.number === number);
     if (span === undefined) return;
+    if (lanesRef.current && expanded && lastPreview.current !== span.first) {
+      tabAnchor.current = { step: span.first, y: lanesRef.current.getBoundingClientRect().top };
+    }
     jumpTo(number);
+    revealStep(span.first);
     setSaid(`${m.markerLabel(number)}, ${m.sliderValue(span.first, player.total)}`);
   };
   // A session's own play button (Daniel 10. 12.): that session alone, from its start; pressed again it stops and goes on.
@@ -506,7 +654,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     setRepeatEnd(null);
     setOnly(null);
     // From the end the work plays again from the empty sheet, before the first change.
-    if (next === null && steps[0] !== undefined) setN(scoped === null ? 0 : steps[0]);
+    if (next === null && steps[0] !== undefined) setN(!portion && scoped === null ? 0 : steps[0]);
     setPlaying(true);
   };
   const prev = precedingStep(steps, n);
@@ -516,24 +664,29 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     setStoppedAt(null);
     setRepeatEnd(null);
     setOnly(null);
-    setN(scoped === null ? 0 : steps[0] ?? 0);
+    setN(!portion && scoped === null ? 0 : steps[0] ?? 0);
     setPlaying(steps.length > 0);
   };
   // A control on the page that moves the replay opens the window, where the sheet and the status line are: a move is
   // never made behind a closed window, unseen and unsaid (WCAG 4.1.3).
   // The opened window takes the focus on its play button; with nothing to play that button is off, so its close button does.
-  const focusPop = () => requestAnimationFrame(() => (steps.length > 0 ? playRef : closeRef).current?.focus());
   const showPop = (from: HTMLElement | null) => {
     if (popOpen) return;
     fromRef.current = from;
     setPopOpen(true);
-    focusPop();
+  };
+  const openSession = (button: HTMLElement, number: number) => {
+    jumpOrigin.current = { button, anchorY: button.getBoundingClientRect().top };
+    showPop(button);
+    jumpTo(number);
+    setOnly(number);
   };
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest("[data-tracks]")) return;
     // Over a session's line of words the sideways arrows are the line's own: they slide it, as in any scrolling region
     // (WCAG 2.1.1). The replay stays where it is, and the line is no longer eased back by a glide under way.
     const line = (e.target as Element).closest<HTMLElement>("[data-lane]");
-    if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.aims.delete(line); return; }
+    if (line !== null && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { glide.current.cancel?.(); return; }
     const act = keyAction(e.key, e.target as Element, { ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey, shift: e.shiftKey });
     if (act === null) return;
     // The keys that open a dialog or ask the page for something do not move the replay, so they do not open its window.
@@ -567,7 +720,6 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   const percent = steps.length <= 1 ? 0 : Math.round((place / (steps.length - 1)) * 100);
   const shownMark = held ? null : marks.find((mark) => mark.index === n) ?? null;
   const facts = shownMark === null ? null : markFacts(shownMark, histories, finalNodes);
-  const theme = useSheetTheme();
   const dialogOpen = legendOpen || lookOpen || paragraphId !== null;
   // A dialog gives the focus back to what opened it: "Aa" to its button, a paragraph to the paragraph.
   const closeLook = () => { setLookOpen(false); lookFrom.current?.focus(); };
@@ -604,9 +756,27 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
   };
   // Closing gives focus back to the button that opened the window; a session's button may be gone by then.
   const closePop = () => {
+    setCompare(false);
+    setPinned(null);
+    setPortion(null);
+    setOnly(null);
+    revealStep(held && onlySpan ? onlySpan.first : n || spans[0]?.first || 1);
     setPlaying(false); setLegendOpen(false); setDrawerOpen(false); setPopOpen(false);
     const from = fromRef.current;
     fromRef.current = null;
+    const origin = jumpOrigin.current;
+    jumpOrigin.current = null;
+    if (origin && origin.button.isConnected) {
+      const { button, anchorY } = origin;
+      button.focus({ preventScroll: true });
+      // The history above the list can change height when a different session is selected.
+      const restore = () => {
+        if (!button.isConnected || document.activeElement !== button) return;
+        restoreHeight(button, anchorY);
+      };
+      requestAnimationFrame(() => { restore(); requestAnimationFrame(restore); });
+      return;
+    }
     // A button that opened the window may be gone or disabled by now (the last "Sljedeća promjena").
     (from?.isConnected && !from.matches(":disabled") ? from : openRef.current)?.focus();
   };
@@ -616,7 +786,19 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
     move(value);
     if (drawerOpen) closeDrawer();
   };
-  const scopeChip = onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
+  const beginPortion = (value: string, label: string, indices: number[]) => {
+    const first = indices[0];
+    const baseline = first === undefined || gaps.some(g => g.gap === "resumed" && g.beforeIndex === first) ? null : first - 1;
+    seek(null);
+    setOnly(null);
+    setParagraphScope(null);
+    setPortion({ value, label, baseline, steps: baseline === null ? indices : [baseline, ...indices] });
+    setN(baseline ?? first ?? player.total);
+    setPlaying(first !== undefined);
+    setSaid(first === undefined ? "Nema zabilježenih izmjena poglavlja" : label);
+    playRef.current?.focus({ preventScroll: true });
+  };
+  const scopeChip = portion ? portion.label : onlySpan ? m.markerLabel(onlySpan.number) : scoped === null ? m.scopeChipWhole : m.scopeChip(shownOrdinal);
   const previousMark = precedingStep(markList, n);
   const nextMark = followingStep(markList, n);
   // documentBefore is the verified starting state of this step, including a resume checkpoint.
@@ -656,22 +838,22 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
               {spans.length > 1 && (
                 <div className={styles.tabs} role="group" aria-label={m.sideSessionsTitle}>
                   {spans.map((s) => (
-                    <button key={s.number} type="button" className={styles.tab} aria-current={s.number === shownLane ? "true" : undefined} onClick={() => tabTo(s.number)}>
+                    <button key={s.number} type="button" className={styles.tab} style={{ "--tone": sessionColors[(s.number - 1) % sessionColors.length] } as CSSProperties} aria-current={s.number === shownLane ? "true" : undefined} onClick={() => tabTo(s.number)}>
                       {m.markerLabel(s.number)}
                     </button>
                   ))}
                 </div>
               )}
-              {keysBlock}
             </div>
             {/* The marks' motion is for a change the eye can follow: off at the speeds where a change lasts less than it. */}
             <ol ref={lanesRef} className={styles.laneList} data-motion={!playing || stepDelay(speed) >= 120 ? "full" : "fast"} data-playing={playing ? "true" : "false"}>{spans.filter((s) => s.number === shownLane).map((s) => {
+              const pieces = laneWords.get(s.number) ?? [];
               const share = sessionShare(s.first, s.last, n);
               return (
               <li key={s.number} className={styles.lane} data-here={hereSession?.number === s.number ? "" : undefined}
-                style={{ "--lane-hue": LANE_HUES[(s.number - 1) % LANE_HUES.length] } as CSSProperties}>
+                style={{ "--lane-hue": sessionColors[(s.number - 1) % sessionColors.length] } as CSSProperties}>
                 <div className={styles.laneTop}>
-                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={(e) => { showPop(e.currentTarget); jumpTo(s.number); }}>
+                <button type="button" className={styles.laneHead} aria-current={hereSession?.number === s.number ? "step" : undefined} onClick={() => tabTo(s.number)}>
                   {/* How far the replay is through the session, as a ring round its number. */}
                   <span className={styles.laneRing} aria-hidden="true">
                     <svg viewBox="0 0 34 34" focusable="false">
@@ -691,11 +873,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
                   const on = playing && only === s.number;
                   const label = on ? m.laneStop(s.number) : m.lanePlay(s.number);
                   return (
-                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={(e) => {
-                      // The session plays in the window, where the sheet and the mark's card with "Nastavi" are.
-                      playSession(s.number);
-                      if (!popOpen) { fromRef.current = e.currentTarget; setPopOpen(true); focusPop(); }
-                    }}>
+                    <button type="button" className={styles.lanePlay} data-on={on ? "" : undefined} aria-label={label} title={label} onClick={() => playSession(s.number)}>
                       <svg aria-hidden="true" viewBox="0 0 256 256" width="16" height="16" fill="currentColor"><path d={on ? PAUSE_PATH : PLAY_PATH} /></svg>
                     </button>
                   );
@@ -705,13 +883,14 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
                     sideways wheel or, after Tab, by the arrow keys. */}
                 <div className={styles.laneText} role="group" aria-label={m.laneWords(s.number)} tabIndex={0}
                   data-lane="" data-first={s.first} data-last={s.last} onPointerDown={dragLine} onScroll={(e) => lineScrolled(e.currentTarget)}>
-                  <span className={styles.laneLead} data-lead="" aria-hidden="true" />
-                  {(laneWords.get(s.number) ?? []).map((p) => {
-                    const lead = p.apart ? " " : "";
+                  <span className={styles.written} data-written="">
+                  {pieces.map((p, index) => {
+                    const prior = pieces[index - 1];
+                    const lead = p.apart || (prior && prior.kind !== p.kind) ? " " : "";
                     if (p.kind === "gap") {
-                      return <span key={`g${p.first}`}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
+                      return <span key={`g${p.first}`} hidden={p.first > n}>{" "}<span className={`${styles.pieceGap}${p.first > n ? ` ${styles.pieceAhead}` : ""}`}>{t.gapTitle}</span>{" "}</span>;
                     }
-                    // Read along like karaoke: the words passed full, the change shown lit with the caret after it, the rest faint.
+                    // The prefix ends at the recorded step, including a deletion or a paste as one edit.
                     const c = cutAt(p, n);
                     const Tag = p.kind === "delete" ? "del" : p.kind === "paste" ? "mark" : "span";
                     const big = p.kind === "paste" && bigPiece(p.ends, bigPaste);
@@ -719,18 +898,34 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
                       : p.kind === "paste" ? (big ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
                     const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
                     return (
-                      <span key={`${p.kind}${p.first}`} data-big={big ? "" : undefined}>{lead}
+                      <span key={`${p.kind}${p.first}`} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
-                        {c.now !== "" && <><Tag key={n} className={cls(styles.pieceNow)}>{c.now}</Tag><span className={styles.playhead} aria-hidden="true" data-here="" /></>}
-                        {c.ahead !== "" && <Tag className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
+                        {c.now !== "" && <Tag data-new="" className={cls(styles.pieceNow)}>{c.now}</Tag>}
+                        {c.ahead !== "" && <Tag hidden className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}
                       </span>
                     );
                   })}
+                  {!pieces.length && <span className={styles.noWords}>U ovoj sesiji nema promjena teksta.</span>}
+                  </span>
+                  <span className={styles.playhead} aria-hidden="true" data-here="" />
                   <span className={styles.laneTail} data-tail="" aria-hidden="true" />
                 </div>
               </li>
               );
             })}</ol>
+            {hereSession && <div className={styles.sessionScrub}>
+              <span>{held ? "Početak" : `Promjena ${n}`}</span>
+              <span className={styles.bounds}>{hereSession.first}–{hereSession.last}</span>
+              <input aria-label="Promjena u sesiji" type="range" min={hereSession.first} max={hereSession.last} value={held ? hereSession.first : n}
+                disabled={hereSession.first === hereSession.last} onChange={(e) => {
+                  setOnly(null);
+                  setScoped(null);
+                  revealStep(Number(e.currentTarget.value));
+                  seek(Number(e.currentTarget.value));
+                }} />
+
+            </div>}
+            {keysBlock}
           </section>
         </div>
   );
@@ -747,26 +942,30 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <div>
           <h2 id="rp-pop-open" className={styles.sideTitle}>{m.popTitle}</h2>
           <p className={styles.lanesNote}>{m.popNote}</p>
+          {saved !== null && <button type="button" className={styles.resumePosition} onClick={(event) => {
+            showPop(event.currentTarget);
+            setScoped(null);
+            setOnly(null);
+            seek(saved);
+          }}>{m.resumePosition(saved)}</button>}
         </div>
         {/* The sheet is only in the window, so the window opens even when there is nothing to play. */}
         <button ref={openRef} type="button" className="btn"
           onClick={() => {
             setPopOpen(true);
-            // The button names the whole work, so a chosen paragraph is let go and the whole work's steps are played.
-            const narrowed = scoped !== null;
-            if (narrowed) setScoped(null);
-            if (!playing && wholeSteps.length > 0) {
-              setStoppedAt(null);
-              setOnly(null);
-              if (narrowed || followingStep(wholeSteps, n) === null) setN(0);
-              setPlaying(true);
-            }
-            requestAnimationFrame(() => (wholeSteps.length > 0 ? playRef : closeRef).current?.focus());
+            // Resume has its own action. Full playback always starts before the first change.
+            setScoped(null);
+            setOnly(null);
+            setPeekAt(null);
+            setStoppedAt(null);
+            setRepeatEnd(null);
+            setN(0);
+            setPlaying(wholeSteps.length > 0);
           }}>
           {m.popOpen}
         </button>
       </section>
-      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window=""
+      <div ref={setPopEl} className={`${styles.pop} ${palettes.palette}`} hidden={!popOpen} role="dialog" aria-modal="true" aria-label={m.popTitle} data-rp-window="" data-compare={compare ? "on" : undefined} data-tint={tint ? "on" : undefined}
         data-text-only={textOnly ? "on" : undefined} data-frame={frame} data-palette={palette}
         onKeyDown={(e) => {
           if (e.key === "Tab") { keepFocusIn(e); return; }
@@ -784,19 +983,47 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           else if (textOnly) setTextOnly(false);
           else closePop();
         }}>
-        <TopBar note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
+        <TopBar compare={compare} onCompare={() => {
+          setCompare(!compare);
+          setPinned(null);
+          setPeekAt(null);
+          setPlaying(false);
+        }} note={target?.kind === "place" && start?.index === n ? m.sessionApproximation : null}
           closeRef={closeRef} onClose={closePop} textOnly={textOnly} onTextOnly={toggleTextOnly}
           onSearch={() => openSearch()} onHelp={openHelp}
           onLook={() => { lookFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setLookOpen(true); }} />
       <div className={`${panelStyles.main} ${display.main}`}>
-      <div className={display.stageWrap}>
+      <div className={compare ? display.pair : display.stageWrap}>
+      {compare && <section className={display.version} aria-label="Referentna verzija">
+        <div className={display.versionBar}>
+          <span>{referenceLabel}</span>
+          <button type="button" aria-pressed={pinned !== null} disabled={!referenceNodes}
+            onClick={() => {
+              setPinned(pinned ? null : { label: referenceLabel, document: referenceDocument, blocks: referenceNodes });
+              setPlaying(false);
+            }}>
+            {pinned === null ? "Zadrži ovu verziju" : "Otpusti verziju"}
+          </button>
+        </div>
+        <Stage stageRef={beforeRef} style={{ "--tz": zoom } as CSSProperties}>
+          {referenceNodes ? <Text highlights={differences?.left} nodes={referenceNodes} touched={new Set(held ? [] : change?.blockIds ?? [])}
+            sources={replaySources(referenceDocument)} notesAtFoot origins={new Map()} pasteNow={false} edits={new Map()} />
+            : <p role="status">{t.unavailable}</p>}
+        </Stage>
+      </section>}
+      <div className={compare ? display.version : display.single}>
+      {compare && <div className={display.versionBar}><strong>{peeking ? "Pregled prije promjene " + n : n === 0 || held ? "Početno stanje" : "Nakon promjene " + n}</strong>
+        <span className={display.key} role="group" aria-label="Oznake razlika"><span>Isto</span><span data-diff="removed">Uklonjeno</span><span data-diff="added">Novo</span></span>
+      </div>}
       <Stage stageRef={stageRef} style={{ "--tz": zoom } as CSSProperties}>
-          <Text nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? player.documentBefore(n) : player.documentAt(n))} origins={origins}
+          <Text highlights={differences?.right} nodes={peek && priorNodes !== null ? priorNodes : nodes} touched={new Set(n > 0 && !held && !peek ? change?.blockIds ?? [] : [])} sources={replaySources(peeking ? priorDocument : currentDocument)} origins={origins}
             notesAtFoot
             onOpenParagraph={openParagraph} openHint={(id) => dm.paragraphTitle(ordinal(id))}
             pasteNow={n > 0 && !held && !peek && change !== null && pasted(change.source)}
-            edits={n > 0 && !held && !peek ? paragraphEdits(touchedHistories, n, nodes) : new Map<string, ParagraphEdit>()} />
+            edits={sheetEdits()} />
       </Stage>
+      {popOpen && !peek && <SelectionReplay key={n} stage={stageRef} nodes={nodes} histories={histories} at={n} pause={setPlaying}
+        play={(indices, partial) => beginPortion("selection", partial ? "Odabir (djelomično)" : "Označeni tekst", indices)} />}
       {popOpen && playing && !follow && (
         <button type="button" className={display.follow} onClick={() => setFollow(true)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
@@ -805,6 +1032,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           {dm.follow}
         </button>
       )}
+      </div>
       </div>
       <MobileRow buttonRef={drawerButton} annotation={annotation} kind={rowKind} ordinal={shownOrdinal} before={rowBefore}
         peek={peeking} {...(canPeek ? { onPeek: () => showBefore(!peeking) } : {})} onOpen={(from) => { drawerFrom.current = from; setDrawerOpen(true); }} />
@@ -822,13 +1050,19 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       <Deck scope={scopeChip} n={n} total={player.total} playing={playing} noSteps={steps.length === 0} playRef={playRef} onToggle={toggle}
         scopePicker={(
           <select aria-label={m.scopeChoice} data-rp-scope=""
-            value={onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`}
+            value={portion ? portion.value : onlySpan ? `s:${onlySpan.number}` : scoped === null ? "" : `p:${scoped}`}
             onChange={(e) => {
               const value = e.currentTarget.value;
+              const chapter = chapters.find(c => c.value === value);
+              if (chapter) {
+                beginPortion(value, chapter.label, allChanges.filter(c => c.blockIds.some(id => chapter.ids.has(id))).map(c => c.index));
+                return;
+              }
               if (value.startsWith("s:")) { playSession(Number(value.slice(2))); return; }
               seek(null);
               choose(value === "" ? null : value.slice(2));
             }}>
+            {portion?.value === "selection" && <option value="selection">{portion.label}</option>}
             {scopeOptions}
           </select>
         )}
@@ -843,9 +1077,12 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         )}
         atFirst={n === steps[0]} atLast={n === steps[steps.length - 1]} canStepBack={prev !== null} canStepForward={next !== null}
         onFirst={() => seek(steps[0] ?? null)} onBack={() => seek(prev)} onForward={() => seek(next)} onLast={() => seek(steps[steps.length - 1] ?? null)}
-        onRestart={restart} speed={speed} onSpeed={setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
-        rail={<Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={spans} histories={histories} changes={allChanges} percent={percent}
-          session={hereSession?.number ?? null} onSeek={seek} />}
+        onRestart={restart} mode={mode} onMode={setMode} speed={compare ? comparisonSpeed : speed} onSpeed={compare ? setComparisonSpeed : setSpeed} pauseAtMarks={pauseAtMarks} onPauseAtMarks={setPauseAtMarks}
+        rail={<V5Timeline pause={() => setPlaying(false)} spans={!portion && scoped === null ? spans : []} pieces={laneWords} large={bigPaste} n={n}
+          total={player.total} session={hereSession?.number ?? null} seek={seek}>
+          <Rail steps={steps} place={place} n={n} total={player.total} held={held} spans={portion ? [] : spans} histories={histories} changes={allChanges} percent={percent}
+          session={hereSession?.number ?? null} onSeek={seek} />
+        </V5Timeline>}
         foot={(
         <div className={styles.legend}>
           {/* The work's totals sit in the deck with the rail (Daniel 10. 12.). No count of characters by origin (D-127,
@@ -875,6 +1112,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             {settings ? (
               <div className={styles.options}>
                 <label><input type="checkbox" checked={pauseAtMarks} onChange={(e) => setPauseAtMarks(e.currentTarget.checked)} />{m.pauseAtMarks}</label>
+                {spans.length > 1 && <label><input type="checkbox" checked={pauseBetweenSessions} onChange={(e) => setPauseBetweenSessions(e.currentTarget.checked)} />{m.pauseBetweenSessions}</label>}
                 <button type="button" disabled={previousMark === null} onClick={() => { seek(previousMark); closeLegend(); }}>{m.prevMarked}</button>
                 <button type="button" disabled={nextMark === null} onClick={() => { seek(nextMark); closeLegend(); }}>{m.nextMarked}</button>
                 <button type="button" disabled={steps.length === 0} onClick={() => { restart(); closeLegend(); }}>{m.restart}</button>
@@ -884,7 +1122,9 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             {spans.length > 0 && (
               <p>{spans.length} {m.totalsSessions(spans.length)}, {player.total} {m.totalsChanges(player.total)}</p>
             )}
+            <p>{m.timing}</p>
             <dl className={styles.legendList}>
+              <div><dt><ins className={`${styles.keySample} ${styles.replaced}`} aria-hidden="true">{LEGEND_SAMPLE}</ins></dt><dd><b>{m.replacement}</b>{m.replacementNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keyPaste} /></dt><dd><b>{m.popKeyPaste}</b>{m.popKeyPasteNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keyDelete} /></dt><dd><b>{m.popKeyDelete}</b>{m.popKeyDeleteNote}</dd></div>
               <div><dt><i aria-hidden="true" className={styles.keySession} /></dt><dd><b>{m.popKeySession}</b>{m.popKeySessionNote}</dd></div>
@@ -899,7 +1139,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           popEl,
         )}
         {lookOpen && popEl !== null && createPortal(
-          <LookDialog palette={palette} onPalette={setPalette} frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
+          <LookDialog tint={tint} onTint={setTint} palette={palette} onPalette={setPalette} frame={frame} onFrame={setFrame} sheet={theme} onSheet={setSheetTheme} zoom={zoom} onZoom={setZoom} onClose={closeLook} />,
           popEl,
         )}
         {paragraphId !== null && popEl !== null && createPortal(
@@ -907,7 +1147,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
             trail={{ history: paragraphHistory, at: peeking ? n - 1 : n, text: paragraphNode ? nodeText(paragraphNode) : "" }}
             isScoped={scoped === paragraphId} narrowed={scoped !== null}
             onOnly={() => { choose(paragraphId); closeParagraph(); }} onWhole={() => { choose(null); closeParagraph(); }}
-            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
+            onJump={(index) => { setPeekAt(null); setScoped(paragraphId); setExpanded(true); seek(index); closeParagraph(); }} onClose={closeParagraph} />,
           popEl,
         )}
       <p aria-live="polite" role="status" className={styles.status}>
@@ -917,10 +1157,68 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         <span className="visually-hidden"> {spoken}</span>
       </p>
       </div>
+      {spans.length > 0 && <Tracks spans={spans} histories={histories} current={positioned ? n : 0} session={positioned ? shownLane : spans[0]!.number}
+        onPick={revealStep} onLocalPlay={() => setPlaying(false)} blocked={popOpen || dialog !== null || playing}
+        expanded={expanded} onExpand={() => {
+          const first = spans[0]?.first ?? 0;
+          setPlaying(false);
+          setOnly(null);
+          setScoped(null);
+          lastPreview.current = null;
+          setCursor(null);
+          setExploreAt(first);
+          setDetailsOpen(false);
+          setExpanded(!expanded);
+          if (!expanded) requestAnimationFrame(() => {
+            const heading = document.getElementById("rp-explore-title");
+            heading?.focus({ preventScroll: true });
+            heading?.scrollIntoView?.({ block: "start" });
+          });
+        }}
+        onOpen={(from, number, change) => {
+          showPop(from);
+          if (change === undefined) playSession(number);
+          else { setScoped(null); setOnly(null); seek(change); }
+        }} />}
+      <div id="rp-details" hidden={spans.length > 0 && !expanded}>
+      {expanded && <Explore changes={allChanges} histories={histories} spans={spans} bookmarks={bookmarks} initial={exploreAt} cursor={cursor} searchIndex={searchIndex} onSelection={followSelection}
+        onClose={() => {
+          setPlaying(false);
+          setExpanded(false);
+          document.querySelector<HTMLButtonElement>('[aria-controls="rp-details"]')?.focus();
+        }}
+        onOpen={(button, index) => { showPop(button); setOnly(null); setScoped(null); seek(index); }} />}
+      <details className={`${exploreCss.more} ${styles.journal}`} open={spans.length === 0 || scoped !== null || detailsOpen}
+        onToggle={(e) => { if (e.target !== e.currentTarget) return;
+          setDetailsOpen(e.currentTarget.open);
+          if (!e.currentTarget.open && !popOpen) setPlaying(false); }}>
+      <summary>Detalji sesija i povijest odlomaka</summary>
       {sessionsCard}
       <p aria-live="polite" className="visually-hidden" data-said="">{popOpen ? "" : said}</p>
       {/* The rest of the controls and notes, closed until asked for (Daniel 10. 12.: fewer frames). */}
       <div className={styles.folds}>
+      {shownId !== null && !held && (
+        // A paragraph the reader chose asks for its history, so the card comes open; otherwise it stays closed.
+        <Fold id="replay-history" open={scoped !== null || detailsOpen} title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
+          {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
+            <ol className={styles.versions} aria-labelledby="replay-history">
+              {rows.map((row, i) => row.row === "gap"
+                ? <li key={i} className={styles.breakNote}>{row.text}</li>
+                : <li key={i}>
+                  <div className={styles.stamp}>
+                    <strong>{row.label}</strong>
+                    <span><span className="visually-hidden">{t.historyOrigin} </span>{row.source}</span>
+                  </div>
+                  <div>
+                    <p>{row.text}</p>
+                    <small>{row.replacedBy === t.historyNotYet || row.replacedBy === t.historyInGap ? row.replacedBy : <>Zamjenjuje je {row.replacedBy}</>}</small>
+                  </div>
+                </li>)}
+            </ol>
+          )}
+          <p className={replayStyles.meta}>{t.historyNote}</p>
+        </Fold>
+      )}
       <Fold id="rp-more" title={m.moreTitle}>
       <div className={stack.stack}>
       <div className={styles.ctl}>
@@ -932,7 +1230,7 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
               <option value="">{m.jumpUnavailable}</option>
             </select>
           ) : (
-            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") { showPop(e.currentTarget); jumpTo(Number(e.currentTarget.value)); } }}>
+            <select className="input" value="" onChange={(e) => { if (e.currentTarget.value !== "") { openSession(e.currentTarget, Number(e.currentTarget.value)); } }}>
               <option value="">{m.jumpChoose}</option>
               {spans.map((s) => <option key={s.number} value={s.number}>{m.jumpOption(s.number, sessionDate(s.startedAt))}</option>)}
             </select>
@@ -945,23 +1243,6 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
       </div>
       </Fold>
 
-      {shownId !== null && (
-        // A paragraph the reader chose asks for its history, so the card comes open; otherwise it stays closed.
-        <Fold id="replay-history" open={scoped !== null} title={shownOrdinal === null ? t.historyTitleDeleted : fill(t.historyTitle, { k: shownOrdinal })}>
-          {rows.length === 0 ? <p className={replayStyles.meta}>{t.historyNone}</p> : (
-            // Scrolls sideways on a narrow screen, so it takes keyboard focus (WCAG 2.1.1).
-            <div className={replayStyles.tableWrap} tabIndex={0} role="region" aria-labelledby="replay-history">
-              <table className={replayStyles.table}>
-                <thead><tr><th scope="col">{t.historyVersion}</th><th scope="col">{t.historyReplaced}</th><th scope="col">{t.historyOrigin}</th></tr></thead>
-                <tbody>{rows.map((row, i) => row.row === "gap"
-                  ? <tr key={i}><td colSpan={3} className={replayStyles.gapRow}>{row.text}</td></tr>
-                  : <tr key={i}><td>{`${row.label}: ${row.text}`}</td><td>{row.replacedBy}</td><td><span className={replayStyles.srcTag}>{row.source}</span></td></tr>)}</tbody>
-              </table>
-            </div>
-          )}
-          <p className={replayStyles.meta}>{t.historyNote}</p>
-        </Fold>
-      )}
       <Fold id="replay-scope" title={t.scopeTitle}>
         <div className={replayStyles.row}>
           <SegmentedControl slide label={t.scopeTitle} value={scoped === null ? "whole" : "one"}
@@ -982,9 +1263,8 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
           <ul className={replayStyles.gapList}>{spans.map((s) => (
             <li key={s.number}>
               <span>{m.sessionRow(s.number, sessionDate(s.startedAt), `${m.sessionLength(sessionMinutes(s))}, ${m.sessionChanges(s.first, s.last)}`)}</span>
-              {hereSession?.number === s.number
-                ? <span className={replayStyles.meta}>{m.sessionNow}</span>
-                : <button type="button" className={"btn secondary"} onClick={(e) => { showPop(e.currentTarget); jumpTo(s.number); }}>{m.sessionGo(s.number)}</button>}
+              <button type="button" className="btn secondary" aria-current={hereSession?.number === s.number ? "true" : undefined}
+                onClick={(e) => openSession(e.currentTarget, s.number)}>{m.sessionGo(s.number)}</button>
             </li>
           ))}</ul>
           <p className={replayStyles.meta}>{m.timeNote}</p>
@@ -1005,14 +1285,18 @@ export function N09Player({ player, sessions = [], target = null, intro, pasteAb
         </Fold>
       )}
       </div>
+      </details>
+      </div>
     </div>
   );
 }
 
 /** N-09 page: the shared page frame, the state of the reading, the player (controls card, sheet, history, scope) and the foot line. */
 export default function ReplayPage({ documentId, session, workHref }: { documentId: string; session: SessionMark | null; workHref: string }) {
-  const { outcome, retry, current } = useReplay(documentId, session);
   const entry = useReplayEntry(workHref, "teacher");
+  const scope = positionScope(session?.tag, "teacher", documentId, entry.submittedRevision);
+  const { outcome, retry, current } = useReplay(documentId, session, entry.submittedRevision === undefined
+    ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   // F4-NAS-R12: the student, the kind of work and the assignment's title under the heading.
   const crumb = useTaskCrumb(documentId);
@@ -1024,7 +1308,7 @@ export default function ReplayPage({ documentId, session, workHref }: { document
       ? <PageState kind="empty" text={m.empty} />
       : (
         <>
-          <N09Player key={JSON.stringify([documentId, entry.target])} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
+          <N09Player key={JSON.stringify([documentId, entry.target, scope, player.total])} positionKey={scope} positionSession={session} target={entry.target} player={player} sessions={sessions} intro={sessions.length > 0 ? m.introSessions : m.intro}
             pasteAbove={pasteAbove} />
           <p className="meta">{m.foot}</p>
         </>

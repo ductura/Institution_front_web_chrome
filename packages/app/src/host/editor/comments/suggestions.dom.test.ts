@@ -7,11 +7,19 @@ import { EditorState } from "@tiptap/pm/state";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { IsolatedEdit } from "../../../../../../src/components/editor/isolated-edit.ts";
 
 import { editorSuggestionsHr as s } from "../../../../../../src/components/editor/suggestions/index.ts";
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
 import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
+import { acceptedSuggestion, isolatedSuggestionEdit } from "../../../../e2e/fixtures/suggestion-edit";
+
+const isolation = vi.hoisted(() => ({ port: null as IsolatedEdit | null }));
+vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (original) => ({
+  ...(await original<typeof import("../../../../../../src/components/editor/LocalDocument.tsx")>()),
+  useLocalIsolatedEditIfAny: () => isolation.port,
+}));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const SID = "cccccccc-0000-4000-8000-000000000001";
@@ -20,13 +28,14 @@ const row = (state: string) => ({ suggestionId: SID, anchor: ANCHOR, text: "komp
 
 describe("proposals in the student's Comments card", () => {
   let root: Root | undefined;
-  afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; vi.unstubAllGlobals(); });
+  afterEach(() => { act(() => root?.unmount()); isolation.port = null; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
   const mount = async (reply: (url: string, body: Record<string, unknown>) => Response, submitted = false, editor: unknown = null) => {
     const seen: string[] = [];
     const route = fakeRoute({}, (url, body) => { seen.push(url.split("/").at(-1)!); return reply(url, body); });
     vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", route.fetchImpl);
+    isolation.port = editor ? isolatedSuggestionEdit(editor) : null;
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -64,19 +73,21 @@ describe("proposals in the student's Comments card", () => {
       return { editor, text: () => state.doc.textContent, code };
     };
     const ok = fake(200);
-    const first = await mount((url) => url.endsWith("/list") ? json(200, { suggestions: [row("pending")] }) : json(200, { suggestionId: SID, state: "accepted", baseHash: "a".repeat(64), text: "x", change: { source: "teacher-suggestion", suggestionId: SID, nodeId: ANCHOR.nodeId, start: 8, end: 27, removed: "", inserted: "" } }), false, ok.editor);
+    const first = await mount((url) => url.endsWith("/list") ? json(200, { suggestions: [row("pending")] }) : json(200, acceptedSuggestion()), false, ok.editor);
     await act(async () => { button(first.host, s.accept)!.click(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(ok.text()).toBe("Tema je kompostiranje u kućanstvu u gradu"); });
     expect(first.seen).toEqual(["list", "accept", "list"]);
     expect(ok.text()).toBe("Tema je kompostiranje u kućanstvu u gradu");
     act(() => root?.unmount());
     const stale = fake(409);
     const second = await mount((url) => url.endsWith("/list") ? json(200, { suggestions: [row("pending")] }) : json(409), false, stale.editor);
     await act(async () => { button(second.host, s.accept)!.click(); });
+    await vi.waitFor(async () => { await act(async () => {}); expect(second.host.textContent).toContain(s.errors.conflict); });
     expect(stale.text()).toBe("Tema je kućno kompostiranje u gradu");
     expect(second.host.textContent).toContain(s.errors.conflict);
   });
 
-  it("text typed while the server answers: the place is found again, never reused", async () => {
+  it("a changed boundary while the server answers preserves the new text and does not mix in the suggestion", async () => {
     const schema = new Schema({
       nodes: { doc: { content: "paragraph+" }, text: { group: "inline" }, paragraph: { content: "text*", group: "block", attrs: { nodeId: { default: null } } } },
     });
@@ -86,10 +97,12 @@ describe("proposals in the student's Comments card", () => {
     const { host } = await mount((url) => {
       if (url.endsWith("/list")) return json(200, { suggestions: [row("pending")] });
       state = state.apply(state.tr.insertText("Uvod. ", 1)); // typed before the place while the request was out
-      return json(200, { suggestionId: SID, state: "accepted", baseHash: "a".repeat(64), text: "x", change: { source: "teacher-suggestion", suggestionId: SID, nodeId: ANCHOR.nodeId, start: 8, end: 27, removed: "", inserted: "" } });
+      return json(200, acceptedSuggestion());
     }, false, editor);
     await act(async () => { button(host, s.accept)!.click(); });
-    expect(state.doc.textContent).toBe("Uvod. Tema je kompostiranje u kućanstvu u gradu");
+    await vi.waitFor(async () => { await act(async () => {}); expect(host.textContent).toContain(s.errors.conflict); });
+    expect(state.doc.textContent).toBe("Uvod. Tema je kućno kompostiranje u gradu");
+    expect(host.textContent).toContain(s.errors.conflict);
   });
 
   it("a submitted work shows proposals but offers no action", async () => {

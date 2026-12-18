@@ -86,6 +86,21 @@ export function StudentDock({ active, shown, onPick, inSheet = false, readOnly =
   </nav>;
 }
 
+const keyboardPath = "M2 2l20 20M9 5h11a2 2 0 0 1 2 2v9M2 7v10a2 2 0 0 0 2 2h12M6 9h.01M6 12h.01M9 12h.01M15 9h.01M18 9h.01M18 12h.01M8 16h5";
+
+// Wide phones use the toolbar instead of the portrait dock.
+export function LandscapeKeyboardButton() {
+  const editor = useLocalEditorIfAny();
+  if (!editor || editor.isDestroyed) return null;
+  return <button type="button" className={styles.landscapeKeyboard} aria-label="Spusti tipkovnicu" title="Spusti tipkovnicu"
+    onMouseDown={event => event.preventDefault()} onClick={() => {
+      if (!editor.isDestroyed && editor.isEditable) editor.view.dom.blur();
+    }}>
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d={keyboardPath} /></svg>
+  </button>;
+}
+
 // Use the same editor commands and the toolbar's own handlers, including tools folded into Više.
 // Keep the text selection while tapping the keys and preserve native keyboard access to each key.
 function TypingKeys({ editor, dismiss, mentor }: { editor: Editor; dismiss: () => void; mentor?: () => void }) {
@@ -125,6 +140,6 @@ function TypingKeys({ editor, dismiss, mentor }: { editor: Editor; dismiss: () =
     {key("comment", "Pitanje mentoru", () => row("comment"), "M21 15a3 3 0 0 1-3 3H8l-5 4V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3zM7 8h10M7 12h6")}
     {hasSelection && mentor && key("mentor", t.dock.mentor, mentor, marks.mentor)}
     {key("more", "Svi alati", () => requestDialog("palette"), "", !palette)}
-    {key("keyboard", "Spusti tipkovnicu", dismiss, "M2 2l20 20M9 5h11a2 2 0 0 1 2 2v9M2 7v10a2 2 0 0 0 2 2h12M6 9h.01M6 12h.01M9 12h.01M15 9h.01M18 9h.01M18 12h.01M8 16h5")}
+    {key("keyboard", "Spusti tipkovnicu", dismiss, keyboardPath)}
   </>;
 }

@@ -220,8 +220,11 @@
     window.addEventListener('studio-discussion',update);
     return ()=>window.removeEventListener('studio-discussion',update);
   }
+  // Keep the new criterion separate from edits to each criterion and round.
+  const criterionKey=c=>ui(c).form==='new'?'new':which(c);
+  const showCriterion=c=>realReview(c)?c.redraw():c.refresh();
   function pickCriterion(c,key){
-    const u=ui(c);u.criterionDraft=null;u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
+    const u=ui(c);u.picked=key;u.rubricBlock='';u.form='';u.confirm='';u.link=false;
   }
   function status(k,role,c){
     if(realReview(c)){
@@ -290,7 +293,7 @@
     }
     const k=active(c),locked=lockedCriterion(c,k);
     const total=a.criteria.length,done=a.criteria.filter(x=>x.answers[role]).length;
-    const editing=u.form==='edit',spec=u.criterionDraft||(editing?k:null);
+    const editing=u.form==='edit',spec=(realReview(c)&&u.criterionDrafts?.get(criterionKey(c)))||(editing?k:null);
     const left=`<aside class="d-card d-stack as-rail"><div class="d-between"><h3>Kriteriji</h3><span class="d-note">${done} / ${total} ${realReview(c)&&done?'procijenjeno':'predano'}</span></div>
       <div class="as-steps" aria-hidden="true">${a.criteria.map(x=>`<i class="${x.answers[role]?'complete':''}"></i>`).join('')}</div>
       <div class="as-rail-list">${a.criteria.map((x,i)=>`<button type="button" class="as-nav" data-do="as-pick" ${idAttr(x.id)} aria-pressed="${x.id===k.id&&!u.form}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x.title)}<small>${h(status(x,role,c))} · Odlomci ${x.links.length}</small></span>${icon(x.answers[role]?'CircleCheck':'ChevronRight',16)}</button>`).join('')}</div>
@@ -334,23 +337,28 @@
         return c.root.closest('.d30')?.querySelector('[data-sys=teacher]')?.focus();
       case 'as-pick':{
         const keyboard=realReview(c)&&el.matches?.(':focus-visible');
-        pickCriterion(c,id);c.refresh();
+        pickCriterion(c,id);showCriterion(c);
         if(keyboard)c.root.querySelector('.as-nav[aria-pressed=true]')?.focus({preventScroll:true});
         return
       }
-      case 'as-cancel':pickCriterion(c,k.id);return c.refresh();
+      case 'as-cancel':
+        if(u.form)u.criterionDrafts?.delete(criterionKey(c));
+        pickCriterion(c,k.id);return showCriterion(c);
       case 'as-go-standards':return c.go('standards');
       case 'as-toggle':return c.toggleRole();
-      case 'as-new':if(c.teacher){if(u.form!=='new')u.criterionDraft=null;u.form='new';u.link=false;c.refresh()}return;
-      case 'as-edit':if(canEdit){u.form='edit';c.refresh()}return;
+      case 'as-new':if(c.teacher){u.form='new';u.link=false;showCriterion(c)}return;
+      case 'as-edit':if(canEdit){u.form='edit';showCriterion(c)}return;
       case 'as-save-criterion':{
         if(!c.teacher)return;
         const title=read(c,'title'),desc=read(c,'desc');
         if(!title||!desc)return err(c,'Upiši naziv i uvjet kriterija.');
         if(a.criteria.some(x=>x.title.toLowerCase()===title.toLowerCase()&&!(u.form==='edit'&&x.id===k.id)))return err(c,'Kriterij s tim nazivom već postoji.');
+        const key=criterionKey(c);
         if(u.form==='new'){
           const row=criteria(c,title,desc);a.criteria.push(row);pickCriterion(c,row.id)
-        }else if(canEdit){Object.assign(k,{title,desc});pickCriterion(c,k.id)}
+        }else if(canEdit&&u.form==='edit'){Object.assign(k,{title,desc});pickCriterion(c,k.id)}
+        else return;
+        u.criterionDrafts?.delete(key);
         c.refresh('Kriterij je spremljen.');return
       }
       case 'as-link':if(canEdit){u.link=true;c.refresh()}return;
@@ -391,13 +399,14 @@
     if(round)root.closest('.d30')?.querySelector('#d-teacher [data-do=as-assessment-info]')?.after(round);
     if(realReview(c)&&root.querySelector('#as-title')){
       const title=root.querySelector('#as-title'),desc=root.querySelector('#as-desc');
-      const remember=()=>{ui(c).criterionDraft={title:title.value,desc:desc.value}};
+      const key=criterionKey(c),drafts=ui(c).criterionDrafts??=new Map();
+      const remember=()=>drafts.set(key,{title:title.value,desc:desc.value});
       title.oninput=remember;
       desc.oninput=remember;
     }
     root.querySelector('#as-choose')?.addEventListener('change',e=>{
       const focused=realReview(c)&&e.target===root.ownerDocument.activeElement;
-      pickCriterion(c,e.target.value);c.refresh();
+      pickCriterion(c,e.target.value);showCriterion(c);
       if(focused)root.querySelector('#as-choose')?.focus({preventScroll:true});
     });
     root.querySelector('#as-paragraph')?.addEventListener('change',e=>{root.querySelector('#as-clip').textContent=para(c).find(x=>x.id===e.target.value)?.text||''});
@@ -420,6 +429,20 @@
   }
   const blindTarget=c=>para(c).find(x=>x.id===(ui(c).blindId||(c.privateReview&&c.selected)))||para(c)[0];
   const blindKey=c=>'blind-'+blindTarget(c)?.id;
+  // Compare the reviewed passage without putting its contents in private notes.
+  function passageTag(block){
+    let hash=2166136261;
+    for(let i=0;i<block.text.length;i++)hash=Math.imul(hash^block.text.charCodeAt(i),16777619);
+    return block.text.length+'-'+(hash>>>0);
+  }
+  function reviewChange(c,block,tag,action,saved=false){
+    if(!realReview(c)||!block||(!tag&&!saved)||tag===passageTag(block))return action;
+    const label=tag?'Odlomak je izmijenjen. Provjeri novi tekst.':'Stariji osvrt. Provjeri sadašnji odlomak.';
+    return `<details class="as-changed"><summary>${label}</summary>
+      <div class="d-stack"><div class="d-quote">${h(mask(c,block.text))}</div>
+      ${small('Osvrt je i dalje privatan. Slanje potvrđuješ zasebno.')}
+      <div>${action}</div></div></details>`;
+  }
   function blind(c){
     const {code,notes}=state(c).blind,list=para(c),focus=blindTarget(c),u=ui(c);
     // The teacher menu comments on this passage. Keep the workspace selection for other tools.
@@ -440,14 +463,14 @@
       ${c.comment&&!visible.length?`<span class="as-signature">${badge('Bez potpisa','EyeOff')}${signature}</span>`:signature||badge('Bez potpisa','EyeOff')}</div>
       <div class="d-quote">${h(short(mask(c,focus.text),134))}</div>
       ${field('as-blind-note','Povratna informacija',mask(c,u.drafts[blindKey(c)]),'Što bi čitatelju pomoglo da bolje razumije ovaj dio?','area','maxlength="2000" '+preview)}
-      <div class="d-row">${c.privateReview&&!c.comment?'':button('as-blind-share',publish,'Check','primary',preview)}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
+      <div class="d-row">${c.privateReview&&!c.comment?'':reviewChange(c,focus,u.blindTags?.[focus.id],button('as-blind-share',publish,'Check','primary',preview))}${button('as-blind-draft','Spremi nacrt','Save','soft')}</div>
       </aside>`:'';
     const feed=visible.slice().reverse().map(n=>{
       const idx=list.findIndex(x=>x.id===n.block);
       return `<section class="as-entry"><div class="d-between"><strong>${idx===-1?'Uklonjen odlomak':'Odlomak '+(idx+1)}</strong>${badge(!c.privateReview&&n.shared?'Podijeljeno':'Nacrt')}</div>
         ${escLines(mask(c,n.text))}<div class="d-row">
         ${idx===-1?'':button('as-blind-pick','Pronađi','ScanText','quiet',idAttr(idx))}
-        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview):''}</div></section>`;
+        ${(c.privateReview?c.comment&&idx!==-1:!n.shared)&&c.teacher?reviewChange(c,list[idx],n.passageTag,button('as-blind-publish',publish,'Eye','soft',idAttr(n.id)+' '+preview),true):''}</div></section>`;
     }).join('');
     return `<div class="d-stack"><div class="d-between"><div class="d-row">${badge('Rad '+code,'EyeOff')}${small('Prikaz skriva poznata imena i adrese e-pošte. Sadržaj može odati identitet.')}</div></div>
       <div class="d-split">${body}<div class="d-stack">${form}<section class="d-card d-stack"><h2>Osvrti · ${visible.length}</h2>
@@ -458,7 +481,7 @@
     const list=para(c),ch=[...new Set(list.map(b=>b.chapter))];
     const target=absolute??(ch.indexOf(blindTarget(c)?.chapter)+offset);
     const dest=list.find(b=>b.chapter===ch[target]);
-    if(dest){ui(c).blindId=dest.id;c.refresh()}
+    if(dest){ui(c).blindId=dest.id;realReview(c)?c.redraw():c.refresh()}
   }
   register('blind',{render:blind,firstText:passive,action(c,cmd,el){
     const {notes}=state(c).blind,u=ui(c),id=el.dataset.id;
@@ -471,7 +494,7 @@
     }
     if(cmd==='as-blind-pick'){
       const locate=realReview(c)&&(el.closest('.as-entry')||el.matches(':focus-visible'));
-      u.blindId=para(c)[+id]?.id;c.refresh();
+      u.blindId=para(c)[+id]?.id;realReview(c)?c.redraw():c.refresh();
       if(locate)c.root.querySelector('.as-blind-line[aria-pressed=true]')?.focus();
       return;
     }
@@ -489,7 +512,13 @@
       }
       if(c.privateReview&&cmd==='as-blind-share')return c.comment?.(blindTarget(c).id,text);
       const keyboard=realReview(c)&&el.matches?.(':focus-visible');
-      notes.push({id:c.uid(),block:blindTarget(c).id,text,shared:cmd==='as-blind-share'});
+      const block=blindTarget(c);
+      const note={id:c.uid(),block:block.id,text,shared:cmd==='as-blind-share'};
+      if(realReview(c)){
+        note.passageTag=u.blindTags?.[block.id]||passageTag(block);
+        if(u.blindTags)delete u.blindTags[block.id];
+      }
+      notes.push(note);
       delete u.drafts[blindKey(c)];c.refresh(cmd==='as-blind-share'?'Osvrt je vidljiv studentu.':'Nacrt je spremljen.');
       if(keyboard)c.root.querySelector('.as-entry [data-do=as-blind-pick]')?.focus();
     }
@@ -499,7 +528,15 @@
       choosePart(c,0,+e.target.value);
       if(focused)c.root.querySelector('#as-ch')?.focus({preventScroll:true});
     });
-    c.root.querySelector('#as-blind-note')?.addEventListener('input',e=>{ui(c).drafts[blindKey(c)]=e.target.value});
+    c.root.querySelector('#as-blind-note')?.addEventListener('input',e=>{
+      const u=ui(c),block=blindTarget(c);
+      u.drafts[blindKey(c)]=e.target.value;
+      if(realReview(c)){
+        const tags=u.blindTags??={};
+        if(e.target.value.trim())tags[block.id]??=passageTag(block);
+        else delete tags[block.id];
+      }
+    });
   }});
 
 
@@ -518,6 +555,16 @@
   ];
   let library;
   function sets(c){
+    if(realReview(c)){
+      // Browsing an example must not copy its fictional passages into a later private save.
+      const u=ui(c);
+      if(!u.sets){
+        const merged=new Map(defaultSets().map(s=>[s.id,s]));
+        for(const s of state(c).collection||[])merged.set(s.id,s);
+        u.sets=[...merged.values()];
+      }
+      return u.sets;
+    }
     if(c.privateReview)return state(c).collection??=defaultSets();
     if(library)return library;
     try{
@@ -528,7 +575,11 @@
   }
   function saveSets(c){
     const u=ui(c);
-    u.stdForm='';u.sampleFilter='';u.example=null;
+    delete u.stdDraft;u.stdForm='';u.sampleFilter='';u.example=null;
+    if(realReview(c)){
+      const saved=state(c).collection??=[],edited=selectedSet(c);
+      if(edited&&!saved.includes(edited))saved.push(edited);
+    }
     if(c.privateReview)return c.refresh(realReview(c)?'Zbirka je spremljena u privatne bilješke.':undefined);
     try{window.localStorage.setItem(SETS,JSON.stringify(sets(c)));c.refresh('Zbirka je spremljena u ovom pregledniku.')}
     catch{c.refresh('Zbirka je dostupna samo dok je otvorena ova stranica.')}
@@ -549,7 +600,7 @@
       ${small('Odlomci, procjene i imena ostat će u radu.')}${finish('Izradi skup')}</section>`;
     if(mode==='criterion')return `<section class="d-card d-stack"><h2>Dodaj kriterij u skup</h2>${field('as-std-name','Naziv','','Npr. Definicija pojmova','text','maxlength="90"')}
       ${field('as-std-description','Što treba provjeriti?','','Opiši uvjet svojim riječima.','area','maxlength="750"')}${finish()}</section>`;
-    if(mode==='example')return `<section class="d-card d-stack"><h2>Novi primjer</h2>${small('Koristi izmišljeni tekst bez osobnih podataka. Primjer će se prikazati tek kad primijeniš skup na rad.')}
+    if(mode==='example')return `<section class="d-card d-stack"><h2>Novi primjer</h2>${small('Koristi ogledni tekst bez osobnih podataka. Primjer će se prikazati tek kad primijeniš skup na rad.')}
       <div class="d-grid">${select('as-example-kind','Vrsta primjera',reviewTypes,'good')}${select('as-example-criterion','Kriterij',Object.fromEntries(s.items.map((x,i)=>[i,x.title])),'0')}</div>
       ${field('as-example-title','Naslov','','Kratak naziv primjera','text','maxlength="100"')}
       ${field('as-example-text','Ogledni odlomak','','Upiši vlastiti primjer.','area','maxlength="1600"')}
@@ -583,7 +634,7 @@
     if(cmd==='as-to-rubric')return c.go('rubric');
     if(cmd==='as-std-filter'){u.sampleFilter=id;return c.refresh()}
     if(!c.teacher)return;
-    if(cmd==='as-std-form'||cmd==='as-std-cancel'){u.stdForm=id||'';return c.refresh()}
+    if(cmd==='as-std-form'||cmd==='as-std-cancel'){delete u.stdDraft;u.stdForm=id||'';return c.refresh()}
     if(cmd==='as-std-use'){
       if(!s.items.length)return;
       const conflicts=s.items.find(item=>a.criteria.some(x=>x.title.toLowerCase()===item.title.toLowerCase()&&x.desc!==item.desc));
@@ -613,6 +664,17 @@
     }else return;
     saveSets(c)
   },mount(c){c.root.querySelector('#as-set')?.addEventListener('change',e=>{ui(c).setId=e.target.value;ui(c).sampleFilter='';ui(c).example=null;c.refresh()});
+    const u=ui(c);
+    // Retain the unfinished form only in the signed review's view state.
+    if(realReview(c)&&u.stdForm){
+      const values=u.stdDraft??=new Map();
+      for(const field of c.root.querySelectorAll('input[id^=as-],textarea[id^=as-],select[id^=as-]')){
+        if(values.has(field.id))field.value=values.get(field.id);
+        const remember=()=>values.set(field.id,field.value);
+        field.addEventListener('input',remember);
+        field.addEventListener('change',remember);
+      }
+    }
     return listen(c,'standards');
   }});
 
@@ -640,7 +702,7 @@
       ${ex.parts.map((x,i)=>`<div class="as-peer-p" data-part="${i+1}" data-current="${current===String(i+1)}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x)}</span></div>`).join('')}</article>
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Zadatak za čitanje</span>${badge(phaseNames[p.phase])}</div>
       ${c.teacher&&p.phase==='open'?`${field('as-task','Uputa recenzentu',draft.task??p.task,'','area','maxlength="600"')}<div>${button('as-task-save','Spremi uputu','Save','soft')}</div>`:escLines(p.task)}
-      ${small('Ovo je lokalna vježba s izmišljenim odlomcima i pseudonimima. Tvoj rad ostaje u editoru.')}
+      ${small('Ovo je lokalna vježba s oglednim odlomcima i pseudonimima. Tvoj rad ostaje u editoru.')}
       </section></div>`;
     const review=p.review?`<div class="as-entry"><span class="d-kicker">Odlomak ${h(p.review.passage)} · ${ex.reviewer}</span>
       ${Object.entries(reviewFields).map(([field,label])=>`<h3>${h(label)}</h3>${escLines(mask(c,p.review[field]))}`).join('')}</div>`:'';

@@ -34,7 +34,7 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
   frame.facts = { ...facts, state, receipt: edition === undefined ? null : {
     version: 3, submittedAt: "2026-11-02T10:00:00.000Z", dueAt: "2026-11-03T10:00:00.000Z", afterDeadline: false, record: "continuous",
   } };
-  courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Izmišljeni seminar", workType: "seminar_paper", dueAt });
+  courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Ogledni seminar", workType: "seminar_paper", dueAt });
   el = document.createElement("div");
   document.body.append(el);
   root = createRoot(el);
@@ -68,7 +68,7 @@ describe("WorkFrame deadline (NAS-R05)", () => {
 describe("WorkFrame heading (F4-NAS-R12)", () => {
   it("names the student, the kind of work and the assignment's title from the course list", async () => {
     const view = await show("2999-01-01T10:00:00.000Z");
-    expect(view.querySelector("h1")?.textContent).toBe("Student A, Seminarski rad „Izmišljeni seminar”");
+    expect(view.querySelector("h1")?.textContent).toBe("Student A, Seminarski rad „Ogledni seminar”");
     expect(courses.read).toHaveBeenCalledTimes(1);
     expect(courses.read).toHaveBeenCalledWith("a1");
   });
@@ -77,7 +77,7 @@ describe("WorkFrame heading (F4-NAS-R12)", () => {
   });
   it("shows no not-submitted banner for a submitted work even after the deadline", async () => {
     const view = await show("2020-01-01T10:00:00.000Z", "predano");
-    expect(view.querySelector("h1")?.textContent).toContain("„Izmišljeni seminar”");
+    expect(view.querySelector("h1")?.textContent).toContain("„Ogledni seminar”");
     expect(view.textContent).not.toContain(text.notSubmittedBanner);
   });
 });
@@ -135,5 +135,8 @@ it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edit
   const view = await show(null, "predano", null, undefined, edition);
   const overview = view.querySelector('[aria-label="Pregled predanog rada"]');
   expect(!!overview).toBe(edition === 3);
+  const replay = view.querySelector(`nav[aria-label="${text.linksLabel}"] a[href*="/reprodukcija"]`);
+  expect(replay?.getAttribute("href")).toBe("/nastavnik/rad/d1/reprodukcija" +
+    (edition === "live" ? "" : "?predano=" + edition));
   if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
 });

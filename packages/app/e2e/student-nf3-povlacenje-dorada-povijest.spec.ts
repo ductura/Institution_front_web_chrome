@@ -16,7 +16,7 @@ type Answers = {
 const REVISION = (targetId: string) => ({
   notifications: [{
     id: "00000000-0000-4000-8000-000000001711", targetId, documentId: "izmisljeni-rad-1",
-    comment: "Izmišljeni komentar: doradite uvod i ispravite navode.", revisionDueAt: "2026-12-15T12:00:00.000Z",
+    comment: "Ogledni komentar: doradite uvod i ispravite navode.", revisionDueAt: "2026-12-15T12:00:00.000Z",
     createdAt: "2026-11-04T09:00:00.000Z", readAt: null,
   }],
   nextBefore: null,
@@ -124,10 +124,10 @@ for (const width of [390, 1280]) {
       await page.keyboard.press("Enter");
       const field = section.getByRole("textbox", { name: /Napomena uz izjavu/ });
       await expect(field).toBeFocused();
-      await page.keyboard.type("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+      await page.keyboard.type("Ogledno: izostavio sam alat za provjeru pravopisa.");
       await section.getByRole("button", { name: "Dodaj napomenu" }).click();
       await expect(section.getByRole("status")).toHaveText("Napomena uz izjavu je dodana.");
-      await expect(section).toContainText("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+      await expect(section).toContainText("Ogledno: izostavio sam alat za provjeru pravopisa.");
       await axe(page, info, `ispravak-izjave-dodano-${width}-${theme}`);
     });
   }
@@ -148,7 +148,7 @@ for (const width of [390, 1280]) {
         await setTheme(page, theme);
         const block = main(page).locator("section").filter({ has: page.getByRole("heading", { name: "Rad je kod Vas: dorada" }) });
         await expect(block).toContainText("Dorada do 15. 12. 2026. u 13:00");
-        await expect(block).toContainText("Izmišljeni komentar: doradite uvod i ispravite navode.");
+        await expect(block).toContainText("Ogledni komentar: doradite uvod i ispravite navode.");
         const send = block.getByRole("button", { name: "Pošalji doradu" });
         await expect(send).not.toHaveAttribute("aria-disabled", "true");
         if (step === "izjava") await expect(block).toContainText("Prije predaje dorade pregledajte izjavu");
@@ -246,4 +246,43 @@ test("a whole-work return opens formal resubmission and cannot send a paragraph 
   await expect(block).toContainText("Za novu predaju odaberite");
   await expect(block.getByRole("button", { name: "Pošalji doradu" })).toHaveCount(0);
   expect(calls).toEqual([]);
+});
+
+for (const width of [320, 390, 1440]) test("three submissions compare only the selected receipts at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 640 : width === 390 ? 844 : 960 });
+  await student(page, { history: body => {
+    const first = (body.events as { receipt: { payload: object } }[])[0]!;
+    return { ...body, events: [3, 1, 2].map(attempt => {
+      const id = "00000000-0000-4000-8000-00000000c00" + attempt;
+      const revision = attempt * 3;
+      return { ...first, attempt, revision, id, submissionId: id, at: "2026-11-0" + attempt + "T11:00:00.000Z",
+        receipt: { ...first.receipt, payload: { ...first.receipt.payload, submissionId: id, revision, assignmentId: T3 } } };
+    }) };
+  } });
+  let calls = 0;
+  await page.route("**/works/*/compare?*", route => {
+    calls++;
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("from")).toBe("3");
+    expect(query.get("to")).toBe("9");
+    return route.fulfill({ json: { from: 3, to: 9, blocks: [
+      { change: "removed", kind: "paragraph", text: "Usporedili smo dva lokalna portala." },
+      { change: "added", kind: "paragraph", text: "Usporedili smo četiri lokalna portala tijekom ožujka." },
+    ] } });
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+  await setTheme(page, "dark");
+  await page.getByText("Usporedi predaje", { exact: true }).click();
+  const earlier = page.getByLabel("Ranija predaja");
+  await expect(earlier.locator("option:checked")).toHaveText("Predaja 2 (V6)");
+  await earlier.selectOption({ index: 0 });
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Usporedi tekst" }).click();
+  const panel = earlier.locator("xpath=ancestor::details[1]");
+  await expect(panel.locator("ins").first()).toBeVisible();
+
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByLabel("Kasnija predaja").selectOption({ index: 0 });
+  await expect(panel.locator("ins")).toHaveCount(0);
+  expect(calls).toBe(1);
 });

@@ -49,7 +49,8 @@ export function SuggestionCard({ suggestion, viewer, onDecide, readOnly = false 
         <del>{suggestion.anchor.quote}</del> <ins>{suggestion.replacement}</ins>
       </p>
       <p className={styles.hint}>{hintFor(viewer, suggestion.state)}</p>
-      {error && error !== "ok" ? <p className={styles.error} role="alert">{t.errors[error]}</p> : null}
+      {error === "pending" ? <p role="status">{t.toast.pending}</p>
+        : error && error !== "ok" ? <p className={styles.error} role="alert">{t.errors[error]}</p> : null}
       <div className={styles.actions}>
         {(readOnly ? [] : decisionsFor(viewer, suggestion)).map((d) => (
           <button key={d} type="button" disabled={busy} onClick={() => void run(d)}>{busy ? t.sending : label[d]}</button>

@@ -19,7 +19,8 @@ import { browserOfflineDeps, frameOf, offlineFrame, rememberFrame } from "../../
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
-import WorkspaceTopBar, { WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { StudentReplayLink } from "../editor/StudentReplayLink";
+import WorkspaceTopBar, { TopBarEndSlot, WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
@@ -34,6 +35,7 @@ import { nextPath } from "../../bases";
 import { useHost } from "../context";
 import { useLocale } from "../../i18n";
 import { usePageTitle, workTitle } from "../page-title";
+import { ChapterReads, chapterReadsFor } from "../editor/chapter-length/chapter-reads";
 import { EditorSessionControls } from "../editor/save-status/EditorSessionControls";
 import { AssistantMatchNoticeHost } from "../editor/assistant-match-notice/AssistantMatchNoticeHost";
 import { PasteSourceHost } from "../editor/paste-source/PasteSourceHost";
@@ -69,6 +71,7 @@ import { CommentsHost } from "../editor/comments/CommentsHost";
 import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
 import { WritingPaceCard } from "../editor/writing-pace/WritingPaceCard";
 import { WritingPaceLine } from "../editor/writing-pace/WritingPaceLine";
+import { studentFeed } from "../editor/comments/student-feed";
 import { CommentCardHost } from "../editor/comments/CommentCard";
 import { ChapterMarks } from "../editor/left/ChapterMarks";
 import { ChapterPanel } from "../editor/left/ChapterPanel";
@@ -89,6 +92,7 @@ import { startContentFor } from "./start-work/template";
 import { workKindOf } from "../slides/editor/work-kind";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
+import { RubricSelfCheck } from "./rubric/SelfCheck";
 import { StudentGrade } from "./rubric/StudentGrade";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
@@ -221,9 +225,15 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
       // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
+      const studentReplay = frame.variant === "puno" && kind === "text" && !spreadsheet && kept === null
+        ? `${here}/reprodukcija` : undefined;
       const topBar = frame.variant !== "greska" && kind === "text" && !spreadsheet
         ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}
-          teacherHref={frame.variant === "prazno" ? undefined : appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>{bar}</ShellView>
+          teacherHref={frame.variant === "prazno" ? undefined : appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>
+            <TopBarEndSlot.Provider value={studentReplay ? <StudentReplayLink href={studentReplay} /> : null}>
+              {bar}
+            </TopBarEndSlot.Provider>
+          </ShellView>
         : bar;
       // P-D1: a practice assignment says so in the header of the editor (the submission flow is not touched).
       const practice = read.kind === "ready" && isPracticeAssignment(assignments, assignmentId);
@@ -241,6 +251,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <SlidesWork assignmentId={assignmentId} course={read.course} title={read.title} topBar={<WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle} />} length={length} unreadable={kind === "unreadable"} onRetry={() => setAttempt((n) => n + 1)} exerciseFeedback={exerciseFeedback} /> });
       }
       if (read.kind === "ready" && frame.variant === "puno") {
+        const feed = studentFeed();
         // Only a fresh answer for this assignment can enable live publishing.
         // A kept offline frame lets the student keep writing, never grants consent.
         const noticeAcknowledged = kept === null && read.workState !== "submitted" && assignmentsAnswer.ok &&
@@ -248,11 +259,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             row.id.toLowerCase() === assignmentId && row.noticeFirst === false));
         return setShown({
           kind: "page",
-          node: <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
+          node: <ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
+            <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
-              <SelectionBubbleHost workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
+              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
             literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
@@ -272,7 +284,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 {/* Keep Drive actions in the always available work group, inside the viewport. */}
                 <GdocsHost documentId={documentId} />
                 <DirectEditSettingHost documentId={documentId} here={here} submitted={submitted} />
-                <RevisionActionsHost documentId={documentId} role="student" today={new Date().toISOString().slice(0, 10)} />
+                <RevisionActionsHost documentId={documentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
                 <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
@@ -282,8 +294,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
-                <CommentsHost replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
-              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
+                <CommentsHost feed={feed} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
+              // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own check against the rubric goes with the notes of the part under the cursor.
+              hints: ({ editor, scope }) => <><ChapterHints editor={editor} scope={scope} workId={assignmentId} />
+                <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} /></>,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
               instructions: ({ documentId, session, signedOut }) => <>
@@ -337,12 +351,13 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PRAVOPIS: the spelling check (Prikaz › Pravopis), its underline and its popover. */}
               <SpellingHost workId={assignmentId} />
               {/* ED-98: the comments lit in the text and, up to 1050 px, the card of a tapped comment. */}
-              <CommentCardHost documentId={documentId} session={session} />
+              <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
               <ReadAloudHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
-            </>} />,
+            </>} />
+          </ChapterReads.Provider>,
         });
       }
       if (read.kind === "ready" && frame.variant === "prazno" && kind === "text" && !spreadsheet) {

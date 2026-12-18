@@ -7,10 +7,10 @@ import { BLOCKING, WCAG_TAGS } from "./a11y/check";
 
 const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a61";
 const API = `**/api/v1/student/assignments/${ID}/notice`;
-const TITLE = "Izmišljeni seminar o kompostiranju";
+const TITLE = "Ogledni seminar o kompostiranju";
 const notice = {
   assignmentId: ID, versionNo: 2, templateVersion: NOTICE_TEMPLATE_VERSION, title: TITLE,
-  instructions: "Opišite izmišljeni pokus kompostiranja.",
+  instructions: "Opišite ogledni pokus kompostiranja.",
   workType: "seminar_paper", opensAt: "2025-11-02T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading", "literature_search"], evidenceProfile: "basic",
   wordMin: 1500, wordMax: 3000, readAt: null, acknowledgedAt: null,
@@ -27,7 +27,7 @@ async function openNotice(page: Page, body: object) {
     if (request.method() !== "GET" && request.url().includes("/api/v1/")) writes.push(request.url());
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
   }));
   await page.route(API, (route) => route.fulfill({ json: body }));
   await page.goto(`/aplikacija/student/zadatak/${ID}`);

@@ -2617,6 +2617,9 @@ const en = {
       "system-replacement": "replacement by the browser",
       "keyless-input": "input without a key press",
       unattributed: "source not observed",
+      "citation-form": "inserted from the references form",
+      import: "imported",
+      "ai-transfer": "transferred from the AI assistant",
     },
   },
   support: {

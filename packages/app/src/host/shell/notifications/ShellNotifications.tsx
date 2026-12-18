@@ -1,6 +1,7 @@
 "use client";
 
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+import { visiblePoll } from "../../shared/visible-poll";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -22,6 +23,8 @@ import { NotificationSettingsForm } from "./NotificationSettingsForm";
 import { bellLabels } from "./text";
 
 export const POLL_MS = 60_000;
+/** Longest gap between reads while the inbox does not change (OBAV-POLLING-SKRIVENA-WEB): 1, 2, 4, 5 minutes. */
+export const POLL_MAX_MS = 5 * 60_000;
 
 /** The browser copies of the archive (hidden lines, muted kinds, snoozed lines) of the time before the server kept it; removed, never read. */
 const LEGACY_PREFIX = "ductura.obavijesti.";
@@ -59,7 +62,12 @@ const HISTORY_LIMIT = 5;
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications({ base, transport, owner, historyCall }: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+export default function ShellNotifications(props: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+  // Drop both pending reads and displayed data when the signed-in person changes.
+  return <OwnerNotifications key={props.owner} {...props} />;
+}
+
+function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
@@ -88,19 +96,32 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   // reads. Invalidate it on pause, even if it arrives after the next wake.
   const pollVersion = useRef(0);
   const visibleVersion = useRef(0);
-  const refresh = useCallback(async (background = false) => {
+  const active = useRef<{ ticket: number; started: number } | null>(null);
+  const lastAnswer = useRef<string | undefined>(undefined);
+  /** Resolves true when the answer differs from the previous one (the poll backs off while it does not). */
+  const refresh = useCallback(async (background = false): Promise<boolean> => {
     // A visible user action still gets its confirmation during idle.
     // Hidden tabs defer both kinds of reads to the next visibility event.
-    if (stagingHost() && document.hidden) return;
+    if (!alive.current || ((stagingHost() || background) && document.hidden)) return false;
+    // A poll or visibility event can use the current batch, including a post-write
+    // confirmation. Never delay a confirmation or let a stuck batch block the next minute.
+    const started = performance.now();
+    if (background && active.current && started - active.current.started < POLL_MS) return false;
     const source = background ? pollVersion : visibleVersion;
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
+    active.current = { ticket: start.ticket, started };
     const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
       readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
     ]);
-    if (!alive.current || version !== source.current || (stagingHost() && document.hidden)) return;
+    if (active.current?.ticket === start.ticket) active.current = null;
+    if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements]);
+    const changed = answer !== lastAnswer.current;
+    lastAnswer.current = answer;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
     update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
+    return changed;
   }, [inbox, update]);
 
   useEffect(() => {
@@ -110,19 +131,25 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   useEffect(() => {
     alive.current = true;
     const resume = () => { void refresh(true); };
-    resume();
-    const stop = backgroundPoll(resume, POLL_MS, () => {
+    // Strict Mode may tear down this effect and immediately mount it again.
+    const initial = pollVersion.current;
+    void Promise.resolve().then(() => { if (initial === pollVersion.current) resume(); });
+    const drop = () => {
+      active.current = null;
       if (document.hidden) visibleVersion.current++;
       pollVersion.current++;
-    });
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
-    if (!stagingHost()) document.addEventListener("visibilitychange", onVisible);
+    };
+    // Staging keeps its idle pause. Elsewhere a hidden tab sends nothing, a return reads once at once,
+    // and the gap grows while the inbox does not change (shared/visible-poll.ts).
+    const stop = stagingHost()
+      ? backgroundPoll(resume, POLL_MS, drop)
+      : visiblePoll({ read: () => refresh(true), baseMs: POLL_MS, maxMs: POLL_MAX_MS, onHide: drop }).stop;
     return () => {
       alive.current = false;
+      active.current = null;
       visibleVersion.current++;
       pollVersion.current++;
       stop();
-      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [refresh]);
 

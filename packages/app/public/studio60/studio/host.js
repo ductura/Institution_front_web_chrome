@@ -1,5 +1,4 @@
 (()=>{
-const refs=[{id:'ref1',who:'Verba, Sidney i Nie, Norman H.',year:'1972',name:'Participation in America: Political Democracy and Social Equality'},{id:'ref2',who:'van Deth, Jan W.',year:'2014',name:'A conceptual map of political participation'}];
 D30.host={
  scope:()=>'m.v'+version,teacher:()=>role==='teacher',editor:()=>document.getElementById('paper'),canWrite:()=>false,typing:()=>false,
  goToWord(id){if(!block(id))return false;this.jump({id});return true},
@@ -7,8 +6,13 @@ D30.host={
  contextBlock(){const s=getSelection(),el=s?.anchorNode,n=(el?.nodeType===1?el:el?.parentElement)?.closest('#paper [data-text]')||document.querySelector('#paper [data-text="'+activeBlock()+'"]');if(!n)return null;return {node:n,active:n,id:n.dataset.text,container:document.getElementById('paper')}},
 
  read(){
-  const secs=chapters.map((ch,index)=>({id:ch.id,depth:0,title:ch.title,blocks:ch.blocks.filter(([id])=>content(id,version)).map(([id])=>({id,chapter:ch.id,heading:ch.title,text:content(id,version),caption:'',kind:'p'}))}));
-  return {host:'mentor',history:dates.slice(0,version).map((when,i)=>({version:'V'+(i+1),title,when})),rules:[],key:'m.v'+version,teacher:role==='teacher',canEdit:false,frozen:true,demo:true,version:'V'+version,title,author:student,mentor:teacher,chapters:secs,blocks:secs.flatMap(ch=>ch.blocks),sources:refs,workTitles:[title]}
+  return D30.mentorModel({
+   key:this.scope(),title,teacher:this.teacher(),demo:true,version:'V'+version,author:student,mentor:teacher,
+   history:dates.slice(0,version).map((when,i)=>({version:'V'+(i+1),title,when})),
+   chapters:chapters.map(ch=>({id:ch.id,title:ch.title,
+    blocks:ch.blocks.map(([id])=>({id,text:content(id,version)})).filter(b=>b.text)})),
+   sources:D30.reviewReferences
+  });
  },
  prepare(){
   const s=getSelection(),el=s?.anchorNode,n=(el?.nodeType===1?el:el?.parentElement)?.closest('#paper [data-block]');

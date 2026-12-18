@@ -9,10 +9,10 @@ const comparison = {
     { kind: "codeBlock", text: "prvi\n  drugi", language: "js", caption: "Primjer koda", change: "removed" },
     {
       kind: "table", rows: [["Skup", "Mjera", "Prva", "Druga", "Treća"], ["", "Broj", "1", "2", "3"]],
-      header: true, stripes: true, landscape: true, title: "Predana tablica", source: "Izmišljena zbirka",
+      header: true, stripes: true, landscape: true, title: "Predana tablica", source: "Ogledna zbirka",
       merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }], change: "added",
     },
-    { kind: "paragraph", text: "Izmišljeni predani odlomak.", change: "unchanged" },
+    { kind: "paragraph", text: "Ogledni predani odlomak.", change: "unchanged" },
   ],
   moves: [{
     nodeId: "11111111-1111-4111-8111-000000000022", state: "moved",

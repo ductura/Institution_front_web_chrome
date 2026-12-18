@@ -9,7 +9,7 @@ import { publishHr } from "../src/host/teacher/publish/messages.hr";
 const { courses: [course, otherCourse] } = JSON.parse(
   readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8"),
 )["teacher.courses.get"];
-const title = "Izmišljena prekinuta objava";
+const title = "Ogledna prekinuta objava";
 const otherKey = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c10";
 const savedId = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
 const coursesPath = "/api/v1/teacher/courses";
@@ -18,7 +18,7 @@ const post = "POST " + postPath;
 
 const teacherSession = {
   roles: ["teacher"],
-  institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+  institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
   displayName: null,
   journalScope: "a".repeat(64),
   sessionTag: "b".repeat(64),
@@ -155,6 +155,8 @@ for (const interruption of ["lost reply", "reload before reply"] as const) {
 
 for (const navigation of ["update query", "change recovery ID", "leave the page"] as const) {
   test("a delayed recovery check respects navigation: " + navigation, async ({ page }) => {
+    // Keep this sample open while testing navigation. The real timers for the delayed request still run.
+    await page.clock.setFixedTime(new Date("2026-11-06T12:00:00Z"));
     const recoveryId = "delayed-recovery";
     const assignment = { ...course.assignments[0], id: savedId, title, requestKey: otherKey };
     const storageKey = "ductura.nastavnik.prekinuta-objava." + JSON.stringify([

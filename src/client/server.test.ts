@@ -2,7 +2,7 @@
 // WEB-IP-LANAC: the signed client address (edge-ip.ts) on both ways to the server.
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { cookieTransport, forwardToServer, isClientIpHeader, wireMethod } from "./api";
 import {
@@ -256,7 +256,7 @@ describe("hostForwarder (the deployed host's API route) with the client address"
   it("keeps the method and the body, and signs that method", async () => {
     const { seen, transport } = fakeServer(() => new Response(null, { status: 204 }));
     const forward = hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME);
-    const body = JSON.stringify({ title: "Izmišljeni naslov" });
+    const body = JSON.stringify({ title: "Ogledni naslov" });
     const res = await forward(new Request("http://web.test/aplikacija/api/v1/session", {
       method: "POST", body, headers: { "content-type": "application/json", "x-vercel-forwarded-for": "192.0.2.10" },
     }));
@@ -265,6 +265,29 @@ describe("hostForwarder (the deployed host's API route) with the client address"
     expect(new TextDecoder().decode(seen[0]?.init.body as ArrayBuffer)).toBe(body);
     const key = new Uint8Array(32).fill(1);
     expect(clientIpOf(seen[0]?.init)[CLIENT_IP_SIG_HEADER]).toBe(await signClientIp(key, "v1|192.0.2.10|1700000000|POST|/api/v1/session"));
+  });
+
+  it("forwards the single buffer read from a rewritten binary request with its headers", async () => {
+    const { seen, transport } = fakeServer(() => new Response(null, { status: 204 }));
+    const bytes = new Uint8Array([0, 255, 128, 13, 10]);
+    const request = new Request("https://web.test/aplikacija/api/v1/files?name=a%2Bb", {
+      method: "PUT", body: bytes,
+      headers: { "content-type": "application/octet-stream", cookie: "s=abc", connection: "keep-alive" },
+    });
+    const read = vi.spyOn(request, "arrayBuffer");
+    await hostForwarder("/aplikacija", transport, HOST_ENV, AT_VECTOR_TIME)(request);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(seen.map((call) => call.url)).toEqual(["http://srv.test/api/v1/files?name=a%2Bb"]);
+    const init = seen[0]?.init;
+    expect(init?.method).toBe("PUT");
+    expect(init?.body).toBe(await read.mock.results[0]?.value);
+    expect(new Uint8Array(init?.body as ArrayBuffer)).toEqual(bytes);
+    const headers = new Headers(init?.headers);
+    expect(headers.get("content-type")).toBe("application/octet-stream");
+    expect(headers.get("cookie")).toBe("s=abc");
+    expect(headers.get("connection")).toBeNull();
+    expect(headers.get("x-forwarded-host")).toBe("web.test");
+    expect(headers.get("x-forwarded-proto")).toBe("https");
   });
 
   it("drops the client's own headers and adds nothing without a key", async () => {

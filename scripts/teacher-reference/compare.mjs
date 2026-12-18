@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
+import { headerCss } from "./replay-header.mjs";
 import { adapt as assessment } from "./assessment.mjs";
 import { adapt as defence } from "./defence.mjs";
 import { adapt as mentoring } from "./mentoring.mjs";
@@ -57,19 +58,25 @@ export async function compareReference(page, out, capture, sha) {
   assert([400, 1440].includes(width));
   const reviewed = new Set((width === 400 ? both : both + " " + desktop).split(" "));
   const rows = [];
-  for (const { n, j, status, app, zip, endApp, endZip } of results) {
+  for (const { n, j, status, app, zip, endApp, endZip, withReplay } of results) {
     if (!["equal", "different"].includes(status)) continue;
     const name = n + "-" + j;
     const row = { n, j, raw: status, actual: endApp || app, expected: endZip || zip };
     const stem = name + (endApp ? "-end" : "");
     assert.equal(row.actual, sha(read(stem + "-app.png")));
     assert.equal(row.expected, sha(read(stem + "-zip.png")));
-    if (status === "different") {
+    if (withReplay) {
+      assert(![13,26].includes(n) && name!=="7-3" && name!=="58-5");
+      assert.equal(withReplay, sha(read(stem + "-with-replay.png")));
+      row.expected = withReplay;
+    }
+    if (row.actual !== row.expected) {
       assert(reviewed.has(name), "New ZIP discrepancy " + name);
       const copy = JSON.parse(read(name + "-reference.json"));
       assert.equal(copy.actual, sha(read(name + "-neutral-app.png")));
       assert.equal(copy.original, sha(read(name + "-neutral-zip.png")));
       await page.reload();
+      if (withReplay) await page.addStyleTag({ content: headerCss });
       await page.locator('[data-studio="home"]').first().click();
       await page.mouse.click(0, 0);
       // Preserve pointer focus on the returned title, selected radio and export

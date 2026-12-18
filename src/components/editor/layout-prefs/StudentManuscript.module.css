@@ -37,16 +37,6 @@
     display: block;
     padding-top: clamp(42px, 8cqw, 76px);
   }
-  .engraving {
-    position: absolute;
-    inset: 0 calc(-1 * var(--edge)) auto auto;
-    pointer-events: none;
-    width: 60%;
-    height: auto;
-    color: var(--etch);
-    opacity: .84;
-    border-start-end-radius: 7px;
-  }
   .kind {
     position: relative;
     display: flex;
@@ -83,6 +73,7 @@
     font: 500 .86rem / 1.55 var(--ff-ui);
     border-bottom: 1px solid var(--hairline);
   }
+  .byline .details { flex-basis: 100%; min-width: 0; }
   .byline span + span::before {
     content: "";
     display: inline-block;
@@ -165,7 +156,6 @@
     border-radius: 0;
   }
   .paper:not([data-paged]) .mast { padding-top: 32px; }
-  .engraving { right: -42px; width: 62%; border-radius: 0; }
   .kind { font-size: .71rem; letter-spacing: .115em; }
   .kind::before { flex-basis: 18px; }
   .frame :global([data-work-scroll]) > .paper:not([data-paged]) :global([data-work-title]) {

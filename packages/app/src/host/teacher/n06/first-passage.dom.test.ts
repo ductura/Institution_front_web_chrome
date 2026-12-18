@@ -32,6 +32,7 @@ function open(name: string, submitted = false) {
   const c = {
     key: next.key, privateReview: true, teacher: true, imported: false, root, ui: {}, data: {}, sources: [], uid: () => "note1", save: vi.fn(),
     blocks: [] as (typeof passage)[], comment: vi.fn(), record: vi.fn(), go: vi.fn(), args: {}, title: "Vrt",
+    redraw() { c.refresh(); },
     refresh() {
       release?.();
       root.innerHTML = tool.render(c);
@@ -213,4 +214,23 @@ it("offers the first paragraph on the desk without rebuilding the active note or
   tool.action(c, "add", c.root.querySelector<HTMLElement>(".wt-picker [data-do=add]")!);
   expect(c.root.querySelector(".wt-ptext")?.textContent).toBe(passage.text);
   expect(c.root.querySelector<HTMLTextAreaElement>("[data-note]")?.value).toBe(area.value);
+});
+
+it.each(["live", "slides"])("preserves the selected occurrence of a repeated phrase in %s", name => {
+  const { c, action, release } = open(name);
+  c.blocks = [{ ...passage, text: "Prvi vrt i drugi vrt." }];
+  Object.assign(c, { selected: "p1", quote: "vrt", anchor: { id: "p1", offset: 17, quote: "vrt" } });
+  if (name === "slides") action("cm-add");
+  else c.refresh();
+  const mark = c.root.querySelector("#cm-copy mark");
+  expect(mark?.textContent).toBe("vrt");
+  expect(mark?.previousSibling?.textContent).toBe("Prvi vrt i drugi ");
+  if (name === "live") {
+    c.root.querySelector<HTMLTextAreaElement>("#cm-question")!.value = "Drugi vrt?";
+    action("cm-start");
+    expect(c.comment).toHaveBeenCalledWith("p1", "Drugi vrt?", expect.objectContaining({ from: 17, to: 20 }));
+  }
+  action("cm-whole");
+  expect(c.root.querySelector("#cm-copy mark")?.textContent).toBe("Prvi vrt i drugi vrt.");
+  release();
 });

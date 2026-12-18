@@ -21,11 +21,11 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const PREPARATION = {
   invitedAt: AT,
   questions: [
-    { id: Q1, paragraphRef: "p-3", questionText: "Kako si došla do zaključka o izmišljenoj rijeci?", createdAt: AT, mine: false },
-    { id: Q2, paragraphRef: null, questionText: "Koje si izmišljene izvore koristila?", createdAt: AT, mine: false },
+    { id: Q1, paragraphRef: "p-3", questionText: "Kako si došla do zaključka o oglednoj rijeci?", createdAt: AT, mine: false },
+    { id: Q2, paragraphRef: null, questionText: "Koje si ogledne izvore koristila?", createdAt: AT, mine: false },
   ],
   explanations: [],
-  appointment: { place: "Izmišljena dvorana 2", at: "2026-11-25T09:30:00.000Z" },
+  appointment: { place: "Ogledna dvorana 2", at: "2026-11-25T09:30:00.000Z" },
   heldOn: null,
 };
 
@@ -67,7 +67,7 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     expect(read.questions.map((q) => q.id)).toEqual([Q1, Q2]);
     const out = html(read);
     for (const q of PREPARATION.questions) expect(out).toContain(q.questionText);
-    expect(out).toContain("Izmišljena dvorana 2");
+    expect(out).toContain("Ogledna dvorana 2");
     expect(out.match(/<li>/g)?.length).toBe(2);
     const hidden = readOfPreparation({ ...PREPARATION, invitedAt: null } as never);
     expect(hidden.kind).toBe("notInvited");
@@ -78,7 +78,7 @@ describe("PIL-K-RAZGOVOR student interview", () => {
     const { port: real0 } = port(json(200, PREPARATION));
     const ready = await real0.read(DOCUMENT);
     if (ready.kind !== "ready") throw new Error("expected ready");
-    const draft = "Izmišljeno objašnjenje o izmišljenoj rijeci.";
+    const draft = "Ogledno objašnjenje o oglednoj rijeci.";
 
     const { port: down } = port(json(503, { error: "unavailable" }));
     const failed = afterSend(ready, await down.explain(DOCUMENT, { questionId: Q1, text: draft }));

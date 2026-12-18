@@ -35,8 +35,8 @@ afterEach(() => {
 });
 
 const record = (heldOn: string, agreement: string): ConsultationRecord => ({
-  id: `00000000-0000-4000-8000-0000000${heldOn.replaceAll("-", "").slice(0, 5)}`, heldOn, revision: 2, topic: "Izmišljena tema", agreement,
-  additions: [{ id: "00000000-0000-4000-8000-00000000ad01", text: "Izmišljena dopuna", createdAt: "2026-11-21T10:00:00.000Z" }],
+  id: `00000000-0000-4000-8000-0000000${heldOn.replaceAll("-", "").slice(0, 5)}`, heldOn, revision: 2, topic: "Ogledna tema", agreement,
+  additions: [{ id: "00000000-0000-4000-8000-00000000ad01", text: "Ogledna dopuna", createdAt: "2026-11-21T10:00:00.000Z" }],
 });
 
 const button = (host: HTMLElement, name: string) =>
@@ -50,21 +50,21 @@ function type(input: HTMLInputElement, value: string) {
 
 describe("AgreedCard (MK-5)", () => {
   it("shows the latest consultation's agreement, additions and agreed tasks, and links the log", async () => {
-    const read: RecordsRead = async () => [record("2026-11-05", "Staro."), record("2026-11-20", "Izmišljeni dogovor: dovršiti uvod.")];
+    const read: RecordsRead = async () => [record("2026-11-05", "Staro."), record("2026-11-20", "Ogledni dogovor: dovršiti uvod.")];
     const latest = record("2026-11-20", "").id;
     const task = (id: string, recordId: string, text: string) => ({ id, recordId, position: 1, text, done: false, markedAt: null, createdAt: "2026-11-20T10:00:00.000Z" });
     const tasks = () => (async () => ({ ok: true, status: 200, body: { tasks: [
-      task("00000000-0000-4000-8000-00000000a001", latest, "Izmišljeni zadatak: dovršiti uvod"),
+      task("00000000-0000-4000-8000-00000000a001", latest, "Ogledni zadatak: dovršiti uvod"),
       task("00000000-0000-4000-8000-00000000a002", "00000000-0000-4000-8000-0000000a0b05", "Stari zadatak"),
     ] } })) as TasksCall;
     const host = await mount(h(AgreedCard, { documentId: DOC, base: "web", onSignedOut: () => {}, read, tasks }));
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    expect(host.textContent).toContain(t.agreed.last.replace("{date}", "20. 11. 2026.").replace("{topic}", "Izmišljena tema"));
-    expect(host.textContent).toContain("Izmišljeni dogovor: dovršiti uvod.");
+    expect(host.textContent).toContain(t.agreed.last.replace("{date}", "20. 11. 2026.").replace("{topic}", "Ogledna tema"));
+    expect(host.textContent).toContain("Ogledni dogovor: dovršiti uvod.");
     expect(host.textContent).not.toContain("Staro.");
-    expect(host.textContent).toContain("Izmišljena dopuna");
+    expect(host.textContent).toContain("Ogledna dopuna");
     expect(host.textContent).toContain(t.agreed.taskList.title);
-    expect(host.querySelector("input[type=checkbox]")?.closest("label")?.textContent).toBe("Izmišljeni zadatak: dovršiti uvod");
+    expect(host.querySelector("input[type=checkbox]")?.closest("label")?.textContent).toBe("Ogledni zadatak: dovršiti uvod");
     expect(host.textContent).not.toContain("Stari zadatak");
     expect(host.textContent).not.toContain("još nije moguće");
     expect(host.querySelector("a")?.getAttribute("href")).toContain(`/nastavnik/rad/${DOC}/konzultacije`);
@@ -112,13 +112,13 @@ describe("PlanActions (MK-6)", () => {
     expect(document.body.textContent).toContain(t.plan.titleNeeded);
     expect(s.sent).toEqual([]);
     const title = document.querySelector("dialog input") as HTMLInputElement;
-    await act(async () => { type(title, "Izmišljena etapa"); });
+    await act(async () => { type(title, "Ogledna etapa"); });
     await act(async () => { button(host, t.plan.save).click(); });
     expect(document.body.textContent).toContain(t.plan.unknown);
-    expect((document.querySelector("dialog input") as HTMLInputElement).value).toBe("Izmišljena etapa");
+    expect((document.querySelector("dialog input") as HTMLInputElement).value).toBe("Ogledna etapa");
     expect(s.changed()).toBe(0);
     await act(async () => { button(host, t.plan.save).click(); });
-    expect(s.sent).toEqual([{ title: "Izmišljena etapa", submits: "current_version" }, { title: "Izmišljena etapa", submits: "current_version" }]);
+    expect(s.sent).toEqual([{ title: "Ogledna etapa", submits: "current_version" }, { title: "Ogledna etapa", submits: "current_version" }]);
     expect(document.querySelector("dialog")).toBeNull();
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.plan.added);
     expect(s.changed()).toBe(1);

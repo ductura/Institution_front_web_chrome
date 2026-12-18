@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
+import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, LinkArrow, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
 import { useContext, useEffect, useRef, useState } from "react";
 
 import {
@@ -284,7 +284,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
             <ActionRow>
               <a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji-i-kodovi?" + new URLSearchParams({
                 objava: "prekinuta", kolegij: course.id, pokusaj: uncertain.id,
-              }))}>{publishHr.checkList}</a>
+              }))}>{publishHr.checkList}<LinkArrow /></a>
             </ActionRow>
           </Notice>
         )}

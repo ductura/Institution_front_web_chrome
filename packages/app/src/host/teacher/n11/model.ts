@@ -15,11 +15,6 @@ export interface N11Port {
   compare(documentId: string, from: number, to: number): Promise<N11Compare>;
 }
 
-export const unavailablePort: N11Port = {
-  versions: async () => ({ kind: "unavailable" }),
-  compare: async () => ({ kind: "unavailable" }),
-};
-
 export async function loadVersions(port: N11Port, documentId: string): Promise<N11Versions> {
   try {
     return await port.versions(documentId);

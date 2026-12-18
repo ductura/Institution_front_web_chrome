@@ -1,4 +1,4 @@
-import type { EventDisputeLabels, EventDisputeMark, EventDisputeResult } from "@ductura/ui";
+import type { EventDisputeLabels, EventDisputeMark } from "@ductura/ui";
 
 import {
   MAX_DISPUTE_LENGTH,
@@ -38,10 +38,6 @@ export const DISPUTE_MAX = MAX_DISPUTE_LENGTH;
 /** The marks under one event, in the order the server gave them. */
 export function marksOf(disputes: readonly EventDispute[], eventId: string): EventDisputeMark[] {
   return disputes.filter((d) => d.eventId === eventId).map((d) => ({ id: d.id, kind: d.kind, text: d.text }));
-}
-
-export function resultOf(outcome: DisputeSubmitOutcome): EventDisputeResult {
-  return outcome.kind;
 }
 
 export type DisputeLoad =

@@ -351,6 +351,10 @@
     }
     ctx.refresh();
   }
+  function bindPdfLinks(ctx,u){
+    on(ctx,'src-block',id=>{u.block=id;u.quote='';u.quoteAt=undefined;u.mark='';ctx.pick(id);ctx.refresh();});
+    on(ctx,'src-ref',id=>{u.source=id;});
+  }
   function mountPdf(ctx){
     let alive=true, pdf=null,task=null;
     const u=ctx.args?.preview||ctx.ui.srcPdf, file=u.original||getDoc(ctx,u.file);
@@ -359,8 +363,7 @@
     }
     if(ctx.args?.preview)ctx.root.addEventListener('keydown',back);
     on(ctx,'src-file',id=>{chooseMark(u,null);u.file=id;u.removing=false;ctx.refresh();});
-    on(ctx,'src-block',id=>{u.block=id;u.quote='';u.quoteAt=undefined;u.mark='';ctx.pick(id);ctx.refresh();});
-    on(ctx,'src-ref',id=>{u.source=id;});
+    bindPdfLinks(ctx,u);
     on(ctx,'src-page',page=>gotoPage(ctx,page));
     q(ctx,'#src-page')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();}});
     const upload=q(ctx,'#src-upload');
@@ -378,8 +381,8 @@
       await addFile(ctx,e.target.files[0],()=>alive,file);
       if(confirmFile&&alive())confirmFile.disabled=false;
     });
-    const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
     function captureSelection(){
+      const excerpt=q(ctx,'.src-excerpt'), use=q(ctx,'[data-do="src-selection"]');
       const s=window.getSelection();
       if(!alive || !s || !s.rangeCount || !excerpt || !use || s.isCollapsed)return;
       if(!excerpt.contains(s.anchorNode) || !excerpt.contains(s.focusNode))return;
@@ -442,7 +445,21 @@
       task?.cancel();pdf?.close().catch(()=>{});
     };
   }
-  register('pdf',{render:renderPdf,action:pdfAction,mount:mountPdf});
+  register('pdf',{render:renderPdf,action:pdfAction,mount:mountPdf,firstText(ctx,next){
+    // Leave the active file picker, page render and annotation canvas mounted.
+    const links=q(ctx,'.src-links');
+    if(!links)return false;
+    const u=ctx.ui.srcPdf;
+    Object.assign(ctx,next);
+    if(!u.block&&!u.mark)u.block=ctx.blocks[0].id;
+    const refFocused=document.activeElement===q(ctx,'#src-ref');
+    const template=document.createElement('template');
+    template.innerHTML=renderPdf(ctx);
+    links.replaceWith(template.content.querySelector('.src-links'));
+    bindPdfLinks(ctx,u);
+    if(refFocused)q(ctx,'#src-ref')?.focus({preventScroll:true});
+    return false;
+  }});
 
   // Two independent reading positions can also be synchronised by progress.
   function readState(ctx){
@@ -487,7 +504,26 @@
       </article>
     </section>`;
   }
+  // A work can already have headings or captions before its first paragraph.
+  // Refresh only the tool so the teacher menu and the active search stay open.
+  function firstText(ctx,next){
+    const active=document.activeElement;
+    const id=ctx.root.contains(active)&&active.id;
+    const search=q(ctx,'#src-search')?.value;
+    const range=id&&active.selectionStart!=null?[active.selectionStart,active.selectionEnd]:null;
+    Object.assign(ctx,next);
+    ctx.root.innerHTML=this.render(ctx);
+    this.mount(ctx);
+    if(search!==undefined)q(ctx,'#src-search').value=search;
+    const field=id&&document.getElementById(id);
+    if(field){
+      field.focus({preventScroll:true});
+      if(range)field.setSelectionRange(...range);
+    }
+    return false;
+  }
   register('split',{
+    firstText,
     render(ctx){
       if(!ctx.chapters.length)return `<p class="d-empty">${ctx.privateReview&&ctx.teacher&&!ctx.imported?'Usporedno čitanje bit će dostupno kad student započne prvo poglavlje.':'Dodaj poglavlje u rad za usporedno čitanje.'}</p>`;
       const u=readState(ctx);
@@ -592,7 +628,9 @@
   function collect(ctx){
     const cfg=ctx.data.srcIndex??={manual:[],labels:{},mode:'all'};
     const u=ctx.ui.srcIndex??={filter:'all'};
-    const auto=ctx.blocks.filter(b=>Object.hasOwn(kinds,b.kind)).map(b=>({
+    const objects=ctx.imported?[]:ctx.indexItems||[];
+    const index=new Map(objects.map(item=>[item.id,item]));
+    const auto=[...ctx.blocks,...objects].filter(b=>Object.hasOwn(kinds,b.kind)).map(b=>({
       id:'auto-'+b.id,kind:b.kind,block:b.id,title:b.caption || (b.kind==='formula'?crop(b.text,98):'') || 'Bez opisa',auto:true
     }));
     const extras=ctx.demo && ctx.blocks.some(b=>b.id==='j' && /38/.test(b.text))?[
@@ -601,11 +639,13 @@
     ]:[];
     const sample=!!extras.length && (u.demo??=(!auto.length && !cfg.manual.length));
     const positions=new Map(ctx.blocks.map((b,i)=>[b.id,i]));
+    const order=id=>index.has(id)?index.get(id).after-0.5:positions.get(id)??Infinity;
     const all=[...auto,...cfg.manual,...(sample?extras:[])].map(item=>({...item,...cfg.labels[item.id]}))
-      .sort((a,b)=>(positions.get(a.block)??Infinity)-(positions.get(b.block)??Infinity));
+      .sort((a,b)=>order(a.block)-order(b.block));
     const counters=new Map();
     for(const entry of all){
-      const b=ctx.blocks[positions.get(entry.block)],n=ctx.chapters.findIndex(c=>c.id===b?.chapter)+1;
+      const b=index.get(entry.block)||ctx.blocks[positions.get(entry.block)],n=ctx.chapters.findIndex(c=>c.id===b?.chapter)+1;
+      entry.object=index.has(entry.block);
       const prefix=cfg.mode==='chapter' && n?n+'.':'';
       const key=entry.kind+prefix;
       if(!b){entry.missing=true;entry.no='–';continue;}
@@ -639,7 +679,7 @@
             if(!group.length)return '';
             return `<h2>${titles[kind]}</h2>${group.map(i=>`
               <div class="src-item">
-                <button type="button" data-do="${i.sample?'src-open-pdf':'src-jump'}" ${i.missing?'disabled':''} ${attr(i.block)} ${attr(i.id,'entry')} title="${i.sample?'Otvori prilog':'Otvori u radu'}">
+                <button type="button" data-do="${i.sample?'src-open-pdf':i.object?'src-index-jump':'src-jump'}" ${i.missing||i.object&&!D30.host.jumpIndex?'disabled':''} ${attr(i.block)} ${attr(i.id,'entry')} title="${i.sample?'Otvori prilog':'Otvori u radu'}">
                   <strong>${kinds[i.kind]} ${h(i.no)}.</strong>
                   <span>${h(i.title)}</span>
                   <small>${i.missing?'Odaberi novi odlomak':i.sample?'Ogledni prilog · PDF · str. 2':h(i.heading)} ${icon('ArrowUpRight',13)}</small>
@@ -655,7 +695,7 @@
         <section class="d-card d-stack">
           <div class="d-between"><h3>${editing?'Uredi stavku':'Stavke u radu'}</h3>${!showForm && ctx.blocks.length?button('src-add','Dodaj','Plus','primary'):''}</div>
           ${!showForm?'<p class="d-note">Slike, tablice i jednadžbe prepoznaju se u radu. Za grafikon ili dodatni prilog odaberi odlomak uz koji se pojavljuje.</p>':''}
-          ${showForm && ctx.blocks.length?`
+          ${showForm && (ctx.blocks.length||editing?.auto)?`
             ${select('src-kind','Vrsta',kinds,editing?.kind||(u.filter!=='all'?u.filter:'figure'))}
             ${field('src-caption','Opis bez rednog broja',editing?.title||'','Upiši naziv stavke')}
             ${editing?.auto||editing?.sample?'':select('src-anchor','Mjesto u radu',anchorChoices,block?.id)}
@@ -688,10 +728,11 @@
     }
   }
   register('indexes',{
-    render:renderIndexes,
+    render:renderIndexes, firstText,
     action(ctx,cmd,el){
       const {cfg,u,all,lines}=collect(ctx);
       const e=all.find(v=>v.id===u.edit);
+      if(['src-stop','src-reset','src-unlist'].includes(cmd))u.drafts?.delete(u.edit||'');
       switch(cmd){
         case 'src-open-pdf':{
           const m=sourceData(ctx).marks.find(i=>i.file===DEMO && i.block===el.dataset.id);
@@ -702,6 +743,7 @@
           return ctx.go('pdf',{block:el.dataset.id});
         }
         case 'src-jump':return ctx.jump(el.dataset.id);
+        case 'src-index-jump':return D30.host.jumpIndex?.(el.dataset.id);
         case 'src-add':u.adding=true;u.edit='';break;
         case 'src-edit':u.adding=false;u.edit=el.dataset.id;break;
         case 'src-stop':u.adding=false;u.edit='';break;
@@ -713,7 +755,7 @@
           if(e && (e.auto||e.sample))cfg.labels[e.id]={title,kind};
           else if(e)Object.assign(cfg.manual.find(m=>m.id===e.id),{title,kind,block});
           else cfg.manual.push({id:ctx.uid(),title,kind,block});
-          u.edit='';u.adding=false;if(u.filter!=='all')u.filter=kind;
+          u.drafts?.delete(u.edit||'');u.edit='';u.adding=false;if(u.filter!=='all')u.filter=kind;
           return ctx.refresh('Popis je ažuriran.');
         }
         case 'src-reset':delete cfg.labels[u.edit];u.edit='';u.filter='all';break;
@@ -726,8 +768,25 @@
     },
     mount(ctx){
       const {cfg,u}=collect(ctx);
+      // A filter or numbering change redraws the entire form. Keep the
+      // teacher's draft in transient UI state, outside the saved notebook.
+      const review=ctx.privateReview&&ctx.teacher&&!ctx.imported;
+      const fields=['src-caption','src-kind','src-anchor'];
+      const idKey=u.edit||'',draft=u.drafts?.get(idKey);
+      if(review)for(const id of fields){
+        const field=q(ctx,'#'+id);
+        if(!field)continue;
+        if(draft?.[id]!==undefined)field.value=draft[id];
+        field.addEventListener('input',()=>{
+          (u.drafts??=new Map()).set(idKey,Object.fromEntries(fields.map(key=>[key,step(ctx,key)])));
+        });
+      }
       on(ctx,'src-number',v=>{cfg.mode=v;ctx.refresh();});
-      on(ctx,'src-filter',v=>{u.filter=v;u.edit='';u.adding=false;ctx.refresh();});
+      on(ctx,'src-filter',v=>{
+        u.filter=v;
+        if(!u.drafts?.has(idKey)){u.edit='';u.adding=false;}
+        if(review)ctx.redraw();else ctx.refresh();
+      });
       on(ctx,'src-demo',()=>{u.demo=q(ctx,'#src-demo').checked;u.edit='';ctx.refresh();});
       if(u.edit||u.adding){const el=q(ctx,'#src-caption');if(el)requestAnimationFrame(()=>{if(el.isConnected){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'});}});}
     }

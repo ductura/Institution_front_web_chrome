@@ -28,7 +28,7 @@ vi.mock("@/client/comments", async (original) => ({
 
 HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
-const QUOTE = "izmišljeni navod";
+const QUOTE = "ogledni navod";
 const ANCHOR = { nodeId: "n1" as never, quote: QUOTE, prefix: "", suffix: "", startHint: 0, endHint: QUOTE.length };
 const S = "cccccccc-0000-4000-8000-000000000001";
 
@@ -111,11 +111,11 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
   it("a proposal alone may be sent; the comment then carries the prototype's text", async () => {
     calls.suggestion.mockResolvedValue("ok");
     await render();
-    await type(t.suggestion.label, "  drugi izmišljeni navod ");
+    await type(t.suggestion.label, "  drugi ogledni navod ");
     expect(submit().disabled).toBe(false);
     await send();
     // Only blank text is no proposal: anything else goes as written.
-    expect(calls.suggestion).toHaveBeenCalledWith("d1", t.suggestion.body, ANCHOR, 3, "  drugi izmišljeni navod ", expect.any(Function));
+    expect(calls.suggestion).toHaveBeenCalledWith("d1", t.suggestion.body, ANCHOR, 3, "  drugi ogledni navod ", expect.any(Function));
     expect(calls.revision).not.toHaveBeenCalled();
   });
 
@@ -208,7 +208,7 @@ describe("the proposed text on a thread card", () => {
 // V11-PREMJESTENO-WEB: the earlier submitted place is offered only where the text is gone.
 describe("a thread whose text is gone", () => {
   const thread = { id: "t2", number: 2, state: "open", revision: 3, anchor: ANCHOR,
-    comments: [{ id: "c2", role: "teacher", isOwn: true, body: "Izmišljena primjedba.", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
+    comments: [{ id: "c2", role: "teacher", isOwn: true, body: "Ogledna primjedba.", createdWindow: "2026-11-20T10:05:00.000Z", deletedWindow: null }],
   } as unknown as CommentThread;
   const earlier = () => host!.querySelector("article [data-earlier-place]");
 

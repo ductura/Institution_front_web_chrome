@@ -180,7 +180,7 @@
     review?.addEventListener('change',keepDraft);
     const filters=['chapter','role'].map(k=>c.root.querySelector('#rg-'+k)).filter(Boolean);
     const filter=event=>{
-      u[event.target.id.slice(3)]=event.target.value;u.focus=event.target.id;c.refresh();
+      u[event.target.id.slice(3)]=event.target.value;u.focus=event.target.id;teacherReview(c)?c.redraw():c.refresh();
     };
     for(const f of filters)f.addEventListener('change',filter);
     if(u.focus){c.root.querySelector('#'+u.focus)?.focus({preventScroll:true});delete u.focus}
@@ -651,6 +651,13 @@
     }
   }
   register('map',{render:map,action,mount});
-  register('tags',{render:tags,action,mount});
+  register('tags',{render:tags,action,mount,firstText(c){
+    const filter=c.root.querySelector('.rg-filters select:focus');
+    if(!filter)return true;
+    return ()=>{
+      store(c)[1].focus=filter.id;
+      c.redraw();
+    };
+  }});
   register('hypotheses',{render:hypotheses,action,mount});
 })();

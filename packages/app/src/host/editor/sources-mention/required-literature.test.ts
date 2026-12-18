@@ -8,15 +8,15 @@ import { courseIdOf, labelOf, readRequiredLiterature } from "./required-literatu
 
 const C = "0f0e0d0c-0b0a-4908-8706-050403020115";
 const A = "11111111-2222-4333-8444-555566667777";
-const record = { id: "a", type: "book", year: 2019, title: "Izmišljena knjiga", place: "Zagreb", publisher: "Izmišljeni nakladnik",
-  authors: [{ kind: "person", family: "Primjer", given: "Ana" }, { kind: "organization", name: "Izmišljena ustanova" }] };
+const record = { id: "a", type: "book", year: 2019, title: "Ogledna knjiga", place: "Zagreb", publisher: "Ogledni nakladnik",
+  authors: [{ kind: "person", family: "Primjer", given: "Ana" }, { kind: "organization", name: "Ogledna ustanova" }] };
 const ok = (sources: unknown[]) => (async () => ({ ok: true, status: 200, body: { sources } })) as never;
 
 describe("EDI-R11 obvezna literatura: reading", () => {
   it("reads student.course-literature.get for the course and labels each source", async () => {
     const calls: unknown[] = [];
     const call = (async (id: string, input: unknown) => { calls.push([id, input]); return { ok: true, status: 200, body: { sources: [{ id: "s1", record, doi: null }] } }; }) as never;
-    expect(await readRequiredLiterature(call, C)).toEqual({ kind: "ready", sources: [{ id: "s1", label: "Primjer, Ana; Izmišljena ustanova (2019). Izmišljena knjiga" }] });
+    expect(await readRequiredLiterature(call, C)).toEqual({ kind: "ready", sources: [{ id: "s1", label: "Primjer, Ana; Ogledna ustanova (2019). Ogledna knjiga" }] });
     expect(calls).toEqual([["student.course-literature.get", { params: { courseId: C }, query: undefined, body: undefined }]]);
   });
 
@@ -61,8 +61,8 @@ describe("EDI-R11 obvezna literatura: view", () => {
     expect(bad).toContain(t.requiredUnavailable);
     expect(bad).not.toContain(t.requiredNone);
     expect(html({ kind: "ready", sources: [] })).toContain(t.requiredNone);
-    const list = html({ kind: "ready", sources: [{ id: "s1", label: "Izmišljena knjiga" }] });
-    expect(list).toContain("<li>Izmišljena knjiga</li>");
+    const list = html({ kind: "ready", sources: [{ id: "s1", label: "Ogledna knjiga" }] });
+    expect(list).toContain("<li>Ogledna knjiga</li>");
     expect(list).toContain(t.requiredHeading);
     // A heading here would skip a level in the sources card (WCAG 1.3.1, e2e/a11y/screens.spec.ts).
     expect(list).not.toMatch(/<h[1-6]/);

@@ -28,7 +28,7 @@ afterEach(() => {
   delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
 });
 
-const PASTED = "Izmišljeni zalijepljeni odlomak teksta.";
+const PASTED = "Sintetični zalijepljeni odlomak teksta.";
 
 async function mount(): Promise<HTMLElement> {
   const r = await buildRecordV3([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, PASTED), typeAt(3, "B"), typeAt(3, "C")]]);
@@ -65,6 +65,7 @@ describe("N09Player marks", () => {
 
   it("stops playback on the paste, and plays past it when pausing is off", async () => {
     const host = await mount();
+    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
     // The frame waited for moves the focus into the window.
     await act(async () => {
       [...host.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === m.popOpen)!.click();

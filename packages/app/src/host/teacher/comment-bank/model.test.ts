@@ -10,8 +10,8 @@ const ID = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 describe("deferred comments (WEB-1704)", () => {
   it("never shows a draft to the student, and shows it once published", async () => {
     const port = fakeDraftCommentsPort();
-    const saved = await saveDraftComment(port, ID, "Izmišljeni komentar jedan");
-    await saveDraftComment(port, ID, "Izmišljeni komentar dva");
+    const saved = await saveDraftComment(port, ID, "Ogledni komentar jedan");
+    await saveDraftComment(port, ID, "Ogledni komentar dva");
     expect(saved.kind).toBe("saved");
     expect(port.studentView()).toEqual([]);
     expect(visibleToStudent(port.all())).toEqual([]);
@@ -20,7 +20,7 @@ describe("deferred comments (WEB-1704)", () => {
     if (drafts.kind !== "ready") throw new Error("expected drafts");
     const result = await publishDraftGroup(port, ID, drafts.drafts.map((d) => d.id));
     expect(result.kind).toBe("published");
-    expect(port.studentView().map((c) => c.body)).toEqual(["Izmišljeni komentar jedan", "Izmišljeni komentar dva"]);
+    expect(port.studentView().map((c) => c.body)).toEqual(["Ogledni komentar jedan", "Ogledni komentar dva"]);
   });
 
   it("sends no empty draft and no empty group", async () => {
@@ -67,9 +67,9 @@ describe("comment bank search (WEB-1704)", () => {
 describe("drafts after a publication (409 reload)", () => {
   it("reads the server's drafts again after changed, and clears them after published", async () => {
     const port = fakeDraftCommentsPort();
-    await saveDraftComment(port, ID, "Izmišljena skica koju je dodala druga kartica");
+    await saveDraftComment(port, ID, "Ogledna skica koju je dodala druga kartica");
     const fresh = await draftsAfterPublish(port, ID, { kind: "changed" });
-    expect(fresh?.map((d) => d.body)).toEqual(["Izmišljena skica koju je dodala druga kartica"]);
+    expect(fresh?.map((d) => d.body)).toEqual(["Ogledna skica koju je dodala druga kartica"]);
     expect(await draftsAfterPublish(port, ID, { kind: "published", ids: ["d1"] })).toEqual([]);
   });
 

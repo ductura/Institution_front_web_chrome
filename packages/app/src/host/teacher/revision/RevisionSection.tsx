@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DatePicker, Dialog, TextArea } from "@ductura/ui";
+import { Button, DatePicker, Dialog, LinkArrow, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { RevisionRequest } from "@/client/revision-requests";
@@ -14,6 +14,7 @@ import type { CommentBankPort } from "../comment-bank/model";
 import { revisionMessages as t } from "./messages.hr";
 import { bannerOf, buildRevision, type FormError } from "./model";
 import { revisionPort, type ActionOutcome, type RevisionPort } from "./port";
+import styles from "./RevisionSection.module.css";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function todayZagreb(): string {
@@ -80,7 +81,8 @@ export default function RevisionSection({ documentId, current, port = revisionPo
         if (result.kind !== "ok") {
           setRead((prior) => prior.kind === "ready" && result.kind === "unavailable"
             ? { ...prior, stale: true } : { kind: "unavailable" });
-          if (result.kind !== "unavailable") { setDraft(null); setConfirming(false); }
+          setConfirming(false);
+          if (result.kind !== "unavailable") setDraft(null);
           return;
         }
         // The server increments rowSeq on each transition. Refresh the frame only after a remote change.
@@ -92,7 +94,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
           setRead((prior) => prior.kind === "ready" && prior.stale ? { ...prior, stale: false } : prior);
           return;
         }
-        if (previous) { setConfirming(false); onChanged?.(); }
+        if (previous) { setFailure(null); setConfirming(false); onChanged?.(); }
         previous = result.requests;
         setRead({ kind: "ready", requests: result.requests, submitted: result.submitted, due: result.due });
       },
@@ -113,9 +115,13 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   const due = liveFacts ? liveFacts.revisionDue : read.due;
   const banner = bannerOf(read.requests);
   const request = read.requests.find((r) => r.id === banner?.requestId);
-  const response = request?.versions.at(-1)?.response;
+  const version = request?.versions.at(-1);
+  const response = version?.response;
+  const acceptedRevision = version?.closed?.acceptedRevision;
+  const previous = request?.versions.slice(0, -1) ?? [];
+  const needsRefresh = read.stale || failure === "conflict";
   const act = async (run: () => Promise<ActionOutcome>, done: string) => {
-    if (busy || !current()) return;
+    if (busy || needsRefresh || !current()) return;
     setBusy(true); setFailure(null);
     const outcome = await toastWhenConfirmed(async () => { const o = await run(); return { ok: o === "ok", o }; }, toasts.show, done);
     setBusy(false);
@@ -124,23 +130,44 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   const banners = (
     <>
       {read.stale && <p role="status">{t.stale}</p>}
+      {needsRefresh && <Button tone="quiet" disabled={busy} onClick={() => {
+        setConfirming(false); setFailure(null); setRead({ kind: "loading" }); reload();
+      }}>{t.refresh}</Button>}
       {banner !== null && (
-        <div className="banner" role="status">
-          <p><b>{banner.head}</b></p>
+        <div className={`banner ${styles.review}`}>
+          <p role="status"><b>{banner.head}</b></p>
           {due && <p className="meta">{revisionDueText(due)}</p>}
+          {request?.anchor?.quote && <details>
+            <summary>{t.excerpt}</summary>
+            <blockquote>{request.anchor.quote}</blockquote>
+          </details>}
+          {version && <p className="meta">{t.instructionVersion(version.requestedRevision)}</p>}
           <p className="note">{t.studentSees} „{banner.instruction}”</p>
-          {response && <p className="note"><b>{t.response}</b> „{response.explanation}”</p>}
-          <p className="meta">{t.statesNote}</p>
-          {compareHref !== undefined && <p><a href={compareHref}>{t.compare}</a></p>}
+          {response && <div className={styles.response}>
+            <p className="meta">{t.responseVersion(response.revision)}</p>
+            <p className="note"><b>{t.response}</b> „{response.explanation}”</p>
+          </div>}
+          {previous.length > 0 && <details key={banner.requestId}>
+            <summary>{t.previous(previous.length)}</summary>
+            {previous.map(round => <div key={round.version} className={styles.response}>
+              <p><b>{t.instructionVersion(round.requestedRevision)}</b> „{round.instruction}”</p>
+              {round.response && <p><b>{t.responseVersion(round.response.revision)}</b> „{round.response.explanation}”</p>}
+            </div>)}
+          </details>}
+          {acceptedRevision != null && <p>{t.acceptedVersion(acceptedRevision)}</p>}
+          {compareHref !== undefined && <a className={styles.compare} href={compareHref}>{t.compare}<LinkArrow /></a>}
           {banner.canWithdraw && request && (
             <div className="acts">
-              <Button tone="quiet" size="small" disabled={busy} onClick={() => setConfirming(true)}>{t.withdraw}</Button>
+              <Button tone="quiet" size="small" disabled={busy || needsRefresh} onClick={() => setConfirming(true)}>{t.withdraw}</Button>
             </div>
           )}
-          {banner.canClose && request && (
-            <div className="acts">
-              <Button size="small" disabled={busy} onClick={() => void act(() => port.accept(request), t.accepted)}>{t.accept}</Button>
-              <Button tone="quiet" size="small" disabled={busy} onClick={() => void act(() => port.reopen(request), t.reopened)}>{t.reopen}</Button>
+          {banner.canClose && request && response && (
+            <div>
+              <p className="meta">{t.decision(response.revision)}</p>
+              <div className={`acts ${styles.actions}`}>
+                <Button size="small" disabled={busy || needsRefresh} onClick={() => void act(() => port.accept(request), t.accepted)}>{t.accept}</Button>
+                <Button tone="quiet" size="small" disabled={busy || needsRefresh} onClick={() => void act(() => port.reopen(request), t.reopened)}>{t.reopen}</Button>
+              </div>
             </div>
           )}
         </div>
@@ -149,7 +176,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
       <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
     </>
   );
-  const withdrawDialog = confirming && banner?.canWithdraw && request ? (
+  const withdrawDialog = confirming && !needsRefresh && banner?.canWithdraw && request ? (
     <Dialog open title={t.withdrawTitle} onClose={() => setConfirming(false)}
       actions={<>
         <Button tone="quiet" onClick={() => setConfirming(false)}>{t.cancel}</Button>

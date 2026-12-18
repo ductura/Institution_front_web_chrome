@@ -60,8 +60,6 @@ export function attachedOf(chats: readonly Chat[]): number | null {
 
 export type DeclarationReader = (assignmentId: string) => Promise<DeclarationRead>;
 
-export const ANSWER_MAX_LENGTH = 1000;
-
 /** What the page shows: the work's state first, then what was read. */
 export type StepView = "notStarted" | "submitted" | "loading" | "error" | "empty" | "full";
 
@@ -109,12 +107,9 @@ export function entryLabel(entry: ChatEntry): string {
  */
 export type ConfirmState = "none" | "sending" | "saved" | "reopened" | "conflict" | "stale" | "refused" | "technical";
 
-/**
- * "Dalje" is open only once the server holds the confirmation (R-32). A confirmation the server
- * does not hold, for any reason, never opens it: step 3 and step 4 check the same (PIL-K-IZJAVA).
- */
-export function canProceed(view: StepView, confirm: ConfirmState): boolean {
-  return confirm === "saved" && (view === "full" || view === "empty");
+/** An optional declaration needs no confirmation, but a voluntary write must finish first. */
+export function canProceed(view: StepView, confirm: ConfirmState, optional = false): boolean {
+  return (optional ? confirm !== "sending" : confirm === "saved") && (view === "full" || view === "empty");
 }
 
 /** The student may confirm only what they declared themselves: a declaration the server read, filled, not yet confirmed. */

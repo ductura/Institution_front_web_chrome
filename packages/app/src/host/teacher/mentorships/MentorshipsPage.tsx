@@ -7,7 +7,7 @@ import { readMentorshipRequests } from "../../../../../../src/client/mentorship-
 import { type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
-import { Button, Card, PageFrame } from "@ductura/ui";
+import { Button, Card, LinkArrow, PageFrame } from "@ductura/ui";
 import styles from "./MentorshipsPage.module.css";
 import { Fragment, useMemo, useState } from "react";
 import { useHost } from "../../context";
@@ -99,7 +99,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
           ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
           {/* WEB-V19-DNEVNIK-MENTOR: the way into the practice journals of the mentored students. */}
           <Card level={2} title={mentorJournalText.title}>
-            <p><a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}</a></p>
+            <p><a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}<LinkArrow /></a></p>
           </Card>
           {/* WEB-NF6-RUNDA (MK-8): "Pregled runde" of each started work. */}
           {roundWorks(value.works).map((w) => (

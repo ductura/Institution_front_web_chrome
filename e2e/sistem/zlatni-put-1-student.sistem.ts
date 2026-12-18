@@ -41,7 +41,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   const unconfirmed = `${UNCONFIRMED_V2} (${runId}).`;
   const heldCommits: Array<{ abort: () => Promise<void> }> = [];
   const paragraphs = [
-    `U izmišljenom vrtu kompostiramo lišće (${runId}).`,
+    `U oglednom vrtu kompostiramo lišće (${runId}).`,
     `U drugom odlomku pratimo promjene u kompostu (${runId}).`,
   ] as const;
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });

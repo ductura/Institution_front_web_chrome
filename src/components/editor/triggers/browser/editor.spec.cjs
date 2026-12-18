@@ -47,7 +47,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await expect(page.getByRole('button', { name: 'Nastavi pisati' })).toHaveCount(0);
     await sheet.click();
     await page.keyboard.insertText('@ča');
-    await expect(page.getByRole('option', { name: 'Čavlović (2026) Izmišljena literatura' })).toBeVisible();
+    await expect(page.getByRole('option', { name: 'Čavlović (2026) Ogledna literatura' })).toBeVisible();
     await scan();
     await page.keyboard.press('ArrowDown');
     await expect(page.getByRole('option', { selected: true })).toContainText('str. 14');
@@ -67,7 +67,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
     await page.keyboard.insertText('/nav');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog', { name: 'Umetni navod' })).toBeVisible();
-    await page.getByRole('option', { name: 'Čavlović (2026) Izmišljena literatura' }).click();
+    await page.getByRole('option', { name: 'Čavlović (2026) Ogledna literatura' }).click();
     await expect(sheet.locator('h2')).toHaveText('(Čavlović, 2026)');
     await page.keyboard.press('Enter');
     await page.keyboard.insertText('@');
@@ -90,7 +90,7 @@ test('first visit is scoped to the account and saving works while the guide is o
   await expect(guide).toBeVisible();
   expect((await new AxeBuilder({ page }).include('section[aria-labelledby]').analyze()).violations).toEqual([]);
   await page.getByRole('button', { name: 'Spremi', exact: true }).click();
-  await expect(page.getByText('Izmišljeni rad je spremljen.')).toBeVisible();
+  await expect(page.getByText('Ogledni rad je spremljen.')).toBeVisible();
   await expect(guide).toBeVisible();
   await guide.getByRole('button', { name: 'Preskoči vodič' }).click();
   await expect(guide).toHaveCount(0);

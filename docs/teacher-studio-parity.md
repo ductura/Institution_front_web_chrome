@@ -11,7 +11,17 @@
 
 Ogledni rad ima odvojeno lokalno spremanje. Nacrt u kolegiju koristi vlastiti dokument, izvore, pravila i zapise pisanja. Student može pregledati podrijetlo teksta prije predaje. Ako učitavanje popisa verzija ne uspije, u povijesti rada ostaje poveznica za reprodukciju.
 
+## Rad nastavnika na novom tekstu
+
+Ako na **Ploči za konzultacije** pišeš karticu dok stiže prvi odlomak, Studio zadržava nacrt i položaj kursora. Odlomak se pojavljuje među ponuđenim poveznicama. Kartica ostaje nepovezana dok ga sam ne odabereš. U izborniku **Nastavnik** odmah su dostupni komentar i vježba na kopiji.
+
+U alatu **9** Studio iz rada u formatu V4 preuzima opise slika i tablica te izdvojene jednadžbe. Odabirom stavke vraćaš se na njezino mjesto u radu. Uređeni opis ostaje u tvojem popisu. U alatu **Mjerila i primjeri** pregledavanje primjera ostavlja zbirku nepromijenjenom. U privatne bilješke spremaju se skupovi koje izradiš ili urediš.
+
+Ako se Studio ne učita, odaberi **Pokušaj ponovno**. Rad ostaje otvoren.
+
 ## Vježba na kopiji otvorene predaje
+
+Za studentski prikaz slajdova odaberi **Uredi kao student → Isprobaj kao student na kopiji ovog rada**. Otvara se isti alat s tekstom otvorenog rada. Križićem se vraćaš na nastavnički prikaz. Za vježbu s izmišljenim sadržajem i dalje možeš odabrati ogledni rad.
 
 U Studiju otvori **Nastavnik → Vježba na kopiji predaje → Pokreni vježbu**. Vježba se otvara u istom alatu s tekstom rada i odabranim odlomkom. Dostupna je kad rad ima tekst. Na uvezenoj kopiji vrati se u pregled izvornog rada. Zatvori vježbu križićem za povratak u otvoreni pregled. Privatni nacrt ostaje u pregledu.
 
@@ -56,6 +66,23 @@ U provjeri prijavljenog nastavnika s testnom predajom V3, istim tekstom i istom 
 Na 52 različite snimke provjereno je 455 pojavljivanja zajedničkih kontrola u sadržaju alata (173 na mobitelu i 282 na računalu). Sve imaju jednak položaj i veličinu. Broje se gumbi, polja, padajući popisi, poveznice i zaglavlja sklopivih izbornika s istim ključem i rednim brojem. Zasebne radnje aplikacije nisu dio tog broja. Na ove dvije širine provjera s istim prilogom prijavljuje pomak zajedničkih kontrola ili različitu snimku radnog stola kao pogrešku.
 
 U prethodnom mjerenju s istim prilogom razlikovao se 61 par. Na prvom otvaranju radnog stola tablica iz rada ima prednost, a ako je nema, otvara se prva tablica povezana s odlomkom. Uvoz bez poveznice ne dodaje se automatski. Spremljeni raspored i ručno uklanjanje ostaju sačuvani. Razlike i dalje uključuju privatnost bilježaka, stanje predaje, oznaku slijepog pregleda i izbornike uz pojedine zapise.
+
+### Izvorna snimka i dodatne radnje nastavnika
+
+U prijavljenom pregledu nastavnik može pokrenuti reprodukciju i iz zaglavlja. Tipka ostaje visoka najmanje 44 px i ne pomiče sadržaj. Slijepi i vršnjački pregled, prenesena kopija i projekcija zadržavaju zaglavlje bez te tipke.
+
+U načinu `SIGNED_REFERENCE=1` usporedba najprije sprema izvorne snimke. U `steps.json` polje `status` opisuje izvorni ZIP nakon prolaznih poruka. Za prikaze s dodatnom radnjom provjera zatim crta zasebnu tipku u referentnom prikazu. Polja `withReplay` i `replayStatus` bilježe sažetak i rezultat te dodatne snimke. Usporedba provjerava visinu zaglavlja prije i nakon umetanja. Kod aplikacije ostaje netaknut.
+
+Završni rezultat u `submitted.json` uključuje i dogovorene razlike u tekstu i radnjama zaključane predaje. Za izvještaj o doslovnoj podudarnosti sa ZIP-om broji samo `status === "equal"` iz `steps.json`. Radnje koje postoje samo u aplikaciji ili zahtijevaju drugi redoslijed koraka provjeravaju se zasebno.
+
+Rezultat lokalne provjere od 15. prosinca 2026. s izmišljenom predajom V3 i simuliranim API-jem
+
+| Prozor | Izvorni ZIP | S gumbom za reprodukciju | S gumbom i prilagodbama predaje | Vježba prema ZIP-u |
+| --- | ---: | ---: | ---: | ---: |
+| 400 × 900 | 6/141 | 120/141 | 141/141 | 205/205 |
+| 1440 × 900 | 5/141 | 110/141 | 141/141 | 205/205 |
+
+Na obje širine izvršeno je po 159 koraka kroz 60 stavki. Od toga je 141 korak po širini imao usporediv par snimki. Preostalih 18 obuhvaća uvoz i provjeru podataka, privatne hipoteze, uređivanje slajdova, portfelj i zasebne radnje nastavnika. Njihovo izvršavanje provjerava funkcionalni prolaz. Na 52 para nakon dodavanja gumba, 455 pojavljivanja zajedničkih kontrola imalo je iste dimenzije i položaj. Provjera ne potvrđuje isporuku poruka stvarnom primatelju ni spremanje u udaljenu bazu.
 
 ### Dvije reference za istu predaju
 

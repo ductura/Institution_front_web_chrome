@@ -3,7 +3,7 @@
 // threads come from the route, a reply is shown once the server lists it, a submitted work is
 // read only. Invented texts only.
 import { Editor } from "@tiptap/core";
-import { act, createElement as h } from "react";
+import { act, Fragment, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -13,11 +13,19 @@ import { createEditorExtensionsV4, replaceWithStoredDocumentV4 } from "@/editor"
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { TEXT_READ_DELAY_MS } from "../../../../../../src/components/editor/use-editor-read.ts";
 
+import { CommentCardHost } from "./CommentCard";
+import { studentFeed } from "./student-feed";
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
 import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
+vi.mock("@/components/editor/LocalDocument", () => ({
+  useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false,
+  useLocalIsolatedEditIfAny: () => null,
+}));
 
 describe("CommentsHost (student)", () => {
   let root: Root | undefined;
@@ -57,6 +65,56 @@ describe("CommentsHost (student)", () => {
   const tick = async (ms = REVIEW_REFRESH_MS) => {
     await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   };
+
+  it("shares one live list with the marks, including writes, and polls independently for a different session", async () => {
+    vi.useFakeTimers();
+    const route = fakeRoute();
+    vi.stubGlobal("location", { origin: ORIGIN, href: ORIGIN + "/" });
+    vi.stubGlobal("fetch", route.fetchImpl);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const element = document.body.appendChild(document.createElement("div"));
+    const editor = new Editor({
+      element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+      content: { type: "doc", content: [{ type: "paragraph" }] },
+    });
+    fixture.editor = editor;
+    const feed = studentFeed();
+    const props = { documentId: "doc-demo-1", session: null, feed };
+    const render = (session: { tag: string; at: number } | null) => act(async () => {
+      root?.render(h(Fragment, null,
+        h(CommentCardHost, { ...props, session }),
+        h(CommentsHost, { ...props, editor, submitted: false })));
+    });
+    const lists = () => route.calls.filter((call) => call.action === "list").length;
+    try {
+      expect(replaceWithStoredDocumentV4(editor.view, { schemaVersion: 4, sources: [], nodes: [{
+        type: "paragraph", id: newNodeId(() => ANCHOR.nodeId),
+        children: [{ type: "text", text: ANCHOR.prefix + ANCHOR.quote + ANCHOR.suffix, marks: [] }],
+      }] })).toEqual({ ok: true });
+      await render(null);
+      expect(lists()).toBe(1);
+      expect(element.querySelector(".comment-mark")?.textContent).toBe(ANCHOR.quote);
+      await tick(3 * REVIEW_REFRESH_MS);
+      expect(lists()).toBe(4);
+      await act(async () => { window.dispatchEvent(new Event("online")); });
+      expect(lists()).toBe(5);
+      await act(async () => { host.querySelector<HTMLButtonElement>('[data-act="resolve"]')!.click(); });
+      expect(lists()).toBe(6);
+      expect(element.querySelector(".comment-mark")).toBeNull();
+      await render({ tag: "other", at: 1 });
+      expect(lists()).toBe(7);
+      await act(async () => { root?.unmount(); });
+      root = undefined;
+      await tick(20_000);
+      expect(lists()).toBe(7);
+    } finally {
+      act(() => root?.unmount());
+      root = undefined;
+      fixture.editor = null;
+      editor.destroy();
+    }
+  });
 
   it("receives a teacher comment without losing the student's active reply, then sends it to the original thread", async () => {
     vi.useFakeTimers();

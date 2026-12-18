@@ -238,7 +238,7 @@ const pdfAsset=typeof document==='object'?new URL('source-assets/',document.curr
 const icons={p:'Pilcrow',pdf:'FileText',note:'StickyNote',ref:'BookOpen',table:'Table2'};
 const types={p:'Odlomak',pdf:'PDF',note:'Bilješka',ref:'Izvor',table:'Tablica'};
 function materials(c){
- const files=[...(c.demo?[{id:samplePDF,name:'Ogledni prilog ankete',pages:2}]:[]),...(c.data.srcPdf?.files||[])];
+ const files=[...(c.demo?[D.sampleResearch.attachment(samplePDF)]:[]),...(c.data.srcPdf?.files||[])];
  const tables=(D.research?.(c)?.sets||c.data.research?.sets||[]).map(t=>({...t,key:'s:'+t.id}));
  for(const b of c.blocks.filter(x=>x.kind==='table')){
   const row=b.rows||[[blockText(b)]];tables.push({key:'b:'+b.id,name:b.caption||b.heading||'Tablica u radu',pid:b.id,headers:row[0]||[],rows:row.slice(1)})
@@ -253,7 +253,10 @@ function materials(c){
 const makeCard=(c,type,key='')=>({id:c.uid(),type,key,page:1});
 const privateDesk=c=>c.privateReview&&c.teacher&&!c.imported;
 function deskData(c,src){
- const d=local(c);if(d.desk)return d.desk;
+ const d=local(c);
+ // Only a new, untouched desk may receive the same starter cards as a
+ // first visit with text. A stored layout never gets this transient flag.
+ if(d.desk&&!(privateDesk(c)&&src.p.length&&state(c).starter===d.desk))return d.desk;
  const cards=[],add=(kind,v)=>{if(v)cards.push(makeCard(c,kind,v.key))};
  add('p',src.p.find(x=>x.key===(c.args?.block||c.selected))||src.p[0]);
  // Prefer the manuscript. Only a table explicitly attached to a current
@@ -267,7 +270,9 @@ function deskData(c,src){
   }
  }
  add('pdf',src.pdf[0]);cards.push(makeCard(c,'note'));add('table',table);add('ref',src.ref[0]);
- return d.desk={cols:2,cards,notes:{},layouts:[]}
+ d.desk={cols:2,cards,notes:{},layouts:[]};
+ if(privateDesk(c))state(c).starter=src.p.length?null:d.desk;
+ return d.desk
 }
 function deskTable(t){
  return `<div class="wt-table" tabindex="0"><table><thead><tr>${t.headers.map(x=>`<th>${h(x)}</th>`).join('')}</tr></thead>
@@ -321,6 +326,7 @@ function watchMaterial(c){
  q(c,'#wt-item')?.addEventListener('change',e=>{(state(c).material??={})[get(c,'kind')]=e.target.value});
 }
 register('desk',{render:desk,firstText(c,next){
+ if(privateDesk(c)&&state(c).starter===local(c).desk&&!c.root.contains(document.activeElement))return true;
  // Only replace the missing material picker. Notes, layout drafts and the
  // teacher's arrangement of cards stay exactly where they are.
  if(!privateDesk(c)||c.blocks.length||next.key!==c.key||get(c,'kind')!=='p')return false;
@@ -339,6 +345,9 @@ register('desk',{render:desk,firstText(c,next){
  q(c,'#wt-kind')?.addEventListener('change',e=>{state(c).type=e.target.value;c.refresh()});
  if(privateDesk(c)){
   const u=state(c),preset=q(c,'#wt-preset');
+  const desk=q(c,'.wt-wrap');
+  const keep=()=>{u.starter=null};
+  for(const event of ['focusin','input','change','pointerdown'])desk.addEventListener(event,keep,{once:true});
   watchMaterial(c);
   preset.value=u.layoutName||'';
   preset.oninput=()=>{u.layoutName=preset.value};
@@ -349,6 +358,7 @@ register('desk',{render:desk,firstText(c,next){
  }
  mountMove(c,(i,j)=>moveCard(c,d,i,j))
 },action(c,cmd,el){
+ if(privateDesk(c))state(c).starter=null;
  const d=local(c).desk,u=state(c),i=+el.closest('[data-wt-item]')?.dataset.wtItem,item=d.cards[i],s=materials(c);
  if(cmd==='backText')return c.close();
  if(cmd==='cols'){d.cols=+el.dataset.cols;return c.refresh()}
@@ -650,10 +660,10 @@ register('passport',{render:passport,firstText(c,next){
    const next=e.target.value;
    // Reclassify the open draft unless another draft already exists there.
    if(!u.entryDrafts?.[next]){u.stage=next;return}
-   switchEntry(u,next);c.refresh();q(c,'#wt-stage')?.focus({preventScroll:true})
+   switchEntry(u,next);c.redraw();q(c,'#wt-stage')?.focus({preventScroll:true})
   });
  }
- q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.refresh();if(c.privateReview)q(c,'#wt-phase')?.focus()});
+ q(c,'#wt-phase')?.addEventListener('change',e=>{u.phase=e.target.value;c.redraw();if(c.privateReview)q(c,'#wt-phase')?.focus()});
  if(canPrepare(c))return mountPassportActions(c)
 },action(c,cmd,el){
  const u=state(c);
@@ -662,11 +672,11 @@ register('passport',{render:passport,firstText(c,next){
    u.entryOrigin=el.dataset.id||'';
    switchEntry(u,u.entryOrigin||u.stage||'idea')
   }else u.stage=el.dataset.id||'idea';
-  c.refresh();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});
+  c.redraw();q(c,'.wt-stage')?.scrollIntoView({block:'nearest'});
   return q(c,'#wt-entry')?.focus({preventScroll:true})
  }
  if(cmd==='cancel'){
-  clearEntry(u);c.refresh();
+  clearEntry(u);c.redraw();
   if(c.privateReview){
    const origin=u.entryOrigin&&q(c,`[data-do="add"][data-id="${u.entryOrigin}"]`);
    (origin||q(c,'.wt-band [data-do="add"]'))?.focus()

@@ -11,9 +11,9 @@
   if (searchParams.has('rehearsal')) {
     const copy = new MessageChannel();
     const port = copy.port1;
-    port.onmessage = ({ data: { work, anchor, tool, theme, paper } }) => {
+    port.onmessage = ({ data: { work, anchor, tool, theme, paper, student } }) => {
       port.onmessage = null;
-      let teacher = true;
+      let teacher = student !== true;
       document.documentElement.dataset.theme = theme;
       document.documentElement.dataset.paper = paper;
       document.title = 'Vježba na kopiji predaje';
@@ -34,11 +34,16 @@
     return;
   }
 
-  function rehearse(tool, selected) {
+  function practice(tool, selected) {
     if (!visible || !model.blocks.length) return;
     const { theme, paper } = document.documentElement.dataset;
     const start = selected && selected !== anchor.id ? { id: selected, offset: 0, quote: '' } : anchor;
-    post('studio-rehearse', { work: model, anchor: start, tool, theme, paper });
+    return { work: model, anchor: start, tool, theme, paper };
+  }
+
+  function rehearse(tool, selected) {
+    const input = practice(tool, selected);
+    if (input) post('studio-rehearse', input);
   }
 
   const channel = new MessageChannel();
@@ -105,6 +110,7 @@
 
   let model, anchor, visible = false, exitPending = false;
   const targets = new Map();
+  const indexTargets = new Map();
   let defence = { rounds: [] };
   let discussion = { available: false, submitted: false, topics: [] };
   function acceptDefence(feed) {
@@ -123,7 +129,7 @@
   function snapshot(input) {
     const title = text(input.title).trim() || 'Rad';
     const version = revision(input.version);
-    const chapters = [], blocks = [], seen = new Set();
+    const chapters = [], seen = new Set();
     let chapter;
     targets.clear();
     for (const item of input.blocks) {
@@ -137,35 +143,41 @@
         chapters.push(chapter);
         if (heading) continue;
       }
-      const block = Object.freeze({ id, chapter: chapter.id, heading: chapter.title, text: value, caption: '', kind: 'p' });
-      chapter.blocks.push(block);
-      blocks.push(block);
+      chapter.blocks.push({ id, text: value });
       targets.set(id, original);
     }
-    for (const section of chapters) {
-      Object.freeze(section.blocks);
-      Object.freeze(section);
-    }
+    indexTargets.clear();
+    const sections = new Map(chapters.map(section => [section.id, section]));
+    const indexItems = Array.isArray(input.indexItems) ? input.indexItems.flatMap(item => {
+      if (!text(item?.id) || !['figure','table','formula'].includes(item.kind)) return [];
+      const id = 'index-' + alias(item.id);
+      if (indexTargets.has(id)) return [];
+      indexTargets.set(id, item.id);
+      const section = item.section ? sections.get('s' + alias(text(item.section))) :
+        (chapters[0]?.blocks[0]?.id && chapters[0].id === 's' + chapters[0].blocks[0].id ? chapters[0] : undefined);
+      return [Object.freeze({ id, kind: item.kind, caption: text(item.caption), after: item.after,
+        chapter: section?.id, heading: section?.title || title })];
+    }) : [];
     const sources = Array.isArray(input.sources) ? input.sources.flatMap(item => {
       if (!text(item?.id) || !text(item.name)) return [];
       const cited = Array.isArray(item.blocks) ? item.blocks.map(id => alias(text(id))).filter(id => targets.has(id)) : [];
       return [Object.freeze({ id: 'ref' + alias(item.id), name: text(item.name), who: text(item.who),
         year: text(item.year), blocks: Object.freeze(cited) })];
     }) : [];
+    const history = Array.isArray(input.history) ? input.history.flatMap(item => {
+      const label = revision(item?.version);
+      return label ? [Object.freeze({ version: label, title, when: text(item.when) })] : [];
+    }) : [];
+    const work = D30.mentorModel({
+      key: 'review.' + (version || 'live'), title, version, history, chapters, indexItems, sources,
+    });
+    const { blocks } = work;
     const selected = blocks.find(b => targets.get(b.id) === input.selected);
     const offset = Number.isSafeInteger(input.offset) && input.offset >= 0 && input.offset <= (selected?.text.length ?? 0)
       ? input.offset : 0;
     const quote = text(input.quote);
     anchor = { id: selected?.id || blocks[0]?.id || '', offset, quote: selected?.text.startsWith(quote, offset) ? quote : '' };
-    const history = Array.isArray(input.history) ? input.history.flatMap(item => {
-      const label = revision(item?.version);
-      return label ? [Object.freeze({ version: label, title, when: text(item.when) })] : [];
-    }) : [];
-    return Object.freeze({
-      host: 'mentor', key: 'review.' + (version || 'live'), teacher: true, canEdit: false, frozen: true, demo: false,
-      title, version, history: Object.freeze(history), chapters: Object.freeze(chapters), blocks: Object.freeze(blocks),
-      author: '', mentor: '', sources: Object.freeze(sources), rules: Object.freeze([]), workTitles: Object.freeze([title]),
-    });
+    return work;
   }
 
   function exit(type, extra) {
@@ -196,7 +208,7 @@
       post('studio-microphone', { ticket: ++micTicket });
       return () => { if (onRecording === done) onRecording = null; };
     },
-    replay: id => post('studio-replay', { nodeId: targets.get(id) }),
+    replay: (id, trigger) => { source = trigger; post('studio-replay', { nodeId: targets.get(id) }); },
     peerReview: () => post('studio-peer'),
     portfolioSummary: () => summary,
     requestPortfolioSummary,
@@ -225,10 +237,15 @@
     },
     scope: () => model.key, read: () => model, prepare: () => ({ ...anchor }),
     teacher: () => true, editor: () => document.getElementById('paper'), contextBlock: () => null,
+    jumpIndex: id => indexTargets.has(id) && exit('studio-index-jump', { id: indexTargets.get(id) }),
     jump: block => jump(block.id), goToWord: jump,
     focusSentence: (id, start, end) => exit('studio-jump', { id: targets.get(id), start, end }),
     nativeTools: () => exit('studio-tools'),
-    example: (tool, trigger) => { source = trigger; post('studio-example', { tool }); },
+    example: (tool, trigger, selected) => {
+      source = trigger;
+      const input = selected && tool !== 'peer' && practice(tool, selected);
+      post('studio-example', { tool, practice: input ? { ...input, student: true } : null });
+    },
     toggleRole: readonly, canWrite: readonly, typing: readonly, replace: readonly, reorder: readonly, resume: readonly,
   });
 
@@ -293,7 +310,7 @@
         return;
       }
       if (input.from === 'portfolio') requestPortfolioSummary();
-      if (['portfolio','preview','example'].includes(input.from)) {
+      if (['portfolio','preview','example','replay'].includes(input.from)) {
         const previous = source;
         source = null;
         if (previous?.isConnected && previous.getClientRects().length) {
@@ -312,6 +329,10 @@
       return;
     }
     if (input?.type === 'studio-busy') { D30.toast('Dovrši otvoreni komentar u radu prije prijenosa novog.'); return; }
+    if (input?.type === 'studio-passage-changed') {
+      D30.toast('Odlomak se promijenio. Ponovno otvori Studio i provjeri tekst.');
+      return;
+    }
     if (input?.type === 'studio-moved') { D30.toast('Provjeri označeni tekst u radu prije komentiranja.'); return; }
     if (input?.type === 'studio-hide') {
       ++summaryTicket;

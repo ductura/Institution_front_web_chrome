@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkArrow } from "@ductura/ui";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -115,7 +116,7 @@ export function InterruptedPublish({ onChecked, attempt }: {
           {attempt && <p role="status"><span>{text.checkedPublished}</span>{" "}<b>{attempt.title}</b></p>}
           <p className="note">
             {text.checkSettings}{" "}
-            <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(completed.id)}/uredi`)}>{text.openSettings}</a>
+            <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(completed.id)}/uredi`)}>{text.openSettings}<LinkArrow /></a>
           </p>
           <p className="note">{text.templateUnknown}</p>
         </>

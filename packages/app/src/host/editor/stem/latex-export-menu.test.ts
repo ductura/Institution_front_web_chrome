@@ -24,7 +24,7 @@ const content: JSONContent = {
   type: "doc",
   content: [
     { type: "heading", attrs: { [NODE_ID_ATTRIBUTE]: ID(1), level: 1 }, content: [{ type: "text", text: "Uvod" }] },
-    { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID(2) }, content: [{ type: "text", text: "Izmišljena tvrdnja " }, { type: "inlineFormula", attrs: { tex: "x^2" } }] },
+    { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID(2) }, content: [{ type: "text", text: "Ogledna tvrdnja " }, { type: "inlineFormula", attrs: { tex: "x^2" } }] },
     { type: "formula", attrs: { [NODE_ID_ATTRIBUTE]: ID(3), tex: "\\frac{a}{b}" } },
   ],
 };
@@ -39,7 +39,7 @@ function v4(json: JSONContent = content): Editor {
 function v3(): Editor {
   const element = document.createElement("div");
   document.body.append(element);
-  const e = new Editor({ element, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID(2) }, content: [{ type: "text", text: "Izmišljeni odlomak." }] }] } });
+  const e = new Editor({ element, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID(2) }, content: [{ type: "text", text: "Ogledni odlomak." }] }] } });
   made.push(e);
   return e;
 }
@@ -65,8 +65,8 @@ describe("latexMenuItem", () => {
 
 describe("buildLatexOf", () => {
   it("gives the same text for the same work, with the formula as $…$ and the equation for the block", () => {
-    const a = buildLatexOf(v4(), 4, READY, "Izmišljeni rad");
-    const b = buildLatexOf(v4(), 4, READY, "Izmišljeni rad");
+    const a = buildLatexOf(v4(), 4, READY, "Ogledni rad");
+    const b = buildLatexOf(v4(), 4, READY, "Ogledni rad");
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
     expect(a.tex).toBe(b.tex);
@@ -120,13 +120,13 @@ describe("style and address", () => {
     expect(latexStyleOf({ kind: "style", id: "ieee", style })).toEqual({ kind: "ready", style });
   });
   it("cites through the institution's style", () => {
-    const source = { id: ID(9), authors: [{ kind: "person", family: "Primjer", given: "Ana" }], title: "Izmišljeni naslov", year: 2020, type: "book", place: "Zagreb", publisher: "Izmišljena naklada" } as never;
+    const source = { id: ID(9), authors: [{ kind: "person", family: "Primjer", given: "Ana" }], title: "Ogledni naslov", year: 2020, type: "book", place: "Zagreb", publisher: "Ogledna naklada" } as never;
     const apa = texCitationsOf(citationStyleOf("apa")!);
     expect(apa.inText(source)).toContain("Primjer");
-    expect(apa.entry(source)).toContain("Izmišljeni naslov");
+    expect(apa.entry(source)).toContain("Ogledni naslov");
     expect(apa.order([source])).toHaveLength(1);
   });
-  const src = (n: number, family: string, title: string) => ({ id: ID(n), authors: [{ kind: "person", family, given: "Ana" }], title, year: 2020, type: "book", place: "Zagreb", publisher: "Izmišljena naklada" }) as never;
+  const src = (n: number, family: string, title: string) => ({ id: ID(n), authors: [{ kind: "person", family, given: "Ana" }], title, year: 2020, type: "book", place: "Zagreb", publisher: "Ogledna naklada" }) as never;
   it("gives same-author same-year sources the same suffix in the text and in the list", () => {
     const [a, b] = [src(9, "Primjer", "Alfa"), src(10, "Primjer", "Beta")];
     const apa = texCitationsOf(citationStyleOf("apa")!, [a, b]);
@@ -146,5 +146,15 @@ describe("style and address", () => {
     expect(entries[0]).toMatch(/^\[1\]/);
     expect(entries[0]).toContain("Beta");
     expect(entries[1]).toMatch(/^\[2\]/);
+  });
+  it("lists IEEE sources in the IEEE form and Vancouver in the shared form", () => {
+    const a = src(9, "Primjer", "Alfa");
+    const ieee = texCitationsOf(citationStyleOf("ieee")!, [a]);
+    ieee.inText(a);
+    expect(ieee.entry(a)).toMatch(/^\[1\] [A-ZČĆŽŠĐ]\. Primjer, Alfa\./);
+    expect(ieee.entry(a)).not.toContain("(2");
+    const vancouver = texCitationsOf(citationStyleOf("vancouver")!, [a]);
+    vancouver.inText(a);
+    expect(vancouver.entry(a)).toMatch(/^1\. Primjer, \w+ \(\d{4}\) Alfa/);
   });
 });

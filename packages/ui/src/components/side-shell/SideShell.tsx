@@ -241,6 +241,15 @@ export function SideShell({
     const tablet = window.matchMedia("(min-width: 641px)");
     const read = () => {
       const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
+      // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
+      if ((next === "mobile") !== (modeRef.current === "mobile")) {
+        const active = document.activeElement;
+        if (active && avatarRef.current?.contains(active) && !active.closest('dialog, [role="dialog"]')) {
+          const hiddenAvatar = next === "mobile" && active.closest('aside[data-here="true"]');
+          (hiddenAvatar ? menu : avatarButton).current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+      }
       if (next !== modeRef.current || !ready) {
         modeRef.current = next;
         setMode(next);
@@ -748,7 +757,7 @@ export function SideShell({
       <div className={styles.pins} role="group" aria-label={railText.pinned}>
         <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
         {pins.map((pin, index) => (
-          <div key={pin.href} className={styles.pinRow} draggable={onPinMove !== undefined}
+          <div key={pin.href} className={styles.pinRow} data-pin-href={pin.href} draggable={onPinMove !== undefined}
             data-dragging={dragPin === index ? "true" : undefined}
             data-drop={dropPin === index && dragPin !== null && dragPin !== index ? (dragPin > index ? "before" : "after") : undefined}
             onDragStart={(event) => {

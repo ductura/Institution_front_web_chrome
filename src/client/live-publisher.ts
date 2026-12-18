@@ -104,6 +104,8 @@ export type LivePublisher = {
    * revision 0). The same bytes are never sent again; a different state is tried afresh and an accepted one clears it.
    */
   rejected(): boolean;
+  /** Exact current bytes acknowledged by the live route; never an evidence receipt. */
+  confirmed(document: LiveDocument): boolean;
 };
 
 const browserNetwork: NetworkSource = {
@@ -306,5 +308,11 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
     },
     halted: () => halt,
     rejected: () => invalid,
+    confirmed(document) {
+      try {
+        return running && halt === null && !held() && current() && inFlight === null && pending === null &&
+          accepted === canonicalizeJcs(document);
+      } catch { return false; }
+    },
   };
 }

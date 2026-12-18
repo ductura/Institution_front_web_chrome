@@ -32,7 +32,7 @@ let v4: V4Record;
 beforeAll(async () => {
   // Text typed in two segments (no new paragraph: a split builds nodes through the editor package's own
   // prosemirror-model, which CI installs apart from src/client; the root replay test covers the split).
-  v4 = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Druga rečenica.")]]);
+  v4 = await buildRecordV4([[typeAtV4(1, "Sintetična"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Druga rečenica.")]]);
 });
 
 // One writing session per segment.
@@ -140,7 +140,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
-    expect(text).toContain("Izmišljena rečenica.");
+    expect(text).toContain("Sintetična rečenica.");
     expect(text).toContain("Druga rečenica.");
     const sessions = host.querySelector("#replay-sessions")!.closest("section")!.textContent!;
     expect(sessions).toContain("Sesija 1: 14. 10. 2026., oko 41 min");
@@ -212,7 +212,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain(messagesHr.replay.unavailable);
     expect(text).not.toContain(messagesHr.replay.unavailableStudent);
     expect(text).toContain(messagesHr.replay.purpose);
-    expect(text).toContain("Izmišljena rečenica.");
+    expect(text).toContain("Sintetična rečenica.");
     expect(text).toContain("Druga rečenica.");
   });
 
@@ -228,7 +228,7 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
     for (const label of [m.first, m.stepBack, m.stepForward, m.last, m.restart]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
     const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
-    expect([...speed.options].map((o) => o.value)).toEqual(["1", "2", "4", "8"]);
+    expect([...speed.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "16", "32", "64", "128"]);
     expect(host.querySelector("input[role=switch]")).not.toBeNull();
     expect(host.querySelector("#replay-sessions")).not.toBeNull();
   });

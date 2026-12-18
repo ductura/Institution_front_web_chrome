@@ -117,6 +117,8 @@ function readState(){
  return initial()
 }
 const state=readState(),prefs=state.prefs;
+// Keep an explicit continuous-view choice, including in an existing tab.
+prefs.pages??=true;
 let work=state.works.find(w=>w.id===state.id),mentor=false,focusMode=false,tab='mentor',leftTab='contents',filter='open',selected=1,active=0,mode='write';
 const profile=()=>byProfile(work.profile),setup=()=>state.templates[work.profile+'|'+work.kind]||{};
 const form=()=>formatFor(profile(),work.styles);
@@ -125,8 +127,10 @@ const editable=()=>!mentor&&!work.frozen&&mode==='write';
 const clipboardHTML=html=>html.replace(/<mark[^>]*data-private[^>]*>([\s\S]*?)<\/mark>/gi,'$1');
 function record(action){work.diary.unshift([now(),action]);work.diary.length=Math.min(100,work.diary.length)}
 function save(){
+ const wasMemoryOnly=memoryOnly;
  try{const old=JSON.parse(sessionStorage.getItem(KEY));if(old&&old.revision!==state.revision){memoryOnly=true;conflict=true;return false}
  state.revision++;try{sessionStorage.setItem(KEY,JSON.stringify(state))}catch(e){state.revision--;throw e}memoryOnly=false;return true}catch{memoryOnly=true;return false}
+ finally{if(memoryOnly!==wasMemoryOnly&&typeof statusLabel==='function')statusLabel(undefined,true)}
 }
 let conflict=false;
 function citeStyle(w=work){

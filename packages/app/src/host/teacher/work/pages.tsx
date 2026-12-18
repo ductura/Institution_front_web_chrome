@@ -1,6 +1,6 @@
 "use client";
 
-import { PageFrame, PageState } from "@ductura/ui";
+import { LinkArrow, PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { studioSources } from "../n06/studio-sources";
@@ -189,8 +189,9 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
-  return <SummaryPage port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
-    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={`${workHref}${VIEWS.replay.suffix}`} />}
+  const replayHref = `${workHref}${VIEWS.replay.suffix}`;
+  return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
 
@@ -309,8 +310,8 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
-            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}</a></li>
-            <li><a href={receiptHref}>{VIEWS.receipt.title}</a></li>
+            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
+            <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}

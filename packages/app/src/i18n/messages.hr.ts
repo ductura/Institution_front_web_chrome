@@ -90,6 +90,7 @@ export const pageLabelsHr = {
   infrastructure: "Infrastruktura",
   systemEvents: "Događaji sustava",
   operatorLog: "Dnevnik radnji operatera",
+  systemAlarms: "Alarmi i incidenti",
   securityKey: "Sigurnosni ključ",
   liveSessions: "Aktivne sesije",
   operatorTools: "Alati za dijagnostiku i popravak",
@@ -110,6 +111,7 @@ export const pageLabelsHr = {
   lektaSources: "Provjera s vlastitim izvorima",
   lektaReport: "Lektin izvještaj o radu",
   lektaRepair: "Lektin popravak oblika rada",
+  lektaHistory: "Napredak kroz verzije rada",
   milestoneTemplate: "Predložak etapa",
   thesisOverview: "Završni i diplomski radovi",
   workTemplate: "Predložak rada",
@@ -124,6 +126,7 @@ export const pageLabelsHr = {
   infoTerms: "Uvjeti korištenja",
   infoPrivacy: "Privatnost",
   infoImprint: "Impresum",
+  infoSecurityContact: "Sigurnosni kontakt",
   studomatEntry: "Ulaz iz Studomata",
   // NAZ-ULOGE-NASLOVI: names that differ by role (page-names.ts), where the one shared name is not exact for that role.
   myCourse: "Moj kolegij",

@@ -7,7 +7,7 @@ import { versionText } from "./model";
 const baseUrl = "https://ductura.example.invalid";
 const document = JSON.stringify({ schemaVersion: 2, nodes: [
   { type: "heading", level: 2, children: [{ type: "text", text: "Uvod" }] },
-  { type: "paragraph", children: [{ type: "text", text: "Izmišljena rečenica " }, { type: "citation", sourceId: "s1" }, { type: "text", text: "o kompostu." }] },
+  { type: "paragraph", children: [{ type: "text", text: "Ogledna rečenica " }, { type: "citation", sourceId: "s1" }, { type: "text", text: "o kompostu." }] },
 ] });
 
 function serving(routes: Record<string, unknown>) {
@@ -34,7 +34,7 @@ describe("time machine real port (PIL-D7-POVIJEST)", () => {
     const one = await port.version("rad-1", 2);
     if (one.kind !== "ready") throw new Error("ready expected");
     expect(versionText(one.document)).toEqual({ kind: "ready", blocks: [
-      { kind: "heading", text: "Uvod", level: 2 }, { kind: "paragraph", text: "Izmišljena rečenica [navod]o kompostu." },
+      { kind: "heading", text: "Uvod", level: 2 }, { kind: "paragraph", text: "Ogledna rečenica [navod]o kompostu." },
     ] });
     for (const [, init] of fetchImpl.mock.calls) expect(init?.method).toBe("GET");
   });

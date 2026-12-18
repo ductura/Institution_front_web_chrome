@@ -69,7 +69,9 @@ function keepDraft(c,key,names){
     });
   }
 }
-function pick(c,key,id){ui(c).focus[key]=id;c.pick(id);c.refresh()}
+// Navigating the reading tools must not write an empty private notebook.
+function navigate(c){if(c.privateReview&&!c.imported)c.redraw();else c.refresh()}
+function pick(c,key,id){ui(c).focus[key]=id;c.pick(id);navigate(c)}
 // Move only actions offered by the current review. The form and any unsent
 // text stay mounted while the teacher opens and closes the menu.
 function placeReviewActions(c,commands){
@@ -86,8 +88,8 @@ function placeReviewActions(c,commands){
     if(row.classList.contains('d-row')&&!row.childElementCount)row.remove();
   }
 }
-function screen(name,render,onAction,mount){
-  register(name,{render,action(c,cmd,el){
+function screen(name,render,onAction,mount,firstText){
+  register(name,{render,firstText,action(c,cmd,el){
     const id=el.dataset.id;
     if(cmd==='mn-role')return c.toggleRole();
     if(cmd==='mn-jump')return c.jump(id);
@@ -191,7 +193,8 @@ function observeDiscussion(c,kind,block,replyKey){
 const methodOptions={ready:'Pristup je prikladan',clarify:'Treba pojasniti postupak',revise:'Treba promijeniti pristup'};
 function defaultParts(c){
   const list=rows(c);
-  if(c.demo&&['b','g','j'].every(id=>get(c,id)))return {question:'b',method:['g','h','i'].filter(id=>get(c,id)),results:['j','k'].filter(id=>get(c,id))};
+  const sample=c.demo&&D30.reviewExamples.parts(c,get);
+  if(sample)return sample;
   const find=re=>list.filter(b=>re.test(b.heading||''));
   const q=find(/pitanj|cilj|uvod/i)[0],m=find(/metod|postupak|istraživački nacrt/i),r=find(/rezultat|nalaz/i);
   return {question:q?.id||list[0]?.id,method:m.map(b=>b.id),results:r.map(b=>b.id)};
@@ -429,13 +432,12 @@ screen('understanding',understanding,(c,cmd)=>{
 });
 
 // 39. Group guidance is authored from scratch. No student work, names or private notes are imported.
-const exampleGuide=()=>({group:'Seminarska grupa A',title:'Provjera prije predaje',intro:'Provjerite mogu li drugi čitatelji pratiti put od pitanja do zaključka.',items:['Označi istraživačko pitanje.','Provjeri koju mjeru opisuje metodologija.','Pronađi tvrdnju koja traži dodatno obrazloženje.']});
-const draftGuide=c=>state(c).guideDraft??(c.demo&&!state(c).guides.length?exampleGuide():{items:[]});
+const draftGuide=c=>state(c).guideDraft??(c.demo&&!state(c).guides.length?D30.reviewExamples.exampleGuide():{items:[]});
 function guideInput(c){
   return {title:read(c,'guide-title'),group:read(c,'group'),intro:read(c,'guide-body'),items:read(c,'steps').split(/\n+/).map(s=>s.trim()).filter(Boolean)};
 }
 function guideCard(c,g,preview=false){
-  const checks=ui(c).guideChecks??={};
+  const checks=preview?(ui(c).previewChecks??={}):(ui(c).guideChecks??={});
   return `<article class="d-paper mn-guide d-stack">${mini((preview?'Pregled · ':'')+(g.group||'Grupa'))}
     <h2>${h(g.title||'Naslov upute')}</h2>${txt(g.intro||'Sadržaj upute')}
     ${g.items.length?`<div>${g.items.map((s,i)=>`<label class="mn-step"><input type="checkbox" data-mstep="${h(role(c)+'-'+(g.id||'preview')+'-'+i)}" ${checks[role(c)+'-'+(g.id||'preview')+'-'+i]?'checked':''}><span>${h(s)}</span></label>`).join('')}</div>
@@ -460,18 +462,28 @@ screen('groupGuide',groupGuide,(c,cmd,id)=>{
   const a=state(c);
   if(cmd==='guide-hide'){a.guides=a.guides.filter(x=>x.id!==id);return c.refresh('Uputa više nije u studentskom prikazu.')}
   const g=guideInput(c);
-  if(cmd==='guide-draft'){a.guideDraft=g;return c.refresh('Nacrt je spremljen u nastavničkom prikazu.')}
+  if(cmd==='guide-draft'){a.guideDraft=g;delete ui(c).draft.guide;return c.refresh('Nacrt je spremljen u nastavničkom prikazu.')}
   if(cmd==='guide-share'){
     if(!g.group||!g.title||!g.intro)return c.toast('Upiši naziv grupe, naslov i poruku.');
-    a.guides.unshift({...g,id:c.uid(),at:c.now()});a.guideDraft={items:[]};
+    a.guides.unshift({...g,id:c.uid(),at:c.now()});a.guideDraft={items:[]};delete ui(c).draft.guide;delete ui(c).previewChecks;
     return c.refresh(c.privateReview&&!c.imported?'Uputa je spremljena u privatnom primjeru.':'Uputa je vidljiva studentu u ovom primjeru.');
   }
 },c=>{
   const preview=c.root.querySelector('#mn-preview');
   if(c.teacher&&preview){
-    for(const id of ['group','guide-title','guide-body','steps'])c.root.querySelector('#mn-'+id)?.addEventListener('input',()=>{preview.innerHTML=guideCard(c,guideInput(c),true)});
+    const fields=['group','guide-title','guide-body','steps'];
+    keepDraft(c,'guide',fields);
+    const render=()=>{preview.innerHTML=guideCard(c,guideInput(c),true)};
+    if(ui(c).draft.guide)render();
+    for(const id of fields)c.root.querySelector('#mn-'+id)?.addEventListener('input',()=>{
+      if(id==='steps')delete ui(c).previewChecks;
+      render();
+    });
+    preview.addEventListener('change',e=>{
+      if(e.target.matches('input[data-mstep]'))ui(c).previewChecks[e.target.dataset.mstep]=e.target.checked;
+    });
   }
-  c.root.querySelectorAll('input[data-mstep]').forEach(x=>x.addEventListener('change',()=>{ui(c).guideChecks[x.dataset.mstep]=x.checked}));
+  c.root.querySelectorAll('input[data-mstep]:not(#mn-preview input)').forEach(x=>x.addEventListener('change',()=>{ui(c).guideChecks[x.dataset.mstep]=x.checked}));
 });
 
 
@@ -512,7 +524,7 @@ function lensView(c){
 const lensDraft=c=>'lens:'+role(c)+':'+ui(c).lens+':'+lensBlock(c)?.id;
 screen('lenses',lensView,(c,cmd,id)=>{
   const u=ui(c),b=lensBlock(c);
-  if(cmd==='lens'&&lenses[+id]){u.lens=+id;return c.refresh()}
+  if(cmd==='lens'&&lenses[+id]){u.lens=+id;return navigate(c)}
   if(!b)return;
   if(cmd==='lens-other')return c.go(lenses[u.lens].key,{block:b.id});
   if(cmd==='lens-go')return pick(c,'lens'+u.lens,id);
@@ -533,21 +545,22 @@ screen('lenses',lensView,(c,cmd,id)=>{
   });
   bind(c,'lens-pick',id=>pick(c,'lens'+ui(c).lens,id));
   c.root.querySelector('#mn-lens-text')?.addEventListener('input',e=>{ui(c).draft[lensDraft(c)]=e.target.value});
+},c=>{
+  // The generic idle refresh skips focused controls. The empty view has
+  // only lens tabs, so preserve the focused tab without activating it.
+  const tab=c.root.querySelector('.mn-tab:focus');
+  if(!tab)return;
+  return ()=>{
+    c.redraw();
+    c.root.querySelector('.mn-tab[data-id="'+tab.dataset.id+'"]')?.focus({preventScroll:true});
+  };
 });
 
 
 // 41 and 42 share the original passage and the selected course of action.
 function seed(c){
   const a=state(c);if(a.seeded)return a;a.seeded=true;
-  const b=get(c,'b'),g=get(c,'g');
-  if(c.demo&&b)a.advice.push({...stamp(c,b),id:c.uid(),example:true,title:'Što upitnik zapravo mjeri?',options:[
-    'Uskladi istraživačko pitanje s podacima o već poduzetim aktivnostima. Pojasni što se tada može zaključiti.',
-    'Zadrži pitanje o spremnosti pa objasni što bi još trebalo izmjeriti i jasno označi ograničenje dostupnih podataka.'
-  ]});
-  if(c.demo&&g&&changed(g.text,'Anketni upitnik ispunilo je 120 studenata. Poziv na sudjelovanje podijeljen je u studentskim grupama.')){
-    a.agreements.push({...stamp(c,g),text:'Anketni upitnik ispunilo je 120 studenata. Poziv na sudjelovanje podijeljen je u studentskim grupama.',
-      id:c.uid(),version:'Ogledna ranija verzija',title:'Opiši tko je primio poziv i kako su odabrani sudionici.',example:true,by:'mentor',phase:'open',history:[]});
-  }
+  if(c.demo)D30.reviewExamples.mentoring(c,a,get,stamp,changed);
   return a;
 }
 function current(c,k){
@@ -712,11 +725,13 @@ function agreements(c){
 
 screen('agreements',agreements,(c,cmd)=>{
   const u=ui(c),r=current(c,'agreements');
-  if(cmd==='new-proposal'||cmd==='cancel-proposal'){u.newAgreement=cmd==='new-proposal';return c.refresh()}
+  if(cmd==='new-proposal'||cmd==='cancel-proposal'){
+    if(cmd==='cancel-proposal')delete u.draft['proposal:'+read(c,'new-agreement')];
+    u.newAgreement=cmd==='new-proposal';return c.refresh()}
   if(cmd==='proposal'){
     const b=focus(c,'new-agreement'),title=read(c,'promised');
     if(!title||!b)return c.toast('Opiši željenu promjenu uz odabrani odlomak.');
-    agreement(c,stamp(c,b),title);u.newAgreement=false;
+    agreement(c,stamp(c,b),title);u.newAgreement=false;delete u.draft['proposal:'+b.id];
     return c.refresh(c.privateReview&&!c.imported?'Prijedlog dogovora je spremljen privatno.':'Prijedlog čeka potvrdu druge strane.');
   }
   if(!r)return;
@@ -758,6 +773,7 @@ screen('agreements',agreements,(c,cmd)=>{
   }
 },c=>{
   bind(c,'agreements',id=>{ui(c).agreements=id;c.refresh()});
+  keepDraft(c,'proposal:'+read(c,'new-agreement'),['promised']);
   bind(c,'new-agreement',id=>pick(c,'new-agreement',id));
   const r=current(c,'agreements');
   c.root.querySelector('#mn-trial')?.addEventListener('input',e=>{ui(c).draft['trial:'+r.id]=e.target.value});

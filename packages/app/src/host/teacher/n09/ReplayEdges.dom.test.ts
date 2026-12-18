@@ -158,8 +158,9 @@ describe("N09Player: the edges of the replay's window", () => {
   });
 
   it("leaves the focus in the key when playback stops on a mark behind it", async () => {
-    const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Izmišljeni zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
+    const host = show(await build([[citeAndFootnote, typeAt(3, "A"), pasteAt(3, "Sintetični zalijepljeni odlomak teksta."), typeAt(3, "B"), typeAt(3, "C")]]));
     await act(async () => { byText(host, m.popOpen).click(); await new Promise((done) => setTimeout(done, 40)); });
+    act(() => host.querySelector<HTMLInputElement>("input[role=switch]")!.click());
     // Playback starts again from the first change under the test's own clock, and the key is opened while it plays.
     vi.useFakeTimers();
     const region = host.querySelector("[role=group]")!;
@@ -175,12 +176,28 @@ describe("N09Player: the edges of the replay's window", () => {
     expect(document.activeElement).toBe(close);
   });
 
+  it("shows a resumed checkpoint even at 128x and continues to the end without stopping", async () => {
+    const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća."), append(" Kraj.")]]);
+    const host = show({ ...built, entries: [...built.entries, { entry: "gap", gap: "resumed", beforeIndex: 3 }] }, SESSIONS);
+    vi.useFakeTimers();
+    act(() => byText(host, m.popOpen).click());
+    const speed = win(host).querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
+    act(() => { speed.value = "128"; speed.dispatchEvent(new Event("change", { bubbles: true })); });
+    act(() => { vi.advanceTimersByTime(900); });
+    expect(shown(host)).toBe(m.sliderValue(1, 4));
+    act(() => { vi.advanceTimersByTime(16); });
+    expect(shown(host)).toBe(m.sliderValue(3, 4));
+    expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
+    act(() => { vi.advanceTimersByTime(16); });
+    expect(shown(host)).toBe(m.sliderValue(4, 4));
+  });
+
   it("starts a session that follows a gap of the record at its first change, where the gap is said", async () => {
     const built = await build([[append(" Prva.")], [append(" Druga.")], [append(" Treća.")]]);
     // The v3 fixture writes no break: the gap the record goes on after is added before the second session's first change.
     const host = show({ ...built, entries: [...built.entries, { entry: "gap" as const, gap: "resumed" as const, beforeIndex: 3 }] }, SESSIONS);
     act(() => lane(host, 2).click());
-    expect(win(host).hidden).toBe(false);
+    expect(win(host).hidden).toBe(true);
     expect(shown(host)).toBe(m.sliderValue(3, 3));
     expect(win(host).querySelector("[role=note]")!.textContent).toContain(messagesHr.replay.gapTitle);
   });

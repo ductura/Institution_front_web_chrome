@@ -25,8 +25,8 @@ const C2 = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4702";
 const port: AssistantPort = {
   ask: async () => ({ kind: "unavailable" }),
   read: async (id) => ({ kind: "ok", messages: [
-    { seq: 1, role: "you", text: id === C1 ? "Izmišljeni prvi upit" : "Izmišljeni drugi upit", at: "2026-11-20T09:00:00Z" },
-    { seq: 2, role: "assistant", text: "Izmišljeni odgovor.", at: "2026-11-20T09:00:05Z" },
+    { seq: 1, role: "you", text: id === C1 ? "Ogledni prvi upit" : "Ogledni drugi upit", at: "2026-11-20T09:00:00Z" },
+    { seq: 2, role: "assistant", text: "Ogledni odgovor.", at: "2026-11-20T09:00:05Z" },
   ] }),
   availability: async () => ({ kind: "ok", enabled: true }),
   remaining: async () => ({ kind: "unavailable" }),

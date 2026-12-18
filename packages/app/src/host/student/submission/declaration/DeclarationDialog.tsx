@@ -34,7 +34,7 @@ export default function DeclarationDialog({ open, ...props }: DeclarationDialogP
 }
 
 function Opened({ assignmentId, declarationGate = serverGate, onClose, onSignIn, ports: given }: Omit<DeclarationDialogProps, "open">) {
-  const { ports, step, confirm, reload, view, ready, confirmable, line, again, send, signIn } =
+  const { ports, step, confirm, reload, view, ready, line, again, send, signIn } =
     useDeclarationConfirm(assignmentId, declarationGate, onSignIn, given);
   const closeButton = useRef<HTMLButtonElement>(null);
   const why = useId();
@@ -66,7 +66,9 @@ function Opened({ assignmentId, declarationGate = serverGate, onClose, onSignIn,
           {step?.kind === "read" && (
             <StudentStatement port={ports.statement} assignmentId={assignmentId} read={step.statement} onReload={reload} onSignIn={() => signIn.current()} />
           )}
-          <StepCheck id="sb-dialog-confirm" checked={confirm === "saved"} disabled={!confirmable}
+          {/* Off only while there is no declaration to confirm (as step 2): a box that turns disabled while
+              saving or once saved drops the focus on the page body (WCAG 2.4.3). send() guards the rest. */}
+          <StepCheck id="sb-dialog-confirm" checked={confirm === "saved"} disabled={ready.declared === null}
             describedBy={ready.declared === null ? why : undefined} onChange={(next) => void send(next)}>{again ? t.confirmAgain : t.confirm}</StepCheck>
           {ready.declared === null && <p className="meta" id={why}>{t.fillFirst}</p>}
           {line !== null && <p className="note" role={line.role}>{line.text}</p>}

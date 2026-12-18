@@ -262,3 +262,13 @@
 @media (max-width: 760px) {
   .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
 }
+
+@media screen and (any-pointer: coarse) and (max-width: 920px) {
+  .app.framed[data-writing-viewport] {
+    position: fixed;
+    inset: calc(var(--writing-top) / var(--editor-scale, 1)) 0 auto;
+    height: calc(var(--writing-height) / var(--editor-scale, 1));
+  }
+  .app.framed[data-writing-viewport="short"] > .top,
+  .app.framed[data-writing-viewport="short"] > .status { display: none; }
+}

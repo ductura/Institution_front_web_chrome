@@ -1,5 +1,6 @@
 // ED-06 (NF2-P23): "Izvezi ▾" offers "Pregled ispisa", which opens the page's own print preview, and the copy
 // of the work's text says how it went in a toast (prototype ACT.copy). Invented assignment, invented server.
+import { readFile } from "node:fs/promises";
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
@@ -13,11 +14,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -34,7 +35,7 @@ async function openEditor(page: Page) {
   await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Izmišljena rečenica.");
+  await page.keyboard.type(" Ogledna rečenica.");
   return editor;
 }
 
@@ -65,6 +66,24 @@ async function choose(page: Page, name: string) {
   await item(page, name).click();
 }
 
+for (const width of [390, 1440]) {
+  test(`TXT downloads the current UTF-8 draft locally at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const editor = await openEditor(page);
+    const sentence = "Četiri žuta čamca, Šibenik i Đakovo.";
+    await page.keyboard.insertText(sentence);
+    const exports: string[] = [];
+    page.on("request", r => { if (new URL(r.url()).pathname.includes("/export")) exports.push(r.url()); });
+    const pending = page.waitForEvent("download");
+    await choose(page, "Obični tekst (.txt)");
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe("rad.txt");
+    expect(await readFile(await file.path(), "utf8")).toContain(sentence);
+    await expect(editor).toContainText(sentence);
+    expect(exports).toEqual([]);
+  });
+}
+
 test.describe("ED-06 Izvezi", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -74,7 +93,7 @@ test.describe("ED-06 Izvezi", () => {
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
     // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
     await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
   });
 
@@ -94,7 +113,7 @@ test.describe("ED-06 Izvezi", () => {
       const request = route.request();
       expect(new URL(request.url()).searchParams.get("versionId")).toBe("42");
       expect(request.headers().accept).toBe(docx);
-      return route.fulfill({ contentType: docx, body: Buffer.from("PK izmišljeni dokument"),
+      return route.fulfill({ contentType: docx, body: Buffer.from("PK ogledni dokument"),
         headers: { "X-Export-Snapshot-Sha256": "a".repeat(64) } });
     });
     await openEditor(page);
@@ -109,7 +128,7 @@ test.describe("ED-06 Izvezi", () => {
     await openEditor(page);
     await choose(page, "Stavi tekst rada u međuspremnik");
     await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Izmišljena rečenica.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Ogledna rečenica.");
   });
 
   test("a refused copy tells the student to use Ctrl+C", async ({ page }) => {

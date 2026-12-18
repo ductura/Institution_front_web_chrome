@@ -5,6 +5,8 @@
    so the selector is raised above it (same approach as STUD-4's panel heading). */
 .root.root.root .head.head.head h3 { margin: 0; font: 600 18.88px/1.2 var(--ff-display, Georgia, serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .cap { color: var(--ink-2); display: inline-flex; }
+button.cap { gap: 6px; align-items: center; min-height: 36px; padding: 4px 8px; border: 0; background: transparent; font: inherit; cursor: pointer; }
+button.cap:hover { background: var(--hover); }
 .card { border: 1px solid var(--rule-2); border-radius: 13px; padding: 15px 16px; margin-block-end: 14px; }
 .card b { display: block; font-size: 15px; font-weight: 600; margin-block-end: 4px; }
 .card p { margin: 0; font-size: 14.4px; color: var(--ink-2); line-height: 1.5; }

@@ -9,7 +9,7 @@ import { dropUnsavedMemory, setMarkStoreForTests, unsavedPlans } from "./unsaved
 import { openWriteSession } from "./write-session";
 
 const KEY = "ductura.draft-plan-unsaved";
-const kept = { plan: { ...EMPTY_PLAN, question: "Izmišljeno neposlano pitanje" }, base: EMPTY_PLAN };
+const kept = { plan: { ...EMPTY_PLAN, question: "Ogledno neposlano pitanje" }, base: EMPTY_PLAN };
 
 function marks(): MarkStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -32,7 +32,7 @@ describe("unsaved plans belong to the session they were written under (F4-PM2-R1
     signIn(store, "tag-a", 1);
     unsavedPlans.set("doc-1", kept);
     reload();
-    expect(unsavedPlans.get("doc-1")?.plan.question).toBe("Izmišljeno neposlano pitanje");
+    expect(unsavedPlans.get("doc-1")?.plan.question).toBe("Ogledno neposlano pitanje");
   });
 
   it("are never shown to the next session in the tab and are removed from storage", () => {
@@ -78,7 +78,7 @@ describe("unsaved plans belong to the session they were written under (F4-PM2-R1
 
   it("are removed by the sign-out step itself, whatever the session record says", () => {
     unsavedPlans.set("doc-1", kept);
-    expect(window.sessionStorage.getItem(KEY)).toContain("Izmišljeno neposlano pitanje");
+    expect(window.sessionStorage.getItem(KEY)).toContain("Ogledno neposlano pitanje");
     forgetTabData();
     reload();
     expect(window.sessionStorage.getItem(KEY)).toBeNull();

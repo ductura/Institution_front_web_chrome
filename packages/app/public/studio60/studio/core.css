@@ -193,3 +193,27 @@
   }
   .d30 .d-teacher button, .d30 button[data-do=wr-replay] { min-height: 44px; }
 }
+
+/* The host keeps the original manuscript and decides which replay is available. */
+.d30 .d-head .d-work-replay {
+  /* Keep the 44px target within the same header as the 39px controls. */
+  margin-block: -2.5px;
+  flex: none; gap: 8px; min-height: 44px; padding: 11px 16px;
+  border-radius: 9px; font: 500 13px/1.3 var(--ui);
+  background: var(--btn); color: var(--btn-text); box-shadow: none;
+}
+.d30 .d-head .d-work-replay svg { fill: currentColor; }
+.d30 .d-head .d-work-replay:not(:disabled):hover { background: color-mix(in srgb, var(--btn) 88%, white); color: var(--btn-text); }
+@media (max-width: 700px) {
+  .d30 .d-head:has(.d-work-replay) .d-role span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .d30 .d-head .d-work-replay { padding-inline: 10px; }
+}
+@media (max-width: 480px) {
+  .d30 .d-head .d-work-replay { width: 44px; }
+  .d30 .d-head .d-work-replay span { display: none; }
+}
+
+/* Match the replay control's touch height without moving the manuscript. */
+@media(max-width:760px),(max-width:920px) and (max-height:540px){
+ .studio-review .d30 .d-head :is(.d-return,.d-logo,.d-role,.d-x){min-width:44px;min-height:44px;margin-block:-2.5px}
+}

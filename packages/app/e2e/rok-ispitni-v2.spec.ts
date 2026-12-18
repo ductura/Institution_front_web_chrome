@@ -19,8 +19,8 @@ const PRIMARY = {
 const LEGACY = { name: "Stari zapis", startsOn: "2027-02-01", endsOn: null, kind: null, state: "upcoming", sourceUrl: SOURCE, scopeNote: null, writtenWindows: [] };
 
 async function student(page: Page, terms: unknown | number) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } }));
-  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [{ id: ID, title: "Izmišljeni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }] } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [{ id: ID, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
   await page.route("**/api/v1/institution/faculty-exam-terms-v2/student", (route) => typeof terms === "number" ? route.fulfill({ status: terms, json: { error: "x", code: "x" } }) : route.fulfill({ json: terms }));
 }
@@ -81,7 +81,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await page.setViewportSize({ width, height: 1200 });
     await page.emulateMedia({ colorScheme });
     const posts: unknown[] = [];
-    await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } } }));
+    await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } } }));
     await page.route("**/api/v1/institution/faculty-rules", (route) => route.fulfill({ json: { rules: [] } }));
     await page.route("**/api/v1/institution/origin-thresholds", (route) => route.fulfill({ json: { thresholds: [] } }));
     await page.route("**/api/v1/institution/retention", (route) => route.fulfill({ json: { classes: [] } }));

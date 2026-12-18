@@ -80,13 +80,13 @@ describe("encodeCut", () => {
 });
 
 describe("quote against the page (B-8)", () => {
-  const page = "Kućno kompostiranje smanjuje količinu otpada u kućanstvu, a pri- mjer iz izmišljenog grada to pokazuje.";
+  const page = "Kućno kompostiranje smanjuje količinu otpada u kućanstvu, a pri- mjer iz oglednog grada to pokazuje.";
   it("normalises case, quotation marks, punctuation and split words", () => {
     expect(normalizeQuote("„Pri- mjer, IZ grada!”")).toBe("primjer iz grada");
   });
   it("finds the quote word for word", () => {
     expect(judgeQuote("„kućno kompostiranje smanjuje količinu otpada”", page)).toEqual({ kind: "found" });
-    expect(judgeQuote("primjer iz izmišljenog grada", page)).toEqual({ kind: "found" });
+    expect(judgeQuote("primjer iz oglednog grada", page)).toEqual({ kind: "found" });
   });
   it("says the text of the quote differs from the attached page, in those words", () => {
     const judged = judgeQuote("kućno kompostiranje znatno smanjuje količinu otpada", page);
@@ -122,7 +122,7 @@ describe("sources and citations of the document", () => {
     type: "doc",
     attrs: {
       sources: [
-        { id: S1, type: "book", authors: [{ kind: "person", family: "Izmišljenić", given: "Ana" }], year: 2020, title: "Kompost", place: "Zagreb", publisher: "N" },
+        { id: S1, type: "book", authors: [{ kind: "person", family: "Oglednić", given: "Ana" }], year: 2020, title: "Kompost", place: "Zagreb", publisher: "N" },
         { id: S2, type: "article", authors: [{ kind: "person", family: "Primjerić", given: "Ivo" }, { kind: "person", family: "Uzorak", given: "Eva" }], year: 2019, title: "Otpad", journal: "Č" },
         { id: "nije-uuid", type: "book", authors: [], year: 2000, title: "X" },
       ],
@@ -135,7 +135,7 @@ describe("sources and citations of the document", () => {
     ] }],
   };
   it("lists the sources with a short label, ignoring an id that is not a UUID", () => {
-    expect(documentSources(doc)).toEqual([{ id: S1, label: "Izmišljenić (2020)" }, { id: S2, label: "Primjerić i Uzorak (2019)" }]);
+    expect(documentSources(doc)).toEqual([{ id: S1, label: "Oglednić (2020)" }, { id: S2, label: "Primjerić i Uzorak (2019)" }]);
     expect(sourceLabel({ authors: [{ kind: "person", family: "A" }, { kind: "person", family: "B" }, { kind: "person", family: "C" }], year: 2001 })).toBe("A i sur. (2001)");
     expect(documentSources({ type: "doc" })).toEqual([]);
   });
@@ -156,7 +156,7 @@ describe("the draft and its send", () => {
   const picture: ProofPicture = { width: 2000, height: 1000, draw: () => undefined };
   const frame = { x: 100, y: 100, width: 400, height: 200 };
   const ready = (): Capture => {
-    let s = captureReducer(startCapture(S1, "Izmišljenić (2020)"), { type: "picture", picture });
+    let s = captureReducer(startCapture(S1, "Oglednić (2020)"), { type: "picture", picture });
     s = captureReducer(s, { type: "select", selection: frame });
     s = captureReducer(s, { type: "field", field: "page", value: "14" });
     return captureReducer(s, { type: "field", field: "note", value: "uvodni dio" });

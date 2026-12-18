@@ -1,6 +1,6 @@
 "use client";
 
-import { Skeleton, StateTag } from "@ductura/ui";
+import { LinkArrow, Skeleton, StateTag } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
@@ -131,9 +131,9 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
           {rev.banner}
           {stale && <div className="banner"><p role="status">{text.error}</p>
             <button type="button" className="btn" onClick={onChanged}>{text.retry}</button></div>}
-          {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}</a></div>}
+          {gapText !== null && <div className="banner" role="status"><p>{gapText}</p><a href={appHref(base, `${workPath}/sazetak`)}>{text.gapsLink}<LinkArrow /></a></div>}
           {showNotSubmittedBanner(facts, deadlinePassed) && (
-            <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}</a></div>
+            <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}<LinkArrow /></a></div>
           )}
         </>;
         if (!started) return (
@@ -148,7 +148,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
             status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}
             timeline={
             <div id="sazetak-procesa">
-              <ProcessTimeline documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+              <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
                 summaryHref={appHref(base, `${workPath}/sazetak`)} />
             </div>
             }>

@@ -1,4 +1,4 @@
-import { Card, PageFrame } from "@ductura/ui";
+import { Card, LinkArrow, PageFrame } from "@ductura/ui";
 
 import type { Messages } from "../../../../../../locales/hr.ts";
 
@@ -50,13 +50,13 @@ export function AboutView({ t, signInHref, demoUrl }: Props) {
       {demoUrl !== null && (
         <Card title={d.tryTitle} level={2}>
           <p>{d.tryBody}</p>
-          <p><a className={styles.button} href={demoUrl}>{d.tryButton}</a></p>
+          <p><a className={styles.button} href={demoUrl}>{d.tryButton}<LinkArrow /></a></p>
         </Card>
       )}
 
       <Card title={d.signInTitle} level={2}>
         <p>{t.aaiOnly}</p>
-        <p><a href={signInHref}>{t.enter}</a></p>
+        <p><a href={signInHref}>{t.enter}<LinkArrow /></a></p>
       </Card>
       </PageFrame>
     </main>

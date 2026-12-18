@@ -17,7 +17,7 @@ const STUDENTS: RosterStudent[] = [
   { studentId: "2", name: "Ivan Babić", group: null, works: [w("not_submitted")] },
   { studentId: "3", name: "Marta Čović", group: null, works: [w("writing")] },
 ];
-const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }) };
+const port: CourseStudentsPort = { read: async () => ({ kind: "ready", data: { courseName: "Ogledni kolegij", students: STUDENTS } }) };
 
 describe("CourseStudents filters (NZ-11)", () => {
   let root: Root | undefined;
@@ -62,7 +62,8 @@ describe("CourseStudents filters (NZ-11)", () => {
     expect(shown(host)).toEqual([]);
     expect(host.textContent).toContain(t.noMatch);
     await choose(host, t.stateLabel, "");
-    await choose(host, t.orderLabel, "state");
+    await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label^="${t.orderLabel}:"]`)!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[value="state"]')!.click());
     expect(shown(host)).toEqual(["Ivan Babić", "Marta Čović", "Ana Šarić"]);
   });
 });

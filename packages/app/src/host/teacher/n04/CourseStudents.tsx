@@ -1,7 +1,8 @@
 "use client";
 
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, SearchField, searchMatcher, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
+import { Button, Dialog, LinkArrow, SearchField, searchMatcher, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { focusHit, useRoleTarget } from "../../shell/search/role-target";
@@ -155,13 +156,13 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   return (
     <TeacherPage title={title} lead={text.lead} loading={text.loading} read={teacherRead} retry={() => setAttempt((n) => n + 1)}
       unavailable={text.unavailable} retryLabel={text.retry}
-      actions={() => <a className="btn secondary" href={appHref(base, aggregatePath(courseId))}>{text.aggregateLink}</a>}
+      actions={() => <a className="btn secondary" href={appHref(base, aggregatePath(courseId))}>{text.aggregateLink}<LinkArrow /></a>}
       ready={(roster) => roster.students.length === 0 ? (
         <>
         <section className="card center" aria-labelledby="n04-prazno">
           <h2 id="n04-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
-          <a className="btn" href={appHref(base, issueCodePath(courseId))}>{text.emptyAction}</a>
+          <a className="btn" href={appHref(base, issueCodePath(courseId))}>{text.emptyAction}<LinkArrow /></a>
         </section>
         {announcements}
         {removedSection}
@@ -178,11 +179,11 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                 onChange={(event) => setGroup(event.target.value)} />
             )}
             {options.some((o) => o.value === group) && group !== "" && (
-              <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}</a>
+              <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}<LinkArrow /></a>
             )}
             <Select label={text.stateLabel} options={[...stateOptions(roster.students)]} value={state}
               onChange={(event) => setState(event.target.value as StateFilter)} />
-            <Select label={text.orderLabel} value={order} onChange={(event) => setOrder(event.target.value as StudentOrder)}
+            <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
               options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
             {(state || group) && (
               <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>

@@ -376,3 +376,51 @@ test("keyboard focus keeps the advice confirmation and its publication notice to
   await expect(field("publication-advice-create")).toBeInViewport({ ratio: 0.99, timeout: 1500 });
   await expect(page.locator("body")).not.toHaveAttribute("data-comment");
 });
+
+test("guide fields and preview checks survive navigation without publishing unfinished text", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 760 });
+  const { frame, field, click, go } = await review(page);
+  await go(39);
+  await field("group").fill("Seminar");
+  await field("guide-title").fill("Uputa za grupu");
+  await field("steps").fill("Provjeri izvore.");
+  const preview = frame.locator("#mn-preview");
+  const check = preview.getByRole("checkbox");
+  await check.check();
+  await field("guide-body").fill("Provjeri citate.");
+  await expect(check).toBeChecked();
+  await go(38);
+  await go(39);
+  await expect(field("guide-title")).toHaveValue("Uputa za grupu");
+  await expect(preview).toContainText("Provjeri citate.");
+  await expect(check).toBeChecked();
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Provjeri citate/);
+  await field("steps").fill("Uredi popis literature.");
+  await expect(check).not.toBeChecked();
+  await click("guide-draft");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Provjeri citate/);
+  await click("guide-share");
+  await expect(field("guide-title")).toHaveValue("");
+  await expect(page.locator("body")).not.toHaveAttribute("data-comment");
+});
+
+test("agreement drafts stay with the selected paragraph until proposed or cancelled", async ({ page }) => {
+  const { field, click, go } = await review(page);
+  await go(42);
+  await field("promised").fill("Prva dorada");
+  await field("new-agreement").selectOption({ index: 1 });
+  await expect(field("promised")).toHaveValue("");
+  await field("promised").fill("Druga dorada");
+  await field("new-agreement").selectOption({ index: 0 });
+  await expect(field("promised")).toHaveValue("Prva dorada");
+  await click("proposal");
+  await expect(page.locator("body")).toHaveAttribute("data-notes", /Prva dorada/);
+  await expect(page.locator("body")).not.toHaveAttribute("data-notes", /Druga dorada/);
+  await click("new-proposal");
+  await expect(field("promised")).toHaveValue("");
+  await field("new-agreement").selectOption({ index: 1 });
+  await expect(field("promised")).toHaveValue("Druga dorada");
+  await click("cancel-proposal");
+  await click("new-proposal");
+  await expect(field("promised")).toHaveValue("");
+});
