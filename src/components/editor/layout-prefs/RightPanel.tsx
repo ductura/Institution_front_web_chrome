@@ -153,11 +153,14 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     document.getElementById(`right-tab-${id}`)?.focus();
   };
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
-  const view = (group: PanelGroup) => <PanelView title={label(group)}>{content(group)}</PanelView>;
+  // The comments always stand in the Mentor container, in every layout, so the cards look and behave the same.
+  const view = (group: PanelGroup) => <PanelView title={label(group)}>{group === "comments"
+    ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>
+    : content(group)}</PanelView>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout} data-drawer={drawer}>
     <div className={styles.rightScroll} data-panel-scroll="">
     {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
-    {((layout !== "a" && !sheet) || !groups.includes("comments")) && <div className={styles.rightSettings}>{settings}</div>}
+    {(!groups.includes("comments") || (layout === "b" && selection !== "comments") || (layout === "c" && !sheet && shown !== "comments")) &&<div className={styles.rightSettings}>{settings}</div>}
     {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
       <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
