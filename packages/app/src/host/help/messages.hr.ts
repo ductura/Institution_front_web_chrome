@@ -22,8 +22,8 @@ export const citingAndSubmittingHr: GuideGroup = {
       title: "Predaja i potvrda",
       intro: "Student predaje rad u koracima: predaja, izjava, pregled, slanje i potvrda. Nakon slanja dobiva potvrdu predaje.",
       steps: [
-        "Nastavnik predani rad otvara u „Što je student predao”, s „Kod potvrde” i „Otisak predanog teksta”.",
-        "Bilo tko s potvrdom može na stranici „Provjera potvrde” upisati „Broj potvrde” i odabrati „Provjeri potvrdu”.",
+        "Nastavnik predani rad otvara u „Što je student predao”, s „Kod potvrde” i „Otisak predanog teksta”. „Kod potvrde” je kratki kod koji Ductura izdaje uz potpisanu potvrdu.",
+        "Na stranici „Provjera potvrde” bilo tko s potvrdom, bez prijave, skenira QR kod s potvrde ili upiše „Broj potvrde” i otisak, pa odabere „Provjeri potvrdu”. „Broj potvrde” je druga oznaka od „Kod potvrde”.",
         "Ako se tekst slaže, provjera javlja: „Predani tekst nije mijenjan od predaje.”",
       ],
       links: [{ href: "/provjera", label: "Provjera potvrde" }],

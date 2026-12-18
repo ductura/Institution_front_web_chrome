@@ -8,7 +8,7 @@ import type { Guide } from "../../help/guide";
  */
 export const teacherGuideHr: Guide = {
   title: "Upute za nastavnika",
-  lead: "Kratke upute za nastavnika: zadatak, pravila o Asistentu, pregled rada i prigovori studenta. Stranica ne čita nikakve podatke.",
+  lead: "Kratke upute za nastavnika: zadatak, pravila o Asistentu, pregled rada i prigovori studenta. Stranica ne učitava nikakve podatke o vašim studentima.",
   groups: [
     {
       id: "zadatak",
@@ -19,7 +19,7 @@ export const teacherGuideHr: Guide = {
           title: "Novi zadatak",
           intro: "Kolegij izrađuje administrator fakulteta i dodjeljuje ga nositelju. Vi u svom kolegiju izrađujete zadatke.",
           steps: [
-            "Na „Moji kolegiji” odaberite „Novi kolegij i zadatak”, pa kolegij.",
+            "Na „Moji kolegiji” odaberite „Novi kolegij i zadatak”, pa kolegij koji vam je dodijeljen.",
             "Ispunite dijelove „Osnovno”, „Rok i opseg”, „Pravila o Asistentu i alatima” i „Pravila predaje”.",
             "„Pregled i objava” samo pokazuje podatke zadatka; ništa se još ne objavljuje.",
             "„Objavi zadatak” objavljuje zadatak. Upisani studenti vide ga u svojim zadacima i dobivaju obavijest u aplikaciji.",
@@ -43,7 +43,7 @@ export const teacherGuideHr: Guide = {
           title: "Produljenje roka",
           intro: "Nakon objave rok se mijenja samo produljenjem, a svako produljenje se bilježi.",
           steps: [
-            "Na „Produljenje roka” izaberite „Jedan student” ili „Svi studenti zadatka”, upišite „Novi rok” i „Razlog”, pa „Zabilježi produljenje”.",
+            "Na „Produljenje roka” odaberite „Jedan student” ili „Svi studenti zadatka”, upišite „Novi rok” i „Razlog”, pa „Zabilježi produljenje”.",
             "Zahtjeve studenata za produljenje rješavate s „Odobri” ili „Odbij”.",
             "Zapis o produljenju ostaje i kad rok prođe.",
           ],
@@ -93,7 +93,7 @@ export const teacherGuideHr: Guide = {
         },
         {
           id: "pregled-rada",
-          title: "Pregled rada",
+          title: "Kartice pregleda rada",
           intro: "„Pregled rada” ima kartice „Tekst”, „Sažetak”, „Podrijetlo”, „Reprodukcija”, „Usporedba” i „Izjava”.",
           steps: [
             "Podaci o nastanku teksta služe razgovoru sa studentom. Nepoznato podrijetlo traži objašnjenje, ne sankciju.",
@@ -107,7 +107,7 @@ export const teacherGuideHr: Guide = {
           intro: "„Predaje zadatka” otvarate s kartice zadatka u kolegiju.",
           steps: [
             "„Otvori verziju” otvara predanu verziju samo za čitanje; svako otvaranje se bilježi.",
-            "„Preuzmi sve predaje” daje sve predaje odjednom; probni zadatak nema skupno preuzimanje.",
+            "„Preuzmi sve predaje” daje sve predaje odjednom; u probnom zadatku skupno preuzimanje nije dostupno.",
             "Za odabrane studente su tu „Produlji rok”, „Vrati na doradu” i „Objavi komentare”. Objava se ne može povući.",
           ],
         },

@@ -8,7 +8,7 @@ import type { Guide } from "../../help/guide";
  */
 export const adminGuideHr: Guide = {
   title: "Upute za administratora",
-  lead: "Kratke upute za administratora fakulteta: uvoz popisa, uloge, granice i izvoz. Stranica ne čita nikakve podatke.",
+  lead: "Kratke upute za administratora fakulteta: uvoz popisa, uloge, granice i izvoz. Stranica ne učitava nikakve podatke o vašim studentima.",
   groups: [
     {
       id: "uvoz",
@@ -30,7 +30,7 @@ export const adminGuideHr: Guide = {
           intro: "„Uvoz popisa iz CSV-a” prima izvoz iz Merlina ili ISVU-a, najviše 1000 redaka.",
           steps: [
             "Odaberite vrstu izvoza, „Merlin” ili „ISVU”, pa „Pregledaj CSV”.",
-            "Šalju se samo stupci s oznakom AAI@EduHr, imenom i prezimenom; ostali stupci ostaju na vašem računalu.",
+            "Preglednik iz datoteke uzima samo stupce s oznakom AAI@EduHr, imenom i prezimenom i šalje samo njih; ostali stupci, npr. JMBAG ili e-pošta, ostaju na vašem računalu.",
             "Student se može upisati tek kad se jednom prijavio kroz AAI@EduHr. Do tada se upisuje kodom kolegija.",
             "Uvoz upisuje samo studente; nastavnici se ne uvoze.",
           ],
@@ -47,7 +47,7 @@ export const adminGuideHr: Guide = {
           intro: "Prijava kroz AAI@EduHr osobu samo stavlja na popis. Ulogu nastavnika potvrđujete vi, na „Korisnici i uloge”.",
           steps: [
             "U „Čekaju potvrdu uloge” odaberite „Potvrdi ulogu”; u „Potvrđeni nastavnici” ulogu možete opozvati s „Opozovi ulogu”.",
-            "Kad opozovete ulogu, kolegiji i zadaci ostaju; stranica pokazuje što još treba predati drugom nastavniku.",
+            "Kad opozovete ulogu, kolegiji i zadaci ostaju; stranica pokazuje što još treba dodijeliti drugom nastavniku.",
             "Uloga sama ne otvara nijedan rad. Nastavnik vidi predaje samo svojih zadataka, a mentor samo radove koje vodi.",
           ],
           links: [{ href: "/ustanova/korisnici", label: "Korisnici i uloge" }],
@@ -76,7 +76,7 @@ export const adminGuideHr: Guide = {
         {
           id: "pragovi",
           title: "Pragovi po vrsti podrijetla",
-          intro: "Za svaku vrstu podrijetla teksta možete postaviti postotak od 0 do 100.",
+          intro: "Za svaku vrstu podrijetla teksta možete postaviti postotak od 0 do 100. Postotak se računa iz zapisa nastanka teksta u Ducturi; Ductura ne prepoznaje AI tekst.",
           steps: [
             "Vrsta praga je „Strogi” ili „Blagi”; prag spremate sa „Spremi”, a uklanjate s „Ukloni prag”.",
             "Prag nije ocjena studenta i ne sprječava predaju.",
@@ -89,7 +89,7 @@ export const adminGuideHr: Guide = {
           intro: "Klase podataka i rokovi čuvanja su samo za čitanje.",
           steps: [
             "Pravno zadržavanje postavljate s „Postavi zadržavanje”, a skidate sa „Skini zadržavanje”.",
-            "Zadržavanje koje ste sami postavili ne možete sami skinuti.",
+            "Zadržavanje koje ste sami postavili ne možete sami skinuti; skida ga drugi administrator ili mrežni inženjer.",
           ],
           links: [{ href: "/ustanova/cuvanje-podataka", label: "Čuvanje podataka" }],
         },
@@ -115,18 +115,18 @@ export const adminGuideHr: Guide = {
         {
           id: "podaci-studenta",
           title: "Izvoz podataka studenta",
-          intro: "Zahtjev šalje referada nakon što uživo provjeri identitet studenta; izvoz pokrećete vi.",
+          intro: "Oba koraka su na istoj stranici, „Izvoz podataka studenta”: zahtjev šalje referada, a izvoz pokreće administrator ustanove.",
           steps: [
-            "Referada ispunjava zahtjev i odabire „Pošalji zahtjev”.",
-            "Vi odabirete „Pokreni izvoz” i upisujete „Urudžbeni broj”.",
-            "Student preuzima svoje podatke jednokratnom poveznicom; zahtjev prolazi stanja od „Čeka odobrenje” do „Preuzet” ili „Istekao”.",
+            "Referada uživo provjeri identitet studenta, pa u dijelu „Zahtjev za izvoz podataka studenta” ispuni zahtjev i odabere „Pošalji zahtjev”.",
+            "Vi, kao administrator, u dijelu „Zahtjevi za izvoz podataka” kod zahtjeva odaberete „Pokreni izvoz” i upišete „Urudžbeni broj”.",
+            "Student preuzima svoje podatke jednokratnom poveznicom, bez vašeg daljnjeg koraka; zahtjev prolazi stanja od „Čeka odobrenje” do „Preuzet” ili „Istekao”.",
           ],
           links: [{ href: "/ustanova/izvoz-podataka", label: "Izvoz podataka studenta" }],
         },
         {
           id: "dekanat",
           title: "Izvješće za dekanat",
-          intro: "Zbirno izvješće o završnim radovima preuzimate s „Preuzmi CSV”.",
+          intro: "Zbirno izvješće o završnim radovima preuzimate gumbom „Preuzmi CSV”.",
           steps: ["Ocjene u ISVU izvozi nastavnik kolegija, ne administrator."],
           links: [{ href: "/ustanova/izvjesce-za-dekanat", label: "Izvješće za dekanat" }],
         },
