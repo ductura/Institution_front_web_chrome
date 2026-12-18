@@ -215,13 +215,6 @@
   .one .submit .btn { padding: 0 6px; }
   .one .count, .one .countN { margin-left: 3px; }
 }
-/* ED-PROTO-JEDNAKO (H1): "Predaja rada" as a block of the panel's work tab. */
-.panelSubmit { display: flex; align-items: center; padding: 8px 0; }
-.panelSubmit .wide { display: inline; }
-.panelSubmit .narrow { display: none; }
-.panelSubmit .count { display: inline-block; }
-.panelSubmit .countN { display: none; }
-.panelSubmit .btn { height: 32px; padding: 0 12px; font-size: 12.5px; }
 
 /* STUD-1: the count moves to the Provjera tab in the dock on a phone. */
 @media (max-width: 640px) { .one .count, .one .countN { display: none; } }

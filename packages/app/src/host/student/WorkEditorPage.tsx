@@ -20,7 +20,8 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import { StudentReplayLink } from "../editor/StudentReplayLink";
-import WorkspaceTopBar, { TopBarEndSlot, WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import WorkspaceTopBar, { TopBarEndSlot } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
@@ -285,7 +286,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <RevisionActionsHost documentId={documentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
-                <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
+                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} onNavigate={(href) => router.push(href)} />
                 {/* WEB-PRILOZI-ISTR: the work's research attachments under "Predaja rada": the card reads its list once seen,
                     and growing below the block never moves it out of view. */}
                 <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />

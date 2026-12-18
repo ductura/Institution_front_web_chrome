@@ -310,16 +310,6 @@ function openSubmitDialog(event: MouseEvent<HTMLAnchorElement>) {
   if (requestSubmitDialog()) event.preventDefault();
 }
 
-/**
- * "Predaja rada" in the right panel's work tab (prototype features.js, the "Predaja" block): the same link and the
- * same count the top bar had.
- */
-export function WorkSubmitEntry({ useBeforeCount = noCount, ...props }: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert" | "useBeforeCount">) {
-  const online = useOnline();
-  const before = useBeforeCount();
-  return <section className={styles.panelSubmit} aria-label={t.workspace.submitWork}><WorkSubmitEntryView {...props} online={online} before={before} /></section>;
-}
-
 /** The top bar of /rad/[assignmentId], reading the browser's network and the page's sheet theme. */
 export default function WorkspaceTopBar({ useBeforeCount = noCount, ...props }: WorkspaceTopBarProps) {
   const online = useOnline();
