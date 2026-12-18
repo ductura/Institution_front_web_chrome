@@ -203,7 +203,6 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > small[data-card-chapter] {
   display: inline; flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 .8rem/1.28 var(--ff-ui);
 }
-.mentor-tab [data-card-chapter]::before { content: "· "; }
 .mentor-tab__ask { display: inline-flex; align-items: center; gap: 8px; }
 .mentor-tab__ask svg { flex: none; }
 /* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
