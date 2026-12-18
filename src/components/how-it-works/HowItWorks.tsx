@@ -17,8 +17,9 @@ const SEEN_ROWS = ["live", "replay", "compare"] as const;
  */
 export default function HowItWorks() {
   return (
-    <div className={`page ${styles.page}`}>
-      <PageFrame title={t.title} lede={t.lead}>
+    // data-page: the same frame as the task desk (left title, 950 px column), Daniel 18. 12.
+    <div className={`page ${styles.page}`} data-page="true">
+      <PageFrame title={t.title} lede={t.lead} align="start">
         <div className={styles.pair}>
           <section className={styles.panel} aria-labelledby="kr-biljezi">
             <h2 id="kr-biljezi">{t.recorded.heading}</h2>

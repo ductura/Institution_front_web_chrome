@@ -78,33 +78,31 @@ export default function NoticePage({ assignmentId }: { assignmentId: string }) {
     );
   }
   return (
-    <div className={`page ${styles.screen}`}>
-      <p className={styles.back}>
-        {/* E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22). */}
-        <a href={appHref(base, "/student/moji-kolegiji")}><span aria-hidden="true">← </span>{t.student.backToAssignments}</a>
-      </p>
-      <>
-          {/* E-6 `nijeotvoren`: only the card, no summary and no ways into the work. */}
-          {timing === "notOpen" ? null : (
-            <>
-              <NoticeSummary view={notice.view} />
+    <div className="page" data-role="student">
+      <HostNotice
+        view={notice.view}
+        timing={timing ?? "open"}
+        editorHref={appHref(base, editorPath(notice.view.assignmentId))}
+        backHref={appHref(base, "/student/moji-kolegiji")}
+        onReload={retry}
+        onOpenWork={openWork}
+        // E-6 BACK: "Moji kolegiji i zadaci" leads to E-3 (R-22).
+        back={backLink}
+        // E-6 `nijeotvoren`: only the card, no summary and no ways into the work.
+        extras={timing === "notOpen" ? null : (
+          <>
+            <NoticeSummary view={notice.view} />
+            <ul className={styles.ways}>
               {/* WEB-V19-GRUPA: the way into the student's team on this assignment. */}
-              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}<LinkArrow /></a></p>
+              <li><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/moj-tim`)} data-testid="work-team-link">{workTeamText.title}<LinkArrow /></a></li>
               {/* PROC-DODATAK-WORD: the way to link one Word document to this assignment. */}
-              <p><a href={appHref(base, addinWordPath(assignmentId))} data-testid="addin-word-link">{addinWordText.title}<LinkArrow /></a></p>
+              <li><a href={appHref(base, addinWordPath(assignmentId))} data-testid="addin-word-link">{addinWordText.title}<LinkArrow /></a></li>
               {/* WEB-V19-RECENZIJA-STUDENT: the way into the anonymous peer review of this assignment. */}
-              <p><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}<LinkArrow /></a></p>
-            </>
-          )}
-          <HostNotice
-            view={notice.view}
-            timing={timing ?? "open"}
-            editorHref={appHref(base, editorPath(notice.view.assignmentId))}
-            backHref={appHref(base, "/student/moji-kolegiji")}
-            onReload={retry}
-            onOpenWork={openWork}
-          />
-      </>
+              <li><a href={appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`)} data-testid="peer-review-link">{peerReviewText.title}<LinkArrow /></a></li>
+            </ul>
+          </>
+        )}
+      />
     </div>
   );
 }

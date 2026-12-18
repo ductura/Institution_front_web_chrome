@@ -757,7 +757,7 @@ export function SideShell({
       <div className={styles.pins} role="group" aria-label={railText.pinned}>
         <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
         {pins.map((pin, index) => (
-          <div key={pin.href} className={styles.pinRow} draggable={onPinMove !== undefined}
+          <div key={pin.href} className={styles.pinRow} data-pin-href={pin.href} draggable={onPinMove !== undefined}
             data-dragging={dragPin === index ? "true" : undefined}
             data-drop={dropPin === index && dragPin !== null && dragPin !== index ? (dragPin > index ? "before" : "after") : undefined}
             onDragStart={(event) => {

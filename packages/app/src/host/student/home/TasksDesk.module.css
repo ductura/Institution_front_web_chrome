@@ -92,8 +92,14 @@
 .orderBtn:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .orderBtn .icon { transition: rotate 0.2s var(--ease); }
 .orderBtn[aria-expanded="true"] .icon { rotate: 180deg; }
-.pop { position: absolute; z-index: 5; inset-block-start: calc(100% + 4px); inset-inline-end: 0; display: grid; min-inline-size: 180px; padding: 6px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--raised); box-shadow: 0 12px 40px rgb(0 0 0 / 0.2); animation: unfold 210ms var(--ease) both; }
-.pop[hidden] { display: none; }
+/* Daniel 17. 12.: the orders open in the page, a full row under the bar that pushes the list down
+   (210 ms in, 140 ms out, as a menu in 01_POKRET); the -12px cancels the bar's row gap while folded. */
+.order { display: contents; }
+.pop { flex: 0 0 100%; display: grid; grid-template-rows: 0fr; margin-block-start: -12px; opacity: 0; transition: grid-template-rows 140ms var(--ease), opacity 140ms var(--ease); }
+.pop[data-open="true"] { grid-template-rows: 1fr; opacity: 1; transition-duration: 210ms; }
+.popInner { display: grid; justify-content: end; align-content: start; min-block-size: 0; overflow: hidden; }
+.popInner > button:first-child { margin-block-start: 4px; }
+.popInner > button { min-inline-size: 180px; }
 .pop button { min-block-size: 40px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: 500 14px/1 var(--ff-ui); text-align: start; cursor: pointer; }
 .pop button:hover { background: var(--hover); color: var(--ink); }
 .pop button[aria-pressed="true"] { color: var(--gold); }
@@ -138,7 +144,8 @@
   transition: background 120ms var(--ease), scale 90ms var(--ease);
   animation: rise 180ms var(--ease) both;
 }
-.item:not([data-lead]):hover { background: var(--hover); }
+/* Daniel 18. 12.: an opened task no longer turns grey; the hover fill marks only a closed row. */
+.item:not([data-lead]):not(:has(> .details)):hover { background: var(--hover); }
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 .list > .item:nth-child(2) { animation-delay: 35ms; }
 .list > .item:nth-child(3) { animation-delay: 70ms; }
@@ -191,11 +198,15 @@ label.title { cursor: pointer; }
 .chev { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 240ms var(--ease); }
 .more[aria-expanded="true"] .chev { transform: rotate(90deg); }
 /* The row's link: outlined and quiet, its arrow after the word. */
-.open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 39px; padding: 9px 12px; white-space: nowrap; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--ink); font: 550 13px/1.1 var(--ff-ui); text-decoration: none; transition: background 0.2s var(--ease), border-color 0.2s var(--ease); }
+.open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 39px; padding: 9px 12px; white-space: nowrap; border: 1px solid var(--line-2); border-radius: 10px; background: transparent; color: var(--ink); font: 550 13px/1.1 var(--ff-ui); text-decoration: none; transition: background 0.2s var(--ease), border-color 0.2s var(--ease), translate 0.12s var(--ease), scale 0.09s var(--ease); }
 .open:hover { background: var(--hover); color: var(--ink); }
 .open:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; color: var(--ink); }
 .arrow { font-weight: 400; }
 .more:active, .open:active { scale: 0.97; }
+/* Daniel 17. 12.: every button answers the pointer: up to 2 px lift where hover exists, 0.97 on press (01_POKRET). */
+.more { transition: background 0.12s var(--ease), color 0.12s var(--ease), scale 0.09s var(--ease); }
+@media (hover: hover) { .open:hover { translate: 0 -1px; } }
+.open:active { translate: none; }
 
 .details { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 4px 4px 70px; animation: unfold 0.24s var(--ease) both; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
@@ -293,10 +304,11 @@ label.title { cursor: pointer; }
 .desk[data-dense] .item:not([data-lead]) { padding-block: 13px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .num, .item, .tab, .tab::after, .gchev, .orderBtn .icon, .chev, .open { transition: none; }
+  .num, .item, .tab, .tab::after, .gchev, .orderBtn .icon, .chev, .open, .more, .pop { transition: none; }
   .item, .details, .pop { animation: none; }
   .item[data-lead]:hover, .item:has(.open:active, .more:active) { translate: none; scale: none; }
   .more:active, .open:active { scale: none; }
+  .open:hover { translate: none; }
 }
 
 @media (max-width: 900px) {

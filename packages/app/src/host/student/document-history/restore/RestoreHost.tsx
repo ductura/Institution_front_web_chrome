@@ -8,7 +8,7 @@ import type { TimeMachinePort, Version } from "../../time-machine/model";
 import { clientRestorePort } from "./client-port";
 import { restoreMessages as text } from "./messages.hr";
 import {
-  awaitRestoreReceipt, confirmRestored, recordRestored, type RestoredLabel, type RestorePort,
+  awaitRestoreReceipt, confirmRestored, recordRestored, refuseRestored, type RestoredLabel, type RestorePort,
 } from "./model";
 import RestoreVersion from "./RestoreVersion";
 import { useRestoreEditor } from "./restore-editor";
@@ -65,9 +65,14 @@ export default function RestoreHost({ documentId, history, port, onRestored }: {
     // Pending: the label turns confirmed when the server's receipt comes, and the list is read again.
     // No upper bound on purpose: each operation's receipt waits on its own, and the text
     // stays in the sheet and the journal, so the page keeps asking while it is open.
-    // Only a label the server refused for good ends the wait; it then stays unconfirmed.
-    void awaitRestoreReceipt(receipt === undefined ? real : { ...real, receipt }, active).then((ok) => {
-      if (!ok || !active()) return;
+    // Only a label the server refused for good ends the wait; it then stays unconfirmed and says so.
+    void awaitRestoreReceipt(receipt === undefined ? real : { ...real, receipt }, active).then((answer) => {
+      if (answer === "stopped" || !active()) return;
+      if (answer === "refused") {
+        setRestored((labels) => refuseRestored(labels, at));
+        setAnnounced(text.refused);
+        return;
+      }
       setRestored((labels) => confirmRestored(labels, at));
       setAnnounced(text.confirmedLater(from));
       setRound((n) => n + 1);
@@ -81,8 +86,8 @@ export default function RestoreHost({ documentId, history, port, onRestored }: {
       {restored.length > 0 ? (
         <ul aria-label={text.restoredList}>
           {restored.map((r) => (
-            <li key={r.at} data-restored-from={r.from} data-confirmed={r.confirmed}>
-              {r.confirmed ? text.restoredVersion(r.from) : text.restoredPending(r.from)}
+            <li key={r.at} data-restored-from={r.from} data-confirmed={r.confirmed} data-refused={r.refused === true}>
+              {r.confirmed ? text.restoredVersion(r.from) : r.refused ? text.restoredRefused(r.from) : text.restoredPending(r.from)}
             </li>
           ))}
         </ul>

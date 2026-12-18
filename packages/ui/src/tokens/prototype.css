@@ -447,11 +447,29 @@ input[type="radio"] {
 /* A press sinks the button to 0.97 for 100 ms, so the click is felt (Daniel 9. 12.); never in the editor's look. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-editor-look]) .btn {
-    transition: scale 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1), translate 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   :root:not([data-editor-look]) .btn:active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.97;
+  }
+
+  /* Daniel 17. 12.: a light lift under the pointer, at most 2 px and only where hover exists (01_POKRET). */
+  @media (hover: hover) {
+    :root:not([data-editor-look]) .btn:hover:not(:active, :disabled, [aria-disabled="true"]) {
+      translate: 0 -1px;
+    }
+  }
+
+  /* Daniel 17. 12.: every other button in the app also sinks a little on press. Zero specificity,
+     so a component's own press (0.99 for a large card, none) always wins. */
+  :where(:root:not([data-editor-look]) :is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):active) {
+    scale: 0.97;
+  }
+
+  :where(:root:not([data-editor-look]) :is(button, [role="button"])) {
+    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
@@ -609,6 +627,17 @@ textarea.input {
 .card.center {
   justify-items: center;
   text-align: center;
+}
+
+/* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule, as the
+   Card component. Only the Glass look keeps the panel; dialogs, sheets and the writing surface keep their own. */
+html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .list {
@@ -1206,10 +1235,10 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   padding-left: 0;
   list-style: none;
 }
-[data-shell-role] .page ul:not([class]) > li { padding-left: 1.1em; text-indent: -1.1em; }
-[data-shell-role] .page ul:not([class]) > li::before { content: "– " / ""; }
-/* At 13.5 px a list of links needs its own spacing to keep the 24 px target (WCAG 2.5.8). */
-[data-shell-role] .page ul:not([class]) > li:has(> a) { padding-block: 0.25em; }
+/* Daniel 18. 12.: no dashes; a plain list reads as rows under a hairline, like every other list. */
+[data-shell-role] .page ul:not([class]) > li { padding-block: 8px; border-bottom: 1px solid var(--rule-2); }
+[data-shell-role] .page ul:not([class]) > li:last-child { border-bottom: 0; }
+/* The 8 px rows above already keep a list of links at the 24 px target (WCAG 2.5.8). */
 
 /* DIZ-TRAKA-TABLET (Daniel 8. 12.): from 641 px the shell keeps its rail, so the workspace stays framed as on a
    computer; globals.css (byte for byte the Ductus source) makes it edge to edge below 800 px. */

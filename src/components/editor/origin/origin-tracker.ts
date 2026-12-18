@@ -23,7 +23,7 @@ import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
-import { AI_TRANSFER_META, FIND_REPLACE_META, isStoredLoad } from "@/editor";
+import { aiTransferOfTransaction, isFindReplaceTransaction, isStoredLoad } from "@/editor";
 
 /**
  * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
@@ -65,6 +65,24 @@ export function asCarry<T extends Transaction>(tr: T, moved: readonly Carry[]): 
 }
 
 /**
+ * ORIG-VRACANJE-WEB: a restore of a saved version. `blocks` is that version's text per block and `segments` the
+ * ranges the server keeps for that very revision. The restored text takes those ranges; text between them keeps
+ * no kind, as it had none in that version. A version with no range at all, or a block whose text is not that
+ * version's, makes the restored text `unknown_input`, never text without a kind.
+ */
+export type Restored = { readonly blocks: ReadonlyMap<string, string>; readonly segments: readonly OriginSegment[] };
+
+/** The restores, kept by the transaction's identity like `appChanges`. */
+const restores = new WeakMap<Transaction, Restored>();
+
+/** Declares `tr` the restore of a saved version with that version's ranges; returns `tr`. */
+export function asRestore<T extends Transaction>(tr: T, restored: Restored): T {
+  restores.set(tr, restored);
+  if (!appChanges.has(tr)) appChanges.set(tr, null);
+  return tr;
+}
+
+/**
  * The kind of a change from its evidence source (closed list of SRV-0910 a).
  * `import` and `ai-transfer` are the v4 sources (`EVIDENCE_SOURCES_V4`), which
  * no capture writes yet; they are named here so the kinds follow when it does.
@@ -100,7 +118,7 @@ const TYPOGRAPHY = /^[„”‚’–… ]+$/u;
  * conversion of what was just typed (`"` to `„`, ` - ` to ` – `, `...` to `…`). Its text keeps no new kind.
  */
 export function isEditorOwnChange(transactions: readonly Transaction[]): boolean {
-  if (transactions.some((tr) => isHistoryTransaction(tr) || tr.getMeta(FIND_REPLACE_META) === true)) return true;
+  if (transactions.some((tr) => isHistoryTransaction(tr) || isFindReplaceTransaction(tr))) return true;
   const steps = transactions.flatMap((tr) => tr.steps);
   return steps.length > 0 && steps.every((step) => {
     if (!(step instanceof ReplaceStep) || step.to - step.from > 3) return false;
@@ -121,7 +139,7 @@ export function originOfChange(transactions: readonly Transaction[], source: str
     if (transactions.some(isStoredLoad)) return null;
     const app = transactions.find((tr) => appChanges.has(tr));
     if (app !== undefined) return appChanges.get(app) ?? null;
-    if (transactions.some((tr) => tr.getMeta(AI_TRANSFER_META) !== undefined)) return "assistant_inserted";
+    if (transactions.some((tr) => aiTransferOfTransaction(tr) !== undefined)) return "assistant_inserted";
   }
   if (source === "unattributed" && isEditorOwnChange(transactions)) return null;
   if (source === "keyless-input" && composed) return "typed";
@@ -316,6 +334,8 @@ export class OriginTracker {
         for (const piece of pieces) this.ranges = paint(this.ranges, piece.from, piece.to, piece.kind);
         if (step !== null) this.seedCarries.push({ step, after: step + tr.mapping.maps.length, ...carry });
       }
+      const restored = restores.get(tr);
+      if (restored !== undefined) this.ranges = restoredRanges(this.ranges, tr.doc, inserted, restored);
     }
     this.doc = changing[changing.length - 1]!.doc;
   }
@@ -367,6 +387,43 @@ export class OriginTracker {
     for (const range of seeded) out = under(out, range.from, range.to, range.kind);
     return out;
   }
+}
+
+/** `ranges` with the text a restore put in (`inserted`) taking the ranges of the restored version (`Restored`). */
+function restoredRanges(ranges: readonly Range[], doc: PmNode, inserted: readonly { from: number; to: number }[],
+  { blocks, segments }: Restored): Range[] {
+  let out = [...ranges];
+  const unknown = (from: number, to: number): void => {
+    for (const range of inserted) {
+      const start = Math.max(from, range.from);
+      const end = Math.min(to, range.to);
+      if (end > start) out = paint(out, start, end, "unknown_input");
+    }
+  };
+  if (segments.length === 0) {
+    for (const { from, to } of inserted) out = paint(out, from, to, "unknown_input");
+    return out;
+  }
+  for (const block of liveBlocks(doc)) {
+    const start = block.pos + 1;
+    const end = start + block.node.content.size;
+    if (blocks.get(block.id) !== block.text) { unknown(start, end); continue; }
+    const placed = segments.filter((segment) => segment.blockId === block.id).map((segment) => {
+      const from = positionIn(block, segment.start);
+      const to = positionIn(block, segment.end);
+      return from === null || to === null || to <= from ? null : { from, to, kind: segment.kind };
+    });
+    // A range that does not fit the version's own text names nothing there: the whole block is unknown_input.
+    if (placed.some((range) => range === null)) { unknown(start, end); continue; }
+    for (const { from, to, kind } of placed as Range[]) {
+      for (const range of inserted) {
+        const a = Math.max(from, range.from);
+        const b = Math.min(to, range.to);
+        if (b > a) out = paint(out, a, b, kind);
+      }
+    }
+  }
+  return out;
 }
 
 /** `ranges` mapped through `mapping`; a range whose text is gone is dropped. */
