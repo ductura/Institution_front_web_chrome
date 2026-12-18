@@ -192,7 +192,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             <Button aria-disabled={blockedNow || undefined} aria-describedby={stop ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!stop) toConfirm(); }}><OglIcon name="Send" />{t.confirmSubmit}</Button>
           </>
         )}>
-        <span ref={anchor} hidden />
+        <span ref={anchor} className={og.scope} hidden />
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
@@ -260,7 +260,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             <Button ref={s.latestButton} busy={s.sending} onClick={() => s.pick("latest")}>{st.newer.latest}</Button>
           </>
         )}>
-        <span ref={anchor} hidden />
+        <span ref={anchor} className={og.scope} hidden />
         <p className="note">{st.newer.text}</p>
         {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
         {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
@@ -271,7 +271,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     return (
       <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!held}
         actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
-        <span ref={anchor} hidden />
+        <span ref={anchor} className={og.scope} hidden />
         {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
         <div className={styles.infoBox}><b>{title}</b><p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p></div>
         <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
@@ -293,7 +293,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
             onClick={() => { if (!s.lateHold && s.canConfirm) void submit(); }}>{s.sending ? st.inProgress : st.submit}</Button>
         </>
       )}>
-      <span ref={anchor} hidden />
+      <span ref={anchor} className={og.scope} hidden />
       {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
       <p className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
       <p className="note">{st.noLonger}</p>

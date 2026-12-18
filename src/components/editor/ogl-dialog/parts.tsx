@@ -12,6 +12,11 @@ import styles from "./ogl-dialog.module.css";
 
 export { styles as oglStyles };
 
+/** The hidden mark that lets the sample's colours apply to this dialog only (ogl-dialog.module.css .scope). */
+export function OglScope() {
+  return <span className={styles.scope} hidden aria-hidden="true" />;
+}
+
 export function OglIcon({ name, size = 18 }: { name: OglGlyph; size?: number }) {
   return (
     <svg className={styles.icon} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75}

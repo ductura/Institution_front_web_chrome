@@ -9,7 +9,7 @@ import { Dialog } from "@ductura/ui";
 import { createPortal } from "react-dom";
 
 import { requestWorkHistory, workHistoryOffered } from "../commands/work-history-event";
-import { OglEntry, OglInfoBox } from "../ogl-dialog/parts";
+import { OglEntry, OglInfoBox, OglScope } from "../ogl-dialog/parts";
 import { askPrintPreview, printPreviewOffered } from "../print-export/print-event";
 import { saveStateBox, saveStateHr as t, saveStateRows } from "./save-state-view";
 import type { SaveStateShown } from "./save-state-store";
@@ -27,6 +27,7 @@ export function SaveStateDialog({ shown, onClose }: { shown: SaveStateShown; onC
   const go = (act: () => unknown) => () => { onClose(); act(); };
   const dialog = (
     <Dialog open sheet title={t.title} onClose={onClose}>
+      <OglScope />
       {box === null ? null : <OglInfoBox title={box.title}>{box.body}</OglInfoBox>}
       {rows.includes("history") ? <OglEntry icon="History" title={t.rows.history} onClick={go(() => requestWorkHistory())} /> : null}
       {rows.includes("export") ? <OglEntry icon="FileDown" title={t.rows.export} onClick={go(() => askPrintPreview())} /> : null}

@@ -26,7 +26,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { CONFLICT_DIALOG_EVENT } from "./save-state/save-state-store";
 import { saveStateHr } from "./save-state/save-state-view";
-import { OglInfoBox } from "./ogl-dialog/parts";
+import { OglInfoBox, OglScope } from "./ogl-dialog/parts";
 import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
@@ -94,6 +94,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
           </>
         )}
       >
+        <OglScope />
         <OglInfoBox title={saveStateHr.levels.conflict.title}>{t.intro}</OglInfoBox>
         {shown.kind === "loading" ? <p role="status">{t.loading}</p> : null}
         {shown.kind === "unavailable" ? (
