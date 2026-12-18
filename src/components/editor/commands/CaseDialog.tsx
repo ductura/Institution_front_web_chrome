@@ -5,7 +5,7 @@
 import { Dialog } from "@ductura/ui";
 
 import { editorCommandsHr } from "./messages.hr";
-import { CHEVRON_GLYPH, commandGlyph } from "./command-glyphs";
+import { CHEVRON_GLYPH, TYPE_GLYPH } from "./command-glyphs";
 import styles from "./AllTools.module.css";
 
 export const CASE_ENTRIES = ["caseUp", "caseLow", "caseFirst"] as const;
@@ -23,7 +23,7 @@ export function CaseDialog({ onPick, onClose }: { onPick: (entry: CaseEntry) => 
       <div className={styles.commands}>
         {CASE_ENTRIES.map((entry) => (
           <button key={entry} type="button" data-bare="" data-case={entry} className={styles.entry} onClick={() => onPick(entry)}>
-            <Glyph markup={commandGlyph("paragraph")} />
+            <Glyph markup={TYPE_GLYPH} />
             <span><b>{t[entry]}</b></span>
             <Glyph markup={CHEVRON_GLYPH} size={15} />
           </button>

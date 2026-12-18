@@ -64,6 +64,7 @@ export function useSampleCAnswers(a: SampleCAnswers): ReactNode {
         return done === "set" || done === "unchanged";
       }} onClose={() => { setCover(false); refocus(); }} /> : null}
     {caseMenu ? <CaseDialog onClose={() => { setCaseMenu(false); refocus(); }}
-      onPick={(entry) => { setCaseMenu(false); refocus(); requestSelectionAction(entry); }} /> : null}
+      // As the palette's own case commands do (later()), the change runs once the dialog has closed and the sheet has focus.
+      onPick={(entry) => { setCaseMenu(false); refocus(); setTimeout(() => { requestSelectionAction(entry); }, 0); }} /> : null}
   </>;
 }

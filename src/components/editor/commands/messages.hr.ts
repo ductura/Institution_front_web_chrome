@@ -87,6 +87,7 @@ export const editorCommandsHr = {
     caseLow: "mala slova",
     caseFirst: "Početno veliko slovo",
     inTable: "kursor u tablici",
+    addon: "uključuje se u Dodacima editora",
   },
   // ED-OGL-3 §2.1: the sample's "Svi alati" dialog (tools.js palette).
   allTools: {

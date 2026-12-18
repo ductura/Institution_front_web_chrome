@@ -241,3 +241,5 @@ export function commandGlyph(id: string): string {
 
 /** The sample's chevron (hidden in .commands, drawn for fidelity). */
 export const CHEVRON_GLYPH = GLYPHS.ChevronRight!;
+/** The sample's icon of each "Promijeni odabir" entry (tools.js transform). */
+export const TYPE_GLYPH = GLYPHS.Type!;

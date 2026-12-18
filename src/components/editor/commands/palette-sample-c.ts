@@ -30,14 +30,20 @@ export function cleanFormatting(editor: Editor): boolean {
 function markDoor(editor: Editor, name: "strike" | "sup" | "sub", edit: Edit): Door {
   const type = editor.schema.marks[name];
   if (!type) return { run: () => {}, hint: text.sample.newSchema, disabled: true };
-  const toggle = () => { editor.chain().focus().toggleMark(name).run(); };
+  // Contract v4 §3: never `sup` with `sub` (validate-marks-v4.ts), so setting one takes the other off.
+  const other = name === "sup" ? "sub" : name === "sub" ? "sup" : null;
+  const toggle = () => {
+    const chain = editor.chain().focus();
+    if (other && editor.schema.marks[other] && !editor.isActive(name)) chain.unsetMark(other);
+    chain.toggleMark(name).run();
+  };
   return { run: edit(toggle), hint: text.selectedText, disabled: !editor.isEditable || editor.state.selection.empty };
 }
 
 /** An entry the toolbar answers (sample-c-answers.tsx); listed disabled while the toolbar would not run it. */
-function toolbarDoor(name: ToolbarPaletteRequest, later: Later, hint?: string, disabled = false): Door {
+function toolbarDoor(name: ToolbarPaletteRequest, later: Later, hint?: string, disabled = false, unoffered?: string): Door {
   const offered = toolbarActionOffered(name);
-  return { run: later(() => { requestToolbarAction(name); }), hint: offered ? hint : (hint ?? text.notAvailable), disabled: disabled || !offered };
+  return { run: later(() => { requestToolbarAction(name); }), hint: offered ? hint : (unoffered ?? text.notAvailable), disabled: disabled || !offered };
 }
 
 /**
@@ -48,12 +54,15 @@ function toolbarDoor(name: ToolbarPaletteRequest, later: Later, hint?: string, d
 export function sampleDoorsC(editor: Editor, later: Later, edit: Edit): Record<string, Door> {
   const empty = editor.state.selection.empty;
   const inTable = editor.isActive("table");
+  const inLink = editor.isActive("link");
   return {
-    link: toolbarDoor("link", later, empty ? text.selectedText : undefined, empty),
-    math: toolbarDoor("formula", later),
-    inline: toolbarDoor("inlineFormula", later),
-    chem: toolbarDoor("chem", later),
-    code: toolbarDoor("codeBlock", later),
+    // startLink edits the link at the caret too (extendMarkRange); elsewhere it needs a selection.
+    link: toolbarDoor("link", later, empty && !inLink ? text.selectedText : undefined, empty && !inLink),
+    // The formula and code hosts answer while their add-on is on (Dodaci editora) and the work offers them.
+    math: toolbarDoor("formula", later, undefined, false, text.sample.addon),
+    inline: toolbarDoor("inlineFormula", later, undefined, false, text.sample.addon),
+    chem: toolbarDoor("chem", later, undefined, false, text.sample.addon),
+    code: toolbarDoor("codeBlock", later, undefined, false, text.sample.addon),
     pageBreak: toolbarDoor("pageBreak", later),
     part: toolbarDoor("workParts", later),
     cover: toolbarDoor("cover", later),

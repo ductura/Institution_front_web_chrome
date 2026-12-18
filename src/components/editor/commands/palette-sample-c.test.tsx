@@ -49,6 +49,11 @@ describe("sample entries of Umetanje and Oblikovanje (ED-OGL-3C)", () => {
       door.run!();
       expect(editor.state.doc.rangeHasMark(1, 7, editor.schema.marks[name]!), name).toBe(true);
     }
+    // Contract v4 §3: sup never stands with sub, so Eksponent took Indeks off.
+    expect(editor.state.doc.rangeHasMark(1, 7, editor.schema.marks.sub!)).toBe(false);
+    sampleDoorsC(editor, now, edit).sup!.run!();
+    expect(editor.state.doc.rangeHasMark(1, 7, editor.schema.marks.sup!)).toBe(false);
+    expect(editor.state.doc.rangeHasMark(1, 7, editor.schema.marks.strike!)).toBe(true);
   });
 
   it("says why strike waits on a sheet without the mark, and waits for a selection", () => {
@@ -76,7 +81,8 @@ describe("sample entries of Umetanje and Oblikovanje (ED-OGL-3C)", () => {
 
   it("lists a toolbar entry disabled until the toolbar answers it, then runs it", () => {
     const editor = sheet(true);
-    expect(sampleDoorsC(editor, now, edit).math).toMatchObject({ disabled: true, hint: text.notAvailable });
+    expect(sampleDoorsC(editor, now, edit).math).toMatchObject({ disabled: true, hint: text.sample.addon });
+    expect(sampleDoorsC(editor, now, edit).tables).toMatchObject({ disabled: true, hint: text.notAvailable });
     const run = vi.fn();
     answer("formula", run);
     const math = sampleDoorsC(editor, now, edit).math!;
@@ -90,8 +96,24 @@ describe("sample entries of Umetanje and Oblikovanje (ED-OGL-3C)", () => {
     editor.commands.setTextSelection({ from: 1, to: 7 });
     const run = vi.fn();
     answer("caseMenu", run);
-    const entry = paletteActions(editor, () => {}).find((a) => a.id === "sample:transform");
-    expect(entry).toMatchObject({ label: "Velika i mala slova", disabled: false });
+    vi.useFakeTimers();
+    try {
+      const entry = paletteActions(editor, () => {}).find((a) => a.id === "sample:transform");
+      expect(entry).toMatchObject({ label: "Velika i mala slova", disabled: false });
+      entry!.run!();
+      expect(run).not.toHaveBeenCalled();
+      vi.runAllTimers();
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+    // The "VELIKA SLOVA" search still finds our own case commands.
     expect(paletteActions(editor, () => {}).some((a) => a.id === "caseUp")).toBe(true);
+  });
+
+  it("edits the link at the caret without a selection", () => {
+    const editor = sheet(true, [{ type: "text", text: "Probni tekst.", marks: [{ type: "link", attrs: { href: "https://example.org" } }] }]);
+    editor.commands.setTextSelection(3);
+    expect(sampleDoorsC(editor, now, edit).link?.hint).not.toBe(text.selectedText);
   });
 });
