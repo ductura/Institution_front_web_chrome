@@ -82,6 +82,7 @@ import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type Confli
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
 import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
+import { KeyPaceWatch } from "./origin/key-pace-watch";
 import { OriginReporter } from "./origin/origin-reporter";
 import { appChange } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
@@ -432,6 +433,8 @@ export function LocalDocumentProvider({
   const [observer] = useState(() => new SourceObserver());
   // WEB-PODRIJETLO-UNOSA: keeps a trusted IME composition open across its tasks, so its completed text is typed.
   const [composition] = useState(() => new CompositionWatch());
+  // ED-NEMOGUC-UNOS-WEB: keys whose timing completed a run of the watch are not typed.
+  const [pace] = useState(() => new KeyPaceWatch());
   const editorRef = useRef<Editor | null>(null);
   const readyRef = useRef(false);
   // A renewed writer (including "Ostani" after quiesce) cannot inherit an old remote decision.
@@ -497,7 +500,7 @@ export function LocalDocumentProvider({
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.
-  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
+  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension, pace.extension], [sheet, observer, composition, pace]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -614,11 +617,11 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source, composition.composed(seen));
+      originsRef.current?.note(all, source, composition.composed(seen), pace.impossible);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
-  }, [editor, observer, composition]);
+  }, [editor, observer, composition, pace]);
 
   useEffect(() => {
     const flush = () => flushRef.current();
