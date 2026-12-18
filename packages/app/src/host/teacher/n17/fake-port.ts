@@ -1,5 +1,5 @@
 // In-memory stand-in for the N-17 read (WEB-2149); invented people and times only.
-import type { N17Card, N17Port, N17Read } from "./model";
+import type { N17Card } from "./model";
 
 export const FAKE_CARDS: readonly N17Card[] = [
   {
@@ -14,7 +14,3 @@ export const FAKE_CARDS: readonly N17Card[] = [
   { assignmentId: "a-2", title: "Prikaz članka", courseName: "Kolegij A", rows: [] },
   { assignmentId: "a-3", title: "Esej", courseName: "Kolegij B", rows: null },
 ];
-
-export function fakeN17Port(answer: N17Read = { kind: "ready", cards: FAKE_CARDS }): N17Port {
-  return { read: async () => answer };
-}

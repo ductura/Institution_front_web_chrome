@@ -50,7 +50,7 @@ export function courseLine(course: string, dueAt: string, kind?: string): string
   return line.replace("{course}", course).replace("{due}", due);
 }
 
-export { Banner, OfflineBanner } from "./offline-banner";
+export {  OfflineBanner } from "./offline-banner";
 
 /** The withdrawal's state of one work; the server's (student.submission-withdrawal.get) by default. */
 export type WithdrawalRead = (assignmentId: string) => Promise<StateRead>;
