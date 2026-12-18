@@ -13,14 +13,14 @@
  *   left alone as well.
  * - The edits go through the editor's own transactions. One fix is one
  *   transaction; all fixes together are one transaction with the same
- *   history and evidence handling as "replace all" (`FIND_REPLACE_META`,
+ *   history and evidence handling as "replace all" (`asFindReplace`,
  *   `closeHistory`), so one Ctrl+Z takes the whole batch back.
  */
 
 import { closeHistory } from "@tiptap/pm/history";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
-import { FIND_REPLACE_META } from "@/editor";
+import { asFindReplace } from "@/editor";
 
 export const FIX_KINDS = ["spaces", "before", "after", "double", "quotes"] as const;
 export type FixKind = (typeof FIX_KINDS)[number];
@@ -201,7 +201,7 @@ function build(state: EditorState, scan: FixScan, wanted: readonly TextFix[]): A
   }
   if (!tr.docChanged) return { ok: false, reason: "none" };
   closeHistory(tr);
-  tr.setMeta(FIND_REPLACE_META, true);
+  asFindReplace(tr);
   return { ok: true, tr, count: chosen.length };
 }
 
