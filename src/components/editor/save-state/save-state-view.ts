@@ -14,7 +14,7 @@ export const saveStateHr = {
     device: { title: "Na ovom uređaju", body: "Zadnje izmjene spremljene su u pregledniku na ovom uređaju i šalju se na poslužitelj. Oznaka se mijenja kad poslužitelj potvrdi primitak." },
     offline: { title: "Bez mreže", body: "Izmjene se spremaju u pregledniku na ovom uređaju i šalju se na poslužitelj kad se veza vrati. Ne briši podatke preglednika dok se ne pošalju." },
     error: { title: "Spremanje nije dostupno", body: "Zadnje izmjene nisu potvrđeno spremljene. Izvezi rad prije zatvaranja kartice." },
-    conflict: { title: "Izmjene iz druge kartice ili uređaja", body: "Tekst na poslužitelju razlikuje se od teksta na ovom uređaju. Usporedi ih u obavijesti iznad lista i odaberi koji zadržavaš." },
+    conflict: { title: "Izmjene iz druge kartice ili uređaja", body: "Tekst na poslužitelju razlikuje se od teksta na ovom uređaju. Tekst s ovog uređaja ostaje spremljen u pregledniku dok ne odabereš koji zadržavaš." },
   },
   blocked: { title: "Otvoreno u drugoj kartici", body: "Ova kartica rad samo čita. Piši u kartici u kojoj je rad otvoren." },
 } as const;

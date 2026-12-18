@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { offerWorkHistory, WORK_HISTORY_EVENT } from "../commands/work-history-event";
 import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "../print-export/print-event";
-import { TopBarCenterSlot, WorkspaceTopBarView } from "../WorkspaceTopBar";
+import WorkspaceTopBar, { TopBarCenterSlot, WorkspaceTopBarView } from "../WorkspaceTopBar";
+import { ConflictDialog } from "../ConflictDialog";
+import { SaveChipMirror } from "../save-chip";
 import { SaveStateDialog } from "./SaveStateDialog";
-import { CONFLICT_DIALOG_EVENT, requestConflictDialog } from "./save-state-store";
+import { CONFLICT_DIALOG_EVENT, requestConflictDialog, SaveStateMirror } from "./save-state-store";
 import { saveStateBox, saveStateHr, saveStateRows } from "./save-state-view";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -120,5 +122,34 @@ describe("the top bar's save chip", () => {
     document.addEventListener(CONFLICT_DIALOG_EVENT, taken);
     expect(requestConflictDialog()).toBe(true);
     document.removeEventListener(CONFLICT_DIALOG_EVENT, taken);
+  });
+});
+
+describe("the conflict row through the real dialog", () => {
+  it("the save chip on a conflict opens ConflictDialog through its listener, not Spremanje, and writes nothing", async () => {
+    const resolve = vi.fn();
+    const serverVersion = vi.fn(() => new Promise<never>(() => {}));
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+      root.render(h(TopBarCenterSlot.Provider, { value: h("span") },
+        h(SaveChipMirror, { text: "Izmjene iz druge kartice", dot: "local" }),
+        h(SaveStateMirror, { level: "conflict", blocked: false }),
+        h(WorkspaceTopBar, { assignmentId: "00000000-0000-4000-8000-000000000612", title: "Ogledni rad" }),
+        h(ConflictDialog, { offer: { serverVersion, local: () => null, resolve } })));
+    });
+    const chip = [...host.querySelectorAll<HTMLButtonElement>("button[aria-haspopup=dialog]")].find((b) => b.getAttribute("aria-label")?.startsWith(saveStateHr.open));
+    expect(chip).toBeDefined();
+    expect(document.querySelector("dialog")).toBeNull();
+    await act(async () => { chip!.click(); });
+    const opened = [...document.querySelectorAll("dialog")];
+    expect(opened).toHaveLength(1);
+    expect(opened[0]!.textContent).toContain(saveStateHr.levels.conflict.title);
+    expect(opened[0]!.querySelector("h2")?.textContent).not.toBe(saveStateHr.title);
+    expect(serverVersion).toHaveBeenCalledTimes(1);
+    expect(resolve).not.toHaveBeenCalled();
+    act(() => root.unmount());
+    host.remove();
   });
 });
