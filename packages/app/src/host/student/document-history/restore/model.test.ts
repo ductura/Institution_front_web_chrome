@@ -5,7 +5,7 @@ import { FAKE_VERSIONS } from "../../time-machine/fake-port";
 import { fakeRestorePort } from "./fake-port";
 import { restoreMessages } from "./messages.hr";
 import {
-  awaitRestoreReceipt, confirmRestored, headRevision, recordRestored, replayItems, restorableVersions, restoreVersion,
+  awaitRestoreReceipt, confirmRestored, headRevision, recordRestored, refuseRestored, replayItems, restorableVersions, restoreVersion,
   versionsAfterRestore, type RestorePort,
 } from "./model";
 
@@ -61,6 +61,11 @@ describe("restore own text", () => {
       { at: 0, from: 2, confirmed: false }, { at: 1, from: 2, confirmed: true }, { at: 2, from: 1, confirmed: true },
     ]);
     expect(confirmRestored(labels, 9)).toEqual(labels);
+    // RESTORE-ODBIJENO-PORUKA-WEB: only that label stops waiting; a confirmed label is never marked refused.
+    expect(refuseRestored(labels, 0)).toEqual([
+      { at: 0, from: 2, confirmed: false, refused: true }, { at: 1, from: 2, confirmed: false }, { at: 2, from: 1, confirmed: true },
+    ]);
+    expect(refuseRestored(labels, 2)).toEqual(labels);
   });
 
   it("INT-21: a pending restore follows the receipt until it comes, and never guesses one", async () => {
@@ -69,28 +74,28 @@ describe("restore own text", () => {
       return port;
     };
     const late = answers(["waiting", "waiting", "confirmed"]);
-    expect(await awaitRestoreReceipt(late, () => true)).toBe(true);
+    expect(await awaitRestoreReceipt(late, () => true)).toBe("confirmed");
     expect(late.asked).toBe(3);
-    expect(await awaitRestoreReceipt(answers(["waiting", "signedOut", "confirmed"]), () => true)).toBe(false);
+    expect(await awaitRestoreReceipt(answers(["waiting", "signedOut", "confirmed"]), () => true)).toBe("stopped");
     // A label the server refused for good ends the wait unconfirmed; nothing is asked after it.
     const refused = answers(["waiting", "refused", "confirmed"]);
-    expect(await awaitRestoreReceipt(refused, () => true)).toBe(false);
+    expect(await awaitRestoreReceipt(refused, () => true)).toBe("refused");
     expect(refused.asked).toBe(2);
-    expect(await awaitRestoreReceipt(fakeRestorePort({ kind: "pending" }), () => true)).toBe(false);
+    expect(await awaitRestoreReceipt(fakeRestorePort({ kind: "pending" }), () => true)).toBe("stopped");
     const failing = { restore: async () => ({ kind: "pending" as const }), receipt: async () => { throw new Error("x"); } };
-    expect(await awaitRestoreReceipt(failing, () => true)).toBe(false);
+    expect(await awaitRestoreReceipt(failing, () => true)).toBe("stopped");
     // The page went away while it waited: a later receipt changes nothing.
     let open = true;
     const leaving = { restore: async () => ({ kind: "pending" as const }), receipt: async () => { open = false; return "confirmed" as const; } };
-    expect(await awaitRestoreReceipt(leaving, () => open)).toBe(false);
+    expect(await awaitRestoreReceipt(leaving, () => open)).toBe("stopped");
     const gone = answers(["confirmed"]);
-    expect(await awaitRestoreReceipt(gone, () => false)).toBe(false);
+    expect(await awaitRestoreReceipt(gone, () => false)).toBe("stopped");
     expect(gone.asked).toBe(0);
   });
 
   it("holds no forbidden term and no duration or pace wording (PRODUCT §5)", () => {
     const m = restoreMessages;
-    const strings: string[] = [...Object.values(m).filter((v) => typeof v === "string") as string[], m.done(1), m.version(1, "2026-11-20T09:15:00.000Z"), m.replayStep(1), m.restoredVersion(1), m.restoredPending(1), m.confirmedLater(1)];
+    const strings: string[] = [...Object.values(m).filter((v) => typeof v === "string") as string[], m.done(1), m.version(1, "2026-11-20T09:15:00.000Z"), m.replayStep(1), m.restoredVersion(1), m.restoredPending(1), m.confirmedLater(1), m.restoredRefused(1)];
     for (const s of strings) expect(findForbiddenTerms(s, "hr")).toEqual([]);
     expect(strings.join(" ")).not.toMatch(/trajanj|ritam|brzin/i);
   });

@@ -25,8 +25,11 @@ export interface RestorePort {
   receipt?(): Promise<"confirmed" | "signedOut" | "waiting" | "refused">;
 }
 
-/** A restore made on this page: "vraćeno iz verzije N", confirmed or still waiting for the receipt. */
-export type RestoredLabel = { readonly at: number; readonly from: number; readonly confirmed: boolean };
+/**
+ * A restore made on this page: "vraćeno iz verzije N", confirmed, still waiting for the receipt, or `refused`: the
+ * server answered it will never take this label (the text itself is saved), so nothing is waited for any more.
+ */
+export type RestoredLabel = { readonly at: number; readonly from: number; readonly confirmed: boolean; readonly refused?: true };
 
 /** Adds the label of one restore; `at` keeps it apart from another restore of the same version. */
 export function recordRestored(labels: readonly RestoredLabel[], at: number, from: number, confirmed: boolean): readonly RestoredLabel[] {
@@ -38,25 +41,31 @@ export function confirmRestored(labels: readonly RestoredLabel[], at: number): r
   return labels.map((label) => (label.at === at ? { ...label, confirmed: true } : label));
 }
 
+/** The server will never take this restore's label: only that label stops waiting, unconfirmed. */
+export function refuseRestored(labels: readonly RestoredLabel[], at: number): readonly RestoredLabel[] {
+  return labels.map((label) => (label.at === at && !label.confirmed ? { ...label, refused: true as const } : label));
+}
+
 /**
- * Follows a pending restore until its receipt and annotation are confirmed (INT-21). True only on "confirmed"; a
- * sign-out, a port without `receipt`, a receipt that throws, or `active` turning false (the page went
- * away) is false, and the label stays "čeka potvrdu". "waiting" asks again: each ask waits on its own.
+ * Follows a pending restore until its receipt and annotation are confirmed (INT-21). "confirmed" only on "confirmed";
+ * "refused" when the server will never take the label; a sign-out, a port without `receipt`, a receipt that
+ * throws, or `active` turning false (the page went away) is "stopped", and the label stays "čeka potvrdu".
+ * "waiting" asks again: each ask waits on its own.
  */
-export async function awaitRestoreReceipt(port: RestorePort, active: () => boolean): Promise<boolean> {
-  if (port.receipt === undefined) return false;
+export async function awaitRestoreReceipt(port: RestorePort, active: () => boolean): Promise<"confirmed" | "refused" | "stopped"> {
+  if (port.receipt === undefined) return "stopped";
   while (active()) {
     let answer: "confirmed" | "signedOut" | "waiting" | "refused";
     try {
       answer = await port.receipt();
     } catch {
-      return false;
+      return "stopped";
     }
+    if (!active() || answer === "signedOut") return "stopped";
     // A refused label stays unconfirmed for good: stop asking.
-    if (!active() || answer === "signedOut" || answer === "refused") return false;
-    if (answer === "confirmed") return true;
+    if (answer === "refused" || answer === "confirmed") return answer;
   }
-  return false;
+  return "stopped";
 }
 
 export type RestoreRecord = { readonly fromRevision: number; readonly newRevision: number; readonly minute: string };
