@@ -824,6 +824,20 @@ html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-sur
   font-weight: 600;
 }
 
+/* A group of choices on a page has no frame either (DIZAJN-PRAVILA §5/3, Daniel 18. 12., teacher pages):
+   its legend reads as the field's title. Glass and dialogs keep the frame. */
+html:not([data-look="Glass"]) [data-page="true"] .card fieldset:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:not([data-look="Glass"]) [data-page="true"] .card legend:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+}
+
 /* A choice that reads like the fields beside it: its title above, as a field's label, and no frame for it to sit on. */
 .card fieldset.plain {
   gap: var(--space-1);
