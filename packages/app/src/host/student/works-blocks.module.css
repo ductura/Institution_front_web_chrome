@@ -2,8 +2,6 @@
 .section { display: grid; gap: var(--space-3); min-width: 0; }
 .section > h2 { margin: 0; font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
 .lede { margin: 0; color: var(--ink-2); }
-.list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; min-width: 0; }
-.course { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 
 /*
  * DIZ-POPIS-RADOVI (Daniel 12. 12., "svugdje ista pravila"). The card's foot follows the card itself:

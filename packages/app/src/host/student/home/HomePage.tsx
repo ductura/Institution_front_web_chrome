@@ -22,7 +22,7 @@ import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../courses/enrollments";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { coursesWithoutTask, flatRows, nextStep, ORDERS, type Extras, type NextStep, type Order, type ReturnedWork, type RowKind, type UnreadNotice } from "./model";
+import { coursesWithoutTask, flatRows, nextStep, ORDERS, type Extras, type NextStep, type Order, type ReturnedWork, type UnreadNotice } from "./model";
 import { readReturns, readUnread } from "./next-read";
 
 
@@ -188,4 +188,3 @@ export function HomePage() {
   );
 }
 
-export type { RowKind };

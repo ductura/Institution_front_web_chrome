@@ -6,13 +6,8 @@
 // new change); nothing is ever taken back by rewinding the record.
 import {
   LAYOUT_SLOTS,
-  MAX_ALT_CODE_POINTS,
-  MAX_HEADING_CODE_POINTS,
-  MAX_LIST_ITEM_CODE_POINTS,
-  MAX_NOTES_CODE_POINTS,
   MAX_SLIDE_STEPS_BYTES,
   MAX_SLIDE_STEPS_PER_EVENT,
-  MAX_SLIDE_PARAGRAPH_CODE_POINTS,
   SLIDE_LAYOUTS,
   applySlideSteps,
   slideNodeSha256,
@@ -312,15 +307,6 @@ export async function redo(state: EditorState): Promise<Outcome> {
 function firstSlideOf(steps: readonly SlideStep[]): string | null {
   return steps[0]?.slideId ?? null;
 }
-
-/** The limits a field enforces before the validator would (a hint, never the check). */
-export const FIELD_LIMITS = {
-  heading: MAX_HEADING_CODE_POINTS,
-  paragraph: MAX_SLIDE_PARAGRAPH_CODE_POINTS,
-  listItem: MAX_LIST_ITEM_CODE_POINTS,
-  notes: MAX_NOTES_CODE_POINTS,
-  alt: MAX_ALT_CODE_POINTS,
-} as const;
 
 /** The label of a slide in the list: its title, else "Slajd n" (the caller adds the number). */
 export function slideTitle(slide: Slide): string | null {

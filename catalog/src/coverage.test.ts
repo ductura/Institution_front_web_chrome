@@ -86,7 +86,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "shell/RoleShell.tsx",
   "shell/SessionObserver.tsx",
   "shell/SheetFrame.tsx",
-  "shell/ShellLogout.tsx",
   "shell/ShellRail.tsx",
   "shell/ShellSignOut.tsx",
   "shell/ThemeRestore.tsx",
@@ -94,7 +93,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "status/StatusBoard.tsx",
   "student/AccessLogView.tsx",
   "student/AssignmentNotice.tsx",
-  "student/EnrollForm.tsx",
   "student/NoticeCourse.tsx",
   "student/StudentWorkspace.tsx",
   "student/Submission.tsx",
@@ -125,7 +123,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/revision/SendRevisionDialog.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/spelling/SpellingPopover.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/suggestions/SuggestionCard.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/compare/TeacherVersionComparison.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "teacher/consultation-records/ConsultationDetail.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "teacher/consultation-records/ConsultationRecords.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "teacher/consultation-records/NewConsultation.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
