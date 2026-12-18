@@ -14,7 +14,7 @@ import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, limitBody, type 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { blockText, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { consultationEntries, consultationText, printConsultation } from "@/components/teacher/comments/consultation";
-import printStyles from "@/components/teacher/comments/consultation.module.css";
+import printStyles from "../../../../../../src/components/teacher/comments/consultation.module.css";
 import { consultationHr as tp } from "@/components/teacher/comments/messages.hr";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";

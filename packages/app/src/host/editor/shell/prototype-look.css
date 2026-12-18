@@ -37,7 +37,22 @@
   --accent-ink: #282218;
   --accent-soft: #33312c;
   --error: #f1a794;
+  /* Lines as in the sample paper (Daniel 18. 12., ogledni-rad theme.css): --line #393a38 for the frame's dividers
+     (bars, rail, panel edges, rows), --line2 #474844 for cards, badges, menus and dialogs. The light values are in the
+     light block below. Text fields keep --field-rule (3:1, WCAG 1.4.11): their edge is what shows where to type. */
+  --line: #393a38;
+  --line2: #474844;
+  --rule-2: var(--line);
+  --rule: var(--line2);
+  --glass-rim: var(--line);
 }
+/* The sample paper draws its short separators (`i.rule`, `#bottom > i`) and its control borders in --line2
+   (`.panelFoot .ib`); the quiet buttons' ink-tinted edge becomes the same line. Both themes. */
+:root[data-editor-look] :is([class*="rule"]:is(i, hr), [class*="Button-module"][class*="button"], .mentor-tab__step, .mentor-tab__ask) {
+  --rule-2: var(--line2);
+}
+/* :where keeps it under the bars' rule that leaves quiet tool buttons without an edge until hovered. */
+:root[data-editor-look] :where([class*="Button-module"]:is([data-tone="secondary"], [data-tone="quiet"])) { border-color: var(--line2); }
 
 /* The prototype's controls are 32 px (--target-dense) where the pointer is fine and the panels are
    beside the sheet; touch screens and drawers keep the 44 px targets. */
@@ -631,8 +646,12 @@
    --ink-muted) already passes 4.5:1 and is unchanged. */
 :root[data-theme="light"][data-editor-look]:not(:has(#prijava-kartica, #pocetna-naslov)) {
   --ground: #e4e1d9;
-  --rule: #85827a;
-  --rule-2: #8f8b80;
+  /* Lines as in the sample paper's light theme (Daniel 18.–19. 12.); fields keep the 3:1 --field-rule. */
+  --line: #dfded7;
+  --line2: #d4d2c9;
+  --rule: var(--line2);
+  --rule-2: var(--line);
+  --glass-rim: var(--line);
   /* STUD-0: the package's light frame (theme.css [data-theme=light]); the canvas stays darker for the Word-like page. */
   --chrome: #faf9f6;
   --raised: #fffefa;
