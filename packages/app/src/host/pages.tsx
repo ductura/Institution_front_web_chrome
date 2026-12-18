@@ -29,6 +29,7 @@ import { CourseQuestionnaires } from "./teacher/questionnaire/Questionnaires";
 import { CourseTeachingTeam } from "./teacher/teaching-team/TeachingTeam";
 import { CourseRhythm } from "./teacher/input-rhythm/mounts";
 import { WeeklyPlan } from "./student/courses/weekly-plan/WeeklyPlan";
+import desk from "./student/home/TasksDesk.module.css";
 import SignInScreen from "./signin/SignInScreen";
 import { signInViewOf, skipTarget } from "./signin/sign-in-view";
 
@@ -146,10 +147,10 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
           tasks={(c) => <CourseTasks course={c} />}
           extra={(c) => <>
             <CourseRhythm courseId={c.id} name={c.name} />
-            <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
+            <div className="acts"><a className={desk.open} href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {courseRulesMessages.cardLink}
             </a></div>
-            {c.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
+            {c.assignments.length > 0 && <div className="acts"><a className={desk.open} href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
               {courseCopyMessages.cardLink}
             </a></div>}
             <CourseTeachingTeam courseId={c.id} courseName={c.name} />

@@ -25,7 +25,7 @@ const FILTERS = ["all", "week", "late", "submitted"] as const satisfies readonly
 const dueText = protoDateTime;
 
 /** The count in a capsule rolls through a registered integer property; the real number stays for assistive technology. */
-function Num({ n }: { n: number }) {
+export function Num({ n }: { n: number }) {
   // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`, which drops inline styles.
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { ref.current?.style.setProperty("--n", String(n)); }, [n]);
@@ -73,7 +73,7 @@ function Flag() {
 }
 
 /** Daniel 6. 12.: the deadline as a calendar leaf, the day over the short month; the row says the full deadline for assistive technology. */
-function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
+export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
   const date = leafDate(dueAt);
   if (date === null) return null;
   return <span className={styles.cal} data-tone={tone}><b>{date.day}</b><small>{t.monthsShort[date.month - 1]}</small></span>;

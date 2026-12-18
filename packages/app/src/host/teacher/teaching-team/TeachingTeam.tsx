@@ -9,6 +9,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { teachingTeamHr as text } from "./messages.hr";
 import styles from "./TeachingTeam.module.css";
+import desk from "../../student/home/TasksDesk.module.css";
 
 type HolderView = Extract<TeachingTeamView, { role: "holder" }>;
 type Person = HolderView["assistants"][number];
@@ -222,8 +223,8 @@ export function CourseTeachingTeam({ courseId, courseName }: { courseId: string;
   const panelId = useId();
   return (
     <div>
-      <Button type="button" tone="quiet" disabled={busy} aria-label={`${text.title}, ${courseName}`}
-        aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>{text.title}</Button>
+      <button type="button" className={desk.more} disabled={busy} aria-label={`${text.title}, ${courseName}`}
+        aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>{text.title}<svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
       <div id={panelId} hidden={!open}>{open && <Panel courseId={courseId} busy={busy} setBusy={setBusy} />}</div>
     </div>
   );

@@ -28,8 +28,6 @@ test("Back restores the teacher's filtered list and expanded course", async ({ p
   await expect(first).toHaveAttribute("aria-expanded", "true");
   const soon = page.getByRole("button", { name: /^S rokom/ });
   await soon.click();
-  const tasks = page.locator("section[data-appearance-card] summary").filter({ hasText: "Zadaci" }).first();
-  await tasks.click();
   const submissions = page.getByRole("link", { name: /^Predaje za/ }).first();
   await expect(submissions).toBeVisible();
   const link = page.locator("section[data-appearance-card] a[href]:visible").first();
