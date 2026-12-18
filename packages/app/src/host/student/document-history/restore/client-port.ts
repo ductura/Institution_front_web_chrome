@@ -77,7 +77,7 @@ export function clientRestorePort(editor: RestoreEditor, call: Call = createApi(
     // restored, as restored text without its kinds would lose the marks it had (null revision: none were kept).
     const origins = await createOriginSegmentsPort(call).stored(documentId, fromRevision);
     if (origins.kind !== "ready" || (origins.revision !== null && origins.revision !== fromRevision)) return { kind: "unavailable" };
-    // Everything may have changed during the two reads, a change typed and already confirmed included.
+    // Everything may have changed during the three reads, a change typed and already confirmed included.
     if (editor.signedOut()) return { kind: "signedOut" };
     if (editor.unconfirmed() || editor.edits() !== edits) return { kind: "stale", currentRevision: baseRevision };
     if (editor.documentId() !== documentId || !editor.writable()) return { kind: "unavailable" };

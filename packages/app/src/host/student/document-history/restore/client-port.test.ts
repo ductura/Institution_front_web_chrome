@@ -19,8 +19,10 @@ const listed = (...revisions: number[]) => ({
 });
 
 /** Serves the two version reads; `heads` is the head the list reports on each read, in order. */
-function serving(heads: number[], { status = 200, record }: {
+function serving(heads: number[], { status = 200, record, origins }: {
   status?: number; record?: (body: { fromRevision: number; revision: number }) => Response;
+  /** The answer to the ranges of origin of version 1; by default none are stored for it. */
+  origins?: () => Response;
 } = {}) {
   let read = 0;
   return vi.fn<typeof fetch>(async (url, init) => {
@@ -33,7 +35,7 @@ function serving(heads: number[], { status = 200, record }: {
     if (path === "/api/v1/works/rad-1/versions/1") return Response.json({ revision: 1, document: VERSION_1 });
     // ORIG-VRACANJE-WEB: the ranges of origin of the restored revision (none stored for version 1 here).
     if (path === "/api/v1/works/rad-1/origin-segments" && new URL(String(url)).searchParams.get("revision") === "1") {
-      return Response.json({ revision: 1, segments: [] });
+      return origins ? origins() : Response.json({ revision: 1, segments: [] });
     }
     if (path === "/api/v1/works/rad-1/restores" && init?.method === "POST") {
       const body = JSON.parse(String(init.body)) as { fromRevision: number; revision: number };
@@ -94,6 +96,55 @@ describe("restore real port (PIL-D7-OBNOVA)", () => {
     expect(isolate).toHaveBeenCalledWith(restorableDocument(VERSION_1), 3, 0, 1, []);
     expect(recordRestore).toHaveBeenCalledOnce();
     expect(records(fetchImpl)).toEqual([]);
+  });
+
+  describe("ORIG-VRACANJE-WEB: the ranges of origin of the restored version", () => {
+    const restoreWith = async (origins: () => Response) => {
+      const fetchImpl = serving([3], { origins });
+      const isolate = vi.fn<RestoreEditor["isolate"]>(async (document, base) => confirmed(document, base));
+      const outcome = await clientRestorePort(fakeEditor({ isolate }), createApi({ baseUrl, fetchImpl })).restore("rad-1", 1, 3);
+      return { outcome, isolate, fetchImpl };
+    };
+    const A = "22222222-2222-4222-8222-222222222222";
+
+    it("asks for the ranges of exactly the restored revision", async () => {
+      const { fetchImpl } = await restoreWith(() => Response.json({ revision: 1, segments: [] }));
+      const asked = fetchImpl.mock.calls.map(([url]) => new URL(String(url))).filter((url) => url.pathname.endsWith("/origin-segments"));
+      expect(asked.map((url) => url.searchParams.get("revision"))).toEqual(["1"]);
+    });
+
+    it.each([
+      ["the server cannot say", () => Response.json({ code: "unavailable" }, { status: 503 })],
+      ["the ranges are not found", () => Response.json({ code: "not_found" }, { status: 404 })],
+      ["the answer names another revision", () => Response.json({ revision: 2, segments: [] })],
+    ])("restores nothing when %s", async (_name, origins) => {
+      const { outcome, isolate, fetchImpl } = await restoreWith(origins);
+      expect(outcome).toEqual({ kind: "unavailable" });
+      expect(isolate).not.toHaveBeenCalled();
+      expect(records(fetchImpl)).toEqual([]);
+    });
+
+    it("a revision with no stored ranges (null) gives the editor no ranges, whatever the list holds", async () => {
+      const { outcome, isolate } = await restoreWith(() => Response.json({
+        revision: null, segments: [{ blockId: A, start: 0, end: 4, kind: "typed", segmentRef: null }],
+      }));
+      expect(outcome).toEqual(expect.objectContaining({ kind: "saved" }));
+      expect(isolate).toHaveBeenCalledWith(restorableDocument(VERSION_1), 3, 0, 1, []);
+    });
+
+    it("passes the version's ranges to the editor as the server kept them", async () => {
+      const { outcome, isolate } = await restoreWith(() => Response.json({ revision: 1, segments: [
+        { blockId: A, start: 0, end: 8, kind: "typed", segmentRef: null },
+        { blockId: A, start: 8, end: 16, kind: "pasted_unknown", segmentRef: null, unknownInput: true },
+        { blockId: A, start: 16, end: 29, kind: "assistant_inserted", segmentRef: null },
+      ] }));
+      expect(outcome).toEqual(expect.objectContaining({ kind: "saved" }));
+      expect(isolate).toHaveBeenCalledWith(restorableDocument(VERSION_1), 3, 0, 1, [
+        { blockId: A, start: 0, end: 8, kind: "typed" },
+        { blockId: A, start: 8, end: 16, kind: "unknown_input" },
+        { blockId: A, start: 16, end: 29, kind: "assistant_inserted" },
+      ]);
+    });
   });
 
   it("keeps a durable annotation pending without posting a second independent request", async () => {

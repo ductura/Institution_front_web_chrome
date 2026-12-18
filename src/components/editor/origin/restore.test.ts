@@ -9,6 +9,7 @@ import type { OriginSegment, SegmentKind } from "@/client/origin-segments";
 import { V4_CORE_EXTENSIONS } from "../../../../packages/editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV4 } from "../../../../packages/editor-core/src/editor/schema";
 import { asAppChange, asRestore, originOfChange, OriginTracker } from "./origin-tracker";
+import { applyRestoredDocument } from "../../../../packages/app/src/host/student/document-history/restore/restore-editor";
 
 /**
  * ORIG-VRACANJE-WEB: text a restore puts back takes the ranges the server keeps for the restored revision. Without
@@ -78,6 +79,16 @@ describe("ORIG-VRACANJE-WEB: a restore brings back the restored version's ranges
     s.restore({ [A]: "Moje riječi. Tuđe riječi.", [B]: "Uvezeno." },
       [range(A, 0, 12, "typed"), range(A, 13, 25, "pasted_unknown"), range(B, 0, 8, "imported_file")]);
     expect(s.kinds()).toEqual([[A, "Moje riječi.", "typed"], [A, "Tuđe riječi.", "pasted_unknown"], [B, "Uvezeno.", "imported_file"]]);
+  });
+
+  it("the real restore path (restore-editor.ts applyRestoredDocument) declares the restore with the version's ranges", () => {
+    const s = sheet();
+    const doc = { schemaVersion: 4, sources: [], nodes: [
+      { type: "paragraph", id: A, children: [{ type: "text", text: "Moje riječi. Tuđe riječi.", marks: [] }] },
+      { type: "paragraph", id: B, children: [{ type: "text", text: "Bez raspona.", marks: [] }] },
+    ] } as unknown as Parameters<typeof applyRestoredDocument>[1];
+    expect(applyRestoredDocument(s.e, doc, [range(A, 0, 12, "typed"), range(A, 13, 25, "pasted_unknown")])).toBe(true);
+    expect(s.kinds()).toEqual([[A, "Moje riječi.", "typed"], [A, "Tuđe riječi.", "pasted_unknown"]]);
   });
 
   it("a version with no range at all comes back unknown_input, never without a kind", () => {
