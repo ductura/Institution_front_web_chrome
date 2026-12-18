@@ -69,6 +69,7 @@ import { MarksHost } from "../editor/marks/MarksHost";
 import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
+import { TypewriterHost } from "../editor/ogl-alati/TypewriterHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
 import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
 import { WritingPaceCard } from "../editor/writing-pace/WritingPaceCard";
@@ -100,6 +101,8 @@ import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
+import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
+import { SentenceLengthDialog } from "../editor/ogl-alati/SentenceLengthDialog";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
@@ -351,6 +354,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
+              <ExportDialog title={read.title} />
+              <SentenceLengthDialog />
               <ImportHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
@@ -360,6 +365,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
               <ReadAloudHost />
+              <TypewriterHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
             </>} />,

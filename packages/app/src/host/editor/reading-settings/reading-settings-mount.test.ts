@@ -35,7 +35,7 @@ describe("reading settings in the student toolbar", () => {
     click(byText(t.menu, "[role=menuitem], [role=menu] button, li, button"));
     const dialog = document.querySelector("dialog[open]");
     expect(dialog?.textContent).toContain(t.intro);
-    expect(dialog?.querySelector(`[role="group"][aria-label="${t.rate.label}"]`)).not.toBeNull();
+    expect([...(dialog?.querySelectorAll("label > span") ?? [])].map((s) => s.textContent)).toContain(t.rate.label);
   });
 
   it("puts the saved settings on <html> as soon as the toolbar is drawn (after a refresh)", async () => {

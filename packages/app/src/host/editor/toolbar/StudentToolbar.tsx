@@ -38,6 +38,7 @@ import {
   glyphOf, insertChar, insertHole, pushRecent, readRecent, SPECIAL_CHARS, writeRecent,
 } from "@/components/editor/toolbar-menu";
 import { askPrintPreview, askWordDownload } from "@/components/editor/print-export/print-event";
+import { oglAlatiHr } from "../ogl-alati/messages.hr";
 import { insertSourceAction } from "../sources-mention/new-source-request";
 import { exportText } from "@/components/editor/EarlierDraft";
 import { textWithFootnotes } from "@/lib/document/text-with-footnotes";
@@ -520,6 +521,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     if (next === zoom) return;
     saveZoom(next); toast(zoomToast(next));
   };
+  const onZoomTo = (percent: number) => {
+    const next = snapZoom(percent / 100);
+    if (next === zoom) return;
+    saveZoom(next); toast(zoomToast(next));
+  };
   // ED-44: the app's own light or dark ("Ljuska"); read after mount, as the inline theme script set it.
   const [shell, setShellTheme] = useState<ShellTheme>("dark");
   // Also follows the status bar's theme icon, which changes `data-theme` on <html> too.
@@ -709,6 +715,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "recorded-help", label: "Što se bilježi" },
     { id: "readingSettings", label: readingSettingsHr.menu },
     { id: "viewFirstLines", label: toolbarBehaviourHr.viewFirstLines },
+    { id: "viewShape", label: oglAlatiHr.sentence.menuEntry, disabled: !editor },
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
@@ -851,6 +858,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           if (link) link.click(); else toast(shellHr.teacherUnavailable);
         }
         else if (id === "viewShortcuts") requestShortcutList();
+        else if (id === "viewShape") requestDialog("shape");
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }
         else if (id === "textSmaller" || id === "textLarger") onZoom(id === "textSmaller" ? -1 : 1);
         else if (id === "shell:dark" || id === "shell:light") setShellTheme(setShell(document.documentElement, localStore, id === "shell:light" ? "light" : "dark"));
@@ -858,13 +866,15 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       }} />
       <Menu label={t.toolbar.export} tool="export" items={[
         { kind: "heading", label: toolbarBehaviourHr.exportHeading },
+        { id: "exportDialog", label: oglAlatiHr.export.menuEntry },
         ...exportMenuItems(editor).map((item) => (item.id === "docx" ? { ...item, disabled: !documentId } : item)), latexMenuItem(editor, confirmedWorkSchemaVersion, latexStyle),
         evidenceMenuItem(documentId),
         // The prototype's muted note (.pad.muted).
         { kind: "note", label: toolbarBehaviourHr.exportNote },
       ]}
         onSelect={(id) => {
-          if (id === "docx") askWordDownload();
+          if (id === "exportDialog") requestDialog("export");
+          else if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
           else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
           else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
@@ -979,7 +989,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
         shell, onShell: (v) => setShellTheme(setShell(document.documentElement, localStore, v)),
         sheet: theme, onSheet: (v) => setSheetTheme(v),
-        zoomPercent: zoomPercent(zoom), canSmaller: canStep(zoom, -1), canLarger: canStep(zoom, 1), onZoom,
+        zoomPercent: zoomPercent(zoom), canSmaller: canStep(zoom, -1), canLarger: canStep(zoom, 1), onZoom, onZoomTo,
         toggles: [
           { id: "toc", label: toolbarBehaviourHr.viewToc, checked: sheetToc, onToggle: () => setSheetToc(tocKey, !sheetToc) },
           { id: "clean", label: toolbarBehaviourHr.viewCleanText, checked: clean, onToggle: toggleClean },

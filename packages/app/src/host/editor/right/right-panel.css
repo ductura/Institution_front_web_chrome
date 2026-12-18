@@ -279,3 +279,5 @@
   :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block-start: 8px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 4px; }
 }
+/* ED-OGL-7: panel density "Zbijeno" (the sample's .compact): tighter lists in the side panels. */
+html[data-reading-density="compact"] .mentor-tab__threads > :not([data-comments-root]) { margin-top: 6px; }
