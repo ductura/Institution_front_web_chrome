@@ -91,8 +91,8 @@ export function RevisionActionsHost({ documentId, role, today, replayHref, port 
         ? <WorkRow icon="Send" title={t.send} meta={t.sendHint} onClick={() => setDialog("send")} />
         : unavailable("Send", t.send, t.sendUnavailable))}
       {role === "teacher" && (port.returnForRevision
-        ? <WorkRow icon="History" title={t.returnOpen} onClick={() => setDialog("return")} />
-        : unavailable("History", t.returnOpen, t.returnUnavailable))}
+        ? <WorkRow icon="Undo2" title={t.returnOpen} onClick={() => setDialog("return")} />
+        : unavailable("Undo2", t.returnOpen, t.returnUnavailable))}
       <WorkRow icon="Columns2" title={t.compareOpen} meta={meta} onClick={() => setDialog("compare")} />
       {done && <p role="status" className={styles.status}>{done}</p>}
       {port.send && <SendRevisionDialog documentId={documentId} open={dialog === "send"} onClose={close}
