@@ -23,7 +23,7 @@ async function skipGuide(page: Page) {
 async function openCustomise(page: Page) {
   const view = page.locator("details[data-rail-view]");
   if (!(await view.evaluate((d) => (d as HTMLDetailsElement).open))) await view.locator("> summary").click();
-  await page.getByRole("button", { name: "Prilagodi panel", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Prilagodi panel", exact: true }).click();
 }
 
 test("ED-39: Prilagodi panel chooses the width and the density, and keeps them", async ({ page }) => {

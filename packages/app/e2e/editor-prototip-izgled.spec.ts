@@ -699,13 +699,19 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const view = variant.locator("details[data-rail-view] > summary");
     await expect(view).toHaveText("Prikaz");
     await view.click();
-    await expect(variant.locator("[data-rail-view-menu] > span")).toHaveCSS("font-weight", "500");
-    // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500. ED-OGL-6: at the sample's menu
-    // size, 0.86rem of the 16 px root.
-    const customise = variant.getByRole("button", { name: /Prilagodi/u });
+    // ED-PRIKAZ: the sample's menu actions (editor.css button.row, .subhead, #modal surface): a 13 px card, rows of
+    // 42 px at 14.59 px, the way of listing as radio items with the current one at weight 570.
+    const menu = variant.locator("[data-rail-view-menu]");
+    await expect(menu).toHaveAttribute("role", "menu");
+    await expect(menu).toHaveCSS("border-top-left-radius", "13px");
+    const current = menu.getByRole("menuitemradio", { checked: true });
+    await expect(current).toHaveCSS("font-weight", "570");
+    await expect(current).toHaveCSS("min-height", "42px");
+    await expect(current).toHaveCSS("font-size", "14.592px");
+    const customise = menu.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
     await expect(customise).toHaveCSS("text-decoration-line", "none");
-    await expect(customise).toHaveCSS("font-weight", "500");
-    await expect(customise).toHaveCSS("font-size", "13.76px");
+    await expect(customise).toHaveCSS("font-weight", "460");
+    await expect(customise).toHaveCSS("min-height", "42px");
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");
