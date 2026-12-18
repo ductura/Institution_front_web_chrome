@@ -39,6 +39,14 @@ export function bookmarkPlace(editor: Editor): boolean {
   return requestSelectionAction("stash");
 }
 
+/** A button of the header's "Način rada" switch (Pisanje, Čitanje, Provjera), or null when the shell has none. */
+export function modeButton(name: string): HTMLButtonElement | null {
+  if (typeof document === "undefined") return null;
+  const nav = document.querySelector('nav[aria-label="Način rada"]');
+  if (!nav) return null;
+  return [...nav.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.trim() === name) ?? null;
+}
+
 export function sampleDoorsA(editor: Editor, later: (fn?: () => void) => (() => void) | undefined): Record<string, SampleDoor> {
   const editable = editor.isEditable;
   const dialog = (name: Parameters<typeof requestSampleA>[0]): SampleDoor =>
@@ -53,12 +61,12 @@ export function sampleDoorsA(editor: Editor, later: (fn?: () => void) => (() => 
     style: { ...dialog("style"), disabled: !sampleAOffered() || !editable },
     order: { ...dialog("order"), disabled: !sampleAOffered() || !editable },
     bookmark: { run: later(() => { bookmarkPlace(editor); }), hint: text.hint.cursor, disabled: !editable },
-    "mode:write": { run: later(() => { if (!editor.isDestroyed) editor.commands.focus(); }) },
+    "mode:write": { run: later(() => { modeButton("Pisanje")?.click(); if (!editor.isDestroyed) editor.commands.focus(); }) },
     // Creating a copy and changing the title or profile after the start need a server write that does not exist yet.
     duplicate: { hint: text.hint.needsServer, disabled: true },
     editWork: { hint: text.hint.needsServer, disabled: true },
     // The shell's reading view and the panel layout belong to the steps ED-OGL-1 (ljuska) and ED-OGL-7 (alati).
-    "mode:read": { hint: text.hint.modeRead, disabled: true },
+    "mode:read": modeButton("Čitanje") ? { run: later(() => { modeButton("Čitanje")?.click(); }) } : { hint: text.hint.modeRead, disabled: true },
     // "Prilagodi panele" (ed/ogl-alati PanelsDialog) is opened from the reading dialog, which has no id of its own: go there.
     panels: dialogOffered("reading") ? { run: later(() => { requestDialog("reading"); }), hint: text.hint.panels } : { hint: text.hint.panels, disabled: true },
     role: teacher ? { run: later(() => { teacher.click(); }) } : { hint: text.hint.noLink, disabled: true },

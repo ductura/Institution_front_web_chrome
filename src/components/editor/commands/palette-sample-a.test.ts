@@ -40,6 +40,26 @@ describe("palette doors of ED-OGL-3a", () => {
     }
   });
 
+  it("switches to Čitanje and back through the header's Način rada buttons", () => {
+    const nav = document.createElement("nav");
+    nav.setAttribute("aria-label", "Način rada");
+    const clicks: string[] = [];
+    for (const name of ["Pisanje", "Čitanje"]) {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.addEventListener("click", () => clicks.push(name));
+      nav.append(b);
+    }
+    document.body.append(nav);
+    const editor = writable();
+    const read = entry(editor, "mode:read");
+    expect(read.disabled).toBeFalsy();
+    read.run?.();
+    entry(editor, "mode:write").run?.();
+    vi.runAllTimers();
+    expect(clicks).toEqual(["Čitanje", "Pisanje"]);
+  });
+
   it("offers the page's dialogs only while the host is mounted", () => {
     const editor = writable();
     expect(entry(editor, "facts").disabled).toBe(true);
