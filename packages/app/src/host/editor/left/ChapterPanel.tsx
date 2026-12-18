@@ -37,6 +37,7 @@ import { announceDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } 
 import { onMenuKeyDown } from "./chapter-menu-keys";
 import styles from "./Left.module.css";
 import chm from "./ChapterMenu.module.css";
+import "./outline-rows.css";
 
 function noteStorage(): NoteStorage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }

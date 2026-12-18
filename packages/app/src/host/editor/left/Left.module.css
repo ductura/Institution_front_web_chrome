@@ -5,7 +5,6 @@
 .muted { color: var(--ink-soft, var(--ink)); font-size: 0.875em; margin: 0; }
 .bar { block-size: 6px; border-radius: 3px; background: var(--rule, rgba(0, 0, 0, 0.12)); overflow: hidden; }
 .bar > span { display: block; block-size: 100%; background: var(--accent, var(--ink)); }
-.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; border: 1px solid var(--rule, currentColor); font-size: 0.8125em; }
 /* ED-PANEL-RADNJE: the title stays in view while the long sheet scrolls under it. */
 [data-chapter-sheet] > .chOpts, [data-chapter-sheet] > .rinfo { padding-inline: 9px; }
 /* ED-PANEL-RADNJE: the own fields sit on the sheet's 9px inset, apart from each other and from the actions under them. */
@@ -32,21 +31,23 @@
 .facts { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: 0.875em; }
 .facts > div { display: flex; flex-direction: column; }
 .chOpts { display: flex; flex-direction: column; margin-block-end: 0; }
-/* Prototype `.seg` + `.rseg`: one pill track, the active segment raised inside it. */
-.seg { display: flex; background: var(--well, rgba(0, 0, 0, 0.06)); border-radius: var(--radius, 8px); padding: 2px; margin-block-end: 8px; }
-.seg > button { flex: 1; block-size: 30px; padding: 0 6px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent; font: inherit; font-size: 12px; color: var(--ink-2, inherit); white-space: nowrap; cursor: pointer; }
-.seg > button[aria-pressed="true"] { background: var(--chrome, #fff); color: var(--ink, inherit); font-weight: 500; }
-.seg > button:disabled { cursor: default; }
-/* Prototype `.row.ropts`: chips at the left, the small squares at the right. */
-.ropts { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+/* ED-STRUKTURA: the sheet's facts in the sample editor's look ("ogledni rad" editor.css). The status is the sample's `.filters`: plain
+   buttons, the chosen one in the accent with a 2 px line under it (`.filters .on:after`). The chips are its `.row`/`small` text actions,
+   no pill border. The ↑ ↓ are its `.ib` icon buttons (no border, 8px radius, the soft ground on hover). */
+.seg { display: flex; align-items: center; gap: 18px; margin-block-end: 6px; border-block-end: 1px solid var(--rule-2); }
+.seg > button { position: relative; flex: none; block-size: 32px; min-block-size: max(32px, var(--target, 0px)); padding: 0; border: 0; border-radius: 0; background: transparent; font: inherit; font-size: 0.875rem; font-weight: 500; color: var(--ink-2, inherit); white-space: nowrap; cursor: pointer; }
+.seg > button:hover:not(:disabled) { color: var(--accent); }
+.seg > button[aria-pressed="true"] { color: var(--accent); }
+.seg > button[aria-pressed="true"]::after { content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent); }
+.seg > button:disabled { cursor: default; opacity: 0.6; }
+.ropts { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .grow { flex: 1; }
-.ropts .chip { min-block-size: 28px; }
-.chip { display: inline-flex; align-items: center; padding: 1px 9px; border-radius: 999px; border: 1px solid var(--rule-2, currentColor); background: transparent; font: inherit; font-size: 12px; color: var(--ink-2, inherit); }
+.chip { display: inline-flex; align-items: center; min-block-size: max(28px, var(--target, 0px)); padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 0.78rem; font-weight: 500; color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; }
 button.chip { cursor: pointer; }
-button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
-.mini { inline-size: 26px; block-size: 26px; padding: 0; border-radius: var(--radius-sm, 6px); border: 1px solid var(--rule-2, currentColor); background: transparent; font: inherit; font-size: 14px; color: var(--ink-2, inherit); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.mini:hover:not(:disabled) { background: var(--hover, rgba(0, 0, 0, 0.05)); }
-.mini:disabled { opacity: 0.5; cursor: default; }
+button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--ink); }
+.mini { inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; color: var(--ink-2, inherit); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.mini:hover:not(:disabled) { background: var(--hover, rgba(0, 0, 0, 0.05)); color: var(--ink); }
+.mini:disabled { opacity: 0.42; cursor: default; }
 .rinfo { font-size: 12px; color: var(--ink-2, inherit); margin-block-start: 8px; }
 .rwords { color: var(--ink-3, inherit); font-variant-numeric: tabular-nums; font-size: 12px; margin-block-start: 8px; }
 .rinfo > .rwords { margin-block-start: 0; }
@@ -77,7 +78,7 @@ button.chip:hover { background: var(--hover, rgba(0, 0, 0, 0.05)); }
 }
 /* The chapter popover's prototype .mini controls use compact dimensions with a fine pointer. */
 @media (min-width: 1051px) and (pointer: fine) {
-  .mini.mini { inline-size: 26px; min-inline-size: 26px; block-size: 26px; min-block-size: 26px; padding: 0; border-color: var(--rule-2); color: var(--ink-2); font-size: 14px; }
+  .mini.mini { inline-size: 28px; min-inline-size: 28px; block-size: 28px; min-block-size: 28px; padding: 0; color: var(--ink-2); font-size: 14px; }
   .stateRow { align-items: flex-end; }
   .stateRow > span { gap: 4px; }
 }

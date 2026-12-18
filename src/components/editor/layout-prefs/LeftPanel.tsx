@@ -3,7 +3,7 @@
 import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -507,8 +507,11 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         {shownRows.map((heading) => {
           const words = wordsByPosition.get(heading.pos);
           const target = heading.id ? targets.get(heading.id) : undefined;
+          // ED-STRUKTURA (sample `data-progress`, `--rowDone`): a chapter with a goal and some words draws a 2 px line along the row's foot.
+          const done = row.bar && heading.level === 2 && (target?.min || target?.max) ? barPercent(words ?? 0, target, longest) : 0;
           // ED-PIKSEL (prototype rail.js `railA`): `.car`, `.ram` with `.rnum` and `.rt` (title, "za popraviti"), `.rst` (the state dot), `.rmore`.
-          return <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item ra l${heading.level}`}>
+          return <Fragment key={headingKey(heading)}><li data-level={heading.level} className={`outline__item ra l${heading.level}`}
+          data-progress={done > 0 ? "" : undefined} style={done > 0 ? { "--rowDone": `${done}%` } as CSSProperties : undefined}>
           {/* STUD-2 (package): a folded chapter has no caret; the chapter's own row opens it. Only an open one shows "▾" to fold it
               again, and while none is open the rows carry no caret column at all. */}
           {withKids.has(heading) && !searching && !isFolded(heading) ? <Button tone="quiet" className="car" aria-expanded={true}
