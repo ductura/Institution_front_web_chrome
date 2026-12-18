@@ -70,7 +70,9 @@ import { skeletonMessages } from "../areas/skeleton/messages.hr";
 import { NewWorkSkeletonDialog } from "../skeleton/NewWorkSkeletonDialog";
 import { newWorkSkeletonAvailability } from "../skeleton/new-work-skeleton";
 import { newWorkSkeletonMessages } from "../skeleton/messages.hr";
-import { assignmentIdFromPath, downloadLatex, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
+import { createApi } from "../../../../../../src/client/api.ts";
+import { readAttachment } from "../../../../../../src/client/work-attachments.ts";
+import { assignmentIdFromPath, downloadLatexPackage, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
 import { SpeechControls } from "@/components/editor/addons/SpeechControls";
 import { readingOf, useEditorReading } from "../read-aloud/ReadAloudHost";
@@ -845,7 +847,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         onSelect={(id) => {
           if (id === "docx") askWordDownload();
           else if (id === "print") askPrintPreview();
-          else if (id === "latex") toast(downloadLatex(editor, confirmedWorkSchemaVersion, latexStyle) ? stemHr.latex.done : stemHr.latex.failed);
+          else if (id === "latex") {
+            // The pictures of the work are read through the shared client; a work with pictures is saved as rad.zip.
+            void downloadLatexPackage(editor, confirmedWorkSchemaVersion, latexStyle, (attachmentId) => readAttachment(createApi(), attachmentId))
+              .then((done) => toast(!done.ok ? done.reason : done.images > 0 ? stemHr.latex.donePackage(done.images) : stemHr.latex.done), () => toast(stemHr.latex.failed));
+          }
           else if (id === "txt") toast(downloadWorkText(editor) ? toolbarBehaviourHr.txtStarted : toolbarBehaviourHr.txtFailed);
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");

@@ -1,6 +1,6 @@
 // WEB-2134: the work as a LaTeX file (stem.js `buildTex`, "Izvoz u LaTeX"). A pure function of the canonical
-// document v4 and the institution's citation style; the same document always gives the same bytes. Images are
-// not part of the file (no attachment bytes here): a note stands in their place.
+// document v4 and the institution's citation style; the same document always gives the same bytes. A picture is
+// an \includegraphics of a file the package holds (`opts.images`); without its file a note stands in its place.
 import type {
   CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -17,7 +17,15 @@ export type TexCitations = {
   readonly order: (sources: readonly DocumentSource[]) => readonly DocumentSource[];
 };
 
-export type TexOptions = { readonly title: string; readonly citations: TexCitations };
+/** A picture of the work that is in the package: its path inside it (`slike/slika-1.png`). Keyed by attachment id. */
+export type TexImages = ReadonlyMap<string, { readonly path: string }>;
+
+export type TexOptions = {
+  readonly title: string;
+  readonly citations: TexCitations;
+  /** The pictures the package holds; an image not in it keeps the note in its place. */
+  readonly images?: TexImages;
+};
 
 const SPECIAL: Record<string, string> = { "\\": "\\textbackslash{}", "&": "\\&", "%": "\\%", "$": "\\$", "#": "\\#", _: "\\_", "{": "\\{", "}": "\\}", "~": "\\textasciitilde{}", "^": "\\textasciicircum{}" };
 export const texEscape = (s: string): string => s.replace(/[\\&%$#_{}~^]/g, (c) => SPECIAL[c]!);
@@ -35,6 +43,7 @@ type Ctx = {
   readonly targets: ReadonlyMap<string, Target>;
   readonly citations: TexCitations;
   readonly cited: Set<string>;
+  readonly images: TexImages;
 };
 
 function markText(text: string, marks: readonly MarkV4[]): string {
@@ -87,6 +96,25 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
   return `\\begin{table}[htbp]\n\\centering\n${caption}\\begin{tabular}{|${"l|".repeat(cols)}}\n\\hline\n${rows.join("\n")}\n\\hline\n\\end{tabular}${source}\n\\end{table}`;
 }
 
+const ALIGN = { left: "\\raggedright", center: "\\centering", right: "\\raggedleft" } as const;
+const fraction = (percent: number): string => String(Number((percent / 100).toFixed(2))).replace(/^0\./, ".");
+
+// A figure always has a caption (empty without a title) so that its label gives the figure's number to \ref.
+function image(node: Extract<DocumentNodeV4, { type: "image" }>, ctx: Ctx): string {
+  const file = node.attachmentId === undefined ? undefined : ctx.images.get(node.attachmentId);
+  const width = fraction(node.widthPercent);
+  let picture: string;
+  if (file === undefined) picture = `\\fbox{\\parbox{0.8\\textwidth}{\\centering ${m.latex.imagePlaceholder}}}`;
+  else if (node.crop === undefined) picture = `\\includegraphics[width=${width}\\textwidth]{${file.path}}`;
+  else {
+    const c = node.crop;
+    // adjustbox: trim is left bottom right top, as parts of the picture's own width and height; clip hides the rest.
+    picture = `\\adjustbox{trim={${fraction(c.left)}\\width ${fraction(c.bottom)}\\height ${fraction(c.right)}\\width ${fraction(c.top)}\\height},clip,width=${width}\\textwidth}{\\includegraphics{${file.path}}}`;
+  }
+  const source = node.source ? `\n{\\small Izvor: ${texEscape(node.source)}}` : "";
+  return `\\begin{figure}[htbp]\n${ALIGN[node.align]}\n${picture}\n\\caption{${node.title ? texEscape(node.title) : ""}}\\label{${labelOf("image", node.id)}}${source}\n\\end{figure}`;
+}
+
 function block(node: DocumentNodeV4, ctx: Ctx): string {
   switch (node.type) {
     case "heading": {
@@ -110,10 +138,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     }
     case "pageBreak": return "\\newpage";
     case "table": return table(node);
-    case "image": {
-      const caption = node.title ? `\\caption{${texEscape(node.title)}}` : "";
-      return `\\begin{figure}[htbp]\n\\centering\n\\fbox{\\parbox{0.8\\textwidth}{\\centering ${m.latex.imagePlaceholder}}}\n${caption}\\label{${labelOf("image", node.id)}}\n\\end{figure}`;
-    }
+    case "image": return image(node, ctx);
   }
 }
 
@@ -121,7 +146,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
 export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
   const targets = new Map<string, Target>();
   for (const n of doc.nodes) if (n.type in PREFIX) targets.set(n.id, n.type as Target);
-  const ctx: Ctx = { sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set() };
+  const ctx: Ctx = { sources: new Map(doc.sources.map((s) => [s.id, s])), targets, citations: opts.citations, cited: new Set(), images: opts.images ?? new Map() };
 
   const body: string[] = [];
   let list: "itemize" | "enumerate" | null = null;
@@ -154,6 +179,7 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
     // ED-128: chemistry formulas (\ce, \pu) need mhchem; only when the work has one.
     ...(body.some((line) => /\\(?:ce|pu)\{/.test(line)) ? ["\\usepackage[version=4]{mhchem}"] : []),
     "\\usepackage{graphicx}",
+    ...(body.some((line) => line.includes("\\adjustbox{")) ? ["\\usepackage{adjustbox}"] : []),
     "\\usepackage{listings}",
     "\\usepackage[hidelinks]{hyperref}",
     "\\onehalfspacing",
@@ -184,3 +210,5 @@ export function buildTex(doc: CanonicalDocumentV4, opts: TexOptions): string {
 
 /** The name of the downloaded file. */
 export const TEX_FILE = "rad.tex";
+/** The name of the package of a work with pictures: `rad.tex` and `slike/`. */
+export const TEX_PACKAGE_FILE = "rad.zip";
