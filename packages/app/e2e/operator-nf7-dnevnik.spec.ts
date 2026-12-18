@@ -92,7 +92,8 @@ for (const width of [390, 1280]) {
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijave problema");
-      await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
+      await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+      await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
       const reports = page.getByRole("table", { name: "Prijave problema" });
       await expect(reports.getByRole("row")).toHaveCount(3);
       await expect(reports.getByRole("row").nth(1)).toContainText("Ogledni opis prijave 2");
@@ -221,7 +222,8 @@ test("OA-7: a report's state changes only after the server confirms it; a refusa
       : route.fulfill({ status, json: { error: "forbidden" } });
   });
   await page.goto("/aplikacija/ustanova/prijave-problema");
-  await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
+  await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+  await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
   const row = page.getByRole("table", { name: "Prijave problema" }).getByRole("row").nth(1);
   await expect(row).toContainText("zaprimljeno");
   status = 403;

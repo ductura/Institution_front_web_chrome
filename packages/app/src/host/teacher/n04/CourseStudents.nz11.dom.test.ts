@@ -62,7 +62,8 @@ describe("CourseStudents filters (NZ-11)", () => {
     expect(shown(host)).toEqual([]);
     expect(host.textContent).toContain(t.noMatch);
     await choose(host, t.stateLabel, "");
-    await choose(host, t.orderLabel, "state");
+    await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label^="${t.orderLabel}:"]`)!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('button[value="state"]')!.click());
     expect(shown(host)).toEqual(["Ivan Babić", "Marta Čović", "Ana Šarić"]);
   });
 });

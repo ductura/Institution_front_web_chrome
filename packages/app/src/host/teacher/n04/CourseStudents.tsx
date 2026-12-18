@@ -1,5 +1,6 @@
 "use client";
 
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, LinkArrow, SearchField, searchMatcher, Select, TaskCard, TaskCardLink, TaskCardList } from "@ductura/ui";
 
@@ -182,7 +183,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
             )}
             <Select label={text.stateLabel} options={[...stateOptions(roster.students)]} value={state}
               onChange={(event) => setState(event.target.value as StateFilter)} />
-            <Select label={text.orderLabel} value={order} onChange={(event) => setOrder(event.target.value as StudentOrder)}
+            <InlineChoice<StudentOrder> label={text.orderLabel} value={order} onChange={setOrder}
               options={[{ value: "surname", label: text.orderSurname }, { value: "state", label: text.orderState }]} />
             {(state || group) && (
               <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>

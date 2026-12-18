@@ -209,7 +209,8 @@ async function adminPage(page: Page, w: World, width = 1250) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/ustanova/zavrsni-radovi");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(to.title);
-  await page.getByLabel("Grupiranje", { exact: true }).selectOption("flat");
+  await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+  await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
   await expect(page.getByRole("table", { name: to.caption })).toBeVisible();
 }
 
