@@ -2,6 +2,9 @@
 // host on the page can answer it (dialog-request.ts), so an entry never appears to work when it does not.
 import type { Command } from "@ductura/ui";
 
+import { requestPanel } from "../layout-prefs/open-panel";
+import { requestRevealSection } from "../layout-prefs/reveal-section";
+import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { requestOglView, type OglView } from "./ogl-view-request";
 
@@ -18,5 +21,14 @@ export function sampleDoorsB(later: Later): Record<string, Door | undefined> {
   }
   // "Duljina rečenica" lives in the sample-tools step (ed/ogl-alati); its dialog answers to "shape".
   if (dialogOffered("shape")) doors.shape = { run: later(() => { requestDialog("shape"); }) };
+  // The existing panels answer these: nothing is built a second time (the plan and the consultation records live in the
+  // right panel's work tab, the goal and deadlines and the stash in the left panel).
+  doors.plan = { run: later(() => { requestPanel("work"); }) };
+  doors.minutes = { run: later(() => { requestPanel("work"); }) };
+  doors.planner = { run: later(() => { requestRevealSection("progress"); }) };
+  doors.library = { run: later(() => { requestRevealSection("stash"); }) };
+  // The toolbar owns these two dialogs (the one since the last submission, the citation style and Lektin profile).
+  if (toolbarActionOffered("diff")) doors.changes = { run: later(() => { requestToolbarAction("diff"); }) };
+  if (toolbarActionOffered("citation")) doors.citationStyle = { run: later(() => { requestToolbarAction("citation"); }) };
   return doors;
 }
