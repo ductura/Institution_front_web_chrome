@@ -337,6 +337,20 @@ input[type="radio"] {
   box-shadow: var(--glass-sheen);
 }
 
+/* On a page a bare group has no panel either (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): its title above, the fields
+   below. Glass and dialogs keep the panel. */
+html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]):not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:not([class]):not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+}
+
 /* A group inside a group stays plain, so panels do not stack. */
 :where(fieldset:not([class]) fieldset:not([class])) {
   padding: 0;
@@ -839,8 +853,11 @@ html:not([data-look="Glass"]) [data-page="true"] .card legend:not(.sheet *, .edi
 }
 
 /* A choice that reads like the fields beside it: its title above, as a field's label, and no frame for it to sit on. */
-.card fieldset.plain {
+fieldset.plain {
+  display: grid;
   gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -858,7 +875,7 @@ html:not([data-look="Glass"]) [data-page="true"] .card legend:not(.sheet *, .edi
   color: var(--ink-3);
 }
 
-.card fieldset.plain > legend {
+fieldset.plain > legend {
   float: left;
   inline-size: 100%;
   padding: 0;
