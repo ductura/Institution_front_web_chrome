@@ -497,7 +497,7 @@ export function LocalDocumentProvider({
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.
-  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
+  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers.configure({ skipFrontBack: true }), ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -1426,3 +1426,4 @@ export function LocalLogout({
     </>
   );
 }
+

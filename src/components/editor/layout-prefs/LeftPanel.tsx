@@ -105,7 +105,9 @@ export function SheetChapterAction() {
     if (editor && !editor.isDestroyed && editor.isEditable && editor.view.editable) setAdding(true);
   };
   useDialogRequest("chapter", open, enabled);
-  if (!editor || !enabled) return null;
+  if (!editor) return null;
+  // The sample's #tail: the add action while the sheet is writable, "Kraj rada" when it is only read.
+  if (!enabled) return <div className={leftStyles.chapterTail} data-chapter-tail=""><span>{leftHr.addChapter.endOfWork}</span></div>;
   return <div className={leftStyles.chapterTail} data-chapter-tail="">
     <Button tone="quiet" aria-haspopup="dialog" onClick={open}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -516,3 +518,4 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>
   </>;
 }
+

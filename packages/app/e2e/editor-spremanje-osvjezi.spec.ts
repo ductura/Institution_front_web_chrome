@@ -184,7 +184,7 @@ for (const width of [1440, 390]) {
     await cover.getByRole("button", { name: "Spremi naslovnicu" }).click();
     await expect(lekta).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-work-cover]")).toContainText("Sintetični Grad");
+    await expect(page.locator("[data-work-place]")).toContainText("Sintetični Grad");
     await expect(editor).toBeFocused();
     await expect(editor).toHaveCSS("outline-style", "none");
     await expect(editor).toHaveCSS("box-shadow", "none");

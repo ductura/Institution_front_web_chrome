@@ -171,3 +171,44 @@ describe("a link follows the block id through a move and undo", () => {
     editor.destroy();
   });
 });
+
+describe("ChapterNumbers skipFrontBack (ED-OGL-2)", () => {
+  function skipping(blocks: readonly [Spec, string][]): Editor {
+    const editor = new Editor({
+      element: null,
+      extensions: [...createEditorExtensions(), ChapterNumbers.configure({ skipFrontBack: true })],
+      content: {
+        type: "doc",
+        content: blocks.map(([spec, text], i) => ({
+          type: spec.kind === "p" ? "paragraph" : "heading",
+          attrs: spec.kind === "p" ? { nodeId: ID(i + 1) } : { nodeId: ID(i + 1), level: spec.level },
+          ...(text ? { content: [{ type: "text", text }] } : {}),
+        })),
+      },
+    });
+    editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
+    return editor;
+  }
+
+  it("decorates only the body and renumbers when a title turns into front matter", () => {
+    const editor = skipping([
+      [{ kind: "h", level: 2 }, "Sažetak"],
+      [{ kind: "h", level: 2 }, "Uvod"],
+      [{ kind: "h", level: 2 }, "Tema"],
+    ]);
+    expect(decorated(editor).map(([, n]) => n)).toEqual(["1", "2"]);
+    editor.view.dispatch(editor.state.tr.replaceWith(1, 1 + "Sažetak".length, editor.state.schema.text("Cilj")));
+    expect(decorated(editor).map(([, n]) => n)).toEqual(["1", "2", "3"]);
+    editor.destroy();
+  });
+
+  it("numberedHeadings keeps one entry per heading with an empty number for matter", () => {
+    const editor = skipping([
+      [{ kind: "h", level: 2 }, "Literatura"],
+      [{ kind: "h", level: 2 }, "Uvod"],
+    ]);
+    expect(numberedHeadings(editor.state.doc, { label: (p) => p.join("."), unnumbered: (t) => t === "Literatura" }).map((x) => x.number)).toEqual(["", "1"]);
+    editor.destroy();
+  });
+});
+

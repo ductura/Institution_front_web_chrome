@@ -365,7 +365,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     {focus && <div className={styles.focusControls}>
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
-    <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+    <div className={manuscript.sampleToast}>
+      <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+    </div>
     {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
       <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
         {left}
@@ -404,3 +406,4 @@ function SideIcon({ side, open }: { side: Side; open: boolean }) {
     <path d={`M${x} 3.25v11.5`} />
   </svg>;
 }
+

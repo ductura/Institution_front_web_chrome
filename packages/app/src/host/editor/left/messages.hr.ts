@@ -12,7 +12,8 @@ export const leftHr = {
     subheading: "Podnaslov",
     position: "Položaj",
     end: "Na kraju rada",
-    before: (heading: string) => `Prije · ${heading}`,
+    before: (heading: string) => `Prije: ${heading}`,
+    endOfWork: "Kraj rada",
     add: "Dodaj",
     cancel: "Odustani",
     required: "Upišite naslov.",
@@ -242,3 +243,4 @@ export const leftHr = {
     hint: (number: string, title: string) => `Poglavlje ${number} ${title}`.trim(),
   },
 } as const;
+

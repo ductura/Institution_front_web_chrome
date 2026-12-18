@@ -41,7 +41,9 @@ function CoverDetails({ editor }: { editor: Editor }) {
   }, [editor]);
   const cover = useSyncExternalStore(subscribe, () => editor.isDestroyed ? null : readCover(editor), () => null);
   if (!cover) return null;
-  const placeDate = [cover.place, cover.date].filter(Boolean).join(", ");
-  const details = [cover.study, placeDate].filter(Boolean).join(" · ");
-  return details ? <div data-work-cover="" className={manuscript.details}>{details}</div> : null;
+  const details = [cover.study, cover.date].filter(Boolean).join(", ");
+  return <>
+    {cover.place && <span data-work-place="">{cover.place}</span>}
+    {details && <div data-work-cover="" className={manuscript.details}>{details}</div>}
+  </>;
 }
