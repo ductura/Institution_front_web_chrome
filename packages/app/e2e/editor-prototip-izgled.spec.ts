@@ -325,7 +325,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await more.click();
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Preimenuj" })).toBeVisible();
     // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu. The state and ↑↓ are also under the
     // outline, as the prototype's `chOpts` (rail.js 85, 97); purpose and note are only in the menu.
     await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
