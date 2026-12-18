@@ -41,7 +41,12 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")); } }));
+// The real page's EditorPanelLayout fills the top bar's centre (the tools), which makes it the one bar of the package
+// (with the "Mentor" switch); the stand-in does the same so the bar under test is the one the student sees.
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", async () => {
+  const { TopBarCenterSlot } = await import("../../../../../src/components/editor/WorkspaceTopBar.tsx");
+  return { default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") }, topBar as never), createElement("p", null, "TEKSTNI-UREDNIK")); } };
+});
 // WEB-V13-DNEVNIK-SINKRONIZACIJA: the slides page now opens a journal session (Web Locks, IndexedDB, the open
 // route), which jsdom has none of; the session is stood in for here (it has its own tests in slides/sync) so
 // that this test keeps checking what it always checked: which editor the kind of work mounts.

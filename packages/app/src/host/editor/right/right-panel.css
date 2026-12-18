@@ -145,8 +145,18 @@
 .mentor-tab__who small { margin: 0; color: var(--ink-2); font-size: .84rem; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots[aria-expanded="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-/* Closed "⋯": only the filters, the cards and the foot stay; everything the Comments card keeps for functions is one tap away. */
-
+/* Closed "⋯": only the filters, the cards and the foot stay; everything the Comments card keeps for functions is one tap away.
+   (Restored: the ED-MENTOR card move dropped it, so the round line, "Uz tekst" and the scope switch stood open.) */
+.mentor-tab:not([data-more]) [data-comments-root] > :is([data-work-line], [data-alongside-row], [class*="bar"], [class*="scope"], [class*="tools"], button:not([class*="moreLink"])),
+.mentor-tab [data-comments-root] > [role="group"][class*="actions"] { display: none; }
+/* The rest of the Comments card that stays under the cards ("Još N komentara…", voice notes, progress portfolio) reads
+   as quiet text actions, like the sample's card foot, not as framed buttons. */
+:root[data-editor-look] .mentor-tab__threads :is([class*="moreLink"], [class*="actions"] > button) {
+  display: inline-flex; align-items: center; min-block-size: 30px; block-size: auto; padding: 4px 1px; margin-inline-end: 14px;
+  border: 0; border-radius: 0; background: none; color: var(--ink-2); font: 500 .86rem/1.28 Instrument, "Segoe UI", sans-serif; text-decoration: none; box-shadow: none; cursor: pointer;
+}
+:root[data-editor-look] .mentor-tab__threads :is([class*="moreLink"], [class*="actions"] > button):hover { background: none; color: var(--accent); }
+:root[data-editor-look] .mentor-tab__threads :is([class*="moreLink"], [class*="actions"] > button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 
 /* Match the narrower and shorter layouts while keeping room for the live controls. */
