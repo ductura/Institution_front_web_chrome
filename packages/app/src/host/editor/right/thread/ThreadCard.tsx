@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from
 
 import styles from "./thread.module.css";
 
-export type ThreadKind = "must" | "sugg" | "praise" | "question" | null;
+export type ThreadKind = "must" | "sugg" | "praise" | "q" | null;
 
 export type ThreadCardProps = {
   id: string;

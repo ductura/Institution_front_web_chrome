@@ -280,7 +280,7 @@ function sameIds(editor: { state: Pick<Editor["state"], "doc"> }, doc: SheetDocu
  * interop; the v1 sheet exactly as before). KR-V4-WEB: a v4 sheet the same
  * way with the v4 interop.
  */
-export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
+export function sheetCandidate(editor: Pick<Editor, "getJSON"> & { state: Pick<Editor["state"], "doc"> }, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
   if (sheet === 4 || sheet === 5) {
     // ED-OGL-POPISI: a v5 sheet projects with the v5 interop, everything else as v4.
     const candidate = sheet === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
@@ -496,6 +496,8 @@ export function LocalDocumentProvider({
     flush: () => flushRef.current(),
     project: (transaction) => sheetCandidate({ state: { doc: transaction.doc }, getJSON: () => transaction.doc.toJSON() }, sheetRef.current)?.doc ?? null,
   }));
+
+  const extensions = useMemo(() => [...(sheet === 5 ? createEditorExtensionsV5(t.editor.placeholder) : sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.

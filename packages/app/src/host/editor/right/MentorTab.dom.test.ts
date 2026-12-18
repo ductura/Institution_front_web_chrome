@@ -18,7 +18,7 @@ afterEach(() => { act(() => root?.unmount()); root = null; host.replaceChildren(
 const card = (id: string, resolved = false) => h("li", { key: id, "data-cid": id, "data-resolved": resolved ? "" : undefined }, h("p", null, "Komentar"));
 const render = () => {
   root = createRoot(host);
-  act(() => root!.render(h(MentorTab, { onOpenPlan: () => undefined }, h("section", { "data-comments-root": "" }, h("ul", { className: "list" }, card("a"), card("b"), card("c", true))))));
+  act(() => root!.render(h(MentorTab, { onOpenPlan: () => undefined, children: h("section", { "data-comments-root": "" }, h("ul", { className: "list" }, card("a"), card("b"), card("c", true))) })));
 };
 const q = (sel: string) => host.querySelector<HTMLElement>(sel)!;
 

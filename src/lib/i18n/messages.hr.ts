@@ -3122,7 +3122,7 @@ export const hr = {
   },
 } as const;
 
-type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
+type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : T[K] extends (...args: never[]) => unknown ? T[K] : Widen<T[K]> };
 
 /** The shape every language table has to fill. */
 export type Messages = Widen<typeof hr>;

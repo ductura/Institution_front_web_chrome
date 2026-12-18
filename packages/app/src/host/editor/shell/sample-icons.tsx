@@ -46,7 +46,7 @@ export type GlyphName = "ChevronRight" | "Info" | "Check" | "FileUp" | "Table2" 
 export function Icon({ name, size = 18 }: { name: GlyphName; size?: number }): ReactElement {
   return (
     <svg className={styles.icon} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPHS[name] ?? GLYPHS.Circle }} />
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPHS[name] ?? GLYPHS.Circle ?? "" }} />
   );
 }
 
