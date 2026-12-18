@@ -10,6 +10,7 @@ import { useDialogRequest } from "../../../../../../src/components/editor/comman
 import { fill, rulesHr as t } from "./messages.hr";
 import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
+import { RequirementsCheck } from "../requirements-check/RequirementsCheck";
 import { facultyViewOf, valueText, type FacultyView } from "./faculty-rules-model";
 import { setActiveProfile } from "../areas/skeleton/active-profile";
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
@@ -146,6 +147,8 @@ function RulesList({ real, format, asked, realTools, profile, items, ticked, loc
         {" "}{real ? (facultyView?.kind === "ready" ? t.real.profileNoteGiven : t.real.profileNote) : t.lekta.note}
       </p>
       {asked ? <FacultyRulesSection view={facultyView} /> : null}
+      {/* WEB-LEKTA-JEZGRA: Lekta's check of the text against these rules, in the browser. */}
+      <RequirementsCheck format={format} />
       {real ? (
         <section aria-label={t.real.title} data-real-rules="">
           <h3>{t.real.title}</h3>
