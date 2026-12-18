@@ -21,6 +21,7 @@ import { leafDate, rowClock } from "../../student/home/format";
 import { homeText } from "../../student/home/messages.hr";
 import { Leaf, Num } from "../../student/home/TasksDesk";
 import desk from "../../student/home/TasksDesk.module.css";
+import page from "../../student/courses/coursePage.module.css";
 import { readTeam } from "../teaching-team/team-read";
 import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
@@ -62,8 +63,9 @@ function useOpenRevisions(assignmentId: string): { done: boolean; count: number 
   return state;
 }
 
+/** One fact of the course, as on the student's course page (`coursePage.module.css` `.facts`). */
 function Field({ name, children }: { name: string; children: string }) {
-  return <div><span className={styles.label}>{name}</span>{children}</div>;
+  return <div><dt>{name}</dt><dd>{children}</dd></div>;
 }
 
 /** The caller's role in the card being drawn, for the task entries inside it (NZ-1). */
@@ -86,13 +88,13 @@ export function TaskActions({ assignment, inRow = false }: {
   // Only a known holder: while the team view is unread (or failed), no entry that writes is offered.
   const writes = role === "holder";
   const link = (path: string, label: string) => (
-    <a className={inRow ? desk.open : "btn secondary small"} href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}<LinkArrow /></a>
+    <a className={desk.open} href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}<LinkArrow /></a>
   );
   const revisions = useOpenRevisions(assignment.id);
   return (
     <>
-    {revisions.done ? <p className={inRow ? styles.rowFact : "meta"}>{t.openRevisions(revisions.count)}</p> : null}
-    {inRow && !writes ? null : <div className={inRow ? styles.rowActs : "acts"} role="group" aria-label={`${t.taskActions}: ${assignment.title}`}>
+    {revisions.done ? <p className={styles.rowFact}>{t.openRevisions(revisions.count)}</p> : null}
+    {inRow && !writes ? null : <div className={styles.rowActs} role="group" aria-label={`${t.taskActions}: ${assignment.title}`}>
       {inRow ? null : link(paths.submissions, t.submissions)}
       {writes ? link(paths.edit, t.edit) : null}
       {writes ? link(paths.copy, t.copy) : null}
@@ -318,7 +320,6 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
     }
   }
 
-  const small = "btn secondary small";
   const unknown = (value: string | null) => value ?? t.unavailableValue;
   const roleText = role === "holder" ? t.roleHolder : role === "collaborator" ? t.roleCollaborator : null;
   return (
@@ -326,41 +327,41 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
     <section className={styles.course} aria-labelledby={head ? id : undefined} aria-label={head ? undefined : course.name}>
       {/* Daniel 8. 12.: the course is a group head, as on the student's "Moji zadaci"; its tasks are the cards. */}
       {head ? <TaskGroupHead id={id} slot={courseSlot(course.name)} name={course.name} count={course.assignments.length} /> : null}
-      <div className={styles.kv}>
+      <dl className={page.facts}>
         <Field name={t.role}>{unknown(roleText)}</Field>
         <Field name={t.enrolled}>{unknown(team.done ? enrolledText(team.view) : null)}</Field>
         <Field name={t.codeField}>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</Field>
         {course.assignments.length === 0 ? <Field name={t.tasks}>{t.noTasks}</Field>
           : <Field name={t.nextDeadline}>{next ? dueText(next.dueAt) : t.noDeadline}</Field>}
-      </div>
+      </dl>
       {code ? (
         <>
           <p className={styles.code} aria-label={t.codeLabel}>{code}</p>
           <p className="meta">{t.codeOnce}</p>
           <p className="meta">{t.codeHowTo}</p>
-          <div className="acts">
-            <button type="button" className={small} onClick={() => void copy()}>{t.copyCode}</button>
+          <div className={styles.entries}>
+            <button type="button" className={desk.open} onClick={() => void copy()}>{t.copyCode}</button>
           </div>
           {copied === null ? null : <p className="meta" role={copied === "failed" ? "alert" : "status"}>{copied === "done" ? t.copied : t.copyFailed}</p>}
         </>
       ) : null}
-      <div className="acts">
-        <a className={small} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}<LinkArrow /></a>
-        {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}<LinkArrow /></a> : null}
-        <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}<LinkArrow /></a>
+      <div className={styles.entries}>
+        <a className={desk.open} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}<LinkArrow /></a>
+        {role !== "collaborator" ? <a className={desk.open} href={link(newAssignmentHref(course.id))}>{t.addTask}<LinkArrow /></a> : null}
+        <a className={desk.open} href={link(courseOverviewPath(course.id))}>{t.overview}<LinkArrow /></a>
       </div>
       {tasks ?? <CardTasks course={course} />}
       {/* Daniel 9. 12.: the three daily entries stay in sight; the rest of the course opens on demand. */}
       <details className={styles.more}>
         <summary aria-label={`${t.more}, ${course.name}`}>{t.more}</summary>
-        <div className="acts">
+        <div className={styles.entries}>
           {role === "holder" && hasTasks
-            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
+            ? <button type="button" className={desk.open} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
           {role === "holder" && hasTasks
-            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
-          {role === "holder" ? <button type="button" className={small} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
+            ? <button type="button" className={desk.open} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
+          {role === "holder" ? <button type="button" className={desk.open} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
           {role === "holder" && canRevoke(codeState ?? { kind: "unknown" })
-            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
+            ? <button type="button" className={desk.open} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
         </div>
         {extra ? <div className={styles.extras}>{extra}</div> : null}
       </details>

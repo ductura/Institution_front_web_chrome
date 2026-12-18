@@ -1,63 +1,67 @@
 /*
- * N-01 "Moji kolegiji" (VIZ-N1), the prototype's `.course`, `.task`, `.sub-row` and `.code-once`
- * (docs/prototip/Ductura_nastavnik.html, "N-01 kolegiji"). The card, `.acts`, `.meta`, `.note`
- * and the buttons are the shared classes of the prototype (packages/ui prototype.css).
+ * The page of one teacher's course (Daniel 18. 12.): drawn as the student's course page. Its facts use
+ * coursePage.module.css `.facts`, its entries and buttons the quiet row look of TasksDesk.module.css `.open`.
+ * Everything sits on the left edge; nothing is centred and nothing is boxed.
  */
-/* Daniel 8. 12.: the course is a group head (TaskGroupHead) with its facts and entries under it, then the cards. */
 .course {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-.kv {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-2) var(--space-4);
-}
-
-.kv > div {
-  display: grid;
-  gap: 0;
-  align-content: start;
-  justify-items: center;
-  text-align: center;
-}
-
-/* Daniel 8. 12.: the course block is compact and centred; its entries sit in one row. */
-.course > :global(.acts) {
-  justify-content: center;
-}
-
-/* Daniel 9. 12.: the rarer entries of the course (codes, extension, export, settings) under one centred disclosure. */
-.more {
-  display: grid;
+/* The facts of an opened task on one wrapping line instead of three stacked paragraphs. */
+.factsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
   min-width: 0;
-}
-
-.more > summary {
-  justify-self: center;
-  cursor: pointer;
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
 
+.factsRow > p {
+  margin: 0;
+}
+
+/* The entries of the course, of its code and of "Više za kolegij": one wrapping row of quiet links. */
+.entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The rarer entries of the course under one disclosure, on the left like the student's "Upute". */
+.more {
+  display: grid;
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule-2);
+}
+
+.more > summary {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0 6px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--ink-2);
+  font: 500 14px/1 var(--ff-ui);
+}
+
+.more > summary:hover { color: var(--ink); background: var(--hover); }
+.more > summary:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+
 .more[open] {
-  gap: var(--space-3);
-}
-
-.more > :global(.acts) {
-  justify-content: center;
-}
-
-.label {
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+  gap: var(--space-2);
 }
 
 .code {
   margin: 0;
-  justify-self: center;
+  justify-self: start;
   border: 1px dashed var(--accent);
   border-radius: 6px;
   padding: var(--space-2h) 14px;
@@ -66,17 +70,14 @@
   letter-spacing: 0.08em;
 }
 
+/* One student of an opened task: a quiet line under a hairline, as the rows of the student's lists. */
 .subRow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-1h) var(--space-1h) var(--space-1h) var(--space-3);
-  border: 1px solid var(--rule-2);
-  border-radius: 6px;
-  /* An inset of the ground in the glass card (25 Nov 2026): the card's blur shows through. */
-  background: color-mix(in srgb, var(--ground) 55%, transparent);
+  gap: 2px 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule-2);
 }
 
 .who {
@@ -87,6 +88,24 @@
   flex: 1 1 260px;
   min-width: 0;
   color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+/* The facts and the ways into an opened task, each a quiet line on the left. */
+.taskLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* On a phone the student row pushes its one link to the right; a line of links stays on the left. */
+.entries > :is(a, button),
+.taskLinks > :is(a, button),
+.rowActs > :is(a, button),
+:global(html[data-face]) .entries > :is(a, button),
+:global(html[data-face]) .taskLinks > :is(a, button),
+:global(html[data-face]) .rowActs > :is(a, button) {
+  margin-inline: 0;
 }
 
 .selectedTask { overflow-wrap: anywhere; }
@@ -105,68 +124,24 @@
   margin: 0;
 }
 
-/*
- * The course's further entries (rules, copy, teaching team, questionnaires) join one centred row;
- * an open disclosure takes the whole width with its panel under its button, so the reading order holds.
- */
+/* The course's further parts (rhythm, rules, copy, teaching team, questionnaires, plan) one under another. */
 .extras {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
+  display: grid;
+  justify-items: start;
   gap: var(--space-2);
   min-width: 0;
 }
 
-.extras > :global(.acts) {
-  display: contents;
-}
-
-.extras > :not(:global(.acts)) {
-  flex: 1 1 100%;
+.extras > * {
   min-width: 0;
-}
-
-.extras > [data-rhythm-level] {
-  display: grid;
-  justify-items: center;
-  text-align: center;
-}
-
-.extras > :has(> [aria-expanded]) {
-  flex: 0 0 auto;
+  max-width: 100%;
 }
 
 .extras > :has(> [aria-expanded="true"]) {
-  flex: 1 1 100%;
-  display: grid;
-  justify-items: center;
-  gap: var(--space-3);
+  justify-self: stretch;
 }
-
-.extras > :has(> [aria-expanded="true"]) > [id] {
-  width: 100%;
-}
-
-@media (max-width: 640px) {
-  :global(.acts) > :is(a, button) {
-    flex: 1 1 auto;
-  }
-
-  .kv {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .extras > :has(> [aria-expanded]) {
-    flex: 1 1 auto;
-    display: grid;
-    justify-items: stretch;
-  }
-}
-
-
 /* Daniel 18. 12.: "Moji kolegiji" drawn as the student's "Moji zadaci"; the rows, the switch and their colours come from TasksDesk.module.css. */
-.courses { display: grid; gap: 4px; }
+.courses { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
 .views { margin-block-end: 6px; }
 .courses section[data-appearance-card] > button[aria-expanded] { gap: 10px; color: var(--ink-2); font: 550 15px/1.3 var(--ff-ui); }
 .courses section[data-appearance-card] > button[aria-expanded] > strong { font: inherit; }
