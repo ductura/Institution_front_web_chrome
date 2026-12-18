@@ -3,7 +3,7 @@
 .head { display: flex; align-items: center; justify-content: space-between; margin-block-end: 12px; }
 /* prototype-look.css sets every panel h3 as small grey caps (specificity 0,5,1); the package draws this heading as a serif title,
    so the selector is raised above it (same approach as STUD-4's panel heading). */
-.root.root.root .head.head.head h3 { margin: 0; font: 600 18.88px/1.2 var(--ff-display, Georgia, serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.root.root.root .head.head.head h3 { margin: 0; font: 600 18.88px/1.2 var(--ff-ui); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .cap { color: var(--ink-2); display: inline-flex; }
 button.cap { gap: 6px; align-items: center; min-height: 36px; padding: 4px 8px; border: 0; background: transparent; font: inherit; cursor: pointer; }
 button.cap:hover { background: var(--hover); }
