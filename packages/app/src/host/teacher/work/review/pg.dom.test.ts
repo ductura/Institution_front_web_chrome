@@ -26,10 +26,10 @@ const SUMMARY = {
 } as never;
 const extras = (over: Partial<ReviewExtras> = {}): ReviewExtras => ({
   composition: async () => readOfParts([{ kind: "typed", percent: 80 }, { kind: "assistant_inserted", percent: 6 }, { kind: "assistant_match", percent: 8 }, { kind: "pasted_unknown", percent: 6 }]),
-  disputes: async () => ({ kind: "ok", disputes: [{ id: "n1", eventId: "e1", kind: "dispute", text: "Probno objašnjenje studenta.", createdWindow: "2026-11-11T10:00:00.000Z" }] }),
+  disputes: async () => ({ kind: "ok", disputes: [{ id: "n1", eventId: "e1", kind: "dispute", text: "Ogledno objašnjenje studenta.", createdWindow: "2026-11-11T10:00:00.000Z" }] }),
   comments: async () => ({ kind: "ok", threads: [{ id: "t1", number: 1, state: "open", anchor: null, revision: 1, comments: [
-    { id: "c1", role: "teacher", isOwn: true, body: "Probni komentar.", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null }] }] }),
-  drafts: async () => ({ kind: "ready", drafts: [{ id: "d1", body: "Probni nacrt.", state: "draft", savedAt: "2026-11-12T12:00:00.000Z" }] }),
+    { id: "c1", role: "teacher", isOwn: true, body: "Ogledni komentar.", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null }] }] }),
+  drafts: async () => ({ kind: "ready", drafts: [{ id: "d1", body: "Ogledni nacrt.", state: "draft", savedAt: "2026-11-12T12:00:00.000Z" }] }),
   seen: async () => ({ kind: "ready", items: [{ kind: "comment", id: "c1", firstSeenAt: "2026-11-12T11:00:00.000Z" }] }),
   ...over,
 });
@@ -109,7 +109,7 @@ describe("NF-5 sections of Pregled rada", () => {
 
   it("PG-7: shows the student's explanation, or says there is none, and points to the finding explanations", async () => {
     const el = await mount(h(Notes, { documentId: DOC, extras: extras() }));
-    expect(el.textContent).toContain("Probno objašnjenje studenta.");
+    expect(el.textContent).toContain("Ogledno objašnjenje studenta.");
     expect(el.textContent).toContain("Prigovor");
     expect(el.querySelector('[data-missing="finding-explanation"]')).toBeNull();
     expect(el.textContent).toContain("Karti podrijetla");

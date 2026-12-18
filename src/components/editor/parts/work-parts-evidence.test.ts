@@ -18,12 +18,12 @@ it.each(["paragraph", "table"] as const)("replays work part edits with a v4 %s a
   const initial = {
     schemaVersion: 4, sources: [],
     nodes: [
-      { type: "heading", id: id(1), level: 1, children: [text("Probni rad")] },
+      { type: "heading", id: id(1), level: 1, children: [text("Ogledni rad")] },
       { type: "heading", id: id(2), level: 2, children: [text(t.acknowledgments)] },
       { type: "paragraph", id: id(3), children: [] },
       { type: "heading", id: id(4), level: 2, children: [text("Uvod")] },
       last === "paragraph"
-        ? { type: "paragraph", id: id(5), children: [text("Probni tekst rada.")] }
+        ? { type: "paragraph", id: id(5), children: [text("Ogledni tekst rada.")] }
         : { type: "table", id: id(5), rows: [["Naziv", "Broj"], ["A", "3"]], header: true, stripes: false, landscape: false },
     ],
   } as unknown as CanonicalDocumentV4;
@@ -44,10 +44,10 @@ it.each(["paragraph", "table"] as const)("replays work part edits with a v4 %s a
       expect(writeWorkParts(tr, { ...parts, ...patch })).toBe(true);
       editor.view.dispatch(tr);
     };
-    applyParts({ biography: { enabled: true, text: "Probni biografski tekst." } });
+    applyParts({ biography: { enabled: true, text: "Ogledni biografski tekst." } });
     applyParts({ acknowledgments: { enabled: true, text: "Prvi red zahvale.\nDrugi red zahvale." } });
     applyParts({ acknowledgments: { enabled: false, text: "" } });
-    expect(editor.state.doc.textContent).toContain("Probni biografski tekst.");
+    expect(editor.state.doc.textContent).toContain("Ogledni biografski tekst.");
     expect(editor.state.doc.textContent).not.toContain("Prvi red zahvale.");
     recorder.close();
     const built = await recorder.takeSegment({

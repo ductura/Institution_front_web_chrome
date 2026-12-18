@@ -13,7 +13,7 @@ import { LEKTA, type Door } from "./model";
 
 // WEB-LEKTA-POPRAVAK: invented text only; the page runs Lekta's real analysis and repair (jsdom has no Worker, so
 // Lekta's own main-thread path runs, with the same result as its worker).
-const TEXTS = ["Uvod", "Probni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
+const TEXTS = ["Uvod", "Ogledni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
 const PROFILE = "adu-montaza-diplomski";
 const docx = () => docxWithWrongForm(TEXTS);
 
@@ -132,14 +132,14 @@ describe("Lektin popravak oblika rada", () => {
   }, 30_000);
 
   it("refuses to offer a file whose package would not be sound", async () => {
-    const door: Door = { ...LEKTA, apply: async () => ({ docxBytes: new Uint8Array(), changelog: [], skipped: [], skippedReasons: {}, integrityFailure: { part: "word/document.xml", problem: "probni kvar" } }) };
+    const door: Door = { ...LEKTA, apply: async () => ({ docxBytes: new Uint8Array(), changelog: [], skipped: [], skippedReasons: {}, integrityFailure: { part: "word/document.xml", problem: "ogledni kvar" } }) };
     await mount(door);
     await pickProfile(PROFILE);
     await choose([await docx()]);
     await act(async () => { button("Pregledaj oblik")!.click(); });
     await vi.waitFor(() => { expect(button("Popravi oblik")).toBeDefined(); }, { timeout: 20_000 });
     await act(async () => { button("Popravi oblik")!.click(); });
-    await vi.waitFor(() => { expect(status()).toContain("probni kvar"); }, { timeout: 20_000 });
+    await vi.waitFor(() => { expect(status()).toContain("ogledni kvar"); }, { timeout: 20_000 });
     expect(button("Preuzmi popravljenu datoteku")).toBeUndefined();
     expect(saved).toHaveLength(0);
   }, 30_000);

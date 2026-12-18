@@ -53,7 +53,7 @@ const CURRENT = canonical({ type: "doc", content: [
 /** Version 1 as the server stores it: the heading's old id, and a paragraph id the head no longer has. */
 const VERSION_1 = restorableDocument(JSON.stringify({ schemaVersion: 1, nodes: [
   { type: "heading", id: A, level: 2, children: text("Uvod") },
-  { type: "paragraph", id: C, children: text("Probni odlomak prve verzije.") },
+  { type: "paragraph", id: C, children: text("Ogledni odlomak prve verzije.") },
 ] }))! as CanonicalDocument;
 
 function canonical(json: object): CanonicalDocument {
@@ -211,15 +211,15 @@ describe("restore through the editor's save path (PIL-D7-OBNOVA)", () => {
 });
 
 const SOURCE = {
-  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Probni izvor", year: 2020,
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Ogledni izvor", year: 2020,
   authors: [{ kind: "person", family: "Prezime", given: "Ime" }], place: "Zagreb", publisher: "Nakladnik",
 } as const;
 const checkedV3 = validateVersionedDocument({
   schemaVersion: 3, sources: [SOURCE], nodes: [
-    { type: "heading", id: A, level: 1, children: text("Probni naslov") },
+    { type: "heading", id: A, level: 1, children: text("Ogledni naslov") },
     { type: "paragraph", id: C, children: [
       ...text("Raniji tekst"), { type: "citation", sourceId: SOURCE.id, locator: "str. 7" },
-      { type: "footnote", text: "Probna bilješka." }, { type: "crossReference", targetId: A },
+      { type: "footnote", text: "Ogledna bilješka." }, { type: "crossReference", targetId: A },
     ] },
   ],
 });

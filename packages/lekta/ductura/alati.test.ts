@@ -4,7 +4,7 @@ import { buildTitlePage, ensureTemplatesHeavy, countText, formatCitation, organi
 // WEB-LEKTA-ALATI: the host's door into the tool logic; alati.d.ts describes exactly these.
 describe('alati', () => {
   it('runs the real tool logic', () => {
-    expect(formatCitation({ type: 'knjiga', authors: 'Probni, Ivan', title: 'Naslov', year: '2020' }, 'ieee').citation).toContain('Naslov');
+    expect(formatCitation({ type: 'knjiga', authors: 'Ogledni, Ivan', title: 'Naslov', year: '2020' }, 'ieee').citation).toContain('Naslov');
     expect(Object.keys(SOURCE_TYPE_FIELDS)).toEqual(['knjiga', 'clanak', 'poglavlje', 'mrezni', 'zavrsni', 'propis']);
     expect(organizeBibliography('A, A. (2020). X.\nA, A. (2020). X.').duplicatesRemoved).toBe(1);
     expect(countText('a'.repeat(1800)).kartice).toBe(1);

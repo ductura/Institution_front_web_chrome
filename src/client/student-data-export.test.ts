@@ -38,7 +38,7 @@ describe("listStudentDataExports", () => {
 
   it.each([
     ["an unknown state", { exports: [{ ...row, state: "deleted" }] }],
-    ["an extra field", { exports: [{ ...row, studentName: "Probni Student" }] }],
+    ["an extra field", { exports: [{ ...row, studentName: "Ogledni Student" }] }],
     ["a repeated id", { exports: [row, row] }],
     ["no list", {}],
   ])("%s is unavailable, never a partial list", async (_name, body) => {

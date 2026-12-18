@@ -36,7 +36,7 @@ describe("pins", () => {
 
   it("keys the pins by role and an opaque id", () => {
     const store = memory();
-    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Probna" };
+    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Ogledna" };
     const key = pinsKey(ana, store);
     expect(key.startsWith("ductura.pins.v1.student.")).toBe(true);
     expect(key).not.toMatch(/Ana|Izmi|ffzg/);
@@ -47,14 +47,14 @@ describe("pins", () => {
 
   it("gives the bell the same opaque person, without the pins' prefix and without the name", () => {
     const store = memory();
-    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Probna" };
+    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Ogledna" };
     const owner = personKey(ana, store);
     expect(pinsKey(ana, store)).toBe(`ductura.pins.v1.${owner}`);
     expect(owner).not.toMatch(/Ana|Izmi|ffzg/);
   });
 
   it("keeps the same key through the visit when the browser has no storage", () => {
-    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Probna" };
+    const ana = { role: "student", institutionSlug: "ffzg", displayName: "Ana Ogledna" };
     const key = pinsKey(ana, null);
     expect(pinsKey(ana, null)).toBe(key);
     expect(key).not.toMatch(/Ana|Izmi|ffzg/);

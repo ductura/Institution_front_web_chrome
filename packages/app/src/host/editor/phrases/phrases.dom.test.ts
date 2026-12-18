@@ -43,12 +43,12 @@ describe("Fraze (ED-94)", () => {
   });
 
   it("puts a phrase at the caret with a space, and selects its first …", () => {
-    editor = editorWith("Probni tekst.");
+    editor = editorWith("Ogledni tekst.");
     editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     expect(insertPhrase(editor, "Prema …, …")).toBe(true);
-    expect(editor.state.doc.textContent).toBe("Probni tekst. Prema …, …");
+    expect(editor.state.doc.textContent).toBe("Ogledni tekst. Prema …, …");
     expect(selected(editor)).toBe("…");
-    expect(editor.state.selection.from).toBe(1 + "Probni tekst. Prema ".length);
+    expect(editor.state.selection.from).toBe(1 + "Ogledni tekst. Prema ".length);
   });
 
   it("adds no space at the start of a paragraph or after one, and replaces a selection", () => {
@@ -63,7 +63,7 @@ describe("Fraze (ED-94)", () => {
   });
 
   it("ORIG-VRSTA-WEB: the phrase keeps no kind of origin; a plain insert with no key is unknown_input", () => {
-    editor = editorWith("Probni tekst.");
+    editor = editorWith("Ogledni tekst.");
     editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
     editor.commands.setTextSelection(editor.state.doc.content.size - 1);
     const seen: Transaction[] = [];
@@ -80,9 +80,9 @@ describe("Fraze (ED-94)", () => {
   });
 
   it("leaves a submitted work alone", () => {
-    editor = editorWith("Probni tekst.", false);
+    editor = editorWith("Ogledni tekst.", false);
     expect(insertPhrase(editor, "Zaključno, …")).toBe(false);
-    expect(editor.state.doc.textContent).toBe("Probni tekst.");
+    expect(editor.state.doc.textContent).toBe("Ogledni tekst.");
   });
 
   it("shows the groups as chips and gives the chosen phrase", () => {

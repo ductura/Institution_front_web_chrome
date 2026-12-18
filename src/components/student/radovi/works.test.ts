@@ -17,13 +17,13 @@ const A2 = "10000000-0000-4000-8000-000000000002";
 const A3 = "10000000-0000-4000-8000-000000000003";
 const COURSES: MyCourse[] = [
   {
-    id: "00000000-0000-4000-8000-00000000000a", name: "Probni seminar iz ekologije grada", academicYear: "2026/2027",
+    id: "00000000-0000-4000-8000-00000000000a", name: "Ogledni seminar iz ekologije grada", academicYear: "2026/2027",
     assignments: [
       { id: A1, title: "Čitanje naglas", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: true },
       { id: A2, title: "Kućno kompostiranje", dueAt: "2026-12-15T22:59:00.000Z", noticeFirst: false, extendedDueAt: "2026-12-22T22:59:00.000Z" },
     ],
   },
-  { id: "00000000-0000-4000-8000-00000000000b", name: "Probni kolegij B", academicYear: "2025/2026",
+  { id: "00000000-0000-4000-8000-00000000000b", name: "Ogledni kolegij B", academicYear: "2025/2026",
     assignments: [{ id: A3, title: "Esej o gradu", dueAt: "2026-06-01T21:59:00.000Z", noticeFirst: false }] },
   { id: "00000000-0000-4000-8000-00000000000c", name: "Kolegij bez zadatka", assignments: [] },
 ];
@@ -33,9 +33,9 @@ const ITEMS = worksOf(COURSES, STATES);
 describe("works view (WEB-10)", () => {
   it("makes one row per assignment of every course, in the read's order", () => {
     expect(ITEMS.map((i) => [i.title, i.courseName, i.academicYear])).toEqual([
-      ["Čitanje naglas", "Probni seminar iz ekologije grada", "2026/2027"],
-      ["Kućno kompostiranje", "Probni seminar iz ekologije grada", "2026/2027"],
-      ["Esej o gradu", "Probni kolegij B", "2025/2026"],
+      ["Čitanje naglas", "Ogledni seminar iz ekologije grada", "2026/2027"],
+      ["Kućno kompostiranje", "Ogledni seminar iz ekologije grada", "2026/2027"],
+      ["Esej o gradu", "Ogledni kolegij B", "2025/2026"],
     ]);
     expect(ITEMS[1]?.extendedDueAt).toBe("2026-12-22T22:59:00.000Z");
     expect(worksOf([])).toEqual([]);
@@ -131,7 +131,7 @@ describe("MyWorks (WEB-10)", () => {
   it("shows each row with its course, year, state, deadline and link to /rad/<id>", () => {
     const html = render(ready);
     // Design alignment 27. 11. 2026. (S-04): course and year as two parts 12 px apart, no dot.
-    expect(html).toContain("<span>Probni seminar iz ekologije grada</span><span>2026./2027.</span>");
+    expect(html).toContain("<span>Ogledni seminar iz ekologije grada</span><span>2026./2027.</span>");
     expect(html).not.toContain("·");
     expect(html).toContain(t.state.notice);
     expect(html).toContain(t.state.inProgress);

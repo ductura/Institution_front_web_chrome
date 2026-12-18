@@ -23,7 +23,7 @@ function editorWith(): Editor {
   document.body.append(element);
   const e = new Editor({
     element, extensions: createEditorExtensionsV3(),
-    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Probni odlomak." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni odlomak." }] }] },
   });
   e.commands.setTextSelection({ from: 1, to: 9 });
   made.push(e);
@@ -174,7 +174,7 @@ describe("numbered list on the student toolbar", () => {
     document.body.append(element);
     const e = new Editor({
       element, extensions: createEditorExtensionsV4(),
-      content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Probna stavka." }] }] },
+      content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledna stavka." }] }] },
     });
     e.commands.setTextSelection(3);
     made.push(e);
@@ -202,7 +202,7 @@ describe("numbered list on the student toolbar", () => {
     expect(bar(e)).toContain("Numerirani popis");
     toolbarCommands(e).toggleNumberedList();
     expect(e.getJSON().content?.[0]?.type).toBe("orderedItem");
-    expect(e.state.doc.firstChild?.textContent).toBe("Probna stavka.");
+    expect(e.state.doc.firstChild?.textContent).toBe("Ogledna stavka.");
     expect(inNumberedList(e)).toBe(true);
     expect(toolbarStateOf(stateOf(e), inNumberedList(e)).numberedList).toBe(true);
     toolbarCommands(e).toggleNumberedList();

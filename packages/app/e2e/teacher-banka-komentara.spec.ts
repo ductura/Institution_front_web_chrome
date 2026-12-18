@@ -16,7 +16,7 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
 ] as Entry[] } = {}) {
   const held = [...entries];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/teacher/comment-bank", async (route) => {
@@ -54,11 +54,11 @@ test("the teacher adds, edits and removes an entry without opening a work", asyn
   await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
 
   await page.getByRole("button", { name: "Novi unos" }).click();
-  await page.getByLabel("Tekst unosa").fill("Probni novi komentar.");
+  await page.getByLabel("Tekst unosa").fill("Ogledni novi komentar.");
   await page.getByRole("button", { name: "Zabilježi unos" }).click();
-  await expect(page.getByTestId("banka-unos").filter({ hasText: "Probni novi komentar." })).toHaveCount(1);
+  await expect(page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." })).toHaveCount(1);
   await expect(page.getByTestId("banka-broj")).toContainText("3 od 200");
-  expect(held.map((e) => e.text)).toContain("Probni novi komentar.");
+  expect(held.map((e) => e.text)).toContain("Ogledni novi komentar.");
 
   await page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." }).getByRole("button", { name: "Uredi" }).click();
   await page.getByLabel("Tekst unosa").fill("Teza je jasno izložena.");
@@ -66,15 +66,15 @@ test("the teacher adds, edits and removes an entry without opening a work", asyn
   await expect(page.getByTestId("banka-unos").filter({ hasText: "Teza je jasno izložena." })).toHaveCount(1);
   expect(held.map((e) => e.text)).toContain("Teza je jasno izložena.");
 
-  await page.getByTestId("banka-unos").filter({ hasText: "Probni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
+  await page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
   await expect(page.getByRole("dialog", { name: "Ukloniti unos iz banke?" })).toBeVisible();
   await page.getByRole("button", { name: "Odustani" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(3);
-  await page.getByTestId("banka-unos").filter({ hasText: "Probni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
+  await page.getByTestId("banka-unos").filter({ hasText: "Ogledni novi komentar." }).getByRole("button", { name: "Ukloni" }).click();
   await page.getByRole("button", { name: "Ukloni unos" }).click();
   await expect(page.getByTestId("banka-unos")).toHaveCount(2);
   await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
-  expect(held.map((e) => e.text)).not.toContain("Probni novi komentar.");
+  expect(held.map((e) => e.text)).not.toContain("Ogledni novi komentar.");
 });
 
 test("search and kind filter narrow the list", async ({ page }) => {

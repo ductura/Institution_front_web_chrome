@@ -46,7 +46,7 @@ describe("atoms in a slice of ductus-edit-steps-v3 (class 41)", () => {
     const result = v3(
       insert([
         text("a"),
-        cite({ via: "Probni, 1973", rq: RQ, locator: "str. 12" }),
+        cite({ via: "Ogledni, 1973", rq: RQ, locator: "str. 12" }),
         note(),
         ref(),
       ]),
@@ -55,7 +55,7 @@ describe("atoms in a slice of ductus-edit-steps-v3 (class 41)", () => {
     if (!result.ok) return;
     const content = (result.steps[0] as { slice: { content: unknown[] } }).slice.content;
     expect(JSON.stringify(content)).toBe(
-      `[{"text":"a","type":"text"},{"locator":"str. 12","rq":"${RQ}","sourceId":"${SRC}","type":"citation","via":"Probni, 1973"},{"text":"Objašnjenje.","type":"footnote"},{"targetId":"${HEAD}","type":"crossReference"}]`,
+      `[{"text":"a","type":"text"},{"locator":"str. 12","rq":"${RQ}","sourceId":"${SRC}","type":"citation","via":"Ogledni, 1973"},{"text":"Objašnjenje.","type":"footnote"},{"targetId":"${HEAD}","type":"crossReference"}]`,
     );
   });
 
@@ -77,7 +77,7 @@ describe("atoms in a slice of ductus-edit-steps-v3 (class 41)", () => {
   it("refuses an invalid field of an atom with invalid_value at that field", () => {
     const cases: [unknown, string][] = [
       [cite({ via: "" }), ".via"],
-      [cite({ via: " Probni" }), ".via"],
+      [cite({ via: " Ogledni" }), ".via"],
       [cite({ via: "v".repeat(201) }), ".via"],
       [cite({ rq: "rqabc123" }), ".rq"],
       [cite({ rq: RQ.toUpperCase() }), ".rq"],
@@ -152,7 +152,7 @@ describe("earlier formats do not read what v3 adds (class 43)", () => {
   });
 
   it("v2 refuses via and rq on a citation as unknown fields", () => {
-    expect(parseEditSteps(EDIT_STEP_FORMAT_V2, [insert([cite({ via: "Probni" })])])).toEqual(
+    expect(parseEditSteps(EDIT_STEP_FORMAT_V2, [insert([cite({ via: "Ogledni" })])])).toEqual(
       refused("unknown_field", "$[0].slice.content[0].via"),
     );
     expect(parseEditSteps(EDIT_STEP_FORMAT_V2, [insert([cite({ rq: RQ })])])).toEqual(

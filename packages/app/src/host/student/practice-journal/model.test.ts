@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { activePlacements, checkDraft, correctedIds, countText, groupByDate, hoursOf, isIsoDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst, todayOf } from "./model";
 import type { Entry, Placement, Signoff } from "./read";
 
-const P: Placement = { placementId: "p1", mentorshipId: "m1", organisationName: "Probna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 3, signedThrough: null };
+const P: Placement = { placementId: "p1", mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 3, signedThrough: null };
 const TODAY = "2026-04-15";
-const entry = (id: string, date: string, createdAt: string, corrects: string | null = null): Entry => ({ entryId: id, date, hours: 2, text: "Probni zapis", correctsEntryId: corrects, createdAt });
-const sign = (id: string, throughDate: string, signedAt: string): Signoff => ({ signoffId: id, throughDate, entryCount: 1, entriesSha256: "0".repeat(64), comment: null, signedAt, mentor: { id: "t1", givenName: "Mentor", familyName: "Probni" } });
-const draft = (o: Partial<{ date: string; hours: string; text: string }> = {}) => ({ date: "2026-04-10", hours: "1,5", text: "Radila sam na probnom zadatku.", ...o });
+const entry = (id: string, date: string, createdAt: string, corrects: string | null = null): Entry => ({ entryId: id, date, hours: 2, text: "Ogledni zapis", correctsEntryId: corrects, createdAt });
+const sign = (id: string, throughDate: string, signedAt: string): Signoff => ({ signoffId: id, throughDate, entryCount: 1, entriesSha256: "0".repeat(64), comment: null, signedAt, mentor: { id: "t1", givenName: "Mentor", familyName: "Ogledni" } });
+const draft = (o: Partial<{ date: string; hours: string; text: string }> = {}) => ({ date: "2026-04-10", hours: "1,5", text: "Radila sam na oglednom zadatku.", ...o });
 
 describe("checkDraft", () => {
   it("accepts a valid entry and reads the decimal comma", () => {
-    expect(checkDraft(draft(), P, TODAY)).toEqual({ ok: true, value: { date: "2026-04-10", hours: 1.5, text: "Radila sam na probnom zadatku." } });
+    expect(checkDraft(draft(), P, TODAY)).toEqual({ ok: true, value: { date: "2026-04-10", hours: 1.5, text: "Radila sam na oglednom zadatku." } });
   });
   it.each([
     ["no date", { date: "" }, "date", "dateRequired"],

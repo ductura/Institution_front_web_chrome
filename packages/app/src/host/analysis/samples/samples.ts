@@ -179,9 +179,9 @@ Glinasto;Šljiva;152;42,5;25;14,12;-3,3
 `;
 
 export const SAMPLES: readonly Sample[] = [
-  { id: "kompostiranje", title: "Probno istraživanje: kućno kompostiranje", description: "Kućanstva, vrste stanovanja i količina biootpada. Sve vrijednosti su probne.", csv: KOMPOSTIRANJE_CSV },
-  { id: "anketa-mobilnost", title: "Probna anketa: svakodnevna mobilnost", description: "Način i trajanje putovanja na posao ili studij. Sve vrijednosti su probne.", csv: ANKETA_MOBILNOST_CSV },
-  { id: "mjerenja-izmisljena", title: "Probna mjerenja: uzgoj biljaka", description: "Rast biljaka u različitim tlima uz različito zalijevanje. Sve vrijednosti su probne.", csv: MJERENJA_CSV },
+  { id: "kompostiranje", title: "Ogledno istraživanje: kućno kompostiranje", description: "Kućanstva, vrste stanovanja i količina biootpada. Sve vrijednosti su ogledne.", csv: KOMPOSTIRANJE_CSV },
+  { id: "anketa-mobilnost", title: "Ogledna anketa: svakodnevna mobilnost", description: "Način i trajanje putovanja na posao ili studij. Sve vrijednosti su ogledne.", csv: ANKETA_MOBILNOST_CSV },
+  { id: "mjerenja-izmisljena", title: "Ogledna mjerenja: uzgoj biljaka", description: "Rast biljaka u različitim tlima uz različito zalijevanje. Sve vrijednosti su ogledne.", csv: MJERENJA_CSV },
 ];
 
 /** The sample with this id, or `undefined` (an unknown id is not an error the screen has to survive). */

@@ -17,7 +17,7 @@ let host: HTMLElement | null = null;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 const report = (n: number, category: "technical" | "account" | "course", status: "received" | "resolved") => ({
   reference: `PR-00000000A${n}`, category, routedTo: category === "technical" ? "network_engineer" : category === "course" ? "course_teacher" : "institution_admin",
-  courseId: null, description: `Probni opis ${n}`, route: null, appVersion: "1.2.3", browser: { family: "chromium", major: 130 }, syncState: null,
+  courseId: null, description: `Ogledni opis ${n}`, route: null, appVersion: "1.2.3", browser: { family: "chromium", major: 130 }, syncState: null,
   createdAt: `2026-12-0${n}T09:00:00.000Z`, status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
 });
 const demo = { truncated: false, reports: [report(1, "technical", "received"), report(2, "account", "received"), report(3, "technical", "resolved")] };

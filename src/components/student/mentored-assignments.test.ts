@@ -13,16 +13,16 @@ const courses = {
   ok: true as const,
   status: 200 as const,
   headers: {},
-  body: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [{ id: ESSAY, title: "Esej", dueAt: "2027-01-10T10:00:00Z", noticeFirst: false }] }] },
+  body: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [{ id: ESSAY, title: "Esej", dueAt: "2027-01-10T10:00:00Z", noticeFirst: false }] }] },
 };
 const thesis = {
   id: THESIS,
   mentorshipId: "00000000-0000-4000-8000-0000000000d1",
-  title: "Probni diplomski rad",
+  title: "Ogledni diplomski rad",
   dueAt: "2027-06-30T10:00:00Z",
   noticeFirst: false,
   workType: "master_thesis" as const,
-  mentor: { id: "00000000-0000-4000-8000-000000000102", givenName: "Marko", familyName: "Probni" },
+  mentor: { id: "00000000-0000-4000-8000-000000000102", givenName: "Marko", familyName: "Ogledni" },
   extendedDueAt: null,
 };
 const mentored = (list: (typeof thesis)[]) => ({ ok: true as const, status: 200 as const, headers: {}, body: { assignments: list } });

@@ -31,7 +31,7 @@ const written = (n: number): SlidesDocument => ({
   documentKind: "slides", schemaVersion: 1,
   slides: Array.from({ length: n }, (_, i) => ({
     id: `00000000-0000-4000-8000-00000000010${i}`, layout: "titleContent" as const,
-    blocks: [{ type: "heading" as const, id: `00000000-0000-4000-8000-00000000020${i}`, slot: "title" as const, text: `Probni naslov ${i}` }],
+    blocks: [{ type: "heading" as const, id: `00000000-0000-4000-8000-00000000020${i}`, slot: "title" as const, text: `Ogledni naslov ${i}` }],
   })),
 });
 const ready = (document: SlidesDocument, extra: object = {}): SlidesWorkRead => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, document, submitted: false, ...extra }) as SlidesWorkRead;
@@ -47,7 +47,7 @@ async function mount(read: SlidesWorkRead, props: object = {}, gate: unknown = C
   root = createRoot(host);
   await act(async () => {
     root?.render(h(SlidesSubmit, {
-      assignmentId: ASSIGNMENT, title: "Probna prezentacija", stage: { kind: "open" }, dueAt: "2026-12-01T10:00:00.000Z",
+      assignmentId: ASSIGNMENT, title: "Ogledna prezentacija", stage: { kind: "open" }, dueAt: "2026-12-01T10:00:00.000Z",
       declarationGate: gateServer(() => gate).read, readWork: async () => read, ...props,
     }));
   });

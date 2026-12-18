@@ -18,7 +18,7 @@ const { default: DeadlinesCalendarPage } = await import("./DeadlinesCalendarPage
 
 const READY = {
   kind: "ready",
-  courses: [{ id: "c1", name: "Probni kolegij", assignments: [{ id: "a1", title: "Esej o probnom vrtu", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }],
+  courses: [{ id: "c1", name: "Ogledni kolegij", assignments: [{ id: "a1", title: "Esej o oglednom vrtu", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }],
   states: new Map(),
 };
 

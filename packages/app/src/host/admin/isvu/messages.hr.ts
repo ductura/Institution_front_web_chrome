@@ -1,7 +1,7 @@
 // WEB-V22-ISVU-MODEL: interface text for the trial ISVU source (invented data only, nothing is connected to a real ISVU).
 export const isvuImportMessages = {
   title: "Povezivanje s ISVU-om (probni izvor)",
-  trialNotice: "Probni izvor, probni podaci; nije povezano sa stvarnim ISVU-om.",
+  trialNotice: "Probni izvor, ogledni podaci; nije povezano sa stvarnim ISVU-om.",
   status: {
     new: "Novi student",
     already_enrolled: "Već upisan",

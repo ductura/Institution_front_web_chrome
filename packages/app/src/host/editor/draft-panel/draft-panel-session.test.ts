@@ -70,7 +70,7 @@ function gatedServer(initial: DraftPlan) {
 
 describe("the session ends while a write is on its way (P2 DraftPanelHost.tsx:125)", () => {
   it("a read that answers after the sign-out sends no PUT and shows nothing of the plan", async () => {
-    const { state, plans, release } = gatedServer({ ...EMPTY_PLAN, question: "Probno pitanje" });
+    const { state, plans, release } = gatedServer({ ...EMPTY_PLAN, question: "Ogledno pitanje" });
     const m = await mount(plans);
     await type(question(m.el), "Neposlano pitanje prethodne sesije");
     await leaveField(question(m.el));
@@ -86,7 +86,7 @@ describe("the session ends while a write is on its way (P2 DraftPanelHost.tsx:12
     expect(window.sessionStorage.getItem("ductura.draft-plan-unsaved")).toBeNull();
     expect(m.el.textContent).toContain("Prijavite se ponovno");
     expect(m.el.textContent).not.toContain("Neposlano pitanje");
-    expect(m.el.textContent).not.toContain("Probno pitanje");
+    expect(m.el.textContent).not.toContain("Ogledno pitanje");
   });
   it("a PUT on its way is aborted at the sign-out and its answer keeps nothing", async () => {
     const { state, plans, release } = gatedServer(EMPTY_PLAN);

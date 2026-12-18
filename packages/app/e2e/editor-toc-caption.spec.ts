@@ -10,11 +10,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page, assignment: Record<string, unknown>) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed81" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed81" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
-      { id: ID, title: "Probni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, ...assignment },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false, ...assignment },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -42,7 +42,7 @@ test("the contents on the sheet opens with its heading, with no caption of kind 
   await expect(heading).toBeVisible();
   expect(await box.evaluate((element) => element.firstElementChild?.tagName)).toBe("H2");
   await expect(box).not.toContainText("Seminarski rad");
-  await expect(box).not.toContainText("Probni fakultet");
+  await expect(box).not.toContainText("Ogledni fakultet");
 });
 
 test("another kind is not named on the sheet either", async ({ page }) => {
@@ -50,12 +50,12 @@ test("another kind is not named on the sheet either", async ({ page }) => {
   const box = await showToc(page);
   await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
   await expect(box).not.toContainText("Završni rad");
-  await expect(box).not.toContainText("Probni fakultet");
+  await expect(box).not.toContainText("Ogledni fakultet");
 });
 
 test("a work without a kind does not show the institution alone", async ({ page }) => {
   await server(page, {});
   const box = await showToc(page);
   await expect(box.getByRole("heading", { name: "Sadržaj" })).toBeVisible();
-  await expect(box).not.toContainText("Probni fakultet");
+  await expect(box).not.toContainText("Ogledni fakultet");
 });

@@ -8,7 +8,7 @@ export const PERSON = {
   ivo: "0b6d7a9e-3c1f-4c2a-9d5e-1a2b3c4d5e02",
 } as const;
 export const WORK = { esej: "demo-rad-esej-1", seminar: "demo-rad-seminar-2" } as const;
-const COURSE = { id: "5f0c2d1e-8a7b-4c6d-9e0f-112233445566", name: "Probni kolegij iz metodologije", academicYear: "2026/2027" };
+const COURSE = { id: "5f0c2d1e-8a7b-4c6d-9e0f-112233445566", name: "Ogledni kolegij iz metodologije", academicYear: "2026/2027" };
 
 const START = Date.parse("2026-12-10T09:00:00.000Z");
 const MINUTE = 60_000;
@@ -27,10 +27,10 @@ export function demoEntries(count = 60): TrailEntry[] {
       at: new Date(START - i * 37 * MINUTE).toISOString(),
       readerRole: peer ? "peer_reviewer" : ana ? "teacher" : "mentor",
       surface: (["live_view", "replay", "submitted_text", "process_summary", "declaration", "fast_path"] as const)[i % 6]!,
-      reader: peer ? null : { id: ana ? PERSON.ana : PERSON.ivo, name: ana ? { givenName: "Ana", familyName: "Probna" } : i === 1 ? null : { givenName: "Ivo", familyName: "Primjerić" } },
+      reader: peer ? null : { id: ana ? PERSON.ana : PERSON.ivo, name: ana ? { givenName: "Ana", familyName: "Ogledna" } : i === 1 ? null : { givenName: "Ivo", familyName: "Primjerić" } },
       work: i % 3 === 0
-        ? { documentId: WORK.seminar, assignmentTitle: i === 3 ? null : "Seminarski rad o probnom gradu", owner: { givenName: "Marta", familyName: "Testić" } }
-        : { documentId: WORK.esej, assignmentTitle: "Esej o probnom pokusu", owner: null },
+        ? { documentId: WORK.seminar, assignmentTitle: i === 3 ? null : "Seminarski rad o oglednom gradu", owner: { givenName: "Marta", familyName: "Testić" } }
+        : { documentId: WORK.esej, assignmentTitle: "Esej o oglednom pokusu", owner: null },
       course: COURSE,
     };
   });

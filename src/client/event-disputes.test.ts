@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApi } from "./api";
 import { createEventDisputes, createFakeEventDisputes, disputeLength, isValidDisputeText, MAX_DISPUTE_LENGTH, type EventDispute } from "./event-disputes";
 
-const row: EventDispute = { id: "00000000-0000-4000-8000-0000000000aa", eventId: "e1", kind: "supplement", text: "Probna dopuna.", createdWindow: "2026-11-20T10:00:00.000Z" };
+const row: EventDispute = { id: "00000000-0000-4000-8000-0000000000aa", eventId: "e1", kind: "supplement", text: "Ogledna dopuna.", createdWindow: "2026-11-20T10:00:00.000Z" };
 
 describe("event disputes port (fake)", () => {
   it("counts code points and enforces the 1000 limit", () => {
@@ -52,12 +52,12 @@ function answering(status: number, body: unknown) {
 describe("event disputes port over createApi (work.event-disputes.*)", () => {
   it("reads every mark of a work with one GET and keeps the screen's words", async () => {
     const { port, fetchImpl } = answering(200, { disputes: [
-      { disputeId: D1, kind: "amendment", eventId: "sessions/1", text: "Probna dopuna.", createdAt: "2026-11-21T09:15:00.123Z" },
-      { disputeId: "00000000-0000-4000-8000-0000000000d2", kind: "dispute", eventId: "pastes/0", text: "Probno osporavanje.", createdAt: "2026-11-21T09:16:00.000Z" },
+      { disputeId: D1, kind: "amendment", eventId: "sessions/1", text: "Ogledna dopuna.", createdAt: "2026-11-21T09:15:00.123Z" },
+      { disputeId: "00000000-0000-4000-8000-0000000000d2", kind: "dispute", eventId: "pastes/0", text: "Ogledno osporavanje.", createdAt: "2026-11-21T09:16:00.000Z" },
     ] });
     expect(await port.list("izmisljeni-rad-0001")).toEqual({ kind: "ok", disputes: [
-      { id: D1, eventId: "sessions/1", kind: "supplement", text: "Probna dopuna.", createdWindow: "2026-11-21T09:15:00.123Z" },
-      { id: "00000000-0000-4000-8000-0000000000d2", eventId: "pastes/0", kind: "dispute", text: "Probno osporavanje.", createdWindow: "2026-11-21T09:16:00.000Z" },
+      { id: D1, eventId: "sessions/1", kind: "supplement", text: "Ogledna dopuna.", createdWindow: "2026-11-21T09:15:00.123Z" },
+      { id: "00000000-0000-4000-8000-0000000000d2", eventId: "pastes/0", kind: "dispute", text: "Ogledno osporavanje.", createdWindow: "2026-11-21T09:16:00.000Z" },
     ] });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     const [url, init] = fetchImpl.mock.calls[0]!;

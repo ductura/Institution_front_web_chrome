@@ -26,25 +26,25 @@ describe("WEB-1404 mentorship flow over an invented server", () => {
     const server = fakeMentorshipServer();
     expect((await sendRequest(server.student, NEW))?.note).toEqual({ tone: "status", text: t.sent });
     const [open] = await theirs(server);
-    expect(open?.studentName).toBe("Iva Probna");
+    expect(open?.studentName).toBe("Iva Ogledna");
     expect(studentsOf(await worksOf(server))).toEqual([]);
 
     expect(await decideMentorshipRequest(server.teacher, { requestId: open!.requestId, decision: "approve" }))
       .toEqual({ kind: "odluceno", requestId: open!.requestId, decision: "approve" });
     expect((await mine(server))[0]?.state).toBe("approved");
     expect(await theirs(server)).toEqual([]);
-    expect(studentsOf(await worksOf(server)).map((s) => s.name)).toEqual(["Iva Probna"]);
+    expect(studentsOf(await worksOf(server)).map((s) => s.name)).toEqual(["Iva Ogledna"]);
   });
 
   it("(2) a declined request shows as declined, and the reason never reaches the student", async () => {
     const server = fakeMentorshipServer();
     await sendRequest(server.student, NEW);
     const [open] = await theirs(server);
-    await decideMentorshipRequest(server.teacher, { requestId: open!.requestId, decision: "decline", reason: "Probni razlog" });
+    await decideMentorshipRequest(server.teacher, { requestId: open!.requestId, decision: "decline", reason: "Ogledni razlog" });
     const [request] = await mine(server);
     expect(request?.state).toBe("declined");
     expect(JSON.stringify(request)).not.toContain("razlog");
-    expect(server.reasonOf(open!.requestId)).toBe("Probni razlog");
+    expect(server.reasonOf(open!.requestId)).toBe("Ogledni razlog");
     expect(studentsOf(await worksOf(server))).toEqual([]);
   });
 
@@ -73,7 +73,7 @@ describe("WEB-1404 mentorship flow over an invented server", () => {
     const read = await readMentorCandidates(server.student);
     expect(read).toEqual({ kind: "ready", candidates: FAKE_TEACHERS });
     await sendRequest(server.student, { ...NEW, teacherId: FAKE_TEACHERS[1].teacherId });
-    expect((await mine(server))[0]).toMatchObject({ teacherId: FAKE_TEACHERS[1].teacherId, teacherName: { givenName: "Ana", familyName: "Probna" } });
+    expect((await mine(server))[0]).toMatchObject({ teacherId: FAKE_TEACHERS[1].teacherId, teacherName: { givenName: "Ana", familyName: "Ogledna" } });
   });
 
   it("a teacher outside the candidates is refused, said so, and the list is read again; no teacher sends nothing", async () => {
@@ -154,7 +154,7 @@ describe("WEB-1404 mentorship flow over an invented server", () => {
   });
 
   it("a decided request without an end, or an approved one without a mentorship, is a broken contract", async () => {
-    const base = { requestId: "00000000-0000-4000-8000-000000000001", teacherId: FAKE_TEACHERS[0].teacherId, teacherName: { givenName: "Marko", familyName: "Probni" }, workType: "bachelor_thesis", requestedAt: "2026-11-21T10:00:00.000Z" };
+    const base = { requestId: "00000000-0000-4000-8000-000000000001", teacherId: FAKE_TEACHERS[0].teacherId, teacherName: { givenName: "Marko", familyName: "Ogledni" }, workType: "bachelor_thesis", requestedAt: "2026-11-21T10:00:00.000Z" };
     const end = "2026-11-21T11:00:00.000Z";
     const answer = (requests: unknown[]) => async () => ({ ok: true as const, status: 200, body: { requests } });
     expect(await readMyMentorshipRequests(answer([{ ...base, state: "declined", endedAt: null, mentorshipId: null }]))).toEqual({ kind: "nepoznato" });
@@ -167,7 +167,7 @@ describe("WEB-1404 mentorship flow over an invented server", () => {
     const server = fakeMentorshipServer();
     await sendRequest(server.student, NEW);
     const [open] = await theirs(server);
-    await decideMentorshipRequest(server.teacher, { requestId: open!.requestId, decision: "decline", reason: "Probni razlog" });
+    await decideMentorshipRequest(server.teacher, { requestId: open!.requestId, decision: "decline", reason: "Ogledni razlog" });
     expect(JSON.stringify(await mine(server))).not.toContain("razlog");
   });
 });
@@ -180,7 +180,7 @@ async function worksOf(server: ReturnType<typeof fakeMentorshipServer>) {
 
 describe("WEB-NF6-ETAPE (MK-7): the student's mentorship and a declined request", () => {
   const row = (requestId: string, state: "requested" | "approved" | "declined" | "withdrawn", endedAt: string | null) => ({
-    requestId, teacherId: FAKE_TEACHERS[0].teacherId, teacherName: { givenName: "Marko", familyName: "Probni" },
+    requestId, teacherId: FAKE_TEACHERS[0].teacherId, teacherName: { givenName: "Marko", familyName: "Ogledni" },
     workType: "bachelor_thesis" as const, state, requestedAt: "2026-11-01T10:00:00.000Z", endedAt,
     mentorshipId: state === "approved" ? `00000000-0000-4000-8000-0000000000${requestId}` : null,
   });

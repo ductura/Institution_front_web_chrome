@@ -15,7 +15,7 @@ import { LEKTA, type Door } from "./model";
 // WEB-LEKTA-DOCX: invented text only; the page runs Lekta's real analysis (jsdom has no Worker, so Lekta's own
 // main-thread path runs, with the same result as its worker).
 const docx = docxOf;
-const WORK = ["Uvod", "Probni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
+const WORK = ["Uvod", "Ogledni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;

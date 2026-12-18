@@ -29,7 +29,7 @@ function show(...children: ReturnType<typeof createElement>[]) {
   act(() => root!.render(createElement(PinsProvider, { storeKey: KEY, children: createElement(Fragment, null, createElement(Probe), ...children) })));
 }
 
-const place = (n: number): Pin => ({ href: `/student/radni-prostor/0000000${n}?pogled=pisanje#dio-${n}`, label: `Probni rad ${n}` });
+const place = (n: number): Pin => ({ href: `/student/radni-prostor/0000000${n}?pogled=pisanje#dio-${n}`, label: `Ogledni rad ${n}` });
 const hrefs = () => seen!.pins.map((p) => p.href);
 const button = () => el!.querySelector<HTMLButtonElement>("button")!;
 const once = (list: readonly string[]) => expect(new Set(list).size).toBe(list.length);

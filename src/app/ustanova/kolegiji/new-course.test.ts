@@ -5,7 +5,7 @@ import { academicYears, createOutcome, GROUPS_MAX, newCourseInput, type NewCours
 // Invented values only.
 const HOLDER = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const FIELDS: NewCourseFields = {
-  name: "  Probni kolegij A  ",
+  name: "  Ogledni kolegij A  ",
   academicYear: "2026/2027",
   aiPolicy: "partially_allowed",
   holderId: ` ${HOLDER} `,
@@ -24,7 +24,7 @@ describe("newCourseInput", () => {
   it("trims the fields and drops empty group lines", () => {
     expect(newCourseInput(FIELDS)).toEqual({
       ok: true,
-      input: { name: "Probni kolegij A", academicYear: "2026/2027", aiPolicy: "partially_allowed", holderId: HOLDER, groups: ["Grupa 1", "Grupa 2"] },
+      input: { name: "Ogledni kolegij A", academicYear: "2026/2027", aiPolicy: "partially_allowed", holderId: HOLDER, groups: ["Grupa 1", "Grupa 2"] },
     });
   });
 

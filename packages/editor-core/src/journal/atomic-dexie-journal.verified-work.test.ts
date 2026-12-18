@@ -38,7 +38,7 @@ function opening(jcs: string, over: Partial<EvidenceOpening> = {}): EvidenceOpen
 /** A v3 work at revision 7, as another device left it: verified only with the revision zero proof. */
 function laterV3(): EvidenceOpening {
   const doc: CanonicalDocumentV3 = {
-    ...revisionZeroDocumentV3(), nodes: [paragraphNode(REVISION_ZERO_NODE_ID, [textNode("Probni uvod")])],
+    ...revisionZeroDocumentV3(), nodes: [paragraphNode(REVISION_ZERO_NODE_ID, [textNode("Ogledni uvod")])],
   };
   return opening(canonicalizeJcs(doc), {
     currentRevision: 7, headSegmentHash: "c".repeat(64), lastSequenceTo: 3,

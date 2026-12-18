@@ -15,7 +15,7 @@ const answering = (name: string): RevisionCall => async () => {
 };
 const page = (notifications: unknown[]): RevisionCall => async () => ({ ok: true, status: 200, body: { notifications, nextBefore: null } });
 const item = (id: string, targetId: string, createdAt: string, revisionDueAt: string | null = "2026-12-15T12:00:00.000Z") =>
-  ({ id, targetId, documentId: "izmisljeni-rad-1", comment: `Probni komentar ${id.slice(-1)}.`, revisionDueAt, createdAt, readAt: null });
+  ({ id, targetId, documentId: "izmisljeni-rad-1", comment: `Ogledni komentar ${id.slice(-1)}.`, revisionDueAt, createdAt, readAt: null });
 
 describe("notifications.returned-for-revision.list.get (PO-40)", () => {
   it("finds the request for this assignment with its comment and deadline", async () => {

@@ -26,7 +26,7 @@ describe("WEB-1220 provenance panel", () => {
   });
 
   it("S-08 K5: a failed read is a role=alert frame without a retry link or button, as on N-04", async () => {
-    const failing: ProvenancePort = { read: async () => { throw new Error("probna greška"); } };
+    const failing: ProvenancePort = { read: async () => { throw new Error("ogledna greška"); } };
     const html = await render(failing, "rad-izmisljeni-1");
     expect(html).toContain('role="alert"');
     expect(html).toContain(provenanceShareHr.error);
@@ -57,7 +57,7 @@ describe("WEB-1220 provenance panel", () => {
   });
 
   it("reads a failing port as the error variant", async () => {
-    const failing: ProvenancePort = { read: () => Promise.reject(new Error("probni kvar")) };
+    const failing: ProvenancePort = { read: () => Promise.reject(new Error("ogledni kvar")) };
     const html = await render(failing, "x");
     expect(html).toContain(provenanceShareHr.error);
     expect(html).not.toContain("%");
@@ -76,7 +76,7 @@ describe("WEB-1220 provenance panel", () => {
 });
 
 describe("N-AI-ATT provenance panel on the teacher's page", () => {
-  const failing: ProvenancePort = { read: async () => { throw new Error("probna greška"); } };
+  const failing: ProvenancePort = { read: async () => { throw new Error("ogledna greška"); } };
 
   it("with onRetry a failed read is a bordered role=alert frame with the retry link under it", async () => {
     const html = renderToStaticMarkup(<ProvenancePanel read={await readProvenance(failing, "rad-izmisljeni-1")} onRetry={() => undefined} />);

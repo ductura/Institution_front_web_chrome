@@ -16,13 +16,13 @@ function sheet(paragraphs: Array<Array<string | { footnote: string }>>): TextSou
 
 describe("textWithFootnotes", () => {
   it("returns byte-identical getText for a v1 sheet without footnotes", () => {
-    const s = sheet([["Uvod u probni rad."], ["Drugi odlomak."]]);
+    const s = sheet([["Uvod u ogledni rad."], ["Drugi odlomak."]]);
     expect(textWithFootnotes(s)).toBe(s.getText());
   });
 
   it("marks footnotes [n] in order and lists them at the end", () => {
-    const s = sheet([["Uvod", { footnote: "Probna bilješka A." }], ["Kraj", { footnote: "Probna bilješka B." }]]);
-    expect(textWithFootnotes(s)).toBe("Uvod[1]\n\nKraj[2]\n\n[1] Probna bilješka A.\n[2] Probna bilješka B.");
+    const s = sheet([["Uvod", { footnote: "Ogledna bilješka A." }], ["Kraj", { footnote: "Ogledna bilješka B." }]]);
+    expect(textWithFootnotes(s)).toBe("Uvod[1]\n\nKraj[2]\n\n[1] Ogledna bilješka A.\n[2] Ogledna bilješka B.");
   });
 
   it("numbers fresh on every call", () => {

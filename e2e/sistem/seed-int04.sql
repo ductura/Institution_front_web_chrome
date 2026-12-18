@@ -35,7 +35,7 @@ BEGIN
   PERFORM identity.close_current_session();
 
   PERFORM set_config('app.session_token', teacher_token, true);
-  PERFORM institution.create_course('Probni seminar o gradskim krovovima', '2026/2027', 'partially_allowed');
+  PERFORM institution.create_course('Ogledni seminar o gradskim krovovima', '2026/2027', 'partially_allowed');
   PERFORM identity.close_current_session();
   RESET ROLE;
 END

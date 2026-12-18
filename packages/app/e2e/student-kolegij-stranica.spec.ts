@@ -8,7 +8,7 @@ const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const OTHER = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d62";
 const T1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d71";
 const T2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
-const NAME = "Uvod u probnu povijest";
+const NAME = "Uvod u oglednu povijest";
 
 async function axe(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
@@ -23,11 +23,11 @@ const task = (assignmentId: string, title: string, workState: string) => ({
 const full = {
   course: {
     courseId: COURSE, name: NAME, academicYear: "2026/2027", ects: 5.5, semester: "winter", status: "mandatory",
-    holder: "Probna Nastavnica", hours: [{ form: "P", hours: 30 }, { form: "S", hours: 15 }],
+    holder: "Ogledna Nastavnica", hours: [{ form: "P", hours: 30 }, { form: "S", hours: 15 }],
     links: { syllabus: null, merlin: "https://merlin.example.invalid/kolegij", studomat: null, examTerms: null },
     source: "isvu_public", retrievedAt: "2026-10-01T08:00:00.000Z",
   },
-  assignments: [task(T1, "Probni esej", "in_progress"), task(T2, "Probni sažetak", "submitted")],
+  assignments: [task(T1, "Ogledni esej", "in_progress"), task(T2, "Ogledni sažetak", "submitted")],
   passingRules: {
     elements: [
       { name: "Prvi kolokvij", points: 30, sharePercent: null, threshold: { value: 15, unit: "points" }, week: 7, date: "2026-11-13" },
@@ -42,7 +42,7 @@ const full = {
 
 async function session(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
@@ -64,7 +64,7 @@ test("Stranica kolegija: the list opens the course page with its header, tasks, 
   await page.getByRole("link", { name: NAME }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/moji-kolegiji/${COURSE}$`));
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
-  for (const s of ["Zimski semestar", "5,5", "Obvezni", "Probna Nastavnica", "Predano 1 od 2", "50 % za prolaz", "Predan esej."]) {
+  for (const s of ["Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "Predano 1 od 2", "50 % za prolaz", "Predan esej."]) {
     await expect(page.getByText(s, { exact: false }).first()).toBeVisible();
   }
   await expect(page.locator(`a[href="/aplikacija/student/radni-prostor/${T1}"]`)).toBeVisible();

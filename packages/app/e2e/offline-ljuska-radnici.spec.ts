@@ -25,7 +25,7 @@ async function fakeStudent(page: Page, context: BrowserContext) {
   await context.route("**/api/v1/**", (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
   for (const target of [page, context]) {
     await target.route("**/api/v1/me", (route) =>
-      route.fulfill({ json: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } } }));
+      route.fulfill({ json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } } }));
     await target.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
     await target.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
     await target.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));

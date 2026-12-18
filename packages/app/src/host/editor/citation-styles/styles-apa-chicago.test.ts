@@ -25,10 +25,10 @@ const kovac = p("Kovač", "Marko");
 const babic = p("Babić", "Iva");
 const maric = p("Marić", "Petra");
 
-const book: Source = { type: "book", authors: [p("Marić", "A.")], year: 2003, title: "Atlas probnih općina", place: "Zagreb", publisher: "Probna naklada" };
-const article: Source = { type: "article", authors: [horvat], year: 2019, title: "Mala javna politika", journal: "Probni časopis", volume: "12", issue: "3", pages: "45-60" };
+const book: Source = { type: "book", authors: [p("Marić", "A.")], year: 2003, title: "Atlas oglednih općina", place: "Zagreb", publisher: "Ogledna naklada" };
+const article: Source = { type: "article", authors: [horvat], year: 2019, title: "Mala javna politika", journal: "Ogledni časopis", volume: "12", issue: "3", pages: "45-60" };
 const chapter: Source = { type: "chapter", authors: [kovac], year: 2021, title: "Lokalna uprava", editors: [horvat, babic], bookTitle: "Zbornik o upravi", place: "Split", publisher: "Probna naklada", pages: "10-24" };
-const web: Source = { type: "web", authors: [{ kind: "organization", name: "Probni institut", acronym: "IZI" }], year: 2022, title: "Godišnje izvješće", url: "https://primjer.invalid/izvjesce", accessed: "2026-11-24" };
+const web: Source = { type: "web", authors: [{ kind: "organization", name: "Ogledni institut", acronym: "IZI" }], year: 2022, title: "Godišnje izvješće", url: "https://primjer.invalid/izvjesce", accessed: "2026-11-24" };
 
 describe("style files are valid and distinct", () => {
   it("parse and keep their own ids", () => {
@@ -71,15 +71,15 @@ describe("APA in-text", () => {
 
 describe("APA bibliography", () => {
   it("book", () => {
-    expect(formatBibliographyEntry(book, apa)).toBe("Marić, A. (2003). Atlas probnih općina. Zagreb: Probna naklada.");
+    expect(formatBibliographyEntry(book, apa)).toBe("Marić, A. (2003). Atlas oglednih općina. Zagreb: Ogledna naklada.");
   });
   it("article, chapter, web", () => {
-    expect(formatBibliographyEntry(article, apa)).toBe("Horvat, Ana (2019). Mala javna politika. Probni časopis 12/3: 45–60.");
+    expect(formatBibliographyEntry(article, apa)).toBe("Horvat, Ana (2019). Mala javna politika. Ogledni časopis 12/3: 45–60.");
     expect(formatBibliographyEntry(chapter, apa)).toBe(
       "Kovač, Marko (2021). Lokalna uprava. U: Ana Horvat i Iva Babić (ur.) Zbornik o upravi. Split: Probna naklada: 10–24.",
     );
     expect(formatBibliographyEntry(web, apa)).toBe(
-      "IZI (Probni institut) (2022). Godišnje izvješće. https://primjer.invalid/izvjesce (pristupljeno 24. 11. 2026.)",
+      "IZI (Ogledni institut) (2022). Godišnje izvješće. https://primjer.invalid/izvjesce (pristupljeno 24. 11. 2026.)",
     );
   });
   it("joins authors with „i”", () => {
@@ -103,9 +103,9 @@ describe("Chicago in-text", () => {
 describe("Chicago bibliography", () => {
   it("book, article, chapter, web", () => {
     expect(formatBibliographyEntry({ ...book, authors: [p("Marić", "Ana")] }, chicago)).toBe(
-      "Marić, Ana (2003). Atlas probnih općina. Zagreb: Probna naklada.",
+      "Marić, Ana (2003). Atlas oglednih općina. Zagreb: Ogledna naklada.",
     );
-    expect(formatBibliographyEntry(article, chicago)).toBe("Horvat, Ana (2019). Mala javna politika. Probni časopis 12/3: 45–60.");
+    expect(formatBibliographyEntry(article, chicago)).toBe("Horvat, Ana (2019). Mala javna politika. Ogledni časopis 12/3: 45–60.");
     expect(formatBibliographyEntry(chapter, chicago)).toContain("U: Ana Horvat i Iva Babić (ur.) Zbornik o upravi.");
     expect(formatBibliographyEntry(web, chicago)).toContain("(pristupljeno 24. 11. 2026.)");
   });

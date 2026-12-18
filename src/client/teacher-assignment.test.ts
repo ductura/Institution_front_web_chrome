@@ -6,8 +6,8 @@ import { readAssignmentVersion, readWorkLanguage, writeWorkLanguage } from "./te
 
 const vector = vectors.find((item) => item.route === "institution.assignment.get" && item.name === "current")!;
 const assignmentId = vector.request.params!.assignmentId!;
-const documentId = "probni rad/1";
-const workLanguage = { title: "Probni seminar", assignmentLanguage: "hr", exception: null };
+const documentId = "ogledni rad/1";
+const workLanguage = { title: "Ogledni seminar", assignmentLanguage: "hr", exception: null };
 const baseUrl = "https://ductura.example.invalid";
 const workPath = `/api/v1/institution/assignments/${assignmentId}/works/${encodeURIComponent(documentId)}/work-language`;
 

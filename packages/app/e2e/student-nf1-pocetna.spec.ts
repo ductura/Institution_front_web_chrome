@@ -19,7 +19,7 @@ async function axe(page: Page) {
 
 async function session(page: Page, courses: unknown[], states: Array<{ assignmentId: string; workState: string }> = [], notifications: unknown[] = []) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
@@ -39,9 +39,9 @@ for (const width of [390, 1280]) {
     test(`P-4: continues the nearest started work and lists by deadline (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
-      await session(page, [{ id: COURSE_A, name: "Probni kolegij medija", assignments: [
+      await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [
         task(FAR, "Esej o dalekom roku", FAR_DUE), task(NEAR, "Sažetak o bliskom roku", NEAR_DUE),
-        task(LATER, "Završni probni rad", LATER_DUE), task(DONE, "Predani probni rad", NEAR_DUE),
+        task(LATER, "Završni ogledni rad", LATER_DUE), task(DONE, "Predani ogledni rad", NEAR_DUE),
       ] }], [
         { assignmentId: FAR, workState: "in_progress" }, { assignmentId: NEAR, workState: "in_progress" },
         { assignmentId: DONE, workState: "submitted" },
@@ -63,7 +63,7 @@ for (const width of [390, 1280]) {
       await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
       await expect(page.getByRole("button", { name: "Poredak: Po kolegiju" })).toBeVisible();
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Probni kolegij medija/]);
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Ogledni kolegij medija/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await axe(page);
     });
@@ -72,19 +72,19 @@ for (const width of [390, 1280]) {
 
 test("P-12: with several courses and no task, every course is shown, without a code card (Daniel 6. 12.)", async ({ page }) => {
   await session(page, [
-    { id: COURSE_A, name: "Probni kolegij A", assignments: [] },
-    { id: COURSE_B, name: "Probni kolegij B", assignments: [] },
+    { id: COURSE_A, name: "Ogledni kolegij A", assignments: [] },
+    { id: COURSE_B, name: "Ogledni kolegij B", assignments: [] },
   ]);
   await page.goto("/aplikacija/student/moji-zadaci");
-  await expect(page.getByRole("heading", { name: "Probni kolegij A" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Probni kolegij B" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ogledni kolegij A" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ogledni kolegij B" })).toBeVisible();
   await expect(page.getByText("U ovom kolegiju zasad nema zadatka.")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Upiši" })).toHaveCount(0);
   await axe(page);
 });
 
 test("P-2: a reminder in the bell names the assignment and its deadline; an unknown assignment keeps the plain line", async ({ page }) => {
-  await session(page, [{ id: COURSE_A, name: "Probni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", "2099-12-15T22:59:00.000Z")] }], [], [
+  await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", "2099-12-15T22:59:00.000Z")] }], [], [
     { id: REMINDER, kind: "deadline_reminder", targetId: NEAR, createdAt: "2026-11-20T08:00:00.000Z", readAt: null },
     { id: "00000000-0000-4000-8000-00000000f202", kind: "deadline_reminder", targetId: FAR, createdAt: "2026-11-20T07:00:00.000Z", readAt: null },
   ]);
@@ -102,7 +102,7 @@ test.describe("first visit", () => {
 
   // Daniel 5. 12.: the first visit opens the guide (it replaced the inline intro); once closed it stays closed.
   test("the guide opens by itself, and once skipped it stays closed after a reload", async ({ page }) => {
-    await session(page, [{ id: COURSE_A, name: "Probni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", NEAR_DUE)] }]);
+    await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", NEAR_DUE)] }]);
     await page.goto("/aplikacija/student/moji-zadaci");
     const guide = page.getByRole("dialog", { name: "Ovdje su Vaši zadaci" });
     await expect(guide).toBeVisible();

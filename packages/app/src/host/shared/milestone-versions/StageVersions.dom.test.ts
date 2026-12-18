@@ -26,8 +26,8 @@ function server(versions: unknown[], over: Record<string, (input: Input) => unkn
   const table: Record<string, (input: Input) => unknown> = {
     "work.milestone-versions.get": () => ok({ versions }),
     "work.milestone-versions.post": () => ok({ versionId: V3, milestoneId: M1, fileFormat: "docx", contentSha256: SHA, content: { nodes: [
-      { type: "heading", level: 1, children: [{ text: "Probni naslov" }] },
-      { type: "paragraph", children: [{ text: "Probni odlomak." }] },
+      { type: "heading", level: 1, children: [{ text: "Ogledni naslov" }] },
+      { type: "paragraph", children: [{ text: "Ogledni odlomak." }] },
     ] } }, 201),
     "work.milestone-versions.cloud-source.get": () => ({ ok: false, status: 404, code: "not_found" }),
     "work.milestone-versions.confirm.post": () => ok({ versionId: V3, confirmedMinute: "2026-12-09T08:00:00.000Z" }),
@@ -106,7 +106,7 @@ describe("StageVersions", () => {
     Object.defineProperty(input, "files", { value: [new File(["x"], "izmisljeno.docx")], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
     await settle();
-    expect(document.querySelector("[data-testid=stage-version-preview]")?.textContent).toBe("Probni naslovProbni odlomak.");
+    expect(document.querySelector("[data-testid=stage-version-preview]")?.textContent).toBe("Ogledni naslovOgledni odlomak.");
     expect(call.mock.calls.some((c) => c[0] === "work.milestone-versions.confirm.post")).toBe(false);
     await act(async () => { button("Potvrdi verziju")!.click(); });
     await settle();

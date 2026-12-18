@@ -9,10 +9,10 @@ import { checkForm, errorSummary, withPractice } from "./form-checks";
 import { assignmentFormHr as f } from "./messages.hr";
 
 const draft: AssignmentDraft = {
-  title: "Probni seminar", workType: "seminar_paper", opensAt: "2027-01-10T10:00", dueAt: "2027-01-30T16:00",
+  title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2027-01-10T10:00", dueAt: "2027-01-30T16:00",
   instructions: "", wordMin: "", wordMax: "", aiPurposes: [],
 };
-const course = { id: "c1", name: "Probni kolegij", academicYear: "2026./2027.", aiPolicy: "prohibited" } as const;
+const course = { id: "c1", name: "Ogledni kolegij", academicYear: "2026./2027.", aiPolicy: "prohibited" } as const;
 const render = (aiPolicy: "prohibited" | "partially_allowed" = "prohibited") =>
   renderToStaticMarkup(createElement(AssignmentForm, { course: { ...course, aiPolicy } }));
 

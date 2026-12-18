@@ -10,8 +10,8 @@ import { groupOverviewMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
-const w = (assignmentId: string, status: "submitted" | "writing" | "not_submitted") => ({ assignmentId, title: "Probni zadatak", workType: "essay", status });
-const ready: RosterRead = { kind: "ready", data: { courseName: "Probni kolegij", students: [
+const w = (assignmentId: string, status: "submitted" | "writing" | "not_submitted") => ({ assignmentId, title: "Ogledni zadatak", workType: "essay", status });
+const ready: RosterRead = { kind: "ready", data: { courseName: "Ogledni kolegij", students: [
   { studentId: "1", name: "Ana Šarić", group: "A", works: [w("a", "submitted")] },
   { studentId: "2", name: "Ivan Babić", group: "A", works: [w("a", "not_submitted")] },
 ] } };

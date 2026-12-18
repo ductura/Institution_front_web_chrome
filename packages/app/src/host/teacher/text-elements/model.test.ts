@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildElements, citationLabel } from "./model";
 
-const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Probna knjiga", place: "Grad", publisher: "Nakladnik" } as const;
+const SRC = { id: "11111111-1111-4111-8111-111111111111", type: "book", authors: [{ kind: "person", family: "Autor A", given: "Ana" }], year: 2019, title: "Ogledna knjiga", place: "Grad", publisher: "Nakladnik" } as const;
 const doc = (children: unknown[]) => ({ schemaVersion: 3, sources: [SRC], nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children }] }) as never;
 
 describe("text elements", () => {

@@ -13,16 +13,16 @@ const HOME = "/fakultet/demo/student/moji-zadaci";
 const baseUrl = "https://ductura.example.invalid";
 const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
 const demoBranding: InstitutionBranding = {
-  shortLabel: "DEMO", universityNameHr: "Probno sveučilište", universityNameEn: "Invented University",
+  shortLabel: "DEMO", universityNameHr: "Ogledno sveučilište", universityNameEn: "Invented University",
   logo: { url: `/api/v1/institution/branding/logo/${HASH}`, mediaType: "image/png", width: 1, height: 1, sha256: HASH, bytes: 70 },
-  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Probna napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
+  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Ogledna napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
 };
 const emptyBranding: InstitutionBranding = { shortLabel: null, universityNameHr: null, universityNameEn: null, logo: null, sourceUrl: null, permissionNote: null, updatedAt: null };
-const student: Session = { role: "student", roles: ["student"], displayName: "Probni student", institution: "Probni fakultet", institutionSlug: "demo" };
+const student: Session = { role: "student", roles: ["student"], displayName: "Ogledni student", institution: "Ogledni fakultet", institutionSlug: "demo" };
 
 describe("institution loading", () => {
   it("uses only the session institution and resolved role", () => {
-    expect(institutionLoadingContext(student, HOME, HOME)).toEqual({ institution: "Probni fakultet", slug: "demo", role: "student" });
+    expect(institutionLoadingContext(student, HOME, HOME)).toEqual({ institution: "Ogledni fakultet", slug: "demo", role: "student" });
     expect(institutionLoadingContext({ ...student, role: "teacher", roles: ["teacher"] }, HOME, HOME)?.role).toBe("teacher");
   });
 
@@ -53,7 +53,7 @@ describe("institution loading", () => {
     const neutral = { mark: "D", university: null, officialLogo: null };
     expect(brandFromBranding(null, "hr")).toEqual(neutral);
     expect(brandFromBranding(emptyBranding, "hr")).toEqual(neutral);
-    expect(brandFromBranding(demoBranding, "hr")).toEqual({ mark: "DEMO", university: "Probno sveučilište", officialLogo: { src: demoBranding.logo!.url, width: 1, height: 1 } });
+    expect(brandFromBranding(demoBranding, "hr")).toEqual({ mark: "DEMO", university: "Ogledno sveučilište", officialLogo: { src: demoBranding.logo!.url, width: 1, height: 1 } });
     expect(brandFromBranding(demoBranding, "en").university).toBe("Invented University");
     // A language the server holds no name for shows none, never the other language.
     expect(brandFromBranding({ ...demoBranding, universityNameEn: null }, "en").university).toBeNull();
@@ -80,7 +80,7 @@ describe("institution loading", () => {
     const context = institutionLoadingContext({ ...student, institutionSlug: "fpz" }, HOME, HOME)!;
     const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale: "hr" }));
     expect(html).toContain('data-confirmed="true"');
-    expect(html).toContain("Probni fakultet");
+    expect(html).toContain("Ogledni fakultet");
     expect(html).not.toContain("<img");
     expect(html).not.toContain("institution-branding/");
   });
@@ -95,7 +95,7 @@ describe("institution loading", () => {
     const context = institutionLoadingContext(student, HOME, HOME)!;
     for (const locale of ["hr", "en"] as const) {
       const html = renderToStaticMarkup(createElement(InstitutionLoading, { context, locale }));
-      expect(html).toContain("Probni fakultet");
+      expect(html).toContain("Ogledni fakultet");
       const t = institutionLoadingText(context, locale);
       expect(html).toContain(t.role);
       for (const value of Object.values(t)) expect(findForbiddenTerms(value, locale)).toEqual([]);

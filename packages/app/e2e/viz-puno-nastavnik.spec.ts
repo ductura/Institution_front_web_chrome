@@ -54,7 +54,7 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${PREDANI_RAD}$`));
       // The live text is read with its ETag: no "unavailable", the work's own words.
       await expect(main(page).getByText("Veza radi")).toBeVisible();
-      await expect(main(page).getByText("Na kraju, probni odlomak teksta rada.")).toBeVisible();
+      await expect(main(page).getByText("Na kraju, ogledni odlomak teksta rada.")).toBeVisible();
       await expect(main(page).getByText(/Tekst rada trenutačno nije dostupan/)).toHaveCount(0);
       await axe(page, info, `rad-${width}-${theme}`);
     });
@@ -70,7 +70,7 @@ for (const width of [390, 1280]) {
       await axe(page, info, `pregled-${width}-${theme}`);
       await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}/priprema-razgovora`);
       await setTheme(page, theme);
-      await expect(main(page).getByText("Probno objašnjenje: odlomak je nastao nakon razgovora s mentorom.")).toBeVisible();
+      await expect(main(page).getByText("Ogledno objašnjenje: odlomak je nastao nakon razgovora s mentorom.")).toBeVisible();
       await axe(page, info, `priprema-${width}-${theme}`);
     });
 

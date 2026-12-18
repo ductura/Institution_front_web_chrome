@@ -57,7 +57,7 @@ for (const width of [1440, 400]) {
     const sheet = await openEditor(page);
     await sheet.click();
     await page.keyboard.press("Control+End");
-    await page.keyboard.insertText(" Probna rečenica za provjeru pravila stranice.");
+    await page.keyboard.insertText(" Ogledna rečenica za provjeru pravila stranice.");
     // Let late effects (worker start, deferred panels, the save) run before counting.
     await page.waitForLoadState("networkidle");
     const violations = await page.evaluate(() => window.__cspViolations ?? []);

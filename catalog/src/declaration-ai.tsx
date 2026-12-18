@@ -43,8 +43,8 @@ const CONVERSATIONS: DeclarationConversation[] = [
     throughSeq: 2,
     messagesSha256: "1".repeat(64),
     turns: [
-      { seq: 1, author: "student", text: "Možeš li lektorirati ovaj odlomak o probnom primjeru?" },
-      { seq: 2, author: "assistant", text: "Predlažem blaži poredak rečenica. Probni primjer odgovora." },
+      { seq: 1, author: "student", text: "Možeš li lektorirati ovaj odlomak o oglednom primjeru?" },
+      { seq: 2, author: "assistant", text: "Predlažem blaži poredak rečenica. Ogledni primjer odgovora." },
     ],
   },
   {
@@ -57,7 +57,7 @@ const CONVERSATIONS: DeclarationConversation[] = [
     messagesSha256: "2".repeat(64),
     turns: [
       { seq: 1, author: "student", text: "Provjeri interpunkciju u ovom odlomku." },
-      { seq: 2, author: "assistant", text: "Dodajte zarez prije veznika. Probni primjer odgovora." },
+      { seq: 2, author: "assistant", text: "Dodajte zarez prije veznika. Ogledni primjer odgovora." },
     ],
   },
   {
@@ -68,8 +68,8 @@ const CONVERSATIONS: DeclarationConversation[] = [
     throughSeq: 2,
     messagesSha256: "3".repeat(64),
     turns: [
-      { seq: 1, author: "student", text: "Koje vrste izvora bih mogao potražiti za probnu temu?" },
-      { seq: 2, author: "assistant", text: "Možete potražiti pregledne radove. Probni primjer odgovora." },
+      { seq: 1, author: "student", text: "Koje vrste izvora bih mogao potražiti za oglednu temu?" },
+      { seq: 2, author: "assistant", text: "Možete potražiti pregledne radove. Ogledni primjer odgovora." },
     ],
   },
 ];

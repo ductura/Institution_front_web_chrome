@@ -13,7 +13,7 @@ for (const width of [1440, 400]) {
       await otvori(page, work, "puno");
       await skipGuide(page);
       const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
-      const text = "Označeni probni odlomak.";
+      const text = "Označeni ogledni odlomak.";
       await sheet.focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.press("Enter");
@@ -61,7 +61,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       await skipGuide(page);
 
       const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
-      const title = "Probni odlomak za Brzi izvor";
+      const title = "Ogledni odlomak za Brzi izvor";
       await editor.focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.press("Enter");

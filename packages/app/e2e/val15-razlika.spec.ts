@@ -9,7 +9,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 
 const PAGE = "/aplikacija/student/statisticka-analiza";
-const ME = { roles: ["student"], displayName: "Student A", institution: { slug: "izm", displayName: "Probni fakultet za testove" } };
+const ME = { roles: ["student"], displayName: "Student A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const CATALOGUE = {
   limits: { maxRows: 500, maxColumns: 12, maxCellLength: 64, maxBodyBytes: 131072 },
   analyses: [
@@ -103,7 +103,7 @@ const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
-const SAMPLE = "Učitaj primjer: Probno istraživanje: kućno kompostiranje";
+const SAMPLE = "Učitaj primjer: Ogledno istraživanje: kućno kompostiranje";
 
 async function loadSample(page: Page) {
   await page.getByRole("button", { name: SAMPLE }).click();

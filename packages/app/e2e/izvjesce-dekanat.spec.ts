@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = { role: "institution_admin", displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet za testove" } };
+const ME = { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const REPORT = {
   minimumGroup: 5,
   academicYears: [
@@ -13,7 +13,7 @@ const REPORT = {
   ],
   workTypes: [{ workType: "bachelor_thesis", works: 8, submitted: "<5", defended: null }],
   stages: [{ stage: "defended", works: 5 }],
-  examTerms: [{ name: "Probni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
+  examTerms: [{ name: "Ogledni zimski rok", startsOn: "2027-02-01", works: "<5", defended: 6 }],
 };
 const UNAVAILABLE = { error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503 };
 

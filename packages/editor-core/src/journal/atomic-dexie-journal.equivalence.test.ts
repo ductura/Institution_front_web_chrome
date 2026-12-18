@@ -26,7 +26,7 @@ afterEach(kit.cleanup);
 function text(value: string): CanonicalDocument {
   return { schemaVersion: 1, nodes: [paragraphNode(P1, [textNode(value)])] };
 }
-function tx(key: string, value = "probni tekst", baseRevision = 0): DocumentTransaction {
+function tx(key: string, value = "ogledni tekst", baseRevision = 0): DocumentTransaction {
   return { kind: "REPLACE_DOCUMENT", clientTransactionId: key, baseRevision, document: text(value), createdAt: UTC };
 }
 async function queue(journal: AtomicDexieJournal, documentId: string, count: number, value = "tekst") {
@@ -148,7 +148,7 @@ describe("M0.1 journal: taking the server's version", () => {
   beforeAll(async () => {
     local = await capture(2);
     SEG = local.segments;
-    const other = (await capture(2, 1, null, "Probni uvod s drugog uređaja")).segments;
+    const other = (await capture(2, 1, null, "Ogledni uvod s drugog uređaja")).segments;
     SERVER = openedAfter(other[1]!, R0 + 2);
   }, 60_000);
 

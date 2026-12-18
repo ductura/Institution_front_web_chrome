@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { oneAtATime, readWork, textOf, whileShown } from "./Submission";
 
 // WEB-26: the open of the work and the one-request guard. Invented work only.
-const DOC = { schemaVersion: 1, nodes: [{ id: "11111111-1111-4111-8111-111111111111", type: "paragraph", children: [{ type: "text", text: "Probni tekst.", marks: [] }] }] };
+const DOC = { schemaVersion: 1, nodes: [{ id: "11111111-1111-4111-8111-111111111111", type: "paragraph", children: [{ type: "text", text: "Ogledni tekst.", marks: [] }] }] };
 const BYTES = Buffer.from(JSON.stringify(DOC), "utf8");
 const HASH = createHash("sha256").update(BYTES).digest("hex");
 const ASSIGNMENT = "7c1e2f3a-4b5c-4d6e-8f70-0a1b2c3d4e5f";
@@ -34,7 +34,7 @@ describe("readWork (evidence.open.post through createApi)", () => {
     const read = await readWork(ASSIGNMENT, server(200, opened(), seen));
     expect(read).toEqual({
       kind: "ready", documentId: "doc-izmisljeni-1", revision: 3,
-      nodes: [{ id: DOC.nodes[0]?.id, type: "paragraph", children: [{ type: "text", text: "Probni tekst.", marks: [] }] }],
+      nodes: [{ id: DOC.nodes[0]?.id, type: "paragraph", children: [{ type: "text", text: "Ogledni tekst.", marks: [] }] }],
     });
     expect(seen.headers?.get("ductus-protocol")).toBe("1");
     expect(seen.body).toEqual({ assignmentId: ASSIGNMENT });

@@ -66,11 +66,11 @@ const fixturePaths = {
   studentReceipt: '/rad/izmisljeni-zadatak/predaja/potvrda',
   accessLog: '/rad/izmisljeni-zadatak/dnevnik-pristupa',
 };
-const fixtureNames = { submitted: 'Probna Studentica B', open: 'Probni Student A', late: 'Probni Student C' };
+const fixtureNames = { submitted: 'Ogledna Studentica B', open: 'Ogledni Student A', late: 'Ogledni Student C' };
 const requestId = '70000000-0000-4000-8000-000000000101';
-const requestName = 'Probna Podnositeljica';
-const requestTitle = 'Izmišljeni završni rad';
-const liveText = 'Izmišljeni tekst o obnovi gradskog vrta.';
+const requestName = 'Ogledna Podnositeljica';
+const requestTitle = 'Ogledni završni rad';
+const liveText = 'Ogledni tekst o obnovi gradskog vrta.';
 
 // The app routes still have TODO(ugovor) readers. Render the same components and
 // call the existing validators with fixtures on a loopback-only Vite server.
@@ -103,7 +103,7 @@ const receipt = ${JSON.stringify(receipt)};
 const request = { requestId: '${requestId}', studentName: '${requestName}', title: '${requestTitle}',
   workType: 'bachelor_thesis', requestedAt: '2026-12-20T09:00:00Z' };
 const { documentId, assignmentId, artifactSha256 } = receipt.payload;
-const assignmentTitle = 'Izmišljeni seminar';
+const assignmentTitle = 'Ogledni seminar';
 const studentId = '70000000-0000-4000-8000-000000000001';
 const openId = '70000000-0000-4000-8000-000000000002';
 const lateId = '70000000-0000-4000-8000-000000000003';
@@ -119,7 +119,7 @@ function Mentorship() {
     const result = await window.decideFixtureMentorship(id, input);
     if (result.ok && result.body.decision === 'approve' && result.body.requestId === request.requestId) {
       setWorks([{ mentorshipId: request.requestId, assignmentId, documentId: null,
-        student: { givenName: 'Izmišljena', familyName: 'Podnositeljica' },
+        student: { givenName: 'Ogledna', familyName: 'Podnositeljica' },
         title: request.title, workType: request.workType, workState: 'not_started' }]);
     }
     return result;
@@ -132,7 +132,7 @@ async function screen() {
   switch (path) {
     case paths.roster:
       // TODO(ugovor): the roster view needs title, type and documentId to open N-06.
-      return <CourseStudents result={{ kind: 'ready', courseName: 'Izmišljeni kolegij', students: [
+      return <CourseStudents result={{ kind: 'ready', courseName: 'Ogledni kolegij', students: [
         { studentId: openId, name: names.open, group: 'A', works: [] },
         { studentId, name: names.submitted, group: 'B', works: [
           { assignmentId, title: assignmentTitle, workType: 'seminar_paper', state: 'predano', documentId },
@@ -170,7 +170,7 @@ async function screen() {
       return <Mentorship />;
     case paths.accessLog: {
       const days = accessLogDaysOf([{ id: 'izmisljeni-pristup', at: '2026-12-20T21:10:00.000Z', role: 'teacher',
-        surface: 'live_view', reader: { givenName: 'Izmišljeni', familyName: 'Nastavnik' } }]);
+        surface: 'live_view', reader: { givenName: 'Ogledni', familyName: 'Nastavnik' } }]);
       return <><h1>Dnevnik pristupa</h1><AccessLogDays days={days} olderHref={null} /></>;
     }
     default:
@@ -182,7 +182,7 @@ screen().then((view) => createRoot(document.getElementById('root')).render(<main
 `;
 }
 
-if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s probnim podacima', () => {
+if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s oglednim podacima', () => {
   // A flow opens several documents and runs axe on each one.
   test.describe.configure({ timeout: 90_000 });
   let server;
@@ -218,7 +218,7 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
             response.setHeader('Content-Security-Policy', "connect-src 'self'");
             response.end(`<!doctype html><html lang="hr" data-theme="light"><meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>Probni prikaz vala 5</title><div id="root"></div><script type="module" src="${modulePath}"></script>`);
+              <title>Ogledni prikaz vala 5</title><div id="root"></div><script type="module" src="${modulePath}"></script>`);
           });
         },
         resolveId(id) { if (id === modulePath) return moduleId; },
@@ -260,7 +260,7 @@ if (process.env.DUCTURA_VAL5_FIXTURE === '1') test.describe('WEB-36 · prikazi s
       await expect(page.getByRole('button', { name: COPY_FINGERPRINT })).toBeVisible();
       await axe(page);
       await page.goto(origin + fixturePaths.accessLog);
-      const entry = page.getByRole('listitem').filter({ hasText: 'Probni Nastavnik · nastavnik kolegija' });
+      const entry = page.getByRole('listitem').filter({ hasText: 'Ogledni Nastavnik · nastavnik kolegija' });
       await expect(entry).toContainText('Rad uživo');
       await expect(entry.locator('time')).toHaveText('22:10–22:15');
       await axe(page);

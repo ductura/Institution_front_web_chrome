@@ -9,7 +9,7 @@ const origin = (page) => page.evaluate(() => window.__origin());
 test.beforeEach(async ({ page }) => {
   await page.route((url) => url.pathname === fixture, (route) => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><html lang="hr"><meta charset="utf-8"><title>Probni list</title><div id="root"></div>
+    body: `<!doctype html><html lang="hr"><meta charset="utf-8"><title>Ogledni list</title><div id="root"></div>
       <script type="module" src="/src/components/editor/origin/browser/fixture.spec.tsx"></script></html>`,
   }));
 });

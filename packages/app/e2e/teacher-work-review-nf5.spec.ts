@@ -54,13 +54,13 @@ async function fakeServer(page: Page) {
       case "/api/v1/process-summary": return route.fulfill({ json: SUMMARY });
       case "/api/v1/process-summary/details": return detailsFail ? route.fulfill({ status: 503, json: { error: "unavailable" } })
         : route.fulfill({ json: { summary: SUMMARY, activeEditingMinutes: 12, keyEvents: [{ kind: "ai-transfer", at: { from: "2026-11-10T09:10:00.000Z", to: "2026-11-10T09:10:00.000Z" } }] } });
-      case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Izmišljeno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
-      case `/api/v1/works/${documentId}/comment-drafts`: return route.fulfill({ json: { drafts: [{ threadId: "00000000-0000-4000-8000-0000000000a9", commentId: "00000000-0000-4000-8000-0000000000a8", position: 1, text: "Probni nacrt.", anchor: null, state: "open", createdWindow: "2026-11-12T12:00:00.000Z" }] } });
+      case `/api/v1/works/${documentId}/event-disputes`: return route.fulfill({ json: { disputes: [{ disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "paste.1", text: "Ogledno objašnjenje studenta.", createdAt: "2026-11-11T10:00:00.000Z" }] } });
+      case `/api/v1/works/${documentId}/comment-drafts`: return route.fulfill({ json: { drafts: [{ threadId: "00000000-0000-4000-8000-0000000000a9", commentId: "00000000-0000-4000-8000-0000000000a8", position: 1, text: "Ogledni nacrt.", anchor: null, state: "open", createdWindow: "2026-11-12T12:00:00.000Z" }] } });
       case `/api/v1/works/${documentId}/origin-thresholds`: return route.fulfill({ json: { comparison: [{ origin: "pasted_unknown", state: "for_review" }] } });
       case `/api/v1/works/${documentId}/assistant-match`: return route.fulfill({ json: { findings: [FINDING] } });
       case "/api/v1/comments/list": return route.fulfill({ json: { comments: [{
         threadId: "00000000-0000-4000-8000-0000000000a7", commentId: "00000000-0000-4000-8000-0000000000a6", position: 1, authorRole: "teacher", isOwn: true,
-        body: "Probni komentar.", anchor: null, state: "open", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null, revision: 1 }] } });
+        body: "Ogledni komentar.", anchor: null, state: "open", createdWindow: "2026-11-12T10:00:00.000Z", deletedWindow: null, revision: 1 }] } });
       case `/api/v1/works/${documentId}/seen-by-student`: return route.fulfill({ json: { items: seenItems } });
       case `/api/v1/works/${documentId}/origin-composition`: return route.fulfill({ json: { parts: [
         { kind: "typed", percent: 86 }, { kind: "assistant_inserted", percent: 0 }, { kind: "assistant_match", percent: 4 },
@@ -111,7 +111,7 @@ test("PG-7: the student's explanation is read before any conclusion, and the fin
   await fakeServer(page);
   await page.goto(`${review}?kartica=podrijetlo`);
   const section = page.locator('[data-nf5="PG-7"]');
-  await expect(section.getByText("Izmišljeno objašnjenje studenta.")).toBeVisible();
+  await expect(section.getByText("Ogledno objašnjenje studenta.")).toBeVisible();
   await expect(section.getByText(p.eventOrdinal(1))).toBeVisible();
   await expect(section.locator('[data-missing="finding-explanation"]')).toHaveCount(0);
   await expect(page.locator("[data-assistant-match-explained]")).toHaveText("Objašnjeno 0 od 1");
@@ -145,7 +145,7 @@ for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await fakeServer(page);
       const blockId = "00000000-0000-4000-8000-0000000000b2";
-      const longText = "ProbnaPoveznicaBezRazmaka".repeat(12);
+      const longText = "OglednaPoveznicaBezRazmaka".repeat(12);
       await page.route(`**/api/v1/works/${documentId}/origin-segments`, (route) => route.fulfill({
         json: { revision: 3, segments: [{ blockId, start: 0, end: longText.length, kind: "pasted_unknown", segmentRef: null }] },
       }));

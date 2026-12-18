@@ -12,14 +12,14 @@ const STUDENT_1 = "00000000-0000-4000-8000-0000000000e1";
 const STUDENT_2 = "00000000-0000-4000-8000-0000000000e2";
 export const PREDANI_RAD = "izmisljeni-rad-predaje-0001";
 
-/** The live text: its words hold the place of the contract's comment anchor ("probni odlomak" + " teksta"). */
+/** The live text: its words hold the place of the contract's comment anchor ("ogledni odlomak" + " teksta"). */
 export const ZIVI_TEKST = {
-  nodes: [{ children: [{ marks: [], text: "Na kraju, probni odlomak teksta rada.", type: "text" }], id: "0f1e2d3c-4b5a-4968-8776-655443322110", type: "paragraph" }],
+  nodes: [{ children: [{ marks: [], text: "Na kraju, ogledni odlomak teksta rada.", type: "text" }], id: "0f1e2d3c-4b5a-4968-8776-655443322110", type: "paragraph" }],
   schemaVersion: 1,
 };
 
 /** The ETag of ZIVI_TEKST: the SHA-256 of its exact JSON bytes (live.document.get), quoted; the unit test recomputes it. */
-export const ZIVI_ETAG = "\"3b02d138c9883b42b6d5edb99c544cb9009429fee77437269071c35e5909344c\"";
+export const ZIVI_ETAG = "\"223445a9cee4b1e2fdafc8b2559e385a4f0590fa002efc892d813cbd8f1f77c3\"";
 
 function vektor(vectors: readonly Vector[], route: string, name: string): unknown {
   const body = vectors.find((v) => v.route === route && v.name === name)?.response?.body;
@@ -65,7 +65,7 @@ export function nastavnik(vectors: readonly Vector[], tasks: { t1: string; t2: s
       } };
       case "work.interview.get": return { status: 200, body: { ...interview, explanations: [{
         id: "6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c51", questionId: "00000000-0000-4000-8000-0000000000a1",
-        text: "Probno objašnjenje: odlomak je nastao nakon razgovora s mentorom.", createdAt: "2026-11-04T10:00:00.000Z",
+        text: "Ogledno objašnjenje: odlomak je nastao nakon razgovora s mentorom.", createdAt: "2026-11-04T10:00:00.000Z",
       }] } };
       default: return undefined;
     }

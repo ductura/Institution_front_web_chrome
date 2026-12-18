@@ -12,8 +12,8 @@ const S1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d91";
 const TEACHER = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0da1";
 const REQ = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0db1";
 const EXT = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0dc1";
-const NAME = "Probni kolegij zahtjeva";
-const TITLE = "Probni esej";
+const NAME = "Ogledni kolegij zahtjeva";
+const TITLE = "Ogledni esej";
 const DUE = "2099-12-15T22:59:00.000Z";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
@@ -30,8 +30,8 @@ async function server(page: Page): Promise<State> {
     passingRules: null,
   });
   await page.route("**/api/v1/me", (route) => route.fulfill(json(state.role === "student"
-    ? { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" } }
-    : { role: "teacher", displayName: "Ana Probna", institution: { slug: "izm", displayName: "Probni fakultet" } })));
+    ? { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }
+    : { role: "teacher", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [] })));
   await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill(json({ assignments: [] })));
@@ -66,9 +66,9 @@ async function server(page: Page): Promise<State> {
   await page.route(`**/api/v1/courses/${COURSE}/team/view`, (route) => route.fulfill(json({ role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/submissions`, (route) => route.fulfill(json({ submissions: [] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(json({ students: [{
-    studentId: S1, givenName: "Iva", familyName: "Probnić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null }] })));
+    studentId: S1, givenName: "Iva", familyName: "Oglednić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null }] })));
   await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
-    { studentId: S1, givenName: "Iva", familyName: "Probnić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] }] })));
+    { studentId: S1, givenName: "Iva", familyName: "Oglednić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] }] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => route.request().method() === "GET"
     ? route.fulfill(json({ extensions: state.dueAt === DUE ? [] : [{ id: EXT, scope: "one", studentId: S1, previousDueAt: DUE, dueAt: state.dueAt, reasonId: "justified", createdBy: TEACHER, createdAt: "2026-12-10T10:00:00.000Z" }] }))
     : route.fallback());
@@ -106,14 +106,14 @@ test("the student asks, the teacher approves, the student sees the answer and th
   const state = await server(page);
   const panel = await openCourse(page);
   await expect(panel.getByRole("button", { name: "Zatraži produljenje" })).toBeVisible();
-  await fillForm(panel, "20. 12. 2099. 23:59", "Probni razlog: bolest u obitelji.");
+  await fillForm(panel, "20. 12. 2099. 23:59", "Ogledni razlog: bolest u obitelji.");
   await axe(page, '[data-testid="produljenje-panel"]');
   await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
 
   await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je poslan.");
   await expect(panel.getByTestId("produljenje-stanje")).toContainText("Zahtjev čeka odgovor nastavnika.");
   expect(state.filed).toHaveLength(1);
-  expect(state.filed[0]).toMatchObject({ kind: "extension", reason: "Probni razlog: bolest u obitelji." });
+  expect(state.filed[0]).toMatchObject({ kind: "extension", reason: "Ogledni razlog: bolest u obitelji." });
 
   state.role = "teacher";
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
@@ -134,7 +134,7 @@ test("the student asks, the teacher approves, the student sees the answer and th
 test("a waiting request is withdrawn, and 'withdrawn' appears only after the server answered", async ({ page }) => {
   const state = await server(page);
   const panel = await openCourse(page);
-  await fillForm(panel, "20. 12. 2099. 23:59", "Probni razlog.");
+  await fillForm(panel, "20. 12. 2099. 23:59", "Ogledni razlog.");
   await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
   await panel.getByRole("button", { name: "Povuci zahtjev" }).click();
   await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je povučen.");
@@ -146,7 +146,7 @@ test("a refused request is not 'sent' and the form stays; a date before the dead
   const state = await server(page);
   state.refuseFiling = true;
   const panel = await openCourse(page);
-  await fillForm(panel, "10. 12. 2099. 12:00", "Probni razlog.");
+  await fillForm(panel, "10. 12. 2099. 12:00", "Ogledni razlog.");
   await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
   await expect(panel.getByRole("alert")).toContainText("Predloženi rok mora biti nakon trenutačnog roka.");
   expect(state.filed).toEqual([]);

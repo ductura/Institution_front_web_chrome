@@ -52,7 +52,7 @@ describe("reading settings in the student toolbar", () => {
 describe("the speed of the dialog reaches the reader", () => {
   const schema = new Schema({ nodes: { doc: { content: "paragraph+" }, paragraph: { content: "text*", group: "block" }, text: { group: "inline" } } });
   const make = () => {
-    const state = EditorState.create({ doc: schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Probna rečenica.")])]) });
+    const state = EditorState.create({ doc: schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Ogledna rečenica.")])]) });
     const spoken: { rate: number }[] = [];
     class Utterance { lang = ""; rate = 1; voice = null; onstart = null; onend = null; onerror = null; constructor(public text: string) {} }
     const speech: ReadAloudHost = {

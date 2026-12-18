@@ -14,8 +14,8 @@ const docOf = (...nodes: CanonicalDocument["nodes"]): CanonicalDocument => ({ sc
 
 // Invented text: a first person, a colloquial word, and a quote the checks leave alone.
 const DOC = docOf(
-  headingNode(id(1), 1, [textNode("Probni uvod")]),
-  paragraphNode(id(2), [textNode("Ovaj probni rad opisuje gradski park i njegove staze. "), textNode("Mislim da je park važan za susjedstvo i šetače.")]),
+  headingNode(id(1), 1, [textNode("Ogledni uvod")]),
+  paragraphNode(id(2), [textNode("Ovaj ogledni rad opisuje gradski park i njegove staze. "), textNode("Mislim da je park važan za susjedstvo i šetače.")]),
   paragraphNode(id(3), [textNode("Park je super mjesto za odmor obitelji, djece i starijih stanovnika kvarta.")]),
   quoteNode(id(4), [textNode("Mislim da je ovo citat koji provjere ne diraju.")]),
 );
@@ -55,8 +55,8 @@ describe("text checks in the teacher's view (ED-130)", () => {
 
   it("takes the start of the block when the words are no longer there", () => {
     const colloq = commentableFindings(DOC, null).find((f) => f.kind === "colloq")!;
-    const changed = docOf(...DOC.nodes.map((n) => (n.id === id(3) ? paragraphNode(id(3), [textNode("Posve drukčiji probni tekst istog odlomka.")]) : n)));
-    expect(findingRange(changed, colloq)).toEqual({ nodeId: id(3), start: 0, end: "Posve drukčiji probni tekst istog odlomka.".length });
+    const changed = docOf(...DOC.nodes.map((n) => (n.id === id(3) ? paragraphNode(id(3), [textNode("Posve drukčiji ogledni tekst istog odlomka.")]) : n)));
+    expect(findingRange(changed, colloq)).toEqual({ nodeId: id(3), start: 0, end: "Posve drukčiji ogledni tekst istog odlomka.".length });
     expect(findingAnchor(changed, colloq)?.nodeId).toBe(id(3));
   });
 

@@ -10,7 +10,7 @@ import { accessLogDaysOf, type AccessLogEntry } from "./days";
 
 const id = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
 const entry = (n: number, at: string, over: Partial<AccessLogEntry> = {}): AccessLogEntry => ({
-  id: id(n), at, role: "mentor", surface: "live_view", reader: { givenName: "Probna", familyName: "Anić" }, ...over,
+  id: id(n), at, role: "mentor", surface: "live_view", reader: { givenName: "Ogledna", familyName: "Anić" }, ...over,
 });
 const shape = (entries: AccessLogEntry[]) =>
   accessLogDaysOf(entries).map((d) => [d.key, d.weekday, d.entries.map((r) => `${r.from}–${r.to}`)]);

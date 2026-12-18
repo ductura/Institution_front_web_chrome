@@ -11,7 +11,7 @@ it("opens insertion with an empty, labelled field and a disabled insert action",
 });
 
 it("prepares a single paragraph and preserves valid Unicode", () => {
-  expect(footnoteText("\u00a0Probno\r\nobjašnjenje\tprimjera.\t")).toBe("Probno objašnjenje primjera.");
+  expect(footnoteText("\u00a0Ogledno\r\nobjašnjenje\tprimjera.\t")).toBe("Ogledno objašnjenje primjera.");
   expect(footnoteText("📝".repeat(2000))).toBe("📝".repeat(2000));
   expect(footnoteText("📝".repeat(2001))).toBeNull();
   expect(footnoteText("\uFEFFbilješka")).toBeNull();
@@ -20,9 +20,9 @@ it("prepares a single paragraph and preserves valid Unicode", () => {
 
 it("shows the original note as text and permits only closing in read mode", () => {
   const html = renderToStaticMarkup(<FootnoteDialog mode="read"
-    note={{ number: 2, text: "Pokus s <probnim> primjerom." }} onClose={() => {}} />);
+    note={{ number: 2, text: "Pokus s <oglednim> primjerom." }} onClose={() => {}} />);
   expect(html).toContain("Fusnota 2");
-  expect(html).toContain("Pokus s &lt;probnim&gt; primjerom.");
+  expect(html).toContain("Pokus s &lt;oglednim&gt; primjerom.");
   expect(html).not.toContain("Uredi");
   expect(html).not.toContain("Ukloni");
 });

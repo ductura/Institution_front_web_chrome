@@ -11,8 +11,8 @@ import { generatedServer } from "./viz/server";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
-  submitted: false, currentRevision: 2, version: 4, formText: "Probni obrazac.",
-  currentForm: { ...FORM, text: "Probni obrazac." }, declarationSha256: null, uploads: [],
+  submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, declarationSha256: null, uploads: [],
 };
 const DRAFT = {
   ...BASE, state: "draft", payload: null,
@@ -33,7 +33,7 @@ const CONFIRMED = {
 };
 const request = (n: number, closedAt: string | null) => ({
   id: `00000000-0000-4000-8000-00000000c10${n}`, sourceId: `00000000-0000-4000-8000-00000000c20${n}`,
-  instruction: "Izmišljena uputa: priložite stranicu s navodom.", dueAt: "2026-11-20T10:00:00.000Z",
+  instruction: "Ogledna uputa: priložite stranicu s navodom.", dueAt: "2026-11-20T10:00:00.000Z",
   createdAt: "2026-11-01T10:00:00.000Z", closedAt,
 });
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { answersOf, bodyOf, codeOf, draftOf, emptyDraft, nextState, optionsOf, takesManualEntry, type Question, type Questionnaire } from "./model";
 
 const Q = (n: number) => `c0000000-0000-4000-8000-00000000010${n}`;
-const valid = { title: "Probno istraživanje: navike kompostiranja", questions: [{ kind: "single" as const, text: "Kompostirate li?", options: "Da\nNe", scaleMin: "1", scaleMax: "5" }] };
+const valid = { title: "Ogledno istraživanje: navike kompostiranja", questions: [{ kind: "single" as const, text: "Kompostirate li?", options: "Da\nNe", scaleMin: "1", scaleMax: "5" }] };
 
 describe("bodyOf", () => {
   it("builds the contract body: option codes from labels, no options on a text question", () => {

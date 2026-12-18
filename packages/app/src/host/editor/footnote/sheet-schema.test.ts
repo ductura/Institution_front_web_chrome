@@ -74,7 +74,7 @@ async function render(assignmentId: string) {
   root ??= createRoot(host);
   await act(async () => {
     root!.render(createElement(EditorPageWork, {
-      assignmentId, course: "Probni kolegij", title: "Probni rad", footnoteDialog: FootnoteDialogHost, toolbar,
+      assignmentId, course: "Ogledni kolegij", title: "Ogledni rad", footnoteDialog: FootnoteDialogHost, toolbar,
     }));
   });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -108,7 +108,7 @@ const footnotesOf = (editor: Editor) => {
 async function askForFootnote(editor: Editor) {
   await act(async () => {
     editor.setEditable(true, false);
-    editor.commands.setContent("<p>Probni odlomak rada.</p>", { emitUpdate: false });
+    editor.commands.setContent("<p>Ogledni odlomak rada.</p>", { emitUpdate: false });
     editor.commands.setTextSelection(10);
   });
   await click("Umetni ▾");
@@ -132,11 +132,11 @@ describe("the student's page mounts the sheet's schema by the confirmed version"
     expect(await askForFootnote(editor)).toBe(true);
     const field = document.querySelector("dialog textarea") as HTMLTextAreaElement;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Probna bilješka.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Ogledna bilješka.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click("Umetni");
-    expect(footnotesOf(editor)).toEqual(["Probna bilješka."]);
+    expect(footnotesOf(editor)).toEqual(["Ogledna bilješka."]);
     expect(document.querySelector("dialog")).toBeNull();
   });
 
@@ -151,11 +151,11 @@ describe("the student's page mounts the sheet's schema by the confirmed version"
     expect(await askForFootnote(editor)).toBe(true);
     const field = document.querySelector("dialog textarea") as HTMLTextAreaElement;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Probna bilješka.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Ogledna bilješka.");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click("Umetni");
-    expect(footnotesOf(editor)).toEqual(["Probna bilješka."]);
+    expect(footnotesOf(editor)).toEqual(["Ogledna bilješka."]);
     expect(document.querySelector("dialog")).toBeNull();
   });
 

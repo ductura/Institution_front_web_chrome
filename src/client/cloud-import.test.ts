@@ -16,7 +16,7 @@ const text = (t: string) => ({ type: "text", text: t, marks: [] });
 const BODY = {
   importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", importKind: "cloud-version", fileFormat: "docx",
   content: { schemaVersion: 2, sources: [], nodes: [
-    { type: "paragraph", id: "p1", children: [text("Probni odlomak verzije.")] },
+    { type: "paragraph", id: "p1", children: [text("Ogledni odlomak verzije.")] },
     { type: "paragraph", id: "p2", children: [text("   ")] },
   ] },
   traces: [], rawByteLength: 10, fileName: "rad.docx", savedAt: "2026-11-20T10:05:00.000Z", baseRevision: 2, expiresAt: "2026-11-25T12:00:00.000Z",
@@ -92,7 +92,7 @@ describe("previewCloudVersion", () => {
     expect(calls[0]).toEqual({ id: "work.cloud-imports.versions.post", input: { params: { documentId: D, provider: "microsoft" }, query: undefined, body: { fileRef: REF, versionId: "v1" } } });
     expect(r).toEqual({ kind: "preview", preview: {
       importId: I, manifestSha256: "a".repeat(64), format: "docx", fileName: "rad.docx", words: 3, expiresAt: BODY.expiresAt,
-      blocks: [{ type: "paragraph", children: [text("Probni odlomak verzije.")] }],
+      blocks: [{ type: "paragraph", children: [text("Ogledni odlomak verzije.")] }],
     } });
   });
   it("says empty when no text is left, and maps refusals", async () => {

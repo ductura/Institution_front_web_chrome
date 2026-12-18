@@ -7,7 +7,7 @@ import { chosenIds, isAcademicYear, openingsOfYear, suggestedYear, transferable,
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const course = (n: number, action: PreviewCourse["outcome"]): PreviewCourse => ({
-  sourceCourseId: id(n), name: `Probni kolegij ${n}`, aiPolicy: "prohibited", holderId: null, groups: [], outcome: action, courseId: null,
+  sourceCourseId: id(n), name: `Ogledni kolegij ${n}`, aiPolicy: "prohibited", holderId: null, groups: [], outcome: action, courseId: null,
 });
 
 describe("model nove akademske godine", () => {

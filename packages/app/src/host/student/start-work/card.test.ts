@@ -10,10 +10,10 @@ import type { MyAssignmentsRead } from "../../../../../../src/components/student
 const read: MyAssignmentsRead = {
   kind: "ready",
   courses: [{
-    id: "10000000-0000-4000-8000-000000000001", name: "Probni seminar",
+    id: "10000000-0000-4000-8000-000000000001", name: "Ogledni seminar",
     assignments: [
-      { id: "20000000-0000-4000-8000-000000000001", title: "Probni zadatak A", dueAt: "2026-12-01T22:59:00.000Z", noticeFirst: false },
-      { id: "20000000-0000-4000-8000-000000000002", title: "Probni zadatak B", dueAt: "2026-12-02T22:59:00.000Z", noticeFirst: true },
+      { id: "20000000-0000-4000-8000-000000000001", title: "Ogledni zadatak A", dueAt: "2026-12-01T22:59:00.000Z", noticeFirst: false },
+      { id: "20000000-0000-4000-8000-000000000002", title: "Ogledni zadatak B", dueAt: "2026-12-02T22:59:00.000Z", noticeFirst: true },
     ],
   }],
 } as MyAssignmentsRead;
@@ -26,8 +26,8 @@ describe("assignmentAction on the card", () => {
       assignmentAction: (a) => (a.noticeFirst ? null : createElement("button", { type: "button" }, `akcija ${a.title}`)),
     }));
     expect(html.match(/<button/g)).toHaveLength(1);
-    expect(html).toMatch(/<\/a><button type="button">akcija Probni zadatak A<\/button><\/li>/);
-    expect(html).not.toContain("akcija Probni zadatak B");
+    expect(html).toMatch(/<\/a><button type="button">akcija Ogledni zadatak A<\/button><\/li>/);
+    expect(html).not.toContain("akcija Ogledni zadatak B");
   });
 
   it("without one the card is as before", () => {

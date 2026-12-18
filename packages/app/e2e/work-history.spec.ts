@@ -19,8 +19,8 @@ const FULL: Version[] = [
 ];
 const versions = (list: Version[]): Reply => ({ status: 200, json: { versions: list, nextBeforeRevision: null } });
 const DOCUMENT = (revision: number) => JSON.stringify({ schemaVersion: 2, nodes: [
-  { type: "heading", children: [{ type: "text", text: "Probni uvod" }] },
-  { type: "paragraph", children: [{ type: "text", text: `Izmišljeni odlomak verzije ${revision}.` }] },
+  { type: "heading", children: [{ type: "text", text: "Ogledni uvod" }] },
+  { type: "paragraph", children: [{ type: "text", text: `Ogledni odlomak verzije ${revision}.` }] },
 ] });
 
 async function server(page: Page, answer: Answer) {
@@ -44,7 +44,7 @@ async function server(page: Page, answer: Answer) {
     if (req.method() === "GET" && path.endsWith("/compare")) {
       const url = new URL(req.url());
       return route.fulfill({ json: { from: Number(url.searchParams.get("from")), to: Number(url.searchParams.get("to")),
-        blocks: [{ kind: "paragraph", change: "added", text: "Izmišljeni novi odlomak." }] } });
+        blocks: [{ kind: "paragraph", change: "added", text: "Ogledni novi odlomak." }] } });
     }
     const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
@@ -99,7 +99,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(rows.nth(2)).toContainText("Predaja 1");
       await dialog.getByRole("button", { name: "Usporedi verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Usporedba poslanih verzija" })).toBeVisible();
-      await expect(dialog.getByText("Izmišljeni novi odlomak.")).toBeVisible();
+      await expect(dialog.getByText("Ogledni novi odlomak.")).toBeVisible();
       await axe(page, info, `work-history-list-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
 
@@ -109,7 +109,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(dialog.getByRole("heading", { name: "Usporedba s točkom „Verzija 3”" })).toBeVisible();
       await dialog.getByRole("button", { name: "Tekst verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Verzija 3, samo za čitanje" })).toBeVisible();
-      await expect(dialog.getByText("Izmišljeni odlomak verzije 3.")).toBeVisible();
+      await expect(dialog.getByText("Ogledni odlomak verzije 3.")).toBeVisible();
       await axe(page, info, `work-history-version-${width}-${theme}`);
       await press(page, "Natrag na popis");
       await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();

@@ -15,7 +15,7 @@ describe("editor sheet theme", () => {
   it("renders a white sheet before the browser reads preferences", () => {
     const html = renderToStaticMarkup(createElement(EditorPage, {
       course: null,
-      title: "Probni rad",
+      title: "Ogledni rad",
       status: null,
       children: null,
     }));

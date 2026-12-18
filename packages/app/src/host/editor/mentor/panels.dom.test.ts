@@ -74,7 +74,7 @@ describe("SaidPanel", () => {
     await click(failed, t.said.retry);
     expect(retry).toHaveBeenCalledOnce();
     expect((await mount(h(SaidPanel, { read: { ret: null, requests: [] }, now }))).textContent).toContain(t.said.empty);
-    const ret = { documentId: "rad-a", comment: "Probna napomena: dopunite zaključak.", revisionDueAt: "2026-11-25T22:59:59.000Z", createdAt: "2026-11-20T10:00:00.000Z" };
+    const ret = { documentId: "rad-a", comment: "Ogledna napomena: dopunite zaključak.", revisionDueAt: "2026-11-25T22:59:59.000Z", createdAt: "2026-11-20T10:00:00.000Z" };
     const full = await mount(h(SaidPanel, { read: { ret, requests: [] }, now }));
     expect(full.querySelector("blockquote")?.textContent).toBe(ret.comment);
     expect(full.textContent).toContain("Rok dorade:");

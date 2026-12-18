@@ -29,11 +29,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page, citationStyle?: string) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed83" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed83" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -104,7 +104,7 @@ test("in the footnote system the notes stand under the text, above Literatura", 
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
   await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
-  await dialog.getByLabel("Tekst fusnote").fill("Izmišljena napomena uz rečenicu.");
+  await dialog.getByLabel("Tekst fusnote").fill("Ogledna napomena uz rečenicu.");
   await dialog.getByRole("button", { name: "Umetni" }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -113,7 +113,7 @@ test("in the footnote system the notes stand under the text, above Literatura", 
   await expect(notes).toBeVisible();
   await expect(notes).toHaveAttribute("role", "group");
   await expect(notes).toHaveAccessibleName("Bilješke");
-  await expect(notes).toContainText("Izmišljena napomena uz rečenicu.");
+  await expect(notes).toContainText("Ogledna napomena uz rečenicu.");
   expect(await notes.evaluate((element) => element.closest('[contenteditable="true"]') === null)).toBe(true);
   const text = await editor.boundingBox();
   const notesBox = await notes.boundingBox();

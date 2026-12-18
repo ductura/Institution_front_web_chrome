@@ -107,15 +107,15 @@ const table: readonly Row[] = [
     { kind: "number", change: "added", text: "7. 11. 2026", count: 1 },
   ]],
   // 7. quotes
-  same("Croatian quotes", "Rekao je „ovo je probno”.", "Kazao je „ovo je probno”."),
-  same("Croatian quotes closed by “", "Rekao je „ovo je probno“.", "Kazao je „ovo je probno“."),
-  ["changed quote", "Rekao je „ovo je probno”.", "Rekao je „to je probno”.", [
-    { kind: "quote", change: "removed", text: "„ovo je probno”", count: 1 },
-    { kind: "quote", change: "added", text: "„to je probno”", count: 1 },
+  same("Croatian quotes", "Rekao je „ovo je ogledno”.", "Kazao je „ovo je ogledno”."),
+  same("Croatian quotes closed by “", "Rekao je „ovo je ogledno“.", "Kazao je „ovo je ogledno“."),
+  ["changed quote", "Rekao je „ovo je ogledno”.", "Rekao je „to je ogledno”.", [
+    { kind: "quote", change: "removed", text: "„ovo je ogledno”", count: 1 },
+    { kind: "quote", change: "added", text: "„to je ogledno”", count: 1 },
   ]],
   same("English quotes", "He said “a made-up line”.", "He said “a made-up line”."),
-  same("guillemets", "Piše »probni red« i «drugi red».", "Piše »probni red« i «drugi red»."),
-  same("straight quotes", 'Piše "probni red".', 'Stoji "probni red".'),
+  same("guillemets", "Piše »ogledni red« i «drugi red».", "Piše »ogledni red« i «drugi red»."),
+  same("straight quotes", 'Piše "ogledni red".', 'Stoji "ogledni red".'),
   ["apostrophe inside single quotes", "Piše ‘don’t do it’.", "Piše ‘do it’.", [
     { kind: "quote", change: "removed", text: "‘don’t do it’", count: 1 },
     { kind: "quote", change: "added", text: "‘do it’", count: 1 },
@@ -208,7 +208,7 @@ describe("compareProtectedContent", () => {
       type: "book",
       authors: [{ kind: "organization", name }],
       year: 2007,
-      title: "Probni naslov",
+      title: "Ogledni naslov",
       place: "Zagreb",
       publisher: "Nakladnik",
     });

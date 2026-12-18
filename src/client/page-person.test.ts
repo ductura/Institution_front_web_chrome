@@ -38,7 +38,7 @@ describe("readSession notes the person of the page", () => {
   });
 
   it("a sign-out, a missing role and an answer without a scope forget it", async () => {
-    for (const fetchImpl of [answer(401), answer(403), answer(200, { name: "Probna Osoba" }), answer(200, { journalScope: "nije-scope" })]) {
+    for (const fetchImpl of [answer(401), answer(403), answer(200, { name: "Ogledna Osoba" }), answer(200, { journalScope: "nije-scope" })]) {
       notePagePerson(ANA);
       await readSession({ baseUrl: BASE, fetchImpl });
       expect(pagePerson()).toBeNull();

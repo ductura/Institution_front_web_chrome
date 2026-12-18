@@ -18,7 +18,7 @@ vi.mock("@/client/api", async (original) => ({
 }));
 vi.mock("@/client/teacher-work", () => ({
   readTeacherWorkReceipt: async () => ({
-    kind: "ready", state: "predano", studentName: "Iva Probna",
+    kind: "ready", state: "predano", studentName: "Iva Ogledna",
     submission: { kind: "potvrdeno", receipt: { payload: {
       receiptSchema: "ductus-submission-receipt-v2", submissionId: "00000000-0000-4000-8000-0000000000c7", evidenceDomainId: "d",
       principalId: "p", assignmentId: "a", assignmentVersion: 1, documentId: "doc", evidencePackageId: "e", revision: 1,

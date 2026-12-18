@@ -21,13 +21,13 @@ const COURSE_B = "00000000-0000-4000-8000-00000000000b"; // last digit b: odd
 const courses: MyCourse[] = [
   {
     id: COURSE_A,
-    name: "Probni kolegij A",
+    name: "Ogledni kolegij A",
     assignments: [
-      { id: "10000000-0000-4000-8000-000000000001", title: "Probni esej", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: false },
-      { id: "10000000-0000-4000-8000-000000000002", title: "Probni prikaz", dueAt: "2026-12-05T22:59:00.000Z", noticeFirst: true },
+      { id: "10000000-0000-4000-8000-000000000001", title: "Ogledni esej", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: false },
+      { id: "10000000-0000-4000-8000-000000000002", title: "Ogledni prikaz", dueAt: "2026-12-05T22:59:00.000Z", noticeFirst: true },
     ],
   },
-  { id: COURSE_B, name: "Probni kolegij B", assignments: [] },
+  { id: COURSE_B, name: "Ogledni kolegij B", assignments: [] },
 ];
 
 // Stands in for EnrollForm, a client component the page passes in.
@@ -77,21 +77,21 @@ describe("StudentHome, Archivum S01 on /zadaci (DAN-344)", () => {
       kind: "ready",
       courses: [{
         id: COURSE_A,
-        name: "Probni seminar iz ekologije grada",
+        name: "Ogledni seminar iz ekologije grada",
         academicYear: "2026/2027",
         teachers: [
-          { id: "20000000-0000-4000-8000-000000000001", givenName: "Iva", familyName: "Probna", role: "holder" },
+          { id: "20000000-0000-4000-8000-000000000001", givenName: "Iva", familyName: "Ogledna", role: "holder" },
           { id: "20000000-0000-4000-8000-000000000002", givenName: "Ana", familyName: "Primjerić", role: "collaborator" },
         ],
         assignments: [
-          { id: "10000000-0000-4000-8000-000000000003", title: "Probni seminar", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: false, extendedDueAt: "2026-12-07T22:59:00.000Z" },
-          { id: "10000000-0000-4000-8000-000000000004", title: "Probni prikaz", dueAt: "2026-12-05T22:59:00.000Z", noticeFirst: false, extendedDueAt: null },
+          { id: "10000000-0000-4000-8000-000000000003", title: "Ogledni seminar", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: false, extendedDueAt: "2026-12-07T22:59:00.000Z" },
+          { id: "10000000-0000-4000-8000-000000000004", title: "Ogledni prikaz", dueAt: "2026-12-05T22:59:00.000Z", noticeFirst: false, extendedDueAt: null },
         ],
       }],
     });
     // Design alignment 27. 11. 2026.: label and year as two parts 12 px apart, no dot.
     expect(html).toContain(`<span>${home.courseLabel}</span><span>2026./2027.</span>`);
-    expect(html).toContain(`${added.teachers}: Iva Probna (${added.teacherRole.holder}), Ana Primjerić (${added.teacherRole.collaborator})`);
+    expect(html).toContain(`${added.teachers}: Iva Ogledna (${added.teacherRole.holder}), Ana Primjerić (${added.teacherRole.collaborator})`);
     expect(html).toContain("Produljeni rok: 7. prosinca 2026. u 23:59");
     expect(html).not.toContain("Rok: 30. studenoga 2026.");
     expect(html).toContain("Rok: 5. prosinca 2026. u 23:59");

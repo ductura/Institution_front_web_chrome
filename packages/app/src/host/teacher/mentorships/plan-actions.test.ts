@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { addStage, applyTemplate, planOutcome, type PlanCall } from "./plan-actions";
 
 const DOC = "izmisljeni-rad-0001";
-const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-000000000e01", position: 1, title: "Probna etapa", dueAt: null, submits: "current_version" }] };
+const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-000000000e01", position: 1, title: "Ogledna etapa", dueAt: null, submits: "current_version" }] };
 
 function recorder(answer: Awaited<ReturnType<PlanCall>> | Error) {
   const sent: { id: string; params: unknown; body: unknown }[] = [];

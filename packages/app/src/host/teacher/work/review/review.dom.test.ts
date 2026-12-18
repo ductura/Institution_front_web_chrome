@@ -58,8 +58,8 @@ const DECLARATION: DeclarationPort = {
     kind: "ready", confirmedAt: "2026-11-20T10:00:00.000Z", assistantAllowed: true, uses: [], transfers: [], external: [],
     conversations: [{
       conversationId: "00000000-0000-4000-8000-0000000000c1", title: "Razgovor o strukturi", reason: "student_added",
-      assistantName: "Probni Pružatelj, Model Z", throughSeq: 2,
-      turns: [{ seq: 1, author: "student", text: "Probno pitanje." }, { seq: 2, author: "assistant", text: "Probni odgovor." }],
+      assistantName: "Ogledni Pružatelj, Model Z", throughSeq: 2,
+      turns: [{ seq: 1, author: "student", text: "Ogledno pitanje." }, { seq: 2, author: "assistant", text: "Ogledni odgovor." }],
     }],
   }),
 };

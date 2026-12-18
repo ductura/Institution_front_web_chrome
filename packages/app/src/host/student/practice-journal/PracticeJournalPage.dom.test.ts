@@ -16,9 +16,9 @@ const { default: PracticeJournalPage } = await import("./PracticeJournalPage");
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const NOW = () => new Date(2026, 3, 15, 12, 0, 0);
-const PLACEMENT = { placementId: "11111111-1111-4111-8111-111111111111", mentorshipId: "m1", organisationName: "Probna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 1, signedThrough: "2026-04-05" };
-const ENTRY = { entryId: "e1", date: "2026-04-01", hours: 2, text: "Probni zapis o probnom poslu.", correctsEntryId: null, createdAt: "2026-04-01T10:00:00Z" };
-const SIGNOFF = { signoffId: "s1", throughDate: "2026-04-05", entryCount: 1, entriesSha256: "0".repeat(64), comment: "Probni komentar mentora.", signedAt: "2026-04-06T08:00:00Z", mentor: { id: "t1", givenName: "Mentor", familyName: "Probni" } };
+const PLACEMENT = { placementId: "11111111-1111-4111-8111-111111111111", mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 1, signedThrough: "2026-04-05" };
+const ENTRY = { entryId: "e1", date: "2026-04-01", hours: 2, text: "Ogledni zapis o oglednom poslu.", correctsEntryId: null, createdAt: "2026-04-01T10:00:00Z" };
+const SIGNOFF = { signoffId: "s1", throughDate: "2026-04-05", entryCount: 1, entriesSha256: "0".repeat(64), comment: "Ogledni komentar mentora.", signedAt: "2026-04-06T08:00:00Z", mentor: { id: "t1", givenName: "Mentor", familyName: "Ogledni" } };
 
 function apiOf(routes: Record<string, () => Answer>) {
   const calls: { id: string; input: { body?: unknown } }[] = [];
@@ -45,7 +45,7 @@ describe("PracticeJournalPage in the browser", () => {
     await render(call);
     expect(host.querySelectorAll("[data-testid=entry]")).toHaveLength(1);
     expect(text()).toContain(t.signedMark);
-    expect(text()).toContain("Probni komentar mentora.");
+    expect(text()).toContain("Ogledni komentar mentora.");
     expect(text()).toContain(t.signedThrough.replace("{date}", "5. travnja 2026."));
   });
 
@@ -72,7 +72,7 @@ describe("PracticeJournalPage in the browser", () => {
   });
 
   it("frames the read error as an alert, marks an unsigned entry 'Čeka potpis' and says an ended practice takes no entries", async () => {
-    const unsigned = { entryId: "e9", date: "2026-03-20", hours: 1, text: "Probni zapis.", correctsEntryId: null, createdAt: "2026-03-20T10:00:00.000Z" };
+    const unsigned = { entryId: "e9", date: "2026-03-20", hours: 1, text: "Ogledni zapis.", correctsEntryId: null, createdAt: "2026-03-20T10:00:00.000Z" };
     let d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ({ ok: false, status: 503, code: "unavailable" }) });
     await render(d.call);
     expect(host.querySelector("[role=alert]")?.textContent).toContain(t.entriesUnavailable);
@@ -103,12 +103,12 @@ describe("PracticeJournalPage in the browser", () => {
     expect(text()).not.toContain(t.saved);
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-      set.call(area, "Probni novi zapis.");
+      set.call(area, "Ogledni novi zapis.");
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await submit();
     const post = d.calls.find((c) => c.id === "practice.entries.post")!;
-    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Probni novi zapis." });
+    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Ogledni novi zapis." });
     expect(text()).toContain(t.saved);
   });
 
@@ -138,7 +138,7 @@ describe("PracticeJournalPage in the browser", () => {
     await render(() => fn as never);
     const area = host.querySelector("textarea")!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Probni zapis.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Ogledni zapis.");
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
@@ -174,7 +174,7 @@ describe("PracticeJournalPage in the browser", () => {
     const area = host.querySelector("textarea")!;
     const select = host.querySelector("select")!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Probni zapis.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Ogledni zapis.");
       area.dispatchEvent(new Event("input", { bubbles: true }));
       select.innerHTML = '<option value="13">13</option>';
       select.value = "13";

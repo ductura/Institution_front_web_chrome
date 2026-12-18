@@ -13,8 +13,8 @@ const required: StudentConversation = {
   throughSeq: 2,
   messagesSha256: "a".repeat(64),
   turns: [
-    { seq: 1, author: "student", text: "Probno pitanje." },
-    { seq: 2, author: "assistant", text: "Probni odgovor." },
+    { seq: 1, author: "student", text: "Ogledno pitanje." },
+    { seq: 2, author: "assistant", text: "Ogledni odgovor." },
   ],
 };
 
@@ -25,7 +25,7 @@ const optional: StudentConversation = {
   assistantName: "Asistent",
   throughSeq: 1,
   messagesSha256: "b".repeat(64),
-  turns: [{ seq: 1, author: "student", text: "Probna bilješka." }],
+  turns: [{ seq: 1, author: "student", text: "Ogledna bilješka." }],
 };
 
 const submission: FakeSubmission = {
@@ -137,12 +137,12 @@ const CONVERSATION = "00000000-0000-4000-8000-0000000000b1";
 const PRINTOUT = "00000000-0000-4000-8000-0000000000c1";
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const STATE = {
-  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Probni obrazac.",
-  currentForm: { ...FORM, text: "Probni obrazac." },
+  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." },
   draft: {
     baseVersion: 3, revision: 2, form: FORM, ownWork: { confirmed: false },
-    humanHelp: { received: true, entries: [{ kind: "language", text: "Probna lektura." }] },
-    ai: { use: "used", declaredTools: [{ toolLabel: "Probni alat", purposeText: "Lektura", phaseText: "Pisanje" }], attachments: [], externalAttachmentIds: [PRINTOUT] },
+    humanHelp: { received: true, entries: [{ kind: "language", text: "Ogledna lektura." }] },
+    ai: { use: "used", declaredTools: [{ toolLabel: "Ogledni alat", purposeText: "Lektura", phaseText: "Pisanje" }], attachments: [], externalAttachmentIds: [PRINTOUT] },
     confirm: false,
   },
   payload: null, declarationSha256: null, uploads: [],
@@ -235,7 +235,7 @@ describe("declaration adapter (PIL-K-IZJAVA-PORT)", () => {
     const second = createDeclarationStepPorts(s.call);
     await first.statement.read(ASSIGNMENT);
     await second.declaration.readStudent(ASSIGNMENT);
-    expect(await first.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Probna pomoć." })).toEqual({ kind: "saved" });
+    expect(await first.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Ogledna pomoć." })).toEqual({ kind: "saved" });
     expect(await second.declaration.confirm(ASSIGNMENT, [])).toEqual({ kind: "conflict" });
     // The first view writes on the version its own save returned: its confirmation goes through.
     expect(await first.declaration.confirm(ASSIGNMENT, [])).toEqual({ kind: "confirmed" });
@@ -267,7 +267,7 @@ describe("declaration adapter (PIL-K-IZJAVA-PORT)", () => {
   it("reads the declared tools, and the teacher's bound declaration with its printouts", async () => {
     const s = server(() => json(200, STATE));
     expect(await createDeclarationPort(s.call).readStudent(ASSIGNMENT))
-      .toEqual({ kind: "ready", uses: [{ purpose: "Lektura", provider: "Probni alat", phase: "Pisanje" }], conversations: [] });
+      .toEqual({ kind: "ready", uses: [{ purpose: "Lektura", provider: "Ogledni alat", phase: "Pisanje" }], conversations: [] });
     const none = server(() => json(200, { state: "none", payload: null, declarationSha256: null }));
     const target = { teacherTarget: () => ({ assignmentId: ASSIGNMENT, studentId: ASSIGNMENT }) };
     expect(await createDeclarationPort(none.call, target).readTeacher("s-1")).toEqual({ kind: "pending" });
@@ -306,11 +306,11 @@ describe("declaration adapter (PIL-K-IZJAVA-PORT)", () => {
     ];
     const messages = (id: string) => id === C1
       ? { conversationId: C1, throughSeq: 2, messagesSha256: SHA1, messages: [
-        { seq: 1, role: "student_paragraph", content: "Probno pitanje.", contentSha256: "a".repeat(64), createdAt: "2026-11-19T10:00:00.000Z" },
-        { seq: 2, role: "provider_response", content: "Probni odgovor.", contentSha256: "b".repeat(64), createdAt: "2026-11-19T10:01:00.000Z" },
+        { seq: 1, role: "student_paragraph", content: "Ogledno pitanje.", contentSha256: "a".repeat(64), createdAt: "2026-11-19T10:00:00.000Z" },
+        { seq: 2, role: "provider_response", content: "Ogledni odgovor.", contentSha256: "b".repeat(64), createdAt: "2026-11-19T10:01:00.000Z" },
       ] }
       : { conversationId: C2, throughSeq: 1, messagesSha256: SHA2, messages: [
-        { seq: 1, role: "student_paragraph", content: "Probna bilješka.", contentSha256: "c".repeat(64), createdAt: "2026-11-19T11:00:00.000Z" },
+        { seq: 1, role: "student_paragraph", content: "Ogledna bilješka.", contentSha256: "c".repeat(64), createdAt: "2026-11-19T11:00:00.000Z" },
       ] };
     /** A server that answers the declaration and each conversation by the path it is asked on. */
     function routed(conversation: (id: string) => Response, attachments: unknown[] = refs) {
@@ -333,7 +333,7 @@ describe("declaration adapter (PIL-K-IZJAVA-PORT)", () => {
         [C1, "Razgovor 1", "transfer", 2], [C2, "Razgovor 2", "student_added", 1],
       ]);
       expect(conversations[0]!.turns).toEqual([
-        { seq: 1, author: "student", text: "Probno pitanje." }, { seq: 2, author: "assistant", text: "Probni odgovor." },
+        { seq: 1, author: "student", text: "Ogledno pitanje." }, { seq: 2, author: "assistant", text: "Ogledni odgovor." },
       ]);
       expect(s.sent.filter((p) => p.includes("/declaration/conversations/")).sort()).toEqual([
         `/api/v1/teacher/assignments/${ASSIGNMENT}/students/${ASSIGNMENT}/declaration/conversations/${C1}`,

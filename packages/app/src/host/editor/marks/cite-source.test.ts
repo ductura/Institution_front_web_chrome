@@ -20,7 +20,7 @@ const schema = new Schema({
   },
 });
 const sources = [
-  { id: S1, type: "book", title: "Probna knjiga o vrtovima", authors: [{ family: "Probnić", given: "Ana" }], issued: { year: 2020 } },
+  { id: S1, type: "book", title: "Ogledna knjiga o vrtovima", authors: [{ family: "Oglednić", given: "Ana" }], issued: { year: 2020 } },
 ];
 // "Tvrdnja " is 1..9, the citation of S1 is at 9, one of a source no longer in the list at 11.
 const doc = schema.node("doc", { sources }, [schema.node("paragraph", null, [
@@ -33,7 +33,7 @@ describe("a click on a linked citation", () => {
   it("finds the citation and its source's entry", () => {
     const pick = linkedCiteAt(doc, { pos: AT, inside: AT });
     expect(pick?.sourceId).toBe(S1);
-    expect(pick?.entry).toContain("Probna knjiga o vrtovima");
+    expect(pick?.entry).toContain("Ogledna knjiga o vrtovima");
     expect(pick?.place).toMatchObject({ kind: "cite", level: 0, from: AT, to: AT + 1, name: "Navod je povezan s izvorom" });
   });
 
@@ -58,7 +58,7 @@ describe("popover of a linked citation", () => {
 
   it("shows the source, the page field, Otvori Literaturu and Ukloni navod while the text can be written", () => {
     const out = html(true);
-    expect(out).toContain("Probna knjiga o vrtovima");
+    expect(out).toContain("Ogledna knjiga o vrtovima");
     expect(out).toContain("Stranica");
     expect(out).toContain("Spremi");
     expect(out).toContain("Otvori Literaturu");
@@ -105,11 +105,11 @@ describe("Citirano prema of a linked citation (review thread)", () => {
     const pick = linkedCiteAt(viaDoc, { pos: AT, inside: AT })!;
     const html = (editable: boolean, via: string) => renderToStaticMarkup(createElement(MarkActions, {
       place: pick.place, more: false, editable, onNext: noop, onRemove: noop, onLink: noop,
-      entry: pick.entry, onShowSource: noop, via: { initial: via, inner: "Probnić, 2020", onSave: () => true },
+      entry: pick.entry, onShowSource: noop, via: { initial: via, inner: "Oglednić, 2020", onSave: () => true },
     }));
     expect(html(true, "")).toContain("Citirano prema (ako izvornik niste čitali)");
     expect(html(true, "")).toContain("Spremi");
-    expect(html(true, "")).toContain("U tekstu: (Bell, 1973, cit. prema Probnić, 2020). U popis literature ide samo izvor koji ste čitali.");
+    expect(html(true, "")).toContain("U tekstu: (Bell, 1973, cit. prema Oglednić, 2020). U popis literature ide samo izvor koji ste čitali.");
     expect(html(true, "").indexOf("Otvori Literaturu")).toBeLessThan(html(true, "").indexOf("Citirano prema"));
     expect(html(false, "Bell, 1973")).toContain("Sekundarni navod: izvornik je Bell, 1973.");
     expect(html(false, "Bell, 1973")).not.toContain("<input");

@@ -44,14 +44,14 @@ describe("OutlinePanel: negative inputs first (DAN-977, 977-2)", () => {
   });
 
   it("shows HTML in a title as text", () => {
-    const html = render([row(1, "<b>Probno</b>", "1")]);
+    const html = render([row(1, "<b>Ogledno</b>", "1")]);
     expect(html).not.toContain("<b>");
-    expect(html).toContain("&lt;b&gt;Probno&lt;/b&gt;");
+    expect(html).toContain("&lt;b&gt;Ogledno&lt;/b&gt;");
   });
 
   it("shows every row once with duplicate and __proto__ ids, in order, and sets no id attribute", () => {
     const ids = ["__proto__", "isti", "isti", null, "toString"];
-    const html = render(ids.map((id, i) => row(1, `Probno ${i}`, String(i + 1), id)));
+    const html = render(ids.map((id, i) => row(1, `Ogledno ${i}`, String(i + 1), id)));
     expect(count(html, "<li")).toBe(5);
     expect([...html.matchAll(/data-node-id="([^"]*)"/g)].map((m) => m[1])).toEqual(["__proto__", "isti", "isti", "toString"]);
     // Node ids never become id attributes; the search field's id comes from useId (978-1).
@@ -59,7 +59,7 @@ describe("OutlinePanel: negative inputs first (DAN-977, 977-2)", () => {
   });
 
   it("keeps a 2000-character title whole", () => {
-    const long = "probno".repeat(200);
+    const long = "ogledno".repeat(200);
     expect(render([row(1, long, "1")])).toContain(long);
   });
 });
@@ -67,7 +67,7 @@ describe("OutlinePanel: negative inputs first (DAN-977, 977-2)", () => {
 describe("OutlinePanel: three levels with the numbering from the input (977-2 acceptance)", () => {
   it("nests lists at depth 1, 2 and 3 and shows each number once, as given", () => {
     const html = render([
-      row(1, "Uvod", "1"), row(2, "Pojmovi", "1.1"), row(3, "Probni pojam", "1.1.1"),
+      row(1, "Uvod", "1"), row(2, "Pojmovi", "1.1"), row(3, "Ogledni pojam", "1.1.1"),
       row(1, "Metoda", "2"), row(2, "Uzorak", "2.1"), row(3, "Odabir", "2.1.3"),
     ]);
     expect([...html.matchAll(/<ol[^>]*data-depth="(\d)"/g)].map((m) => m[1])).toEqual(["1", "2", "3", "2", "3"]);
@@ -123,7 +123,7 @@ describe("OutlinePanel: collapsing and the active chapter (977-3)", () => {
 });
 
 describe("OutlinePanel: title search (978-1)", () => {
-  const four = () => [row(1, "Uvod", "1"), row(2, "Pojmovi", "1.1"), row(3, "Probni pojam", "1.1.1"), row(1, "Metoda", "2")];
+  const four = () => [row(1, "Uvod", "1"), row(2, "Pojmovi", "1.1"), row(3, "Ogledni pojam", "1.1.1"), row(1, "Metoda", "2")];
 
   it("has no search field on an empty list, and an empty status region otherwise", () => {
     expect(render([])).not.toContain('type="search"');
@@ -152,7 +152,7 @@ describe("OutlinePanel: title search (978-1)", () => {
 });
 
 describe("OutlinePanel: collapse all (978-2)", () => {
-  const four = () => [row(1, "Uvod", "1"), row(2, "Pojmovi", "1.1"), row(3, "Probni pojam", "1.1.1"), row(1, "Metoda", "2")];
+  const four = () => [row(1, "Uvod", "1"), row(2, "Pojmovi", "1.1"), row(3, "Ogledni pojam", "1.1.1"), row(1, "Metoda", "2")];
   // Plain buttons only: "Samo naslovi" (978-3) carries aria-pressed.
   const allButton = (html: string) => [...html.matchAll(/<button type="button" class="[^"]+">([^<]+)<\/button>/g)].map((m) => m[1]);
 
@@ -204,7 +204,7 @@ describe("OutlinePanel: stored settings (979-2)", () => {
     getItem: (k: string) => (record && k === key ? JSON.stringify(record) : null),
     setItem: () => {},
   });
-  const rowsWith = (ids: (string | null)[]) => ids.map((id, i) => row(i % 2 === 0 ? 1 : 2, `Probno ${i}`, String(i), id));
+  const rowsWith = (ids: (string | null)[]) => ids.map((id, i) => row(i % 2 === 0 ? 1 : 2, `Ogledno ${i}`, String(i), id));
   const hiddenLists = (html: string) => count(html, " hidden");
   const panel = (rows: readonly OutlineRow[], s: ReturnType<typeof store> | undefined, more: object = {}) =>
     renderToStaticMarkup(createElement(OutlinePanel, { rows, active: -1, store: s, scope: SCOPE, ...more }));
@@ -212,13 +212,13 @@ describe("OutlinePanel: stored settings (979-2)", () => {
   it("applies the stored collapsed ids and headings only", () => {
     const html = panel(rowsWith(["a", "a1", "b", "b1"]), store({ collapsed: ["b"], headingsOnly: true }));
     expect(hiddenLists(html)).toBe(1);
-    expect(html).toContain('aria-label="Potpoglavlja: 2 Probno 2" aria-expanded="false"');
+    expect(html).toContain('aria-label="Potpoglavlja: 2 Ogledno 2" aria-expanded="false"');
     expect(html).toContain(`aria-pressed="true">${OUTLINE_HR.headingsOnly}`);
   });
 
   it("keeps the same branch collapsed when a heading is added above it", () => {
     const html = panel(rowsWith(["new", "new1", "a", "a1", "b", "b1"]), store({ collapsed: ["b"] }));
-    expect(html).toContain('aria-label="Potpoglavlja: 4 Probno 4" aria-expanded="false"');
+    expect(html).toContain('aria-label="Potpoglavlja: 4 Ogledno 4" aria-expanded="false"');
     expect(hiddenLists(html)).toBe(1);
   });
 
@@ -230,7 +230,7 @@ describe("OutlinePanel: stored settings (979-2)", () => {
 
   it("uses the props without a record, with a throwing store or without a usable scope", () => {
     const rows = rowsWith(["a", "a1", "b", "b1"]);
-    const throwing = { getItem: () => { throw new Error("probno"); }, setItem: () => {} };
+    const throwing = { getItem: () => { throw new Error("ogledno"); }, setItem: () => {} };
     const notAnObject = (value: string) => ({ getItem: () => value, setItem: () => {} });
     for (const s of [store(), throwing, notAnObject("null"), notAnObject("[]"), notAnObject("42")]) {
       const html = panel(rows, s as never, { collapsed: [0], headingsOnly: true });

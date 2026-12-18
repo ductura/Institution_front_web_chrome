@@ -16,17 +16,17 @@ HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open")
 const actions = { onApply: () => true, onClose() {} };
 
 it("shows the declaration template and keeps disabled text fields out of the dialog", () => {
-  const html = renderToStaticMarkup(<WorkPartsDialog {...actions} declarationTemplate="Tekst za probni rad."
+  const html = renderToStaticMarkup(<WorkPartsDialog {...actions} declarationTemplate="Tekst za ogledni rad."
     value={{
       declaration: { enabled: true, text: "" },
       acknowledgments: { enabled: false, text: "Skrivena zahvala" },
-      biography: { enabled: true, text: "Probni životopis" },
+      biography: { enabled: true, text: "Ogledni životopis" },
       abbreviations: true, romanNumerals: false, endnotes: true, index: false,
     }} />);
   expect(html).toContain("Uključite dijelove koje Vaš fakultet traži.");
   for (const hint of Object.values(t.hints)) expect(html).toContain(hint);
-  expect(html).toContain('placeholder="Tekst za probni rad."');
-  expect(html).toContain("Probni životopis");
+  expect(html).toContain('placeholder="Tekst za ogledni rad."');
+  expect(html).toContain("Ogledni životopis");
   expect(html).toContain('placeholder="Kratak životopis u trećem licu"');
   expect(html).not.toContain("Skrivena zahvala");
   expect(html).not.toContain("Tekst zahvale");
@@ -40,7 +40,7 @@ it("keeps existing section text until removal is explicitly confirmed", async ()
   const close = vi.fn();
   const value = {
     declaration: { enabled: false, text: "" },
-    acknowledgments: { enabled: true, text: "Probni odjeljak." },
+    acknowledgments: { enabled: true, text: "Ogledni odjeljak." },
     biography: { enabled: false, text: "" },
     abbreviations: false, romanNumerals: false, endnotes: false, index: false,
   };
@@ -67,7 +67,7 @@ it("keeps existing section text until removal is explicitly confirmed", async ()
 it("uses the available institution styles when there are no profiles", () => {
   const html = renderToStaticMarkup(<CitationSettingsDialog {...actions}
     value={{ styleId: "demo-style", profileId: "" }}
-    styles={[{ value: "demo-style", label: "Probni stil" }]} profiles={[]} />);
+    styles={[{ value: "demo-style", label: "Ogledni stil" }]} profiles={[]} />);
   expect(html).toContain('value="demo-style" selected=""');
   expect(html).not.toContain("Odaberite profil");
 });

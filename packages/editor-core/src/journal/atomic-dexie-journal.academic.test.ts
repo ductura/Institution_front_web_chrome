@@ -41,7 +41,7 @@ describe("atomic journal for an academic work", () => {
     const schema = getSchema(createEditorExtensionsV3());
     const doc = schema.nodeFromJSON(canonicalToTiptapV3(revisionZeroDocumentV3()));
     const recorder = new EvidenceRecorder(undefined, 3);
-    const change = EditorState.create({ doc }).tr.insert(1, schema.nodes.footnote!.create({ text: "Probna bilješka" }));
+    const change = EditorState.create({ doc }).tr.insert(1, schema.nodes.footnote!.create({ text: "Ogledna bilješka" }));
     recorder.record(changeOf([change], "editor", Date.parse(UTC)));
     recorder.close();
     const segment = (await recorder.takeSegment({
@@ -53,7 +53,7 @@ describe("atomic journal for an academic work", () => {
     expect((await journal.readEvidence(DOC, workV3)).pending).toEqual([]);
     await journal.saveSegment(DOC, segment, UTC, 0, workV3);
     const stored = await journal.readEvidence(DOC, workV3);
-    expect(stored.snapshot?.document).toMatchObject({ schemaVersion: 3, nodes: [{ children: [{ type: "footnote", text: "Probna bilješka" }] }] });
+    expect(stored.snapshot?.document).toMatchObject({ schemaVersion: 3, nodes: [{ children: [{ type: "footnote", text: "Ogledna bilješka" }] }] });
     expect(stored.pending).toMatchObject([{ tx: { segmentHash: segment.sha256 } }]);
     const head = { segmentHash: segment.sha256, segmentCount: 1 };
     const storedPayloads = stored.pending.map((row) => row.tx.segment);

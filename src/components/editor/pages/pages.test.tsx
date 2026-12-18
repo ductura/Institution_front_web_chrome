@@ -8,7 +8,7 @@ import { PageFormatDialog } from "./PageFormatDialog";
 import { derivePageFormat, textHeightCm } from "./page-format";
 
 const profile = {
-  label: "Probni fakultet, završni rad", font: "Times New Roman ili Arial", size: 12, spacing: 1.5,
+  label: "Ogledni fakultet, završni rad", font: "Times New Roman ili Arial", size: 12, spacing: 1.5,
   facts: ["Margine: lijevo 3 cm, ostale 2 cm", "Brojevi stranica u desnom kutu"],
   manualChecks: ["Numeriranje od uvoda", "Naslovnica prema predlošku"],
 };
@@ -46,22 +46,22 @@ it("builds the cover with fallbacks and the current month", () => {
   expect(monthYear(now)).toBe("studeni 2026.");
   const cover = buildCover({ student: " ", place: "" }, {}, now);
   expect(cover).toMatchObject({ university: "", unit: "", kind: "Rad", title: "Naslov rada", place: "", date: "studeni 2026.", mentor: "" });
-  expect(buildCover({ mentor: "Probni Mentor", date: "lipanj 2027." }, { title: "Probni rad" }, now))
-    .toMatchObject({ mentor: "Probni Mentor", date: "lipanj 2027.", title: "Probni rad" });
+  expect(buildCover({ mentor: "Ogledni Mentor", date: "lipanj 2027." }, { title: "Ogledni rad" }, now))
+    .toMatchObject({ mentor: "Ogledni Mentor", date: "lipanj 2027.", title: "Ogledni rad" });
 });
 
 it("renders the cover without an empty mentor or study line", () => {
-  const html = renderToStaticMarkup(<CoverPage cover={buildCover({}, { title: "Probni rad" }, new Date(2026, 10, 1))} />);
-  expect(html).toContain("Probni rad");
+  const html = renderToStaticMarkup(<CoverPage cover={buildCover({}, { title: "Ogledni rad" }, new Date(2026, 10, 1))} />);
+  expect(html).toContain("Ogledni rad");
   expect(html).not.toContain("Mentor:");
   expect(html).toContain(">studeni 2026.</p>");
   expect(html).not.toMatch(/<br|Zagreb|Fakultet političkih znanosti/u);
 });
 
 it("renders the cover in the prototype's order: faculty, student, title, kind, mentor, place and date", () => {
-  const work = { title: "Probni rad", kind: "Seminarski rad", university: "Probno sveučilište", unit: "Probni fakultet" };
-  const html = renderToStaticMarkup(<CoverPage cover={buildCover({ mentor: "Probni Mentor", place: "Split" }, work, new Date(2026, 10, 1))} />);
-  const order = ["Probno sveučilište", "Probni fakultet", "Ime i prezime studenta", "Probni rad", "Seminarski rad", "Mentor: Probni Mentor", "Split, studeni 2026."];
+  const work = { title: "Ogledni rad", kind: "Seminarski rad", university: "Ogledno sveučilište", unit: "Ogledni fakultet" };
+  const html = renderToStaticMarkup(<CoverPage cover={buildCover({ mentor: "Ogledni Mentor", place: "Split" }, work, new Date(2026, 10, 1))} />);
+  const order = ["Ogledno sveučilište", "Ogledni fakultet", "Ime i prezime studenta", "Ogledni rad", "Seminarski rad", "Mentor: Ogledni Mentor", "Split, studeni 2026."];
   const at = order.map((text) => html.indexOf(text));
   expect(at.every((i) => i >= 0)).toBe(true);
   expect([...at].sort((a, b) => a - b)).toEqual(at);

@@ -18,7 +18,7 @@ const docxVersion = {
   documentId: "demo-rad",
   versionId: "42",
   savedAt: "2026-11-21T08:10:00.000Z",
-  title: "Probni rad",
+  title: "Ogledni rad",
 };
 
 function Fixture() {

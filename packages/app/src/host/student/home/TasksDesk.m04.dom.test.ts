@@ -47,7 +47,7 @@ afterEach(() => {
 const NOW = Date.parse("2099-03-02T09:00:00.000Z");
 const ID = "00000000-0000-4000-8000-000000000001";
 const ROW: TaskRow = {
-  id: ID, title: "Probni esej", course: "Probni kolegij", kind: "zadatak",
+  id: ID, title: "Ogledni esej", course: "Ogledni kolegij", kind: "zadatak",
   dueAt: new Date(NOW + 20 * 86_400_000).toISOString(), extended: false,
   originalDueAt: new Date(NOW + 20 * 86_400_000).toISOString(), typeLabel: "Zadatak", practice: false,
 };
@@ -79,12 +79,12 @@ it("M04: no read before the first opening; a quick close and reopen share one re
   expect(panel(host)).toBeNull();
   await click(host);
   expect(reads.calls).toBe(1);
-  await answer(available("Probne upute."));
-  expect(panel(host)?.textContent).toContain("Probne upute.");
+  await answer(available("Ogledne upute."));
+  expect(panel(host)?.textContent).toContain("Ogledne upute.");
   await click(host);
   await click(host);
   expect(reads.calls).toBe(1);
-  expect(panel(host)?.textContent).toContain("Probne upute.");
+  expect(panel(host)?.textContent).toContain("Ogledne upute.");
 });
 
 it("M04: a failed read is asked again on the next opening and then shows the instructions", async () => {
@@ -96,8 +96,8 @@ it("M04: a failed read is asked again on the next opening and then shows the ins
   await click(host);
   expect(reads.calls).toBe(2);
   expect(panel(host)?.textContent).toContain("Učitavanje uputa");
-  await answer(available("Probne upute nakon ponovnog pokušaja."));
-  expect(panel(host)?.textContent).toContain("Probne upute nakon ponovnog pokušaja.");
+  await answer(available("Ogledne upute nakon ponovnog pokušaja."));
+  expect(panel(host)?.textContent).toContain("Ogledne upute nakon ponovnog pokušaja.");
 });
 
 it("M04: a closed card has no hidden controls, and a late answer does not open it", async () => {
@@ -106,8 +106,8 @@ it("M04: a closed card has no hidden controls, and a late answer does not open i
   await click(host);
   expect(toggle(host).getAttribute("aria-expanded")).toBe("false");
   expect(panel(host)).toBeNull();
-  await answer(available("Kasne probne upute."));
+  await answer(available("Kasne ogledne upute."));
   expect(toggle(host).getAttribute("aria-expanded")).toBe("false");
   expect(panel(host)).toBeNull();
-  expect(host.textContent).not.toContain("Kasne probne upute.");
+  expect(host.textContent).not.toContain("Kasne ogledne upute.");
 });

@@ -22,7 +22,7 @@ const SRC_2 = "22222222-aaaa-4aaa-8aaa-aaaaaaaaaaaa" as SourceId;
 const BOOK: DocumentSource = {
   id: SRC_1,
   type: "book",
-  authors: [{ kind: "person", family: "Probna", given: "Ana" }],
+  authors: [{ kind: "person", family: "Ogledna", given: "Ana" }],
   year: 2020,
   title: "Naslov knjige",
   place: "Zagreb",

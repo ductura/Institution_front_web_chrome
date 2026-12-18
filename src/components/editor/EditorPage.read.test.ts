@@ -7,7 +7,7 @@ import { frameFailureOf, assignmentIdOf, editorWorkRead } from "./EditorPage.rea
 const ID = "0b6f3c2e-4a1d-4c8e-9f20-1a2b3c4d5e6f";
 const OTHER = "9e8d7c6b-5a49-4382-8170-6f5e4d3c2b1a";
 const assignment = { id: ID, title: "Seminarski rad: kućno kompostiranje", dueAt: "2027-01-15T22:59:00.000Z", noticeFirst: false };
-const courses = (a = assignment) => ({ ok: true as const, status: 200, body: { courses: [{ name: "Probni seminar iz ekologije grada", assignments: [a] }] } });
+const courses = (a = assignment) => ({ ok: true as const, status: 200, body: { courses: [{ name: "Ogledni seminar iz ekologije grada", assignments: [a] }] } });
 const works = (workState: string, assignmentId = ID) => ({ ok: true as const, status: 200, body: { assignments: [{ assignmentId, workState }] } });
 
 describe("assignmentIdOf", () => {
@@ -20,7 +20,7 @@ describe("assignmentIdOf", () => {
 describe("editorWorkRead", () => {
   it("is ready with the course, title and work state", () => {
     expect(editorWorkRead(ID, courses(), works("in_progress"))).toEqual({
-      kind: "ready", course: "Probni seminar iz ekologije grada", title: assignment.title, dueAt: assignment.dueAt, workState: "in_progress",
+      kind: "ready", course: "Ogledni seminar iz ekologije grada", title: assignment.title, dueAt: assignment.dueAt, workState: "in_progress",
     });
     expect(editorWorkRead(ID, courses({ ...assignment, id: ID.toUpperCase() }), works("submitted"))).toMatchObject({ kind: "ready", workState: "submitted" });
   });

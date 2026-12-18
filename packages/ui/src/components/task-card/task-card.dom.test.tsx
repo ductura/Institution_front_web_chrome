@@ -45,15 +45,15 @@ describe("TaskCard (Daniel 8. 12.)", () => {
   it("is a group head and a list of cards with the leaf, the title, the line and one link", () => {
     mount(
       <>
-        <TaskGroupHead id="k1" slot={2} name="Probni kolegij" count={1} />
+        <TaskGroupHead id="k1" slot={2} name="Ogledni kolegij" count={1} />
         <TaskCardList label="Zadaci">
-          <TaskCard as="li" slot={2} leaf={{ day: "15", month: "pro", tone: "near" }} title="Probni esej" meta="Rok 15. 12." metaId="m1"
-            action={<TaskCardLink href="/brz-put" aria-label="Brz put: Probni esej">Brz put</TaskCardLink>} />
+          <TaskCard as="li" slot={2} leaf={{ day: "15", month: "pro", tone: "near" }} title="Ogledni esej" meta="Rok 15. 12." metaId="m1"
+            action={<TaskCardLink href="/brz-put" aria-label="Brz put: Ogledni esej">Brz put</TaskCardLink>} />
         </TaskCardList>
       </>,
     );
     const head = document.querySelector("h2#k1")!;
-    expect(head.textContent).toBe("Probni kolegij1");
+    expect(head.textContent).toBe("Ogledni kolegij1");
     // The dot comes first and is empty; the count is the last hidden mark.
     const marks = head.querySelectorAll("[aria-hidden=true]");
     expect(marks[marks.length - 1]?.textContent).toBe("1");
@@ -115,17 +115,17 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     mount(
       <>
         <TaskCard title="Bez naslova" />
-        <TaskCard title="Probni kolegij" heading={{ level: 3, id: "kolegij-k1" }} />
+        <TaskCard title="Ogledni kolegij" heading={{ level: 3, id: "kolegij-k1" }} />
       </>,
     );
     expect(document.querySelectorAll("h2, h3")).toHaveLength(1);
     const title = document.querySelector("h3")!;
     expect(title.id).toBe("kolegij-k1");
-    expect(title.textContent).toBe("Probni kolegij");
+    expect(title.textContent).toBe("Ogledni kolegij");
   });
 
   it("carries a page's data attributes, never over its own slot (DIZ-KARTICE-RADOVI)", () => {
-    mount(<TaskCard as="li" slot={2} title="Probni rad" marks={{ "data-row-kind": "open", "data-id": "r1", "data-slot": "5" }} />);
+    mount(<TaskCard as="li" slot={2} title="Ogledni rad" marks={{ "data-row-kind": "open", "data-id": "r1", "data-slot": "5" }} />);
     const card = document.querySelector("li")!;
     expect(card.getAttribute("data-row-kind")).toBe("open");
     expect(card.getAttribute("data-id")).toBe("r1");

@@ -9,10 +9,10 @@ const REQUEST = "2d8b3e4a-6c7f-4a01-9c3d-4e5f6a7b8c9d";
 const OTHER = "3e9c4f5b-7d80-4b12-8d4e-5f6a7b8c9d0e";
 // As the server sends it, and as the client gives it to the page.
 const request = {
-  requestId: REQUEST, student: { givenName: "Iva", familyName: "Probna" },
+  requestId: REQUEST, student: { givenName: "Iva", familyName: "Ogledna" },
   workType: "bachelor_thesis", requestedAt: "2026-11-10T08:00:00Z",
 };
-const shown = { requestId: REQUEST, studentName: "Iva Probna", workType: "bachelor_thesis", requestedAt: "2026-11-10T08:00:00Z" };
+const shown = { requestId: REQUEST, studentName: "Iva Ogledna", workType: "bachelor_thesis", requestedAt: "2026-11-10T08:00:00Z" };
 const NO_INPUT = { params: undefined, query: undefined };
 
 function answer(status: number, body: unknown, calls: Parameters<MentorshipCall>[] = []): MentorshipCall {

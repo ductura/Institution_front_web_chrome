@@ -44,13 +44,13 @@ const SHORT: Names = {
   course: (k) => `Kolegij ${k}`,
   title: (n) => ["Lokalni mediji i izborna kampanja", "Javna rasprava o školskom kurikulu", "Esej o povjerenju u institucije"][n - 1]!,
   student: "Student A",
-  institution: "Probni fakultet",
+  institution: "Ogledni fakultet",
 };
 const LONGER: Names = {
   course: (k) => `Kolegij ${k}: ${LONG}`,
   title: (n) => `${LONG} (${n})`,
   student: "Studentica Ðurđica Šćepanović-Žigmundić Čakovečko-Međimurska",
-  institution: `Probni fakultet za čitanje, pisanje i đačke šaputavce ${LONG.slice(0, 40)}`,
+  institution: `Ogledni fakultet za čitanje, pisanje i đačke šaputavce ${LONG.slice(0, 40)}`,
 };
 
 const iso = (local: string) => new Date(local).toISOString();

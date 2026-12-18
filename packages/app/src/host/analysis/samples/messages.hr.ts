@@ -1,8 +1,8 @@
 export const sampleMessages = {
   title: "Učitaj primjer",
-  lead: "Nemate datoteku? Odaberite jedan od probnih skupova. Svi su podaci probni i ne odnose se ni na koju osobu.",
+  lead: "Nemate datoteku? Odaberite jedan od oglednih skupova. Svi su podaci ogledni i ne odnose se ni na koju osobu.",
   load: "Učitaj primjer",
   rowsColumns: "{rows} redaka, {columns} stupaca",
-  invented: "probni podaci",
+  invented: "ogledni podaci",
   failed: "Primjer nije moguće učitati.",
 } as const;

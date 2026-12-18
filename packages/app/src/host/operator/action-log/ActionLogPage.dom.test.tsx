@@ -75,8 +75,8 @@ describe("ActionLogPage", () => {
   });
 
   it("ime izvršitelja je u retku, filteri sužavaju, a očisti vraća sve", async () => {
-    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Probna" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
-    expect(text()).toContain("Ana Probna (administrator fakulteta)");
+    await show(async () => Response.json({ truncated: false, entries: [entry(1, { actorName: "Ana Ogledna" }), entry(2, { actorName: null, actorRole: "operator", action: "hold_placed" })] }));
+    expect(text()).toContain("Ana Ogledna (administrator fakulteta)");
     expect(rowsCount()).toBe(2);
     await set(field(t.filterRole), "operator");
     expect(rowsCount()).toBe(1);

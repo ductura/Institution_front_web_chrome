@@ -52,7 +52,7 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
       blocks: [
         { kind: "codeBlock", change: "removed", text: "prvi\n  drugi", caption: "Primjer", language: "js" },
         { kind: "table", change: "added", header: true, stripes: true, landscape: true,
-          title: "Rezultati", source: "Probna zbirka", headerFill: "#111111",
+          title: "Rezultati", source: "Ogledna zbirka", headerFill: "#111111",
           rows: [["Skup", "Mjera"], ["", "Broj"]], merges: [{ row: 0, column: 0, rowSpan: 2, columnSpan: 1 }],
           cellFills: [{ row: 1, column: 1, color: "#eeeeee" }],
         },
@@ -70,7 +70,7 @@ describe("ChangesSinceReview card (WEB-1704)", () => {
     expect(host!.querySelector("pre > code")?.textContent).toBe("prvi\n  drugi");
     expect(host!.querySelector("figcaption")?.textContent).toBe("Primjer, js");
     const table = host!.querySelector("table")!;
-    expect(table.caption?.textContent).toBe("Rezultati Izvor: Probna zbirka");
+    expect(table.caption?.textContent).toBe("Rezultati Izvor: Ogledna zbirka");
     expect(table.dataset.striped).toBe("true");
     expect(table.dataset.landscape).toBe("true");
     expect(table.querySelector("th")?.scope).toBe("col");

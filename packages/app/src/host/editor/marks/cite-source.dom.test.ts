@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPEN_PANEL_EVENT } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
 import { ENTRY_ATTR, entryRow, showInLiterature } from "./cite-source";
 
-const ENTRY = "Probnić (2020). Probna knjiga o vrtovima";
+const ENTRY = "Oglednić (2020). Ogledna knjiga o vrtovima";
 
 const row = (entry: string): HTMLLIElement => {
   const li = document.createElement("li");
@@ -28,7 +28,7 @@ describe("Pokaži u literaturi", () => {
   });
 
   it("finds the row by its entry, not a similar one", () => {
-    row("Probnić (2020). Druga knjiga");
+    row("Oglednić (2020). Druga knjiga");
     const mine = row(ENTRY);
     expect(entryRow(ENTRY)).toBe(mine);
     expect(entryRow("Nepostojeći (1999). Ništa")).toBeNull();

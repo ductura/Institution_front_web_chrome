@@ -12,7 +12,7 @@ import { planRecovery } from "./recovery";
 
 const SERVER: CanonicalDocument = {
   schemaVersion: 1,
-  nodes: [paragraphNode(newNodeId(() => "bbbbbbbb-0000-4000-8000-000000000001"), [textNode("Probna verzija s poslužitelja")])],
+  nodes: [paragraphNode(newNodeId(() => "bbbbbbbb-0000-4000-8000-000000000001"), [textNode("Ogledna verzija s poslužitelja")])],
 };
 
 describe("M0.1 recovery: unreadable store", () => {

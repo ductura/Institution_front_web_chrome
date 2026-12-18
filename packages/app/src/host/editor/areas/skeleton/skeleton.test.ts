@@ -24,7 +24,7 @@ afterEach(() => { while (made.length) made.pop()!.destroy(); });
 const h = (text: string, level = 2) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
 const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
 const heads = (e: Editor) => e.getJSON().content!.filter((n) => n.type === "heading").map((n) => (n.content![0] as { text: string }).text);
-const base: RuleProfile = { id: "x", unitId: "df", label: "Probni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
+const base: RuleProfile = { id: "x", unitId: "df", label: "Ogledni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
 
 describe("skeletonSections", () => {
   it("gives the default list for an empty profile or none", () => {

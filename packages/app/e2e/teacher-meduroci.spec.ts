@@ -10,8 +10,8 @@ const K1 = "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
 const A1 = "6b1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c11";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const COURSE = {
-  id: K1, name: "Probni kolegij međuroka", academicYear: "2026/2027", aiPolicy: "partially_allowed",
-  assignments: [{ id: A1, title: "Probni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 1 }],
+  id: K1, name: "Ogledni kolegij međuroka", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  assignments: [{ id: A1, title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 1 }],
 };
 
 type Stored = { id: string; title: string; description: string; dueAt: string };
@@ -21,11 +21,11 @@ async function teacher(page: Page, answer: { get?: number; put?: (list: Stored[]
   let ids = 0;
   const puts: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.fulfill(json({
-    assignmentId: A1, courseId: K1, versionNo: 1, title: "Probni seminar", instructions: "", workType: "seminar_paper",
+    assignmentId: A1, courseId: K1, versionNo: 1, title: "Ogledni seminar", instructions: "", workType: "seminar_paper",
     opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed", aiPurposes: ["literature_search"],
     evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   })));

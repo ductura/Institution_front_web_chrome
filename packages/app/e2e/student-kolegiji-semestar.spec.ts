@@ -18,11 +18,11 @@ const enrolment = (courseId: string, courseName: string, semester?: string | nul
   ({ courseId, courseName, academicYear: "2026/2027", group: null, enrolledAt: "2026-10-01T08:00:00.000Z", ...(semester === undefined ? {} : { semester }), ...(ects === undefined ? {} : { ects }) });
 
 async function session(page: Page, enrollments: unknown[]) {
-  const courses = [{ id: WINTER, name: "Uvod u probnu povijest medija", assignments: [
-    { id: TASK, title: "Esej o probnom gradu", dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), noticeFirst: false },
+  const courses = [{ id: WINTER, name: "Uvod u oglednu povijest medija", assignments: [
+    { id: TASK, title: "Esej o oglednom gradu", dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), noticeFirst: false },
   ] }];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
@@ -35,11 +35,11 @@ async function session(page: Page, enrollments: unknown[]) {
 }
 
 const grouped = [
-  enrolment(WINTER, "Uvod u probnu povijest medija", "winter", 5),
-  enrolment(WINTER_2, "Probna retorika", "winter", 5),
-  enrolment(YEAR, "Probni jezik i stil", "full_year", 8),
+  enrolment(WINTER, "Uvod u oglednu povijest medija", "winter", 5),
+  enrolment(WINTER_2, "Ogledna retorika", "winter", 5),
+  enrolment(YEAR, "Ogledni jezik i stil", "full_year", 8),
   // One long word: the h3 title must wrap, not push the page sideways (the mobile run checks the width).
-  enrolment(LONG, "Probnaterminologijakomunikacijskihznanostiidruštvenihmedija", "winter", 5),
+  enrolment(LONG, "Oglednaterminologijakomunikacijskihznanostiidruštvenihmedija", "winter", 5),
 ];
 
 for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile", { width: 390, height: 844 }]] as const) {
@@ -49,9 +49,9 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
     await page.goto("/aplikacija/student/moji-kolegiji");
     const winter = page.getByRole("region", { name: "Zimski semestar" });
     await expect(winter.getByText("3 kolegija, 15 ECTS")).toBeVisible();
-    await expect(winter.getByRole("heading", { level: 3, name: "Probna retorika" })).toBeVisible();
+    await expect(winter.getByRole("heading", { level: 3, name: "Ogledna retorika" })).toBeVisible();
     const year = page.getByRole("region", { name: "Cijela godina" });
-    await expect(year.getByRole("heading", { level: 3, name: "Probni jezik i stil" })).toBeVisible();
+    await expect(year.getByRole("heading", { level: 3, name: "Ogledni jezik i stil" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Ljetni semestar" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await axe(page);
@@ -59,8 +59,8 @@ for (const [name, size] of [["desktop", { width: 1280, height: 900 }], ["mobile"
 }
 
 test("Moji kolegiji without a semester (an older server) stays the flat list", async ({ page }) => {
-  await session(page, [enrolment(WINTER, "Uvod u probnu povijest medija"), enrolment(YEAR, "Probni jezik i stil")]);
+  await session(page, [enrolment(WINTER, "Uvod u oglednu povijest medija"), enrolment(YEAR, "Ogledni jezik i stil")]);
   await page.goto("/aplikacija/student/moji-kolegiji");
-  await expect(page.getByRole("heading", { level: 2, name: "Probni jezik i stil" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Ogledni jezik i stil" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Zimski semestar" })).toHaveCount(0);
 });

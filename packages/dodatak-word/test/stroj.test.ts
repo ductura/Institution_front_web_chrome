@@ -72,7 +72,7 @@ function server(records: (Answer | Error)[] = []) {
 }
 
 function setup(options: { text?: string; url?: string; events?: boolean; records?: (Answer | Error)[]; storage?: KeyValue } = {}) {
-  const fake = fakeWord({ text: options.text ?? "Probni uvod.", url: options.url ?? URL_A, events: options.events });
+  const fake = fakeWord({ text: options.text ?? "Ogledni uvod.", url: options.url ?? URL_A, events: options.events });
   const time = manualClock();
   const api = server(options.records);
   const storage = options.storage ?? memory();
@@ -115,11 +115,11 @@ describe("snapshots", () => {
     await time.advance(INTERVAL_MS);
     expect(api.sent).toHaveLength(1);
     expect(fake.reads).toBe(1);
-    fake.text = "Probni uvod. Druga rečenica.";
+    fake.text = "Ogledni uvod. Druga rečenica.";
     fake.change();
     await time.advance(INTERVAL_MS);
     expect(api.sent).toHaveLength(2);
-    expect(api.sent[1]?.body).toMatchObject({ text: "Probni uvod. Druga rečenica." });
+    expect(api.sent[1]?.body).toMatchObject({ text: "Ogledni uvod. Druga rečenica." });
   });
 
   it("without change events compares the text instead, and still reads only the body", async () => {

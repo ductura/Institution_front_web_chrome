@@ -7,7 +7,7 @@
 //   node scripts/dizajn-dokaz.cjs [--url http://127.0.0.1:5173] [--izlaz mapa]
 //        [--ekrani /prijava,/student/moji-zadaci] [--teme dark,light]
 //
-// Aplikacija mora već raditi (`pnpm dev`); API se oponaša u pregledniku (probni podaci,
+// Aplikacija mora već raditi (`pnpm dev`); API se oponaša u pregledniku (ogledni podaci,
 // nijedan zahtjev ne ide na stvarni poslužitelj). Izlaz 0 = nema critical/serious axe nalaza,
 // 1 = ima ih ili snimka nije uspjela, 2 = pogrešna upotreba.
 "use strict";
@@ -84,7 +84,7 @@ async function pokreni(opcije) {
             await stranica.route("**/api/v1/**", (r) => r.fulfill(json({ code: "not_found" }, 404)));
             await stranica.route("**/api/v1/me", (r) => r.fulfill(uloga === null
               ? json({ code: "unauthenticated" }, 401)
-              : json({ role: uloga, displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" } })));
+              : json({ role: uloga, displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
             await stranica.route("**/api/v1/profile/interface-locale", (r) => r.fulfill(json({ locale: null })));
             const odgovor = await stranica.goto(`${opcije.url}/aplikacija${ekran}`);
             if (!odgovor || odgovor.status() >= 400) throw new Error(`ekran ne postoji (HTTP ${odgovor ? odgovor.status() : "-"})`);

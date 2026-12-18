@@ -15,7 +15,7 @@ import { stagesHr } from "./stages-messages.hr";
 vi.mock("./stages-api", async (original) => ({ ...(await original<typeof import("./stages-api")>()), readStages: vi.fn(), deleteStage: vi.fn() }));
 
 const stage = (over: Record<string, unknown> = {}) => ({
-  id: "11111111-1111-4111-8111-111111111111", title: "Probna etapa", description: "", dueAt: "2026-10-15T21:59:00Z",
+  id: "11111111-1111-4111-8111-111111111111", title: "Ogledna etapa", description: "", dueAt: "2026-10-15T21:59:00Z",
   state: "not_submitted", everSubmitted: false, submittedRevisionId: null, submittedAt: null, revisionComment: null,
   revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null, ...over,
 });
@@ -74,7 +74,7 @@ describe("StagesCard", () => {
     const click = async (name: string) => act(async () => { [...document.body.querySelectorAll("button")].filter((b) => b.textContent === name).at(-1)?.click(); });
     await click(stagesHr.remove);
     expect(api.deleteStage).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain("Obrisati etapu „Probna etapa”?");
+    expect(document.body.textContent).toContain("Obrisati etapu „Ogledna etapa”?");
     await click(stagesHr.cancel);
     expect(api.deleteStage).not.toHaveBeenCalled();
     await click(stagesHr.remove);

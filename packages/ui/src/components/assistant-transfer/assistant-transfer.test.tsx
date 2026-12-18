@@ -22,8 +22,8 @@ const labels: AssistantTransferProps["labels"] = {
   busy: "Prenosim…",
   disabled: "Prijenos nije dostupan na ovom zadatku.",
 };
-const PARAGRAPH = "Probni grad Ravnica ima tri trga i jednu rijeku.";
-const ANSWER = "Probni grad Ravnica ima četiri trga i jednu rijeku.";
+const PARAGRAPH = "Ogledni grad Ravnica ima tri trga i jednu rijeku.";
+const ANSWER = "Ogledni grad Ravnica ima četiri trga i jednu rijeku.";
 
 let root: Root | undefined;
 let host: HTMLElement | undefined;

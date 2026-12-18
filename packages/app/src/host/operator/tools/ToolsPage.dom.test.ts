@@ -106,7 +106,7 @@ describe("Alati za dijagnostiku i popravak", () => {
     let runs: unknown[] = [OLD_RUN];
     const tools = source(() => ({ status: 200, body: list(runs) }), () => {
       runs = [run("connection_check"), OLD_RUN];
-      return { status: 200, body: runAnswer("connection_check", { actorName: "Iva Probna" }) };
+      return { status: 200, body: runAnswer("connection_check", { actorName: "Iva Ogledna" }) };
     });
     await mount(null, tools.value);
     await click(t.tools.connection_check.run);

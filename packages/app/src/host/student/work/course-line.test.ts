@@ -10,11 +10,11 @@ describe("courseLine", () => {
   });
 
   it("leaves the work type out when the read does not give it", () => {
-    expect(courseLine("Probni kolegij", "2026-11-30T22:59:00.000Z")).toBe("Probni kolegij, rok 30. studenoga 2026. u 23:59");
+    expect(courseLine("Ogledni kolegij", "2026-11-30T22:59:00.000Z")).toBe("Ogledni kolegij, rok 30. studenoga 2026. u 23:59");
   });
 
   it("never shows a raw ISO string: an unreadable deadline is left out", () => {
-    expect(courseLine("Probni kolegij", "nije datum", "Esej")).toBe("Probni kolegij, Esej");
-    expect(courseLine("Probni kolegij", "nije datum")).toBe("Probni kolegij");
+    expect(courseLine("Ogledni kolegij", "nije datum", "Esej")).toBe("Ogledni kolegij, Esej");
+    expect(courseLine("Ogledni kolegij", "nije datum")).toBe("Ogledni kolegij");
   });
 });

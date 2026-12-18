@@ -9,8 +9,8 @@ import EditorPage from "./EditorPage";
 const page = (toolbar?: string) =>
   renderToStaticMarkup(
     createElement(EditorPage, {
-      course: "Probni seminar",
-      title: "Probni rad",
+      course: "Ogledni seminar",
+      title: "Ogledni rad",
       status: createElement("footer", null, "traka"),
       toolbar,
       children: createElement("p", null, "list"),
@@ -43,7 +43,7 @@ describe("EditorPage", () => {
   it("keeps the sheet and the status bar without a toolbar", () => {
     const html = page();
     expect(html).toContain("<article");
-    expect(html).toContain("Probni rad");
+    expect(html).toContain("Ogledni rad");
     expect(html).toContain("traka");
   });
 });

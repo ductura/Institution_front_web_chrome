@@ -31,9 +31,9 @@ const SECOND_HEADING = "33333333-3333-4333-8333-333333333333";
 const DOCUMENT = {
   schemaVersion: 1,
   nodes: [
-    { type: "heading", id: "11111111-1111-4111-8111-111111111112", level: 2, children: [{ type: "text", text: "Probni uvod", marks: [] }] },
+    { type: "heading", id: "11111111-1111-4111-8111-111111111112", level: 2, children: [{ type: "text", text: "Ogledni uvod", marks: [] }] },
     { type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "Sačuvani prvi odlomak.", marks: [] }] },
-    { type: "heading", id: SECOND_HEADING, level: 2, children: [{ type: "text", text: "Probni zaključak", marks: [] }] },
+    { type: "heading", id: SECOND_HEADING, level: 2, children: [{ type: "text", text: "Ogledni zaključak", marks: [] }] },
     { type: "paragraph", id: "44444444-4444-4444-8444-444444444444", children: [{ type: "text", text: "Sačuvani završni odlomak.", marks: ["bold"] }] },
   ],
 };
@@ -84,9 +84,9 @@ afterEach(() => {
 async function mount() {
   await act(async () => root!.render(<SubmittedWorkWorkspace
     assignmentId={ASSIGNMENT} documentId={RECEIPT.documentId} revision={RECEIPT.revision}
-    base="/aplikacija" title="Probni predani rad" byline={{ kind: "Esej", institution: "Probni fakultet" }}
+    base="/aplikacija" title="Ogledni predani rad" byline={{ kind: "Esej", institution: "Ogledni fakultet" }}
     header={<ShellView editable={false} historyAvailable={false}>
-      <WorkspaceTopBarView assignmentId={ASSIGNMENT} base="/aplikacija" title="Probni predani rad"
+      <WorkspaceTopBarView assignmentId={ASSIGNMENT} base="/aplikacija" title="Ogledni predani rad"
         readOnly online theme="dark" onTheme={() => {}} />
       <SnapshotProbe />
     </ShellView>}
@@ -124,9 +124,9 @@ describe("SubmittedWorkWorkspace", () => {
     const before = snapshot!.state.doc.toJSON();
     const headings = [...host.querySelectorAll<HTMLButtonElement>("aside .outline__link")];
     expect(headings.map((button) => button.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining("Probni uvod"), expect.stringContaining("Probni zaključak"),
+      expect.stringContaining("Ogledni uvod"), expect.stringContaining("Ogledni zaključak"),
     ]));
-    await act(async () => { headings.find((button) => button.textContent?.includes("Probni zaključak"))!.click(); });
+    await act(async () => { headings.find((button) => button.textContent?.includes("Ogledni zaključak"))!.click(); });
     expect(snapshot!.state.selection.$from.parent.attrs.nodeId).toBe(SECOND_HEADING);
     expect(snapshot!.state.doc.toJSON()).toEqual(before);
     expect(mode("write").disabled).toBe(true);
@@ -147,8 +147,8 @@ describe("SubmittedWorkWorkspace", () => {
     await act(async () => { host.querySelector<HTMLButtonElement>('[data-student-dock=""] [data-dock="contents"]')!.click(); });
     const drawer = document.querySelector<HTMLDialogElement>("dialog[open]")!;
     expect(drawer).not.toBeNull();
-    expect(drawer.textContent).toContain("Probni uvod");
-    expect(drawer.textContent).toContain("Probni zaključak");
+    expect(drawer.textContent).toContain("Ogledni uvod");
+    expect(drawer.textContent).toContain("Ogledni zaključak");
     expect(drawer.querySelector("[data-submitted-word-count]")?.textContent).toBe("Riječi: 10");
     const backToText = drawer.querySelector<HTMLButtonElement>('[data-student-dock="sheet"] [data-dock="write"]')!;
     expect(backToText.textContent).toBe("Čitaj");

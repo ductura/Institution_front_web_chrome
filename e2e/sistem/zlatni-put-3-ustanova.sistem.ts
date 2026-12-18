@@ -64,7 +64,7 @@ async function writeProfile(page: Page, value: string | null, locked: boolean) {
 }
 
 test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja profil provjera, a nositelj vidi kolegij', async ({ page, browser }) => {
-  const courseName = `Probni seminar o vrtovima na Mjesecu (${randomUUID()})`;
+  const courseName = `Ogledni seminar o vrtovima na Mjesecu (${randomUUID()})`;
   const student = await browser.newPage({ baseURL: webOrigin });
   try {
     const { courseId: demoCourseId, assignmentId } = await test.step('Pronađi demo kolegij i zadatak iz redovnog seeda', async () => {

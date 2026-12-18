@@ -14,8 +14,8 @@ import EditorToolbarFor, { BLOCK_STYLES, blockStyleOf, IDLE, stateOf, TOOLS } fr
  * undo and redo work, also from Ctrl+Z and Ctrl+Y. Invented text only.
  */
 
-const TEXT = "Probna rečenica o kompostu.";
-const NEXT = "Druga probna rečenica.";
+const TEXT = "Ogledna rečenica o kompostu.";
+const NEXT = "Druga ogledna rečenica.";
 let open: Editor[] = [];
 
 function sheet(content: JSONContent[] = [{ type: "paragraph", content: [{ type: "text", text: TEXT }] }]): Editor {

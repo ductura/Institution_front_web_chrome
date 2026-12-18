@@ -20,11 +20,11 @@ function serverCall(status: number, body: unknown, seen: string[] = []) {
 
 // Deliberately not in document order, with repeated text: the list must keep the server's order and every block.
 const SERVER_BLOCKS: readonly ChangeBlock[] = [
-  { kind: "paragraph", text: "Probni odlomak B.", change: "added" },
-  { kind: "heading", level: 2, text: "Probni podnaslov", change: "unchanged" },
-  { kind: "paragraph", text: "Probni odlomak B.", change: "removed" },
-  { kind: "quote", text: "Probni navod.", change: "unchanged" },
-  { kind: "paragraph", text: "Probni odlomak A.", change: "added" },
+  { kind: "paragraph", text: "Ogledni odlomak B.", change: "added" },
+  { kind: "heading", level: 2, text: "Ogledni podnaslov", change: "unchanged" },
+  { kind: "paragraph", text: "Ogledni odlomak B.", change: "removed" },
+  { kind: "quote", text: "Ogledni navod.", change: "unchanged" },
+  { kind: "paragraph", text: "Ogledni odlomak A.", change: "added" },
 ];
 
 describe("changes since the last review (WEB-1704)", () => {

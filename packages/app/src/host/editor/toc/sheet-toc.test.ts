@@ -65,14 +65,14 @@ describe("SheetTocBox", () => {
   it("lists the numbered headings as buttons, the second level indented", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, { onSelect: () => {}, lines: [
       { key: "h1", number: "1", title: "Uvod", level: 1 },
-      { key: "h2", number: "1.1", title: "Probno potpoglavlje", level: 2 },
+      { key: "h2", number: "1.1", title: "Ogledno potpoglavlje", level: 2 },
       { key: "h3", number: "2", title: "", level: 1 },
     ] }));
     expect(html).toContain('aria-label="Sadržaj na listu"');
     expect(html).toContain(">Sadržaj</h2>");
     // Three headings and the line to Literatura (prototype `jumpBib`).
     expect(html.match(/<button type="button"/g)).toHaveLength(4);
-    expect(html).toMatch(/>1\.1\.<\/span><span class="[^"]*">Probno potpoglavlje<\/span>/);
+    expect(html).toMatch(/>1\.1\.<\/span><span class="[^"]*">Ogledno potpoglavlje<\/span>/);
     expect(html).toMatch(/>2\.<\/span><span class="[^"]*">Bez naslova<\/span>/);
     expect(html).not.toContain("·");
   });

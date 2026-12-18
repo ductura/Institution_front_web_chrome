@@ -52,16 +52,16 @@ describe("MK-16: the puno mentorship", () => {
     const declined = send(s, "POST", `${base}/close`, { action: "decline" });
     fits("work.consultation-slot-close.post", declined);
     expect(body(declined)).toMatchObject({ id: SLOT, state: "declined", closing: { reason: null } });
-    expect(body(send(s, "POST", `${base}/close`, { action: "cancel", reason: "Probni razlog." }))).toMatchObject({ state: "cancelled", closing: { reason: "Probni razlog." } });
+    expect(body(send(s, "POST", `${base}/close`, { action: "cancel", reason: "Ogledni razlog." }))).toMatchObject({ state: "cancelled", closing: { reason: "Ogledni razlog." } });
     expect(body(send(s, "POST", `${base}/close`, { action: "withdraw" }))).toMatchObject({ state: "withdrawn", closing: { by: "student", reason: null } });
   });
 
   it("an addition to a record is the text typed, under a new id each time", () => {
     const s = generatedServer("puno");
     const path = `/api/v1/works/${DOKUMENT_T1}/consultation-records/6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c11/additions`;
-    const first = send(s, "POST", path, { text: "Probna dopuna." });
+    const first = send(s, "POST", path, { text: "Ogledna dopuna." });
     fits("work.consultation-additions.post", first);
-    expect(body(first).text).toBe("Probna dopuna.");
+    expect(body(first).text).toBe("Ogledna dopuna.");
     expect(body(send(s, "POST", path, { text: "Druga." })).id).not.toBe(body(first).id);
   });
 });

@@ -24,11 +24,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim parkovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim parkovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -127,9 +127,9 @@ const PROBES: Record<string, Probe> = {
   heading2: async (page) => heading(page, 2),
   heading3: async (page) => heading(page, 3),
   bulletList: async (page) => {
-    await page.keyboard.type("Izmišljena stavka");
+    await page.keyboard.type("Ogledna stavka");
     await page.keyboard.press("Control+Shift+8");
-    await expect(page.locator('.ProseMirror [data-block="bullet-item"]', { hasText: "Izmišljena stavka" })).toBeVisible();
+    await expect(page.locator('.ProseMirror [data-block="bullet-item"]', { hasText: "Ogledna stavka" })).toBeVisible();
   },
   numberedList: async (page) => {
     await page.keyboard.type("Sintetični korak");

@@ -17,7 +17,7 @@ const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, 
 const q = t.requests;
 
 const REQ = (id: string, studentId: string, over: Partial<DeadlineRequest> = {}): DeadlineRequest => ({
-  id, studentId, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: `Probni razlog ${id}.`, state: "pending",
+  id, studentId, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: `Ogledni razlog ${id}.`, state: "pending",
   response: null, decidedBy: null, createdAt: "2026-11-06T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
 });
 
@@ -60,7 +60,7 @@ describe("N13Extensions requests inbox", () => {
     const [first, second] = rows(host);
     expect(first!.textContent).toContain("Ana Horvat");
     expect(first!.textContent).toContain(`${q.proposed} 20. 11. 2026. u 23:59`);
-    expect(first!.textContent).toContain("Probni razlog r-1.");
+    expect(first!.textContent).toContain("Ogledni razlog r-1.");
     expect(second!.textContent).toContain(q.kindLate);
     expect(rows(host)).toHaveLength(2);
     // PRODUCT §5: no figure per student on the page.

@@ -7,7 +7,7 @@ import { groupByYear, mergeTargets, pendingCount, suggestedTarget, type Opening 
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const opening = (n: number, over: Partial<Opening> = {}): Opening => ({
-  courseId: id(n), name: `Probni kolegij ${n}`, academicYear: "2026/2027", aiPolicy: "prohibited",
+  courseId: id(n), name: `Ogledni kolegij ${n}`, academicYear: "2026/2027", aiPolicy: "prohibited",
   openedAt: `2026-10-0${n}T10:00:00.000Z`, state: "pending", resolvedAt: null, mergedInto: null, similarCourseId: null, ...over,
 });
 

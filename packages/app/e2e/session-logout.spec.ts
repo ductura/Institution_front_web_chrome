@@ -27,7 +27,7 @@ async function signedIn(page: Page, role: string) {
     };
   });
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    roles: [role], displayName: "Osoba za test", institution: { displayName: "Probna ustanova" },
+    roles: [role], displayName: "Osoba za test", institution: { displayName: "Ogledna ustanova" },
   } }));
   await page.route("**/api/v1/app-state", (route) => route.fulfill({ json: { state: "running", message: null, changedAt: null } }));
   for (const path of ["health", "ready", "infrastructure/metrics**", "ops/sessions/live**", "ops/events**"]) {

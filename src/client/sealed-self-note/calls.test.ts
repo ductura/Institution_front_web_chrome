@@ -144,7 +144,7 @@ describe("a whole session over a recording server", () => {
       return json(404, { error: "not_found", code: "not_found", messageKey: "errors.notFound", status: 404 });
     });
     const options = { baseUrl: BASE, fetchImpl: server };
-    const content = { text: "Tajna bilješka: probni zaključak broj sedam.", place: { nodeId: "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", offset: 314 } };
+    const content = { text: "Tajna bilješka: ogledni zaključak broj sedam.", place: { nodeId: "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d", offset: 314 } };
 
     // First device: set up, then seal and send.
     const setup = await createKeySetup();
@@ -160,7 +160,7 @@ describe("a whole session over a recording server", () => {
     expect(back.kind === "ready" && (await openNote(unlocked.deviceKey, setup.body.keyId, DOC, back.sealed!))).toEqual(content);
 
     const wire = JSON.stringify(seen);
-    for (const secret of [content.text, "probni", "zaključak", content.place.nodeId, setup.phrase, setup.recovery,
+    for (const secret of [content.text, "ogledni", "zaključak", content.place.nodeId, setup.phrase, setup.recovery,
       normaliseSecret(setup.phrase)!, normaliseSecret(setup.recovery)!]) {
       expect(wire).not.toContain(secret);
     }

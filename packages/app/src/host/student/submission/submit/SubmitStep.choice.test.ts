@@ -19,7 +19,7 @@ vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () 
 vi.mock("./local-hold", () => ({ deviceHasNewer: async () => true, sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Probni tekst rada." }] }] }),
+  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Ogledni tekst rada." }] }] }),
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({ ...(await actual<object>()), submitWork: (...a: unknown[]) => submitWork(...a) }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -36,7 +36,7 @@ async function submitOnce() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Probni rad", stage: { kind: "open" }, dueAt: "2026-12-01T10:00:00.000Z", declarationGate: gateServer(() => CONFIRMED).read }));
+    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-01T10:00:00.000Z", declarationGate: gateServer(() => CONFIRMED).read }));
   });
   await settle();
   await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent === t.submit && !b.closest("dialog"))?.click(); });

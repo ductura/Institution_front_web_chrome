@@ -15,16 +15,16 @@ const DOI = "10.1234/izmisljeno.2026.7";
 const openWork = JSON.parse(generatedDefaults().operation("POST", "/api/v1/evidence/open")!.answer!.body!);
 
 const notice = {
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni esej o čitanju naglas",
-  instructions: "Opišite probno čitanje.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
+  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Ogledni esej o čitanju naglas",
+  instructions: "Opišite ogledno čitanje.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "not_allowed", aiPurposes: [], evidenceProfile: "basic",
   wordMin: 500, wordMax: 1500, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
 };
 
 const article = {
-  type: "article", title: "Izmišljeni članak o čitanju naglas",
+  type: "article", title: "Ogledni članak o čitanju naglas",
   authors: [{ name: "Horvat, Ivana", family: "Horvat", given: "Ivana" }],
-  year: 2021, journal: "Izmišljeni časopis", volume: "12", issue: "3", pages: "45-60",
+  year: 2021, journal: "Ogledni časopis", volume: "12", issue: "3", pages: "45-60",
 };
 
 type Reply = { status: number; json: unknown; wait?: Promise<void> };
@@ -32,10 +32,10 @@ type Reply = { status: number; json: unknown; wait?: Promise<void> };
 async function server(page: Page, replies: Reply[]) {
   const bodies: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-0014" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-0014" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
       { id: ID, title: notice.title, dueAt: notice.dueAt, noticeFirst: false },
     ] }] },
   }));
@@ -113,7 +113,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       const look = dialog.getByRole("button", { name: "Dohvati podatke" });
       const title = dialog.getByRole("textbox", { name: "Naslov", exact: true });
 
-      await title.fill("Probni rukopis");
+      await title.fill("Ogledni rukopis");
       await field.fill("978-0-306-40615-7");
       await look.click();
       await expect(dialog.getByText("Izvor nije pronađen, unesite ga ručno.")).toBeVisible();
@@ -139,7 +139,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       expect(bodies).toHaveLength(3);
       await context.setOffline(false);
 
-      await expect(title).toHaveValue("Probni rukopis");
+      await expect(title).toHaveValue("Ogledni rukopis");
       await dialog.getByRole("button", { name: "Odustani" }).click();
       await expect(dialog).toHaveCount(0);
     });
@@ -161,7 +161,7 @@ test("keyboard only: Tab reaches the field and the lookup, Enter looks up", asyn
 test("editing the identifier while a lookup is pending allows a fresh lookup and ignores the earlier result", async ({ page }) => {
   let releaseEarlier!: () => void;
   const earlier = new Promise<void>((release) => { releaseEarlier = release; });
-  const replacement = { ...article, title: "Drugi izmišljeni članak" };
+  const replacement = { ...article, title: "Drugi ogledni članak" };
   const { dialog, bodies } = await openQuick(page, [
     { status: 200, json: { source: article }, wait: earlier },
     { status: 200, json: { source: replacement } },
@@ -210,13 +210,13 @@ test("manual entry saves to the bibliography without inserting a citation", asyn
   await dialog.getByLabel("Prezime").fill("Horvat");
   await dialog.getByLabel("Ime", { exact: true }).fill("Ivana");
   await dialog.getByLabel("Godina izdanja").fill("2024");
-  await dialog.getByLabel("Naslov", { exact: true }).fill("Izmišljena knjiga");
+  await dialog.getByLabel("Naslov", { exact: true }).fill("Ogledna knjiga");
   await dialog.getByLabel("Mjesto izdanja").fill("Zagreb");
-  await dialog.getByLabel("Nakladnik").fill("Probni nakladnik");
+  await dialog.getByLabel("Nakladnik").fill("Ogledni nakladnik");
   await dialog.getByRole("button", { name: "Dodaj autora" }).click();
   const secondAuthor = dialog.getByRole("group", { name: "Autor 2", exact: true });
   await secondAuthor.getByLabel("Vrsta autora").selectOption("organization");
-  await secondAuthor.getByLabel("Naziv organizacije").fill("Probna organizacija");
+  await secondAuthor.getByLabel("Naziv organizacije").fill("Ogledna organizacija");
   await secondAuthor.getByLabel("Kratica").fill("IZO");
   await secondAuthor.getByRole("button", { name: "Ukloni – Autor 2" }).click();
   await expect(secondAuthor).toHaveCount(0);
@@ -224,7 +224,7 @@ test("manual entry saves to the bibliography without inserting a citation", asyn
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".ProseMirror [data-citation]")).toHaveCount(0);
   await page.keyboard.insertText("@");
-  await expect(page.getByRole("option", { name: "Horvat (2024) Izmišljena knjiga", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Horvat (2024) Ogledna knjiga", exact: true })).toBeVisible();
   expect(bodies).toEqual([]);
 });
 
@@ -238,13 +238,13 @@ test("scanning a photo selects the ISBN and calls the existing lookup", async ({
   });
   const { dialog, bodies } = await openQuick(page, [{
     status: 200,
-    json: { source: { ...article, type: "book", title: "Probna skenirana knjiga" } },
+    json: { source: { ...article, type: "book", title: "Ogledna skenirana knjiga" } },
   }]);
   const chooser = page.waitForEvent("filechooser");
   await dialog.getByRole("button", { name: "Skeniraj crtični kod" }).click();
   await (await chooser).setFiles({ name: "isbn.png", mimeType: "image/png", buffer: Buffer.from("synthetic photo") });
   await expect(dialog.getByLabel("DOI, ISBN ili naslov")).toHaveValue("9780306406157");
-  await expect(dialog.getByLabel("Naslov", { exact: true })).toHaveValue("Probna skenirana knjiga");
+  await expect(dialog.getByLabel("Naslov", { exact: true })).toHaveValue("Ogledna skenirana knjiga");
   expect(bodies).toEqual([{ kind: "isbn", identifier: "9780306406157" }]);
 });
 

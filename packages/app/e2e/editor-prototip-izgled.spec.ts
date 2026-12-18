@@ -19,12 +19,12 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function open(page: Page, workState: "not_started" | "in_progress" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { roles: ["student"], displayName: null, institution: { slug: "demo", displayName: "Izmišljeni fakultet" },
+    json: { roles: ["student"], displayName: null, institution: { slug: "demo", displayName: "Ogledni fakultet" },
       journalScope: SCOPE, sessionTag: "e".repeat(64) },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -62,7 +62,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
     // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
     await editor.focus();
-    await page.keyboard.type("Probna rečenica.");
+    await page.keyboard.type("Ogledna rečenica.");
     expect(await hiddenFocus(page)).toEqual([]);
   });
 
@@ -204,7 +204,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
     const rail = page.locator('aside[aria-label="Struktura rada"]');
-    const name = "Probna analiza gradskih vrtova";
+    const name = "Ogledna analiza gradskih vrtova";
     const heading = editor.locator("h2", { hasText: name });
     const entry = rail.locator(".outline__link", { hasText: name });
     await rail.getByRole("button", { name: "Dodaj poglavlje", exact: true }).click();
@@ -229,14 +229,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.keyboard.type("Ogledni naslov poglavlja");
     await expect(style).toHaveValue("paragraph");
     await style.selectOption({ label: "Poglavlje" });
-    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toBeVisible();
+    await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toBeVisible();
     await expect(style).toHaveValue("heading2");
     await style.selectOption({ label: "Tekst" });
     // The template (L7) opens with its own chapters; only the one turned back here must be gone.
-    await expect(editor.locator("h2", { hasText: "Izmišljeni naslov poglavlja" })).toHaveCount(0);
+    await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toHaveCount(0);
   });
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -245,7 +245,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.keyboard.type("Ogledni naslov poglavlja");
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
@@ -303,12 +303,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-PROTO-JEDNAKO (L4): "Traži naslov" filters the rows.
     await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("nepostojeći izraz");
     await expect(rail.locator(".outline__item")).toHaveCount(0);
-    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("Izmišljeni");
+    await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("Ogledni");
     await expect(rail.locator(".outline__item")).toHaveCount(1);
     await rail.getByRole("searchbox", { name: "Traži naslov u strukturi" }).fill("");
 
     // "…" on the chapter row puts the cursor there and opens "Više radnji" as a popover beside it (L2); Escape gives the focus back to it.
-    const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Izmišljeni naslov poglavlja/ });
+    const more = rail.getByRole("button", { name: /^Radnje za poglavlje: .*Ogledni naslov poglavlja/ });
     await expect(more).toBeVisible();
     await more.click();
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
@@ -539,7 +539,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       const make = (tag: string, attrs: Record<string, string> = {}) => {
         const e = document.createElement(tag);
         for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-        e.textContent = "Probni tekst";
+        e.textContent = "Ogledni tekst";
         pm.appendChild(e);
         return e;
       };
@@ -604,7 +604,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const headingSize = await sheet.locator(":scope > h1").evaluate((h) => parseFloat(getComputedStyle(h).fontSize));
     expect(headingSize).toBeCloseTo(paper.width * .075, 0);
     await expect(sheet.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
-    const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Probni tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
+    const para = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Ogledni tekst"; pm.appendChild(p); const c = getComputedStyle(p); const r = { align: c.textAlign, hyphens: c.hyphens }; p.remove(); return r; });
     expect(para).toEqual({ align: "left", hyphens: "manual" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -625,7 +625,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(paper.radius).toBe("0px");
     expect(paper.shadow).toBe("none");
     expect(paper.width).toBeGreaterThanOrEqual(380);
-    const size = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Probni tekst"; pm.appendChild(p); const s = parseFloat(getComputedStyle(p).fontSize); p.remove(); return s; });
+    const size = await editor.evaluate((pm) => { const p = document.createElement("p"); p.textContent = "Ogledni tekst"; pm.appendChild(p); const s = parseFloat(getComputedStyle(p).fontSize); p.remove(); return s; });
     expect(size).toBeGreaterThanOrEqual(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
@@ -677,7 +677,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
-    await page.keyboard.type("Izmišljeni naslov poglavlja");
+    await page.keyboard.type("Ogledni naslov poglavlja");
     await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
     const rail = page.locator('aside[aria-label="Struktura rada"]');
 

@@ -19,7 +19,7 @@ function editorOf(blocks: number): Editor {
     content: {
       type: "doc",
       content: Array.from({ length: blocks }, (_, i) => ({
-        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Probni odlomak ${i}.` }],
+        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Ogledni odlomak ${i}.` }],
       })),
     },
   });

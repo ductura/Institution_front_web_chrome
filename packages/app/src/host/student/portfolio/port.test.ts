@@ -34,8 +34,8 @@ function fakeReads(over: { courses?: number; work?: number; submission?: Partial
     if (op === "student.assignments.get") {
       if (over.courses) return { ok: false, status: over.courses };
       return { ok: true, status: 200, body: { courses: [
-        { id: id(800), name: "Probni kolegij A", assignments: [1, 2].map((n) => ({ id: id(n), title: `Probni rad ${n}`, dueAt: "2026-12-01T10:00:00Z", noticeFirst: false })) },
-        { id: id(801), name: "Probni kolegij B", assignments: [3, 4].map((n) => ({ id: id(n), title: `Probni rad ${n}`, dueAt: "2026-12-01T10:00:00Z", noticeFirst: false })) },
+        { id: id(800), name: "Ogledni kolegij A", assignments: [1, 2].map((n) => ({ id: id(n), title: `Ogledni rad ${n}`, dueAt: "2026-12-01T10:00:00Z", noticeFirst: false })) },
+        { id: id(801), name: "Ogledni kolegij B", assignments: [3, 4].map((n) => ({ id: id(n), title: `Ogledni rad ${n}`, dueAt: "2026-12-01T10:00:00Z", noticeFirst: false })) },
       ] } };
     }
     if (over.work) return { ok: false, status: over.work };
@@ -57,7 +57,7 @@ it("offers only submitted versions: in-progress, not started and unsigned works 
   const { port, asked } = fakeReads();
   const view = await loadPortfolio(port);
   expect(view).toEqual({ kind: "ready", entries: [{
-    submissionId: id(501), assignmentId: id(1), documentId: id(101), versionId: id(501), title: "Probni rad 1",
+    submissionId: id(501), assignmentId: id(1), documentId: id(101), versionId: id(501), title: "Ogledni rad 1",
     submittedAt: "2026-01-10T10:00:00.000000Z", courseEnded: false,
   }] });
   expect(asked).toEqual([id(1), id(3)]);

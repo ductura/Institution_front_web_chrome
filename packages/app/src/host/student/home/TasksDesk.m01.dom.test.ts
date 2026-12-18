@@ -39,7 +39,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")
 const task = (n: number, kind: TaskRow["kind"], dueIn: number, title: string): TaskRow => ({
   id: id(n),
   title,
-  course: `Probni kolegij ${n % 3}`,
+  course: `Ogledni kolegij ${n % 3}`,
   kind,
   dueAt: new Date(NOW + dueIn).toISOString(),
   extended: false,
@@ -50,12 +50,12 @@ const task = (n: number, kind: TaskRow["kind"], dueIn: number, title: string): T
 
 function scenario(): TaskRow[] {
   return [
-    task(1, "rad", 51 * DAY, "Probni vodeći rad"),
-    task(2, "zadatak", -2 * DAY, "Probni zakašnjeli esej"),
-    task(3, "zadatak", -5 * DAY, "Probni zakašnjeli sažetak"),
-    task(4, "zadatak", 7 * DAY, "Probni esej za tjedan"),
-    task(5, "zadatak", 11 * DAY, "Probni esej za jedanaest dana"),
-    ...Array.from({ length: 14 }, (_, i) => task(6 + i, "zadatak", (20 + i) * DAY, `Probni kasniji zadatak ${i + 1}`)),
+    task(1, "rad", 51 * DAY, "Ogledni vodeći rad"),
+    task(2, "zadatak", -2 * DAY, "Ogledni zakašnjeli esej"),
+    task(3, "zadatak", -5 * DAY, "Ogledni zakašnjeli sažetak"),
+    task(4, "zadatak", 7 * DAY, "Ogledni esej za tjedan"),
+    task(5, "zadatak", 11 * DAY, "Ogledni esej za jedanaest dana"),
+    ...Array.from({ length: 14 }, (_, i) => task(6 + i, "zadatak", (20 + i) * DAY, `Ogledni kasniji zadatak ${i + 1}`)),
   ];
 }
 
@@ -78,7 +78,7 @@ it("M01: 19 unique rows, each once, in Rok prošao 2, Uskoro 2 and Kasnije 15", 
   expect(items).toHaveLength(19);
   expect(new Set(items.map((li) => li.textContent)).size).toBe(19);
   expect(host.querySelectorAll("[data-lead]")).toHaveLength(0);
-  expect([...host.querySelectorAll("li")].filter((li) => li.textContent?.includes("Probni vodeći rad"))).toHaveLength(1);
+  expect([...host.querySelectorAll("li")].filter((li) => li.textContent?.includes("Ogledni vodeći rad"))).toHaveLength(1);
   expect(groupSizes(host)).toEqual([["Rok prošao", 2], ["Uskoro", 2], ["Kasnije", 15]]);
 });
 
@@ -92,7 +92,7 @@ it("M01: the views count Sve 19, Idućih 7 dana 1 (7 days inclusive), Rok proša
   act(() => tab(host, "Idućih 7 dana").click());
   const week = [...host.querySelectorAll("li[data-kind]")];
   expect(week).toHaveLength(1);
-  expect(week[0]!.textContent).toContain("Probni esej za tjedan");
+  expect(week[0]!.textContent).toContain("Ogledni esej za tjedan");
 });
 
 it("M01: the same set read again keeps every row and group in place, so nothing enters twice", async () => {

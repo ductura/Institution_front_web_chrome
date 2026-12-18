@@ -14,8 +14,8 @@ import { LEKTA, type Door } from "./model";
 
 // WEB-LEKTA-POVIJEST: invented text only; the page runs Lekta's real analysis (jsdom has no Worker, so Lekta's own
 // main-thread path runs, with the same result as its worker).
-const V1 = ["Uvod", "Probni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
-const V2 = ["Uvod", "Probni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Drugi probni odlomak o crpkama.", "Zaključak"];
+const V1 = ["Uvod", "Ogledni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Zaključak"];
+const V2 = ["Uvod", "Ogledni odlomak o mjerenju protoka vode u gradskom vodovodu.", "Drugi ogledni odlomak o crpkama.", "Zaključak"];
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -148,8 +148,8 @@ describe("Napredak kroz verzije rada", () => {
 describe("Mentorovi komentari", () => {
   const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   async function withComments(): Promise<File> {
-    const comments = `<w:comments ${W}><w:comment w:id="0" w:author="Mentor Probni"><w:p><w:r><w:t>Prored nije 1,5.</w:t></w:r></w:p></w:comment></w:comments>`;
-    return docxOf(["Probni odlomak."], "rad.docx", [{ name: "word/comments.xml", xml: comments }]);
+    const comments = `<w:comments ${W}><w:comment w:id="0" w:author="Mentor Ogledni"><w:p><w:r><w:t>Prored nije 1,5.</w:t></w:r></w:p></w:comment></w:comments>`;
+    return docxOf(["Ogledni odlomak."], "rad.docx", [{ name: "word/comments.xml", xml: comments }]);
   }
   async function read() {
     await act(async () => { button("Pročitaj komentare")!.click(); });
@@ -162,7 +162,7 @@ describe("Mentorovi komentari", () => {
     expect(status("comments")).toBe("Pročitano komentara: 1.");
     const item = host!.querySelector('ul[aria-label="Zadaci iz mentorovih komentara"] li')!;
     expect(item.textContent).toContain("Prored nije 1,5.");
-    expect(item.textContent).toContain("Autor komentara: Mentor Probni");
+    expect(item.textContent).toContain("Autor komentara: Mentor Ogledni");
     expect(item.textContent).toContain("Otvoreno");
     expect(item.textContent).toContain("Lekta ovo nije provjerila");
     await act(async () => { button("Označi kao obrađeno")!.click(); });

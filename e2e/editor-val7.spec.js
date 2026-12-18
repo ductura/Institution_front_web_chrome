@@ -56,7 +56,7 @@ if (process.env.DUCTURA_STOG === '1') {
 
     test('oznaka iz naredbe /provjera ostaje nakon potvrđenog spremanja i osvježavanja', async ({ page }) => {
       const editor = editorOf(page);
-      const text = `Probni odlomak ${randomUUID()}`;
+      const text = `Ogledni odlomak ${randomUUID()}`;
       const markedText = `${text} [?]`;
       await editor.click();
       await page.keyboard.press('Control+End');

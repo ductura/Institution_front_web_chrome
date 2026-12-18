@@ -117,7 +117,7 @@ function replayHeaders(headers: Record<string, string>) {
 
 test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje je potvrđeno, a rad preživi ponovno pokretanje servera', async ({ browser, context, page }, testInfo) => {
   test.setTimeout(240_000);
-  const sentence = `U probnom vrtu nastaje kompost (VS-1 ${randomUUID()}).`;
+  const sentence = `U oglednom vrtu nastaje kompost (VS-1 ${randomUUID()}).`;
   const shas = repoRevisions();
   await recordSaveChip(context);
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
@@ -163,7 +163,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
     const history = await chipHistory(page);
     expect(history.map(({ text }) => text), 'prije potvrde oznaka kaže „na uređaju”').toContain(ON_DEVICE);
     expect(history.map(({ text }) => text)).not.toContain(ON_SERVER);
-    claims['VS-1.5'] = 'jedinstvena probna rečenica upisana u editor';
+    claims['VS-1.5'] = 'jedinstvena ogledna rečenica upisana u editor';
     claims['VS-1.6'] = `„${ON_DEVICE}” i zapis u IndexedDB prije odgovora poslužitelja`;
     return request;
   });

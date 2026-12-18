@@ -24,7 +24,7 @@ const row = (n: number, name: string, c: string) => ({
 });
 
 test('NF-A-PRIJEDLOZI-ROKOVA-WEB: administrator potvrđuje jedan prijedlog roka, a drugi odbija', async ({ page }) => {
-  const [keep, drop] = ['Probni ljetni rok', 'Probni jesenski rok'];
+  const [keep, drop] = ['Ogledni ljetni rok', 'Ogledni jesenski rok'];
   let pending = [row(1, keep, 'a'), row(2, drop, 'b')];
   const decisions: string[] = [];
   await page.route(api, async (route) => {

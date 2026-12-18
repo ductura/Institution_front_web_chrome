@@ -39,7 +39,7 @@ describe("fetchLegalHolds", () => {
 
   it("maps the provisional shape, a hold twice and a half-released hold to unavailable", async () => {
     const answers = [
-      { holds: [{ id: ID, subject: "Probni kolegij za test", caseReference: "IZM-2026-001", placedAt: "2026-11-20T09:00:00.000Z", placedByName: "Ana Probna", own: true }] },
+      { holds: [{ id: ID, subject: "Ogledni kolegij za test", caseReference: "IZM-2026-001", placedAt: "2026-11-20T09:00:00.000Z", placedByName: "Ana Ogledna", own: true }] },
       { holds: [ACTIVE, ACTIVE] },
       { holds: [{ ...ACTIVE, releasedBy: RELEASER }] },
       { holds: [{ ...ACTIVE, releasedAt: "2026-11-21T10:00:00.000Z" }] },

@@ -14,8 +14,8 @@ const AT = "2026-11-02T09:14:00.000Z";
 const NOTICE: ShownNotice = {
   assignmentId: ID,
   versionNo: 3,
-  title: "Probni zadatak",
-  instructions: "Upute za probni zadatak.",
+  title: "Ogledni zadatak",
+  instructions: "Upute za ogledni zadatak.",
   workType: "essay",
   opensAt: "2026-11-02T08:00:00.000Z",
   dueAt: "2026-11-30T22:59:00.000Z",

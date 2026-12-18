@@ -15,7 +15,7 @@ const row = {
   language: "en",
   assignment_language: "hr",
   exception: "en",
-  title: "Probni seminar",
+  title: "Ogledni seminar",
 };
 
 /** The first query answers the session check, the second the work. */
@@ -37,7 +37,7 @@ describe("DAN-386 one work's language exception read (P02d)", () => {
     const result = await readWorkLanguageException(TOKEN, ID, DOC, withActor);
     expect(result).toEqual({
       kind: "available", assignmentId: ID.toLowerCase(), documentId: DOC,
-      title: "Probni seminar", assignmentLanguage: "hr", exception: "en",
+      title: "Ogledni seminar", assignmentLanguage: "hr", exception: "en",
     });
     // What the page receives goes into its HTML: the student's id must not (QA #1986 c.6861733018).
     expect(JSON.stringify(result).toLowerCase()).not.toContain(STUDENT.toLowerCase());

@@ -17,8 +17,8 @@ describe("editor triggers", () => {
   it("filters sources by word prefix, keeps page notes and passes the author's query through", () => {
     const cite = vi.fn();
     const addSource = vi.fn();
-    const source: Source = { id: "demo", label: "Čavlović (2026)", title: "Probni izvor", search: "Ana Čavlović",
-      notes: [{ id: "bilješka", page: "14", text: "Probna bilješka" }] };
+    const source: Source = { id: "demo", label: "Čavlović (2026)", title: "Ogledni izvor", search: "Ana Čavlović",
+      notes: [{ id: "bilješka", page: "14", text: "Ogledna bilješka" }] };
     const items = triggerItems({ mode: "at", query: "ča", from: 0, to: 3 }, [source], { cite, addSource }, vi.fn());
     expect(items.map(({ label }) => label)).toEqual(["Čavlović (2026)", "Čavlović (2026), str. 14", "Dodaj novi izvor…"]);
     items[1]?.run?.();

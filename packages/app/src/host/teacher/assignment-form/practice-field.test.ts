@@ -14,7 +14,7 @@ import { PracticeReadBack } from "./PracticeField";
 const courseId = "0b7c4f0e-6d1a-4c55-9a3e-2f1d8c9b7a61";
 const requestKey = "5e3a9c2d-8b14-4f7e-a0c6-1d2e3f4a5b6c";
 const draft: AssignmentDraft = {
-  title: "Probni probni esej", workType: "essay", opensAt: "2027-01-10T10:00", dueAt: "2027-01-30T16:00",
+  title: "Ogledni probni esej", workType: "essay", opensAt: "2027-01-10T10:00", dueAt: "2027-01-30T16:00",
   instructions: "", wordMin: "", wordMax: "", aiPurposes: [],
 };
 const base = () => {

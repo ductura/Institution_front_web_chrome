@@ -9,9 +9,9 @@ import { matchesSchema, type Schema } from "./schema-check";
 import { createDeclarationStepPorts } from "./statement";
 
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
-const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je probni izvor najviše pomogao?" };
+const QUESTION = { questionId: "00000000-0000-4000-8000-0000000000e1", text: "Koji Vam je ogledni izvor najviše pomogao?" };
 const OLD_QUESTION_ID = "00000000-0000-4000-8000-0000000000e0";
-const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Probni udžbenik iz metodologije." };
+const ANSWER = { questionId: QUESTION.questionId, questionText: QUESTION.text, text: "Ogledni udžbenik iz metodologije." };
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const DRAFT = {
   baseVersion: 3, revision: 2, form: FORM, ownWork: { confirmed: false },
@@ -20,8 +20,8 @@ const DRAFT = {
   confirm: false,
 };
 const STATE = {
-  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Probni obrazac.",
-  currentForm: { ...FORM, text: "Probni obrazac." }, draft: DRAFT, payload: null, declarationSha256: null, uploads: [],
+  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, draft: DRAFT, payload: null, declarationSha256: null, uploads: [],
   declarationRequired: true, teacherQuestion: QUESTION as typeof QUESTION | null, questionAnswer: null as typeof ANSWER | null,
 };
 type State = typeof STATE;
@@ -79,7 +79,7 @@ describe("the answer in a draft (NF-3 PR-20)", () => {
 
   it("the answer's own write sets it or takes it back (null)", () => {
     expect(nextDraft(as({ ...STATE, questionAnswer: ANSWER }), { questionAnswer: null })).toMatchObject({ questionAnswer: null });
-    const body = nextDraft(as(STATE), { questionAnswer: { questionId: QUESTION.questionId, text: "Probni odgovor." } });
+    const body = nextDraft(as(STATE), { questionAnswer: { questionId: QUESTION.questionId, text: "Ogledni odgovor." } });
     expect(matchesSchema(PUT_SCHEMA, body)).toBe(true);
   });
 });
@@ -97,15 +97,15 @@ describe("the answer through the statement port (NF-3 PR-20)", () => {
     const s = answeringServer(STATE);
     const { statement } = createDeclarationStepPorts(s.call);
     await statement.read(ASSIGNMENT);
-    expect(await statement.saveAnswer(ASSIGNMENT, { questionId: QUESTION.questionId, text: "Probni odgovor." })).toEqual({ kind: "saved" });
+    expect(await statement.saveAnswer(ASSIGNMENT, { questionId: QUESTION.questionId, text: "Ogledni odgovor." })).toEqual({ kind: "saved" });
     const put = s.sent.find((r) => r.method === "PUT");
     expect(matchesSchema(PUT_SCHEMA, put?.body)).toBe(true);
-    expect(put?.body).toMatchObject({ baseVersion: 4, revision: 2, confirm: false, questionAnswer: { questionId: QUESTION.questionId, text: "Probni odgovor." } });
-    expect(await statement.read(ASSIGNMENT)).toMatchObject({ answer: { text: "Probni odgovor." } });
+    expect(put?.body).toMatchObject({ baseVersion: 4, revision: 2, confirm: false, questionAnswer: { questionId: QUESTION.questionId, text: "Ogledni odgovor." } });
+    expect(await statement.read(ASSIGNMENT)).toMatchObject({ answer: { text: "Ogledni odgovor." } });
 
     // The help is saved later: the answer goes along unchanged.
     await statement.saveHumanHelp(ASSIGNMENT, { kind: "none", text: "" });
-    expect(s.sent.filter((r) => r.method === "PUT").at(-1)?.body).toMatchObject({ questionAnswer: { text: "Probni odgovor." } });
+    expect(s.sent.filter((r) => r.method === "PUT").at(-1)?.body).toMatchObject({ questionAnswer: { text: "Ogledni odgovor." } });
 
     expect(await statement.saveAnswer(ASSIGNMENT, null)).toEqual({ kind: "saved" });
     expect(s.sent.filter((r) => r.method === "PUT").at(-1)?.body).toMatchObject({ questionAnswer: null });
@@ -120,7 +120,7 @@ describe("the answer through the statement port (NF-3 PR-20)", () => {
       const s = server((method) => (method === "GET" ? json(200, STATE) : answer.clone()));
       const { statement } = createDeclarationStepPorts(s.call);
       await statement.read(ASSIGNMENT);
-      expect(await statement.saveAnswer(ASSIGNMENT, { questionId: QUESTION.questionId, text: "Probni odgovor." }), kind).toEqual({ kind });
+      expect(await statement.saveAnswer(ASSIGNMENT, { questionId: QUESTION.questionId, text: "Ogledni odgovor." }), kind).toEqual({ kind });
     }
   });
 });

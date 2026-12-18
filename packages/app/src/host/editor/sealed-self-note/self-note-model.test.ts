@@ -92,7 +92,7 @@ describe("first use, then a second computer", () => {
     const setup = (setupView as Extract<View, { kind: "setup" }>).setup;
     const opened = asOpen(await confirmSetup(p1, DOC, setup));
     expect(first.vault.has()).toBe(true);
-    const text = "Sljedeće: probna tablica u drugom poglavlju.";
+    const text = "Sljedeće: ogledna tablica u drugom poglavlju.";
     const saved = asOpen(viewOf(await save(p1, DOC, opened, text, PLACE)));
     expect(saved.notice).toBe("saved");
 
@@ -112,7 +112,7 @@ describe("first use, then a second computer", () => {
     expect(there.via).toBe("phrase");
 
     const wire = JSON.stringify(server.seen);
-    for (const secret of [text, "probna", PLACE.nodeId, setup.phrase, setup.recovery, normaliseSecret(setup.phrase)!, normaliseSecret(setup.recovery)!]) {
+    for (const secret of [text, "ogledna", PLACE.nodeId, setup.phrase, setup.recovery, normaliseSecret(setup.phrase)!, normaliseSecret(setup.recovery)!]) {
       expect(wire).not.toContain(secret);
     }
     expect(server.seen.some((s) => /\/self-note(?:$|\?)/.test(s.path) || /\/works\/[^/]+\/self-note/.test(s.path))).toBe(false);
@@ -123,7 +123,7 @@ describe("first use, then a second computer", () => {
     const p1 = port(server, device());
     const setup = (await startSetup(p1) as Extract<View, { kind: "setup" }>).setup;
     const opened = asOpen(await confirmSetup(p1, DOC, setup));
-    await save(p1, DOC, opened, "Probna bilješka.", null);
+    await save(p1, DOC, opened, "Ogledna bilješka.", null);
 
     const p2 = port(server, device("sesija-2"));
     const locked = await load(p2, DOC) as Extract<View, { kind: "locked" }>;
@@ -138,12 +138,12 @@ describe("first use, then a second computer", () => {
     const done = asOpen(await confirmRenew(p2, DOC, renew));
     expect(done.notice).toBe("renewDone");
     expect(server.state.key?.version).toBe(2);
-    expect(done.note).toEqual({ text: "Probna bilješka.", place: null });
+    expect(done.note).toEqual({ text: "Ogledna bilješka.", place: null });
 
     const p3 = port(server, device("sesija-3"));
     const again = await load(p3, DOC) as Extract<View, { kind: "locked" }>;
     expect(await unlock(p3, DOC, again.key, setup.phrase)).toEqual({ error: "unlockWrong" });
-    expect(asOpen(viewOf(await unlock(p3, DOC, again.key, renew.setup.phrase))).note?.text).toBe("Probna bilješka.");
+    expect(asOpen(viewOf(await unlock(p3, DOC, again.key, renew.setup.phrase))).note?.text).toBe("Ogledna bilješka.");
   }, 90_000);
 });
 
@@ -190,7 +190,7 @@ describe("starting over (S2)", () => {
     const p = port(server, dev);
     const setup = (await startSetup(p) as Extract<View, { kind: "setup" }>).setup;
     const opened = asOpen(await confirmSetup(p, DOC, setup));
-    await save(p, DOC, opened, "Stara probna poruka.", null);
+    await save(p, DOC, opened, "Stara ogledna poruka.", null);
     const fresh = port(server, device("druga"));
     const locked = await load(fresh, DOC) as Extract<View, { kind: "locked" }>;
     expect(viewOf(await reset(fresh, DOC, locked.key))).toEqual({ kind: "noKey" });
@@ -241,9 +241,9 @@ describe("saving", () => {
     const before = server.seen.length;
     expect(await save(p, DOC, opened, "", null)).toEqual({ error: "empty" });
     expect(await save(p, DOC, opened, " \n\t ", null)).toEqual({ error: "empty" });
-    expect(await save(p, DOC, opened, "Probno \u0085x", null)).toEqual({ error: "notAllowed" });
+    expect(await save(p, DOC, opened, "Ogledno \u0085x", null)).toEqual({ error: "notAllowed" });
     for (const code of [0x200e, 0x200f, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069]) {
-      expect(await save(p, DOC, opened, `Probno ${String.fromCodePoint(code)}x`, null)).toEqual({ error: "notAllowed" });
+      expect(await save(p, DOC, opened, `Ogledno ${String.fromCodePoint(code)}x`, null)).toEqual({ error: "notAllowed" });
     }
     expect(server.seen.length).toBe(before);
   });
@@ -268,7 +268,7 @@ describe("saving", () => {
     const other = (await createKeySetup()).body;
     const { ifVersion: _, ...rest } = other;
     server.state.key = { ...rest, version: 3, updatedAt: "2026-11-24T09:00:00.000Z" };
-    expect(viewOf(await save(p, DOC, opened, "Probno.", null))).toMatchObject({ kind: "locked", notice: "changedElsewhere" });
+    expect(viewOf(await save(p, DOC, opened, "Ogledno.", null))).toMatchObject({ kind: "locked", notice: "changedElsewhere" });
     expect(dev.vault.has()).toBe(false);
   });
 });

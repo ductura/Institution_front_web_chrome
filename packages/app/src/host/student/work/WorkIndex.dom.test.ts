@@ -11,8 +11,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 const A1 = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01";
 const A2 = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
 const ASSIGNMENTS = { courses: [
-  { name: "Probni kolegij", assignments: [{ id: A1, title: "Probni esej", dueAt: "2099-01-10T12:00:00.000Z", noticeFirst: false }] },
-  { name: "Drugi probni kolegij", assignments: [{ id: A2, title: "Probni seminar", dueAt: "2099-02-10T12:00:00.000Z", noticeFirst: false }] },
+  { name: "Ogledni kolegij", assignments: [{ id: A1, title: "Ogledni esej", dueAt: "2099-01-10T12:00:00.000Z", noticeFirst: false }] },
+  { name: "Drugi ogledni kolegij", assignments: [{ id: A2, title: "Ogledni seminar", dueAt: "2099-02-10T12:00:00.000Z", noticeFirst: false }] },
 ] };
 const WORK = { assignments: [{ assignmentId: A1, workState: "in_progress" }, { assignmentId: A2, workState: "in_progress" }] };
 vi.mock("../../../../../../src/client/api.ts", async (original) => ({
@@ -50,12 +50,12 @@ describe("/student/nastavi-pisati with several works in progress", () => {
     expect(cards).toHaveLength(2);
     const links = Array.from(list.querySelectorAll<HTMLAnchorElement>("a"));
     expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
-      t.openFor.replace("{title}", "Probni esej"), t.openFor.replace("{title}", "Probni seminar"),
+      t.openFor.replace("{title}", "Ogledni esej"), t.openFor.replace("{title}", "Ogledni seminar"),
     ]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/student/radni-prostor/${A1}`, `/aplikacija/student/radni-prostor/${A2}`]);
     // The link is described by the card's meta line: the course and the deadline.
     const meta = document.getElementById(links[0]!.getAttribute("aria-describedby")!)!;
-    expect(meta.textContent).toContain("Probni kolegij");
+    expect(meta.textContent).toContain("Ogledni kolegij");
     expect(meta.textContent).toContain(t.due);
   });
 

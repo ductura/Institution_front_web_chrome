@@ -18,14 +18,14 @@ test("source form opens by keyboard, reports errors, adds a source and returns f
   const { violations } = await new AxeBuilder({ page }).include('[aria-label="Dodaj izvor"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) }))).toEqual([]);
 
-  await form.getByLabel("Naslov").fill("Probni mrežni izvor");
+  await form.getByLabel("Naslov").fill("Ogledni mrežni izvor");
   await form.getByLabel("Godina izdanja").fill("2026");
   await form.getByLabel("Prezime").fill("Autor A");
   await form.getByLabel("Ime", { exact: true }).fill("Demo");
   await form.getByLabel("Mrežna adresa").fill("https://izvor.example/");
   await form.getByLabel("Datum pristupa").fill("2026-11-20");
   await form.getByRole("button", { name: "Samo u literaturu" }).click();
-  await expect(example.getByText("Probni mrežni izvor")).toBeVisible();
+  await expect(example.getByText("Ogledni mrežni izvor")).toBeVisible();
   await expect(trigger).toBeFocused();
   await trigger.press("Enter");
   await type.press("Escape");

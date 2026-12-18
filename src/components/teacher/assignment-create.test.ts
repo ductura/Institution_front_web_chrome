@@ -9,7 +9,7 @@ const KEY = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const draft: AssignmentDraft = {
   title: " Izborni sustavi u Europi ",
-  instructions: "Usporedi dva probna izborna sustava.",
+  instructions: "Usporedi dva ogledna izborna sustava.",
   workType: "seminar_paper",
   opensAt: "2026-11-02T09:00",
   dueAt: "2026-11-30T23:59",

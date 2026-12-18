@@ -16,7 +16,7 @@ import { storableDocumentV3 } from "./storable-text";
  */
 
 const SOURCE = {
-  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Probni izvor", year: 2020,
+  id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Ogledni izvor", year: 2020,
   authors: [{ kind: "person", family: "Prezime", given: "Ime" }], place: "Zagreb", publisher: "Nakladnik",
 } as const;
 
@@ -28,7 +28,7 @@ const STORED = {
     children: [
       { type: "text", text: "Uvod", marks: [] },
       { type: "citation", sourceId: SOURCE.id, locator: "str. 7" },
-      { type: "footnote", text: "Probna bilješka." },
+      { type: "footnote", text: "Ogledna bilješka." },
     ],
   }],
 } as unknown as CanonicalDocumentV3;

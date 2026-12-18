@@ -85,7 +85,7 @@ describe("NF-A-TRAG-PRISTUPA-WEB page", () => {
     const headers = [...host!.querySelectorAll("th[scope='col']")].map((th) => th.textContent);
     expect(headers).toEqual([t.when, t.who, t.role, t.work, t.surface]);
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(50);
-    for (const part of ["Ana Probna", "Ivo Primjerić", t.reviewer, t.unnamed, t.untitled, t.roles.teacher, t.roles.mentor, t.roles.peer_reviewer, "Student: Marta Testić", "Probni kolegij iz metodologije, 2026./2027.", t.workId(WORK.esej), t.privacy]) {
+    for (const part of ["Ana Ogledna", "Ivo Primjerić", t.reviewer, t.unnamed, t.untitled, t.roles.teacher, t.roles.mentor, t.roles.peer_reviewer, "Student: Marta Testić", "Ogledni kolegij iz metodologije, 2026./2027.", t.workId(WORK.esej), t.privacy]) {
       expect(text(), part).toContain(part);
     }
     // The anonymous reviewer's row offers no filter by person: there is no person to show.
@@ -113,10 +113,10 @@ describe("NF-A-TRAG-PRISTUPA-WEB page", () => {
     const srv = fakeTrailServer();
     await show("admin", srv.call);
     await click(button(t.next));
-    await click([...host!.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Ana Probna"))!.querySelector("button")!);
+    await click([...host!.querySelectorAll("tbody tr")].find((row) => row.textContent?.includes("Ana Ogledna"))!.querySelector("button")!);
     expect(srv.queries.at(-1)).toEqual({ personId: PERSON.ana });
     expect(field(t.filterPerson).value).toBe(PERSON.ana);
-    expect([...host!.querySelectorAll("tbody tr")].every((row) => row.textContent?.includes("Ana Probna"))).toBe(true);
+    expect([...host!.querySelectorAll("tbody tr")].every((row) => row.textContent?.includes("Ana Ogledna"))).toBe(true);
     await click(button(t.onlyThisWork));
     expect(srv.queries.at(-1)).toEqual({ personId: PERSON.ana, documentId: expect.any(String) });
     await type(t.filterFrom, "10. 12. 2026.");

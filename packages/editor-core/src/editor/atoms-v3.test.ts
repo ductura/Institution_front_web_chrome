@@ -24,7 +24,7 @@ const DOC = {
       id: P,
       children: [
         { type: "text", text: "Ab", marks: [] },
-        { type: "citation", sourceId: SRC, locator: "str. 12", via: "Probni, 1973", rq: RQ },
+        { type: "citation", sourceId: SRC, locator: "str. 12", via: "Ogledni, 1973", rq: RQ },
         { type: "footnote", text: "Objašnjenje." },
         { type: "crossReference", targetId: H },
         { type: "citation", sourceId: SRC },

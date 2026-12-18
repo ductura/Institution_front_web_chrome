@@ -15,7 +15,7 @@ const B = "22222222-2222-4222-8222-222222222222";
 const C = "33333333-3333-4333-8333-333333333333";
 const O = "44444444-4444-4444-8444-444444444444";
 const pc = (id: string, name: string, action: string) => ({ sourceCourseId: id, name, aiPolicy: "prohibited", holderId: O, groups: ["Grupa 1"], action, courseId: action === "create" ? null : O });
-const PREVIEW = { academicYear: "2027/2028", sourceYear: "2026/2027", courses: [pc(A, "Probni seminar", "create"), pc(B, "Probna vježba", "exists"), pc(C, "Drugi kolegij", "create")], settings: { facultyRules: [], milestoneTemplate: null, workTemplates: [] } };
+const PREVIEW = { academicYear: "2027/2028", sourceYear: "2026/2027", courses: [pc(A, "Ogledni seminar", "create"), pc(B, "Ogledna vježba", "exists"), pc(C, "Drugi kolegij", "create")], settings: { facultyRules: [], milestoneTemplate: null, workTemplates: [] } };
 const OPENING = { courseId: O, name: "Nastavnikov kolegij", academicYear: "2027/2028", aiPolicy: "prohibited", openedBy: O, openedAt: "2027-10-01T10:00:00.000Z", state: "pending", resolvedAt: null, mergedInto: null, similarCourseId: null };
 
 let root: Root | null = null;
@@ -120,10 +120,10 @@ describe("Nova akademska godina", () => {
     await click("Dalje");
     expect(text()).toContain("Korak 2 od 4");
     // Only the course the server would create has a box.
-    expect(box("Prenesi kolegij Probna vježba")).toBeUndefined();
+    expect(box("Prenesi kolegij Ogledna vježba")).toBeUndefined();
     await click("Dalje");
     expect(text()).toContain("Odaberite barem jedan kolegij");
-    await act(async () => { box("Prenesi kolegij Probni seminar").click(); });
+    await act(async () => { box("Prenesi kolegij Ogledni seminar").click(); });
     await click("Dalje");
     expect(text()).toContain("Korak 3 od 4");
     expect(text()).toContain("Nastavnikov kolegij");
@@ -141,7 +141,7 @@ describe("Nova akademska godina", () => {
     stub({ open: () => Response.json({ academicYear: "2027/2028", courses: [{ sourceCourseId: B, courseId: O }] }) });
     await mount();
     await click("Dalje");
-    await act(async () => { box("Prenesi kolegij Probni seminar").click(); });
+    await act(async () => { box("Prenesi kolegij Ogledni seminar").click(); });
     await click("Dalje"); await click("Dalje");
     await click("Otvori godinu");
     expect(text()).toContain("Ishod se nije mogao potvrditi");
@@ -152,7 +152,7 @@ describe("Nova akademska godina", () => {
     stub({ open: () => Response.json({ academicYear: "2027/2028", courses: [{ sourceCourseId: A, courseId: O }, { sourceCourseId: A, courseId: O }] }) });
     await mount();
     await click("Dalje");
-    await act(async () => { box("Prenesi kolegij Probni seminar").click(); box("Prenesi kolegij Drugi kolegij").click(); });
+    await act(async () => { box("Prenesi kolegij Ogledni seminar").click(); box("Prenesi kolegij Drugi kolegij").click(); });
     await click("Dalje"); await click("Dalje");
     await click("Otvori godinu");
     expect(text()).toContain("Ishod se nije mogao potvrditi");
@@ -170,7 +170,7 @@ describe("Nova akademska godina", () => {
     stub({ openings: () => Response.json({ courses: [], truncated: true }) });
     await mount();
     await click("Dalje");
-    await act(async () => { box("Prenesi kolegij Probni seminar").click(); });
+    await act(async () => { box("Prenesi kolegij Ogledni seminar").click(); });
     await click("Dalje");
     expect(text()).toContain("popis možda nije potpun");
     expect(text()).not.toContain("još nisu otvorili nijedan kolegij");
@@ -181,7 +181,7 @@ describe("Nova akademska godina", () => {
     stub({ preview: () => { previews += 1; return Response.json(PREVIEW); }, open: () => Response.json({ error: "conflict" }, { status: 409 }) });
     await mount();
     await click("Dalje");
-    await act(async () => { box("Prenesi kolegij Probni seminar").click(); });
+    await act(async () => { box("Prenesi kolegij Ogledni seminar").click(); });
     await click("Dalje"); await click("Dalje");
     await click("Otvori godinu");
     expect(text()).toContain("Pregled kolegija se u međuvremenu promijenio");
@@ -193,7 +193,7 @@ describe("Nova akademska godina", () => {
     stub({ open: () => Response.json({ error: "forbidden" }, { status: 403 }) });
     await mount();
     await click("Dalje");
-    await act(async () => { box("Prenesi kolegij Probni seminar").click(); });
+    await act(async () => { box("Prenesi kolegij Ogledni seminar").click(); });
     await click("Dalje"); await click("Dalje");
     await click("Otvori godinu");
     expect(text()).toContain("Godinu može otvoriti samo administrator");

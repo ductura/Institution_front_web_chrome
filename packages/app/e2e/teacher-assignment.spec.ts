@@ -16,7 +16,7 @@ const { newVersion, workLanguageException } = messagesHr.teacher;
 const course = fixtures["teacher.courses.get"].courses[0]!;
 const current = {
   assignmentId: "a04d5e6f-7081-4c93-9da4-e5f607182904", courseId: course.id, versionNo: 2,
-  title: "Probni seminar", instructions: "Upute za probni zadatak.", workType: "seminar_paper",
+  title: "Ogledni seminar", instructions: "Upute za ogledni zadatak.", workType: "seminar_paper",
   opensAt: "2026-10-01T06:00:00.000Z", dueAt: "2027-01-31T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["proofreading"], evidenceProfile: "basic", importAllowed: false, wordMin: 1500, wordMax: 2500,
 };
@@ -29,7 +29,7 @@ async function teacherSession(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: {
       roles: ["teacher"], displayName: null,
-      institution: { slug: "izmisljeni-fakultet", displayName: "Probni fakultet" },
+      institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
       journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
     },
   }));
@@ -45,7 +45,7 @@ test("teacher selects a course and sees publication only after the API confirms 
   const confirmed = new Promise<void>((resolve) => { confirm = resolve; });
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, async (route) => {
     expect(route.request().method()).toBe("POST");
-    expect(route.request().postDataJSON()).toMatchObject({ title: "Probni novi zadatak", aiPolicy: course.aiPolicy });
+    expect(route.request().postDataJSON()).toMatchObject({ title: "Ogledni novi zadatak", aiPolicy: course.aiPolicy });
     await confirmed;
     await route.fulfill({ status: 201, json: { id: "12345678-0000-4000-8000-000000000001" } });
   });
@@ -57,7 +57,7 @@ test("teacher selects a course and sees publication only after the API confirms 
   await expect(choice).toBeChecked();
   await page.getByRole("button", { name: wizard.next, exact: true }).click();
   await expect(page).toHaveURL(`${newPath}?kolegij=${course.id}`);
-  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Probni novi zadatak");
+  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni novi zadatak");
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByRole("button", { name: "Pregled i objava" }).click();
@@ -104,12 +104,12 @@ test("teacher publishes the next version and the return link stays in the Chrome
   const confirmed = new Promise<void>((resolve) => { confirm = resolve; });
   await page.route(`${assignmentApi}/versions`, async (route) => {
     expect(route.request().method()).toBe("POST");
-    expect(route.request().postDataJSON()).toMatchObject({ expectedVersion: 2, title: "Probni seminar s novim naslovom" });
+    expect(route.request().postDataJSON()).toMatchObject({ expectedVersion: 2, title: "Ogledni seminar s novim naslovom" });
     await confirmed;
     await route.fulfill({ status: 201, json: { assignmentId: current.assignmentId, versionNo: 3 } });
   });
   await page.goto(`${teacherPath}/uredi`);
-  await page.getByLabel(assignment.title, { exact: true }).fill("Probni seminar s novim naslovom");
+  await page.getByLabel(assignment.title, { exact: true }).fill("Ogledni seminar s novim naslovom");
   const published = page.getByText(newVersion.published.replace("{n}", "3"), { exact: true });
   try {
     await page.getByRole("button", { name: newVersion.publish.replace("{n}", "3") }).click();
@@ -132,7 +132,7 @@ test("version conflict reloads the current version before another write", async 
     return route.fulfill({ status: 409, json: { code: "version_conflict" } });
   });
   await page.goto(`${teacherPath}/uredi`);
-  await page.getByLabel(assignment.title, { exact: true }).fill("Zastarjela izmjena probnog seminara");
+  await page.getByLabel(assignment.title, { exact: true }).fill("Zastarjela izmjena oglednog seminara");
   await page.getByRole("button", { name: newVersion.publish.replace("{n}", "3") }).click();
   await expect(page.getByRole("alert").filter({ hasText: newVersion.errors.conflict })).toBeVisible();
   await page.getByText(newVersion.reload, { exact: true }).click();
@@ -198,7 +198,7 @@ test("form (WEB-2146): errors are listed in one box, nothing is published before
   await expect(page.locator("#wz-err")).toContainText("Obrazac ima pogreške: naslov je obavezan");
   await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveAttribute("aria-invalid", "true");
 
-  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Probni zadatak za povratak");
+  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni zadatak za povratak");
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("5. 1. 2027. 10:00");
   await review.click();
@@ -208,7 +208,7 @@ test("form (WEB-2146): errors are listed in one box, nothing is published before
   await review.click();
   await expect(page.getByRole("button", { name: "Objavi zadatak" })).toBeVisible();
   await page.getByRole("button", { name: "Natrag na obrazac" }).click();
-  await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveValue("Probni zadatak za povratak");
+  await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveValue("Ogledni zadatak za povratak");
   await expect(page.getByLabel("Otvaranje", { exact: true })).toHaveValue("10. 1. 2027. 10:00");
 });
 

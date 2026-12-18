@@ -9,7 +9,7 @@ import { reviewDocOf } from "./model";
 // PERF-12: the checks worker gives the same findings as the checks here, and any failure of it falls back to here.
 const doc = reviewDocOf([
   { kind: "heading", text: "Uvod", level: 1 },
-  { kind: "paragraph", text: "Probni grad ima 12 000 stanovnika i uvijek je bio super mjesto [?]." },
+  { kind: "paragraph", text: "Ogledni grad ima 12 000 stanovnika i uvijek je bio super mjesto [?]." },
 ]);
 const expected = runChecks(doc, null, {});
 

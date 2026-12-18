@@ -12,7 +12,7 @@ import { assignmentFormHr as f } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const HOST = { base: BASE, page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
-const course = { id: "c1", name: "Probni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
+const course = { id: "c1", name: "Ogledni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
 
 describe("AssignmentForm review: the student's notice (F4-NAS-R09)", () => {
   let root: Root | undefined;
@@ -33,7 +33,7 @@ describe("AssignmentForm review: the student's notice (F4-NAS-R09)", () => {
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(AssignmentForm, { course, loadGroups: async () => ({ kind: "ready", groups: [] }) } as never)));
     });
-    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Probni seminar");
+    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Ogledni seminar");
     const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     await typeInto(when[0]!, "2027-01-10T10:00");
     await typeInto(when[1]!, "2027-01-30T16:00");

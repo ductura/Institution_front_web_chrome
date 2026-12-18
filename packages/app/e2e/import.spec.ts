@@ -15,7 +15,7 @@ type Answers = { preview: Reply; confirm: Reply };
 const PREVIEW: Reply = { status: 201, json: {
   importId: IMPORT, manifestSha256: "b".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
   content: { schemaVersion: 2, sources: [], nodes: [
-    { type: "paragraph", id: NODE, children: [{ type: "text", text: "Probni uvezeni odlomak o čitanju naglas.", marks: [] }] },
+    { type: "paragraph", id: NODE, children: [{ type: "text", text: "Ogledni uvezeni odlomak o čitanju naglas.", marks: [] }] },
   ] },
   traces: [], rawByteLength: 12, fileName: "izmisljeni-rad.docx", baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
 } };
@@ -74,13 +74,13 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(dialog.getByRole("heading", { name: "Pregled uvoza" })).toBeVisible();
       await expect(dialog.getByText("izmisljeni-rad.docx, 6 riječi")).toBeVisible();
       await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
-      await expect(page.locator(".ProseMirror").first()).not.toContainText("Probni uvezeni odlomak");
+      await expect(page.locator(".ProseMirror").first()).not.toContainText("Ogledni uvezeni odlomak");
       await axe(page, info, `import-preview-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
 
       await press(page, "Potvrdi uvoz");
       await expect(dialog).toHaveCount(0);
-      await expect(page.locator(".ProseMirror").first()).toContainText("Probni uvezeni odlomak o čitanju naglas.");
+      await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
       await expect(page.getByText("Uvezeno 6 riječi, označeno kao uvezeno.")).toBeAttached();
       expect(asked).toEqual(["preview", "confirm"]);
     });
@@ -121,7 +121,7 @@ test.describe("ED-20 Uvezi tekst iz datoteke, odgovori poslužitelja", () => {
     await press(page, "Potvrdi uvoz");
     await expect(dialog.getByRole("alert")).toHaveText("Rad se u međuvremenu promijenio. Odaberite datoteku ponovno.");
     await expect(dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)")).toBeVisible();
-    await expect(page.locator(".ProseMirror").first()).not.toContainText("Probni uvezeni odlomak");
+    await expect(page.locator(".ProseMirror").first()).not.toContainText("Ogledni uvezeni odlomak");
   });
 
   test("offline the import asks for the network", async ({ page, context }) => {

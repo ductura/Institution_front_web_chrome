@@ -25,7 +25,7 @@ test("sorts projected events chronologically and shows the confirmed submission"
       { kind: "submission", revision: 42, savedMinute: `${day}T11:00:00.000Z`, afterDeadline: false },
       { kind: "checkpoint", revision: 42, savedMinute: `${day}T10:00:00.000Z` },
     ],
-    milestones: [{ id: courseId, title: "Probni nacrt", description: "", state: "open", dueAt: `${day}T08:00:00.000Z` }],
+    milestones: [{ id: courseId, title: "Ogledni nacrt", description: "", state: "open", dueAt: `${day}T08:00:00.000Z` }],
     slots: [{ id: courseId, state: "confirmed", proposedAt: `${day}T09:00:00.000Z`, startsAt: `${day}T12:00:00.000Z` }],
   });
   await expect(page.getByRole("region", { name: "Stanje rada" })).toContainText("Rad je predan");
@@ -33,7 +33,7 @@ test("sorts projected events chronologically and shows the confirmed submission"
   await page.getByRole("button", { name: "Vremenska crta" }).click();
   const timeline = page.getByRole("dialog", { name: "Vremenska crta rada" });
   await expect(timeline.getByRole("listitem")).toHaveText([
-    /Rok etape: Probni nacrt/, /Zatražene konzultacije/, /Verzija na poslužitelju: 42/,
+    /Rok etape: Ogledni nacrt/, /Zatražene konzultacije/, /Verzija na poslužitelju: 42/,
     /Rad predan: 42/, /Potvrđeni termin konzultacija/,
   ]);
   await page.keyboard.press("Escape");
@@ -59,9 +59,9 @@ test("shows the roster with groups and per-assignment state only when a course i
   await mount(page, {
     role: "teacher",
     courses: [{
-      id: courseId, name: "Probni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited",
+      id: courseId, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited",
       assignments: [{
-        id: assignmentId, title: "Probni seminar", workType: "seminar_paper", currentVersion: 1, enrolledStudents: 1,
+        id: assignmentId, title: "Ogledni seminar", workType: "seminar_paper", currentVersion: 1, enrolledStudents: 1,
         opensAt: "2026-11-19T08:00:00.000Z", dueAt: "2026-12-01T10:00:00.000Z",
       }],
     }],
@@ -72,5 +72,5 @@ test("shows the roster with groups and per-assignment state only when a course i
   });
   await page.getByRole("button", { name: "Moji studenti" }).click();
   await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Demo Kompost · Grupa A");
-  await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Probni seminar · Rad je predan");
+  await expect(page.getByRole("dialog", { name: "Moji studenti" })).toContainText("Ogledni seminar · Rad je predan");
 });

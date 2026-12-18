@@ -157,7 +157,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
   test('WEB-14: piše, sinkronizira, ostaje nakon osvježavanja', async ({ browser, page }) => {
     await openWork(page, assignmentId);
-    const text = line('Probni odlomak o kompostu');
+    const text = line('Ogledni odlomak o kompostu');
     await writeParagraph(page, text);
     // SYNCING may pass too fast to see; SYNCED is the claim that matters (B-6).
     await expect(saveChipOf(page)).toHaveText(new RegExp(`${SYNCING}|${SYNCED}`));
@@ -176,7 +176,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
   test('WEB-14: bez mreže sprema na uređaju, s mrežom opet na poslužitelju', async ({ browser, page, context }) => {
     await openWork(page, assignmentId);
     await context.setOffline(true);
-    const text = line('Probni odlomak bez mreže');
+    const text = line('Ogledni odlomak bez mreže');
     await writeParagraph(page, text);
     // Offline the chip says so first, then the saved state, as the prototype's offline level (nf2.js 122).
     await expect(saveChipOf(page)).toContainText(OFFLINE, { timeout: 20_000 });
@@ -233,10 +233,10 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
     const editor = editorOf(page);
-    const text = line('Probni odlomak za traku');
+    const text = line('Ogledni odlomak za traku');
     await writeParagraph(page, text);
 
-    const plain = line('Obični probni odlomak');
+    const plain = line('Obični ogledni odlomak');
     await writeParagraph(page, plain);
 
     for (const [name, element] of [['Podebljano', 'strong'], ['Kurziv', 'em']] as const) {
@@ -316,7 +316,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
     const editor = editorOf(page);
-    const text = line('Probni odlomak za poništavanje');
+    const text = line('Ogledni odlomak za poništavanje');
     await writeParagraph(page, text);
     const bold = editor.locator('strong', { hasText: text });
 
@@ -343,7 +343,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     test(`axe bez nalaza na ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openWork(page, assignmentId);
-      await writeParagraph(page, line('Pristupačan probni odlomak'));
+      await writeParagraph(page, line('Pristupačan ogledni odlomak'));
       await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
       await axe(page);
     });

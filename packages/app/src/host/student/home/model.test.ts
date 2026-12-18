@@ -10,7 +10,7 @@ import { codeFromQuery } from "../enrol/model";
 import { continueRow, coursesWithoutTask, deadlineTag, sections, enrollRoute, flatRows, kindOf, nearTag, nextDeadline, normalizeCode, rowAction, rowRoute, extensionLine, submittedText, type TaskRow } from "./model";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
-const A = { id: "a1", title: "Esej o probnoj temi", dueAt: "2026-11-23T10:00:00Z", noticeFirst: false };
+const A = { id: "a1", title: "Esej o oglednoj temi", dueAt: "2026-11-23T10:00:00Z", noticeFirst: false };
 const COURSES: MyCourse[] = [
   { id: "c1", name: "Kolegij A", assignments: [
     { ...A, workType: "essay" },

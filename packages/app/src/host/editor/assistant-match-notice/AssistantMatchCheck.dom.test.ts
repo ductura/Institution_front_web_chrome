@@ -13,7 +13,7 @@ import { segmentsIn, segmentsToCheck } from "./segment-check";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const DOC = "0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d01";
-const LONG = "Ovo je probna rečenica od dovoljno riječi za usporedbu s odgovorom.";
+const LONG = "Ovo je ogledna rečenica od dovoljno riječi za usporedbu s odgovorom.";
 const FINDING = { segmentRef: "p-2", conversationId: "c-1", messageId: "m-1", runWords: 9, recordedAt: "2026-11-20T10:00:00.000Z", attachedAt: "2026-11-20T10:00:00.000Z" };
 
 function editor(editable = true): HTMLElement {
@@ -110,7 +110,7 @@ describe("AssistantMatchNoticeHost: the check of changed segments", () => {
     await mount(check);
     type(dom, "p-2", LONG);
     await pause();
-    type(dom, "p-1", `${LONG} Još jedna probna rečenica.`);
+    type(dom, "p-1", `${LONG} Još jedna ogledna rečenica.`);
     await pause();
     expect(check).toHaveBeenCalledTimes(1);
   });

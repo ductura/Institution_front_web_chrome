@@ -26,7 +26,7 @@ for (const node of manuscript.nodes) {
 const jcs = canonicalizeJcs(manuscript);
 
 const BODY = "Mlin melje. Mlin stoji.";
-const NOTE = "Izmišljena napomena o mlinu: Mlin je star.";
+const NOTE = "Ogledna napomena o mlinu: Mlin je star.";
 
 async function openWork(page: Page) {
   const fake = generatedServer("puno");

@@ -15,9 +15,9 @@ describePageOnFailure();
 
 test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba vide isti sažetak procesa', async ({ browser }) => {
   const runId = randomUUID();
-  const courseName = `Probni kolegij K-4 ${runId.slice(0, 8)}`;
-  const assignmentTitle = `Probni zadatak K-4 ${runId.slice(0, 8)}`;
-  const paragraph = `U probnom vrtu mjerimo vlagu tla (${runId}).`;
+  const courseName = `Ogledni kolegij K-4 ${runId.slice(0, 8)}`;
+  const assignmentTitle = `Ogledni zadatak K-4 ${runId.slice(0, 8)}`;
+  const paragraph = `U oglednom vrtu mjerimo vlagu tla (${runId}).`;
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   const studentContext = await browser.newContext({ baseURL: webOrigin });
 

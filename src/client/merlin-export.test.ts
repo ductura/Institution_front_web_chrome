@@ -17,8 +17,8 @@ const NONE = { submittedMinute: null, afterDeadline: null, pdfName: null, pdfSha
 const ROWS: MerlinRow[] = [
   { familyName: "Anić", givenName: "Demo", submitted: true, submittedMinute: "2026-12-20T21:14:00.000Z", afterDeadline: false,
     pdfName: "anic-demo-000000e1.pdf", pdfSha256: "a".repeat(64), docxName: "anic-demo-000000e1.docx", docxSha256: "b".repeat(64) },
-  { familyName: "Čolić", givenName: "Probni", submitted: false, ...NONE },
-  { familyName: "Šimić", givenName: "Probna", submitted: false, ...NONE },
+  { familyName: "Čolić", givenName: "Ogledni", submitted: false, ...NONE },
+  { familyName: "Šimić", givenName: "Ogledna", submitted: false, ...NONE },
   { familyName: null, givenName: null, submitted: false, ...NONE },
 ];
 const READY = { id: P, state: "ready", downloadPath: `/api/v1/teacher/assignments/${A}/merlin/packages/${P}/download`, expiresAt: EXPIRES, sha256: ZIP };

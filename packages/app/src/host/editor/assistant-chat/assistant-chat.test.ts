@@ -16,7 +16,7 @@ const REQ = "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e";
 const RESP = "3c4d5e6f-7a8b-4c9d-8e1f-2a3b4c5d6e7f";
 const SCOPE = "a".repeat(64);
 const OTHER = "b".repeat(64);
-const input = { assignmentId: ASSIGNMENT, conversationId: null, purposeKey: "proofreading" as const, paragraph: "Probna rečenica." };
+const input = { assignmentId: ASSIGNMENT, conversationId: null, purposeKey: "proofreading" as const, paragraph: "Ogledna rečenica." };
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -37,7 +37,7 @@ function memoryStore() {
 
 describe("ED-10 Asistent: asking", () => {
   it("sends the question with the catalogue version and the key, and reads a completed answer", async () => {
-    const { port, sent } = portWith(() => json({ outcome: "completed", requestId: REQ, conversationId: CONV, response: { id: RESP, text: "Probni odgovor." } }));
+    const { port, sent } = portWith(() => json({ outcome: "completed", requestId: REQ, conversationId: CONV, response: { id: RESP, text: "Ogledni odgovor." } }));
     expect(await port.ask(input, "k-1")).toEqual({ kind: "answered", conversationId: CONV });
     expect(sent).toEqual([{ body: { ...input, purposeCatalogVersion: PURPOSE_CATALOG_VERSION }, key: "k-1" }]);
   });
@@ -123,7 +123,7 @@ describe("ED-10 Asistent: the record", () => {
 
   it("the held chat outlives the card per person and assignment, and is the same slot on reopening", () => {
     const slot = heldChat(SCOPE, ASSIGNMENT);
-    slot.draft = "Nedovršeno probno pitanje";
+    slot.draft = "Nedovršeno ogledno pitanje";
     slot.pendingKey = "k-1";
     expect(heldChat(SCOPE, ASSIGNMENT)).toBe(slot);
     expect(heldChat(OTHER, ASSIGNMENT)).toEqual({ kept: null, current: null, purpose: "", draft: "", pendingKey: null });

@@ -6,7 +6,7 @@ import type { CatalogState } from "./coverage";
 // The mark has no states of its own: it appears only when the server says `practice: true`.
 // Every catalogue state needs visible text, so each shows an invented assignment title beside the (absent or present) mark.
 const row = (practice: boolean | null, note: string) => (
-  <p>Probni seminarski zadatak <PracticeBadge practice={practice} /> <small>{note}</small></p>
+  <p>Ogledni seminarski zadatak <PracticeBadge practice={practice} /> <small>{note}</small></p>
 );
 
 export const practiceBadgeEntries = {

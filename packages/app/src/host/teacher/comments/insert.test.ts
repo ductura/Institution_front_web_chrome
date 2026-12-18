@@ -12,7 +12,7 @@ import TeacherCommentsPanel, { type BankInsertion } from "./TeacherCommentsPanel
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-const ANCHOR = { nodeId: "n1", quote: "probni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
+const ANCHOR = { nodeId: "n1", quote: "ogledni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
 
 const render = async (insert: BankInsertion | null, draft: typeof ANCHOR | null = ANCHOR, bank?: CommentBankPort) => {
   host ??= document.body.appendChild(document.createElement("div"));

@@ -50,7 +50,7 @@ const READY: TeacherAiAttachmentsState = {
       id: "catalog-t1",
       heading: "Odlomak 2 · Lektura · 2. 11. 14:05",
       source: "Primjer d.o.o., Model A · „iz AI pomoćnika” · Razgovor 1",
-      text: "Probna rečenica o primjeru, prenesena iz odgovora Asistenta.",
+      text: "Ogledna rečenica o primjeru, prenesena iz odgovora Asistenta.",
     },
   ],
   conversations: [
@@ -61,8 +61,8 @@ const READY: TeacherAiAttachmentsState = {
       assistantName: ASSISTANT,
       throughSeq: 2,
       turns: [
-        { seq: 1, author: "student", text: "Možeš li lektorirati ovaj odlomak o probnom primjeru?" },
-        { seq: 2, author: "assistant", text: "Predlažem blaži poredak rečenica. Probni primjer odgovora." },
+        { seq: 1, author: "student", text: "Možeš li lektorirati ovaj odlomak o oglednom primjeru?" },
+        { seq: 2, author: "assistant", text: "Predlažem blaži poredak rečenica. Ogledni primjer odgovora." },
         { seq: 3, author: "student", text: "Poruka napisana nakon potvrde izjave." },
       ],
       transferredNote: "Preneseno u rad: odlomak 2, „iz AI pomoćnika”.",
@@ -74,8 +74,8 @@ const READY: TeacherAiAttachmentsState = {
       assistantName: ASSISTANT,
       throughSeq: 2,
       turns: [
-        { seq: 1, author: "student", text: "Koje vrste izvora bih mogao potražiti za probnu temu?" },
-        { seq: 2, author: "assistant", text: "Možete potražiti pregledne radove. Probni primjer odgovora." },
+        { seq: 1, author: "student", text: "Koje vrste izvora bih mogao potražiti za oglednu temu?" },
+        { seq: 2, author: "assistant", text: "Možete potražiti pregledne radove. Ogledni primjer odgovora." },
       ],
     },
   ],

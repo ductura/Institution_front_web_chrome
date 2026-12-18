@@ -37,7 +37,7 @@ describe("N-01 card model", () => {
 describe("P-D1 practice badge on the card and the task facts", () => {
   // Invented assignment, as institution.assignment.get answers it.
   const value = (isPractice?: boolean) => ({
-    assignmentId: "a-1", courseId: "k-1", versionNo: 1, title: "Probni zadatak", instructions: "", workType: "essay",
+    assignmentId: "a-1", courseId: "k-1", versionNo: 1, title: "Ogledni zadatak", instructions: "", workType: "essay",
     opensAt: "2026-11-01T08:00:00Z", dueAt: "2026-12-01T22:59:00Z", aiPolicy: "prohibited", aiPurposes: [],
     evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null, ...(isPractice === undefined ? {} : { isPractice }),
   }) as Extract<AssignmentRead, { kind: "ready" }>["value"];

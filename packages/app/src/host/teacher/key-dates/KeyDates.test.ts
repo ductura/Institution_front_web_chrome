@@ -20,7 +20,7 @@ async function show(port: KeyDatesPort) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(h(KeyDates, { mentorshipId: "00000000-0000-4000-8000-0000000000aa", port, title: text.forStudent("Iva Probna"), now: () => NOW })); });
+  await act(async () => { root!.render(h(KeyDates, { mentorshipId: "00000000-0000-4000-8000-0000000000aa", port, title: text.forStudent("Iva Ogledna"), now: () => NOW })); });
   return host;
 }
 
@@ -33,7 +33,7 @@ afterEach(() => {
 describe("KeyDates card", () => {
   it("lists the dates in order, in Zagreb time, split at today with days to go or gone (MK-13)", async () => {
     const host = await show(fakeKeyDatesPort());
-    expect(host.querySelector("h2")?.textContent).toBe("Vremenska crta rada: Iva Probna");
+    expect(host.querySelector("h2")?.textContent).toBe("Vremenska crta rada: Iva Ogledna");
     expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([text.past, text.ahead]);
     const items = (list: string) => [...host.querySelectorAll(`ol[data-list="${list}"] li`)].map((li) => li.textContent);
     expect(items("past")).toEqual(["Etapa „Nacrt uvoda”: 2. 11. 2026. u 09:00 (prije 29 dana)"]);

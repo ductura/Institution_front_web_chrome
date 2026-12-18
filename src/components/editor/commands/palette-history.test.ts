@@ -12,7 +12,7 @@ import { offerWorkHistory, workHistoryOffered } from "./work-history-event";
 describe("history entry in the palette", () => {
   it("is offered only while a host knows the document", () => {
     const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(),
-      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni tekst." }] }] } });
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni tekst." }] }] } });
     const history = () => paletteActions(editor as never, () => {}).find((action) => action.id === "history");
     expect(workHistoryOffered()).toBe(false);
     expect(history()).toBeUndefined();

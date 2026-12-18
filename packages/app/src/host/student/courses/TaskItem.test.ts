@@ -8,7 +8,7 @@ import { TaskItem } from "./CoursesPages";
 
 const NOW = new Date("2026-11-22T10:00:00Z");
 const host = { base: "", page: "student", role: "student" } as never;
-const a = (over: object) => ({ id: "20000000-0000-4000-8000-000000000001", title: "Probni zadatak", dueAt: "2026-11-18T22:59:00.000Z", extendedDueAt: null, noticeFirst: false, ...over }) as never;
+const a = (over: object) => ({ id: "20000000-0000-4000-8000-000000000001", title: "Ogledni zadatak", dueAt: "2026-11-18T22:59:00.000Z", extendedDueAt: null, noticeFirst: false, ...over }) as never;
 const draw = (props: object) => renderToStaticMarkup(createElement(HostContext.Provider, { value: host }, createElement(TaskItem, { course: null, kind: "task", now: NOW, ...props } as never)));
 
 describe("TaskItem deadline tag (P-3, E-3 and E-4)", () => {
@@ -28,10 +28,10 @@ describe("TaskItem deadline tag (P-3, E-3 and E-4)", () => {
 });
 
 describe("TaskItem work kind and mentor (STU-R14, E-3)", () => {
-  const mentor = { id: "m", givenName: "Iva", familyName: "Probnić" };
+  const mentor = { id: "m", givenName: "Iva", familyName: "Oglednić" };
   it("shows kind and mentor only where asked (E-3), from the server's answer", () => {
     const html = draw({ a: a({ workType: "essay", mentor }), showWork: true });
-    expect(html).toContain("Esej, Mentor: Iva Probnić");
+    expect(html).toContain("Esej, Mentor: Iva Oglednić");
     expect(draw({ a: a({ workType: "essay", mentor }) })).not.toContain("Mentor:");
   });
   it("draws no line when the answer has neither", () => {

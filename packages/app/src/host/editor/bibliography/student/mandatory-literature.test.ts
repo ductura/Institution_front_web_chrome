@@ -12,7 +12,7 @@ vi.mock("../../../../../../../src/client/api.ts", async (importOriginal) => ({
     calls.push(`${op}:${input.params.courseId ?? input.params.assignmentId}`);
     if (op === "student.course-literature.get") {
       return input.params.courseId === "c-1"
-        ? { ok: true, status: 200, body: { sources: [{ id: "s1", record: { title: "Probna knjiga", year: 2020, authors: [{ kind: "person", family: "Probnić", given: "Ivo" }] } }] } }
+        ? { ok: true, status: 200, body: { sources: [{ id: "s1", record: { title: "Ogledna knjiga", year: 2020, authors: [{ kind: "person", family: "Oglednić", given: "Ivo" }] } }] } }
         : { ok: false, status: 404 };
     }
     return { ok: true, status: 200, body: { sources: [] } };
@@ -36,7 +36,7 @@ async function show(courseId: string | null | undefined) {
 
 it("lists the required literature of the course", async () => {
   const text = await show("c-1");
-  expect(text).toContain("Probnić, Ivo (2020). Probna knjiga");
+  expect(text).toContain("Oglednić, Ivo (2020). Ogledna knjiga");
   expect(calls).toContain("student.course-literature.get:c-1");
 });
 it("says so, and asks nothing, when the course is unknown", async () => {
@@ -46,5 +46,5 @@ it("says so, and asks nothing, when the course is unknown", async () => {
 });
 it("does not show another course's literature as ready when the server answers 404", async () => {
   const text = await show("c-other");
-  expect(text).not.toContain("Probna knjiga");
+  expect(text).not.toContain("Ogledna knjiga");
 });

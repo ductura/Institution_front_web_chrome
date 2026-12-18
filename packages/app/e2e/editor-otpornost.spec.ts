@@ -96,7 +96,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -142,7 +142,7 @@ test.setTimeout(120_000);
 
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
   const server = newServer();
-  const author = "Iva Izmišljena";
+  const author = "Iva Ogledna";
   const sentence = "Sintetična rečenica za provjeru potpisa rada.";
   server.displayName = author;
   await serve(page, server);
@@ -161,7 +161,7 @@ test("the byline follows the student profile without putting the name in the sav
   await skipGuide(page);
   await expect(editor).toContainText(sentence, { timeout: 15_000 });
   await expect(sheet).not.toContainText(author);
-  await expect(sheet).toContainText("Izmišljeni fakultet");
+  await expect(sheet).toContainText("Ogledni fakultet");
 });
 
 test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {

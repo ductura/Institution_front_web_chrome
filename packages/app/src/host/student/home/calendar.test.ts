@@ -5,7 +5,7 @@ import { deadlinesIcs, exportable, foldLine, icsDate, icsText } from "./calendar
 import type { TaskRow } from "./model";
 
 const row = (over: Partial<TaskRow>): TaskRow => ({
-  id: "a1", title: "Probni esej", course: "Probni kolegij", kind: "zadatak", dueAt: "2026-12-15T22:59:00.000Z",
+  id: "a1", title: "Ogledni esej", course: "Ogledni kolegij", kind: "zadatak", dueAt: "2026-12-15T22:59:00.000Z",
   extended: false, originalDueAt: "2026-12-15T22:59:00.000Z", typeLabel: "Esej", practice: false, ...over,
 });
 const NOW = Date.parse("2026-11-26T08:00:00.000Z");
@@ -56,8 +56,8 @@ describe("deadlinesIcs", () => {
     expect(text.split("\r\n").filter((l) => l === "BEGIN:VEVENT")).toHaveLength(2);
     expect(text).toContain("DTSTART:20261215T225900Z");
     expect(text).toContain("DTSTAMP:20261126T080000Z");
-    expect(text).toContain("SUMMARY:Rok: Probni esej (Probni kolegij)");
-    expect(text).toContain("SUMMARY:Rok: Rad\\, drugi\\; s točkom (Probni kolegij)");
+    expect(text).toContain("SUMMARY:Rok: Ogledni esej (Ogledni kolegij)");
+    expect(text).toContain("SUMMARY:Rok: Rad\\, drugi\\; s točkom (Ogledni kolegij)");
     expect(text).not.toContain("a3@");
     expect(text).not.toMatch(/DESCRIPTION|ATTENDEE|ORGANIZER|URL:/);
     expect(text.replace(/\r\n/g, "")).not.toContain("\n");

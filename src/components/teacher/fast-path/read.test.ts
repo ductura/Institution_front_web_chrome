@@ -37,7 +37,7 @@ describe("revision preview", () => {
   const at = "2026-11-18T09:30:00.000Z";
   const row = {
     request_id: "aaaaaaaa-0000-4000-8000-000000000001", request_state: "responded", request_version: 2,
-    request_row_seq: 8, version: 2, anchor: null, instruction: "Dopuni probni rad.", requested_revision: 8,
+    request_row_seq: 8, version: 2, anchor: null, instruction: "Dopuni ogledni rad.", requested_revision: 8,
     opened_is_own: true, opened_window: at, response_kind: "done", response_explanation: "Dodan izvor.",
     response_is_own: false, response_revision: 9, response_window: at, closed_as: null, closed_is_own: null,
     closed_window: null, accepted_revision: null, accepted_range_hash: null,

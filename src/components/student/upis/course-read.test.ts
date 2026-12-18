@@ -29,14 +29,14 @@ describe("WEB-11 the course after the enrollment", () => {
 
   it("goes to the notice of the course's open assignment", async () => {
     const api = apiWith(() => json({ courses: [
-      { id: OTHER, name: "Drugi probni kolegij", assignments: [assignment(Z, "2026-12-02T12:00:00.000Z")] },
-      { id: COURSE, name: "Probni seminar iz ekologije grada", assignments: [assignment(K, "2026-12-15T12:00:00.000Z")] },
+      { id: OTHER, name: "Drugi ogledni kolegij", assignments: [assignment(Z, "2026-12-02T12:00:00.000Z")] },
+      { id: COURSE, name: "Ogledni seminar iz ekologije grada", assignments: [assignment(K, "2026-12-15T12:00:00.000Z")] },
     ] }));
     expect(await readCourse(api, COURSE, NOW)).toEqual({ kind: "assignment", assignmentId: K });
   });
 
   it("tells a course without an open assignment from one the student is not in", async () => {
-    const api = apiWith(() => json({ courses: [{ id: COURSE, name: "Probni kolegij", assignments: [] }] }));
+    const api = apiWith(() => json({ courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [] }] }));
     expect(await readCourse(api, COURSE, NOW)).toEqual({ kind: "none" });
     expect(await readCourse(api, OTHER, NOW)).toEqual({ kind: "notFound" });
   });

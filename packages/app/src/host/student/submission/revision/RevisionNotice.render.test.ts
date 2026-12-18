@@ -14,7 +14,7 @@ const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const page = (notifications: unknown[]): RevisionCall => async () => ({ ok: true, status: 200, body: { notifications, nextBefore: null } });
 const REQUEST = {
   id: "00000000-0000-4000-8000-000000001711", targetId: ASSIGNMENT, documentId: "izmisljeni-rad-1",
-  comment: "Probni komentar: doradite uvod.", revisionDueAt: "2026-12-15T12:00:00.000Z", createdAt: "2026-11-21T09:00:00.000Z", readAt: null,
+  comment: "Ogledni komentar: doradite uvod.", revisionDueAt: "2026-12-15T12:00:00.000Z", createdAt: "2026-11-21T09:00:00.000Z", readAt: null,
 };
 
 let root: Root | null = null;
@@ -34,7 +34,7 @@ describe("RevisionNotice (PR-16)", () => {
     const el = await render(page([REQUEST]));
     expect(el.querySelector("h2")?.textContent).toBe("Rad je kod Vas: dorada");
     expect(el.textContent).toContain("Dorada do 15. 12. 2026. u 13:00");
-    expect(el.textContent).toContain("Probni komentar: doradite uvod.");
+    expect(el.textContent).toContain("Ogledni komentar: doradite uvod.");
     const send = el.querySelector("button")!;
     expect(send.textContent).toBe("Pošalji doradu");
     expect(send.getAttribute("aria-disabled")).toBeNull();

@@ -36,7 +36,7 @@ function editorOf(blocks: number, attached = true): Editor {
     content: {
       type: "doc",
       content: Array.from({ length: blocks }, (_, i) => ({
-        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Probni odlomak broj ${i}.` }],
+        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Ogledni odlomak broj ${i}.` }],
       })),
     },
   });
@@ -127,10 +127,10 @@ describe("long chapter placeholders", () => {
     expect(placeholders(editor)).toHaveLength(count - (1 + 3 + 6 + 1));
     expect(topBlock(editor, 50).className).toContain(LONG_CHAPTER_PLACEHOLDER_CLASS);
     expect(topBlock(editor, 50).textContent).toBe("");
-    expect(topBlock(editor, 50).getAttribute("aria-label")).toBe(`${LABEL}: Probni odlomak broj 50.`);
+    expect(topBlock(editor, 50).getAttribute("aria-label")).toBe(`${LABEL}: Ogledni odlomak broj 50.`);
     expect(topBlock(editor, 50).getAttribute("contenteditable")).toBe("false");
     expect(topBlock(editor, 102).tagName).toBe("P");
-    expect(topBlock(editor, 102).textContent).toBe("Probni odlomak broj 102.");
+    expect(topBlock(editor, 102).textContent).toBe("Ogledni odlomak broj 102.");
   });
 
   it("turns the placeholder real in the transaction that moves the caret into it, and back when it leaves", () => {
@@ -155,7 +155,7 @@ describe("long chapter placeholders", () => {
     expect(topBlock(editor, 150)).toBe(far);
     expect(editor.state.doc.child(30).textContent).toContain("xyz");
     expect(JSON.stringify(editor.getJSON())).not.toBe(json);
-    expect(editor.state.doc.textContent).toContain("Probni odlomak broj 150.");
+    expect(editor.state.doc.textContent).toContain("Ogledni odlomak broj 150.");
   });
 
   it("copies the text of placeholders in a selection (the clipboard is built from the document)", () => {
@@ -164,7 +164,7 @@ describe("long chapter placeholders", () => {
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, editor.state.doc.content.size - 1)));
     const slice = editor.state.selection.content();
     expect(slice.content.childCount).toBe(editor.state.doc.childCount);
-    expect(slice.content.textBetween(0, slice.content.size, "\n")).toContain("Probni odlomak broj 150.");
+    expect(slice.content.textBetween(0, slice.content.size, "\n")).toContain("Ogledni odlomak broj 150.");
   });
 
   it("draws everything again when the viewport is cleared (width change) and keeps no placeholder without an observer", () => {
@@ -222,7 +222,7 @@ it("preserves rendered content across the 199→200→199 threshold", () => {
   expect(editor.state.doc.eq(original)).toBe(true);
   expect(placeholders(editor)).toHaveLength(0);
   expect(editor.view.dom.querySelectorAll("p")).toHaveLength(199);
-  expect(topBlock(editor, 100).textContent).toBe("Probni odlomak broj 100.");
+  expect(topBlock(editor, 100).textContent).toBe("Ogledni odlomak broj 100.");
   editor.view.dispatch(editor.state.tr.insert(end, last));
   editor.view.dispatch(editor.state.tr.delete(end, editor.state.doc.content.size));
   expect(placeholders(editor)).toHaveLength(0);

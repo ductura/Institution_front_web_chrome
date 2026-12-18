@@ -65,8 +65,8 @@ describe("routeWithTail", () => {
 describe("unsent input kept on the device", () => {
   it("keeps, reads and releases by scope", () => {
     const store = memory();
-    expect(holdUnsentInput("obrazac:komentar", "Probni tekst", store)).toBe(true);
-    expect(heldUnsentInput("obrazac:komentar", store)).toBe("Probni tekst");
+    expect(holdUnsentInput("obrazac:komentar", "Ogledni tekst", store)).toBe(true);
+    expect(heldUnsentInput("obrazac:komentar", store)).toBe("Ogledni tekst");
     expect(holdsUnsentInput("obrazac:drugi", store)).toBe(false);
     releaseUnsentInput("obrazac:komentar", store);
     expect(heldUnsentInput("obrazac:komentar", store)).toBeNull();

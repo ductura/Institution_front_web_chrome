@@ -18,15 +18,15 @@ const TEACHER = "7c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const ASSISTANT = "7c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c32";
 const GROUP = "7c4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41";
 const PACKAGE = "7c5b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c51";
-const COURSE_NAME = "Probni kolegij upisa";
+const COURSE_NAME = "Ogledni kolegij upisa";
 const CODE = "A1B2-C3D4-E5F6-0789";
 const SHA = "c".repeat(64);
 
 const COURSE = {
   id: K1, name: COURSE_NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [
-    { id: A1, title: "Probni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
-    { id: A2, title: "Probni završni rad", workType: "bachelor_thesis", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
+    { id: A1, title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
+    { id: A2, title: "Ogledni završni rad", workType: "bachelor_thesis", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
   ],
 };
 // Ana submitted after the deadline, Iva is writing, Luka has not started (the same state in both assignments).
@@ -44,11 +44,11 @@ async function teacher(page: Page, { role = "holder" as Role, code = "valid" as 
   const calls: Calls = { codeState: 0, revocations: 0, issued: [], team: [], packages: [] };
   let assistantIds: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json(role === "holder" ? {
-    role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Probni" }],
+    role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Ogledni" }],
     students: PEOPLE.map((p) => ({ id: p.studentId, name: `${p.givenName} ${p.familyName}`, groupId: GROUP })),
     groups: [{ id: GROUP, name: "Grupa 2", assistantIds: [] }],
   } : {
@@ -149,7 +149,7 @@ for (const width of [320, 390, 1280]) {
   test(`VIZ-POLIR-3: both task pickers show the full title and deadline at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await teacher(page);
-    const longTitle = "Probni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
+    const longTitle = "Ogledni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
     await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{
       ...COURSE,
       assignments: COURSE.assignments.map((task) => task.id === A2 ? { ...task, title: longTitle } : task),
@@ -294,7 +294,7 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   ]);
   await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(roles).toContainText("Nastavnika kojeg nema na popisu dodaje administrator ustanove");
-  const member = page.getByRole("checkbox", { name: "Marko Probni" }).first();
+  const member = page.getByRole("checkbox", { name: "Marko Ogledni" }).first();
   await member.focus();
   await page.keyboard.press("Space");
   await expect(member).toBeChecked();
@@ -320,7 +320,7 @@ test("NZ-16: the package is prepared, becomes ready and is downloaded; the list 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/merlin`);
   const chooser = page.getByLabel("Zadatak");
   await expect(chooser.locator("option")).toHaveText([
-    "Probni seminar, Seminarski rad, rok je prošao", "Probni završni rad, Završni rad",
+    "Ogledni seminar, Seminarski rad, rok je prošao", "Ogledni završni rad, Završni rad",
   ]);
   await expect(page.getByTestId("merlin-personal-data")).toHaveText("Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.");
   const roster = page.getByRole("list", { name: "CSV popis" });

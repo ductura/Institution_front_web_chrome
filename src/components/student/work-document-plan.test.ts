@@ -20,14 +20,14 @@ const OPENS = "2026-11-02T08:00:00.000Z";
 function ready(assignmentId = ID): WorkContextRead {
   return {
     kind: "ready",
-    course: "Probni kolegij",
+    course: "Ogledni kolegij",
     wordRange: null,
     workLanguage: null,
     notice: {
       assignmentId,
       versionNo: 1,
-      title: "Probni zadatak o knjižnicama",
-      instructions: "Upute za probni zadatak.",
+      title: "Ogledni zadatak o knjižnicama",
+      instructions: "Upute za ogledni zadatak.",
       workType: "essay",
       evidenceProfile: "basic",
       opensAt: OPENS,

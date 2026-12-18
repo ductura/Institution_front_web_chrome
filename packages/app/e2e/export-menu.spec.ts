@@ -14,11 +14,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Probni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Probni kolegij", assignments: [
-      { id: ID, title: "Probni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -35,7 +35,7 @@ async function openEditor(page: Page) {
   await skipGuide(page);
   await editor.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Probna rečenica.");
+  await page.keyboard.type(" Ogledna rečenica.");
   return editor;
 }
 
@@ -113,7 +113,7 @@ test.describe("ED-06 Izvezi", () => {
       const request = route.request();
       expect(new URL(request.url()).searchParams.get("versionId")).toBe("42");
       expect(request.headers().accept).toBe(docx);
-      return route.fulfill({ contentType: docx, body: Buffer.from("PK probni dokument"),
+      return route.fulfill({ contentType: docx, body: Buffer.from("PK ogledni dokument"),
         headers: { "X-Export-Snapshot-Sha256": "a".repeat(64) } });
     });
     await openEditor(page);
@@ -128,7 +128,7 @@ test.describe("ED-06 Izvezi", () => {
     await openEditor(page);
     await choose(page, "Stavi tekst rada u međuspremnik");
     await expect(page.getByText("Tekst je stavljen u međuspremnik.")).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Probna rečenica.");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Ogledna rečenica.");
   });
 
   test("a refused copy tells the student to use Ctrl+C", async ({ page }) => {

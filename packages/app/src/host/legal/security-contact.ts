@@ -29,7 +29,7 @@ export const securityContactPage: InfoPageContent = {
           items: [
             "Opišite što ste uočili i gdje (adresa stranice ili ruta).",
             "Navedite korake kojima se propust može ponoviti.",
-            "Ne šaljite stvarne osobne podatke ni studentske radove; dovoljan je probni primjer.",
+            "Ne šaljite stvarne osobne podatke ni studentske radove; dovoljan je ogledni primjer.",
             "Pojedinosti ne objavljujte javno dok ne odgovorimo i ne ispravimo propust.",
           ],
         },

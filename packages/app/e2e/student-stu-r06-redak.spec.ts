@@ -18,7 +18,7 @@ async function axe(page: Page) {
 async function student(page: Page, assignments: { status: number; json?: unknown }) {
   await page.clock.setFixedTime(new Date(NOW));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Probna", institution: { slug: "izm", displayName: "Probni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill(assignments.json === undefined ? { status: assignments.status } : { status: assignments.status, json: assignments.json }));
@@ -30,11 +30,11 @@ async function student(page: Page, assignments: { status: number; json?: unknown
   await page.route("**/api/v1/student/assignments/*/deadline-extensions", (route) => route.fulfill({ json: { extensions: [] } }));
 }
 
-const COURSES = { courses: [{ id: COURSE, name: "Probni kolegij medija", academicYear: "2026/2027", assignments: [
+const COURSES = { courses: [{ id: COURSE, name: "Ogledni kolegij medija", academicYear: "2026/2027", assignments: [
   // 21:00 in Zagreb on the 22nd: today.
-  { id: TODAY, title: "Esej o probnom gradu", dueAt: "2026-11-22T20:00:00.000Z", noticeFirst: false, workType: "short_paper" },
+  { id: TODAY, title: "Esej o oglednom gradu", dueAt: "2026-11-22T20:00:00.000Z", noticeFirst: false, workType: "short_paper" },
   // 09:00 in Zagreb on the 23rd: 22 h ahead, but tomorrow.
-  { id: TOMORROW, title: "Sažetak probnog članka", dueAt: "2026-11-23T08:00:00.000Z", noticeFirst: false, workType: "essay" },
+  { id: TOMORROW, title: "Sažetak oglednog članka", dueAt: "2026-11-23T08:00:00.000Z", noticeFirst: false, workType: "essay" },
 ] }] };
 
 async function nav(page: Page) {
@@ -47,8 +47,8 @@ test("one deadline tag for the same rows on /aplikacija/student/moji-zadaci (PAR
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { status: 200, json: COURSES });
   await page.goto("/aplikacija/student/moji-zadaci");
-  const today = page.getByRole("listitem").filter({ hasText: "Esej o probnom gradu" });
-  const tomorrow = page.getByRole("listitem").filter({ hasText: "Sažetak probnog članka" }).last();
+  const today = page.getByRole("listitem").filter({ hasText: "Esej o oglednom gradu" });
+  const tomorrow = page.getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" }).last();
   await expect(today.getByText("Rok je danas", { exact: true })).toBeVisible();
   await expect(tomorrow.getByText("Rok za 1 dan", { exact: true })).toBeVisible();
   await expect(tomorrow.getByText("Rok je danas", { exact: true })).toHaveCount(0);
@@ -63,9 +63,9 @@ test("the course summary on /aplikacija/student/moji-kolegiji reads the same Zag
   await student(page, { status: 200, json: COURSES });
   await page.goto("/aplikacija/student/moji-kolegiji");
   const course = page.locator(`section[aria-labelledby="kolegij-${COURSE}"]`);
-  await expect(course.getByText("Esej o probnom gradu", { exact: true })).toBeVisible();
+  await expect(course.getByText("Esej o oglednom gradu", { exact: true })).toBeVisible();
   await expect(course.getByText("danas", { exact: true })).toBeVisible();
-  await expect(course.getByText("Sažetak probnog članka")).toHaveCount(0);
+  await expect(course.getByText("Sažetak oglednog članka")).toHaveCount(0);
   await expect(page.locator("li[data-row-kind]")).toHaveCount(0);
   await nav(page);
   await axe(page);

@@ -23,7 +23,7 @@ describe("parseIdentifier", () => {
 });
 
 describe("lookupSource", () => {
-  const draft: SourceDraft = { type: "web", authors: [], title: "Probni naslov", year: 2026, url: "https://example.invalid/", accessed: "2026-11-20" };
+  const draft: SourceDraft = { type: "web", authors: [], title: "Ogledni naslov", year: 2026, url: "https://example.invalid/", accessed: "2026-11-20" };
   it("is unavailable without a route and makes no request", async () => {
     expect(await lookupSource("10.1000/x.1")).toEqual({ state: "unavailable" });
   });

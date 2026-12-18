@@ -51,8 +51,8 @@ const transferred: TeacherAttachedConversation = {
   assistantName: "Asistent · Primjer d.o.o., Model A",
   throughSeq: 2,
   turns: [
-    { seq: 1, author: "student", text: "Probno pitanje jedan." },
-    { seq: 2, author: "assistant", text: "Probni odgovor jedan." },
+    { seq: 1, author: "student", text: "Ogledno pitanje jedan." },
+    { seq: 2, author: "assistant", text: "Ogledni odgovor jedan." },
     { seq: 3, author: "student", text: "Poruka nakon potvrđene verzije." },
   ],
   transferredNote: "Preneseno u rad: odlomak 2.",
@@ -63,14 +63,14 @@ const added: TeacherAttachedConversation = {
   reason: "student_added",
   assistantName: "Asistent · Primjer d.o.o., Model A",
   throughSeq: 1,
-  turns: [{ seq: 1, author: "assistant", text: "Probni odgovor tri." }],
+  turns: [{ seq: 1, author: "assistant", text: "Ogledni odgovor tri." }],
 };
 const ready = (over: Partial<Extract<TeacherAiAttachmentsState, { kind: "ready" }>> = {}): TeacherAiAttachmentsState => ({
   kind: "ready",
   confirmedAt: "6. 11. 18:40",
   assistantAllowed: true,
   uses: [{ purpose: "Lektura", provider: "Primjer d.o.o., Model A", phase: "Pisanje" }],
-  transfers: [{ id: "t-1", heading: "Odlomak 2 · Lektura", source: "Primjer d.o.o., Model A · Razgovor 1", text: "Probna prenesena rečenica." }],
+  transfers: [{ id: "t-1", heading: "Odlomak 2 · Lektura", source: "Primjer d.o.o., Model A · Razgovor 1", text: "Ogledna prenesena rečenica." }],
   conversations: [transferred, added],
   external: [],
   ...over,
@@ -124,7 +124,7 @@ describe("TeacherAiAttachments", () => {
     mount(ready());
     click(button(`${labels.open} ${transferred.title}`));
     expect(document.activeElement?.tagName).toBe("H3");
-    expect(host!.textContent).toContain("Probni odgovor jedan.");
+    expect(host!.textContent).toContain("Ogledni odgovor jedan.");
     expect(host!.textContent).not.toContain("Poruka nakon potvrđene verzije.");
     expect(host!.textContent).toContain(transferred.transferredNote);
     click(button(labels.back));

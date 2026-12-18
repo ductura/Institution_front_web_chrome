@@ -23,7 +23,7 @@ const { ChapterNumbers, createTocStore, headingPosition } = await import("./inde
 
 const ID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 type Spec = ["p" | 1 | 2, string];
-const WORK: Spec[] = [[1, "Uvod"], ["p", "Prvi probni odlomak."], [2, "Cilj rada"], ["p", "Drugi odlomak."], [1, "Okvir"]];
+const WORK: Spec[] = [[1, "Uvod"], ["p", "Prvi ogledni odlomak."], [2, "Cilj rada"], ["p", "Drugi odlomak."], [1, "Okvir"]];
 
 function editorOf(blocks: readonly Spec[]): Editor {
   const editor = new Editor({

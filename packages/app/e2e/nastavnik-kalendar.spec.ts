@@ -9,13 +9,13 @@ import { generatedServer } from "./viz/server";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
 const item = (over: Record<string, unknown>) => ({
-  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Izmišljeni zadatak", label: null, state: null,
-  assignmentId: T1, courseId: C1, courseName: "Izmišljeni seminar", mentorshipId: null, ...over,
+  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Ogledni zadatak", label: null, state: null,
+  assignmentId: T1, courseId: C1, courseName: "Ogledni seminar", mentorshipId: null, ...over,
 });
 const ITEMS = [
   item({}),
-  item({ kind: "consultation", title: "Probne konzultacije", courseId: C2, courseName: "Ekologija grada", at: "2026-12-09T09:00:00.000Z", day: "2026-12-09" }),
-  item({ kind: "extension", title: "Probno produljenje", state: "requested", at: "2026-12-11T10:00:00.000Z", day: "2026-12-11" }),
+  item({ kind: "consultation", title: "Ogledne konzultacije", courseId: C2, courseName: "Ekologija grada", at: "2026-12-09T09:00:00.000Z", day: "2026-12-09" }),
+  item({ kind: "extension", title: "Ogledno produljenje", state: "requested", at: "2026-12-11T10:00:00.000Z", day: "2026-12-11" }),
 ];
 
 async function teacher(page: Page, calendar: { status: number; body: unknown } | ((from: string) => { status: number; body: unknown }), seen: string[] = []) {
@@ -43,9 +43,9 @@ for (const width of [390, 1280]) {
       await page.goto("/aplikacija/nastavnik/kalendar");
       await setTheme(page, theme);
       await expect(main(page).getByRole("heading", { name: "Kalendar", level: 1 })).toBeVisible();
-      const link = main(page).getByRole("link", { name: "Otvori: Izmišljeni zadatak" });
+      const link = main(page).getByRole("link", { name: "Otvori: Ogledni zadatak" });
       await expect(link).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/predaje`);
-      await expect(main(page).getByRole("link", { name: "Otvori: Probno produljenje" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
+      await expect(main(page).getByRole("link", { name: "Otvori: Ogledno produljenje" })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
       await axe(page, info, `kalendar-${width}-${theme}`);
     });
   }

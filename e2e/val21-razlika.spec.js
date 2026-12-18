@@ -31,7 +31,7 @@ import { dismissGuide, openDemoAssignment, signInThroughPreloader } from './sist
 const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 const FORMULA = String.raw`\frac{a}{b}`;
 const CODE = 'function solve(n) { return n * 2; }';
-const CAPTION = 'Udvostručenje (probni primjer)';
+const CAPTION = 'Udvostručenje (ogledni primjer)';
 // Invented tests: the first passes with CODE, the second fails (CODE returns 6, not 7).
 const TESTS = [
   { id: 'dvostruko', title: 'Dvostruko od 2', input: 2, expected: 4 },
@@ -42,11 +42,11 @@ const NOTEBOOK = {
   nbformat_minor: 5,
   metadata: { kernelspec: { name: 'javascript', display_name: 'JavaScript', language: 'javascript' } },
   cells: [
-    { cell_type: 'markdown', metadata: {}, source: ['Probna bilježnica o kompostu <script>alert(1)</script>'] },
+    { cell_type: 'markdown', metadata: {}, source: ['Ogledna bilježnica o kompostu <script>alert(1)</script>'] },
     {
       cell_type: 'code', metadata: {}, execution_count: 1, source: ['const kompost = 3;\n', 'kompost * 2'],
       outputs: [
-        { output_type: 'stream', name: 'stdout', text: ['Probni ispis\n'] },
+        { output_type: 'stream', name: 'stdout', text: ['Ogledni ispis\n'] },
         { output_type: 'display_data', data: { 'text/html': ['<b>HTML izlaz se odbacuje</b>'] }, metadata: {} },
       ],
     },
@@ -202,7 +202,7 @@ if (process.env.DUCTURA_STOG === '1') {
       }
     });
 
-    test('student uvozi probnu bilježnicu: HTML izlaz je odbačen, kod se ne izvršava', async ({ page }) => {
+    test('student uvozi oglednu bilježnicu: HTML izlaz je odbačen, kod se ne izvršava', async ({ page }) => {
       test.setTimeout(120_000);
       await signInThroughPreloader(page, 'demo-student');
       await openWork(page, assignmentId);
@@ -219,7 +219,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await expect(dialog).toBeHidden();
 
       const editor = editorOf(page);
-      await expect(editor).toContainText('Probni ispis');
+      await expect(editor).toContainText('Ogledni ispis');
       await expect(editor, 'tekst <script> ostaje običan tekst').toContainText('<script>alert(1)</script>');
       await expect(editor).not.toContainText('HTML izlaz se odbacuje');
       await expect(editor.locator('script')).toHaveCount(0);

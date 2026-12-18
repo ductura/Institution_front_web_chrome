@@ -1,14 +1,14 @@
-// Pomoćnici za scenarije otpornosti spremanja (e2e/otpornost). Tekst je probni.
+// Pomoćnici za scenarije otpornosti spremanja (e2e/otpornost). Tekst je ogledni.
 import { expect } from '@playwright/test';
 
 export const RECEIVED = /^Razvojni poslužitelj primio je tekst/;
 export const ERROR = 'Greška pri spremanju';
 export const DOC = 'demo-1';
 
-/** Probni višeodlomački tekst, jedinstven po stupcu matrice i trenutku. */
+/** Ogledni višeodlomački tekst, jedinstven po stupcu matrice i trenutku. */
 export function syntheticParagraphs(label, n = 4) {
   const stamp = `${label} ${Date.now()}`;
-  return Array.from({ length: n }, (_, i) => `Odlomak ${i + 1} (${stamp}): probna rečenica broj ${i + 1}.`).join('\n\n');
+  return Array.from({ length: n }, (_, i) => `Odlomak ${i + 1} (${stamp}): ogledna rečenica broj ${i + 1}.`).join('\n\n');
 }
 
 export const editorOf = (page) => page.getByLabel('Sadržaj');

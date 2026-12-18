@@ -9,10 +9,10 @@ const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 });
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Probni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f", name: "Probni kolegij", assignments: [
-      { id: ID, title: "Probni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f", name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -39,11 +39,11 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(page.getByRole("link", { name: "Kako Ductura radi" })).toBeHidden();
   const bar = await page.locator("aside").boundingBox();
   expect(bar?.height).toBeLessThanOrEqual(57);
-  const row = page.getByRole("listitem").filter({ hasText: "Probni seminar" });
+  const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" });
   await expect(row.getByRole("link")).toHaveCount(1);
   await expect(row.getByRole("button")).toHaveCount(2);
   const instructions = row.getByRole("button", { name: /^Upute i plan zadatka/ });
-  const title = row.getByText("Probni seminar", { exact: true });
+  const title = row.getByText("Ogledni seminar", { exact: true });
   await title.click();
   await expect(instructions).toHaveAttribute("aria-expanded", "true");
   await expect(row.getByLabel("Novi korak")).toBeVisible();
@@ -62,8 +62,8 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
 
 test("a long plan step leaves the date and remove controls accessible on a small phone", async ({ page }) => {
   await open(page, 320);
-  const row = page.getByRole("listitem").filter({ hasText: "Probni seminar" }).first();
-  await row.getByText("Probni seminar", { exact: true }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" }).first();
+  await row.getByText("Ogledni seminar", { exact: true }).click();
   const input = row.getByLabel("Novi korak");
   const task = "Provjeriti sve bilješke i izvore za završni dio seminara";
   await input.fill(task);

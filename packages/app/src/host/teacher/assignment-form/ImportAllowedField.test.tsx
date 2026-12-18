@@ -7,7 +7,7 @@ import { ImportAllowedField } from "./ImportAllowedField";
 
 // WEB-1801 (M8.2b): invented assignment.
 const draft: AssignmentDraft = {
-  title: "Probni seminar", workType: "seminar_paper", opensAt: "2026-12-01T09:00", dueAt: "2026-12-20T09:00",
+  title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-12-01T09:00", dueAt: "2026-12-20T09:00",
   instructions: "", wordMin: "", wordMax: "", aiPurposes: [],
 };
 

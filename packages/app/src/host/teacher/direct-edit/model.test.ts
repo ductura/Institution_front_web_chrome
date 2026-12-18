@@ -35,14 +35,14 @@ describe("direct edits: enable, edit, revoke (WEB-1703)", () => {
     expect((await changeDirectEdit(port, ID, true)).kind).toBe("recorded");
     const open = accessFrom(await port.read(ID));
     expect(open).toEqual({ kind: "open" });
-    expect(await submitTeacherEdit(port, ID, open, "Probna izmjena")).toEqual({ kind: "saved", text: "Probna izmjena" });
+    expect(await submitTeacherEdit(port, ID, open, "Ogledna izmjena")).toEqual({ kind: "saved", text: "Ogledna izmjena" });
 
     // The student revokes while the teacher's field is still open on screen.
     expect((await changeDirectEdit(port, ID, false)).kind).toBe("recorded");
     const refused = await submitTeacherEdit(port, ID, open, "Zakašnjela izmjena");
     expect(refused).toEqual({ kind: "revoked" });
     expect(accessAfter(open, refused)).toEqual({ kind: "locked", reason: "revoked" });
-    expect(port.texts).toEqual(["Probna izmjena"]);
+    expect(port.texts).toEqual(["Ogledna izmjena"]);
   });
 
   it("shows the same mark to both roles", () => {

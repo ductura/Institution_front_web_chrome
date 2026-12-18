@@ -91,7 +91,7 @@ export async function exportFixture(options: ExportFixtureOptions = {}): Promise
   const segmentNames: string[] = [];
   const receiptNames: string[] = [];
   for (let i = 0; i < count; i += 1) {
-    const segment = jcs({ documentId: FIXTURE_DOCUMENT, sequenceFrom: i * 10 + 1, sequenceTo: i * 10 + 10, text: `Probni odsječak ${i + 1}.` });
+    const segment = jcs({ documentId: FIXTURE_DOCUMENT, sequenceFrom: i * 10 + 1, sequenceTo: i * 10 + 10, text: `Ogledni odsječak ${i + 1}.` });
     const hash = hex(await sha(segment));
     const receiptId = `00000000-0000-4000-8000-00000000000${i + 1}`;
     const payload: Record<string, unknown> = {
@@ -121,7 +121,7 @@ export async function exportFixture(options: ExportFixtureOptions = {}): Promise
   files.set("paket.json", jcs({ format: "ductura-evidence-chain-v1", segments: segmentNames, receipts: receiptNames, head, initialDocument, merkle: null }));
   files.set("kljucevi-potvrda.json", jcs(keys));
   files.set("napomene.json", jcs([]));
-  files.set("procitaj-me.txt", encoder.encode("Probna obavijest: izvoz nije predaja.\n"));
+  files.set("procitaj-me.txt", encoder.encode("Ogledna obavijest: izvoz nije predaja.\n"));
   const listed = [...files.keys()].sort();
   const lines = await Promise.all(listed.map(async (name) => ({ name, sha256: hex(await sha(files.get(name)!)), bytes: files.get(name)!.byteLength })));
   files.set("manifest.json", jcs({

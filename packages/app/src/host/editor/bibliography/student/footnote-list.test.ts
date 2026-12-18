@@ -9,7 +9,7 @@ import { footnoteList } from "./footnote-list";
 const schema = getSchema(createEditorExtensionsV3());
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const book = (id: string, family: string, year: number) => ({ id, type: "book", authors: [{ kind: "person", family, given: "A." }], year, title: `Probni naslov ${family}`, place: "Probni grad", publisher: "Probni nakladnik" });
+const book = (id: string, family: string, year: number) => ({ id, type: "book", authors: [{ kind: "person", family, given: "A." }], year, title: `Ogledni naslov ${family}`, place: "Ogledni grad", publisher: "Ogledni nakladnik" });
 const style = citationStyleOf(DEFAULT_STYLE_ID)!;
 const json = (inline: unknown[]) => schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)] }, content: [
   { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: inline },
@@ -18,7 +18,7 @@ const cite = (sourceId: string, locator: string | null = null, via?: string) => 
 
 describe("footnoteList", () => {
   it("gives the full note, then Ibid., then the short form, numbered over footnotes too", () => {
-    const out = footnoteList(json([cite(A, "3"), cite(A, "4"), { type: "footnote", attrs: { text: "Probna bilješka" } }, cite(A), cite(B)]), style);
+    const out = footnoteList(json([cite(A, "3"), cite(A, "4"), { type: "footnote", attrs: { text: "Ogledna bilješka" } }, cite(A), cite(B)]), style);
     expect(out.kind).toBe("notes");
     if (out.kind !== "notes") return;
     expect(out.notes.map((n) => [n.number, n.kind])).toEqual([[1, "full"], [2, "ibid"], [3, "plain"], [4, "short"], [5, "full"]]);
@@ -29,7 +29,7 @@ describe("footnoteList", () => {
   it("lists the notes of a v4 work that has a table", () => {
     const schemaV4 = getSchema(createEditorExtensionsV4());
     const v4 = schemaV4.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020)], cover: null }, content: [
-      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [cite(A, "3"), { type: "footnote", attrs: { text: "Probna bilješka" } }] },
+      { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [cite(A, "3"), { type: "footnote", attrs: { text: "Ogledna bilješka" } }] },
       { type: "table", attrs: { nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", rows: [["a", "b"], ["c", "d"]], header: false, stripes: false, landscape: false } },
     ] }).toJSON();
     const out = footnoteList(v4, style);
@@ -44,7 +44,7 @@ describe("footnoteList", () => {
     const v4 = schemaV4.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)], cover: null }, content: [
       { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [cite(A, "3")] },
       { type: "box", attrs: { nodeId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", kind: "remark" }, content: [
-        { type: "paragraph", attrs: { nodeId: "ffffffff-ffff-4fff-8fff-ffffffffffff" }, content: [cite(B), { type: "footnote", attrs: { text: "Probna bilješka u okviru" } }] },
+        { type: "paragraph", attrs: { nodeId: "ffffffff-ffff-4fff-8fff-ffffffffffff" }, content: [cite(B), { type: "footnote", attrs: { text: "Ogledna bilješka u okviru" } }] },
       ] },
       { type: "paragraph", attrs: { nodeId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" }, content: [cite(A, "4")] },
     ] }).toJSON();

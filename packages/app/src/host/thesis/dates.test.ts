@@ -10,9 +10,9 @@ import type { TopicValue } from "./topic-mentor/read";
 
 const topic = (over: Partial<TopicValue> = {}): TopicValue => ({
   state: "approved",
-  current: { version: 2, title: "Probna tema", summary: "", proposedAt: "2026-11-17T09:00:00Z" },
+  current: { version: 2, title: "Ogledna tema", summary: "", proposedAt: "2026-11-17T09:00:00Z" },
   decision: { version: 2, decision: "approved", comment: null, decidedAt: "2026-11-19T09:00:00Z" },
-  history: [{ version: 2, title: "Probna tema", proposedAt: "2026-11-17T09:00:00Z" }],
+  history: [{ version: 2, title: "Ogledna tema", proposedAt: "2026-11-17T09:00:00Z" }],
   ...over,
 } as unknown as TopicValue);
 
@@ -20,7 +20,7 @@ describe("topic, mentor", () => {
   const html = renderToStaticMarkup(h(TopicMentorView, { documentId: "d", role: "mentor", value: topic(), reload: vi.fn(), call: vi.fn() as never }));
   it("joins the version and the date with a comma and writes the month in full", () => {
     expect(html).toContain("Verzija 2, predloženo 17. studenoga 2026.");
-    expect(html).toContain("Verzija 2, 17. studenoga 2026.: Probna tema");
+    expect(html).toContain("Verzija 2, 17. studenoga 2026.: Ogledna tema");
     expect(html).toContain("Odobreno (Verzija 2) dana 19. studenoga 2026.");
   });
   it("has no middle dot", () => expect(html).not.toContain("·"));

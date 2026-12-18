@@ -28,8 +28,8 @@ const doc = (sources: unknown[]) => ({
   attrs: { sources },
   content: [{ type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: "Uvod. " }] }],
 });
-const garden = { id: SOURCE, type: "book", title: "Probni vrt", year: 2026,
-  authors: [{ kind: "organization", name: "Probni institut" }], place: "Probni grad", publisher: "Probni nakladnik" };
+const garden = { id: SOURCE, type: "book", title: "Ogledni vrt", year: 2026,
+  authors: [{ kind: "organization", name: "Ogledni institut" }], place: "Ogledni grad", publisher: "Ogledni nakladnik" };
 
 describe("ED-108 Zalijepljeno. Što je ovo?", () => {
   let root: Root | undefined;
@@ -92,7 +92,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     await paste(PASTE);
     await click(t.note);
     expect(document.body.textContent).toContain(t.whichSource);
-    await click("Probni institut");
+    await click("Ogledni institut");
     expect(create).toHaveBeenCalledWith("d", SOURCE, { quote: PASTE });
     expect(text()).toBe("Uvod. ");
     expect(document.body.textContent).toContain(t.noted);
@@ -103,7 +103,7 @@ describe("ED-108 Zalijepljeno. Što je ovo?", () => {
     await mount([garden], create as unknown as typeof createSourceNote);
     await paste(PASTE);
     await click(t.note);
-    await click("Probni institut");
+    await click("Ogledni institut");
     expect(text()).toBe(`Uvod. ${PASTE}`);
     expect(document.body.textContent).toContain(t.failed);
     act(() => root?.unmount()); editor?.destroy(); root = undefined; document.body.innerHTML = "";

@@ -10,7 +10,7 @@ const currentProfile = { ...legacyProfile, unit: null, mentorshipEligible: false
 const doc = "izmisljeni-rad-1";
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 const studentId = "00000000-0000-4000-8000-0000000000e1";
-const work = { documentId: doc, assignmentId, studentId, studentName: "Iva Probna", state: "ceka",
+const work = { documentId: doc, assignmentId, studentId, studentName: "Iva Ogledna", state: "ceka",
   prevDocumentId: null, nextDocumentId: null };
 const reply = (status: number, body: unknown) => Response.json(body, { status });
 

@@ -46,7 +46,7 @@ test("the bare home carries the floor and the page's nonce policy, and still run
   const refused: string[] = [];
   page.on("console", (message) => { if (/Content Security Policy|Permissions policy/i.test(message.text())) refused.push(message.text()); });
   await page.route("**/api/v1/me", (route) => route.fulfill({ status: 401, json: {} }));
-  await page.route("**/api/v1/auth/login**", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "probna prijava" }));
+  await page.route("**/api/v1/auth/login**", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "ogledna prijava" }));
   const response = await page.goto("/aplikacija");
   expectFloor(response!.headers());
   // SIG-CSP-WEB: the middleware reaches the bare base too, so the home has exactly the nonce policy of every page.

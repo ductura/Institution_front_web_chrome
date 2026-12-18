@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { dayText, latestRecord, mentorshipsOf, startedWorks, studentsOf } from "./model";
 
 const work = (id: string, student: { givenName: string; familyName: string } | null) => ({
-  mentorshipId: id, assignmentId: id, documentId: null, student, title: "Probni rad",
+  mentorshipId: id, assignmentId: id, documentId: null, student, title: "Ogledni rad",
   workType: "bachelor_thesis" as const, workState: "not_started" as const,
 });
 
 describe("studentsOf", () => {
   it("is one row per mentorship in the server's order: equal names are not merged, no name pair is never named", () => {
-    const iva = { givenName: "Iva", familyName: "Probna" };
+    const iva = { givenName: "Iva", familyName: "Ogledna" };
     const rows = studentsOf([work("a", iva), work("b", null), work("c", iva)]);
-    expect(rows.map((r) => [r.key, r.name])).toEqual([["a", "Iva Probna"], ["b", null], ["c", "Iva Probna"]]);
+    expect(rows.map((r) => [r.key, r.name])).toEqual([["a", "Iva Ogledna"], ["b", null], ["c", "Iva Ogledna"]]);
   });
   it("is empty for no works", () => {
     expect(studentsOf([])).toEqual([]);
@@ -21,10 +21,10 @@ describe("studentsOf", () => {
 describe("mentorshipsOf (PIL-K-ROKOVI)", () => {
   it("is one key-dates card per mentorship, in the works list order by family name", () => {
     const ana = { givenName: "Ana", familyName: "Zmišljena" };
-    const iva = { givenName: "Iva", familyName: "Probna" };
+    const iva = { givenName: "Iva", familyName: "Ogledna" };
     const rows = mentorshipsOf([work("a", ana), work("b", iva), work("b", iva), work("c", null)]);
     expect(rows.map((r) => r.mentorshipId)).toEqual(["b", "a", "c"]);
-    expect(rows[0]!.name).toBe("Iva Probna");
+    expect(rows[0]!.name).toBe("Iva Ogledna");
     expect(rows[2]!.name).not.toBe("");
   });
 });

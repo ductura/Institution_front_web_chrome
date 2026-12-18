@@ -17,7 +17,7 @@ const doc = schema.nodes.doc!.create(null, [
   schema.nodes.paragraph!.create(null, [schema.text("A "), cite("s1"), schema.text(" B "), cite("s2")]),
   schema.nodes.paragraph!.create(null, [cite("s3")]),
 ]);
-const src = (id: string) => ({ id, label: `Probni ${id}` });
+const src = (id: string) => ({ id, label: `Ogledni ${id}` });
 const five = ["s1", "s2", "s3", "s4", "s5"].map(src);
 
 afterEach(forgetCited);

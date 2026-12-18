@@ -62,7 +62,7 @@ type Entry = Record<CatalogState, () => React.ReactNode>;
 // Invented example text only; no real people or student work.
 const GROUPS = [{ value: "a", label: "Grupa A" }, { value: "b", label: "Grupa B" }];
 const SAMPLE_DIGEST = "0123456789abcdef".repeat(4);
-const SAMPLE_WORKS = [{ title: "Probni seminar", pages: 12 }, { title: "Probni ogled", pages: 4 }];
+const SAMPLE_WORKS = [{ title: "Ogledni seminar", pages: 12 }, { title: "Ogledni ogled", pages: 4 }];
 const WORK_COLUMNS: DataTableColumn<(typeof SAMPLE_WORKS)[number]>[] = [
   { id: "title", header: "Rad", cell: (row) => row.title, rowHeader: true },
   { id: "pages", header: "Stranice", cell: (row) => row.pages, numeric: true, sortValue: (row) => row.pages },
@@ -73,8 +73,8 @@ const workTable = (caption: string, rows = SAMPLE_WORKS, loading = false) => (
 );
 
 const SAMPLE_SOURCES = [
-  { id: "a", label: "Probni županijski zbornik", description: "2026", keywords: "Probni ured Đ" },
-  { id: "b", label: "Probni vodič kroz izvore", description: "2024" },
+  { id: "a", label: "Ogledni županijski zbornik", description: "2026", keywords: "Ogledni ured Đ" },
+  { id: "b", label: "Ogledni vodič kroz izvore", description: "2024" },
 ];
 
 function SearchableListExample() {
@@ -146,8 +146,8 @@ function SourceFormExample() {
 const sourcePreview = (state: CatalogState) => <SourceForm open floating={false} anchor={{ current: null }}
   pending={state === "učitavanje"} disabled={state === "onemogućeno"}
   error={state === "greška" ? "Dodavanje izvora nije uspjelo." : undefined}
-  initial={{ type: "book", authors: [{ kind: "organization", name: "Probni nakladnički ured" }],
-    title: "Probni priručnik", year: 2026, place: "Probni grad", publisher: "Probni nakladnik" }}
+  initial={{ type: "book", authors: [{ kind: "organization", name: "Ogledni nakladnički ured" }],
+    title: "Ogledni priručnik", year: 2026, place: "Ogledni grad", publisher: "Ogledni nakladnik" }}
   onSubmit={nothing} onClose={nothing} />;
 
 const TOOLBAR_ACTIONS = [
@@ -159,13 +159,13 @@ function PreviewDialogExample() {
   const [open, setOpen] = useState(false);
   return <>
     <Button onClick={() => setOpen(true)}>Pregled slike</Button>
-    <PreviewDialog open={open} kind="image" caption="Probni primjer" onClose={() => setOpen(false)}>
-      <svg role="img" aria-label="Probni dijagram kompostiranja" width="160" height="80" viewBox="0 0 160 80"><rect x="4" y="4" width="152" height="72" fill="none" stroke="currentColor" /></svg>
+    <PreviewDialog open={open} kind="image" caption="Ogledni primjer" onClose={() => setOpen(false)}>
+      <svg role="img" aria-label="Ogledni dijagram kompostiranja" width="160" height="80" viewBox="0 0 160 80"><rect x="4" y="4" width="152" height="72" fill="none" stroke="currentColor" /></svg>
     </PreviewDialog>
   </>;
 }
 
-const REPLAY_TEXT = ["", "Probni vrt.", "Probni školski vrt.", "Probni školski vrt raste."];
+const REPLAY_TEXT = ["", "Ogledni vrt.", "Ogledni školski vrt.", "Ogledni školski vrt raste."];
 
 function TimelineExample() {
   const [value, setValue] = useState(0);
@@ -194,9 +194,9 @@ const EDITOR_GROUPS = [
   ] },
 ] as const;
 const EDITOR_HEADINGS = [
-  { id: "a", number: "1", title: "Probni uvod", level: 1 as const },
-  { id: "b", number: "1.1", title: "Probni cilj", level: 2 as const },
-  { id: "c", number: "2", title: "Probna rasprava", level: 1 as const },
+  { id: "a", number: "1", title: "Ogledni uvod", level: 1 as const },
+  { id: "b", number: "1.1", title: "Ogledni cilj", level: 2 as const },
+  { id: "c", number: "2", title: "Ogledna rasprava", level: 1 as const },
 ];
 
 // WEB-6A components (invented example text only). Drawer, Popover, FindBar and ContextMenu
@@ -269,7 +269,7 @@ function PopoverExample() {
   return <>
     <Button ref={anchor} tone="quiet" aria-expanded={open} onClick={() => setOpen(!open)}>Pojedinosti izvora</Button>
     <Popover open={open} anchor={anchor} label="Pojedinosti izvora" onClose={() => setOpen(false)}>
-      <p>Probni županijski zbornik, 2026.</p>
+      <p>Ogledni županijski zbornik, 2026.</p>
     </Popover>
   </>;
 }
@@ -289,7 +289,7 @@ function ContextMenuExample({ entries }: { entries: MenuEntry[] }) {
 }
 
 function FindBarExample({ total, hint }: { total: number; hint?: string }) {
-  const [query, setQuery] = useState(total === 0 && hint === undefined ? "" : "probni");
+  const [query, setQuery] = useState(total === 0 && hint === undefined ? "" : "ogledni");
   const [current, setCurrent] = useState(0);
   return <FindBar query={query} onQueryChange={setQuery} current={current} total={total} autoFocus={false}
     onNext={() => setCurrent((current + 1) % Math.max(total, 1))}
@@ -299,8 +299,8 @@ function FindBarExample({ total, hint }: { total: number; hint?: string }) {
 
 const CHECK_LABELS = { list: "Provjere prije predaje", empty: "Nema nalaza.", required: "Obavezno", advisory: "Savjet" };
 const CHECK_FINDINGS = [
-  { id: "f1", severity: "required" as const, title: "Probni izvor nema godinu", detail: "Dodajte godinu izdanja.", actions: [{ id: "fix", label: "Uredi izvor" }] },
-  { id: "f2", severity: "advisory" as const, title: "Probni odlomak je dug", actions: [{ id: "view", label: "Prikaži" }] },
+  { id: "f1", severity: "required" as const, title: "Ogledni izvor nema godinu", detail: "Dodajte godinu izdanja.", actions: [{ id: "fix", label: "Uredi izvor" }] },
+  { id: "f2", severity: "advisory" as const, title: "Ogledni odlomak je dug", actions: [{ id: "view", label: "Prikaži" }] },
 ];
 const ASSISTANT_LABELS = { title: "Pomoćnik", badge: "Uskoro", body: "Pomoćnik još nije dostupan u pilotu.", purposesTitle: "Za što će služiti", purposesList: "Namjene pomoćnika" };
 
@@ -341,7 +341,7 @@ export const ENTRIES = {
     prazno: () => <AssistantComingSoon labels={ASSISTANT_LABELS} purposes={[]} />,
     učitavanje: () => <RouteLoading label="Učitavanje pomoćnika…" />,
     greška: () => <p role="alert">Pomoćnik se nije učitao.</p>,
-    puno: () => <AssistantComingSoon labels={ASSISTANT_LABELS} purposes={["Probni prijedlog 1", "Probni prijedlog 2"]} />,
+    puno: () => <AssistantComingSoon labels={ASSISTANT_LABELS} purposes={["Ogledni prijedlog 1", "Ogledni prijedlog 2"]} />,
     onemogućeno: () => <p>Pomoćnik trenutačno nije dostupan.</p>,
   },
   EditorToolbar: {
@@ -384,7 +384,7 @@ export const ENTRIES = {
     učitavanje: () => <RouteLoading label="Učitavanje pregleda…" />,
     greška: () => <p role="alert">Pregled se nije učitao.</p>,
     puno: () => <PreviewDialog open modal={false} kind="table" onClose={() => undefined}>
-      <table><caption>Probna tablica</caption><tbody><tr><th scope="row">Kompost</th><td>12 kg</td></tr></tbody></table>
+      <table><caption>Ogledna tablica</caption><tbody><tr><th scope="row">Kompost</th><td>12 kg</td></tr></tbody></table>
     </PreviewDialog>,
     onemogućeno: () => <p>Pregled trenutačno nije dostupan.</p>,
   },
@@ -400,7 +400,7 @@ export const ENTRIES = {
     učitavanje: () => <RouteLoading label="Učitavanje razlika…" />,
     greška: () => <p role="alert">Razlike se nisu učitale.</p>,
     puno: () => <DiffView parts={[
-      { kind: "same", text: "Probni " },
+      { kind: "same", text: "Ogledni " },
       { kind: "removed", text: "mali " },
       { kind: "added", text: "školski " },
       { kind: "same", text: "vrt." },
@@ -596,7 +596,7 @@ export const ENTRIES = {
   TextArea: {
     prazno: () => <TextArea label="Napomena za studente" placeholder="Npr. Rad predajte do kraja tjedna" />,
     učitavanje: () => <TextArea label="Napomena za studente" busy hint="Učitavanje…" />,
-    greška: () => <TextArea label="Napomena za studente" error="Napomena je preduga." defaultValue="Probni tekst napomene." />,
+    greška: () => <TextArea label="Napomena za studente" error="Napomena je preduga." defaultValue="Ogledni tekst napomene." />,
     puno: () => <TextArea label="Napomena za studente" defaultValue="Rad pišite u Ducturi; obavijest o zadatku vrijedi za cijelu grupu." hint="Najviše 500 znakova." />,
     onemogućeno: () => <TextArea label="Napomena za studente" disabled defaultValue="Zadatak je zatvoren." />,
   },
@@ -633,7 +633,7 @@ export const ENTRIES = {
   EntryScreen: {
     prazno: () => entryScreen("puni"),
     učitavanje: () => entryScreen("puni"),
-    greška: () => entryScreen("zaustavljeno", "Probno održavanje baze, do 22:00."),
+    greška: () => entryScreen("zaustavljeno", "Ogledno održavanje baze, do 22:00."),
     puno: () => entryScreen("puni"),
     onemogućeno: () => entryScreen("zaustavljeno"),
   },
@@ -654,9 +654,9 @@ export const ENTRIES = {
     puno: () => sideShell("student", "bocna-4", <>
       <h2>Moji zadaci</h2>
       <ul className="list">
-        <li className="item"><span className="meta">Kolegij A</span><span className="title">Probni seminar o lokalnim medijima</span>
+        <li className="item"><span className="meta">Kolegij A</span><span className="title">Ogledni seminar o lokalnim medijima</span>
           <span className="meta">Rok: 8. 11. 2026., 23:59 <Tag tone="warn">Rok za 3 dana</Tag></span></li>
-        <li className="item"><span className="meta">Kolegij B</span><span className="title">Probni esej o javnoj raspravi</span>
+        <li className="item"><span className="meta">Kolegij B</span><span className="title">Ogledni esej o javnoj raspravi</span>
           <span className="meta">Rok: 15. 1. 2027., 23:59 <Tag tone="open">Prvo pročitajte obavijest</Tag></span></li>
       </ul>
     </>),
@@ -675,7 +675,7 @@ export const ENTRIES = {
     greška: () => <PanelTabs label="Ploče" tabs={[{ id: "izvori", label: "Izvori", content: <p>Izvori se nisu učitali. Pokušajte ponovno.</p> }]} />,
     puno: () => <PanelTabs label="Ploče" initial="izvori" tabs={[
       { id: "komentari", label: "Komentari", content: <p>Dva komentara uz odlomak 2.</p> },
-      { id: "izvori", label: "Izvori", content: <p>Tri probna izvora.</p> },
+      { id: "izvori", label: "Izvori", content: <p>Tri ogledna izvora.</p> },
       { id: "pravila", label: "Pravila", content: <p>Pravila zadatka.</p> },
     ]} />,
     onemogućeno: () => <PanelTabs label="Ploče" tabs={[{ id: "pravila", label: "Pravila", content: <p>Zadatak je zatvoren.</p> }]} />,
@@ -699,7 +699,7 @@ export const ENTRIES = {
     prazno: () => <PopoverExample />,
     učitavanje: () => <Popover open floating={false} anchor={{ current: null }} label="Pojedinosti izvora" onClose={nothing}><p>Učitavanje…</p></Popover>,
     greška: () => <Popover open floating={false} anchor={{ current: null }} label="Pojedinosti izvora" onClose={nothing}><p role="alert">Pojedinosti se nisu učitale.</p></Popover>,
-    puno: () => <Popover open floating={false} anchor={{ current: null }} label="Pojedinosti izvora" onClose={nothing}><p>Probni županijski zbornik, 2026.</p></Popover>,
+    puno: () => <Popover open floating={false} anchor={{ current: null }} label="Pojedinosti izvora" onClose={nothing}><p>Ogledni županijski zbornik, 2026.</p></Popover>,
     onemogućeno: () => <Popover open floating={false} anchor={{ current: null }} label="Pojedinosti izvora" onClose={nothing}><p>Pojedinosti trenutačno nisu dostupne.</p></Popover>,
   },
   CommandPalette: {
@@ -806,14 +806,14 @@ const THREAD_LABELS: CommentThreadLabels = {
 const SAMPLE_THREAD: CommentThreadData = {
   id: "t1", anchor: "kućno kompostiranje", resolved: false,
   entries: [
-    { id: "e1", author: "Probna Mentorica", at: "12. 11. 2026.", text: "Navedi izvor za ovu tvrdnju.", mentor: true },
-    { id: "e2", author: "Probni Student", at: "13. 11. 2026.", text: "Izvor je dodan u popis literature." },
+    { id: "e1", author: "Ogledna Mentorica", at: "12. 11. 2026.", text: "Navedi izvor za ovu tvrdnju.", mentor: true },
+    { id: "e2", author: "Ogledni Student", at: "13. 11. 2026.", text: "Izvor je dodan u popis literature." },
   ],
 };
 function CommentThreadExample({ thread, readOnly }: { thread: CommentThreadData; readOnly?: boolean }) {
   const [t, setT] = useState(thread);
   return <CommentThread thread={t} labels={THREAD_LABELS} readOnly={readOnly}
-    onReply={(text) => setT({ ...t, entries: [...t.entries, { id: `n${t.entries.length}`, author: "Probni Student", at: "20. 11. 2026.", text }] })}
+    onReply={(text) => setT({ ...t, entries: [...t.entries, { id: `n${t.entries.length}`, author: "Ogledni Student", at: "20. 11. 2026.", text }] })}
     onResolve={() => setT({ ...t, resolved: true })} onReopen={() => setT({ ...t, resolved: false })} />;
 }
 const DATE_LABELS: DatePickerLabels = {
@@ -836,23 +836,23 @@ const signIn = (returnTo: string) => `/prijava?returnTo=${encodeURIComponent(ret
 const courses: MyCourse[] = [
   {
     id: "00000000-0000-4000-8000-00000000000a",
-    name: "Probni kolegij A",
+    name: "Ogledni kolegij A",
     assignments: [
-      { id: "10000000-0000-4000-8000-000000000001", title: "Probni esej", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: false },
-      { id: "10000000-0000-4000-8000-000000000002", title: "Probni prikaz", dueAt: "2026-12-05T22:59:00.000Z", noticeFirst: true },
+      { id: "10000000-0000-4000-8000-000000000001", title: "Ogledni esej", dueAt: "2026-11-30T22:59:00.000Z", noticeFirst: false },
+      { id: "10000000-0000-4000-8000-000000000002", title: "Ogledni prikaz", dueAt: "2026-12-05T22:59:00.000Z", noticeFirst: true },
     ],
   },
-  { id: "00000000-0000-4000-8000-00000000000b", name: "Probni kolegij B", assignments: [] },
+  { id: "00000000-0000-4000-8000-00000000000b", name: "Ogledni kolegij B", assignments: [] },
 ];
 
 // Invented headings (DAN-977); the long title is one unbroken word, so wrapping is tested.
 let at = 0;
 const heading = (level: number, text: string, number: string | null): OutlineRow =>
-  ({ entry: { id: `izmisljeni-${(at += 1)}`, level, text, pos: at * 10 }, number });
+  ({ entry: { id: `ogledni-${(at += 1)}`, level, text, pos: at * 10 }, number });
 const outline = [
-  heading(1, "Uvod", "1"), heading(2, "Probni pojmovi", "1.1"), heading(3, "Probni pojam", "1.1.1"),
-  heading(1, "Metoda", "2"), heading(2, "Probni uzorak", "2.1"),
-  heading(3, "Probnanajduljariječkojaseprotežepredalekoiznadširinepanelaipokazujelomljenjenaslovaugranicamaćelije", "2.1.3"),
+  heading(1, "Uvod", "1"), heading(2, "Ogledni pojmovi", "1.1"), heading(3, "Ogledni pojam", "1.1.1"),
+  heading(1, "Metoda", "2"), heading(2, "Ogledni uzorak", "2.1"),
+  heading(3, "Oglednanajduljariječkojaseprotežepredalekoiznadširinepanelaipokazujelomljenjenaslovaugranicamaćelije", "2.1.3"),
 ];
 
 /**
@@ -872,7 +872,7 @@ function HeadingsProbe() {
   });
   return (
     <div data-headings-log={log.join(",")}>
-      <OutlinePanel rows={outline} active={2} store={store} scope="izmisljeni-dokument"
+      <OutlinePanel rows={outline} active={2} store={store} scope="ogledni-dokument"
         onHeadingsOnlyChange={(on) => setLog((prev) => [...prev, on])} />
     </div>
   );
@@ -882,13 +882,13 @@ function HeadingsProbe() {
 // ids, so no heading id repeats on the page (DAN-871).
 const teacherCourses = (n: number): TeacherCourse[] => [
   {
-    id: `20000000-0000-4000-8000-00000000${n}0c1`, name: "Probni kolegij C", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+    id: `20000000-0000-4000-8000-00000000${n}0c1`, name: "Ogledni kolegij C", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [
-      { id: `30000000-0000-4000-8000-00000000${n}0a1`, title: "Probni seminar", workType: "seminar_paper", opensAt: "2026-10-01T07:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", currentVersion: 1, enrolledStudents: 12 },
-      { id: `30000000-0000-4000-8000-00000000${n}0a2`, title: "Probni esej", workType: "essay", opensAt: "2026-10-01T07:00:00.000Z", dueAt: "2026-12-14T22:59:00.000Z", currentVersion: 2, enrolledStudents: 1 },
+      { id: `30000000-0000-4000-8000-00000000${n}0a1`, title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-10-01T07:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z", currentVersion: 1, enrolledStudents: 12 },
+      { id: `30000000-0000-4000-8000-00000000${n}0a2`, title: "Ogledni esej", workType: "essay", opensAt: "2026-10-01T07:00:00.000Z", dueAt: "2026-12-14T22:59:00.000Z", currentVersion: 2, enrolledStudents: 1 },
     ],
   },
-  { id: `20000000-0000-4000-8000-00000000${n}0c2`, name: "Probni kolegij D", academicYear: "2025/2026", aiPolicy: "prohibited", assignments: [] },
+  { id: `20000000-0000-4000-8000-00000000${n}0c2`, name: "Ogledni kolegij D", academicYear: "2025/2026", aiPolicy: "prohibited", assignments: [] },
 ];
 const submission = (n: number, documentId: string | null, afterDeadline?: boolean): AssignmentSubmission => ({
   studentId: `40000000-0000-4000-8000-0000000000e${n}`, documentId, submitted: afterDeadline !== undefined,
@@ -900,21 +900,21 @@ const teacherWorks = (n: number, works: AssignmentSubmission[] | null) => ({ [`3
 // Invented mentored works (as in MentoredWorks.test.ts); the list orders them itself (DAN-871).
 const mentored = (n: number, student: MentoredWork["student"], over: Partial<MentoredWork> = {}): MentoredWork => ({
   mentorshipId: `50000000-0000-4000-8000-0000000000${n}1`, assignmentId: `60000000-0000-4000-8000-0000000000${n}1`,
-  documentId: `izmisljeni-rad-${n}`, student, title: `Probni naslov ${n}`, workType: "bachelor_thesis", workState: "in_progress", ...over,
+  documentId: `ogledni-rad-${n}`, student, title: `Ogledni naslov ${n}`, workType: "bachelor_thesis", workState: "in_progress", ...over,
 });
 const mentoredWorks = [
   mentored(1, { givenName: "Vesna", familyName: "Žbunić" }),
   mentored(2, { givenName: "Ante", familyName: "Čvorić" }, { workState: "submitted", workType: "master_thesis" }),
   mentored(3, { givenName: "Borna", familyName: "Crtić" }, {
-    title: "Probninaslovbezrazmakakojijeduljiodretkaipokazujedaselomiunutarćelijenasvakojširini",
+    title: "Ogledninaslovbezrazmakakojijeduljiodretkaipokazujedaselomiunutarćelijenasvakojširini",
   }),
-  mentored(4, { givenName: "Ana", familyName: "Probnić" }, { documentId: null, workState: "not_started" }),
+  mentored(4, { givenName: "Ana", familyName: "Oglednić" }, { documentId: null, workState: "not_started" }),
 ];
 
 // Invented overview rows (as in AssignmentOverview.test.ts, WEB-33): submitted,
 // after the deadline with a record gap, waiting for its receipt, and not submitted.
 const overviewRow = (n: number, over: Partial<OverviewRow> = {}): OverviewRow => ({
-  studentId: `70000000-0000-4000-8000-0000000000${n}1`, name: `Probna Osoba ${n}`, group: "A",
+  studentId: `70000000-0000-4000-8000-0000000000${n}1`, name: `Ogledna Osoba ${n}`, group: "A",
   submitted: false, requestedMinute: null, afterDeadline: false, evidenceRecord: null, ...over,
 });
 const overviewRows = [
@@ -926,10 +926,10 @@ const overviewRows = [
 
 // Invented live work frame (as in LiveWorkFrame.test.ts, WEB-34); the text slot holds an invented sentence.
 const liveFrame = (over: Partial<LiveWorkFrameData> = {}): LiveWorkFrameData => ({
-  studentName: "Vesna Žbunić", assignmentTitle: "Probni seminar: javne politike", submitted: false,
-  previousId: "izmisljeni-rad-1", nextId: "izmisljeni-rad-3", ...over,
+  studentName: "Vesna Žbunić", assignmentTitle: "Ogledni seminar: javne politike", submitted: false,
+  previousId: "ogledni-rad-1", nextId: "ogledni-rad-3", ...over,
 });
-const liveText = <p>Probna rečenica rada koja stoji umjesto teksta uživo.</p>;
+const liveText = <p>Ogledna rečenica rada koja stoji umjesto teksta uživo.</p>;
 
 // Invented process summaries and note (as in BeforeSubmit.test.tsx, WEB-25); no real student data.
 const summaryWithGap: ProcessSummaryV1 = {
@@ -950,7 +950,7 @@ const summaryEmpty: ProcessSummaryV1 = {
   recordState: "complete",
 };
 const recorded = (summary: ProcessSummaryV1): RecordedSummary => summary;
-const invented: SubmissionNote = { id: "izmisljena-napomena-1", text: "Probna napomena uz predaju.", createdAt: "2026-11-10T10:05:00.000000Z" };
+const invented: SubmissionNote = { id: "ogledna-napomena-1", text: "Ogledna napomena uz predaju.", createdAt: "2026-11-10T10:05:00.000000Z" };
 const declaration = (over: Partial<DeclarationViewProps>) => (
   <DeclarationView recorded={{ kind: "ready", summary: recorded(summaryWithGap) }} confirmed
     onConfirm={nothing} onNext={nothing} onBack={nothing} onRetry={nothing} {...over} />
@@ -961,7 +961,7 @@ const beforeSubmit = (over: Partial<BeforeSubmitViewProps>) => (
     onReceipt={nothing} onRetry={nothing} onOpenNote={nothing} {...over} />
 );
 const topBar = (title: string | null, online: boolean) => (
-  <WorkspaceTopBarView assignmentId="izmisljeni-zadatak-1" title={title} online={online} theme="light" onTheme={nothing} />
+  <WorkspaceTopBarView assignmentId="ogledni-zadatak-1" title={title} online={online} theme="light" onTheme={nothing} />
 );
 
 /** The note dialog after the given presses: its states live inside it (PD-4), so the catalogue presses its own buttons. */
@@ -989,15 +989,15 @@ function NoteProbe({ text = "", press = false, pending = false }: { text?: strin
 // Invented roster (WEB-31, N-04): two groups, a seminar that opens N-06, a student without a name.
 type Roster = Parameters<typeof CourseStudents>[0]["result"];
 const rosterStudents = [
-  { studentId: "izmisljeni-student-1", name: "Vesna Žbunić", group: "A", works: [
-    { assignmentId: "izmisljeni-zadatak-1", state: "predano", title: "Probni seminar", workType: "seminar_paper",
+  { studentId: "ogledni-student-1", name: "Vesna Žbunić", group: "A", works: [
+    { assignmentId: "ogledni-zadatak-1", state: "predano", title: "Ogledni seminar", workType: "seminar_paper",
       documentId: "70000000-0000-4000-8000-000000000011" },
   ] },
-  { studentId: "izmisljeni-student-2", name: "Ana Probnić", group: "B", works: [
-    { assignmentId: "izmisljeni-zadatak-1", state: "nakon_roka", title: "Probni seminar", workType: "seminar_paper", documentId: null },
-    { assignmentId: "izmisljeni-zadatak-2", state: "ceka", title: "Probni ogled", workType: "essay" },
+  { studentId: "ogledni-student-2", name: "Ana Oglednić", group: "B", works: [
+    { assignmentId: "ogledni-zadatak-1", state: "nakon_roka", title: "Ogledni seminar", workType: "seminar_paper", documentId: null },
+    { assignmentId: "ogledni-zadatak-2", state: "ceka", title: "Ogledni ogled", workType: "essay" },
   ] },
-  { studentId: "izmisljeni-student-3", name: null, group: "A", works: [] },
+  { studentId: "ogledni-student-3", name: null, group: "A", works: [] },
 ] satisfies (Roster & { kind: "ready" })["students"];
 const roster = (result: Roster) => <CourseStudents result={result} />;
 
@@ -1017,9 +1017,9 @@ const pressFirst = (box: HTMLDivElement | null) => {
 const submissionStep = (over: Partial<SubmissionViewProps>) => (
   <SubmissionView work={{ kind: "ready", documentId: "70000000-0000-4000-8000-000000000021", revision: 4, nodes: [
     { type: "heading", level: 1, children: [{ text: "Uvod", marks: [] }] },
-    { type: "paragraph", children: [{ text: "Probna rečenica rada, ", marks: [] }, { text: "s naglaskom", marks: ["italic"] }, { text: ".", marks: [] }] },
-    { type: "bulletItem", children: [{ text: "Probna prva točka", marks: [] }] },
-    { type: "bulletItem", children: [{ text: "Probna druga točka", marks: [] }] },
+    { type: "paragraph", children: [{ text: "Ogledna rečenica rada, ", marks: [] }, { text: "s naglaskom", marks: ["italic"] }, { text: ".", marks: [] }] },
+    { type: "bulletItem", children: [{ text: "Ogledna prva točka", marks: [] }] },
+    { type: "bulletItem", children: [{ text: "Ogledna druga točka", marks: [] }] },
   ] }} stage={{ kind: "open" }} confirmed online sending={false} checking={false} next={null}
     onOpen={nothing} onCheck={nothing} onReload={nothing} onDeclaration={nothing} onBack={nothing} {...over} />
 );
@@ -1033,8 +1033,8 @@ const signedReceipt: SubmissionReceipt = {
     principalId: "33333333-3333-4333-8333-333333333333",
     assignmentId: "44444444-4444-4444-8444-444444444444",
     assignmentVersion: 2,
-    documentId: "doc-izmisljeni-1",
-    evidencePackageId: "pkg-izmisljeni-1",
+    documentId: "doc-ogledni-1",
+    evidencePackageId: "pkg-ogledni-1",
     revision: 7,
     artifactSha256: "0123456789abcdef".repeat(4),
     evidenceHeadSegmentHash: "f".repeat(64),
@@ -1045,11 +1045,11 @@ const signedReceipt: SubmissionReceipt = {
     signedAt: "2026-11-19T13:05:01.000000Z",
   },
   payloadDigestSha256: "e".repeat(64),
-  signature: { algorithm: "Ed25519", keyId: "kljuc-izmisljeni", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "A".repeat(86) },
+  signature: { algorithm: "Ed25519", keyId: "kljuc-ogledni", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "A".repeat(86) },
 };
 const receiptPanel = (read: ReceiptRead) => (
-  <ReceiptPanel read={read} retryHref="/student/radni-prostor/izmisljeni/predaja/potvrda" summaryHref="/student/radni-prostor/izmisljeni/predaja/pregled"
-    submitHref="/student/radni-prostor/izmisljeni/predaja" />
+  <ReceiptPanel read={read} retryHref="/student/radni-prostor/ogledni/predaja/potvrda" summaryHref="/student/radni-prostor/ogledni/predaja/pregled"
+    submitHref="/student/radni-prostor/ogledni/predaja" />
 );
 const verificationCode = { receiptId: signedReceipt.payload.submissionId, fingerprint: signedReceipt.payload.artifactSha256 };
 
@@ -1075,7 +1075,7 @@ const sampleProof = (id: string, sourceId: string, page: string, note: string | 
   id, sourceId, page, note,
   imagePath: `${proofsPath(PROOF_WORK, sourceId) ?? ""}/${id}/image`,
 });
-const proofSources = [{ id: PROOF_S1, label: "Probnić (2020)" }, { id: PROOF_S2, label: "Primjerić i Uzorak (2019)" }];
+const proofSources = [{ id: PROOF_S1, label: "Oglednić (2020)" }, { id: PROOF_S2, label: "Primjerić i Uzorak (2019)" }];
 const proofCitations = [{ sourceId: PROOF_S1, page: "14" }, { sourceId: PROOF_S1, page: "20" }, { sourceId: PROOF_S2, page: null }];
 const proofLists: Record<string, ProofsRead> = {
   [PROOF_S1]: { kind: "ok", proofs: [sampleProof("55555555-5555-4555-8555-555555555555", PROOF_S1, "14", "Uvodni odlomak")] },
@@ -1090,7 +1090,7 @@ const proofDeps = (list: (sourceId: string) => Promise<ProofsRead>): ProofsDeps 
 const proofsPanel = (editable: boolean, list: (sourceId: string) => Promise<ProofsRead>, sources = proofSources) =>
   <SourceProofsPanel sources={sources} citations={sources.length ? proofCitations : []} editable={editable} deps={proofDeps(list)} />;
 const proofCapture = (over: Partial<Capture>): Capture => ({
-  ...startCapture(PROOF_S1, "Probnić (2020)"), picture: proofPage, ...over,
+  ...startCapture(PROOF_S1, "Oglednić (2020)"), picture: proofPage, ...over,
 });
 const proofDialog = (state: Capture) => <ProofDialog state={state} dispatch={nothing} onSave={nothing} onCancel={nothing} modal={false} />;
 const proofFrame = { x: 40, y: 60, width: 420, height: 110 };
@@ -1141,19 +1141,19 @@ export const SCREEN_ENTRIES = {
     puno: () => (
       <TeacherCourses
         courses={teacherCourses(4)}
-        works={teacherWorks(4, [submission(1, "izmisljeni-rad-1", false), submission(2, "izmisljeni-rad-2"), submission(3, "izmisljeni-rad-3", true)])}
+        works={teacherWorks(4, [submission(1, "ogledni-rad-1", false), submission(2, "ogledni-rad-2"), submission(3, "ogledni-rad-3", true)])}
         accommodations={{ "30000000-0000-4000-8000-0000000040a1": ["40000000-0000-4000-8000-0000000000e2"] }}
       />
     ),
     onemogućeno: () => <TeacherCourses courses={teacherCourses(5)} works={teacherWorks(5, [submission(1, null)])} />,
   },
   AssignmentOverview: {
-    prazno: () => <AssignmentOverview assignmentTitle="Probni seminar" rows={[]} />,
-    učitavanje: () => <AssignmentOverview assignmentTitle="Probni seminar" rows={null} loading />,
-    greška: () => <AssignmentOverview assignmentTitle="Probni seminar" rows={null} retryHref="/nastavnik/zbirni-pregled" />,
-    puno: () => <AssignmentOverview assignmentTitle="Probni seminar" rows={overviewRows} />,
+    prazno: () => <AssignmentOverview assignmentTitle="Ogledni seminar" rows={[]} />,
+    učitavanje: () => <AssignmentOverview assignmentTitle="Ogledni seminar" rows={null} loading />,
+    greška: () => <AssignmentOverview assignmentTitle="Ogledni seminar" rows={null} retryHref="/nastavnik/zbirni-pregled" />,
+    puno: () => <AssignmentOverview assignmentTitle="Ogledni seminar" rows={overviewRows} />,
     // Names the server does not have: shown as missing, never as a stand-in.
-    onemogućeno: () => <AssignmentOverview assignmentTitle="Probni esej" rows={[overviewRow(5, { name: null, group: null })]} />,
+    onemogućeno: () => <AssignmentOverview assignmentTitle="Ogledni esej" rows={[overviewRow(5, { name: null, group: null })]} />,
   },
   // Design alignment 27. 11. 2026. (A2): the one read-error frame of a page, list or card.
   // QA-ODJAVA: only the sign-out fallback shows it (a tab mark); without the mark the home is as always.
@@ -1177,29 +1177,29 @@ export const SCREEN_ENTRIES = {
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
     greška: () => <MentoredWorks works={[mentored(5, null, { documentId: null, workState: "not_started" })]} />,
     puno: () => <MentoredWorks works={mentoredWorks} />,
-    onemogućeno: () => <MentoredWorks works={[mentored(6, { givenName: "Iva", familyName: "Probnić" }, { documentId: null, workState: "not_started", workType: "doctoral_thesis" })]} />,
+    onemogućeno: () => <MentoredWorks works={[mentored(6, { givenName: "Iva", familyName: "Oglednić" }, { documentId: null, workState: "not_started", workType: "doctoral_thesis" })]} />,
   },
   LiveWorkFrame: {
-    prazno: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={null} recordState={null} text={<p role="status">{t.workspace.panelLoading}</p>} />,
+    prazno: () => <LiveWorkFrame documentId="ogledni-rad-2" frame={null} recordState={null} text={<p role="status">{t.workspace.panelLoading}</p>} />,
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
-    greška: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={null} recordState={null} text={<p role="alert">{t.errorPage.errorBody}</p>} />,
-    puno: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={liveFrame()} recordState="has_gaps" text={liveText} />,
-    onemogućeno: () => <LiveWorkFrame documentId="izmisljeni-rad-2" frame={liveFrame({ submitted: true, previousId: null, nextId: null })} recordState="complete" text={liveText} />,
+    greška: () => <LiveWorkFrame documentId="ogledni-rad-2" frame={null} recordState={null} text={<p role="alert">{t.errorPage.errorBody}</p>} />,
+    puno: () => <LiveWorkFrame documentId="ogledni-rad-2" frame={liveFrame()} recordState="has_gaps" text={liveText} />,
+    onemogućeno: () => <LiveWorkFrame documentId="ogledni-rad-2" frame={liveFrame({ submitted: true, previousId: null, nextId: null })} recordState="complete" text={liveText} />,
   },
   StudentMasthead: {
     prazno: () => <StudentMasthead title={t.workspace.documentUntitled} />,
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
     greška: () => <LoadAlert>{t.errorPage.errorBody}</LoadAlert>,
-    puno: () => <StudentMasthead title="Probni seminar o vrtovima" kind="Seminarski rad" author="Iva Probna" institution="Probni fakultet" />,
-    onemogućeno: () => <StudentMasthead title="Probni seminar o vrtovima" course="Probni kolegij" />,
+    puno: () => <StudentMasthead title="Ogledni seminar o vrtovima" kind="Seminarski rad" author="Iva Ogledna" institution="Ogledni fakultet" />,
+    onemogućeno: () => <StudentMasthead title="Ogledni seminar o vrtovima" course="Ogledni kolegij" />,
   },
   // WEB-23 (S: E-7): the bar has no error of its own; a title the read could not give shows the generic one.
   WorkspaceTopBar: {
     prazno: () => topBar(null, true),
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
     greška: () => <div>{topBar(null, true)}<p role="alert">{t.errorPage.errorBody}</p></div>,
-    puno: () => topBar("Probni seminar: javne politike", true),
-    onemogućeno: () => topBar("Probni seminar: javne politike", false),
+    puno: () => topBar("Ogledni seminar: javne politike", true),
+    onemogućeno: () => topBar("Ogledni seminar: javne politike", false),
   },
   // WEB-24 (S: E-9): the declaration step as DeclarationView draws it; the page adds only the router.
   Declaration: {
@@ -1222,15 +1222,15 @@ export const SCREEN_ENTRIES = {
     prazno: () => <NoteProbe />,
     učitavanje: () => <RouteLoading label={t.workspace.panelLoading} />,
     greška: () => <NoteProbe press />,
-    puno: () => <NoteProbe text="Probna napomena uz predaju." />,
-    onemogućeno: () => <NoteProbe text="Probna napomena uz predaju." press pending />,
+    puno: () => <NoteProbe text="Ogledna napomena uz predaju." />,
+    onemogućeno: () => <NoteProbe text="Ogledna napomena uz predaju." press pending />,
   },
   // WEB-31 (N-04): "onemogućeno" is a roster with no work to open (an essay, a seminar without a document).
   CourseStudents: {
-    prazno: () => roster({ kind: "ready", students: [], courseName: "Probni kolegij" }),
+    prazno: () => roster({ kind: "ready", students: [], courseName: "Ogledni kolegij" }),
     učitavanje: () => roster({ kind: "loading" }),
     greška: () => roster({ kind: "unavailable", retryHref: "/nastavnik/kolegiji-i-kodovi" }),
-    puno: () => roster({ kind: "ready", students: rosterStudents, courseName: "Probni kolegij" }),
+    puno: () => roster({ kind: "ready", students: rosterStudents, courseName: "Ogledni kolegij" }),
     onemogućeno: () => roster({ kind: "ready", students: rosterStudents.slice(1) }),
   },
   // WEB-32 (N-16): "onemogućeno" is a decision on its way (nothing answers): the other request waits.
@@ -1292,7 +1292,7 @@ export const SCREEN_ENTRIES = {
       kind: "matched",
       submittedAt: "2026-11-20T10:15:30.123456Z",
       signedAt: "2026-11-20T10:15:31.654321Z",
-      keyId: "izmisljeni-kljuc-potvrde",
+      keyId: "ogledni-kljuc-potvrde",
     }} onChange={nothing} onVerify={nothing} />,
     onemogućeno: () => <VerificationForm code={verificationCode} state={{ kind: "rateLimited" }} />,
   },

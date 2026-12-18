@@ -11,14 +11,14 @@ import { paletteActions } from "./palette";
 // ED-46 (P2-18), part 2: the palette's "Izvori", chapters only for a query, and a submitted work's short list.
 // Invented work and source.
 const sourceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const source = { id: sourceId, type: "book", authors: [{ kind: "organization", name: "Probni institut" }],
-  year: 2026, title: "Probna povijest mostova", place: "Probni grad", publisher: "Probni nakladnik" };
+const source = { id: sourceId, type: "book", authors: [{ kind: "organization", name: "Ogledni institut" }],
+  year: 2026, title: "Ogledna povijest mostova", place: "Ogledni grad", publisher: "Ogledni nakladnik" };
 
 function editorWith(editable: boolean) {
   const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
     type: "doc", attrs: { sources: [source] }, content: [
       { type: "heading", attrs: { level: 1, nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1" }, content: [{ type: "text", text: "Uvod" }] },
-      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2" }, content: [{ type: "text", text: "Probni tekst o mostovima." }] },
+      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2" }, content: [{ type: "text", text: "Ogledni tekst o mostovima." }] },
     ] } });
   return editor;
 }

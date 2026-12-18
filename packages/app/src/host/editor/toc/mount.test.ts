@@ -40,7 +40,7 @@ describe("TableOfContentsHost over a live editor", () => {
     editor = new Editor({
       element: document.createElement("div"),
       extensions: [...createEditorExtensions(), ChapterNumbers, ChapterMove],
-      content: doc([[1, "Uvod"], ["p", "Prvi probni odlomak."], [1, "Okvir"], ["p", "Drugi odlomak."]]),
+      content: doc([[1, "Uvod"], ["p", "Prvi ogledni odlomak."], [1, "Okvir"], ["p", "Drugi odlomak."]]),
     });
     host = document.createElement("div");
     document.body.append(host);

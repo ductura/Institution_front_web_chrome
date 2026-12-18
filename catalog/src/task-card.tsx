@@ -7,7 +7,7 @@ import type { CatalogState } from "./coverage";
 // around it says those, so "učitavanje" and "greška" show the card as the page draws it then (no leaf, a passed deadline).
 const time = { share: 0.4, text: "Još 5 dana", near: false };
 const card = (props: Partial<Parameters<typeof TaskCard>[0]>) => (
-  <TaskCard slot={1} title="Probni seminarski rad" meta="Rok 14. 12. u 23:59" {...props} />
+  <TaskCard slot={1} title="Ogledni seminarski rad" meta="Rok 14. 12. u 23:59" {...props} />
 );
 const link = (tone?: "secondary") => <TaskCardLink href="#" tone={tone}>Nastavi pisati</TaskCardLink>;
 
@@ -30,14 +30,14 @@ export const taskCardEntries = {
     prazno: () => <TaskCardList label="Zadaci">{card({ as: "li", meta: "Bez roka" })}</TaskCardList>,
     učitavanje: () => <TaskCardList label="Zadaci">{card({ as: "li", meta: "Učitavanje roka…" })}</TaskCardList>,
     greška: () => <TaskCardList label="Zadaci">{card({ as: "li", meta: "Rok je prošao" })}</TaskCardList>,
-    puno: () => <TaskCardList label="Zadaci">{card({ as: "li", action: link(), time })}{card({ as: "li", slot: 2, title: "Probni esej" })}</TaskCardList>,
+    puno: () => <TaskCardList label="Zadaci">{card({ as: "li", action: link(), time })}{card({ as: "li", slot: 2, title: "Ogledni esej" })}</TaskCardList>,
     onemogućeno: () => <TaskCardList label="Zadaci">{card({ as: "li", meta: "Predano" })}</TaskCardList>,
   } satisfies Record<CatalogState, () => ReactNode>,
   TaskGroupHead: {
-    prazno: () => <TaskGroupHead slot={1} name="Probni kolegij" count={0} />,
-    učitavanje: () => <TaskGroupHead slot={1} name="Probni kolegij" />,
+    prazno: () => <TaskGroupHead slot={1} name="Ogledni kolegij" count={0} />,
+    učitavanje: () => <TaskGroupHead slot={1} name="Ogledni kolegij" />,
     greška: () => <TaskGroupHead slot={2} name="Ostalo" />,
-    puno: () => <TaskGroupHead slot={1} name="Probni kolegij" count={3} />,
-    onemogućeno: () => <TaskGroupHead slot={3} name="Probni kolegij" count={1} level={3} />,
+    puno: () => <TaskGroupHead slot={1} name="Ogledni kolegij" count={3} />,
+    onemogućeno: () => <TaskGroupHead slot={3} name="Ogledni kolegij" count={1} level={3} />,
   } satisfies Record<CatalogState, () => ReactNode>,
 };

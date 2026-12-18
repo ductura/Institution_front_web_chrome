@@ -11,7 +11,7 @@ const DUE = "2026-11-08T22:59:00.000Z";
 const R1 = "00000000-0000-4000-8000-0000000000b1";
 const R2 = "00000000-0000-4000-8000-0000000000b2";
 const R3 = "00000000-0000-4000-8000-0000000000b3";
-const REQUEST = { studentId: S1, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: "Probni razlog.", response: null,
+const REQUEST = { studentId: S1, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: "Ogledni razlog.", response: null,
   decidedBy: null, createdAt: "2026-11-05T09:00:00.000Z", decidedAt: null, recordId: null };
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };

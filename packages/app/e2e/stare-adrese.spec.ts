@@ -23,7 +23,7 @@ test("an old address two roles opened is not redirected by the server", async ({
 
 async function signedIn(page: Page, roles: readonly string[]) {
   await page.route("**/api/v1/**", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
-  await page.route("**/api/v1/me", (route) => route.fulfill({ status: 200, json: { roles, institution: { displayName: "Probni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ status: 200, json: { roles, institution: { displayName: "Ogledni fakultet" } } }));
 }
 
 test("the old notice address leads a teacher to the teacher's own, and a student to the student's", async ({ page }) => {

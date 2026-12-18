@@ -50,7 +50,7 @@ describe("focus mode from the palette", () => {
 
   it("is enabled in the palette and listed with its keys, also for a locked work", () => {
     const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(), editable: false,
-      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni tekst." }] }] } });
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni tekst." }] }] } });
     const focus = paletteActions(editor as never, () => {}).find((action) => action.id === "focus");
     expect(focus?.disabled).toBe(false);
     expect(DEFAULT_SHORTCUT_GROUPS.flatMap(({ items }) => items).some(({ keys }) => keys === "Ctrl+.")).toBe(true);

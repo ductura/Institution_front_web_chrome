@@ -5,7 +5,7 @@ import type {
 
 /** NF-3 PR-20: an invented teacher's question for the probe port. */
 export const PROBE_QUESTION: TeacherQuestion = {
-  questionId: "00000000-0000-4000-8000-0000000000e1", text: "Kako ste provjerili probne izvore koje navodite u radu?",
+  questionId: "00000000-0000-4000-8000-0000000000e1", text: "Kako ste provjerili ogledne izvore koje navodite u radu?",
 };
 
 export const PROBE_LIMITS: AttachmentLimits = {
@@ -37,7 +37,7 @@ export function fakeStatementPort(submitted = false, question: TeacherQuestion |
     },
     async read(): Promise<StatementRead> {
       return {
-        kind: "ready", statementText: "Probni tekst izjave sa servera.",
+        kind: "ready", statementText: "Ogledni tekst izjave sa servera.",
         helpKinds: ["none", "proofreading", "content", "other"], limits: PROBE_LIMITS,
         humanHelp, attachment, submitted: isSubmitted, question, answer, tools,
       };

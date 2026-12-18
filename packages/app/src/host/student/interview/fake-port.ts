@@ -10,9 +10,9 @@ export function fakeInterviewPort(invited = true): InterviewPort & { readonly ex
     async read(): Promise<InterviewRead> {
       if (!invited) return { kind: "notInvited" };
       return {
-        kind: "ready", workTitle: "Probni seminar o hrvatskim rijekama",
+        kind: "ready", workTitle: "Ogledni seminar o hrvatskim rijekama",
         questions: [
-          { id: "q1", paragraphRef: "p3", paragraphExcerpt: "Probni odlomak o Savi.", text: "Kako si došao do ovog zaključka?" },
+          { id: "q1", paragraphRef: "p3", paragraphExcerpt: "Ogledni odlomak o Savi.", text: "Kako si došao do ovog zaključka?" },
           { id: "q0", paragraphRef: null, text: "Koje si izvore koristio?" },
         ],
         slot: null, heldAt: null, explanations, attachments: [...notes],

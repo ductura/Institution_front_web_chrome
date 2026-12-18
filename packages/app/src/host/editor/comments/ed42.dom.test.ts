@@ -20,9 +20,9 @@ const ROUND = `/api/v1/works/${DOC}/submitted-round`;
 const KEY = `ductura.comments.seen.${DOC}`;
 const SNAPSHOT: MyChangesSnapshot = {
   fromRevision: 2, toRevision: 5, changed: true, blocks: [
-    { kind: "paragraph", text: "Probni dodani odlomak.", change: "added" },
-    { kind: "paragraph", text: "Probni uklonjeni odlomak.", change: "removed" },
-    { kind: "paragraph", text: "Probni isti odlomak.", change: "unchanged" },
+    { kind: "paragraph", text: "Ogledni dodani odlomak.", change: "added" },
+    { kind: "paragraph", text: "Ogledni uklonjeni odlomak.", change: "removed" },
+    { kind: "paragraph", text: "Ogledni isti odlomak.", change: "unchanged" },
   ],
 };
 
@@ -118,9 +118,9 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
     const list = document.querySelector(`ol[aria-label="${t.myChanges}"]`)!;
     expect(list.closest("dialog")?.textContent).toContain(t.myChangesRange(2, 5));
     expect(list.closest("dialog")?.textContent).not.toContain("verzija 9");
-    expect(list.querySelector("ins")?.textContent).toBe("Probni dodani odlomak.");
-    expect(list.querySelector("del")?.textContent).toBe("Probni uklonjeni odlomak.");
-    expect(list.textContent).not.toContain("Probni isti odlomak.");
+    expect(list.querySelector("ins")?.textContent).toBe("Ogledni dodani odlomak.");
+    expect(list.querySelector("del")?.textContent).toBe("Ogledni uklonjeni odlomak.");
+    expect(list.textContent).not.toContain("Ogledni isti odlomak.");
     expect(document.body.textContent).toContain(t.myChangesUnchanged(1));
   });
 

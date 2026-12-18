@@ -30,7 +30,7 @@ describe("work.origin-segments.post (PM1-R01)", () => {
 
   it("never carries text: only the block id, two offsets and the kind leave the browser", async () => {
     const { port, fetchImpl } = serving(201, { revision: 1, recorded: 1 });
-    const withText = { ...typed, text: "Probna rečenica." } as unknown as OriginSegment;
+    const withText = { ...typed, text: "Ogledna rečenica." } as unknown as OriginSegment;
     await port.record(DOCUMENT, 1, [withText]);
     const sent = JSON.parse(String(fetchImpl.mock.calls[0]![1]?.body)) as { segments: object[] };
     expect(Object.keys(sent.segments[0]!).sort()).toEqual(["blockId", "end", "kind", "start"]);

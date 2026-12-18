@@ -21,8 +21,8 @@ function answering(response: () => Response, seen: { url?: string; init?: Reques
 
 describe("parseSession", () => {
   it("reads role, name and the institution's display name and slug", () => {
-    expect(parseSession({ role: "student", displayName: "Iva Probna", institution: { slug: "test", displayName: "Probni fakultet" } }))
-      .toEqual({ role: "student", roles: ["student"], displayName: "Iva Probna", institution: "Probni fakultet", institutionSlug: "test" });
+    expect(parseSession({ role: "student", displayName: "Iva Ogledna", institution: { slug: "test", displayName: "Ogledni fakultet" } }))
+      .toEqual({ role: "student", roles: ["student"], displayName: "Iva Ogledna", institution: "Ogledni fakultet", institutionSlug: "test" });
   });
 
   it("picks institution_admin, then teacher, then student from roles", () => {
@@ -37,7 +37,7 @@ describe("parseSession", () => {
   });
 
   it("accepts institutionName and ignores unknown fields", () => {
-    expect(parseSession({ role: "teacher", institutionName: " Probna akademija ", extra: { a: 1 } })?.institution).toBe("Probna akademija");
+    expect(parseSession({ role: "teacher", institutionName: " Ogledna akademija ", extra: { a: 1 } })?.institution).toBe("Ogledna akademija");
   });
 
   it("only keeps an own institution slug in the server's slug format", () => {

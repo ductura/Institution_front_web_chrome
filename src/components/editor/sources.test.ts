@@ -24,12 +24,12 @@ const entryText = (source: BookSource | ArticleSource) => entryIn(source, style)
 
 // DAN-343: invented authors and titles only.
 const BOOK: SourceFields = {
-  ...EMPTY_FIELDS, family: "Horvat", given: "Ana", year: "2021", title: "Probna knjiga",
+  ...EMPTY_FIELDS, family: "Horvat", given: "Ana", year: "2021", title: "Ogledna knjiga",
   place: "Zagreb", publisher: "Primjer",
 };
 const ARTICLE: SourceFields = {
   ...EMPTY_FIELDS, kind: "article", family: "Babić", given: "Iva", family2: "Kovač", given2: "Luka",
-  year: "2019", title: "Probni članak", journal: "Primjer časopis", volume: "12", issue: "3", pages: "45-60",
+  year: "2019", title: "Ogledni članak", journal: "Primjer časopis", volume: "12", issue: "3", pages: "45-60",
 };
 
 // Built, not written as literals, like src/editor/storable-text.ts.
@@ -348,7 +348,7 @@ describe("the form leaves the sheet's text as it is", () => {
     expect(addAndCite(editor, BOOK)).toBe(true);
     const before = blocks(editor);
     const firstCited = texts(editor)[0]!;
-    const second = { ...BOOK, title: "Druga probna knjiga" };
+    const second = { ...BOOK, title: "Druga ogledna knjiga" };
     expect(citationText(sourceOf(second), "")).toBe("(Horvat, 2021)");
     expect(addAndCite(editor, second)).toBe(true);
     expect(texts(editor)).toEqual([
@@ -411,7 +411,7 @@ describe("writeSource and unstorable text", () => {
     const book = sourceOf(BOOK);
     expect(writeSource(editor, null, entryText(book))).toBe(true);
     const before = editor.state.doc.toJSON();
-    const withNul = { ...book, title: `Probna${NUL} knjiga` };
+    const withNul = { ...book, title: `Ogledna${NUL} knjiga` };
     expect(writeSource(editor, null, entryText(withNul))).toBe(false);
     expect(writeSource(editor, citationText(book, `1${NUL}5`), null)).toBe(false);
     expect(writeSource(editor, citationText(book, `1${LONE}`), entryText(book))).toBe(false);

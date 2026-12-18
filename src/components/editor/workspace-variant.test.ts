@@ -5,7 +5,7 @@ import { workspaceFrame } from "./workspace-variant";
 // WEB-23 (S: E-7): the frame of the workspace for each read. TODO(ugovor): the
 // submission and requirements answers are invented fixtures until 3.1.0.
 const ready = (workState: "not_started" | "in_progress" | "submitted") =>
-  ({ kind: "ready", course: "Probni seminar", title: "Probni rad", dueAt: "2026-12-01T12:00:00.000000Z", workState }) as const;
+  ({ kind: "ready", course: "Ogledni seminar", title: "Ogledni rad", dueAt: "2026-12-01T12:00:00.000000Z", workState }) as const;
 const range = { kind: "ready", wordRange: { min: 1200, max: 1600 } } as const;
 const receipt = { kind: "potvrdeno", receipt: {} } as never;
 

@@ -71,7 +71,7 @@
       "status": "derived",
       "rule": "Prezime, Ime (godina). Naslov. Mjesto: Nakladnik.",
       "examples": [
-        "Marić, Ana (2003). Atlas probnih općina. Zagreb: Probna naklada."
+        "Marić, Ana (2003). Atlas oglednih općina. Zagreb: Ogledna naklada."
       ],
       "source": "CMOS 17; puno ime autora"
     },

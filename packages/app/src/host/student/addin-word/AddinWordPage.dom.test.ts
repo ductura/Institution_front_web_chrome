@@ -818,14 +818,14 @@ describe("Poveži dokument iz Worda", () => {
     const { call, calls } = apiOf({
       "student.addin-link.get": () => ok({ link: PAIRED, records: [RECORD, { ...RECORD, recordId: "r2" }], recordCount: 900 }),
       "student.addin-record.get": (input) => ((input.params as { recordId: string }).recordId === "r1"
-        ? ok({ ...RECORD, text: "Probni uvod.\nDrugi odlomak." }) : fail(404, "not_found")),
+        ? ok({ ...RECORD, text: "Ogledni uvod.\nDrugi odlomak." }) : fail(404, "not_found")),
     });
     await render(call);
     expect(host.textContent).toContain("Prikazano je 2 najnovijih od 900 zapisa.");
     const [first, second] = [...host.querySelectorAll("button")].filter((b) => b.textContent === t.showText);
     await act(async () => first!.click());
     await act(async () => { await Promise.resolve(); });
-    expect(host.querySelector("[data-testid=addin-text]")?.textContent).toBe("Probni uvod.\nDrugi odlomak.");
+    expect(host.querySelector("[data-testid=addin-text]")?.textContent).toBe("Ogledni uvod.\nDrugi odlomak.");
     expect(calls.find((c) => c.id === "student.addin-record.get")?.input.params).toEqual({ assignmentId: A, recordId: "r1" });
     await act(async () => second!.click());
     await act(async () => { await Promise.resolve(); });

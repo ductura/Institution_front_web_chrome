@@ -13,7 +13,7 @@ const WORK: WorkRead = {
   kind: "ready", documentId: "doc-izmisljeni-1", revision: 7,
   nodes: [
     { type: "heading", level: 1, children: [{ text: "Uvod", marks: [] }] },
-    { type: "paragraph", children: [{ text: "Probni odlomak o lokalnoj samoupravi.", marks: ["italic"] }] },
+    { type: "paragraph", children: [{ text: "Ogledni odlomak o lokalnoj samoupravi.", marks: ["italic"] }] },
     { type: "bulletItem", children: [{ text: "prva točka", marks: [] }] },
     { type: "bulletItem", children: [{ text: "druga točka", marks: [] }] },
   ],
@@ -36,7 +36,7 @@ describe("SubmissionView (WEB-26, S: E-10)", () => {
     expect(text(markup.match(/<li aria-current="step">.*?<\/li>/)?.[0] ?? "").trim()).toBe("4 Predaja");
     expect(markup).toContain(`${t.textTitle} (${t.revision}: 7)`);
     expect(markup).toContain("<h2>");
-    expect(markup).toContain("<em>Probni odlomak o lokalnoj samoupravi.</em>");
+    expect(markup).toContain("<em>Ogledni odlomak o lokalnoj samoupravi.</em>");
     expect(markup).toMatch(/<ul><li>.*prva točka.*<\/li><li>.*druga točka.*<\/li><\/ul>/);
     expect(button(markup, t.submit)).not.toContain("disabled");
   });

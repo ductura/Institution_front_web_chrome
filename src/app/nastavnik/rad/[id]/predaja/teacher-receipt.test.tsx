@@ -36,7 +36,7 @@ const RECEIPT: SubmissionReceipt = {
   signature: { algorithm: "Ed25519", keyId: "kljuc-izmisljeni", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "A".repeat(86) },
 };
 const WORK: TeacherWork = {
-  documentId: DOCUMENT, studentId: STUDENT, studentName: "Ana Probna", assignmentId: ASSIGNMENT,
+  documentId: DOCUMENT, studentId: STUDENT, studentName: "Ana Ogledna", assignmentId: ASSIGNMENT,
   state: "predano", prevDocumentId: null, nextDocumentId: "doc-izmisljeni-2",
 };
 

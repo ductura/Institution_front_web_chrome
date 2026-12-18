@@ -1,7 +1,7 @@
 // Prijenos Ductus e2e/local-editor.spec.ts (b36c82b9), DAN-755 dio 755-2.
 // Ovdje je samo test 14 (axe); ostali traže editor s dnevnikom na uređaju
 // (E-0.3), kojeg web još nema. Stupci matrice dijele dokument demo-1, pa
-// test ne pretpostavlja početni sadržaj. Tekst je probni.
+// test ne pretpostavlja početni sadržaj. Tekst je ogledni.
 import { test, expect } from '@playwright/test';
 import { axe, axeViolations } from './support/axe.js';
 
@@ -24,7 +24,7 @@ test.describe('local editor (Ductus #197)', () => {
   // bi test 14 prošao i nad stranicom koju axe nije pregledao.
   test('harness: axe reports an unlabelled field and an image without alt', async ({ page }) => {
     await openEditor(page);
-    await typeAndSave(page, `Probni tekst ${test.info().project.name} ${Date.now()}`);
+    await typeAndSave(page, `Ogledni tekst ${test.info().project.name} ${Date.now()}`);
     await page.evaluate(() => {
       const main = document.querySelector('main');
       main.append(document.createElement('input'));
@@ -38,7 +38,7 @@ test.describe('local editor (Ductus #197)', () => {
 
   test('14: axe finds nothing on the ready editor with saved text', async ({ page }) => {
     await openEditor(page);
-    await typeAndSave(page, `Pristupačan probni tekst ${test.info().project.name} ${Date.now()}`);
+    await typeAndSave(page, `Pristupačan ogledni tekst ${test.info().project.name} ${Date.now()}`);
     await axe(page);
   });
 });

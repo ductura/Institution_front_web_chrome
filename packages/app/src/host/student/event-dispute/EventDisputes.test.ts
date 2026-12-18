@@ -28,11 +28,11 @@ describe("event dispute slot in a host", () => {
   };
 
   it("shows the read marks under their own event only, the description stays", async () => {
-    const port = createFakeEventDisputes({ d1: [{ id: "00000000-0000-4000-8000-000000000001", eventId: "e2", kind: "dispute", text: "Probno osporavanje.", createdWindow: "2026-11-20T10:00:00.000Z" }] });
+    const port = createFakeEventDisputes({ d1: [{ id: "00000000-0000-4000-8000-000000000001", eventId: "e2", kind: "dispute", text: "Ogledno osporavanje.", createdWindow: "2026-11-20T10:00:00.000Z" }] });
     const host = await mount(port, "student");
     expect(host.textContent).toContain("Opis događaja");
     expect(host.querySelectorAll("li")).toHaveLength(1);
-    expect(host.textContent).toContain("Probno osporavanje.");
+    expect(host.textContent).toContain("Ogledno osporavanje.");
   });
 
   it("the teacher sees the marks and no action", async () => {

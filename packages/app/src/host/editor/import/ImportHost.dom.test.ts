@@ -15,7 +15,7 @@ const D = "33333333-3333-4333-8333-333333333333";
 const I = "22222222-2222-4222-8222-222222222222";
 const BODY = {
   importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
-  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Probni uvezeni odlomak.", marks: [] }] }] },
+  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Ogledni uvezeni odlomak.", marks: [] }] }] },
   traces: [], rawByteLength: 10, fileName: "rad.docx", baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
 };
 
@@ -111,7 +111,7 @@ describe("ImportHost", () => {
     expect(inserted).toEqual([]);
     await act(async () => button("Potvrdi uvoz").click());
     await settle();
-    expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Probni uvezeni odlomak." }] }]]);
+    expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Ogledni uvezeni odlomak." }] }]]);
     expect(document.querySelector("dialog")).toBeNull();
     expect(host.querySelector("[role=status]")?.textContent).toBe("Uvezeno 3 riječi, označeno kao uvezeno.");
   });
@@ -146,7 +146,7 @@ describe("ImportHost", () => {
     expect(call).toHaveBeenLastCalledWith("work.imports.confirm.post", {
       params: { documentId: D, importId: I }, query: undefined, body: { importId: I, manifestSha256: BODY.manifestSha256 },
     });
-    expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Probni uvezeni odlomak." }] }]]);
+    expect(inserted).toEqual([[{ type: "paragraph", content: [{ type: "text", text: "Ogledni uvezeni odlomak." }] }]]);
   });
 
   it("handles absent DOCX groups without showing zero counts", async () => {
@@ -171,7 +171,7 @@ describe("ImportHost", () => {
     act(() => root.render(h(ImportHost, { documentId: D, api: review.api })));
     act(() => { requestDialog("import"); });
     await choose("rad.docx");
-    expect(document.querySelector("dialog")?.textContent).toContain("Probni uvezeni odlomak.");
+    expect(document.querySelector("dialog")?.textContent).toContain("Ogledni uvezeni odlomak.");
     expect(button("Potvrdi uvoz")?.disabled).toBe(false);
     await act(async () => button("Potvrdi uvoz").click());
     expect(inserted).toHaveLength(1);
@@ -233,7 +233,7 @@ describe("ImportHost", () => {
   });
 
   const NOTEBOOK = JSON.stringify({ metadata: { kernelspec: { language: "python" } }, cells: [
-    { cell_type: "markdown", source: "# Probno" },
+    { cell_type: "markdown", source: "# Ogledno" },
     { cell_type: "code", source: "print(1)", outputs: [{ output_type: "stream", name: "stdout", text: "1\n" }, { output_type: "display_data", data: { "text/html": "<b>1</b>" } }] },
   ] });
   async function chooseNotebook(text: string) {
@@ -277,7 +277,7 @@ describe("ImportHost", () => {
     (editor.value as Record<string, unknown>).schema = { nodes: {}, marks: {} };
     act(() => root.render(h(ImportHost, { documentId: D })));
     act(() => { requestDialog("import"); });
-    await chooseNotebook(JSON.stringify({ cells: [{ cell_type: "markdown", source: "Probno" }] }));
+    await chooseNotebook(JSON.stringify({ cells: [{ cell_type: "markdown", source: "Ogledno" }] }));
     await act(async () => button("Potvrdi uvoz").click());
     expect(inserted).toEqual([]);
     expect(document.querySelector("[role=alert]")?.textContent).toContain("ne podržava");

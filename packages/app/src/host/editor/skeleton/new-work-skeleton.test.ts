@@ -20,7 +20,7 @@ function v4(content: object[] = [{ type: "paragraph" }], editable = true): Edito
   return e;
 }
 afterEach(() => { while (made.length) made.pop()!.destroy(); });
-const base: RuleProfile = { id: "x", unitId: "df", label: "Probni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
+const base: RuleProfile = { id: "x", unitId: "df", label: "Ogledni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
 const full = profileById("df-diplomski")!;
 
 describe("chapterTitles", () => {

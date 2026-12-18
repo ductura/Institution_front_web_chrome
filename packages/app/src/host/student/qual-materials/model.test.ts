@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { checkDraft, countText, linesOf, MAX_MATERIALS, MAX_TEXT, MAX_TITLE } from "./model";
 
-const OK = { title: "Intervju A", kind: "interview", text: "Probni tekst intervjua." };
+const OK = { title: "Intervju A", kind: "interview", text: "Ogledni tekst intervjua." };
 
 describe("checkDraft", () => {
   it("accepts a title, a kind and a text, and normalises them", () => {

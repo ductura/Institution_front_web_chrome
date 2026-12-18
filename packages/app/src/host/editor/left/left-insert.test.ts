@@ -19,14 +19,14 @@ function sheet(content: object[]) {
 }
 const kindOf = (seen: readonly Transaction[]) => originOfChange(seen, sourceOfChange(seen, NO_OBSERVATION));
 const para = (text: string) => ({ type: "paragraph", content: text ? [{ type: "text", text }] : [] });
-const skeleton = { title: "Probni naslov", question: "", chapters: ["Uvod", "Zaključak"] };
+const skeleton = { title: "Ogledni naslov", question: "", chapters: ["Uvod", "Zaključak"] };
 
 describe("insertSkeleton", () => {
   it("writes the title and chapters with no kind of origin", () => {
     const { editor, seen } = sheet([para("")]);
     expect(insertSkeleton(editor, skeleton)).toBe(true);
     const headings = editor.getJSON().content!.filter((n) => n.type === "heading").map((n) => (n.content![0] as { text: string }).text);
-    expect(headings).toEqual(["Probni naslov", "Uvod", "Zaključak"]);
+    expect(headings).toEqual(["Ogledni naslov", "Uvod", "Zaključak"]);
     expect(seen.length).toBeGreaterThan(0);
     expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("unattributed");
     expect(kindOf(seen)).toBeNull();
@@ -36,7 +36,7 @@ describe("insertSkeleton", () => {
   it("an empty title heading takes the typed title, also with no kind", () => {
     const { editor, seen } = sheet([{ type: "heading", attrs: { level: 1 } }, para("")]);
     expect(insertSkeleton(editor, skeleton)).toBe(true);
-    expect(editor.getJSON().content![0]!.content![0]).toMatchObject({ text: "Probni naslov" });
+    expect(editor.getJSON().content![0]!.content![0]).toMatchObject({ text: "Ogledni naslov" });
     expect(kindOf(seen)).toBeNull();
     editor.destroy();
   });
@@ -51,9 +51,9 @@ describe("insertSkeleton", () => {
 
 describe("restoreStashed", () => {
   it("puts the text back as unknown_input, on purpose", () => {
-    const { editor, seen } = sheet([para("Probni tekst.")]);
-    expect(restoreStashed(editor, "odloženi probni odlomak")).toBe(true);
-    expect(editor.state.doc.textContent).toContain("odloženi probni odlomak");
+    const { editor, seen } = sheet([para("Ogledni tekst.")]);
+    expect(restoreStashed(editor, "odloženi ogledni odlomak")).toBe(true);
+    expect(editor.state.doc.textContent).toContain("odloženi ogledni odlomak");
     expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("unattributed");
     expect(kindOf(seen)).toBe("unknown_input");
     editor.destroy();

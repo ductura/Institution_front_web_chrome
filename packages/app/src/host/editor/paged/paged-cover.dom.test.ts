@@ -20,17 +20,17 @@ const sheet = (cover: Record<string, string> | null, v4 = true) => ({
 }) as unknown as Parameters<typeof pagedCover>[0];
 
 const NOW = new Date(2026, 10, 30);
-const WORK = { title: "Probni naslov", unit: "Probni fakultet" };
+const WORK = { title: "Ogledni naslov", unit: "Ogledni fakultet" };
 
 describe("pagedCover", () => {
   it("takes the kept study, place and date of a v4 work", () => {
-    const c = pagedCover(sheet({ study: "Probni studij", place: "Split", date: "lipanj 2027." }), WORK, NOW);
-    expect(c).toMatchObject({ study: "Probni studij", place: "Split", date: "lipanj 2027.", title: "Probni naslov", unit: "Probni fakultet" });
+    const c = pagedCover(sheet({ study: "Ogledni studij", place: "Split", date: "lipanj 2027." }), WORK, NOW);
+    expect(c).toMatchObject({ study: "Ogledni studij", place: "Split", date: "lipanj 2027.", title: "Ogledni naslov", unit: "Ogledni fakultet" });
   });
 
   it("keeps the current month without assuming a city or university", () => {
-    const c = pagedCover(sheet({ study: "Probni studij" }), WORK, NOW);
-    expect(c).toMatchObject({ study: "Probni studij", place: "", university: "", unit: WORK.unit, date: "studeni 2026." });
+    const c = pagedCover(sheet({ study: "Ogledni studij" }), WORK, NOW);
+    expect(c).toMatchObject({ study: "Ogledni studij", place: "", university: "", unit: WORK.unit, date: "studeni 2026." });
   });
 
   it("uses the general values without a cover or on a sheet that cannot keep one", () => {

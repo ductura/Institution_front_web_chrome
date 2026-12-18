@@ -19,8 +19,8 @@ describe("note from proof", () => {
   it("passes the optional quote along with the page and note", () => {
     const seen = vi.fn();
     const off = onNoteFromProof(seen);
-    requestNoteFromProof({ sourceId: "s5", page: "3", note: "bilješka", quote: "Probna rečenica." });
-    expect(seen).toHaveBeenCalledWith({ sourceId: "s5", page: "3", note: "bilješka", quote: "Probna rečenica." });
+    requestNoteFromProof({ sourceId: "s5", page: "3", note: "bilješka", quote: "Ogledna rečenica." });
+    expect(seen).toHaveBeenCalledWith({ sourceId: "s5", page: "3", note: "bilješka", quote: "Ogledna rečenica." });
     off();
   });
 

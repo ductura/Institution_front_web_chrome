@@ -26,7 +26,7 @@ const NOW = Date.parse("2099-03-02T09:00:00.000Z");
 const DAY = 86_400_000;
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const task = (n: number): TaskRow => ({
-  id: id(n), title: `Probni rad ${n}`, course: "Probni kolegij", kind: "rad",
+  id: id(n), title: `Ogledni rad ${n}`, course: "Ogledni kolegij", kind: "rad",
   dueAt: new Date(NOW + (10 + n) * DAY).toISOString(), extended: false,
   originalDueAt: new Date(NOW + (10 + n) * DAY).toISOString(), typeLabel: "Zadatak", practice: false,
 });

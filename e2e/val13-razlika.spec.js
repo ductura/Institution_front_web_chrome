@@ -41,7 +41,7 @@ if (process.env.DUCTURA_STOG === '1') {
     const workId = process.env.DUCTURA_V13_SLIDES_WORK ?? '';
 
     test('nastavnik vidi slajdove, bilješke, revizije i usporedbu; axe 1250 i 400 px', async ({ browser }) => {
-      expect(workId, 'DUCTURA_V13_SLIDES_WORK mora biti id probnog rada sa slajdovima').not.toBe('');
+      expect(workId, 'DUCTURA_V13_SLIDES_WORK mora biti id oglednog rada sa slajdovima').not.toBe('');
       const teacher = await signedInPage(browser, 'demo-teacher');
       try {
         const page = teacher.page;
@@ -95,7 +95,7 @@ if (process.env.DUCTURA_STOG === '1') {
     test('slajdovi: stvori, sinkroniziraj, predaj, izvezi; tuđi student dobiva 404', async ({ browser }) => {
       test.setTimeout(300_000);
       const runId = randomUUID();
-      const title = `Probni naslov slajda ${runId.slice(0, 8)}`;
+      const title = `Ogledni naslov slajda ${runId.slice(0, 8)}`;
       const teacherContext = await browser.newContext({ baseURL: webOrigin });
       const studentContext = await browser.newContext({ baseURL: webOrigin, acceptDownloads: true });
       const otherContext = await browser.newContext({ baseURL: webOrigin });
@@ -107,12 +107,12 @@ if (process.env.DUCTURA_STOG === '1') {
         const { assignmentId, code } = await test.step('Nastavnik stvara kolegij, zadatak vrste slajdovi i kod za upis', async () => {
           await signInThroughPreloader(teacher, 'demo-teacher');
           const course = await postJson(teacher, '/api/v1/institution/courses', {
-            name: `Probni kolegij V13 ${runId.slice(0, 8)}`, academicYear: '2026/2027', aiPolicy: 'partially_allowed',
+            name: `Ogledni kolegij V13 ${runId.slice(0, 8)}`, academicYear: '2026/2027', aiPolicy: 'partially_allowed',
           });
           expect(course.status, 'Izrada kolegija').toBe(200);
           const now = Date.now();
           const assignment = await postJson(teacher, `/api/v1/institution/courses/${course.body.id}/assignments`, {
-            requestKey: randomUUID(), title: `Probna prezentacija V13 ${runId.slice(0, 8)}`, instructions: 'Probni opis zadatka.',
+            requestKey: randomUUID(), title: `Ogledna prezentacija V13 ${runId.slice(0, 8)}`, instructions: 'Ogledni opis zadatka.',
             workType: 'short_paper', documentKind: 'slides',
             opensAt: new Date(now - 3_600_000).toISOString(), dueAt: new Date(now + 30 * 86_400_000).toISOString(),
             aiPolicy: 'prohibited', aiPurposes: [], evidenceProfile: 'basic', importAllowed: false, wordMin: null, wordMax: null,

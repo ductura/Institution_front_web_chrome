@@ -2,7 +2,7 @@
 export const analysisPageMessages = {
   title: "Statistička analiza",
   lead: "Učitajte skup podataka, odaberite analizu i pogledajte rezultat. Isti podaci i ista verzija analize uvijek daju isti rezultat.",
-  inventedBadge: "probni podaci",
+  inventedBadge: "ogledni podaci",
   notSaved: "Podaci se ne spremaju. Skup ostaje u ovom pregledniku i šalje se samo u zahtjevu za izračun.",
   loading: "Učitavanje popisa analiza…",
   off: "Funkcija nije uključena.",

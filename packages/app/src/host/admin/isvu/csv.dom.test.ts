@@ -20,7 +20,7 @@ const settle = () => act(async () => { await new Promise((done) => setTimeout(do
 type Call = { method: string; path: string; body: string };
 type Handler = (call: Call) => Response | undefined;
 
-const ownCourses = { academicYear: "2026/2027", courses: [{ courseId: COURSE, name: "Probni kolegij", students: 0, holder: null, team: [], groups: [] }] };
+const ownCourses = { academicYear: "2026/2027", courses: [{ courseId: COURSE, name: "Ogledni kolegij", students: 0, holder: null, team: [], groups: [] }] };
 const row = (line: number, status: string, reason: string | null, id: string) => ({ line, identifier: id, givenName: "Ivo", familyName: `Student${line}`, status, reason });
 const preview = (rows: unknown[]) => ({ importId: IMPORT, source: "merlin", expiresAt: "2026-11-26T10:00:00.000Z", counts: { new: 1, alreadyEnrolled: 0, unsuitable: 1 }, rows });
 const mixed = preview([row(2, "new", null, "a@aai-test.hr"), row(3, "unsuitable", "unknown_account", "b@aai-test.hr")]);
@@ -96,7 +96,7 @@ describe("Uvoz popisa iz CSV-a", () => {
   it("WEB-NF7-UVOZ: a chosen ISVU file sends only the three columns and the table shows the file's lines", async () => {
     const calls = stub((c) => (isPreview(c) ? Response.json(mixed) : undefined));
     await mount(); await choose("csv-course", COURSE); await choose("csv-source", "isvu");
-    const file = new File(["Probni kolegij\nJMBAG;Prezime;Ime;AAI@EduHr identifikator\n0000000001;Student2;Ivo;a@aai-test.hr\n0000000002;Student3;Ivo;b@aai-test.hr\n"], "popis.csv", { type: "text/csv" });
+    const file = new File(["Ogledni kolegij\nJMBAG;Prezime;Ime;AAI@EduHr identifikator\n0000000001;Student2;Ivo;a@aai-test.hr\n0000000002;Student3;Ivo;b@aai-test.hr\n"], "popis.csv", { type: "text/csv" });
     const input = host!.querySelector('input[type="file"]') as HTMLInputElement;
     expect(document.querySelector('label[for="csv-file"]')?.textContent).toBe("Datoteka izvoza (CSV)");
     await act(async () => { Object.defineProperty(input, "files", { value: [file], configurable: true }); input.dispatchEvent(new Event("change", { bubbles: true })); });

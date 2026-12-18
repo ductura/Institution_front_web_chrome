@@ -26,7 +26,7 @@ let root: Root | null = null;
 let mount: HTMLDivElement | null = null;
 afterEach(() => { act(() => root?.unmount()); mount?.remove(); editor?.destroy(); editor = null; root = null; mount = null; });
 
-const content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni odlomak." }] }] } as JSONContent;
+const content = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni odlomak." }] }] } as JSONContent;
 
 async function render(version: 3 | 4, tools: Parameters<typeof useFormulaHost>[2]): Promise<{ api: () => FormulaHostApi }> {
   const element = document.createElement("div");

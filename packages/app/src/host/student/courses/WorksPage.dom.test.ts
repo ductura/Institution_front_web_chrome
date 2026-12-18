@@ -16,7 +16,7 @@ vi.mock("./read", () => ({ serverHistory: vi.fn(), readCourses: vi.fn(), readExt
 vi.mock("../action-log/ActionLog", () => ({ default: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const course = { id: "c1", name: "Probni kolegij", academicYear: "2026/2027", assignments: [
+const course = { id: "c1", name: "Ogledni kolegij", academicYear: "2026/2027", assignments: [
   { id: "a1", title: "Esej", dueAt: "2099-01-01T00:00:00Z", noticeFirst: false },
 ] };
 const ready: CoursesRead = { kind: "ready", courses: [course], states: new Map([["a1", "in_progress"]]) };

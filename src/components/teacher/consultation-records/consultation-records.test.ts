@@ -7,7 +7,7 @@ import {
 const baseUrl = "https://ductura.example.invalid";
 const work = "demo-rad";
 const recordId = "00000000-0000-4000-8000-00000000001a";
-const input = { heldOn: "2026-11-20", revision: 5, topic: "Probna tema", agreement: "Dopuniti probni primjer." };
+const input = { heldOn: "2026-11-20", revision: 5, topic: "Ogledna tema", agreement: "Dopuniti ogledni primjer." };
 const record = { id: recordId, ...input, additions: [] };
 const addition = { id: "00000000-0000-4000-8000-00000000001b", text: "Pokazati drugi primjer.", createdAt: "2026-11-20T12:05:00.000Z" };
 

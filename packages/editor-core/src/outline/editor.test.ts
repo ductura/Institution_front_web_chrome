@@ -50,7 +50,7 @@ function editorOf(blocks: readonly Spec[], editable = true): Editor {
 
 const WORK: Spec[] = [
   [1, "Uvod"],
-  ["p", "Prvi probni odlomak."],
+  ["p", "Prvi ogledni odlomak."],
   [2, "Cilj rada"],
   ["p", "Drugi odlomak."],
   [1, "Okvir"],

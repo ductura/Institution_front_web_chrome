@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const STEM = new RegExp(["izmi", "šlj"].join(""), "i");
+const ASCII_STEM = new RegExp(["izmi", "slj"].join(""), "i");
 const EXCEPTION_SENTENCE = ["dijelom ili u potpunosti izmi", "šljeni"].join("");
 const EXCEPTION_FILES = new Set(["locales/hr.ts", "src/lib/i18n/messages.hr.ts", "packages/app/src/host/student/i18n/messages.hr.ts"]);
 
@@ -28,11 +29,12 @@ const SERVER_VECTOR_COPIES = new Set([
   "packages/editor-core/src/slides/golden-vectors-v1.json",
 ]);
 
-// e2e specs and helpers that quote text of the generated contract vectors (fake servers answer with it); they keep
-// those quotations until the contract is regenerated. Same exit as above.
-const VECTOR_QUOTING: ReadonlySet<string> = new Set(
-  JSON.parse(readFileSync(path.join(REPO, "scripts/forbidden-terms/bez-izmisljeno-vektori.json"), "utf8")) as string[],
-);
+// Lines of e2e specs and helpers that quote text of the generated contract vectors (fake servers answer with it).
+// Exact trimmed lines, per file, not whole files: any other line of these files is checked like the rest. They go
+// with the vector copies above once the contract is regenerated.
+const VECTOR_QUOTING: Readonly<Record<string, readonly string[]>> = JSON.parse(
+  readFileSync(path.join(REPO, "scripts/forbidden-terms/bez-izmisljeno-vektori.json"), "utf8"),
+) as Record<string, string[]>;
 
 // Vendored Lekta pin (LEKTA-PIN.json): its files change only through the pin, so they are read there, not here.
 const SKIPPED = [/^docs\//, /\.md$/, /\.generated\./, /\.(dic|aff)$/, /^scripts\/forbidden-terms\/bez-izmisljeno[.-]/, /^packages\/lekta\/(src|tests|data)\//];
@@ -50,12 +52,13 @@ function hits(file: string): number[] {
   } catch {
     return [];
   }
-  if (SERVER_VECTOR_COPIES.has(file) || VECTOR_QUOTING.has(file)) return [];
+  if (SERVER_VECTOR_COPIES.has(file)) return [];
+  const quoted = new Set(VECTOR_QUOTING[file] ?? []);
   // Escaped spellings ("\u0161", "%C5%A1") are the same word.
   const lines = text.replace(/\\u0161/gi, "\u0161").replace(/%C5%A1/gi, "\u0161").split("\n");
   const found: number[] = [];
   lines.forEach((line, i) => {
-    if (STEM.test(line) && !(EXCEPTION_FILES.has(file) && line.includes(EXCEPTION_SENTENCE))) found.push(i + 1);
+    if ((STEM.test(line) || (file.startsWith("catalog/src/") && ASCII_STEM.test(line))) && !(EXCEPTION_FILES.has(file) && line.includes(EXCEPTION_SENTENCE)) && !quoted.has(line.trim())) found.push(i + 1);
   });
   return found;
 }
@@ -77,6 +80,6 @@ describe("no fabricated-data wording in the app", () => {
     for (const form of ["Izmi\u0161ljeni", "izmi\u0161ljeno", "IZMI\u0160LJENA", "izmi\u0161ljam", "izmi\u0161ljati"]) {
       expect(STEM.test(form), form).toBe(true);
     }
-    expect(STEM.test("probni primjer")).toBe(false);
+    expect(STEM.test("ogledni primjer")).toBe(false);
   });
 });

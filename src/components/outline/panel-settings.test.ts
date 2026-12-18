@@ -19,7 +19,7 @@ function memory(seed: Record<string, string> = {}) {
   };
 }
 const raw = (value: string) => ({ getItem: () => value, setItem: () => {} });
-const throwing = (name: string) => () => { throw new DOMException("probno", name); };
+const throwing = (name: string) => () => { throw new DOMException("ogledno", name); };
 const KEY = settingsKey("izmisljeni-dokument")!;
 const full: PanelSettings = {
   layout: "popis", levels: 3, headingsOnly: true,
@@ -74,8 +74,8 @@ describe("panel settings: no store, a throwing store or a broken record give def
   });
 
   it("survives a getter or a proxy that throws", () => {
-    const getter = Object.defineProperty({}, "levels", { enumerable: true, get: () => { throw new Error("probno"); } });
-    const proxy = new Proxy({}, { getOwnPropertyDescriptor: () => { throw new Error("probno"); } });
+    const getter = Object.defineProperty({}, "levels", { enumerable: true, get: () => { throw new Error("ogledno"); } });
+    const proxy = new Proxy({}, { getOwnPropertyDescriptor: () => { throw new Error("ogledno"); } });
     expect(parseSettings(getter)).toEqual(PANEL_DEFAULTS);
     expect(parseSettings(proxy)).toEqual(PANEL_DEFAULTS);
   });
@@ -129,7 +129,7 @@ describe("stored record and the record to write (979-2)", () => {
     expect(readStoredSettings(raw('{"levels":2}'), KEY)).toEqual({ ...PANEL_DEFAULTS, levels: 2 });
   });
 
-  const row = (id: string | null, level: number): OutlineRow => ({ entry: { id, level, text: "Probno", pos: 0 }, number: null });
+  const row = (id: string | null, level: number): OutlineRow => ({ entry: { id, level, text: "Ogledno", pos: 0 }, number: null });
 
   it("keeps only branches with a unique id, and both states", () => {
     const rows = [row("a", 1), row("a1", 2), row(null, 1), row("n1", 2), row("d", 1), row("d1", 2), row("d", 1), row("d2", 2), row("e", 1)];

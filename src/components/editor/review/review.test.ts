@@ -13,7 +13,7 @@ const p = (text: string, id: string, citations = 0): BlockInput => ({ kind: "par
 const words = (n: number) => Array.from({ length: n }, (_, i) => `riječ${"abcdefghij"[i % 10]}`).join(" ");
 
 const work = reviewDocOf([
-  h("Uvod"), p("Cilj rada je opisati kućno kompostiranje u probnom gradu i pokazati kako ga uvesti u svako kućanstvo.", "u1"),
+  h("Uvod"), p("Cilj rada je opisati kućno kompostiranje u oglednom gradu i pokazati kako ga uvesti u svako kućanstvo.", "u1"),
   h("Analiza"),
   h("Podaci", 2),
   p("U gradu živi 12 000 stanovnika i 40% njih kompostira.", "a1"),

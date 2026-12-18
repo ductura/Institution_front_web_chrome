@@ -22,7 +22,7 @@ const dispatch = vi.fn();
 const focus = vi.fn();
 const editor = { isDestroyed: false, isEditable: true, state: {}, schema: { nodes: {} }, view: { dispatch }, commands: { focus } };
 const SOURCES = [
-  { id: "s1", label: "Probnić, 2020", title: "Probna knjiga", search: "izmisljena" },
+  { id: "s1", label: "Oglednić, 2020", title: "Ogledna knjiga", search: "izmisljena" },
   { id: "s2", label: "Zamišljen, 2019", title: "Zamišljen članak", search: "zamisljen" },
 ];
 
@@ -55,7 +55,7 @@ describe("CiteDialog (STUD-6)", () => {
     expect(dialog()?.textContent).toContain("Zadnje korišteni");
     const search = dialog()!.querySelector<HTMLInputElement>('[role="combobox"]')!;
     await act(async () => { search.focus(); });
-    const pick = [...dialog()!.querySelectorAll("button, [role=option]")].find((el) => el.textContent?.includes("Probnić"));
+    const pick = [...dialog()!.querySelectorAll("button, [role=option]")].find((el) => el.textContent?.includes("Oglednić"));
     expect(pick).toBeDefined();
     await act(async () => { (pick as HTMLElement).click(); });
     await settle();

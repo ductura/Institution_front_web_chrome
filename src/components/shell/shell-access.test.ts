@@ -14,7 +14,7 @@ function server(status: number, body?: unknown) {
   })) as unknown as typeof globalThis.fetch;
 }
 
-const session = (roles: string[]) => ({ role: null, roles, displayName: null, institution: "Probni fakultet" }) as never;
+const session = (roles: string[]) => ({ role: null, roles, displayName: null, institution: "Ogledni fakultet" }) as never;
 
 describe("shell role from /me (WEB-08)", () => {
   it("picks administrator, then teacher, then student", () => {
@@ -39,8 +39,8 @@ describe("shell role from /me (WEB-08)", () => {
   });
 
   it("asks /me with the cookie's transport and maps every answer", async () => {
-    const student = server(200, { roles: ["student"], institution: { displayName: "Probni fakultet" } });
-    expect(await readShellAccessWith("s=1", BASE, student)).toEqual({ kind: "signedIn", role: "student", institution: "Probni fakultet" });
+    const student = server(200, { roles: ["student"], institution: { displayName: "Ogledni fakultet" } });
+    expect(await readShellAccessWith("s=1", BASE, student)).toEqual({ kind: "signedIn", role: "student", institution: "Ogledni fakultet" });
     expect(String((student as unknown as { mock: { calls: unknown[][] } }).mock.calls[0]?.[0])).toBe(`${BASE}/api/v1/me`);
     expect(await readShellAccessWith("s=1", BASE, server(403, { error: "no_role" }))).toEqual({ kind: "noRole" });
     expect(await readShellAccessWith("s=1", BASE, server(401, { error: "unauthenticated" }))).toEqual({ kind: "signedOut" });

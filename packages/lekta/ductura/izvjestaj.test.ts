@@ -28,7 +28,7 @@ describe('izvjestaj', () => {
     await expect(resolveProfile('nema-takvog')).rejects.toThrow('Unknown profile');
   });
   it('gives the score, the categories, the checks and the findings of the whole report, in this process', async () => {
-    const file = await docx(['Uvod', 'Probni odlomak o mjerenju protoka vode u gradskom vodovodu.', 'Zaključak']);
+    const file = await docx(['Uvod', 'Ogledni odlomak o mjerenju protoka vode u gradskom vodovodu.', 'Zaključak']);
     const progress: number[] = [];
     const report = await analyzeReport(file, 'fpzg-politologija-zavrsni', { onProgress: (p) => progress.push(p) });
     expect(report.file.name).toBe('rad.docx');

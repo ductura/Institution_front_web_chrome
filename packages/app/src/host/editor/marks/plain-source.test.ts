@@ -13,15 +13,15 @@ const S1 = "11111111-1111-4111-8111-111111111111";
 const S2 = "22222222-2222-4222-8222-222222222222";
 const schema = new Schema({ nodes: { doc: { content: "paragraph+", attrs: { sources: { default: [] } } }, paragraph: { content: "inline*", group: "block" }, text: { group: "inline" } } });
 const doc = schema.node("doc", { sources: [
-  { id: S1, type: "book", title: "Probna knjiga", authors: [{ kind: "person", family: "Probnić", given: "Ana" }], year: 2020 },
+  { id: S1, type: "book", title: "Ogledna knjiga", authors: [{ kind: "person", family: "Oglednić", given: "Ana" }], year: 2020 },
   { id: S2, type: "book", title: "Druga knjiga", authors: [{ kind: "person", family: "Primjerić", given: "Ivo" }], year: 2018 },
-] }, [schema.node("paragraph", null, [schema.text("Tvrdnja (Probnić, 2020) i (Nepoznati, 2001).")])]);
+] }, [schema.node("paragraph", null, [schema.text("Tvrdnja (Oglednić, 2020) i (Nepoznati, 2001).")])]);
 const plain = allPlaces(doc, []).filter((p) => p.kind === "plain");
 
 describe("plainSources", () => {
   it("offers the source with the typed author and year first, the others after", () => {
     const hit = plainSources(doc, plain[0]!);
-    expect(hit.text).toBe("(Probnić, 2020)");
+    expect(hit.text).toBe("(Oglednić, 2020)");
     expect(hit.match.map((s) => s.id)).toEqual([S1]);
     expect(hit.rest.map((s) => s.id)).toEqual([S2]);
   });
@@ -38,7 +38,7 @@ describe("plainSources", () => {
     const out = renderToStaticMarkup(createElement(MarkActions, { place: plain[0]!, more: false, editable: true, onNext: () => {}, onRemove: () => {},
       onLink: () => {}, onSource: () => {}, plainOffer: plainSources(doc, plain[0]!) }));
     expect(out).toContain("Navod nije povezan s izvorom");
-    expect(out).toContain("(Probnić, 2020) je upisan kao običan tekst");
+    expect(out).toContain("(Oglednić, 2020) je upisan kao običan tekst");
     expect(out).toContain("Izvor iz Vašeg popisa koji odgovara");
     expect(out).toContain("Drugi izvor iz popisa (1)");
     expect(out).toContain("Dodaj novi izvor");
@@ -48,13 +48,13 @@ describe("plainSources", () => {
 describe("ED-CIJELI (r.524): the typed author and year for the new source", () => {
   it("reads them from the citation typed as text", () => {
     const hit = plainSources(doc, plain[0]!);
-    expect(hit.author).toBe("Probnić");
+    expect(hit.author).toBe("Oglednić");
     expect(hit.year).toBe(2020);
   });
   it("shows them beside Dodaj novi izvor… and sends them with the request", () => {
     const out = renderToStaticMarkup(createElement(MarkActions, { place: plain[0]!, more: false, editable: true, onNext: () => {}, onRemove: () => {},
       onLink: () => {}, onSource: () => {}, onNewSource: () => {}, plainOffer: plainSources(doc, plain[0]!) }));
     expect(out).toContain("Dodaj novi izvor…");
-    expect(out).toContain("Probnić, 2020");
+    expect(out).toContain("Oglednić, 2020");
   });
 });

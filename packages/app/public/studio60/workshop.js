@@ -329,7 +329,7 @@ function tour(){
  ];
  modal('Mentorski pregled',`<p class="muted">Ductura · Izdanje 2.1 · Odaberi što želiš isprobati.</p>`+
  rows.map(([act,icon,name,copy])=>btn(act,ic(icon,20)+'<span><b>'+name+'</b><small>'+copy+'</small></span>'+ic('right',16),'x-li')).join('')+
- note('Probni primjer. Uloge, predaje i reprodukcija su simulirane. Promjene se čuvaju '+(memoryOnly?'do zatvaranja stranice.':'u ovom pregledniku.')+' Ne unosi stvarne studentske podatke.')+
+ note('Ogledni primjer. Uloge, predaje i reprodukcija su simulirane. Promjene se čuvaju '+(memoryOnly?'do zatvaranja stranice.':'u ovom pregledniku.')+' Ne unosi stvarne studentske podatke.')+
  footer(btn('keys','Prečaci','soft')+btn('resetAsk','Vrati početni primjer','soft danger')+btn('close','Zatvori','primary')),true)
 }
 function jumpLinked(id,i){

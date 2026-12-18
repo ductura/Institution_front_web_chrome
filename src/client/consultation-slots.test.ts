@@ -125,7 +125,7 @@ describe("validStartsAt", () => {
 });
 
 // WEB-NF6-KONZ (MK-3): topic, closed slots and closing, over invented answers.
-const detail = { ...slot, topic: "Probna tema: metoda", closing: null, preparation: null };
+const detail = { ...slot, topic: "Ogledna tema: metoda", closing: null, preparation: null };
 const closed = (state: string, by: string, reason: string | null) =>
   ({ ...detail, state, closing: { by, reason, at: "2026-11-23T12:00:00.000Z" } });
 
@@ -220,7 +220,7 @@ describe("closeConsultationSlot", () => {
 });
 
 describe("requestConsultationSlot with a preparation (MEN-26)", () => {
-  const prep = { text: "Priprema (probna): izmijenjeno nekoliko odlomaka.", changedParagraphs: 3, resolvedComments: 2 };
+  const prep = { text: "Priprema (ogledna): izmijenjeno nekoliko odlomaka.", changedParagraphs: 3, resolvedComments: 2 };
   const withPrep = { ...slot, topic: null, closing: null, preparation: prep };
   it("goes through work.consultation-slot-requests.post and is saved from an answer that carries the same preparation", async () => {
     const calls: Call[] = [];

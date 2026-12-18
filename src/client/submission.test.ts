@@ -502,7 +502,7 @@ describe("readRequirements (TODO(ugovor))", () => {
 });
 
 describe("notes (TODO(ugovor))", () => {
-  const note = { id: "izmisljena-napomena-1", text: "Probna napomena uz predaju.", createdAt: "2026-12-20T21:00:00.000Z" };
+  const note = { id: "izmisljena-napomena-1", text: "Ogledna napomena uz predaju.", createdAt: "2026-12-20T21:00:00.000Z" };
 
   it("reads the list, and nothing out of shape", async () => {
     expect(await readNotes(local(200, { notes: [note] }), ASSIGNMENT)).toEqual({ kind: "ready", notes: [note] });

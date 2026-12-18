@@ -68,14 +68,14 @@ const WORD_HTML = `<html xmlns:o="urn:schemas-microsoft-com:office:office"><head
 <!--[if gte mso 9]><xml><o:OfficeDocumentSettings>WordJunkSettingZeta</o:OfficeDocumentSettings></xml><![endif]-->
 <style>p.MsoNormal { margin: 0cm; mso-style-name: WordJunkStyleEta; }</style></head><body lang="HR" style="tab-interval:35.4pt">
 <!--StartFragment--><p class="MsoNormal" style="margin-bottom:8.0pt;line-height:107%;font-family:Calibri"><span lang="HR" style="font-size:12.0pt;mso-ansi-language:HR">Sintetični mlinar je mljeo <b style="mso-bold-italic:yes"><span style="font-size:12.0pt">tučenu pšenicu</span></b> svako jutro.<o:p></o:p></span></p>
-<p class="MsoNormal" style="mso-margin-top-alt:auto"><span style="font-size:12.0pt">Drugi izmišljeni odlomak o brašnu.<o:p>&nbsp;</o:p></span></p><!--EndFragment--></body></html>`;
-const WORD_PLAIN = "Sintetični mlinar je mljeo tučenu pšenicu svako jutro.\r\nDrugi izmišljeni odlomak o brašnu.";
+<p class="MsoNormal" style="mso-margin-top-alt:auto"><span style="font-size:12.0pt">Drugi ogledni odlomak o brašnu.<o:p>&nbsp;</o:p></span></p><!--EndFragment--></body></html>`;
+const WORD_PLAIN = "Sintetični mlinar je mljeo tučenu pšenicu svako jutro.\r\nDrugi ogledni odlomak o brašnu.";
 
-const WEB_HTML = `<div><h2 id="x" class="entry-title" onclick="alert(1)">Izmišljeni naslov s weba</h2>
-<p class="lead">Prvi izmišljeni odlomak s <a href="https://primjer.test/izvor" target="_blank" onclick="alert(2)">sintetičnom poveznicom</a> u sredini.</p>
+const WEB_HTML = `<div><h2 id="x" class="entry-title" onclick="alert(1)">Ogledni naslov s weba</h2>
+<p class="lead">Prvi ogledni odlomak s <a href="https://primjer.test/izvor" target="_blank" onclick="alert(2)">sintetičnom poveznicom</a> u sredini.</p>
 <script>window.__webJunk = 1;</script>
 <ul><li>Prva sintetična stavka</li><li>Druga sintetična stavka</li></ul></div>`;
-const WEB_PLAIN = "Izmišljeni naslov s weba\nPrvi izmišljeni odlomak s sintetičnom poveznicom u sredini.\nPrva sintetična stavka\nDruga sintetična stavka";
+const WEB_PLAIN = "Ogledni naslov s weba\nPrvi ogledni odlomak s sintetičnom poveznicom u sredini.\nPrva sintetična stavka\nDruga sintetična stavka";
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -89,7 +89,7 @@ test("a paste from Word keeps its paragraphs and bold and drops the Word junk", 
   await expect(first).toHaveCount(1);
   await expect(first).toContainText("svako jutro.");
   // The two Word paragraphs are two blocks of the text, and the bold run stays bold.
-  await expect(editor.locator("p", { hasText: "Drugi izmišljeni odlomak o brašnu." })).toHaveCount(1);
+  await expect(editor.locator("p", { hasText: "Drugi ogledni odlomak o brašnu." })).toHaveCount(1);
   await expect(first.locator("strong, b").filter({ hasText: "tučenu pšenicu" })).toHaveCount(1);
 
   // Nothing of the program's markup survives: no class, style or Word text anywhere in the pasted blocks.
@@ -108,15 +108,15 @@ test("a paste of a few words from Word in one block asks what it is, and stays w
   const editor = await openWork(page);
   await pasteAtStart(
     page, editor,
-    `<!--StartFragment--><span class="MsoNormal" style="font-size:12.0pt;mso-ansi-language:HR"> jedan izmišljeni mlin stoji<o:p></o:p></span><!--EndFragment-->`,
-    " jedan izmišljeni mlin stoji",
+    `<!--StartFragment--><span class="MsoNormal" style="font-size:12.0pt;mso-ansi-language:HR"> jedan ogledni mlin stoji<o:p></o:p></span><!--EndFragment-->`,
+    " jedan ogledni mlin stoji",
   );
-  await expect(editor.locator("p").first()).toContainText("jedan izmišljeni mlin stoji");
+  await expect(editor.locator("p").first()).toContainText("jedan ogledni mlin stoji");
   const ask = page.getByRole("group", { name: "Zalijepljeno. Što je ovo?" });
   await expect(ask).toBeVisible();
   await ask.getByRole("button", { name: /^Ostavi u tekstu/u }).click();
   await expect(ask).toHaveCount(0);
-  await expect(editor.locator("p").first()).toContainText("jedan izmišljeni mlin stoji");
+  await expect(editor.locator("p").first()).toContainText("jedan ogledni mlin stoji");
   expect(await editor.innerHTML()).not.toMatch(/MsoNormal|mso-/u);
 });
 
@@ -124,8 +124,8 @@ test("a paste from a web page keeps the heading, the link and the bullet items a
   const editor = await openWork(page);
   await pasteAtStart(page, editor, WEB_HTML, WEB_PLAIN, true);
 
-  await expect(editor.getByRole("heading", { name: "Izmišljeni naslov s weba" })).toHaveCount(1);
-  const paragraph = editor.locator("p", { hasText: "Prvi izmišljeni odlomak s" });
+  await expect(editor.getByRole("heading", { name: "Ogledni naslov s weba" })).toHaveCount(1);
+  const paragraph = editor.locator("p", { hasText: "Prvi ogledni odlomak s" });
   await expect(paragraph).toHaveCount(1);
   const link = paragraph.locator('a[href="https://primjer.test/izvor"]');
   await expect(link).toHaveText("sintetičnom poveznicom");

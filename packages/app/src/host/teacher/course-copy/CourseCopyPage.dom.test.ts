@@ -14,7 +14,7 @@ vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 const source: TeacherCourse = {
   id: "00000000-0000-4000-8000-0000000000b1", name: "Izvorni seminar", academicYear: "2026/2027", aiPolicy: "encouraged",
   assignments: [{
-    id: "a1", title: "Probni zadatak", workType: "essay", opensAt: "2026-01-03T08:00:00.000Z",
+    id: "a1", title: "Ogledni zadatak", workType: "essay", opensAt: "2026-01-03T08:00:00.000Z",
     dueAt: "2026-03-28T15:15:00.000Z", currentVersion: 1, enrolledStudents: 2,
   }],
 };
@@ -57,7 +57,7 @@ describe("course transfer form", () => {
     await submit();
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.confirmed);
     expect(host.querySelector("li a")?.getAttribute("href")).toBe("/aplikacija/nastavnik/zadatak/novi-a1/uredi");
-    expect(host.querySelector("li a")?.textContent).toBe("Probni zadatak");
+    expect(host.querySelector("li a")?.textContent).toBe("Ogledni zadatak");
   });
 
   it.each(["missing", "conflict", "invalid"] as const)("shows the exact %s refusal", async (kind) => {

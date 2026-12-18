@@ -66,7 +66,7 @@ describe("ED-D-SVRHE-PREKIDACI Asistent: the purpose grid", () => {
     const field = host.querySelector("textarea")!;
     expect(document.activeElement).toBe(field);
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Probni izvor za oblikovanje");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Ogledni izvor za oblikovanje");
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { host.querySelector("form")!.requestSubmit(); });

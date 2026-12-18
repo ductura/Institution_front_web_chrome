@@ -51,8 +51,8 @@ it("dictation passes final phrases only and reports a denied microphone", () => 
   const phrases: string[] = []; const ends: string[] = [];
   const stop = startDictation((p) => phrases.push(p), (r) => ends.push(r), { SpeechRecognition: Fake as never });
   expect(instance.lang).toBe("hr-HR");
-  instance.onresult({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: "pol" } }, { isFinal: true, 0: { transcript: " probna rečenica " } }] });
-  expect(phrases).toEqual(["probna rečenica"]);
+  instance.onresult({ resultIndex: 0, results: [{ isFinal: false, 0: { transcript: "pol" } }, { isFinal: true, 0: { transcript: " ogledna rečenica " } }] });
+  expect(phrases).toEqual(["ogledna rečenica"]);
   instance.onerror({ error: "not-allowed" }); instance.onend();
   expect(ends).toEqual(["denied"]);
   stop!(); expect(instance.stop).toHaveBeenCalled();
@@ -64,7 +64,7 @@ it("reads aloud in Croatian and refuses empty text", () => {
   class U { lang = ""; onend = null; onerror = null; constructor(public text: string) {} }
   const host = { speechSynthesis: { speak: (u: unknown) => spoken.push(u), cancel }, SpeechSynthesisUtterance: U as never };
   expect(readAloud("  ", () => {}, host)).toBe(false);
-  expect(readAloud("Probni odlomak.", () => {}, host)).toBe(true);
-  expect(spoken[0]).toMatchObject({ text: "Probni odlomak.", lang: "hr-HR" });
+  expect(readAloud("Ogledni odlomak.", () => {}, host)).toBe(true);
+  expect(spoken[0]).toMatchObject({ text: "Ogledni odlomak.", lang: "hr-HR" });
   expect(cancel).toHaveBeenCalled();
 });

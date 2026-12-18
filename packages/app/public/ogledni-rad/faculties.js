@@ -8,7 +8,7 @@ const pickProfile=(q,type)=>{
 };
 const statuses=p=>'<span class="status '+(p.status==='verified'?'good':'')+'">'+svg(p.status==='verified'?'BadgeCheck':'Info',15)+statusNames[p.status]+'</span>';
 function listWorks(){
- show('Moji radovi','<div class="stack">'+primary('newWork','Novi rad','Plus')+'</div>'+state.works.map(w=>entry('openWork:'+w.id,w.frozen?'LockKeyhole':'FileText',w.name,types[w.kind]+' · '+(byProfile(w.profile).u.toUpperCase()||'Opći')+(w.id===work.id?' · Otvoren':''),work.id===w.id)).join('')+note('Primjeri i izmjene čuvaju se lokalno u ovom pregledniku. Koristi probne podatke.')+row('newDemo','RotateCcw','Otvori svježu kopiju primjera'))
+ show('Moji radovi','<div class="stack">'+primary('newWork','Novi rad','Plus')+'</div>'+state.works.map(w=>entry('openWork:'+w.id,w.frozen?'LockKeyhole':'FileText',w.name,types[w.kind]+' · '+(byProfile(w.profile).u.toUpperCase()||'Opći')+(w.id===work.id?' · Otvoren':''),work.id===w.id)).join('')+note('Primjeri i izmjene čuvaju se lokalno u ovom pregledniku. Koristi ogledne podatke.')+row('newDemo','RotateCcw','Otvori svježu kopiju primjera'))
 }
 function newWorkDialog(edit=false){
  newDraft={editing:edit,title:edit?work.name:'',author:work.author,profile:work.profile,kind:work.kind,pattern:'auto'};

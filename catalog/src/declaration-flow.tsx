@@ -30,7 +30,7 @@ const newPort = () => createFakeDeclaration({
         assistantName: ASSISTANT,
         throughSeq: 2,
         messagesSha256: "1".repeat(64),
-        turns: turns("Možeš li lektorirati ovaj odlomak o probnom primjeru?", "Predlažem blaži poredak rečenica. Probni primjer odgovora."),
+        turns: turns("Možeš li lektorirati ovaj odlomak o oglednom primjeru?", "Predlažem blaži poredak rečenica. Ogledni primjer odgovora."),
       },
       {
         conversationId: "flow-c3",
@@ -39,7 +39,7 @@ const newPort = () => createFakeDeclaration({
         assistantName: ASSISTANT,
         throughSeq: 2,
         messagesSha256: "3".repeat(64),
-        turns: turns("Koje vrste izvora bih mogao potražiti za probnu temu?", "Možete potražiti pregledne radove. Probni primjer odgovora."),
+        turns: turns("Koje vrste izvora bih mogao potražiti za oglednu temu?", "Možete potražiti pregledne radove. Ogledni primjer odgovora."),
       },
     ],
   },

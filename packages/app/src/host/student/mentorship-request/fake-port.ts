@@ -8,19 +8,19 @@ import type { MentorshipCall } from "../../../../../../src/client/mentorship-req
 import type { MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
 
 // The mentored works still show a title; neither request contract has one.
-const FAKE_TITLE = "Probni naslov završnog rada";
+const FAKE_TITLE = "Ogledni naslov završnog rada";
 type Stored = { -readonly [K in keyof StudentMentorshipRequest]: StudentMentorshipRequest[K] } & { studentName: string; title: string; reason?: string };
 const ok = (body: unknown, status = 200) => ({ ok: true as const, status, body });
 const fail = (status: number, code: string) => ({ ok: false as const, status, code });
 
 export const FAKE_TEACHERS = [
-  { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Probni" }, department: "Probni odsjek" },
-  { teacherId: "10000000-0000-4000-8000-000000000002", name: { givenName: "Ana", familyName: "Probna" }, department: null },
+  { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Ogledni" }, department: "Ogledni odsjek" },
+  { teacherId: "10000000-0000-4000-8000-000000000002", name: { givenName: "Ana", familyName: "Ogledna" }, department: null },
 ] as const;
 
 const nameParts = (name: string) => ({ givenName: name.split(" ")[0] ?? "", familyName: name.split(" ").slice(1).join(" ") });
 
-export function fakeMentorshipServer(studentName = "Iva Probna") {
+export function fakeMentorshipServer(studentName = "Iva Ogledna") {
   const rows: Stored[] = [];
   let next = 1;
   const id = () => `00000000-0000-4000-8000-${String(next++).padStart(12, "0")}`;

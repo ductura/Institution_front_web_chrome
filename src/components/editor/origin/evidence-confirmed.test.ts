@@ -18,7 +18,7 @@ type Journal = { snapshot: { documentId: string; revision: number; document: unk
 
 function setup(input: { loadedPending?: number; afterStep: (journal: Journal) => void; step: DrainStepResult }) {
   const journal: Journal = {
-    snapshot: { documentId: DOCUMENT, revision: 4, document: doc("Probni tekst."), savedAt: "2026-11-27T08:00:00.000Z" },
+    snapshot: { documentId: DOCUMENT, revision: 4, document: doc("Ogledni tekst."), savedAt: "2026-11-27T08:00:00.000Z" },
     pending: Array.from({ length: input.loadedPending ?? 0 }, (_, i) => ({ localSeq: i + 1 })),
     meta: { documentId: DOCUMENT, state: "LOCAL_DURABLE", localSeq: input.loadedPending ?? 0, evidenceHead: { segmentHash: null, sequenceTo: 0 } },
   };
@@ -52,13 +52,13 @@ function setup(input: { loadedPending?: number; afterStep: (journal: Journal) =>
 describe("EvidenceSession.onConfirmed (PM1-R01)", () => {
   it("reports the revision of a verified receipt that left nothing owed, with the journal's document", async () => {
     const { session, confirmed } = setup({
-      afterStep: (journal) => { journal.snapshot.revision = 5; journal.snapshot.document = doc("Probni tekst, dopunjen."); journal.meta.state = "SYNCED"; },
+      afterStep: (journal) => { journal.snapshot.revision = 5; journal.snapshot.document = doc("Ogledni tekst, dopunjen."); journal.meta.state = "SYNCED"; },
       step: { kind: "sent", state: "SYNCED", ackedRevision: 5 },
     });
     await session.load();
     expect(session.loadedRevision()).toBe(4);
     await session.settled();
-    expect(confirmed).toEqual([{ revision: 5, document: doc("Probni tekst, dopunjen.") }]);
+    expect(confirmed).toEqual([{ revision: 5, document: doc("Ogledni tekst, dopunjen.") }]);
     session.close();
   });
 

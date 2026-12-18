@@ -53,7 +53,7 @@ describe("structure rail from the palette", () => {
 
   it("is enabled in the palette, also for a locked work, and listed with its keys", () => {
     const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(), editable: false,
-      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Probni tekst." }] }] } });
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni tekst." }] }] } });
     const outline = paletteActions(editor as never, () => {}).find((action) => action.id === "outline");
     expect(outline?.disabled).toBe(false);
     expect(outline?.hint).toBe("Ctrl+\\");

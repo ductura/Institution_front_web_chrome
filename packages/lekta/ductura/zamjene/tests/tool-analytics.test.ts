@@ -23,7 +23,7 @@ async function loadFresh() {
 
 beforeEach(() => {
   localStorage.clear();
-  // Ductura: Lektino zadano odredište ovdje zamjenjuje spremljena konfiguracija s probnim URL-om; testovi koji
+  // Ductura: Lektino zadano odredište ovdje zamjenjuje spremljena konfiguracija s oglednim URL-om; testovi koji
   // ispituju vlastiti analyticsEndpoint ili njegov nedostatak to pregaze.
   localStorage.setItem(PRODUCTION_KEY, JSON.stringify({ analyticsEndpoint: TEST_ENDPOINT }));
   document.body.innerHTML = '';

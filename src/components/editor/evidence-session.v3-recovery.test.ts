@@ -142,7 +142,7 @@ async function inConflict(version: Version, refusal: () => Response = () => conf
 
   const journal = openJournal();
   const first = sessionFor(journal, version, [opened(zero)]).session;
-  const local = await typed(first, version, "Moj probni uvod");
+  const local = await typed(first, version, "Moj ogledni uvod");
   first.close();
   const runner = createDrainRunner<QueuedTransaction>({
     journal: verified0 ? drainJournalFor(journal, verified0) : journal,
@@ -203,7 +203,7 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
       }),
       network: { online: () => true, onOnline: () => () => {} },
     });
-    await typed(session, 3, "Moj probni uvod");
+    await typed(session, 3, "Moj ogledni uvod");
     await session.settled();
     expect(session.snapshot().state).toBe("CONFLICT");
     // The opening verified at load names revision 0; the server is at 2 now.
@@ -228,7 +228,7 @@ describe("PIL-K-V3-OPORAVAK: a v3 work leaves CONFLICT as a v1 work does", () =>
       }),
       network: { online: () => true, onOnline: () => () => {} },
     });
-    const local = await typed(session, 3, "Moj probni uvod");
+    const local = await typed(session, 3, "Moj ogledni uvod");
     await session.settled();
     expect(session.snapshot().state).toBe("CONFLICT");
     // Text the halted session holds and never writes: not a pending write.
@@ -353,7 +353,7 @@ describe("KR-V4-RESOLUTION: keeping the local text sends its resolution (F4-EDI-
     const { pending } = await journal.readEvidence(DOC);
     expect(pending).toHaveLength(2);
     expect(pending[0]!.tx).toMatchObject({ baseRevision: 2, resolution: { kind: "keep_local", conflictBaseRevision: 0 } });
-    expect(documentText(sheetCandidate(editor, 1)!.doc)).toContain("Moj probni uvod");
+    expect(documentText(sheetCandidate(editor, 1)!.doc)).toContain("Moj ogledni uvod");
     expect(pending[1]!.tx).not.toHaveProperty("resolution");
   });
 
@@ -653,7 +653,7 @@ describe.each([1, 3] as const)("F4-EDI-R05: the author's choice in a CONFLICT (s
     const theirs = await session.serverVersion();
     expect(theirs).not.toBeNull();
     expect(documentText(theirs!)).toBe("Uvod s drugog uređaja");
-    expect(documentText(local)).toBe("Moj probni uvod");
+    expect(documentText(local)).toBe("Moj ogledni uvod");
     expect(await everything(journal)).toEqual(before);
     expect(session.snapshot().state).toBe("CONFLICT");
   });
@@ -706,7 +706,7 @@ describe.each([1, 3] as const)("F4-EDI-R05: the author's choice in a CONFLICT (s
     expect(applyKeptDocument(editor, local, version)).toBe(true);
     const candidate = sheetCandidate(editor, version);
     if (!candidate) throw new Error("the sheet cannot be stored");
-    expect(documentText(candidate.doc)).toBe("Moj probni uvod");
+    expect(documentText(candidate.doc)).toBe("Moj ogledni uvod");
     next.edit();
     await next.propose(candidate.doc);
     await next.settled();
@@ -715,7 +715,7 @@ describe.each([1, 3] as const)("F4-EDI-R05: the author's choice in a CONFLICT (s
     expect(pending).toHaveLength(1);
     expect(pending[0]!.tx.sequenceFrom).toBe(serverWork.lastSequenceTo + 1);
     expect(JSON.parse(new TextDecoder().decode(pending[0]!.tx.document))).toEqual(candidate.doc);
-    expect(documentText(snapshot!.document as SheetDocument)).toBe("Moj probni uvod");
+    expect(documentText(snapshot!.document as SheetDocument)).toBe("Moj ogledni uvod");
     // The kept copy stays beside it until the author discards it.
     expect(await next.salvage()).toHaveLength(1);
   });

@@ -29,10 +29,10 @@ const EXPORT = {
   rows: [{ n: 1, values: { [Q1]: "da" } }, { n: 2, values: { [Q1]: "ne" } }],
   responseCount: 7, includesText: false,
 };
-const WITH_TEXT = { ...EXPORT, includesText: true, rows: [{ n: 1, values: { [Q1]: "da", [Q2]: "Probno" } }, { n: 2, values: { [Q1]: "ne" } }] };
+const WITH_TEXT = { ...EXPORT, includesText: true, rows: [{ n: 1, values: { [Q1]: "da", [Q2]: "Ogledno" } }, { n: 2, values: { [Q1]: "ne" } }] };
 const ok = (body: unknown): Answer => ({ ok: true, status: 200, body });
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
-const TITLE = ok({ id: ID, title: "Probno istraživanje: navike kompostiranja" });
+const TITLE = ok({ id: ID, title: "Ogledno istraživanje: navike kompostiranja" });
 
 function apiOf(routes: Record<string, (query: unknown) => Answer>) {
   const calls: { id: string; query: unknown }[] = [];
@@ -60,7 +60,7 @@ describe("QuestionnaireExportPage in the browser", () => {
   it("shows the title, the number of responses and the rule of the least number", async () => {
     const { call, calls } = apiOf({ "teacher.questionnaire-export.get": exportOf, "teacher.questionnaire.get": () => TITLE });
     await render(call);
-    expect(text()).toContain("Probno istraživanje: navike kompostiranja");
+    expect(text()).toContain("Ogledno istraživanje: navike kompostiranja");
     expect(text()).toContain("Broj odgovora: 7.");
     expect(text()).toContain("najmanje 5 odgovora");
     expect(text()).toContain(t.noName);

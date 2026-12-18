@@ -204,7 +204,7 @@ for (const width of [1440, 390]) {
     await form.getByLabel("Prezime").fill("Horvat");
     await form.getByLabel("Ime", { exact: true }).fill("Ivana");
     await form.getByLabel("Godina izdanja").fill("2024");
-    await form.getByLabel("Naslov", { exact: true }).fill("Izmišljena knjiga o vrtovima");
+    await form.getByLabel("Naslov", { exact: true }).fill("Ogledna knjiga o vrtovima");
     await form.getByLabel("Mjesto izdanja").fill("Sintetični Grad");
     await form.getByLabel("Nakladnik").fill("Sintetični nakladnik");
     await page.screenshot({ path: info.outputPath(`source-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
@@ -212,7 +212,7 @@ for (const width of [1440, 390]) {
     await expect(paragraph.locator("[data-citation]")).toHaveCount(1);
     // The chip paints its author and year via CSS. The text node before it must keep the selection and a space.
     expect(await paragraph.locator("[data-citation]").evaluate((node) => node.previousSibling?.textContent)).toBe(sentence + " ");
-    await expect(page.locator("#bib")).toContainText("Izmišljena knjiga o vrtovima");
+    await expect(page.locator("#bib")).toContainText("Ogledna knjiga o vrtovima");
     await expect(editor).toBeFocused();
     await expect(editor).toHaveCSS("outline-style", "none");
     await expect(editor).toHaveCSS("box-shadow", "none");

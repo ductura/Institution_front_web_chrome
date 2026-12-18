@@ -26,7 +26,7 @@ const kept = (versionId: string) => ({
 const preview = (versionId: string, saved: string) => ({
   versionId, milestoneId: M1, contentSha256: SHA, source: "import", evidenceKind: "imported", provider: "microsoft",
   providerSavedAt: saved, fileFormat: "docx", rawByteLength: 900, expiresAt: "2026-12-09T10:00:00.000Z",
-  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", children: [{ text: `Probni tekst ${versionId}.`, marks: [] }] }] },
+  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", children: [{ text: `Ogledni tekst ${versionId}.`, marks: [] }] }] },
 });
 
 function server(over: Record<string, (input: Input) => unknown> = {}, connected = true, enabled = true) {
@@ -129,7 +129,7 @@ describe("CloudStageImport", () => {
     expect(calls(call, "work.cloud-imports.milestone-versions.post")[0]![1]).toMatchObject({
       params: { documentId: W, provider: "microsoft", milestoneId: M1 }, body: { fileRef: "izmisljena-datoteka", versionIds: [CV2, CV1] },
     });
-    expect(document.querySelector("[data-testid=cloud-stage-previews]")!.textContent).toContain("Probni tekst");
+    expect(document.querySelector("[data-testid=cloud-stage-previews]")!.textContent).toContain("Ogledni tekst");
     expect(calls(call, "work.milestone-versions.confirm.post")).toHaveLength(0);
     await click("Potvrdi označene");
     expect(calls(call, "work.milestone-versions.confirm.post")).toHaveLength(2);

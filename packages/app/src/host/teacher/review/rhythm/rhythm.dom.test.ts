@@ -102,7 +102,7 @@ describe("Ritam unosa mounted in Pregled rada", () => {
   const reads: ReviewReads = {
     header: async () => ({ kind: "ready", header: {
       facts: { studentName: "Student R", assignmentId: "00000000-0000-4000-8000-0000000000a1", state: "nije_predano", previousId: null, nextId: null, receipt: null },
-      context: { course: "Kolegij R", title: "Probni zadatak", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" },
+      context: { course: "Kolegij R", title: "Ogledni zadatak", workType: "essay", dueAt: "2026-11-30T22:59:00.000Z" },
       grade: "eligible",
     } }),
     summary: async () => ({ kind: "unavailable" }) as never,

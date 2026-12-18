@@ -13,9 +13,9 @@ const M2 = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2a02";
 const M3 = "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2a03";
 const ASSIGNMENT = "1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e01";
 const WORKS = [
-  { mentorshipId: M1, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-a", student: { givenName: "Student", familyName: "A" }, title: "Probni rad o gradu", workType: "bachelor_thesis", workState: "in_progress" },
-  { mentorshipId: M2, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-b", student: { givenName: "Student", familyName: "B" }, title: "Probni rad o rijeci", workType: "master_thesis", workState: "in_progress" },
-  { mentorshipId: M3, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-c", student: { givenName: "Student", familyName: "C" }, title: "Probni rad o mostu", workType: "bachelor_thesis", workState: "submitted" },
+  { mentorshipId: M1, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-a", student: { givenName: "Student", familyName: "A" }, title: "Ogledni rad o gradu", workType: "bachelor_thesis", workState: "in_progress" },
+  { mentorshipId: M2, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-b", student: { givenName: "Student", familyName: "B" }, title: "Ogledni rad o rijeci", workType: "master_thesis", workState: "in_progress" },
+  { mentorshipId: M3, assignmentId: ASSIGNMENT, documentId: "izmisljeni-rad-c", student: { givenName: "Student", familyName: "C" }, title: "Ogledni rad o mostu", workType: "bachelor_thesis", workState: "submitted" },
 ];
 const milestone = (title: string, state: string, dueAt: string) => ({
   id: "00000000-0000-4000-8000-0000000000e1", title, description: "", dueAt, state, everSubmitted: state !== "not_submitted", submittedRevisionId: null,
@@ -29,7 +29,7 @@ const DATES = { dates: [
 async function session(page: Page, role: "student" | "teacher") {
   await page.clock.setFixedTime(new Date(TODAY));
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Probni fakultet" }, institutionName: "Probni fakultet" },
+    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
   }));
 }
 
@@ -86,13 +86,13 @@ test("the student sees the same timeline for an approved mentorship (MK-13); axe
   await session(page, "student");
   await page.route("**/api/v1/student/mentor-candidates", (route) => route.fulfill({ json: { candidates: [] } }));
   await page.route("**/api/v1/student/mentorship-requests", (route) => route.fulfill({ json: { requests: [{
-    requestId: "00000000-0000-4000-8000-000000000001", teacherId: "10000000-0000-4000-8000-000000000001", teacherName: { givenName: "Marko", familyName: "Probni" },
+    requestId: "00000000-0000-4000-8000-000000000001", teacherId: "10000000-0000-4000-8000-000000000001", teacherName: { givenName: "Marko", familyName: "Ogledni" },
     workType: "bachelor_thesis", requestedAt: "2026-11-01T10:00:00.000Z", state: "approved", endedAt: "2026-11-02T10:00:00.000Z", mentorshipId: M1,
   }] } }));
   await page.route("**/api/v1/mentorships/*/key-dates", (route) => route.fulfill({ json: DATES }));
   await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
   const line = page.getByTestId("key-dates");
-  await expect(line.getByRole("heading", { name: k.forMentor("Marko Probni") })).toBeVisible();
+  await expect(line.getByRole("heading", { name: k.forMentor("Marko Ogledni") })).toBeVisible();
   await expect(line.locator('ol[data-list="past"] li')).toHaveText(["Etapa „Nacrt uvoda”: 20. 11. 2026. u 10:00 (prije 11 dana)"]);
   await expect(line.locator('ol[data-list="ahead"] li')).toHaveText(["Rok predaje: 15. 1. 2027. u 23:59 (za 45 dana)"]);
   for (const theme of ["dark", "light"] as const) {

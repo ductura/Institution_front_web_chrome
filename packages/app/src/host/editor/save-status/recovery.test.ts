@@ -20,8 +20,8 @@ it("only offers copies to the matching journal scope and keeps successive text b
   const store = storage();
   expect(hasExitCopies(store, "demo-student-a", 30)).toBe(false);
   const assignmentId = "izmisljeni-rad";
-  const first = { assignmentId, at: 10, text: "Prva probna verzija" };
-  const second = { assignmentId, at: 20, text: "Druga probna verzija" };
+  const first = { assignmentId, at: 10, text: "Prva ogledna verzija" };
+  const second = { assignmentId, at: 20, text: "Druga ogledna verzija" };
   expect(keepExitCopy(store, "demo-student-a", first)).toBe(true);
   expect(keepExitCopy(store, "demo-student-a", second)).toBe(true);
   expect(hasExitCopies(store, "demo-student-a", 30)).toBe(true);
@@ -42,7 +42,7 @@ it("an existing journal needs only a recovery link and repeat sign-outs refresh 
 });
 
 it("reports unavailable or full storage and ignores damaged copies", () => {
-  const copy = { assignmentId: "izmisljeni-rad", at: 10, text: "Probni tekst" };
+  const copy = { assignmentId: "izmisljeni-rad", at: 10, text: "Ogledni tekst" };
   const store = storage();
   store.setItem("ductura:editor-exit:demo-student-a:bad", "{");
   store.setItem("ductura:editor-exit:demo-student-a:invalid", '{"assignmentId":"izmisljeni-rad","at":1e20,"text":null}');
@@ -55,7 +55,7 @@ it("reports unavailable or full storage and ignores damaged copies", () => {
 it("SIG-ODJAVA-WEB: a copy stays readable for its full seven days and goes at the first read after them", () => {
   const store = storage();
   const at = Date.UTC(2026, 11, 1, 9);
-  const copy = { assignmentId: "izmisljeni-rad", at, text: "Probni tekst" };
+  const copy = { assignmentId: "izmisljeni-rad", at, text: "Ogledni tekst" };
   keepExitCopy(store, "demo-student-a", copy);
   expect(readExitCopies(store, "demo-student-a", at + EXIT_COPY_TTL_MS).map(({ copy }) => copy)).toEqual([copy]);
   expect(hasExitCopies(store, "demo-student-a", at + EXIT_COPY_TTL_MS)).toBe(true);
@@ -68,9 +68,9 @@ it("SIG-ODJAVA-WEB: a copy stays readable for its full seven days and goes at th
 it("SIG-ODJAVA-WEB: expired copies of any scope are dropped, live and damaged ones are left and counted", () => {
   const store = storage();
   const now = Date.UTC(2026, 11, 9, 9);
-  keepExitCopy(store, "demo-student-a", { assignmentId: "rad-a", at: now - EXIT_COPY_TTL_MS - 1, text: "Stari probni tekst" });
+  keepExitCopy(store, "demo-student-a", { assignmentId: "rad-a", at: now - EXIT_COPY_TTL_MS - 1, text: "Stari ogledni tekst" });
   keepExitCopy(store, "demo-student-b", { assignmentId: "rad-b", at: now - EXIT_COPY_TTL_MS - 1, text: null });
-  keepExitCopy(store, "demo-student-b", { assignmentId: "rad-c", at: now - 1, text: "Svjež probni tekst" });
+  keepExitCopy(store, "demo-student-b", { assignmentId: "rad-c", at: now - 1, text: "Svjež ogledni tekst" });
   // A copy dated ahead of this device's clock is never lost early.
   keepExitCopy(store, "demo-student-c", { assignmentId: "rad-d", at: now + 60_000, text: null });
   store.setItem(`${EXIT_COPY_PREFIX}demo-student-a:bad`, "{");

@@ -9,11 +9,11 @@ import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 // over the invented server (fake-port.ts).
 async function session(page: Page, role: "student" | "teacher") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Probni fakultet" }, institutionName: "Probni fakultet" },
+    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
   }));
 }
 
-const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Probni" }, department: null };
+const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Ogledni" }, department: null };
 const REQUEST = {
   requestId: "00000000-0000-4000-8000-000000000001", workType: "bachelor_thesis", teacherId: TEACHER.teacherId,
   teacherName: TEACHER.name, state: "requested", requestedAt: "2026-11-21T10:00:00.000Z", endedAt: null, mentorshipId: null,

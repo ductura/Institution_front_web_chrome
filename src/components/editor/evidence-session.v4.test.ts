@@ -146,7 +146,7 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     const loaded = await ready(session);
     expect(canonicalizeJcs(loaded)).toBe(canonicalizeJcs(revisionZeroDocumentV4()));
     const sheet = sheetV4(session, loaded);
-    sheet.type("Probni uvod");
+    sheet.type("Ogledni uvod");
     const saved = await sheet.save();
     expect(saved.schemaVersion).toBe(4);
     expect(session.snapshot()).toMatchObject({ state: "LOCAL_DURABLE", stopped: false, failure: null });
@@ -225,7 +225,7 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
       }),
     }).session;
     const first = open(firstJournal, [opened(revisionZeroV4())]);
-    const initial = await typedV4(first, "Probna rečenica.");
+    const initial = await typedV4(first, "Ogledna rečenica.");
     expect(net.calls).toHaveLength(1);
     const queued = await firstJournal.readEvidence(DOC, await verifiedZero());
     expect(queued.pending).toHaveLength(1);
@@ -310,7 +310,7 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
 
     const stored = openJournal();
     const v4 = sessionFor(stored, 4, [opened(revisionZeroV4())]).session;
-    await typedV4(v4, "Probni tekst");
+    await typedV4(v4, "Ogledni tekst");
     v4.close();
     const before = await everything(stored);
     const offlineV3 = sessionFor(stored, 3, [{ status: "unavailable" }]).session;
@@ -419,7 +419,7 @@ async function inConflictV4() {
 
   const journal = openJournal();
   const first = sessionFor(journal, 4, [opened(zero)]).session;
-  const local = await typedV4(first, "Moj probni uvod");
+  const local = await typedV4(first, "Moj ogledni uvod");
   first.close();
   const runner = createDrainRunner<QueuedTransaction>({
     journal: drainJournalFor(journal, verified0),
@@ -443,7 +443,7 @@ describe("KR-V4-WEB: a v4 work leaves CONFLICT (serverVersion, adoptServer)", ()
     const theirs = await session.serverVersion();
     expect(theirs?.schemaVersion).toBe(4);
     expect(documentText(theirs!)).toBe("Uvod s drugog uređaja");
-    expect(documentText(local)).toBe("Moj probni uvod");
+    expect(documentText(local)).toBe("Moj ogledni uvod");
     for (let i = 0; i < 3; i += 1) expect(await session.serverVersion()).toBeNull();
     expect(await everything(journal)).toEqual(before);
     expect(session.snapshot().state).toBe("CONFLICT");
@@ -470,7 +470,7 @@ describe("KR-V4-WEB: a v4 work leaves CONFLICT (serverVersion, adoptServer)", ()
     const sheet = sheetV4(next, loaded);
     expect(applyKeptDocument(sheet.editor, local, 4)).toBe(true);
     const sent = await sheet.save();
-    expect(documentText(sent)).toBe("Moj probni uvod");
+    expect(documentText(sent)).toBe("Moj ogledni uvod");
     const { pending } = await journal.readEvidence(DOC, verified);
     expect(next.snapshot()).toMatchObject({ stopped: false, failure: null });
     expect(pending).toHaveLength(1);
