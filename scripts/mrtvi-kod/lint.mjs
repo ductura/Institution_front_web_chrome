@@ -86,7 +86,10 @@ export function deadCssClasses(root, files, { scope, ignore = [] }) {
     const css = readFileSync(join(root, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, names, from] of css.matchAll(/composes\s*:\s*([^;]+?)\s+from\s+["']?([^"';\s]+)["']?\s*;/g)) {
       const target = relative(root, resolve(root, dirname(file), from)).split(sep).join("/");
-      if (reads.has(target)) for (const name of names.trim().split(/\s+/)) reads.get(target).add(name);
+      if (!reads.has(target)) continue;
+      // A module another CSS file composes from is in use, even when no source imports it.
+      imported.add(target);
+      for (const name of names.trim().split(/\s+/)) reads.get(target).add(name);
     }
   }
   const findings = [];

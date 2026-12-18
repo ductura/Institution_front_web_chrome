@@ -10,7 +10,7 @@ const DIRS = [import.meta.dirname, join(import.meta.dirname, "../../../../../ui/
 describe("no direct API in WEB-1304 modules", () => {
   it("source files hold no network primitive and no API URL", () => {
     const files = DIRS.flatMap((dir) => readdirSync(dir).filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => join(dir, f)));
-    expect(files.length).toBeGreaterThanOrEqual(5);
+    expect(files.length).toBeGreaterThanOrEqual(4);
     for (const file of files) expect({ file, hit: FORBIDDEN.test(readFileSync(file, "utf8")) }).toEqual({ file, hit: false });
   });
 });

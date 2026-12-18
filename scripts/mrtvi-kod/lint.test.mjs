@@ -33,14 +33,16 @@ test("readsOf collects property and literal reads, and gives up on a computed re
   assert.equal(readsOf(`import s from "./x.module.css"; pass(s);`, "s"), null);
 });
 
-test("deadCssClasses finds an unread class, an unimported module, and leaves a computed module alone", () => {
+test("deadCssClasses finds an unread class, an unimported module (one only composed from is in use), and leaves a computed module alone", () => {
   const root = repo({
     "app/A.module.css": ".used {} .dead {} .viaComposes {}",
     "app/B.module.css": ".x { composes: viaComposes from './A.module.css'; }",
     "app/C.module.css": ".anything {}",
     "app/Orphan.module.css": ".o {}",
+    "app/Base.module.css": ".base {} .unusedBase {}",
+    "app/D.module.css": ".y { composes: base from './Base.module.css'; }",
     "app/Ignored.module.css": ".i {}",
-    "app/A.tsx": `import s from "./A.module.css"; import b from "./B.module.css"; export const v = [s.used, b.x];`,
+    "app/A.tsx": `import s from "./A.module.css"; import b from "./B.module.css"; export const v = [s.used, b.x]; import d from "./D.module.css"; export const w = d.y;`,
     "app/C.tsx": `import c from "./C.module.css"; export const f = (k) => c[k];`,
   });
   try {
@@ -48,6 +50,7 @@ test("deadCssClasses finds an unread class, an unimported module, and leaves a c
     const { findings, unprovable } = deadCssClasses(root, files, { scope: ["app/"], ignore: ["app/Ignored.module.css"] });
     assert.deepEqual(findings.map((f) => `${f.kind} ${f.file} ${f.name}`).sort(), [
       "css-class app/A.module.css dead",
+      "css-class app/Base.module.css unusedBase",
       "css-file app/Orphan.module.css (no importer)",
     ]);
     assert.deepEqual(unprovable, [{ file: "app/C.module.css", by: "app/C.tsx" }]);
