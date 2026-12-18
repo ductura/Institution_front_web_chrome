@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LinkArrow } from "@ductura/ui";
 
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -42,11 +43,13 @@ function Hero({ now }: { now: number | null }) {
 function Next({ step }: { step: NextStep }) {
   const { base } = useHost();
   return (
-    <section className={styles.card} aria-labelledby="home-next" data-next-step={step.reason}>
-      <h2 id="home-next">{t.next.heading}</h2>
-      <p className={styles.note}>{t.next.reasons[step.reason]}</p>
+    <section className={styles.next} aria-labelledby="home-next" data-next-step={step.reason}>
+      <div className={styles.nextText}>
+        <h2 id="home-next">{t.next.heading}</h2>
+        <p className={styles.note}>{t.next.reasons[step.reason]}</p>
+      </div>
       {step.route === null || step.label === null ? null : (
-        <a className="btn" href={appHref(base, step.route)} aria-label={t.next.linkName(step.label, step.row === null ? null : step.row.title)}>{step.label}</a>
+        <a className="btn" href={appHref(base, step.route)} aria-label={t.next.linkName(step.label, step.row === null ? null : step.row.title)}>{step.label}<LinkArrow /></a>
       )}
     </section>
   );

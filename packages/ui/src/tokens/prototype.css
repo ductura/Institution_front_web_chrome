@@ -447,11 +447,29 @@ input[type="radio"] {
 /* A press sinks the button to 0.97 for 100 ms, so the click is felt (Daniel 9. 12.); never in the editor's look. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-editor-look]) .btn {
-    transition: scale 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1), translate 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   :root:not([data-editor-look]) .btn:active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.97;
+  }
+
+  /* Daniel 17. 12.: a light lift under the pointer, at most 2 px and only where hover exists (01_POKRET). */
+  @media (hover: hover) {
+    :root:not([data-editor-look]) .btn:hover:not(:active, :disabled, [aria-disabled="true"]) {
+      translate: 0 -1px;
+    }
+  }
+
+  /* Daniel 17. 12.: every other button in the app also sinks a little on press. Zero specificity,
+     so a component's own press (0.99 for a large card, none) always wins. */
+  :where(:root:not([data-editor-look]) :is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):active) {
+    scale: 0.97;
+  }
+
+  :where(:root:not([data-editor-look]) :is(button, [role="button"])) {
+    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
