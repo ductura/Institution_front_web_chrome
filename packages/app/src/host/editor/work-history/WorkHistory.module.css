@@ -1,23 +1,20 @@
-/* ED-OGL-6: package .empty, centred and muted, when no version has been sent yet. */
-.empty {
-  margin: 0;
-  padding: 28px 10px;
-  text-align: center;
-  color: var(--pk-note, var(--ink-3));
-}
-
 /* ED-OGL-6 §8: the sample's `.preview` (editor.css) for the differences the student's history shows, only
    under the editor look. VersionComparison and DiffView are shared with teacher screens and stay as they are there. */
-:global([data-editor-look]) .compare [role="group"] > p:not([aria-hidden]) {
+:global([data-editor-look]) .compare [role="group"] > p:not([aria-hidden]),
+:global([data-editor-look]) .preview {
   margin-block: 12px;
   padding: 15px;
   border-radius: 10px;
-  background: var(--pk-paper, var(--paper));
-  color: var(--work-ink, inherit);
+  background: #fdfcf8;
+  color: #282824;
   font: 1.08rem/1.5 Newsreader, Georgia, serif;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+:global([data-editor-look]) .preview > :is(p, h3, h4, h5) { margin: 0 0 0.6em; font: inherit; letter-spacing: normal; }
+:global([data-editor-look]) .preview > :is(h3, h4, h5) { font-weight: 700; }
+:global([data-editor-look]) .preview > :last-child { margin-bottom: 0; }
 
 :global([data-editor-look]) .compare ins {
   background: #66bd844d;
@@ -28,96 +25,30 @@
   background: #da806b4d;
 }
 
+/* The sample's row list: package .entry rows, a hairline under each (from .entry itself). */
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
 }
+.list li { margin: 0; padding: 0; }
 
-/* Prototype nf2.js 247: one row per version, a hairline between the rows. */
-.list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2, 8px);
-  flex-wrap: nowrap;
-  padding: 0;
-}
-.list li > button:first-child { border-bottom: 1px solid var(--pk-line, var(--rule)); }
+/* The replay link is a .soft button drawn on an anchor. */
+.link { text-decoration: none; }
 
-/* Package .entry: icon, bold name with the day under it, chevron at the right; the comparison button sits beside it. */
-.list li > button:first-child {
-  flex: 1;
-  min-width: 0;
-}
+/* The sample's placeholder is muted, the app's default is full ink. */
+:global([data-editor-look]) .section input::placeholder { color: var(--muted); opacity: 0.75; }
 
+.saveNote { margin: 10px 0 0; font-size: 13.68px; line-height: 1.52; }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-  align-items: baseline;
-}
-
-/* ED-PANEL-POVIJEST: "Spremi točku" stands apart from the list heading under it. */
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin: 0; }
-.topButton {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 8px 14px;
-  border: 1px solid var(--pk-edge, var(--rule));
-  border-radius: 8px;
-  background: var(--pk-soft, transparent);
-  color: inherit;
-  font-family: inherit;
-  font-size: 14.496px;
-  font-weight: 550;
-  line-height: 18.5549px;
-  text-decoration: none;
-  cursor: pointer;
-}
-.topButton:hover { background: var(--hover); }
-/* Package label > span (13.92px/550, 7px under) > input (full width), then the soft button and the note. */
-.copyForm { display: block; }
-.copyForm > label { display: block; margin: 0 0 14px; font-size: 15px; font-weight: 400; }
-.copyForm > label > span { display: block; margin: 0 0 7px; font-size: 13.92px; font-weight: 550; line-height: 1.48; color: inherit; }
-.copyForm input {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 100%;
-  height: 44px;
-  padding: 10px 12px;
-  border: 1px solid var(--pk-edge, var(--rule));
-  border-radius: 9px;
-  background: var(--pk-field, transparent);
-  color: inherit;
-  font: inherit;
-  font-size: 15.2px;
-}
-.copyForm > button { display: inline-flex; margin: 0; }
-.copyInfo { display: block; margin: 10px 0 12px; font-size: 13.68px; line-height: 21.204px; color: var(--pk-note, inherit); opacity: 1; }
-.copyInfo > svg { display: inline-block; flex: none; margin: 0 8px 0 0; vertical-align: -3px; }.save {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2, 8px);
-  margin-block-end: var(--space-4, 16px);
-}
-
-.section {
-  display: block;
-  margin: 0;
-}
+.section { display: block; margin: 0; }
 
 /* The package's modal h3: plain, medium weight, 15px above and 8px below. */
 .section h3 {
-  margin: 14px 0 9px;
-  font-family: var(--ff-ui);
+  margin: 15px 0 8px;
+  font-family: inherit;
   font-size: 16.48px;
   font-weight: 600;
-  line-height: 24.3904px;
+  line-height: 1.48;
   letter-spacing: normal;
 }

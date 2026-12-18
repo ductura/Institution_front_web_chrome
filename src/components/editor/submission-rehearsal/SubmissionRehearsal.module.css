@@ -1,19 +1,8 @@
-/* ED-OGL-6: the sample editor's #modal (public/ogledni-rad editor.css: #modal h3, .entry, .note), drawn with
-   the sheet's --pk-* tokens. The shared CheckActionList keeps its own look; only its frame is set here. */
+/* ED-OGL-6: the sample editor's #modal (public/ogledni-rad editor.css: .entry, .note, .infoBox, .group), whose colours and
+   parts come from ogl-dialog (OglScope, oglStyles). The shared CheckActionList keeps its own look; only its frame is set here. */
 .sheet {
-  font-size: 0.9rem;
+  font-size: 15px;
   line-height: 1.5;
-}
-
-.sheet h3 {
-  margin: 14px 0 9px;
-  font-size: 1.03rem;
-  font-weight: 540;
-}
-
-.sheet > p {
-  margin: 0 0 10px;
-  color: var(--pk-note, inherit);
 }
 
 .sheet > p:focus {
@@ -21,40 +10,37 @@
 }
 
 .sheet > p:focus-visible {
-  outline: 2px solid var(--pk-focus, var(--focus-ring));
+  outline: 2px solid var(--gold, var(--focus-ring));
   outline-offset: 2px;
+}
+
+/* The sample's group heading (#modal h3): a sentence-case title in the dialog's own font. */
+:global([data-editor-look]) .sheet.sheet h3 {
+  font-family: inherit;
+  font-size: 16.48px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text, inherit);
 }
 
 .rows {
   margin: 0;
+  padding: 0;
+  list-style: none;
   min-width: 0;
 }
 
-/* Package .entry: the title over its detail, the way to the place at the end. */
-.row {
-  padding: 13px 6px;
-  border-block-end: 1px solid var(--pk-line, var(--rule-2));
+/* A row that leads nowhere keeps the sample's .entry look without its pointer and hover. */
+:global([data-editor-look]) .still.still {
+  cursor: default;
 }
 
-.row:last-child {
-  border-block-end: 0;
+.top:focus {
+  outline: none;
 }
 
-.row dt {
-  font-size: 15.04px;
-  font-weight: 540;
-  line-height: 20.7px;
-}
-
-.row dd {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 4px 0 0;
-  font-size: 13.68px;
-  line-height: 18.468px;
-  color: var(--pk-note, inherit);
-  overflow-wrap: anywhere;
+.top:focus-visible {
+  outline: 2px solid var(--gold, var(--focus-ring));
+  outline-offset: 2px;
 }

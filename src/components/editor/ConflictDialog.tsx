@@ -16,7 +16,7 @@
  * was read; a failed read says so honestly and offers another try. Nothing
  * is written while the dialog only shows the difference.
  */
-import { Button, Dialog, DiffView } from "@ductura/ui";
+import { Dialog, DiffView } from "@ductura/ui";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -26,7 +26,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { CONFLICT_DIALOG_EVENT } from "./save-state/save-state-store";
 import { saveStateHr } from "./save-state/save-state-view";
-import { OglInfoBox, OglScope } from "./ogl-dialog/parts";
+import { OglEntry, OglInfoBox, OglScope, oglStyles } from "./ogl-dialog/parts";
 import { outcomeMessage, shownFor, type ConflictChoice, type ConflictOffer, type ConflictShown } from "./conflict-resolution";
 
 const t = messagesHr.editor.conflictDialog;
@@ -82,36 +82,34 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
       {/* ED-OGL-6 §12, styling only: the sample editor's `saveState` infoBox and `.preview`; behaviour unchanged. */}
       {open && createPortal(<Dialog
         open
+        sheet
+        wide
         title={t.title}
         dismissible={!working}
         onClose={() => setOpen(false)}
-        error={error}
-        actions={(
-          <>
-            <Button onClick={() => void choose("server")} disabled={!ready || working}>{t.takeServer}</Button>
-            <Button onClick={() => void choose("mine")} disabled={!ready || working}>{t.keepLocal}</Button>
-            <Button onClick={() => setOpen(false)} disabled={working}>{t.cancel}</Button>
-          </>
-        )}
       >
         <OglScope />
         <OglInfoBox title={saveStateHr.levels.conflict.title}>{t.intro}</OglInfoBox>
-        {shown.kind === "loading" ? <p role="status">{t.loading}</p> : null}
+        {shown.kind === "loading" ? <p role="status" className={oglStyles.note}>{t.loading}</p> : null}
         {shown.kind === "unavailable" ? (
-          <p role="alert">{t.unavailable} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+          <p role="alert" className={oglStyles.note}>{t.unavailable} <button type="button" className={oglStyles.quiet} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></p>
         ) : null}
         {shown.kind === "signed-out" ? (
-          <p role="alert">{t.signedOutRead} <Button onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+          <p role="alert" className={oglStyles.note}>{t.signedOutRead} <button type="button" className={oglStyles.quiet} onClick={() => setAttempt((n) => n + 1)}>{t.retry}</button></p>
         ) : null}
         {shown.kind === "ready" ? (
           <>
-            <p className={styles.heading}>{t.diffHeading}</p>
+            <h3 className={oglStyles.group}>{t.diffHeading}</h3>
             <div className={styles.preview}><DiffView parts={shown.parts} /></div>
-            <p>{t.takeServerHelp}</p>
-            <p>{t.keepLocalHelp}</p>
+            <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} aria-label={t.takeServer} onClick={() => void choose("server")} disabled={working} />
+            <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} aria-label={t.keepLocal} onClick={() => void choose("mine")} disabled={working} />
           </>
         ) : null}
-        {working ? <p role="status">{t.working}</p> : null}
+        {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
+        {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
+        <div className={oglStyles.foot}>
+          <button type="button" className={oglStyles.quiet} onClick={() => setOpen(false)} disabled={working}>{t.cancel}</button>
+        </div>
       </Dialog>, document.body)}
     </>
   );

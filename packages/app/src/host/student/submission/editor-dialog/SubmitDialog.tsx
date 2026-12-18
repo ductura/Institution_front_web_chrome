@@ -69,8 +69,14 @@ function Loading({ onClose }: { readonly onClose: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open sheet wide title={t.checkTitle} onClose={onClose} initialFocus={cancel}
-      actions={<Button ref={cancel} tone="secondary" onClick={onClose}>{t.cancel}</Button>}>
-      <StepLoading message={st.loading} />
+      >
+      <span className={og.scope} hidden />
+      <div className={styles.stack}>
+        <StepLoading message={st.loading} />
+        <div className={og.foot}>
+          <button ref={cancel} type="button" className={og.quiet} onClick={onClose}>{t.cancel}</button>
+        </div>
+      </div>
     </Dialog>
   );
 }
@@ -95,12 +101,12 @@ function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckG
   const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
   const block = row.severity === "block";
   return (
-    <button type="button" className={`${og.entry} ${block ? styles.block : ""}`} data-severity={row.severity} data-go={row.go.kind}
+    <button type="button" className={og.entry} data-severity={row.severity} data-go={row.go.kind}
       title={label} onClick={() => onGo(row.go)}>
       <OglIcon name={block ? "CircleAlert" : "Info"} />
       <span>
         <b><span className={styles.srOnly}>{block ? t.blocks : t.warns}</span>{row.title}</b>
-        <small>{row.detail}<span className={styles.srOnly}>{`, ${label}`}</span></small>
+        <small className={styles.sub}>{row.detail}<span className={styles.srOnly}>{`, ${label}`}</span></small>
       </span>
       <OglIcon name="ChevronRight" size={15} />
     </button>
@@ -111,7 +117,7 @@ function Group({ title, rows, onGo }: { readonly title: string; readonly rows: r
   if (rows.length === 0) return null;
   return (
     <section aria-label={title}>
-      <p className={styles.ptitle}>{title}</p>
+      <h3 className={og.group}>{title}</h3>
       {rows.map((row) => <Row key={row.id} row={row} onGo={onGo} />)}
     </section>
   );
@@ -186,13 +192,9 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     const blockedNow = stop || !proceed;
     return (
       <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={!held}
-        actions={(
-          <>
-            <Button tone="secondary" onClick={close}>{t.cancel}</Button>
-            <Button aria-disabled={blockedNow || undefined} aria-describedby={stop ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!stop) toConfirm(); }}><OglIcon name="Send" />{t.confirmSubmit}</Button>
-          </>
-        )}>
+        >
         <span ref={anchor} className={og.scope} hidden />
+        <div className={styles.stack}>
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
@@ -205,7 +207,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <Group title={t.warnsGroup} rows={warns} onGo={go} />
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
         {s.work.kind === "ready" && !s.offline && <RevisionReview assignmentId={assignmentId} key={s.work.documentId + ":" + s.work.revision} work={s.work} />}
-        <p className={styles.ptitle}>{t.tools}</p>
+        <h3 className={og.group}>{t.tools}</h3>
         {decl.view === "loading" && <StepLoading message={dt.dialogLoading} />}
         {decl.view === "error" && (
           <>
@@ -224,12 +226,12 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {decl.step?.kind === "read" && (
           <StudentStatement port={decl.ports.statement} assignmentId={assignmentId} read={decl.step.statement} onReload={decl.reload} onSignIn={signIn} />
         )}
-        <p className={styles.ptitle}>{t.authorship}</p>
+        <h3 className={og.group}>{t.authorship}</h3>
         {!notRequired && decl.again && <p className="note" role="status">{dt.staleNotice}</p>}
         {notRequired && <OglNote>{s.declarationWhy}</OglNote>}
         {ready !== null && (
           <>
-            <label className={styles.check} htmlFor={EDITOR_CONFIRM_ID}>
+            <label className={og.check} htmlFor={EDITOR_CONFIRM_ID}>
               <input type="checkbox" id={EDITOR_CONFIRM_ID} checked={decl.confirm === "saved"} disabled={!decl.confirmable}
                 aria-describedby={ready.declared === null ? CONFIRM_WHY_ID : undefined}
                 onChange={(event) => void decl.send(event.target.checked)} />
@@ -243,6 +245,15 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         {!s.offline && s.gate.kind === "unavailable" && (
           <Button tone="secondary" size="small" onClick={() => { s.readGate(); decl.reload(); }}>{st.declarationRetry}</Button>
         )}
+        {/* The sample's `footer(...)`: .foot with the quiet "Odustani" and the one gold .primary, at the end of the body. */}
+        <div className={og.foot}>
+          <button type="button" className={og.quiet} onClick={close}>{t.cancel}</button>
+          <button type="button" className={`${og.primary} ${blockedNow ? styles.held : ""}`} aria-disabled={blockedNow || undefined}
+            aria-describedby={stop ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!stop) toConfirm(); }}>
+            <OglIcon name="Send" />{t.confirmSubmit}
+          </button>
+        </div>
+        </div>
       </Dialog>
     );
   }
@@ -253,31 +264,37 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     return (
       <Dialog open sheet title={st.newer.title} onClose={close} initialFocus={intro} dismissible={!s.sending}
         error={newer.notSent && !s.sending ? fill(st.newer.notSent, { n: newer.confirmed.revision }) : undefined}
-        actions={(
-          <>
-            <Button tone="secondary" busy={s.sending} onClick={back}>{t.back}</Button>
-            <Button tone="secondary" busy={s.sending} onClick={() => s.pick("confirmed")}>{fill(st.newer.confirmed, { n: newer.confirmed.revision })}</Button>
-            <Button ref={s.latestButton} busy={s.sending} onClick={() => s.pick("latest")}>{st.newer.latest}</Button>
-          </>
-        )}>
+        >
         <span ref={anchor} className={og.scope} hidden />
-        <p className="note">{st.newer.text}</p>
-        {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
-        {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
+        <div className={styles.stack}>
+          <p className="note">{st.newer.text}</p>
+          {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
+          {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
+          <div className={og.foot}>
+            <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} aria-busy={s.sending || undefined} onClick={back}>{t.back}</button>
+            <button type="button" className={`${og.soft} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} aria-busy={s.sending || undefined} onClick={() => s.pick("confirmed")}>{fill(st.newer.confirmed, { n: newer.confirmed.revision })}</button>
+            <button type="button" ref={s.latestButton} className={`${og.primary} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} aria-busy={s.sending || undefined} onClick={() => s.pick("latest")}>{st.newer.latest}</button>
+          </div>
+        </div>
       </Dialog>
     );
   }
   if (s.next !== null && !s.next.retry) {
     return (
       <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!held}
-        actions={<Button tone="secondary" onClick={close}>{t.cancel}</Button>}>
+        >
         <span ref={anchor} className={og.scope} hidden />
-        {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
-        <div className={styles.infoBox}><b>{title}</b><p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p></div>
-        <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
-          onReload={() => void s.load()} onRetry={() => void s.load()} onCheck={() => void s.check()} checking={s.checking}
-          recheck={s.recheck.state} saved={s.saved} />
-        <p><a href={s.href(`${s.idPath}/predaja/potvrda`)}>{t.receiptPage}</a></p>
+        <div className={styles.stack}>
+          {/* STUD-6 (package `receipt()`): the same infoBox of the work above the outcome, and the way to the full receipt page. */}
+          <div className={styles.infoBox}><b>{title}</b><p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p></div>
+          <OutcomePanel line={s.next} workHref={s.href(s.idPath)} declarationHref={s.href(`${s.idPath}/predaja/izjava`)} onBack={close}
+            onReload={() => void s.load()} onRetry={() => void s.load()} onCheck={() => void s.check()} checking={s.checking}
+            recheck={s.recheck.state} saved={s.saved} />
+          <p><a href={s.href(`${s.idPath}/predaja/potvrda`)}>{t.receiptPage}</a></p>
+          <div className={og.foot}>
+            <button type="button" className={og.quiet} onClick={close}>{t.cancel}</button>
+          </div>
+        </div>
       </Dialog>
     );
   }
@@ -285,30 +302,32 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
   const attached = s.gate.kind === "confirmed" && s.attached !== null && s.attached !== "loading" ? s.attached.attached : 0;
   return (
     <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!s.sending}
-      actions={(
-        <>
-          <Button tone="secondary" aria-disabled={s.sending || undefined} onClick={back}>{t.back}</Button>
-          <Button ref={submitButton} busy={s.sending} aria-disabled={(s.lateHold && !s.sending) || !s.canConfirm || undefined}
-            aria-describedby={s.lateHold && !s.sending ? LATE_WHY_ID : undefined}
-            onClick={() => { if (!s.lateHold && s.canConfirm) void submit(); }}>{s.sending ? st.inProgress : st.submit}</Button>
-        </>
-      )}>
+      >
       <span ref={anchor} className={og.scope} hidden />
-      {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
-      <p className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
-      <p className="note">{st.noLonger}</p>
-      {s.late && (
-        <>
-          <p className="note">{dialogLateLine(s.timing)}</p>
-          <StepCheck id="sb-late-ok" checked={s.lateOk} onChange={s.setLateOk} disabled={s.sending}>{st.lateConfirm}</StepCheck>
-          {s.lateHold && <p className="meta" id={LATE_WHY_ID}>{st.lateConfirmWhy}</p>}
-        </>
-      )}
-      {next !== null && next.retry && s.lines.map((line, i) => (
-        <p key={line} className={isErrorLine(next) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined}
-          tabIndex={i === 0 ? -1 : undefined} role={i === s.lines.length - 1 ? "alert" : undefined}>{line}</p>
-      ))}
-      {s.sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {s.retry.seconds === null ? st.inProgress : <RetryWaitText seconds={s.retry.seconds} />}</p>}
+      <div className={styles.stack}>
+        {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
+        <p className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
+        <p className="note">{st.noLonger}</p>
+        {s.late && (
+          <>
+            <p className="note">{dialogLateLine(s.timing)}</p>
+            <StepCheck id="sb-late-ok" checked={s.lateOk} onChange={s.setLateOk} disabled={s.sending}>{st.lateConfirm}</StepCheck>
+            {s.lateHold && <p className="meta" id={LATE_WHY_ID}>{st.lateConfirmWhy}</p>}
+          </>
+        )}
+        {next !== null && next.retry && s.lines.map((line, i) => (
+          <p key={line} className={isErrorLine(next) ? `note ${outcome.error}` : "note"} id={i === 0 ? OUTCOME_ID : undefined}
+            tabIndex={i === 0 ? -1 : undefined} role={i === s.lines.length - 1 ? "alert" : undefined}>{line}</p>
+        ))}
+        {s.sending && <p className="note" role="status" id={WHY_ID}><StepSpinner /> {s.retry.seconds === null ? st.inProgress : <RetryWaitText seconds={s.retry.seconds} />}</p>}
+        <div className={og.foot}>
+          <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={back}>{t.back}</button>
+          <button type="button" ref={submitButton} className={`${og.primary} ${s.sending || (s.lateHold && !s.sending) || !s.canConfirm ? styles.held : ""}`}
+            aria-busy={s.sending || undefined} aria-disabled={s.sending || (s.lateHold && !s.sending) || !s.canConfirm || undefined}
+            aria-describedby={s.lateHold && !s.sending ? LATE_WHY_ID : undefined}
+            onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</button>
+        </div>
+      </div>
     </Dialog>
   );
 }

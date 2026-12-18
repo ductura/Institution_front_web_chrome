@@ -1,17 +1,22 @@
 /* ED-OGL-6: the sample editor's submission dialog (public/ogledni-rad editor.css: .infoBox, .entry, .note,
-   .check, #modal h3), drawn with the sheet's --pk-* tokens. Only the look is the sample's; the rows, groups
-   and the declaration are the app's own (ED-PREDAJA, STUD-6). */
+   .check, .foot, #modal h3), measured element by element against the sample's computed styles. The colours are the
+   sample's names (--text, --sub, --muted, --line2, --exercise-card ...) that the shared ogl-dialog layer sets on a dialog
+   carrying its scope mark. Only the look is the sample's; the rows, groups and the declaration are the app's own. */
 
-/* Package .infoBox: the work's name and its facts at the top of the wide dialog. */
+/* The dialog's body is a grid with a gap; the sample's body is plain block flow, so everything stands in one block. */
+.stack {
+  display: block;
+}
+
+/* Package .infoBox (+ `.infoBox p`): the work's name and its facts. */
 .infoBox {
-  display: grid;
-  gap: 4px;
   margin: 10px 0 14px;
   padding: 15px 16px;
-  background: var(--pk-soft, var(--well));
-  border: 1px solid var(--pk-edge, var(--rule-2));
+  background: var(--exercise-card, var(--pk-soft, var(--well)));
+  border: 1px solid var(--line2, var(--pk-edge, var(--rule-2)));
   border-radius: 13px;
   overflow-wrap: anywhere;
+  min-width: 0;
 }
 
 .infoBox:first-child {
@@ -19,21 +24,28 @@
 }
 
 .infoBox > b {
-  font-size: 15.04px;
-  font-weight: 540;
+  font-weight: 600;
 }
 
 .infoBox > p {
-  margin: 0;
-  color: var(--pk-note, var(--ink-2));
-  font-size: 0.9rem;
+  margin: 4px 0;
+  color: var(--sub, var(--ink-2));
+  font-size: 14.4px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* The verdict sentence takes the infoBox's own text style (`.infoBox p`). */
+.intro {
+  margin: 4px 0 8px;
+  color: var(--sub, var(--ink-2));
+  font-size: 14.4px;
   line-height: 1.5;
 }
 
-.intro {
-  margin: 0 0 8px;
-  font-size: 0.9rem;
-  line-height: 1.5;
+.intro b {
+  color: var(--text, var(--ink));
+  font-weight: 600;
 }
 
 .intro:focus,
@@ -43,38 +55,24 @@
 
 .intro:focus-visible,
 .infoBox:focus-visible {
-  outline: 2px solid var(--pk-focus, var(--focus-ring));
+  outline: 2px solid var(--gold, var(--focus-ring));
   outline-offset: 2px;
 }
 
-/* Package .entry rows are the shared ogl-dialog layer's button.entry; a stop's CircleAlert takes the error colour. */
-.block > svg:first-child {
-  color: var(--error);
+/* `.entry small` of the sample: small is --muted at .855rem. */
+.sub {
+  color: var(--muted, var(--ink-2));
+  font-size: 13.68px;
+  line-height: 1.35;
 }
 
-/* Package .check: the confirmation checkbox. */
-.check {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 11px 0;
-  font-size: 0.9rem;
-}
-
-.check input {
-  margin-top: 3px;
-  accent-color: var(--accent);
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-/* Package #modal h3: the headings of the groups inside the dialog. */
+/* #modal h3: the headings of the groups inside the dialog (1.03rem, 600, margin 14px 0 9px). */
 .ptitle {
-  font-size: 1.03rem;
-  font-weight: 540;
-  color: var(--ink);
   margin: 14px 0 9px;
+  color: var(--text, var(--ink));
+  font-size: 16.48px;
+  font-weight: 600;
+  line-height: 1.48;
 }
 
 .ptitle:first-child {
@@ -82,13 +80,159 @@
 }
 
 .q {
-  font-size: 0.9rem;
-  color: var(--pk-note, var(--ink-2));
-  margin: 6px 0;
-  padding: 10px 14px;
-  background: var(--pk-soft, var(--well));
-  border: 1px solid var(--pk-edge, var(--rule-2));
+  margin: 10px 0 14px;
+  padding: 15px 16px;
+  color: var(--sub, var(--ink-2));
+  font-size: 14.4px;
+  background: var(--exercise-card, var(--pk-soft, var(--well)));
+  border: 1px solid var(--line2, var(--pk-edge, var(--rule-2)));
   border-radius: 13px;
+}
+
+/* The sample's .primary:disabled, for the held "Potvrdi predaju" (aria-disabled, so it stays focusable and describes why). */
+.held {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.held:hover {
+  background: var(--btn);
+}
+
+/* The declaration of the work (StudentStatement and its fields) in the sample's field, label, soft button and infoBox looks. */
+.stack h4 {
+  margin: 14px 0 9px;
+  font: inherit;
+  font-size: 16.48px;
+  font-weight: 600;
+  line-height: 1.48;
+  color: var(--text, var(--ink));
+}
+
+/* The declaration stands as one sample .infoBox card; its parts (tools, help, printout) are divided by the sample's
+   thin line instead of boxes nested in a box. */
+.stack section:has(> fieldset) {
+  margin: 10px 0 14px;
+  padding: 15px 16px;
+  min-width: 0;
+  background: var(--exercise-card, var(--pk-soft, var(--well)));
+  border: 1px solid var(--line2, var(--pk-edge, var(--rule-2)));
+  border-radius: 13px;
+}
+
+.stack section:has(> fieldset) > h4 {
+  margin-top: 0;
+}
+
+.stack fieldset {
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  min-width: 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--line2, var(--rule-2));
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* A legend sits on the fieldset's border by default; floated, it is an ordinary title inside the part, never over a line. */
+.stack legend {
+  float: left;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 14.4px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.stack legend + * {
+  clear: both;
+}
+
+.stack fieldset + *,
+.stack section:has(> fieldset) > h5 {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line2, var(--rule-2));
+}
+
+.stack :is(p, label, ol) {
+  font-size: 14.4px;
+  line-height: 1.5;
+}
+
+.stack :is(label:not([class*="check"]), h5) {
+  display: block;
+  margin: 14px 0 7px;
+  color: var(--text);
+  font-size: 13.92px;
+  font-weight: 550;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.stack :is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-height: revert;
+  padding: 10px 12px;
+  background: var(--exercise-field);
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  color: var(--text);
+  font: inherit;
+  font-size: 15.2px;
+  line-height: 1.45;
+}
+
+.stack :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.stack button:not([class*="entry"], [class*="primary"], [class*="quiet"]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 39px;
+  padding: 8px 14px;
+  background: var(--exercise-card);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 550;
+  line-height: 1.3;
+  margin: 4px 8px 4px 0;
+  /* The ui Button's gold glow (--btn-glow) is not in the sample: one gold action per dialog, the rest are soft. */
+  box-shadow: none;
+}
+
+.stack button:not([class*="entry"], [class*="primary"], [class*="quiet"]):is(:hover, :active) {
+  color: var(--gold);
+  box-shadow: none;
+  transform: none;
+}
+
+.stack button:not([class*="entry"], [class*="primary"], [class*="quiet"]):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.stack [class*="fileButton"] {
+  min-height: 39px;
+  padding: 8px 14px;
+  background: var(--exercise-card);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 550;
 }
 
 .srOnly {

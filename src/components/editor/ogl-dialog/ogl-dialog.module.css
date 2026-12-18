@@ -33,7 +33,7 @@
 
 /* #modal h2/h3, .modalBody, text, .foot */
 /* .modalBody's own padding is the sheet body of Dialog (its frame), so only the h3 rule of .modalBody is carried here. */
-:global([data-editor-look]) .group { font-size: 16.48px; margin: 15px 0 8px; }
+:global([data-editor-look]) .group { font-family: inherit; font-size: 16.48px; margin: 15px 0 8px; }
 :global([data-editor-look]) .note { display: block; line-height: 1.52; margin: 10px 0 15px; color: var(--muted); font-size: 13.68px; }
 :global([data-editor-look]) .note svg { margin-right: 7px; vertical-align: -2px; }
 :global([data-editor-look]) .excerpt {
@@ -64,6 +64,7 @@
 
 /* .infoBox, .error, .empty, .palette */
 :global([data-editor-look]) .infoBox { padding: 15px 16px; background: var(--exercise-card); border: 1px solid var(--line2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; margin: 10px 0 14px; }
+:global([data-editor-look]) .infoBox b { font-weight: 600; }
 :global([data-editor-look]) .infoBox p { font-size: 14.4px; line-height: 1.5; color: var(--sub); margin: 4px 0; white-space: pre-wrap; }
 :global([data-editor-look]) .error:not(:empty) { color: var(--exercise-danger); margin: 10px 0; }
 :global([data-editor-look]) .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
@@ -72,7 +73,9 @@
 /* .entry and .commands */
 :global([data-editor-look]) .entry {
   width: 100%; max-width: 100%; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px; cursor: pointer;
-  background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; line-height: 1.38; color: var(--sub); font: inherit;
+  background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--sub); font: inherit; font-weight: 500; line-height: 1.38;
+  /* A dialog opened from the panel sits inside its aside, whose buttons are 32px high (Prototip.module.css); the sample's row grows with its text. */
+  height: auto; min-height: 0;
 }
 :global([data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 :global([data-editor-look]) .entry b { color: var(--text); font-size: 15.04px; font-weight: 540; }
@@ -87,6 +90,21 @@
 :global([data-editor-look]) .commands .entry span { font-size: 14.4px; }
 :global([data-editor-look]) .search { margin-bottom: 4px; }
 
+/* theme.css: the sample's own face, the same Instrument Sans files as packages/ui's "Ductura UI" but up to weight 700
+   (Ductura UI stops at 600), so a bold 700 renders as in the sample. Only the sample dialogs use it. */
+@font-face { font-family: Instrument; src: url("../../../../packages/ui/src/fonts/InstrumentSans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: Instrument; src: url("../../../../packages/ui/src/fonts/InstrumentSans-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
+
+/* #modal (editor.css): centred by margin:auto, at most 90dvh high, the font of the sample, a 35 px wide X */
+:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) {
+  font-family: Instrument, "Segoe UI", sans-serif; margin: auto; inset: 0; max-height: 90dvh;
+}
+:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > button { width: 35px; min-width: 35px; }
+/* #modal h2: a dialog opened from the right panel (Proba predaje) must not take the panel's small uppercase headings */
+:global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > h2 {
+  font-size: 18.88px; font-weight: 600; letter-spacing: -0.02em; text-transform: none; color: var(--text); margin: 0;
+}
+
 /* Keyboard focus: a gold ring on the X and every control of the sample dialogs (Daniel 18. 12.); the mouse look stays the sample's. */
 :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) :is(header > button, .primary, .quiet, .field :is(input, textarea, select)):focus-visible {
   outline: 2px solid var(--gold); outline-offset: 2px;
@@ -100,8 +118,9 @@
     width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); margin: auto 0 0; inset: auto 0 0 0; border-radius: 20px 20px 0 0;
   }
   :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header { padding: 11px 15px 11px 18px; }
-  :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: 17.6px; }
-  :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: 17.6px; }
+  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > button { height: 40px; }
+  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
   :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 40px; }
   :global([data-editor-look]) .foot { gap: 6px; }

@@ -3,7 +3,7 @@
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../review/revision-action";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { flushSync } from "react-dom";
-import { Button, CheckActionList, Dialog } from "@ductura/ui";
+import { Button, Dialog } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 
 import { createApi, type ApiOptions } from "@/client/api";
@@ -22,7 +22,7 @@ import { packageRows, type PackageInput } from "../submission-package/package-ro
 import styles from "./SubmissionRehearsal.module.css";
 import { beforeSubmission, declarationText, useDeclarationGate, type GateRead } from "./declaration-gate";
 import { rehearsalMessagesHr as t } from "./messages.hr";
-import { OglIcon } from "../ogl-dialog/parts";
+import { OglEmpty, OglIcon, OglInfoBox, OglScope, oglStyles } from "../ogl-dialog/parts";
 import { loadRequirements, rangeDetail, readRehearsal, wordsLabel, type Requirements } from "./rehearsal-model";
 
 export type ConsentRead =
@@ -109,14 +109,34 @@ export type SubmissionRehearsalProps = {
   declarationGate?: GateRead;
 };
 
-function Row({ title, children, open }: { title: string; children: ReactNode; open?: () => void }) {
-  return <div className={styles.row}>
-    <dt>{title}</dt>
-    <dd>
-      {children}
-      {open && <Button tone="quiet" aria-label={`${t.open}, ${title}`} onClick={open}>{t.open}</Button>}
-    </dd>
-  </div>;
+type Mark = "ok" | "missing" | "info";
+const MARK_ICON = { ok: "Check", missing: "CircleAlert", info: "Info" } as const;
+
+/**
+ * The sample's `entry(act, ok ? "Check" : ok === false ? "CircleAlert" : "Info", title, desc)` (public/ogledni-rad
+ * review.js): icon, bold title over the small line. The chevron and the button only where the row leads somewhere;
+ * the button's name starts with what it does and keeps the visible title.
+ */
+function Row({ title, children, open, mark = "info", label = `${t.open}, ${title}` }: {
+  title: string; children: ReactNode; open?: () => void; mark?: Mark; label?: string;
+}) {
+  const body = <><OglIcon name={MARK_ICON[mark]} /><span><b>{title}</b><small>{children}</small></span></>;
+  return <li>{open
+    ? <button type="button" className={oglStyles.entry} aria-label={label} onClick={open}>{body}<OglIcon name="ChevronRight" size={15} /></button>
+    : <div className={`${oglStyles.entry} ${styles.still}`}>{body}</div>}</li>;
+}
+
+type Finding = { readonly id: string; readonly title: string; readonly detail?: string };
+
+/** Findings as the sample's entries: each one a button to its place in the work. */
+function Findings({ label, items, empty, mark, onGo }: {
+  label: string; items: readonly Finding[]; empty: string; mark: Mark; onGo: (id: string) => void;
+}) {
+  if (items.length === 0) return <OglEmpty>{empty}</OglEmpty>;
+  return <ul className={styles.rows} aria-label={label}>{items.map((item) =>
+    <Row key={item.id} title={item.title} mark={mark} label={`${review.goTo}, ${item.title}`} open={() => onGo(item.id)}>
+      {item.detail}
+    </Row>)}</ul>;
 }
 
 export function SubmissionRehearsal(props: SubmissionRehearsalProps) {
@@ -146,7 +166,7 @@ function RehearsalDialog({
   editor, assignmentId, documentId, session, enabledChecks = null, comments, approval,
   supplements, onComments, onPrintPreview, onJumpToDocument, close, declarationGate,
 }: Omit<SubmissionRehearsalProps, "editor"> & { editor: Editor; close: () => void }) {
-  const intro = useRef<HTMLParagraphElement>(null);
+  const intro = useRef<HTMLDivElement>(null);
   const packageIntro = useRef<HTMLParagraphElement>(null);
   const packageButton = useRef<HTMLButtonElement>(null);
   const [showPackage, setShowPackage] = useState(false);
@@ -196,12 +216,8 @@ function RehearsalDialog({
     action();
   }
 
-  const places = model.places.map((place) => ({
-    id: String(place.from), severity: "required" as const, title: review.kind.hole, detail: place.context,
-    actions: [{ id: "go", label: review.goTo }],
-  }));
-  const advice = rowsOf(model.advice.slice(0, 8)).map((item) => ({ ...item, actions: [{ id: "go", label: review.goTo }] }));
-  const advisoryLabels = { list: t.advisory, empty: t.noAdvice, required: review.required, advisory: review.advisory };
+  const places = model.places.map((place) => ({ id: String(place.from), title: review.kind.hole, detail: place.context }));
+  const advice = rowsOf(model.advice.slice(0, 8));
   const openComments = (comments ?? loadedComments)?.filter((thread) => thread.state !== "resolved"
     && thread.comments.some((comment) => comment.role === "teacher" && comment.body !== null));
   const commentRange = openComments && createAnchorPlacer((thread: CommentThread) => thread.anchor)(doc, openComments).find(Boolean);
@@ -225,56 +241,47 @@ function RehearsalDialog({
   }
 
   // ED-OGL-6: the sample editor's sheet (#modal) with its .entry rows and #modal h3 headings; what is read stays the same.
-  return <Dialog open sheet wide title={showPackage ? packageText.title : t.title} initialFocus={intro} onClose={close} closeLabel={t.close} actions={<>
-    {showPackage ? <Button tone="quiet" onClick={() => switchView(false)}>{t.backToRehearsal}</Button> : <>
-      <Button ref={packageButton} tone="quiet" onClick={() => switchView(true)}>{packageText.title}</Button>
-    </>}
-    {/* The sample's `submit(true)`: primary("export", "Pregledaj izvoz", "FileDown") leads to the export preview. */}
-    {onPrintPreview && !showPackage ? <Button onClick={() => leaveFor(onPrintPreview)}><OglIcon name="FileDown" />{t.print}</Button> : null}
-    <Button tone={onPrintPreview && !showPackage ? "quiet" : undefined} onClick={close}>{t.close}</Button>
-  </>}>
+  return <Dialog open sheet wide title={showPackage ? packageText.title : t.title} initialFocus={intro} onClose={close} closeLabel={t.close}>
     <div className={styles.sheet}>
+    <OglScope />
     {showPackage ? <>
-      <p ref={packageIntro} tabIndex={-1}>{packageText.lead}</p>
-      <dl className={styles.rows}>{rows.map((row) =>
-        <Row key={row.id} title={packageText.rows[row.id]}>
+      <p ref={packageIntro} tabIndex={-1} className={oglStyles.note}><OglIcon name="Info" size={15} />{packageText.lead}</p>
+      <ul className={styles.rows}>{rows.map((row) =>
+        <Row key={row.id} title={packageText.rows[row.id]} mark={row.id === "approval" ? "info" : row.detail ? "missing" : "ok"}>
           {row.id === "approval" ? approvalDetail : row.detail || packageText.ok}
-        </Row>)}</dl>
-      <p>{packageText.codeNever}</p>
+        </Row>)}</ul>
+      <p className={oglStyles.note}><OglIcon name="Info" size={15} />{packageText.codeNever}</p>
     </> : <>
-    <p ref={intro} tabIndex={-1}>{t.intro}</p>
-    <h3>{t.missingTitle}</h3>
-    <p>{missingLine}</p>
-    <h3>{t.blockers} ({places.length})</h3>
-    <CheckActionList findings={places} labels={{ ...advisoryLabels, list: t.blockers, empty: t.noBlockers }}
-      onAction={({ findingId }) => {
-        const place = model.places.find(({ from }) => String(from) === findingId);
-        if (place) select(place.from, place.to);
-      }} />
+    <div ref={intro} tabIndex={-1} className={styles.top}><OglInfoBox title={t.missingTitle}>{missingLine}</OglInfoBox></div>
+    <h3 className={oglStyles.group}>{t.blockers} ({places.length})</h3>
+    <Findings label={t.blockers} items={places} empty={t.noBlockers} mark="missing" onGo={(id) => {
+      const place = model.places.find(({ from }) => String(from) === id);
+      if (place) select(place.from, place.to);
+    }} />
 
-    <h3>{t.parts}</h3>
-    <dl className={styles.rows}>
+    <h3 className={oglStyles.group}>{t.parts}</h3>
+    <ul className={styles.rows}>
       <Row title={t.scope}>
         <span role="status">{wordsLabel(model.words)}, {rangeDetail(model.words, requirements)}</span>
       </Row>
-      <Row title={t.abstract} open={abstract && (() => select(abstract.pos))}>
+      <Row title={t.abstract} mark={abstract?.text ? "ok" : "missing"} open={abstract && (() => select(abstract.pos))}>
         {abstract?.text ? `${wordsLabel(countTextWords(abstract.text))}. ${t.abstractHint}` : t.unwritten}
       </Row>
-      <Row title={t.summary} open={summary && (() => select(summary.pos))}>
+      <Row title={t.summary} mark={summary?.text ? "ok" : "missing"} open={summary && (() => select(summary.pos))}>
         {summary?.text ? wordsLabel(countTextWords(summary.text)) : t.unwritten}
       </Row>
-      <Row title={t.keywords} open={keywords && (() => select(keywords.pos))}>
+      <Row title={t.keywords} mark={keywords?.text ? "ok" : "missing"} open={keywords && (() => select(keywords.pos))}>
         {keywords?.text || t.unwritten}
       </Row>
-      <Row title={t.declaration}>{declarationText(gate)}</Row>
-      <Row title={t.comments} open={commentRange ? () => select(commentRange.from, commentRange.to)
+      <Row title={t.declaration} mark={gate.kind === "loading" ? "info" : gate.kind === "confirmed" || gate.kind === "not_required" ? "ok" : "missing"}>{declarationText(gate)}</Row>
+      <Row title={t.comments} mark={openComments === undefined ? "info" : openComments.length ? "missing" : "ok"} open={commentRange ? () => select(commentRange.from, commentRange.to)
         : onComments && (() => leaveFor(onComments))}>
         {openComments === undefined ? (commentsFailed || !documentId ? t.commentsUnavailable : t.approvalChecking) : t.unresolved.replace("{count}", String(openComments.length))}
       </Row>
-      <Row title={t.places} open={firstPlace && (() => select(firstPlace.from, firstPlace.to))}>
+      <Row title={t.places} mark={places.length ? "info" : "ok"} open={firstPlace && (() => select(firstPlace.from, firstPlace.to))}>
         {places.length ? t.placesCount.replace("{count}", String(places.length)) : t.noPlaces}
       </Row>
-      <Row title={t.approval}>{approvalDetail}</Row>
+      <Row title={t.approval} mark={approvalDetail === t.approvalGiven ? "ok" : "info"}>{approvalDetail}</Row>
       {(["facultyRequirements", "uncited", "proofs", "forms"] as const).map((key) => {
         const supplement = supplements?.[key];
         const go = supplement?.open;
@@ -284,14 +291,24 @@ function RehearsalDialog({
       })}
       {thesisFormsText !== undefined && <Row title={t.thesisForms}>{thesisFormsText}</Row>}
       <Row title={form.form}>{form.formNotRun}</Row>
-    </dl>
+    </ul>
 
-    <h3>{t.advisory} ({model.advice.length})</h3>
-    <CheckActionList findings={advice} labels={advisoryLabels} onAction={({ findingId }) => {
-      const finding = model.advice.find(({ id }) => id === findingId);
+    <h3 className={oglStyles.group}>{t.advisory} ({model.advice.length})</h3>
+    <Findings label={t.advisory} items={advice} empty={t.noAdvice} mark="info" onGo={(id) => {
+      const finding = model.advice.find((item) => item.id === id);
       if (finding && !editor.isDestroyed && editor.state.doc === doc) jumpInDocument(() => { jumpTo(editor, finding); });
     }} />
+    {/* The sample closes the sheet with its note, above the footer. */}
+    <p className={oglStyles.note}><OglIcon name="Info" size={15} />{t.intro}</p>
     </>}
+    {/* The sample's `.foot`: quiet first, at most one gold primary last. `submit(true)`: primary("export", "Pregledaj izvoz", "FileDown"). */}
+    <div className={oglStyles.foot}>
+      <button type="button" className={oglStyles.quiet} onClick={close}>{t.close}</button>
+      {showPackage
+        ? <button type="button" className={oglStyles.soft} onClick={() => switchView(false)}>{t.backToRehearsal}</button>
+        : <button ref={packageButton} type="button" className={oglStyles.soft} onClick={() => switchView(true)}>{packageText.title}</button>}
+      {onPrintPreview && !showPackage ? <button type="button" className={oglStyles.primary} onClick={() => leaveFor(onPrintPreview)}><OglIcon name="FileDown" />{t.print}</button> : null}
+    </div>
     </div>
   </Dialog>;
 }
