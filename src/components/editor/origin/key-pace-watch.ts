@@ -1,6 +1,6 @@
 /**
- * ED-NEMOGUC-UNOS-WEB: text from key events whose timing no hand can produce is not called typed. Its range takes
- * `unknown_input`, the neutral mark that input without a key already takes; nothing else follows from it.
+ * ED-NEMOGUC-UNOS-WEB (D-331): text from key events whose timing no hand can produce is not called typed. Its range
+ * takes `unknown_input`, the neutral mark that input without a key already takes; nothing else follows from it.
  *
  * - It only watches: every handler returns false and none calls `preventDefault`, so no key is slowed, changed or
  *   refused and no text is ever lost.
