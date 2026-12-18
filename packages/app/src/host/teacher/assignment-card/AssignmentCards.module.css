@@ -24,14 +24,6 @@
   margin: 0;
 }
 
-/* The entries of the course, of its code and of "Više za kolegij": one wrapping row of quiet links. */
-.entries {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-
 /* The rarer entries of the course under one disclosure, on the left like the student's "Upute". */
 .more {
   display: grid;
@@ -106,12 +98,8 @@ details.fold.fold > div { padding: 0 0 var(--space-1); }
 }
 
 /* On a phone the student row pushes its one link to the right; a line of links stays on the left. */
-.entries > :is(a, button),
 .taskLinks > :is(a, button),
-.rowActs > :is(a, button),
-:global(html[data-face]) .entries > :is(a, button),
-:global(html[data-face]) .taskLinks > :is(a, button),
-:global(html[data-face]) .rowActs > :is(a, button) {
+:global(html[data-face]) .taskLinks > :is(a, button) {
   margin-inline: 0;
 }
 
@@ -148,18 +136,6 @@ details.fold.fold > div { padding: 0 0 var(--space-1); }
   justify-self: stretch;
 }
 /* Daniel 18. 12.: "Moji kolegiji" drawn as the student's "Moji zadaci"; the rows, the switch and their colours come from TasksDesk.module.css. */
-.courses { display: grid; gap: 4px; font-variant-numeric: tabular-nums; }
-.views { margin-block-end: 6px; }
-.courses section[data-appearance-card] > button[aria-expanded] { gap: 10px; color: var(--ink-2); font: 550 15px/1.3 var(--ff-ui); }
-.courses section[data-appearance-card] > button[aria-expanded] > strong { font: inherit; }
-.courses section[data-appearance-card] > button[aria-expanded] > span { min-inline-size: 22px; text-align: center; background: var(--capsule); color: var(--ink-3); font: 550 12px/1.2 var(--ff-ui); }
-.courses section[data-appearance-card] > button[aria-expanded] > svg { color: var(--ink-3); }
-.courses section[data-appearance-card] > button[aria-expanded]::after { background: var(--line); }
-.courses section[data-appearance-card] + section[data-appearance-card] { margin-block-start: 10px; }
-.courseBlock { display: grid; min-width: 0; }
-.courseHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 4px 4px 12px; border-block-end: 1px solid var(--line); }
-.courseFacts { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; min-width: 0; color: var(--ink-3); font: 500 .875rem/1.42 var(--ff-ui); }
-.courseEmpty { margin: 0; padding: 14px 4px; color: var(--ink-3); font: 500 .875rem/1.42 var(--ff-ui); }
 @media (max-width: 640px) {
   :global(.acts) > :is(a, button) {
     flex: 1 1 auto;
