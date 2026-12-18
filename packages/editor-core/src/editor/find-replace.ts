@@ -17,7 +17,7 @@
  *   change of the selection alone keeps the document and the result.
  * - "Replace all" is one transaction in one pass over the matches found
  *   before it, last to first, so a replacement that makes a new match is never
- *   searched again. It carries `FIND_REPLACE_META`: `recordWithSource` records
+ *   searched again. It is declared with `asFindReplace`: `recordWithSource` records
  *   it as an event of its own, one undo step takes it back, and it goes
  *   through the same capture as every other change. History is closed before
  *   it (`closeHistory` on the transaction) and after it (`FindReplaceHistory`
@@ -39,7 +39,7 @@ import { findLiteral, isSearchableText, type LiteralQuery } from "../document/te
 import { FOOTNOTE } from "./atoms-v3";
 import { validBlockAtom } from "./extensions-v4";
 import { blockAtomFromAttrs, blockAtomToAttrs } from "./interop-v4";
-import { FIND_REPLACE_META } from "./source";
+import { asFindReplace, isFindReplaceTransaction } from "./source";
 
 /**
  * Most matches one search keeps and "replace all" changes. It bounds the work,
@@ -204,7 +204,7 @@ function replaceMatches(state: EditorState, matches: readonly SearchMatch[], rep
   if (stepBytes(tr) > MAX_REPLACE_STEP_BYTES) return { ok: false, reason: "too_many" };
   // Never one undo step with the typing before it.
   closeHistory(tr);
-  tr.setMeta(FIND_REPLACE_META, true);
+  asFindReplace(tr);
   return { ok: true, tr, count };
 }
 
@@ -250,7 +250,7 @@ export const FindReplaceHistory = Extension.create({
       new Plugin({
         key: new PluginKey("findReplaceHistory"),
         appendTransaction(transactions, _oldState, newState) {
-          const replaced = transactions.some((tr) => tr.docChanged && tr.getMeta(FIND_REPLACE_META) === true);
+          const replaced = transactions.some((tr) => tr.docChanged && isFindReplaceTransaction(tr));
           return replaced ? closeHistory(newState.tr) : null;
         },
       }),

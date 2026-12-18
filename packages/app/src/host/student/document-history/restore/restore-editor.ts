@@ -11,7 +11,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   useLocalDocumentId, useLocalEditor, useLocalIsolatedEditIfAny, useLocalSignedOut, useLocalUnconfirmed,
 } from "@/components/editor/LocalDocument";
-import { asAppChange } from "@/components/editor/origin/origin-tracker";
+import { asAppChange, asRestore, canonicalTextBlocks } from "@/components/editor/origin/origin-tracker";
+import type { OriginSegment } from "@/client/origin-segments";
 import type { SheetDocument } from "@/components/editor/evidence-session";
 import type { IsolatedEdit } from "@/components/editor/isolated-edit";
 import { canonicalizeJcs } from "@/domain/forensics/jcs";
@@ -27,8 +28,10 @@ type Now = {
  * One replacement of the whole sheet with the restored document, emitted as an update, so the editor's
  * `onUpdate` and `transaction` listeners take it like typing: journal, evidence recorder, drain.
  * evidence-path.test.ts runs this very function against a real editor and EvidenceSession.
+ * `origins`: the ranges the server keeps for the restored revision (ORIG-VRACANJE-WEB); the restored text takes
+ * them, and with none it is `unknown_input` (origin-tracker `asRestore`).
  */
-export function restoredDocumentTransaction(editor: Editor, document: SheetDocument): Transaction | null {
+export function restoredDocumentTransaction(editor: Editor, document: SheetDocument, origins: readonly OriginSegment[]): Transaction | null {
   const version = "cover" in editor.state.doc.attrs ? 4 : editor.schema.nodes.crossReference ? 3
     : "sources" in editor.state.doc.attrs ? 2 : 1;
   if (version !== document.schemaVersion) return null;
@@ -37,7 +40,7 @@ export function restoredDocumentTransaction(editor: Editor, document: SheetDocum
   let transaction: Transaction | null = null;
   const view = {
     state: editor.state,
-    dispatch: (tr: Transaction) => { transaction = asAppChange(tr); },
+    dispatch: (tr: Transaction) => { transaction = asRestore(asAppChange(tr), { blocks: canonicalTextBlocks(document), segments: origins }); },
   };
   if (document.schemaVersion === 4) replaceWithStoredDocumentV4(view, document, { asEdit: true });
   else if (document.schemaVersion === 3) replaceWithStoredDocumentV3(view, document, { asEdit: true });
@@ -45,9 +48,9 @@ export function restoredDocumentTransaction(editor: Editor, document: SheetDocum
   return transaction;
 }
 
-export function applyRestoredDocument(editor: Editor, document: SheetDocument): boolean {
+export function applyRestoredDocument(editor: Editor, document: SheetDocument, origins: readonly OriginSegment[] = []): boolean {
   if (!editor.isEditable) return false;
-  const transaction = restoredDocumentTransaction(editor, document);
+  const transaction = restoredDocumentTransaction(editor, document, origins);
   if (transaction === null) return false;
   editor.view.dispatch(transaction);
   return true;
@@ -76,7 +79,7 @@ export function useRestoreEditor(): RestoreEditor {
     writable: () => !latest.current.signedOut && latest.current.editable(),
     unconfirmed: () => latest.current.unconfirmed(),
     edits: () => latest.current.edits(),
-    isolate: (document, baseRevision, count, fromRevision) => {
+    isolate: (document, baseRevision, count, fromRevision, origins) => {
       const run = latest.current.isolated;
       if (run === null) return Promise.resolve({ kind: "unavailable", applied: false });
       return run.run<RestoreApplication>(async (context) => {
@@ -85,7 +88,7 @@ export function useRestoreEditor(): RestoreEditor {
         }
         if (!context.current() || context.before.document.schemaVersion !== document.schemaVersion) return { kind: "unavailable" };
         if (canonicalizeJcs(context.before.document) === canonicalizeJcs(document)) return { kind: "unchanged" };
-        const transaction = restoredDocumentTransaction(context.editor, document);
+        const transaction = restoredDocumentTransaction(context.editor, document, origins);
         const projected = transaction === null ? null : context.project(transaction);
         if (!transaction || !projected || canonicalizeJcs(projected) !== canonicalizeJcs(document) || !context.apply(transaction)) {
           return { kind: "unavailable" };
