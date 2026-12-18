@@ -33,6 +33,7 @@ import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { AppearanceButton } from "./settings/display/Appearance";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
+import { guideLink } from "./help/guide";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -157,6 +158,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
             // Daniel 3. 12.: "Moja prava" had no way in for any role.
             { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
+            // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
+            ...guideLink(role, link, catalogues.app.pages),
           ]}
           help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
