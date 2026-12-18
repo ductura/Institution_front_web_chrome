@@ -7,7 +7,7 @@
 import type { Editor } from "@tiptap/core";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
-import { AI_TRANSFER_META } from "@/editor";
+import { asAiTransfer } from "@/editor";
 
 import { acceptedEdits, decidable, type Decisions, type ProofreadPart } from "./proofread-hunks";
 
@@ -95,7 +95,7 @@ export function planInsert(editor: Editor, sent: string, answer: string, parts: 
       const tr = editor.state.tr;
       if (link !== null && whole !== null) tr.insertText(whole, start, start + sent.length);
       else eachEdit(tr);
-      tr.setMeta(AI_TRANSFER_META, link).scrollIntoView();
+      asAiTransfer(tr, link).scrollIntoView();
       editor.view.dispatch(tr);
     },
   };

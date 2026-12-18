@@ -28,6 +28,8 @@ import { ThesisPanel } from "../../thesis/ThesisPanel";
 import { ConsultPanel } from "../work/consult/ConsultPanel";
 import type { DefenseNode } from "../mentor/defense-model";
 import { docWords } from "../mentor/prep-model";
+import { periodOf, type WorkPeriod } from "../mentor/draft-review";
+import { noticeOnce } from "../assistant-rules/assistant-rules";
 import { latestReturn } from "../mentor/round-feedback";
 import { readRubric } from "../../student/rubric/read";
 import { abstractWords, consentOf, mentorIdOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workingStyleOf, workStateOf, type ConsentRead, type MentoredRead } from "./mentor-mount";
@@ -165,6 +167,15 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
       });
     return () => { live = false; };
   }, [assignmentId]);
+  // IDE-F4-WEB-NACRT-SREDINA-ROKA: the assignment's period, from the notice the editor already reads once.
+  const [period, setPeriod] = useState<WorkPeriod | null>(null);
+  useEffect(() => {
+    setPeriod(null);
+    if (!assignmentId) return;
+    let live = true;
+    void noticeOnce(assignmentId).then((read) => { if (live) setPeriod(periodOf(read)); }, () => undefined);
+    return () => { live = false; };
+  }, [assignmentId]);
   useEffect(() => {
     setByRubric(false);
     if (!assignmentId) return;
@@ -234,7 +245,7 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
           });
           return true;
         } : undefined} />
-      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
+      <MentorCard role="student" onOrigin={onOrigin} compare={cmp.compare} onAction={onAction} state={state} period={period} consent={reads.requests === undefined ? undefined : reads.consent} milestones={reads.milestones} messages={reads.messages} slots={reads.slots}
         seenAt={reads.messages ? seenAtOf("student", reads.messages) : null}
         howText={howText} words={words} prep={null}
         said={<SaidPanel read={said} now={new Date()} onShown={onShown} onRetry={() => setAttempt((n) => n + 1)} />}

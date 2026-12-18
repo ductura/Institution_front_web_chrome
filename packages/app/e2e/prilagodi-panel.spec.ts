@@ -40,23 +40,22 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await openCustomise(page);
   const dialog = page.getByRole("dialog", { name: "Prilagodi panel" });
   await expect(dialog.getByText("Postavke vrijede samo za Vas")).toBeVisible();
-  const width = dialog.getByRole("group", { name: "Širina na računalu" });
+  const width = dialog.getByLabel("Širina na računalu");
   // ED-STUD-LIST-VELICINA: the default width is the narrow one, so the sheet keeps its true width on a laptop.
-  await expect(width.getByRole("button", { name: "Uska" })).toHaveAttribute("aria-pressed", "true");
-  await width.getByRole("button", { name: "Široka" }).click();
-  await expect(width.getByRole("button", { name: "Široka" })).toHaveAttribute("aria-pressed", "true");
+  await expect(width).toHaveValue("narrow");
+  await width.selectOption("wide");
+  await expect(width).toHaveValue("wide");
   await expect.poll(railWidth).toBeGreaterThan(before);
 
-  const density = dialog.getByRole("group", { name: "Gustoća" });
-  await expect(density.getByRole("button", { name: "Prozračno" })).toHaveAttribute("aria-pressed", "true");
-  await density.getByRole("button", { name: "Zbijeno" }).click();
-  await expect(density.getByRole("button", { name: "Zbijeno" })).toHaveAttribute("aria-pressed", "true");
+  const density = dialog.getByLabel("Gustoća");
+  await expect(density).toHaveValue("airy");
+  await density.selectOption("dense");
+  await expect(density).toHaveValue("dense");
   await dialog.getByRole("button", { name: "Gotovo" }).click();
 
   // Opened again, the dialog shows the same choice without a reload.
   await openCustomise(page);
-  await expect(dialog.getByRole("group", { name: "Širina na računalu" }).getByRole("button", { name: "Široka" }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Širina na računalu")).toHaveValue("wide");
   await dialog.getByRole("button", { name: "Gotovo" }).click();
 
   await page.reload();
@@ -64,11 +63,11 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await expect(rail).toBeVisible();
   await expect.poll(railWidth).toBeGreaterThan(before);
   await openCustomise(page);
-  await expect(dialog.getByRole("group", { name: "Gustoća" }).getByRole("button", { name: "Zbijeno" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Gustoća")).toHaveValue("dense");
 
   // "Vrati zadano" brings back the narrow width and the airy density.
   await dialog.getByRole("button", { name: "Vrati zadano" }).click();
-  await expect(dialog.getByRole("group", { name: "Širina na računalu" }).getByRole("button", { name: "Uska" })).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByRole("group", { name: "Gustoća" }).getByRole("button", { name: "Prozračno" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Širina na računalu")).toHaveValue("narrow");
+  await expect(dialog.getByLabel("Gustoća")).toHaveValue("airy");
   await expect.poll(railWidth).toBe(before);
 });

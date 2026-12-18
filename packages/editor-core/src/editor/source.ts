@@ -23,7 +23,7 @@
  * - `recordWithSource` closes the recorder's open event before and after a
  *   paste, cut or drop, so each is an event of its own and two pastes are
  *   never one (I4); the recorder's API stays as it is.
- * - A find and replace (`FIND_REPLACE_META`, DAN-507) is `unattributed` and an
+ * - A find and replace (`asFindReplace`, DAN-507) is `unattributed` and an
  *   event of its own in the same way.
  */
 
@@ -36,22 +36,45 @@ import type { EvidenceSource } from "../document/forensics/evidence-segment-v2";
 
 import { changeOf, type AiTransferBinding, type EvidenceRecorder } from "./capture";
 
+/*
+ * ORIG-REGISTAR-WEB: the three marks below are kept by the transaction's identity, like `isStoredLoad`, not
+ * as a `setMeta` key. A meta is a plain string any code holding the view can set (`tr.setMeta("findReplace$",
+ * true)`), so it could pass typed or pasted text off as an editor change or an assistant's text. Only the
+ * code that builds the transaction can put it in a registry.
+ */
+const citationForms = new WeakSet<Transaction>();
+const findReplaces = new WeakSet<Transaction>();
+const aiTransfers = new WeakMap<Transaction, AiTransferBinding | null>();
+
 /**
  * Marks the one transaction the Literatura form writes (DAN-343, contract on
  * #866 `issuecomment-6423076996`): its change is `citation-form`, an event of
- * its own. Only `writeSource` sets it, after a trusted click.
+ * its own. Only `writeSource` declares it, after a trusted click.
  */
-export const CITATION_FORM_META = new PluginKey<boolean>("citationForm");
+export function asCitationForm<T extends Transaction>(tr: T): T {
+  citationForms.add(tr);
+  return tr;
+}
+
+export function isCitationForm(tr: Transaction): boolean {
+  return citationForms.has(tr);
+}
 
 /**
  * Marks the one transaction of a find and replace (DAN-507, contract on #1091
  * c.6587093852): an event of its own, `unattributed` by the Q1 table like a
- * toolbar click. Only `src/editor/find-replace.ts` sets it.
+ * toolbar click. Only `src/editor/find-replace.ts` and the text fixes declare it.
  */
-export const FIND_REPLACE_META = new PluginKey<boolean>("findReplace");
+export function asFindReplace<T extends Transaction>(tr: T): T {
+  findReplaces.add(tr);
+  return tr;
+}
 
-const isFindReplace = (transactions: readonly Transaction[]) =>
-  transactions.some((tr) => tr.getMeta(FIND_REPLACE_META) === true);
+export function isFindReplaceTransaction(tr: Transaction): boolean {
+  return findReplaces.has(tr);
+}
+
+const isFindReplace = (transactions: readonly Transaction[]) => transactions.some(isFindReplaceTransaction);
 
 /**
  * ED-D-PRIHVATI: marks the one transaction that puts an assistant's answer into the work, after the
@@ -59,12 +82,20 @@ const isFindReplace = (transactions: readonly Transaction[]) =>
  * transaction inserts) a v4 recorder writes it as `ai-transfer`; with null it is `unattributed`, like a
  * find and replace. Either way it is an event of its own. Undo and Redo of it stay `unattributed`.
  */
-export const AI_TRANSFER_META = new PluginKey<AiTransferBinding | null>("aiTransfer");
+export function asAiTransfer<T extends Transaction>(tr: T, binding: AiTransferBinding | null): T {
+  aiTransfers.set(tr, binding);
+  return tr;
+}
+
+/** The mark of one transaction: absent, an assistant's text without a record (null), or its binding. */
+export function aiTransferOfTransaction(tr: Transaction): AiTransferBinding | null | undefined {
+  return aiTransfers.has(tr) ? aiTransfers.get(tr) : undefined;
+}
 
 /** The mark of the change: absent, an assistant's text without a record (null), or its binding. */
 function aiTransferOf(transactions: readonly Transaction[]): AiTransferBinding | null | undefined {
   for (const tr of transactions) {
-    const meta = tr.getMeta(AI_TRANSFER_META) as AiTransferBinding | null | undefined;
+    const meta = aiTransferOfTransaction(tr);
     if (meta !== undefined) return meta;
   }
   return undefined;
@@ -374,7 +405,7 @@ export function sourceOfChange(
   if (aiTransferOf(transactions) !== undefined) return "unattributed";
   const uiEvent = transactions.map((tr) => tr.getMeta("uiEvent") as unknown).find(isStandalone);
   // 1a. The Literatura form, unless a clipboard event claims the same change.
-  if (uiEvent === undefined && transactions.some((tr) => tr.getMeta(CITATION_FORM_META) === true)) return "citation-form";
+  if (uiEvent === undefined && transactions.some(isCitationForm)) return "citation-form";
   // 2 and 3. A paste, cut or drop counts only with a trusted event of its kind.
   if (uiEvent !== undefined) return observation.clipboard === uiEvent ? uiEvent : "unattributed";
   // 4. Spelling or autocorrect of the browser.
