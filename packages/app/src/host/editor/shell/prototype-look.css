@@ -630,26 +630,7 @@
   :root[data-editor-look] [data-editor-chrome] [popover] :is(button[data-tool], [data-tool] button[aria-haspopup]) { min-inline-size: 44px; }
 }
 
-/* Layout b of the left rail: the prototype's flat `.rtabs` strip (editor.css 354-355, 432): 36 px text tabs on a hairline, the open one
-   in ink with a 2 px accent line under it, no pill. Scoped to the rail so the right panel's tabs keep their own look. */
-:root[data-editor-look] [data-rail-scroll] .panel-tabs__list {
-  display: flex; flex-wrap: wrap; margin: 0 -10px 12px; padding: 0 6px; gap: 0; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent;
-}
-:root[data-editor-look] [data-rail-scroll] .panel-tabs__list > span[aria-hidden] { display: none; }
-:root[data-editor-look] [data-rail-scroll] .panel-tabs__tab {
-  flex: 1 0 auto; block-size: 36px; min-block-size: 36px; padding: 0 7px; border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  font-size: 12px; font-weight: 400; color: var(--ink-2); white-space: nowrap;
-}
-:root[data-editor-look] [data-rail-scroll] .panel-tabs__tab[aria-selected="true"] { color: var(--ink); font-weight: 500; box-shadow: inset 0 -2px 0 var(--accent); }
-@media (max-width: 640px) { :root[data-editor-look] [data-rail-scroll] .panel-tabs__tab { block-size: 44px; min-block-size: 44px; font-size: 12.5px; } }
-
-/* Layout c, prototype `.racc` / `.rback` / `.rsub`: the lower parts are rows that open a page of their own. */
-:root[data-editor-look] [data-rail-sections] > button.racc {
-  display: flex; align-items: center; justify-content: space-between; inline-size: 100%; min-block-size: 40px; padding: 10px 8px; border: 0; border-bottom: 1px solid var(--rule-2);
-  border-radius: 0; background: transparent; box-shadow: none; font-size: 12.5px; font-weight: 500; color: var(--ink-2); text-align: start;
-}
-:root[data-editor-look] [data-rail-sections] > button.racc:hover { background: var(--hover); }
-:root[data-editor-look] [data-rail-subpage] .rsub, :root[data-editor-look] [data-rail-scroll] .rsub { margin: 14px 6px 6px; font-size: 13px; font-weight: 600; }
+/* Layouts b and c of the left rail now live in layout-prefs/LeftRailLayouts.module.css. */
 
 /* Chapter sheet (prototype rail.js `hSheet`, advice.js `html`, plus.js `chExtra`): the help under the facts is plain text, not boxes. */
 :root[data-editor-look] [data-chapter-sheet] [data-chapter-help] { display: block; padding: 0 9px; font-size: 12px; color: var(--ink-2); }

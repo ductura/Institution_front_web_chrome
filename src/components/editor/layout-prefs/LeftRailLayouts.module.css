@@ -1,0 +1,66 @@
+/* ED-RASPORED: the left rail's layouts b ("Kartice") and c ("Dvije razine") drawn from the sample (ogledni rad, editor.css).
+   The sample has one rail, so both are built from its parts: `.filters` (tabs with counts), `.subhead`, `.chapters` / `.chapter` / `.depth1`,
+   `.leftRows .row` and `.empty`. Its gold is our accent (gold stays for "Predaj rad"); the current row is drawn as in layout a.
+   Every rule is prefixed with the look root so it outranks the older global rules of the shell. */
+
+/* Layout b: `.filters`. The tab list keeps the @ductura/ui roles and keys; only the look is the sample's. */
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__list) {
+  position: static; display: flex; flex-wrap: wrap; gap: 0 19px; margin: 14px 0; padding: 0; overflow: visible;
+  border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent;
+}
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__list) > span[aria-hidden] { display: none; }
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab) {
+  position: relative; display: inline-flex; align-items: center; flex: none; gap: 5px; margin-block-end: -1px;
+  min-block-size: 36px; padding: 8px 0 9px; border: 0; border-block-end: 2px solid transparent; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 0.86rem; font-weight: 400; color: var(--ink-2); white-space: nowrap;
+}
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab:hover) { background: transparent; color: var(--ink); }
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab[aria-selected="true"]) { color: var(--accent); font-weight: 500; box-shadow: none; border-block-end-color: var(--accent); }
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__count) {
+  margin: 0; min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center; font: 500 0.775rem var(--ff-ui, inherit); color: inherit;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+:global(:root[data-editor-look]) .tabs :global(.panel-tabs__panel) { padding: 0; }
+:global(:root[data-editor-look]) .tabs :global(.rail-empty),
+:global(:root[data-editor-look]) .cards :global(.rail-empty) { margin: 0; padding: 28px 10px; text-align: center; color: var(--ink-3); }
+
+/* Layout c, the first level: `.chapters` / `.chapter`. */
+:global(:root[data-editor-look]) .cards { display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); margin: 0; }
+:global(:root[data-editor-look]) .chapter {
+  position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 10px; inline-size: 100%; min-block-size: 42px; padding: 8px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; box-shadow: none; text-align: start; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+}
+:global(:root[data-editor-look]) .chapter:hover { background: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .chapter[aria-current] { background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); color: var(--accent); font-weight: 570; }
+:global(:root[data-editor-look]) .chapter > span:last-child[aria-hidden] { margin-inline-start: auto; flex: none; color: var(--ink-3); }
+:global(:root[data-editor-look]) .depth1 { padding-inline-start: 19px; font-size: 0.875rem; }
+:global(:root[data-editor-look]) .cardBody { display: grid; gap: 2px; min-inline-size: 0; flex: 1; }
+:global(:root[data-editor-look]) .cardMeta { display: grid; }
+:global(:root[data-editor-look]) .cardMeta small { font: 500 0.78rem var(--ff-ui, inherit); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+/* `[data-progress]::after`: a 2 px line at the foot of the row. */
+:global(:root[data-editor-look]) .chapter .cardBar { position: absolute; inset-inline: 2px; inset-block: auto 0; block-size: 2px; margin: 0; opacity: 0.7; }
+:global(:root[data-editor-look]) .drillRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
+
+/* Layout c, the second level and the pages of the lower parts: `.subhead` and `.leftRows .row`. */
+:global(:root[data-editor-look]) .subhead {
+  display: flex; align-items: center; min-block-size: 32px; margin: 18px 0 8px; padding-inline-start: 6px;
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.11em; text-transform: uppercase; color: var(--ink-3);
+}
+:global(:root[data-editor-look]) .row {
+  position: relative; display: flex; align-items: center; justify-content: flex-start; gap: 12px; inline-size: 100%; min-block-size: 39px; padding: 8px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; box-shadow: none; text-align: start; font-size: 0.912rem; font-weight: 460; color: var(--ink-2);
+}
+:global(:root[data-editor-look]) .row:hover { background: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .row > span:first-of-type { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:global(:root[data-editor-look]) .row > span[aria-hidden] { margin-inline-start: auto; flex: none; color: var(--ink-3); }
+:global(:root[data-editor-look]) .row[data-rail-section]::before {
+  content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
+  -webkit-mask: var(--row-icon, none) center / contain no-repeat; mask: var(--row-icon, none) center / contain no-repeat;
+}
+:global(:root[data-editor-look]) :is(.leftRows, .page) { display: grid; gap: 3px; grid-template-columns: minmax(0, 1fr); }
+:global(:root[data-editor-look]) .empty { margin: 0; padding: 28px 10px; text-align: center; color: var(--ink-3); }
+
+@media (pointer: coarse), (max-width: 640px) {
+  :global(:root[data-editor-look]) .tabs :global(.panel-tabs__tab) { min-block-size: 44px; }
+  :global(:root[data-editor-look]) .chapter, :global(:root[data-editor-look]) .row { min-block-size: 44px; }
+}

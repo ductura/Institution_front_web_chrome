@@ -25,6 +25,7 @@ import { requestDialog, useDialogOffered, useDialogRequest } from "../commands/d
 import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
+import rail from "./LeftRailLayouts.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { onRevealSection } from "./reveal-section";
 import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart, type SubMode } from "./preferences";
@@ -236,37 +237,37 @@ function ChapterCards({ outline, go, label, more, meta, empty, sheet, onOpenChan
   if (chapter) {
     const next = headings.findIndex((heading, index) => index > chapterIndex && heading.level <= chapter.level);
     const children = headings.slice(chapterIndex + 1, next === -1 ? undefined : next);
-    return <div className={styles.chapterCards}>
-      <Button ref={back} tone="quiet" onClick={() => setOpen(null)}>{t.allChapters}</Button>
-      <div className={styles.chapterCardRow}>
-        <Button tone="quiet" onClick={() => go(chapter)}>{label(chapter)}</Button>
+    return <div className={rail.cards}>
+      <Button ref={back} tone="quiet" className={rail.row} data-rail-back="" onClick={() => setOpen(null)}>{t.allChapters}</Button>
+      <div className={rail.drillRow}>
+        <Button tone="quiet" className={rail.chapter} onClick={() => go(chapter)}>{label(chapter)}</Button>
         {more(chapter)}
       </div>
       {sheet}
       {activeKey !== undefined && activeKey !== open && (() => {
         const there = headings.find((heading) => headingKey(heading) === activeKey);
-        return there ? <Button tone="quiet" data-cursor-hint="" onClick={() => { go(there); setOpen(activeKey); }}>
+        return there ? <Button tone="quiet" className={rail.row} data-cursor-hint="" onClick={() => { go(there); setOpen(activeKey); }}>
           {t.cursorIn(headingLabel(there))}</Button> : null;
       })()}
-      <h2>{t.subchapters}</h2>
-      {children.map((heading) => <div key={headingKey(heading)} className={styles.chapterCardRow}>
-        <Button tone="quiet" onClick={() => go(heading)}>{label(heading)}</Button>
+      <h2 className={rail.subhead}>{t.subchapters}</h2>
+      {children.map((heading) => <div key={headingKey(heading)} className={rail.drillRow}>
+        <Button tone="quiet" className={`${rail.chapter} ${rail.depth1}`} onClick={() => go(heading)}>{label(heading)}</Button>
         {more(heading)}
       </div>)}
-      {children.length === 0 && <p>{t.noSubchapters}</p>}
-      {addSub && chapter.level === 2 && <Button tone="quiet" data-add-sub="" onClick={() => addSub(chapter)}>{t.addSubchapter}</Button>}
-      {actions && <Button tone="quiet" className="rmore" aria-haspopup="dialog" onClick={(event) => actions(chapter, event.currentTarget)}>
+      {children.length === 0 && <p className={rail.empty}>{t.noSubchapters}</p>}
+      {addSub && chapter.level === 2 && <Button tone="quiet" className={rail.row} data-add-sub="" onClick={() => addSub(chapter)}>{t.addSubchapter}</Button>}
+      {actions && <Button tone="quiet" className={rail.row} aria-haspopup="dialog" onClick={(event) => actions(chapter, event.currentTarget)}>
         {t.moreActions}
       </Button>}
     </div>;
   }
 
-  return <div ref={list} className={styles.chapterCards}>
+  return <div ref={list} className={rail.cards}>
     {headings.filter((heading, index) => heading.level === 2 || firstChapter === -1 || index < firstChapter)
-      .map((heading) => <Button key={headingKey(heading)} tone="quiet" data-chapter={headingKey(heading)}
+      .map((heading) => <Button key={headingKey(heading)} tone="quiet" className={rail.chapter} data-chapter={headingKey(heading)}
         aria-current={heading === active ? "location" : undefined}
         onClick={() => { returnTo.current = headingKey(heading); go(heading); setOpen(headingKey(heading)); }}>
-        <span className={styles.cardBody}><span>{label(heading)}</span>{meta?.(heading)}</span> <span aria-hidden="true">›</span>
+        <span className={rail.cardBody}><span>{label(heading)}</span>{meta?.(heading)}</span> <span aria-hidden="true">›</span>
       </Button>)}
     {headings.length === 0 ? empty ?? <p className="rail-empty">{w.structureEmpty}</p> : firstChapter === -1 && empty}
   </div>;
@@ -277,7 +278,7 @@ function RowBar({ heading, words, goal, longest, inCard = false }: { heading: Nu
   const percent = barPercent(words, goal, longest);
   const title = prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null);
   // In a card the bar is decoration: the card's text already says the words and the goal.
-  if (inCard) return <span className={`${leftStyles.rbar} ${styles.cardBar}`} aria-hidden="true" data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
+  if (inCard) return <span className={`${leftStyles.rbar} ${rail.cardBar}`} aria-hidden="true" data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
   // ED-PIKSEL: as the prototype's `.rbar`, a line of its own under the chapter's row (not laid over it).
   return <span className={leftStyles.rbarRow} role="progressbar" aria-label={headingLabel(heading)} aria-valuetext={title} aria-valuemin={0} aria-valuemax={100}
     aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
@@ -343,7 +344,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const shownParts = partOrder(parts).filter((part) => !(parts.hideParts?.includes(part) ?? false) || forced.includes(part));
   // Layout c: while a chapter is opened (drilled) its sheet stands under its bar, so the accordion drops its own copy.
   const [drilled, setDrilled] = useState(false);
-  // Layout c, prototype rail.js `railC`: a part under the list opens as a page of its own ("‹ Sva poglavlja", `h2.rsub`).
+  // Layout c, prototype rail.js `railC`: a part under the list opens as a page of its own ("‹ Sva poglavlja", `h2[data-rail-subhead]`; sample `.subhead`).
   const [subPage, setSubPage] = useState<string | null>(null);
   const keys: (keyof typeof t.leftSections)[] = ["requirements", ...shownParts, ...(sections.history !== undefined ? ["history" as const] : [])];
   // ED-CIJELI: "Prikazi i fusnote (n)" carries the number of tables, figures and footnotes, as the prototype's accordion does.
@@ -398,7 +399,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     if (heading.level !== 2) return null;
     const words = wordsByPosition.get(heading.pos) ?? 0;
     const goal = heading.id ? targets.get(heading.id) : undefined;
-    return <span className={styles.cardMeta}>
+    return <span className={rail.cardMeta}>
       <small>{prefsHr.barTitle(words, goal?.min ?? goal?.max ?? null)}</small>
       {row.bar && <RowBar heading={heading} words={words} goal={goal} longest={longest} inCard />}
     </span>;
@@ -573,17 +574,17 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
         : <div data-rail-faculty="">{facultyBody}</div>)}
       {layout === "c" && subPage !== null && accordion.some(({ id }) => id === subPage && id !== "chapter") ? (() => {
         const page = accordion.find(({ id }) => id === subPage)!;
-        return <div data-rail-subpage={page.id}>
-          <Button tone="quiet" className="rback" onClick={() => setSubPage(null)}>{t.allChapters}</Button>
-          <h2 className="rsub">{page.label}</h2>
+        return <div className={rail.page} data-rail-subpage={page.id}>
+          <Button tone="quiet" className={rail.row} data-rail-back="" onClick={() => setSubPage(null)}>{t.allChapters}</Button>
+          <h2 className={rail.subhead} data-rail-subhead="">{page.label}</h2>
           {page.content}
         </div>;
-      })() : layout === "b" ? <PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /> : <>
+      })() : layout === "b" ? <div className={rail.tabs}><PanelTabs label={w.structureLabel} selected={tab} onChange={setTab} tabs={[{ id: "structure", label: w.structure, content: <>{sections.top}{outline}{detailsRow === undefined && sections.chapter}</> }, ...content]} /></div> : <>
         {layout === "c" && sections.top}
         {outline}
-        <div data-rail-sections="">
+        <div data-rail-sections="" className={layout === "c" ? rail.leftRows : undefined}>
           {layout === "c"
-            ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className="racc" data-rail-section={id}
+            ? accordion.filter(({ id }) => id !== "chapter").map(({ id, label }) => <Button key={id} tone="quiet" className={rail.row} data-rail-section={id}
               onClick={() => setSubPage(id)}><span>{label}</span><span aria-hidden="true">›</span></Button>)
             : <>
               {/* STUD-2 (package `.leftRows`): under the chapters, rows with an icon; "Pronađi alat" opens the palette (only where a host offers it, not in a read-only view), "Što sada" and the thesis are rows too. */}

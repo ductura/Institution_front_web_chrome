@@ -355,8 +355,9 @@ it("layout c: a reveal request opens the stash as a page of its own and the back
   act(() => { requestRevealSection("stash"); });
   const page = host.querySelector("[data-rail-subpage]")!;
   expect(page.textContent).toContain("Ogledna ostava");
-  expect(page.querySelector("h2.rsub")?.textContent).toBe(t.leftSections.stash);
-  act(() => { page.querySelector<HTMLButtonElement>("button.rback")!.click(); });
+  expect(page.querySelector("h2[data-rail-subhead]")?.textContent).toBe(t.leftSections.stash);
+  expect(page.querySelector("button[data-rail-back]")?.textContent).toBe(t.allChapters);
+  act(() => { page.querySelector<HTMLButtonElement>("button[data-rail-back]")!.click(); });
   expect(host.querySelector("[data-rail-subpage]")).toBeNull();
 });
 
