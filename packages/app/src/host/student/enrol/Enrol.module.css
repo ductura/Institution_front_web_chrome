@@ -4,4 +4,3 @@
 .meta { margin: 0; color: var(--ink-3); font-size: var(--fs-sm); }
 .error { margin: 0; color: var(--color-error); }
 .note { margin: 0; color: var(--ink-2); }
-.link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }

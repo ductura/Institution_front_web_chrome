@@ -5,10 +5,8 @@
  */
 import type { createApi } from "./api";
 import { AttachmentRefused } from "../components/editor/rich/table-image/attachment";
-import type { MigrationOperations } from "./migration-contract-types.generated";
 
 type Call = ReturnType<typeof createApi>;
-export type StoredAttachment = MigrationOperations["work.attachments.post"]["success"]["body"];
 export type PostBytes = (upload: { bytes: Uint8Array; type: string; sha256: string }) => Promise<{ attachmentId: string; attachmentSha256: string }>;
 
 export function toBase64(bytes: Uint8Array): string {
