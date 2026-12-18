@@ -51,6 +51,7 @@ import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
 import { useTableHost } from "../table/TableHost";
+import { tableHr } from "../table/messages.hr";
 import { useImageHost } from "../image/ImageHost";
 import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
@@ -69,6 +70,9 @@ import { useSkeletonAvailability } from "../areas/skeleton/use-skeleton-availabi
 import { skeletonMessages } from "../areas/skeleton/messages.hr";
 import { NewWorkSkeletonDialog } from "../skeleton/NewWorkSkeletonDialog";
 import { newWorkSkeletonAvailability } from "../skeleton/new-work-skeleton";
+import { MissingStructureDialog, missingStructureHr } from "../skeleton/MissingStructureDialog";
+import { FillHoleDialog, fillHoleHr } from "../marks/FillHoleDialog";
+import { fillHole, hasHoleToFill } from "../marks/hole-fill";
 import { newWorkSkeletonMessages } from "../skeleton/messages.hr";
 import { assignmentIdFromPath, downloadLatex, latexMenuItem, useLatexStyle } from "../stem/latex-export-menu";
 import { stemHr } from "../stem/messages.hr";
@@ -96,11 +100,13 @@ import { CLEAN_TOGGLE_EVENT, listenCleanKey } from "./clean-key";
 import { useToolbarActionRequest } from "./palette-request";
 import { listenCommentKey } from "./comment-key";
 import { listenLinkKey } from "./link-key";
-import { applyLink, linkActive, linkAvailable, removeLink } from "../link/link-commands";
+import { applyLink, linkActive, linkAvailable, linkTextOf, removeLink } from "../link/link-commands";
 import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
 import { ToolbarMenuLayer } from "./ToolbarBehaviour";
+import { InsertPalette } from "./InsertPalette";
+import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
@@ -317,8 +323,10 @@ export function withPendingInserts(items: readonly Item[]): MenuRow[] {
 }
 
 /** ED-PROTOTIP-USKLADI: `tool` names the prototype's icon (prototype-look.css); the words stay the button's name. */
-function Menu({ label, tool, items, onSelect }: {
+function Menu({ label, tool, items, onSelect, onOpen }: {
   label: string; tool: string; items: readonly MenuRow[]; onSelect: (id: string) => void;
+  /** ED-OGL-4: the tool opens a dialog (the sample's Umetni palette) instead of a menu. */
+  onOpen?: () => void;
 }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
   const layer = useContext(ToolbarMenuLayer);
@@ -327,7 +335,7 @@ function Menu({ label, tool, items, onSelect }: {
   const menu = <ContextMenu anchor={anchor} entries={entries} label={label} followAnchor={Boolean(layer)} onClose={close} onSelect={onSelect} />;
   return (
     <>
-      <Button tone="quiet" aria-haspopup="menu" aria-expanded={anchor !== null} aria-label={`${label} ▾`} data-tool={tool} title={label}
+      <Button tone="quiet" aria-haspopup={onOpen ? "dialog" : "menu"} aria-expanded={onOpen ? undefined : anchor !== null} aria-label={onOpen ? label : `${label} ▾`} data-tool={tool} title={label}
         // The button takes the focus (Safari leaves it on the text): the menu hands it back there, and a scroll of
         // the sheet, which does not hold the button, leaves the menu open.
         // When the menu flips left, its opening animation still needs to overlap Više.
@@ -335,8 +343,9 @@ function Menu({ label, tool, items, onSelect }: {
           const b = anchorBox(e.currentTarget);
           const folded = e.currentTarget.hasAttribute("data-folded");
           e.currentTarget.focus({ preventScroll: true });
+          if (onOpen) { onOpen(); return; }
           setAnchor({ x: folded ? b.left + b.width / 2 : b.left, y: b.bottom });
-        }}>{label}<span data-menu-caret="" aria-hidden="true"> ▾</span></Button>
+        }}>{label}{onOpen ? null : <span data-menu-caret="" aria-hidden="true"> ▾</span>}</Button>
       {layer ? createPortal(menu, layer) : menu}
     </>
   );
@@ -420,7 +429,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const skeletonState = useSkeletonAvailability(editor, workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null);
   const newSkeletonState = newWorkSkeletonAvailability(editor);
   const latexStyle = useLatexStyle(typeof window === "undefined" ? null : assignmentIdFromPath(window.location.pathname));
-  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "structure" | "pageFormat" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
+  const [dialog, setDialog] = useState<"parts" | "citation" | "reading" | "skeleton" | "newSkeleton" | "missingStructure" | "fillHole" | "structure" | "pageFormat" | "lekta" | "phrases" | "characters" | "diff" | "addons" | "evidence" | null>(null);
   const [submittedChanges, setSubmittedChanges] = useState<SubmittedChanges | null>(null);
   useEffect(() => {
     if (dialog !== "diff" || !editor || !documentId) return;
@@ -444,7 +453,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     setDialog("parts");
   }, []);
   // ED-127: the selection the link goes on, kept while its dialog has the focus.
-  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string } | null>(null);
+  const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   const [pageView, setPageView] = useState<PageView>("paper");
@@ -583,16 +592,18 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [writeOk, editor, toast]);
   // ED-127: the link dialog for the selection (or the link at the caret), from Umetni and from Ctrl+Shift+K (ED-T2).
   const startLink = useCallback((on: Editor) => {
-    if (linkActive(on)) on.commands.extendMarkRange("link");
+    const onLink = linkActive(on);
+    if (onLink) on.commands.extendMarkRange("link");
     const { from, to } = on.state.selection;
-    if (from === to) toast(linkHr.noSelection, "error");
-    else setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "" });
-  }, [toast]);
+    // ED-OGL-4: with nothing selected the dialog asks for the link's text too (the sample's "Tekst").
+    setLinkAt({ from, to, href: (on.getAttributes("link").href as string | undefined) ?? "", text: from === to ? "" : linkTextOf(on, { from, to }), onLink });
+  }, []);
   useEffect(() => {
     if (!writeOk || !editor || !linkAvailable(editor)) return;
     return listenLinkKey(editor, () => startLink(editor));
   }, [writeOk, editor, startLink]);
 
+  const [insertOpen, setInsertOpen] = useState(false);
   const chapterOffered = useDialogOffered("chapter");
   const insert: MenuRow[] = withPendingInserts([
     ...(chapterOffered ? [{ id: "chapter", label: leftHr.addChapter.title, disabled: !writeOk }] : []),
@@ -600,6 +611,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "cite", label: t.toolbar.insertItems.cite, disabled: !writeOk },
     { id: "newSource", label: t.toolbar.insertItems.newSource, disabled: !writeOk },
     { id: "table", label: t.toolbar.insertItems.table, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
+    // ED-OGL-4: the sample's "Uredi tablicu"; whether the caret is in a table is read on the click.
+    { id: "editTable", label: tableHr.editMenu, disabled: !writeOk || !table.availability.enabled, hint: table.availability.enabled ? undefined : table.availability.reason },
     { id: "footnote", label: t.toolbar.insertItems.footnote, disabled: !writeOk || !v3.openInsert },
     { id: "xref", label: crossReferenceMessages.title, disabled: !writeOk || !v3.openInsert },
     // Switched off in "Dodaci editora" (or not offered by the assignment): hidden, as in the prototype.
@@ -631,6 +644,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "unlink", label: linkHr.remove, disabled: !writeOk || !linkAvailable(editor), hint: linkAvailable(editor) ? undefined : linkHr.unavailable },
     { id: "workParts", label: workPartsMessages.title, disabled: !writeOk },
     { id: "newSkeleton", label: newWorkSkeletonMessages.menu, disabled: !writeOk || !newSkeletonState.enabled, hint: newSkeletonState.enabled ? undefined : newSkeletonState.reason },
+    { id: "missingStructure", label: missingStructureHr.menu, disabled: !writeOk || newSkeletonState.enabled, hint: newSkeletonState.enabled ? "Prazan rad dobiva Kostur novog rada." : undefined },
+    { id: "fillHole", label: fillHoleHr.menu, disabled: !writeOk },
     { id: "skeleton", label: skeletonMessages.menu, disabled: !writeOk || !skeletonState.enabled, hint: skeletonState.enabled ? undefined : skeletonState.reason },
     { id: "characters", label: t.toolbar.specialChar, disabled: !writeOk },
   ]);
@@ -717,8 +732,10 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {/* ED-102: "Oznake", paragraphs marked to come back to, only in this browser. */}
       <ToolbarBookmarks editor={editor} work={workPartsKey} toast={toast} />
       {!inBar && <span data-tool-sep="" aria-hidden="true" />}
-      <Menu label={t.toolbar.insert} tool="insert"
-        items={[{ kind: "heading", label: t.toolbar.insert }, ...insert]} onSelect={(id) => {
+      <Menu label={t.toolbar.insert} tool="insert" onOpen={() => setInsertOpen(true)}
+        items={[]} onSelect={() => {}} />
+      <InsertPalette open={insertOpen} title={t.toolbar.insert} onClose={() => setInsertOpen(false)}
+        entries={insert.filter((r): r is Item => !("kind" in r))} onPick={(id) => {
         if (id === "cite" || id === "newSource") { if (writeOk) insertSourceAction(editor, id); }
         else if (id === "chapter" && writeOk) requestDialog("chapter");
         else if (id === "footnote") v3.openInsert?.("footnote");
@@ -730,8 +747,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if ((id === "box" || id === "language") && writeOk) richBlocks.open(id);
         else if (id === "image" && writeOk) image.open();
         else if (id === "table" && writeOk) table.open();
+        else if (id === "editTable" && writeOk) { if (!table.edit()) toast(tableHr.editNotInTable, "error"); }
         else if (id === "skeleton" && writeOk) setDialog("skeleton");
         else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
+        else if (id === "missingStructure" && writeOk) setDialog("missingStructure");
+        else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
         else if (id === "phrase" && writeOk) setDialog("phrases");
@@ -889,6 +909,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
+      {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}
+      {dialog === "fillHole" && editor && <FillHoleDialog onClose={() => setDialog(null)} onSave={(text) => {
+        const store = typeof window === "undefined" ? null : window.localStorage;
+        setDialog(null);
+        if (fillHole(editor, text, store, documentId ?? "")) toast(fillHoleHr.done); else toast(fillHoleHr.none, "error");
+      }} />}
       {dialog === "newSkeleton" && editor && <NewWorkSkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} onDone={() => toast(newWorkSkeletonMessages.done)} />}
       {dialog === "skeleton" && editor && <SkeletonDialog editor={editor} profile={workProfile ?? profileById(DEFAULT_PROFILE_ID) ?? null} onClose={() => setDialog(null)} />}
       {dialog === "structure" && (
@@ -923,19 +949,22 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "addons" && <EditorAddonsDialog work={assignmentId ?? documentId ?? workPartsKey} tools={workTools} choices={addons.choices} profileLabel={workProfile?.label} onClose={() => setDialog(null)} />}
       {dialog === "phrases" && editor && <PhrasesDialog onClose={() => setDialog(null)}
         onPick={(phrase) => { setDialog(null); setTimeout(() => { insertPhrase(editor, phrase); }, 0); }} />}
-      <Dialog open={dialog === "characters"} title={t.toolbar.specialChar} onClose={() => setDialog(null)}>
-        {chars.map(({ id, label }) => <Button key={id} tone="quiet" onClick={() => {
+      <Dialog open={dialog === "characters"} sheet title={t.toolbar.specialChar} onClose={() => setDialog(null)}>
+        <div className={oglStyles.palette}>
+        {chars.map(({ id, label }) => <button key={id} type="button" className={oglStyles.soft} onClick={() => {
           const ch = id.slice("char:".length);
           setDialog(null);
           if (!insertChar(editor, ch)) return;
           const next = pushRecent(recent, ch);
           setRecent(next);
           writeRecent(next);
-        }}>{label}</Button>)}
+        }}>{label}</button>)}
+        </div>
       </Dialog>
-      {linkAt && editor && <LinkDialog initial={linkAt.href} onClose={() => setLinkAt(null)}
-        onSave={(href) => {
-          const done = applyLink(editor, href, linkAt);
+      {linkAt && editor && <LinkDialog initial={linkAt.href} initialText={linkAt.text} onClose={() => setLinkAt(null)}
+        onRemove={linkAt.onLink ? () => { setLinkAt(null); if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); } : undefined}
+        onSave={(href, text) => {
+          const done = applyLink(editor, href, linkAt, text);
           if (done === "invalid") return false;
           setLinkAt(null);
           if (done === "done") toast(linkHr.done); else toast(linkHr[done], "error");

@@ -159,7 +159,9 @@ describe("the cover card", () => {
   it("asks in the dialog only for what the work keeps", () => {
     const html = renderToStaticMarkup(<CoverDialog value={coverDraftOf({ study: "Ogledni studij" })} rules={[]} onApply={() => true} onClose={() => {}} />);
     expect(html).toContain('value="Ogledni studij"');
-    expect(html).toContain("Spremi naslovnicu");
+    expect(html).toContain("Spremi</button>");
+    expect(html).toContain("Odustani</button>");
+    expect(html).toContain('aria-hidden="true"');
     expect(html).not.toContain("Ime i prezime");
     expect(html).toContain('maxLength="50"');
   });
