@@ -2,9 +2,8 @@
 
 // WEB-2121 (parity E§2.5 review2, mentor2/3): the Pregled card, the round notice,
 // "Pošalji doradu", "Vrati na doradu" and the version comparison of the work
-// page, composed from the built components. Reads only through src/client.
-import { Button, Dialog } from "@ductura/ui";
-import { useEffect, useState, type ComponentProps } from "react";
+// page (ED-RAD-POPIS: rows of the ogledni rad, the comparison one row that opens the shared dialog), composed from the built components. Reads only through src/client.
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
 import { fetchTextCheckConfig } from "../../../../../../../src/client/text-check-config.ts";
@@ -13,13 +12,14 @@ import { ReviewPanel } from "../../../../../../../src/components/editor/review/R
 import SendRevisionDialog from "../../../../../../../src/components/editor/revision/SendRevisionDialog.tsx";
 import ReturnForRevisionDialog from "../../../../../../../src/components/teacher/revision/ReturnForRevisionDialog.tsx";
 import { REVISION_ACTION_EVENT, requestedRevisionAction } from "../../../../../../../src/components/editor/review/revision-action.ts";
-import { MyChanges, readMyChanges } from "../../comments/my-changes.tsx";
-import { comparisonHr } from "../../../../../../../src/components/editor/diff/messages.hr.ts";
-import { VersionComparison } from "../../../../../../../src/components/editor/diff/VersionComparison.tsx";
-import { readSubmittedVersions, type ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
+import { readMyChanges, type MyChangesRead } from "../../comments/my-changes.tsx";
+import { CompareWithDialog } from "../../../../../../../src/components/editor/diff/SubmissionComparisonDialogs.tsx";
+import type { ComparisonApi } from "../../../../../../../src/components/editor/diff/comparison-read.ts";
+import type { OglGlyph } from "../../../../../../../src/components/editor/ogl-dialog/glyphs.ts";
 
-import { LIVE_PORT, compareOptions, roundNotice, roundOf, type RevisionPort, type RoundView } from "./review-model";
+import { LIVE_PORT, changesLine, changesText, roundNotice, roundOf, type RevisionPort, type RoundView } from "./review-model";
 import styles from "./Review.module.css";
+import { WorkRow } from "./WorkRow";
 import { reviewHostHr as t } from "./messages.hr";
 
 type Editor = ComponentProps<typeof ReviewPanel>["editor"];
@@ -50,51 +50,6 @@ export function useRound(documentId: string): RoundView {
   return view;
 }
 
-/** The round of the last two submissions (work.submitted-round.get), then the choice of two versions. */
-function Compare({ documentId }: { documentId: string }) {
-  return (
-    <>
-      <section aria-label={t.roundTitle}><MyChanges workId={documentId} read={readMyChanges} /></section>
-      <CompareVersions documentId={documentId} />
-    </>
-  );
-}
-
-function CompareVersions({ documentId }: { documentId: string }) {
-  const [state, setState] = useState<"loading" | "none" | "one" | "error" | "ready">("loading");
-  const [attempt, setAttempt] = useState(0);
-  // The contract does not yet say a student may read these routes: a 403 is shown as waiting, not as an error.
-  const [forbidden, setForbidden] = useState(false);
-  const base = createApi() as unknown as (...a: unknown[]) => Promise<{ ok: boolean; status?: number }>;
-  const client = (async (...args: unknown[]) => {
-    const answer = await base(...args);
-    if (!answer.ok && answer.status === 403) setForbidden(true);
-    return answer;
-  }) as unknown as ComparisonApi;
-  useEffect(() => {
-    let live = true;
-    setState("loading");
-    void readSubmittedVersions(client, documentId).then((read) => {
-      if (!live) return;
-      if (read.kind !== "ready") return setState("error");
-      const sent = compareOptions(read.value).length;
-      setState(sent === 1 ? "one" : sent < 2 ? "none" : "ready");
-    });
-    return () => { live = false; };
-    // `client` is a fresh closure each render; the attempt asks again.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [documentId, attempt]);
-  if (forbidden) return <p role="status" className={styles.status}>{t.waitsForServer}</p>;
-  if (state === "loading") return <p role="status" className={styles.status}>…</p>;
-  if (state === "none" || state === "one") {
-    return <p role="status" className={styles.status}>{state === "one" ? `${t.compareNone} ${t.compareOne}` : t.compareNone}</p>;
-  }
-  if (state === "error") {
-    return <div><p role="alert" className={styles.alert}>{t.compareUnavailable}</p><Button tone="secondary" size="dense" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>;
-  }
-  return <VersionComparison client={client} documentId={documentId} mode="with" />;
-}
-
 /**
  * The actions of the Mentor card: the notice and "Pregled runde" for the teacher,
  * "Pošalji doradu" for the student, "Vrati na doradu" for the teacher, and the
@@ -116,28 +71,36 @@ export function RevisionActionsHost({ documentId, role, today, replayHref, port 
     return () => window.removeEventListener(REVISION_ACTION_EVENT, heard);
   }, [canSend]);
   const close = () => setDialog(null);
-  const unavailable = (text: string) => <p role="status" className={styles.status}>{text}</p>;
+  const client = useMemo(() => ((...args: Parameters<ComparisonApi>) => createApi()(...args)) as unknown as ComparisonApi, []);
+  const [changes, setChanges] = useState<MyChangesRead | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (dialog === "compare") return undefined;
+    void readMyChanges(documentId).then((read) => { if (live) setChanges(read); }).catch(() => { if (live) setChanges({ kind: "unavailable" }); });
+    return () => { live = false; };
+  }, [documentId, dialog]);
+  const line = changesLine(changes);
+  const meta = line.kind === "count" ? changesText(line.n) : line.kind === "loading" ? t.compareLoading
+    : line.kind === "none-sent" ? t.compareNoneSent : line.kind === "one-sent" ? t.compareOneSent
+      : line.kind === "forbidden" ? t.waitsForServer : t.compareUnavailable;
+  const unavailable = (icon: OglGlyph, title: string, text: string) => <WorkRow icon={icon} title={title} meta={text} disabled />;
   return (
-    <section className={styles.card} aria-label={t.cardTitle}>
-      {notice && <p role="status" className={styles.notice}>{notice} <Button tone="ghost" size="dense" onClick={() => setDialog("compare")}>{t.roundOpen}</Button></p>}
-      <div className={styles.row}>
-        {role === "student" && (port.send
-          ? <Button size="dense" onClick={() => setDialog("send")}>{t.send}</Button> : unavailable(t.sendUnavailable))}
-        {role === "teacher" && (port.returnForRevision
-          ? <Button size="dense" onClick={() => setDialog("return")}>{t.returnOpen}</Button> : unavailable(t.returnUnavailable))}
-        <Button tone="secondary" size="dense" onClick={() => setDialog("compare")}>{t.compareOpen}</Button>
-      </div>
+    <section className={styles.list} aria-label={t.cardTitle}>
+      {notice && <WorkRow icon="Eye" title={t.roundOpen} meta={notice} onClick={() => setDialog("compare")} />}
+      {role === "student" && (port.send
+        ? <WorkRow icon="Send" title={t.send} meta={t.sendHint} onClick={() => setDialog("send")} />
+        : unavailable("Send", t.send, t.sendUnavailable))}
+      {role === "teacher" && (port.returnForRevision
+        ? <WorkRow icon="History" title={t.returnOpen} onClick={() => setDialog("return")} />
+        : unavailable("History", t.returnOpen, t.returnUnavailable))}
+      <WorkRow icon="Columns2" title={t.compareOpen} meta={meta} onClick={() => setDialog("compare")} />
       {done && <p role="status" className={styles.status}>{done}</p>}
       {port.send && <SendRevisionDialog documentId={documentId} open={dialog === "send"} onClose={close}
         summary={{ textChanged: true, resolved: 0, stillOpen: view.kind === "student-turn" ? view.open : 0 }}
         post={port.send} onSent={() => { close(); setDone(t.sent); }} />}
       {port.returnForRevision && <ReturnForRevisionDialog documentId={documentId} today={today} open={dialog === "return"} onClose={close}
         post={port.returnForRevision} onSent={() => { close(); setDone(t.returned); }} />}
-      <Dialog open={dialog === "compare"} title={t.compareTitle} onClose={close}
-        actions={<Button tone="quiet" onClick={close}>{t.close}</Button>}>
-        {dialog === "compare" && <Compare documentId={documentId} />}
-        {replayHref && <a href={replayHref}>{comparisonHr.replay}</a>}
-      </Dialog>
+      {dialog === "compare" && <CompareWithDialog client={client} documentId={documentId} replayHref={replayHref} title={t.compareTitle} onClose={close} />}
     </section>
   );
 }
