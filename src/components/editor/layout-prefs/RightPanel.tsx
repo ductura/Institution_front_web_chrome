@@ -128,7 +128,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const tabbed = (layout === "a" || (layout === "c" && sheet)) && groups.includes("work") && sections.work != null;
   const content = (group: PanelGroup) => {
     const node = sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
-    if (group === "work" && tabbed) return <><div ref={setTarget} />{node}</>;
+    if (group === "work" && tabbed) return <>{node}<div ref={setTarget} /></>;
     if (group === "comments") return <PlanTarget.Provider value={tabbed ? target : "inline"}>{node}</PlanTarget.Provider>;
     return node;
   };
@@ -141,6 +141,8 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const openPlan = tabOrder.includes("work") && sections.work != null ? () => {
     chooseTab("work");
     document.getElementById("right-tab-work")?.focus();
+    // The plan stands after the work's head: bring it into view once the tab shows.
+    requestAnimationFrame(() => target?.scrollIntoView({ block: "start" }));
   } : undefined;
   const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = tabOrder.indexOf(openTab);

@@ -28,7 +28,8 @@ export type LiteratureEditor = {
 export function SheetBibliographyBox({ entries, styleName }: { entries: readonly StyledEntry[]; styleName: string }) {
   const numbered = entries.some((entry) => entry.number !== undefined);
   return (
-    <section id="bib" className={styles.bib} aria-label={t.sheetTitle} data-sheet-bibliography="">
+    // tabIndex -1: "Pokaži popis na papiru" (ED-OGL-7) moves the focus here, not to the page.
+    <section id="bib" className={styles.bib} aria-label={t.sheetTitle} data-sheet-bibliography="" tabIndex={-1}>
       <h2>{t.sheetTitle}</h2>
       {entries.length === 0
         ? <p className={styles.note}>{t.sheetEmpty}</p>

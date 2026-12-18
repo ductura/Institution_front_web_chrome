@@ -4,6 +4,8 @@ export const pregledHr = {
   title: "Pregled",
   views: "Podprikazi Pregleda",
   allTools: "Svi alati pregleda",
+  allToolsHint: "Nacrt, pojmovnik, ponavljanja, brojke, navodi i ostali alati",
+  close: "Zatvori",
   pocetak: "Ima posla",
   nacrt: "Nacrt",
   upute: "Upute",

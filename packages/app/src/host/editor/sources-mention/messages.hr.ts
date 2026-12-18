@@ -12,6 +12,7 @@ export const sourcesMentionHr = {
   addSource: "Dodaj izvor",
   newSource: "Novi izvor",
   importSources: "Uvezi BibTeX ili RIS",
+  syncSources: "Uskladi literaturu",
   added: "Izvor je dodan.",
   scope: "Opseg izvora",
   scopeChapter: "Ovo poglavlje",
@@ -28,6 +29,8 @@ export const sourcesMentionHr = {
   add: "Dodaj izvor",
   linked: "Navod je povezan s izvorom.",
   noSources: "U popisu još nema izvora.",
+  /** The sample's empty() of the sources pane. */
+  listEmpty: "Još nema spremljenih izvora.",
   placeChanged: "Mjesto se u međuvremenu promijenilo. Pokušajte ponovno.",
   edit: "Uredi",
   editTitle: "Uredi izvor",

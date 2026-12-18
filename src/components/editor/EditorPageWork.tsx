@@ -50,6 +50,7 @@ import StatusBarLive from "./StatusBarLive";
 import CommentPanel from "./CommentPanel";
 import RevisionPanel from "./RevisionPanel";
 import { EditorPanelLayout } from "./SidePanels";
+import { WorkHead } from "./work-head/WorkHead";
 import { SubmissionRehearsal, type SubmissionRehearsalProps } from "./submission-rehearsal/SubmissionRehearsal";
 import { BelowBar } from "./layout-prefs/below-bar";
 import { SheetChapterAction, type LeftSections } from "./layout-prefs/LeftPanel";
@@ -419,6 +420,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
         footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
       renderWork={(closeDrawer) => phase === "loading" ? <SheetNote>{t.workspace.openLoading}</SheetNote> : <>
+        <WorkHead assignmentId={assignmentId} title={title} readOnly={submitted || signedOut} />
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
           sessionTag={session.tag} session={session} onJumpToDocument={closeDrawer}
           supplements={supplements} onPrintPreview={() => setPrintOpen(true)} />}

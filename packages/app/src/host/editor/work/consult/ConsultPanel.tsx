@@ -6,7 +6,9 @@
 // ED-RAD-POPIS: the three parts are rows of the Rad tab (as in the sample); each opens its part, unchanged, in a dialog,
 // and a part reads from the server only once its dialog is open.
 import { Dialog } from "@ductura/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+import { CONSULT_EVENT, takeConsult } from "../../right/consult-request";
 
 import type { SlotsApi } from "../../../../../../../src/client/consultation-slots";
 import type { StudentCriteriaCall } from "../../../../../../../src/client/student-working-criteria";
@@ -43,6 +45,13 @@ const ICONS: Record<Part, OglGlyph> = { slots: "Users", records: "FileText", cri
 
 export function ConsultPanel({ documentId, role, revision, slotsCall, criteriaCall, studentCriteriaCall, onSessionEnd, byRubric, submitted }: ConsultPanelProps) {
   const [open, setOpen] = useState<Part | null>(null);
+  // The Mentor tab's two icons ask for "Konzultacije" or "Zapisnici konzultacija"; the request may come before this mounts.
+  useEffect(() => {
+    const take = () => { const part = takeConsult(); if (part) setOpen(part); };
+    take();
+    document.addEventListener(CONSULT_EVENT, take);
+    return () => document.removeEventListener(CONSULT_EVENT, take);
+  }, []);
   const close = () => setOpen(null);
   const part = (key: Part) => <WorkRow key={key} icon={ICONS[key]} title={t.rows[key].title} meta={t.rows[key].meta} onClick={() => setOpen(key)} />;
   return (

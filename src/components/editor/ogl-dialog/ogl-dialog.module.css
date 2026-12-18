@@ -4,13 +4,15 @@
    The sample's colour names are mapped to the editor look's values (theme.css :root and :root[data-theme=light]),
    only in the dialogs that carry the hidden .scope mark (OglScope); other modal dialogs keep their own colours. */
 .scope { display: none; }
-:global([data-editor-look] dialog[aria-modal="true"]):has(.scope) {
+/* The right panel's sample parts ([data-ogl], ED-OGL-7) take the same colour names. */
+:global([data-editor-look] dialog[aria-modal="true"]):has(.scope), :global([data-editor-look] [data-ogl]) {
   --text: #22231f; --sub: #4c4e47; --muted: #63645b; --line: #dfded7; --line2: #d4d2c9; --gold: #805b20; --btn: #866523;
   --btn-text: #fff; --btn-hover: #765218; --green: #2d7153; --exercise-card: #fffefa; --exercise-field: #f4f3ef;
   --exercise-danger: #94452e; --exercise-ink: #282824; --paper: #fdfcf8; --etched: #bc9856;
 }
 :global([data-editor-look][data-theme="dark"] dialog[aria-modal="true"]):has(.scope),
-:global([data-theme="dark"] [data-editor-look] dialog[aria-modal="true"]):has(.scope) {
+:global([data-theme="dark"] [data-editor-look] dialog[aria-modal="true"]):has(.scope),
+:global([data-editor-look][data-theme="dark"] [data-ogl]), :global([data-theme="dark"] [data-editor-look] [data-ogl]) {
   --text: #f6f5f0; --sub: #c4c5c0; --muted: #a9aaa5; --line: #393a38; --line2: #474844; --gold: #e4c185; --btn: #e8c88e;
   --btn-text: #282218; --btn-hover: #f2d6a2; --green: #89c7ac; --exercise-card: #292a29; --exercise-field: #1f201f;
   --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: #2d2e2c; --etched: #d4b270;
@@ -117,6 +119,8 @@
 :global(:is(:root[data-editor-look], :root [data-editor-look]) dialog[aria-modal="true"][open]):has(.scope) :is(header > button, .primary, .quiet, .field :is(input, textarea, select)):focus-visible {
   outline: 2px solid var(--gold); outline-offset: 2px;
 }
+/* The same ring on the sample buttons in the right panel ([data-ogl], editor.css :focus-visible). */
+:global([data-editor-look] [data-ogl]) :is(.primary, .quiet):focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* mobile.css: the sheet at 760 px and below, 382 px and the short landscape case */
 @media (max-width: 760px) {

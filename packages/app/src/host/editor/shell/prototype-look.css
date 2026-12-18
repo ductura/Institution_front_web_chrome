@@ -223,16 +223,17 @@
 /* Body of the cards (editor.css 84-183, 441-460): `.btn.sm` 28 px / 12 px / 500 with a hairline, `.ptitle` for the headings,
    `.seg` for the pair of scope chips, `.in` for the search field, `.rpd` for the folding sections, `.rps` rows. The markup is
    other writers' (SourceList, LiteratureList, CommentsPanel); only its looks are set here. */
-/* A dialog opened from the panel (Proba predaje) keeps its own sample headings and buttons: :not(dialog *). */
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):not(dialog *) {
+/* A dialog opened from the panel (Proba predaje) keeps its own sample headings and buttons: :not(dialog *). So do the panel
+   parts already copied from the sample (ED-OGL-7, [data-ogl]). */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):not(dialog *):not([data-ogl] *) {
   font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); margin: 16px 0 8px; /* .ptitle (editor.css 147) drops 85's side margin of 6 px */
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):not(dialog *):first-child { margin-top: 0; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):not(dialog *):not(.mentor-tab__threads *) {
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel :is(h2, h3, h4):not([data-panel-title]):not(dialog *):not([data-ogl] *):first-child { margin-top: 0; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):not(dialog *):not(.mentor-tab__threads *):not([data-ogl] *):not([class*="entry"]) {
   min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: 12px; font-weight: 500; white-space: nowrap;
   border: 1px solid var(--rule); border-radius: var(--radius-control, var(--radius)); background: transparent; color: var(--ink);
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):not(dialog *):not(.mentor-tab__threads *):hover { background: var(--hover, var(--well)); }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button:not([class*="chip"]):not([class*="tab"]):not([class*="cite"]):not([class*="clear"]):not([data-bare]):not(dialog *):not(.mentor-tab__threads *):not([data-ogl] *):not([class*="entry"]):hover { background: var(--hover, var(--well)); }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel button[class*="cite"] {
   min-block-size: 28px; block-size: 28px; padding: 0 9px; font-size: 12px; font-weight: 500;
   border: 1px solid var(--rule); border-radius: var(--radius-control, var(--radius)); background: transparent; color: var(--ink);
@@ -254,15 +255,16 @@
   background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius));
   padding: 7px 9px; font-size: 13px; color: var(--ink); min-block-size: 36px;
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary {
+/* Not inside a window opened from the panel (ED-OGL-7): those take the sample's look. */
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) > summary {
   cursor: pointer; list-style: none; padding: 11px 2px; font: 600 12px/1.5 var(--ff-ui); letter-spacing: .04em;
   text-transform: uppercase; color: var(--ink-3); display: flex; align-items: center; gap: 6px;
 }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details { border-top: 1px solid var(--rule-2); margin-top: 10px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) { border-top: 1px solid var(--rule-2); margin-top: 10px; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary::-webkit-details-marker { display: none; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details > summary::before { content: "▸"; font-size: 10px; inline-size: 10px; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details[open] > summary::before { content: "▾"; }
-:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details { border-inline: 0; border-block-end: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) > summary::before { content: "▸"; font-size: 10px; inline-size: 10px; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *)[open] > summary::before { content: "▾"; }
+:root[data-editor-look] [data-panel-scroll] .panel-tabs__panel details:not(dialog *) { border-inline: 0; border-block-end: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="search"] { background: transparent; border: 0; box-shadow: none; padding: 0; backdrop-filter: none; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) { background: var(--field); border: 1px solid var(--field-rule); border-radius: var(--radius-control, var(--radius)); box-shadow: none; min-block-size: 36px; block-size: 36px; padding: 0 4px 0 0; }
 :root[data-editor-look] [data-panel-scroll] .panel-tabs__panel [class*="field"]:has(> input[type="search"]) input:not([type="checkbox"]):not([type="radio"]) { background: transparent; border: 0; box-shadow: none; padding: 7px 9px; min-block-size: 0; block-size: 34px; }

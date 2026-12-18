@@ -4,7 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
-import { commentsHr } from "../comments/messages.hr";
+import { requestConsult, type ConsultPart } from "./consult-request";
+import { mentorWindowsHr } from "./mentor-windows/messages.hr";
+import { PlanWindow } from "./mentor-windows/PlanWindow";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
 import { requestCommentMore } from "../comments/comment-more";
@@ -15,6 +17,7 @@ import "./right-panel.css";
 type Show = "open" | "solved" | "all";
 
 const m = editorPanelLayoutsHr.mentorTab;
+const w = mentorWindowsHr;
 
 /**
  * STUD-4 (student package `commentsPane`): the Mentor tab. The mentor card, the "Plan dorade" row and the filters
@@ -31,6 +34,9 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
   useEffect(() => { if (mentor) setShow("open"); }, [mentor]);
   const canAsk = askAllowed && !mentor;
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
+  const [planOpen, setPlanOpen] = useState(false);
+  // The consultation windows are the Work tab's: switch there, then ask for the window (consult-request.ts waits for it).
+  const consult = (part: ConsultPart) => { onOpenPlan?.(); requestConsult(part); };
 
   useEffect(() => {
     const el = root.current;
@@ -54,7 +60,9 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
         style (comments/MoreWindow) with what the Comments card holds beyond the cards. */}
     <div className="mentor-tab__head">
       <h3>{m.heading}</h3>
-      <StudentPanelIcon name="people" className="mentor-tab__people" />
+      <button type="button" className="mentor-tab__consult" aria-label={w.consult.title} title={w.consult.title} onClick={() => consult("slots")}>
+        <StudentPanelIcon name="people" />
+      </button>
       <button type="button" className="mentor-tab__dots" aria-haspopup="dialog" aria-label={m.more} title={m.more} onClick={() => requestCommentMore()}>
         <StudentPanelIcon name="more" size={16} />
       </button>
@@ -63,11 +71,11 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
     <div className="mentor-tab__person">
       <span className="mentor-tab__avatar" aria-hidden="true">{m.initials}</span>
       <span className="mentor-tab__who"><b>{m.name}</b><small>{m.card}</small></span>
-      <button type="button" className="mentor-tab__write" aria-label={m.ask} title={m.ask} disabled={!canAsk} onClick={() => askComment("")}>
+      <button type="button" className="mentor-tab__minutes" aria-label={w.consult.minutes} title={w.consult.minutes} onClick={() => consult("records")}>
         <StudentPanelIcon name="write" />
       </button>
     </div>
-    {onOpenPlan && <button type="button" className="mentor-tab__plan" onClick={onOpenPlan} title={m.planOpen}>
+    {onOpenPlan && <button type="button" className="mentor-tab__plan" aria-haspopup="dialog" onClick={() => setPlanOpen(true)} title={m.planOpen}>
       <StudentPanelIcon name="plan" className="mentor-tab__clip" />
       <span>{m.plan}</span><b>{counts.open}</b>
       <StudentPanelIcon name="go" size={16} />
@@ -77,7 +85,7 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
     </div>
     {/* Kept mounted (hidden) so the panel settings it carries still answer "Prilagodi desni panel" from the "⋯" window. */}
     {chrome ? <div className="mentor-tab__chrome" hidden>{chrome}</div> : null}
-    {total > 0 && visible === 0 && <p className="rail-empty" role="status">{commentsHr.empty}</p>}
+    {total > 0 && visible === 0 && <p className="rail-empty" role="status">{w.emptyView}</p>}
     <div className="mentor-tab__threads">{children}</div>
     <div className="mentor-tab__foot">
       <button type="button" className="mentor-tab__step" disabled={visible === 0} aria-label={m.prev} onClick={() => requestCommentStep(-1)}>
@@ -91,5 +99,6 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
         <StudentPanelIcon name="ask" />{m.ask}
       </button>
     </div>
+    {onOpenPlan && planOpen && <PlanWindow open onClose={() => setPlanOpen(false)} openCount={counts.open} solvedCount={counts.solved} onOpenWork={onOpenPlan} />}
   </div>;
 }

@@ -108,7 +108,7 @@
 /* Round 2: the compact mentor card (package `.person`) and the parts CommentsPanel has that the package has no place for. */
 /* Round 3: heading row, then the person without a frame. */
 .mentor-tab__head { order: -5; min-block-size: 36px; display: flex; align-items: center; gap: 6px; color: var(--ink); }
-:root[data-editor-look] [data-panel-scroll] .mentor-tab.mentor-tab .mentor-tab__head h3 { flex: 1; margin: 0; font: 600 1.18rem/1.2 var(--ff-ui); text-transform: none; letter-spacing: -.025em; color: var(--ink); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab.mentor-tab .mentor-tab__head.mentor-tab__head h3 { flex: 1; margin: 0; font: 600 1.18rem/1.2 var(--ff-ui); text-transform: none; letter-spacing: -.025em; color: var(--ink); }
 /* The plan row has a clipboard icon. */
 /* Every width and every layout, the phone sheet included: the group's own heading replaces the panel title, and the "b" layout's title bar. */
 [data-panel-content] > h2[data-panel-title][hidden] { display: none !important; }
@@ -132,6 +132,11 @@
 .mentor-tab__who small { margin: 0; color: var(--ink-2); font-size: .84rem; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots:hover { color: var(--accent); }
+/* The sample's two icon buttons: "Konzultacije" in the heading (the old people icon) and "Zapisnici konzultacija" in the person row. */
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__consult,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__minutes { display: grid; place-items: center; flex: none; inline-size: 35px; min-block-size: 36px; block-size: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__consult:hover,
+:root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__minutes:hover { color: var(--accent); background: none; }
 /* The card's step arrows are the tab's foot arrows here. */
 .mentor-tab [data-comments-root] > [role="group"][class*="actions"] { display: none; }
 /* The rest of the Comments card that stays under the cards ("Još N komentara…", voice notes, progress portfolio) reads

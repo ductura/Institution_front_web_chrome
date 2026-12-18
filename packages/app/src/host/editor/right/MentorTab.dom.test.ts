@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { setMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "../comments/comment-more";
+import { takeConsult } from "./consult-request";
 import { MentorTab } from "./MentorTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -49,6 +50,49 @@ describe("MentorTab", () => {
     expect(asked).toBe(1);
     expect(takeCommentMore()).toBe(true);
     expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(false);
+  });
+
+  // Sample: the heading icon is "Konzultacije" and the person row's icon "Zapisnici konzultacija". Both switch to the Work tab
+  // (onOpenPlan) and ask for the window there (consult-request.ts); the pen that wrote a comment is the foot's "Pitaj mentora".
+  it("asks for Konzultacije from the heading icon and for Zapisnici konzultacija from the person row", () => {
+    let switched = 0;
+    root = createRoot(host);
+    act(() => root!.render(h(MentorTab, { onOpenPlan: () => { switched += 1; }, children: h("ul") })));
+    const heading = q(".mentor-tab__head .mentor-tab__consult");
+    expect(heading.getAttribute("aria-label")).toBe("Konzultacije");
+    act(() => { heading.click(); });
+    expect(switched).toBe(1);
+    expect(takeConsult()).toBe("slots");
+    const minutes = q(".mentor-tab__person .mentor-tab__minutes");
+    expect(minutes.getAttribute("aria-label")).toBe("Zapisnici konzultacija");
+    act(() => { minutes.click(); });
+    expect(switched).toBe(2);
+    expect(takeConsult()).toBe("records");
+  });
+
+  it("opens the plan row as the Plan dorade window that leads to the shared plan", () => {
+    HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
+    let opened = 0;
+    root = createRoot(host);
+    act(() => root!.render(h(MentorTab, { onOpenPlan: () => { opened += 1; }, children: h("ul", null, card("a"), card("c", true)) })));
+    expect(q(".mentor-tab__plan").getAttribute("aria-label") ?? q(".mentor-tab__plan").textContent).toContain("Plan dorade");
+    act(() => { q(".mentor-tab__plan").click(); });
+    expect(opened).toBe(0);
+    const dialog = document.querySelector("dialog")!;
+    expect(dialog.textContent).toContain("Dogovor s mentorom");
+    expect(dialog.textContent).toContain("1 od 2 riješeno");
+    const go = [...dialog.querySelectorAll("button")].find((b) => b.textContent?.includes("Otvori zajednički plan"))!;
+    act(() => { go.click(); });
+    expect(opened).toBe(1);
+  });
+
+  it("says the sample's text when a filter shows no comments", async () => {
+    render();
+    expect(host.querySelector("[role=status]")).toBeNull();
+    // Every card solved: the open filter is empty while the cards exist.
+    await act(async () => { host.querySelectorAll("[data-cid]").forEach((el) => el.setAttribute("data-resolved", "")); });
+    expect(q("[role=status]").textContent).toBe("Nema komentara u ovom prikazu.");
   });
 
   it("gives the foot's ask button a leading plus icon", () => {

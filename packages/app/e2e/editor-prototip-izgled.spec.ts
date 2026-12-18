@@ -792,6 +792,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
       const sheet = page.locator('dialog[data-drawer-side="right"]');
       await sheet.locator(".mentor-tab__plan").tap();
+      await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).tap();
       const shared = sheet.getByRole("region", { name: "Zajednički plan" });
       await shared.getByText("Zajednički plan dorade").tap();
       await shared.locator("summary").tap();
@@ -802,6 +803,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await skipGuide(page);
       await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
       await sheet.locator(".mentor-tab__plan").tap();
+      await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).tap();
       await shared.getByText("Zajednički plan dorade").tap();
       await shared.locator("summary").tap();
       await expect(shared.getByRole("textbox")).toHaveValue("Dodala sam izvor.");
@@ -1111,6 +1113,7 @@ test.describe("Student revision item", () => {
     await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
     const sheet = page.locator('dialog[data-drawer-side="right"]');
     await sheet.locator(".mentor-tab__plan").tap();
+    await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).tap();
     const plan = sheet.getByRole("region", { name: "Odgovori na komentare" });
     await plan.getByRole("button", { name: /Dopuni zaključak/ }).tap();
     await plan.getByRole("button", { name: "Dodaj označeni dio rada" }).tap();
@@ -1151,6 +1154,7 @@ for (const width of [390, 1440]) test("revision overview filters and opens retur
   await skipGuide(page);
   if (width < 600) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
   await page.locator(".mentor-tab__plan:visible").first().click();
+  await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).click();
   const plan = page.getByRole("region", { name: "Zajednički plan" });
   await plan.getByText("Zajednički plan dorade").click();
   await plan.getByRole("button", { name: /1\s*Za doradu/ }).click();
@@ -1207,6 +1211,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   } }));
   if (width < 600) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
   await page.locator(".mentor-tab__plan:visible").first().click();
+  await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).click();
   const plan = page.getByRole("region", { name: "Zajednički plan" });
   await plan.getByText("Zajednički plan dorade").click();
   await expect(plan.locator("summary")).toBeVisible();
@@ -1227,6 +1232,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   if (width < 600) {
     await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     await page.locator(".mentor-tab__plan:visible").first().click();
+    await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).click();
     await plan.getByText("Zajednički plan dorade").click();
     await plan.getByRole("button", { name: /Otvori sljedeću stavku/ }).click();
   }

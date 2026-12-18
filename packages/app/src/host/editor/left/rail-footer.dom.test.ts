@@ -8,6 +8,7 @@ import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 
 import { publishSessionGoal } from "../writing-session/session-goal";
 import { RailFooter } from "./LeftSectionsHost";
+import { storageKey, zagrebDay } from "./left-model";
 
 const status = vi.hoisted(() => ({ words: null as number | null }));
 
@@ -20,11 +21,11 @@ vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (orig
   useLocalWordsIfAny: () => status.words,
 }));
 
-async function footText(): Promise<string> {
+async function footText(workId?: string, now?: Date): Promise<string> {
   const mount = document.createElement("div");
   document.body.append(mount);
   const root = createRoot(mount);
-  await act(async () => { root.render(createElement(RailFooter, { range: { min: 2000, max: 2500 }, dueAt: null })); });
+  await act(async () => { root.render(createElement(RailFooter, { range: { min: 2000, max: 2500 }, dueAt: null, workId, now })); });
   // STUD-2: the button also carries the scope's label, percent and meter; the words line keeps its own element.
   const text = mount.querySelector("button[data-rail-foot] [data-foot-words]")!.textContent!;
   const head = mount.querySelector("button[data-rail-foot] [data-foot-head]")!.textContent!;
@@ -55,6 +56,24 @@ describe("rail footer", () => {
     } finally {
       publishSessionGoal(null);
       status.words = null;
+    }
+  });
+
+  // ED-OGL (sample workspace.js `progress`): with a daily goal in "Moj plan", the foot is today's words against it.
+  it("shows today's words against the plan's daily goal, counted from the first count of the day", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const now = new Date("2026-12-18T10:00:00Z");
+    localStorage.setItem(storageKey("plan", "rad-cilj"), JSON.stringify({ goal: 700 }));
+    try {
+      // The first visit of the day keeps the count it finds, so nothing is written yet.
+      expect(await footText("rad-cilj", now)).toBe("Današnji cilj0 % | 0% | 0 od 700 riječi");
+      expect(JSON.parse(localStorage.getItem(storageKey("day-start", "rad-cilj"))!)).toEqual({ day: zagrebDay(now), words: 1200 });
+      localStorage.setItem(storageKey("day-start", "rad-cilj"), JSON.stringify({ day: zagrebDay(now), words: 1000 }));
+      expect(await footText("rad-cilj", now)).toBe("Današnji cilj29 % | 29% | 200 od 700 riječi");
+      // Without a goal in the plan the foot stays the work's scope.
+      expect(await footText("rad-bez-cilja", now)).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
+    } finally {
+      localStorage.clear();
     }
   });
 

@@ -8,8 +8,9 @@
 
 import { useContext, useId, useState, type ReactNode } from "react";
 
-import { SearchField } from "@ductura/ui";
+import { Dialog, SearchField } from "@ductura/ui";
 
+import { OglInfoBox, OglScope } from "@/components/editor/ogl-dialog/parts";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { QuietButton } from "../../panels/parts";
@@ -33,9 +34,11 @@ type Props<T extends ListedSource> = {
   byChapter?: boolean;
   /** The host draws its own "Stanje literature" under the list (the prototype's one `srcMore`), so this summary is left out. */
   summaryElsewhere?: boolean;
+  /** The host's text for a work without sources (the sample's "Još nema spremljenih izvora."); the shared one by default. */
+  emptyText?: string;
 };
 
-export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false }: Props<T>) {
+export default function SourceList<T extends ListedSource>({ items, editable, onCite, rowActions, searchActions, lead, byChapter = false, summaryElsewhere = false, emptyText }: Props<T>) {
   const id = useId();
   const [query, setQuery] = useState("");
   const shown = filterSources(items, query);
@@ -74,15 +77,8 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
               >
                 {t.insertCite}
               </QuietButton>
-              <QuietButton icon="ChevronRight" aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>{t.details}</QuietButton>
+              <QuietButton icon="ChevronRight" aria-haspopup="dialog" onClick={() => setOpenRow(item.entry)}>{t.details}</QuietButton>
             </div>
-            {on ? (
-              <div className={styles.rpsX}>
-                {item.tag ? <span className={styles.tag}>{t.tags[item.tag]}</span> : null}
-                {rowActions?.(item)}
-                {item.id !== undefined ? extras.row?.(item.id) : null}
-              </div>
-            ) : null}
           </section>
         );
       })}
@@ -95,14 +91,38 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
     </section>
   );
 
+  // The sample's `srcDetails` window: what lay open under the row (kind, tag, the host's actions) is one sheet window; a click
+  // on one of the host's actions closes it first, as the sample's entries do, unless the action marks itself `data-keep-open`.
+  const detailed = openRow === null ? undefined : items.find((item) => item.entry === openRow);
+  const closeDetails = () => setOpenRow(null);
+  const detailsWindow = detailed ? (() => {
+    const cut = detailed.entry.indexOf(". ");
+    const head = cut > 0 ? detailed.entry.slice(0, cut) : detailed.entry;
+    const rest = cut > 0 ? detailed.entry.slice(cut + 2) : "";
+    const kind = detailed.tag ? t.tags[detailed.tag] : t.kindFallback;
+    return (
+      <Dialog open sheet title={t.details} onClose={closeDetails}>
+        <OglScope />
+        <OglInfoBox title={head}>{rest ? `${rest} ` : null}{detailed.uses === undefined ? kind : `${kind}, ${t.uses(detailed.uses)}`}</OglInfoBox>
+        <div className={styles.rpsX}
+          onClick={(event) => { if (!(event.target as Element).closest("[data-keep-open]")) closeDetails(); }}>
+          {detailed.tag ? <span className={styles.tag}>{t.tags[detailed.tag]}</span> : null}
+          {rowActions?.(detailed)}
+        </div>
+        {detailed.id !== undefined ? extras.row?.(detailed.id) : null}
+      </Dialog>
+    );
+  })() : null;
+
   return (
     <div className={styles.root}>
+      {detailsWindow}
       <div className={styles.toolbar}>
         <SearchField fill className={styles.search} label={t.search.replace("{n}", String(items.length))} placeholder={t.searchHint.replace("{n}", String(items.length))} value={query} onChange={setQuery} />
         {searchActions ? <div className={styles.actions}>{searchActions}</div> : null}
       </div>
       {lead}
-      {items.length === 0 ? <p className="rail-empty">{t.none}</p> : shown.length === 0 ? <p className="rail-empty">{t.noMatch}</p> : byChapter && query.trim() === "" ? (
+      {items.length === 0 ? <p className="rail-empty">{emptyText ?? t.none}</p> : shown.length === 0 ? <p className="rail-empty">{t.noMatch}</p> : byChapter && query.trim() === "" ? (
         <>
           {here.length > 0 ? group("here", t.here, here) : <p className="rail-empty">{t.hereNone}</p>}
           {elsewhere.length > 0 ? (

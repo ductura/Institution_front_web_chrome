@@ -272,7 +272,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
-            literature={({ documentId }) => <><LiteratureList assignmentId={assignmentId} /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
+            literature={({ documentId }) => <LiteratureList assignmentId={assignmentId}
+              // ED-OGL-7: "Stanje literature" opens from the sample's "Uskladi literaturu", in its window.
+              sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
@@ -337,10 +339,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // This is the current student's assignment, never infer an author for an offline frame.
               workAuthor: kept !== null ? null : displayName ?? null,
               workKind: workKindLabel(read.workType),
-              footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
+              footer: <RailFooter range={frame.range} dueAt={read.dueAt} workId={assignmentId} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
               faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
-              chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
+              chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
@@ -461,7 +463,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
 }
 
 /** V18-22-R02 (V20-11, V20-14): the list of literature in the institution's style, under the sources of the work. */
-function BibliographyMount({ documentId, assignmentId, courseId }: { documentId: string; assignmentId: string; courseId: string | null }) {
+function BibliographyMount({ documentId, assignmentId, courseId, onClose }: { documentId: string; assignmentId: string; courseId: string | null; onClose: () => void }) {
   const editor = useLocalEditor();
-  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} importElsewhere /> : null;
+  // ED-OGL-7: drawn inside the "Uskladi literaturu" window of the right panel's Izvori.
+  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} inWindow={{ onClose }} /> : null;
 }

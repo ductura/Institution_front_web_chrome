@@ -22,7 +22,7 @@
 :global(:root[data-editor-look]) .infoBox p { margin: 4px 0; font-size: .9rem; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; }
 
 /* button base of the sample (25-29), reset only as far as a <button> needs it */
-:global(:root[data-editor-look]) button.entry { border: 0; background: none; cursor: pointer; font: inherit; }
+:global(:root[data-editor-look]) button.entry { border: 0; background: none; cursor: pointer; font: inherit; block-size: auto; min-block-size: 0; }
 :global(:root[data-editor-look]) .entry {
   inline-size: 100%; display: flex; gap: 13px; align-items: center; text-align: start; padding: 13px 6px;
   border-block-end: 1px solid var(--rule-2); border-radius: 0; line-height: 1.38; color: var(--ink-2); text-decoration: none;

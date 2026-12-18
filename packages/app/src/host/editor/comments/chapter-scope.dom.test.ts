@@ -116,6 +116,32 @@ describe("comments in this chapter (ED-97)", () => {
     expect(host.querySelectorAll("li[data-cid='x1']")[0]!.textContent).toContain(t.textGone);
   });
 
+  // Sample workspace.js (comment card): a comment on a passage quotes it and offers "Doradi", which goes to the passage;
+  // a general comment has neither.
+  it("quotes the passage and offers Doradi on a comment in the text, not on a general one", async () => {
+    const base = { role: "student", kind: "q", also: [], resolved: false, confirmed: null, round: 1, ts: 1, replies: [], template: null } as const;
+    const place = { from: 60, to: 90, quote: "Izvor kaže drugačije.", lost: false };
+    const seed: Comment[] = [
+      { ...base, id: "g1", text: "Cjelina je dobra.", general: true, place: { from: 0, to: 0, quote: "", lost: true } },
+      { ...base, id: "a1", text: "Pogledaj ovo.", place },
+    ];
+    const jumps: unknown[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(seed), selection: () => null, docSize: () => 100, onJump: (p) => { jumps.push(p); } }));
+    });
+    const card = (id: string) => host.querySelector(`li[data-cid='${id}']`)!;
+    expect(card("a1").querySelector("[data-card-quote]")?.textContent).toBe("„Izvor kaže drugačije.”");
+    expect(card("g1").querySelector("[data-card-quote]")).toBeNull();
+    expect(card("g1").querySelector("[data-act='rework']")).toBeNull();
+    const rework = card("a1").querySelector<HTMLButtonElement>("[data-act='rework']")!;
+    expect(rework.textContent).toBe(t.rework);
+    await act(async () => { rework.click(); });
+    expect(jumps).toEqual([place]);
+  });
+
   // Prototype app.js `plural(n, 'komentar', 'komentara', 'komentara')`: only 1, 21, 31 ... (not 11) take the singular.
   it("says \"Još N komentara u drugim poglavljima\" with the prototype's plural", () => {
     expect(t.moreElsewhere(1)).toBe("Još 1 komentar u drugim poglavljima");

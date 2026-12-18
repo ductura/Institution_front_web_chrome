@@ -8,10 +8,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEditorExtensionsV4 } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 
-import { PREGLED_VIEW_EVENT } from "../right/pregled-view";
+import { wantedOglView } from "../../../../../../src/components/editor/commands/ogl-view-request.ts";
 import { AssistantHead } from "./AssistantHead";
 import { AssistantGuidance } from "./AssistantGuidance";
 import { guidanceHr as t } from "./guidance.messages.hr";
+
+// jsdom has no modal dialogs; the defence window opens with showModal.
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 const notice = vi.hoisted(() => ({ text: "" }));
 vi.mock("../assistant-rules/assistant-rules", async (importActual) => ({
@@ -56,20 +60,29 @@ describe("AssistantGuidance", () => {
     expect(root.textContent).toContain("Napiši esej o gradu.");
     expect(root.textContent).toContain("Pišeš vlastitim riječima.");
     expect(root.querySelector("[data-entry=outline] svg")).not.toBeNull();
-    expect(root.querySelector("[data-entry=outline]")).not.toBeNull();
     expect(root.textContent).not.toContain("·");
-    const seen: unknown[] = [];
-    document.addEventListener(PREGLED_VIEW_EVENT, (e) => seen.push((e as CustomEvent).detail), { once: true });
-    act(() => (root.querySelector("[data-entry=outline]") as HTMLElement).click());
-    expect(seen).toEqual(["nacrt"]);
+    const order = [...root.querySelectorAll("[data-entry]")].map((e) => e.getAttribute("data-entry"));
+    expect(order).toEqual(["outline", "seams", "terms", "shape", "readAloud", "helpWriting", "holes", "notes", "defense", "timer"]);
+    act(() => (root.querySelector("[data-entry=seams]") as HTMLElement).click());
+    expect(wantedOglView()).toBe("seams");
     editor.destroy();
   });
 
-  it("shows no instructions box and no rows for an empty work", () => {
+  it("shows the ten rows also for an empty work, without an instructions box", () => {
     const editor = editorOf(doc({ type: "paragraph" }));
     const root = render(h(AssistantGuidance, { editor, assignmentId: "a-1" }));
     expect(root.textContent).not.toContain(t.instructions);
-    expect(root.querySelector("[data-entry]")).toBeNull();
+    expect(root.querySelectorAll("[data-entry]").length).toBe(10);
+    editor.destroy();
+  });
+
+  it("opens the defence preparation with a question for each heading", () => {
+    const editor = editorOf(doc(heading("Uvod"), para("Tekst.")));
+    const root = render(h(AssistantGuidance, { editor, assignmentId: "a-1" }));
+    act(() => (root.querySelector("[data-entry=defense]") as HTMLElement).click());
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Objasni vlastitim riječima");
+    expect(text).toContain("Koji problem istražuješ");
     editor.destroy();
   });
 });

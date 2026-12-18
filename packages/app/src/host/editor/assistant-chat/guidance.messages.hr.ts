@@ -7,4 +7,11 @@ export const guidanceHr = {
   terms: "Česti pojmovi",
   shape: "Duljina rečenica",
   holes: "Mjesta za dopunu",
+  readAloud: "Čitaj naglas",
+  helpWriting: "Smjernice za pisanje",
+  notes: "Moje bilješke",
+  defense: "Priprema za obranu",
+  timer: "Vrijeme za pisanje",
+  close: "Zatvori",
+  noHeadings: "Rad još nema naslova poglavlja.",
 } as const;

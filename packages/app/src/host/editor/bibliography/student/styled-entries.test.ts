@@ -4,7 +4,7 @@ import { citationStyleOf } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
 import { deriveBibliography, formatCitation } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type { CanonicalDocumentV3, CitationNode, DocumentSource } from "../../../../../../editor-core/src/document/document/schema";
-import { citationToCopy, effectiveStyle, styledLiterature, toSource, withVia } from "./styled-entries";
+import { citationToCopy, effectiveStyle, entryOfSource, styledLiterature, toSource, withVia } from "./styled-entries";
 
 // Synthetic data only: invented authors, titles and publishers.
 const book = (family: string, title: string, year = 2020, extra: Record<string, unknown> = {}) =>
@@ -182,5 +182,15 @@ describe("withVia (ED-CIJELI, prototype app.js citeInner)", () => {
     expect(withVia("[3]", "Autor")).toBe("[Autor, cit. prema 3]");
     expect(withVia("(Bell, 1973)", undefined)).toBe("(Bell, 1973)");
     expect(withVia("(Bell, 1973)", "  ")).toBe("(Bell, 1973)");
+  });
+});
+
+// ED-OGL-7: the "Uskladi literaturu" window shows the entry of every source, cited or not.
+describe("entryOfSource", () => {
+  it("takes the list's own entry for a cited source and formats an uncited one", () => {
+    const withUncited = docOf([...sources, book("Cvitić", "Četvrti")], cite("s-Prvi"), cite("s-Treći"), cite("s-Drugi"));
+    expect(entryOfSource(withUncited, style("fpzg"), "s-Treći")).toBe("Anić, Ana (2020b) Treći. Zagreb: Ogledna naklada.");
+    expect(entryOfSource(withUncited, style("fpzg"), "s-Četvrti")).toBe("Cvitić, Ana (2020) Četvrti. Zagreb: Ogledna naklada.");
+    expect(entryOfSource(withUncited, style("fpzg"), "s-nema")).toBeNull();
   });
 });
