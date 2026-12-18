@@ -13,6 +13,7 @@ import {
 } from "./preferences";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as words } from "./messages.hr";
+import { usePanelSettingsRequest } from "./panel-settings-request";
 
 const WIDTHS = ["narrow", "medium", "wide"] as const satisfies readonly PanelSize[];
 type Width = (typeof WIDTHS)[number];
@@ -54,6 +55,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
   onWidth?: (width: Width, reset?: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  usePanelSettingsRequest(side, () => setOpen(true));
   const opener = useRef<HTMLButtonElement>(null);
   // The left opener sits in "Prikaz", a menu that closes when the dialog opens: focus goes back to "Prikaz" itself then.
   const close = () => {

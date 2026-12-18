@@ -20,6 +20,16 @@ describe("editor shortcuts", () => {
     expect(shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.keys))).toContain("Ctrl+F");
   });
 
+  it("answers the sample's Alt+M and Alt+F as additions, and only without Ctrl or Cmd (ED-OGL-3)", () => {
+    expect(key({ key: "m", altKey: true })).toBe("comment");
+    expect(key({ key: "F", altKey: true })).toBe("focus");
+    expect(key({ key: "m", altKey: true, ctrlKey: true })).toBeNull();
+    expect(key({ key: "f", altKey: true, shiftKey: true })).toBeNull();
+    const keys = shortcutGroups(true).flatMap(({ items }) => items.map((item) => item.keys));
+    expect(keys).toContain("Ctrl+Alt+M ili Alt+M");
+    expect(keys).toContain("Ctrl+. ili Alt+F");
+  });
+
   it("leaves composing, taken and different chords to their owner", () => {
     const chord = { key: "k", ctrlKey: true };
     expect(key({ ...chord, isComposing: true })).toBeNull();

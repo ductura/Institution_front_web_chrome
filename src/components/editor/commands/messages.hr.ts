@@ -21,6 +21,13 @@ export const editorCommandsHr = {
   cleanText: "Čisti tekst: sakrij ili prikaži savjete",
   stash: "Odloži",
   toFootnote: "U fusnotu",
+  // ED-OGL-3 (prototype tools.js moveUp, moveDown, transform): labels as in the sample.
+  moveParagraphUp: "Pomakni odlomak gore",
+  moveParagraphDown: "Pomakni odlomak dolje",
+  changeSelection: "Promijeni odabir",
+  caseUp: "Promijeni odabir: VELIKA SLOVA",
+  caseLow: "Promijeni odabir: mala slova",
+  caseFirst: "Promijeni odabir: Početno veliko slovo",
   history: "Povijest rada",
   insertHint: "umetni",
   citeHint: "umetni iz izvora",
@@ -67,4 +74,22 @@ export const editorCommandsHr = {
   writingStart: "Sesija pisanja: započni",
   writingEnd: "Sesija pisanja: završi",
   defenceSkeleton: "Kostur za obranu",
+  // ED-OGL-3: the reasons and hints of the sample's entries in "Svi alati" (palette.ts sampleActions).
+  sample: {
+    notHere: "nije dostupno na ovoj stranici",
+    outsideEditor: "otvara se s popisa radova",
+    newSchema: "dolazi s novom verzijom rada",
+    readAloudHint: "odlomak s kursorom",
+    cursorParagraph: "odlomak s kursorom",
+    inLink: "kursor u poveznici",
+  },
+  // ED-OGL-3 §2.1: the sample's "Svi alati" dialog (tools.js palette).
+  allTools: {
+    title: "Svi alati",
+    search: "Pretraži naredbe",
+    placeholder: "Upiši naziv alata…",
+    empty: "Nema rezultata.",
+    close: "Zatvori",
+    recent: "Nedavno",
+  },
 } as const;

@@ -16,3 +16,4 @@ export * from "./toc";
 export * from "./move";
 export * from "./editor";
 export * from "./sentence-move";
+export * from "./move-paragraph";

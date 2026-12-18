@@ -2,12 +2,16 @@
 
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEditorState } from "@tiptap/react";
-import { Button, CommandPalette, ShortcutsDialog } from "@ductura/ui";
+import { Button, ShortcutsDialog } from "@ductura/ui";
 
+import { requestFocusMode } from "../layout-prefs/focus-mode";
+import { requestPanel } from "../layout-prefs/open-panel";
+import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
 import { FindRow } from "../find/FindRow";
 import { FindReplaceDialog } from "../find-replace/FindReplaceDialog";
 import { BelowBar, BelowBarTarget } from "../layout-prefs/below-bar";
+import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { paletteActions } from "./palette";
@@ -57,6 +61,14 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
         (studentStop ?? toolbar.current?.querySelector<HTMLElement>("[data-roving][tabindex='0']:enabled, [data-command-trigger]:enabled"))?.focus();
         return;
       }
+      // ED-OGL-3: Alt+M asks for a comment on the selected text, Alt+F switches the focus mode, as the palette does.
+      if (action === "comment" || action === "focus") {
+        if (dialog !== null || (action === "comment" && (!editor.isEditable || editor.state.selection.empty))) return;
+        event.preventDefault();
+        if (action === "focus") requestFocusMode();
+        else { requestPanel("comments"); askComment(""); }
+        return;
+      }
       if (action === "find") {
         if (dialog !== null) return;
         event.preventDefault();
@@ -104,8 +116,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       </div>
       {editor && finding ? <BelowBar><div data-find-replace=""><FindRow editor={editor} onClose={closeFind} /></div></BelowBar> : null}
       {editor ? <FindReplaceDialog editor={editor} open={findDialog} onClose={() => setFindDialog(false)} /> : null}
-      <CommandPalette open={!!editor && dialog === "palette"} commands={actions} inputLabel={t.paletteLabel}
-        placeholder={t.palettePlaceholder} onClose={close}
+      <AllToolsDialog open={!!editor && dialog === "palette"} commands={actions} onClose={close}
         onRun={(id) => actions.find((action) => action.id === id && !action.disabled)?.run?.()} />
       <ShortcutsDialog open={!!editor && dialog === "shortcuts"} groups={shortcutGroups(editable ?? false)} onClose={close} />
     </>

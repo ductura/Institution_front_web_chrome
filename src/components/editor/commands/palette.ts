@@ -23,6 +23,14 @@ import { BLOCK_STYLES, stateOf, TOOLS } from "../EditorToolbarFor";
 import { convertBlock, copyText, insertHole } from "../toolbar-menu";
 import { editorSpellingHr } from "../spelling/messages.hr";
 import { editorCommandsHr as text } from "./messages.hr";
+import { groupOf } from "./palette-groups";
+import { sampleDoorsA } from "./palette-sample-a";
+import { SAMPLE_COMMANDS, sampleEntryId, type SampleCommand } from "./sample-commands";
+import { sampleDoorsB } from "./palette-sample-b";
+import { readingOf } from "../../../../packages/app/src/host/editor/read-aloud/ReadAloudHost";
+import { addParagraphVariant } from "../../../../packages/app/src/host/editor/toolbar/paragraph-tools";
+import { moveSentenceFromMenu } from "../../../../packages/app/src/host/editor/sentence/sentence-menu";
+import { linkActive, removeLink } from "../../../../packages/app/src/host/editor/link/link-commands";
 import { requestHelpView } from "../help/help-request";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askPrintPreview } from "../print-export/print-event";
@@ -58,7 +66,8 @@ const READABLE = new Set(["tab:sources", "tab:comments", "tab:review", "tab:work
 export function paletteActions(editor: Editor, showShortcuts: () => void, openFind?: () => void): Action[] {
   const state = stateOf(editor);
   const action = (id: string, label: string, run?: () => void, hint?: string, disabled = !run): Action => ({
-    id, label, run, hint, disabled, group: text.palette,
+    id, label, run, hint, disabled, // A read-only work has no Pisanje: its structure view stands under Pregled, as the sample lists it.
+    group: !state.editable && id === "outline" ? "Pregled" : groupOf(id, text.palette),
   });
   const edit = (fn: () => void) => () => {
     if (!editor.isDestroyed && editor.isEditable) fn();
@@ -88,6 +97,9 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // ED-CIJELI (toolbar2.js CMD: stash, toFn, t2Clean): the selection actions of the bubble, and "Čisti tekst".
     action("stash", text.stash, later(edit(() => { requestSelectionAction("stash"); })), text.selectedText, !state.editable || !selected),
     action("toFootnote", text.toFootnote, later(edit(() => { requestSelectionAction("toFootnote"); })), text.selectedText, !state.editable || !selected),
+    action("moveParagraphUp", text.moveParagraphUp, later(edit(() => { requestSelectionAction("moveParagraphUp"); })), undefined, !state.editable),
+    action("moveParagraphDown", text.moveParagraphDown, later(edit(() => { requestSelectionAction("moveParagraphDown"); })), undefined, !state.editable),
+    ...(["caseUp", "caseLow", "caseFirst"] as const).map((id) => action(id, text[id], later(edit(() => { requestSelectionAction(id); })), text.selectedText, !state.editable || !selected)),
     action("cleanText", text.cleanText, edit(() => { requestCleanToggle(); }), "Ctrl+Alt+H"),
     // ED-CIJELI (toolbar2.js CMD): the rest of the prototype's list. Each goes through a door the page already has; the ones
     // with none are shown disabled with the reason, never faked.
@@ -148,7 +160,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
   ];
   return [
     // ED-46 (P2-18): a submitted work lists only what it still allows, not a page of disabled writing tools.
-    ...(state.editable ? commands : commands.filter(({ id }) => READABLE.has(id))),
+    ...(state.editable ? [...commands, ...sampleActions(editor, commands, later, edit)] : commands.filter(({ id }) => READABLE.has(id))),
     // Chapters and sources come with a typed query only (prototype: "Poglavlja" and "Izvori" under the commands).
     ...numberedHeadings(editor.state.doc).filter(({ title }) => title).map(({ pos, title, number }): Action => ({
       id: `heading:${pos}`, group: text.chapters, label: `${number} ${title}`.trim(), hint: text.goTo, searchOnly: true,
@@ -158,6 +170,56 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     })),
     ...(state.editable ? sourceActions(editor) : []),
   ];
+}
+
+/** A link or button of the page that answers a sample entry, read when the palette opens. */
+const pageControl = (selector: string): HTMLElement | null =>
+  typeof document === "undefined" ? null : document.querySelector<HTMLElement>(selector);
+
+const TOOLBAR_MENU = (tool: string) => `[data-tool="${tool}"] button[aria-haspopup], button[data-tool="${tool}"][aria-haspopup]`;
+const SUBMIT_LINK = 'a[href$="/predaja"]';
+
+/** The reason a student reads beside a sample entry the page cannot run. */
+function sampleHint(entry: SampleCommand): string {
+  if (entry.ours) return text.sample.notHere;
+  if (entry.reason === "izvan editora") return text.sample.outsideEditor;
+  if (entry.reason?.startsWith("ED-OGL-POPISI")) return text.sample.newSchema;
+  return text.notAvailable;
+}
+
+/**
+ * ED-OGL-3: every entry of the sample's palette in its own group, where no command of ours already stands there. An
+ * entry one of ours answers in another group (Novo poglavlje under Umetanje) runs that command; an entry with a door on
+ * the page runs through it; the rest are listed disabled with the reason, never faked.
+ */
+function sampleActions(editor: Editor, commands: readonly Action[], later: (fn?: () => void) => (() => void) | undefined,
+  edit: (fn: () => void) => () => void): Action[] {
+  const present = new Map(commands.map((command) => [command.id, command]));
+  const editable = editor.isEditable;
+  const doors: Record<string, Pick<Action, "run" | "hint" | "disabled"> | undefined> = {
+    ...sampleDoorsB(later),
+    lekta: dialogOffered("lekta") ? { run: later(() => { requestDialog("lekta"); }) } : undefined,
+    page: dialogOffered("pageFormat") ? { run: later(() => { requestDialog("pageFormat"); }) } : undefined,
+    export: pageControl(TOOLBAR_MENU("export")) ? { run: later(() => openToolbarMenu("export")) } : undefined,
+    // The top bar's "Predaja rada": its click opens the submission dialog where the page holds one, else the steps.
+    submit: pageControl(SUBMIT_LINK) ? { run: later(() => { pageControl(SUBMIT_LINK)?.click(); }) } : undefined,
+    readAloud: { run: later(() => { if (!editor.isDestroyed) readingOf(editor).read("paragraph"); }), hint: text.sample.readAloudHint },
+    variant: { run: later(edit(() => { addParagraphVariant(editor); })), hint: text.sample.cursorParagraph, disabled: !editable },
+    sentenceUp: { run: later(edit(() => { moveSentenceFromMenu(editor, "up"); })), hint: "Alt+↑", disabled: !editable },
+    sentenceDown: { run: later(edit(() => { moveSentenceFromMenu(editor, "down"); })), hint: "Alt+↓", disabled: !editable },
+    unlink: { run: edit(() => { removeLink(editor); }), hint: text.sample.inLink, disabled: !editable || !linkActive(editor) },
+    ...sampleDoorsA(editor, later),
+  };
+  return SAMPLE_COMMANDS.flatMap((entry): Action[] => {
+    const own = entry.ours ? present.get(entry.ours) : undefined;
+    if (own && own.group === entry.group) return [];
+    const base = { id: sampleEntryId(entry), label: entry.name, group: entry.group };
+    if (own) return [{ ...own, ...base }];
+    const door = entry.ours ? undefined : doors[entry.id];
+    if (door?.run) return [{ ...base, run: door.run, hint: door.hint, disabled: door.disabled ?? false }];
+    if (door?.hint) return [{ ...base, hint: door.hint, disabled: true }];
+    return [{ ...base, hint: sampleHint(entry), disabled: true }];
+  });
 }
 
 /** "Izvori": each source of the work, found by author, year or title; Enter cites it where the cursor is. */
