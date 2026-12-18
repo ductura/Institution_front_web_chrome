@@ -1,0 +1,56 @@
+# PIL-A11Y-RUCNO: djelomični nalaz, tipkovnica i axe (18. 12. 2026.)
+
+Zadatak: PIL-A11Y-RUCNO. **Ovo je djelomični rezultat.** Provjera čitačem zaslona NVDA nije napravljena i nije zamijenjena ovim prolazom. Ostaje otvoreni BLOK, a zadatak se ne zatvara (odluka orkestratora od 18. 12.).
+
+## Što je stvarno provjereno, a što nije
+
+| Dio | Stanje |
+|---|---|
+| NVDA + Chrome | **Nije napravljeno.** Prvi pokušaj 18. 12. prekinut je jer je SRV pao usred prolaza (BLOK na #2074). Ostaje BLOK. |
+| Tipkovnica (Tab, Shift+Tab, Enter, razmaknica, Esc) | Napravljeno automatski: Playwright i headless Chromium, samo tipke, bez klikova mišem. Bilježe se fokus nakon svakog Taba, zamke fokusa, dijalozi i žive regije. |
+| Stablo pristupačnosti (uloga, naziv, stanje fokusiranog elementa) | Napravljeno kroz CDP (`Accessibility.getPartialAXTree`), dakle ono što bi čitač zaslona dobio, ali bez stvarnog čitača. |
+| axe-core (WCAG 2.0/2.1 A i AA) | Napravljeno na 13 zaslona. |
+| Kontrast izvan axea, zum 200/400 %, mobilne širine | Nije napravljeno u ovom prolazu. Vidi [wcag-rucno-2611](wcag-rucno-2611.md) za raniju provjeru. |
+
+Stog: lokalno, SRV `3d53760`, WEB `6b8fdc4`, Preloader `0a8fd67`, edge `:8000`, lažni OIDC `:8090` (simulator, samo lokalno). Svi podaci su izmišljeni (demo seed).
+
+## Pokriveni tokovi
+
+| Tok | Koraci (sve tipkovnicom) | Ishod |
+|---|---|---|
+| Prijava (student, nastavnik, admin) | `/ulaz` → `/aplikacija/prijava` → „Prijava sustavom AAI@EduHr” → odabir računa u simulatoru | PROLAZ |
+| Početna studenta | uvodni dijalog (fokus u dijalogu, Tab ostaje u dijalogu, Esc zatvara), hod 70 Tabova i Shift+Tab | PROLAZ uz N2 i N3 |
+| Editor | otvaranje rada, vodič „Prvi koraci” (Preskoči vodič), pisanje u „Tekst rada”, spremanje (živa regija „Spremljeno na poslužitelju.”), Ctrl+S, izlaz iz teksta Tabom | PROLAZ uz N3 |
+| Predaja | „Predaj rad” (dijalog, zamka u dijalogu ispravna, Esc vraća fokus na okidač), spremanje izjave, kvačica „Potvrđujem izjavu”, potvrda „Predati rad?”, stranica potvrde | PROLAZ uz N1 |
+| Pregled nastavnika | Moji kolegiji → brzi put → rad studenta → Komentari → Komentar → polje „Komentar za studenta” → dodavanje (živa regija „Komentar je dodan…”) | PROLAZ uz N2 i N3 |
+| Administracija ustanove | `/ustanova/pregled`, `/ustanova/kolegiji`, `/ustanova/zavrsni-radovi` | PROLAZ uz N2 |
+
+**axe:** 0 povreda na svih 13 provjerenih zaslona: prijava ×3, početna studenta, editor, potvrda predaje, Moji kolegiji, brzi put, rad studenta (nastavnik), tri stranice ustanove.
+
+**Zamke fokusa:** nema ih. Svaki hod Tabom kroz stranicu vraća se kroz `body` na početak. U modalnim dijalozima Tab ostaje u dijalogu, kako i treba.
+
+## Nalazi
+
+| ID | Nalaz | WCAG 2.1 | Težina | Gdje |
+|---|---|---|---|---|
+| N1 | Nakon razmaknice na kvačici „Potvrđujem izjavu” fokus pada na `body`. Korisnik tipkovnice i čitača zaslona gubi mjesto na stranici i mora krenuti od početka. | 2.4.3 Redoslijed fokusa (A) | visoka | predaja, izjava (`packages/app/src/host/student/submission/declaration/**`) |
+| N2 | Pretraživačka polja nemaju vidljiv okvir fokusa na samom elementu (ni `outline` ni `box-shadow`): „Traži zadatke” (početna studenta), „Pretraži popis” (Moji kolegiji), „Kolegij, nastavnik ili grupa” (ustanova, kolegiji). Moguće je da okvir crta omotač (`:focus-within`), a heuristika to ne vidi, pa nalaz treba potvrditi okom. | 2.4.7 Vidljiv fokus (AA) | srednja (dok se ne potvrdi) | `packages/app/src/host/shared/Grouped.tsx`, `packages/app/src/host/institution/InstitutionPanels.tsx` |
+| N3 | Nakon otvaranja editora, nakon otvaranja rada kod nastavnika i nakon zatvaranja uvodnog dijaloga Escom fokus je na `body`, a ne na naslovu ili glavnom sadržaju. Čitač zaslona ne javlja da je stranica promijenjena. | 2.4.3 Redoslijed fokusa (A) | srednja | editor (`packages/app/src/host/editor/**`), rad kod nastavnika (`packages/app/src/host/teacher/n06/**`), uvodni dijalog početne |
+| N4 | Uvodni dijalog fokusira naslov „Ovdje su Vaši zadaci” bez vidljivog okvira. Programski fokus na naslovu (`tabindex=-1`) smije biti bez okvira, pa je ovo samo napomena za NVDA provjeru. | – | napomena | početna studenta |
+
+Uz to su provjereni i prolaze: „Preskoči na sadržaj” na svim zaslonima, nazivi svih kontrola u hodu (nijedna bez naziva), `lang="hr"`, naslov stranice i orijentiri u editoru (`header`, `nav` ×3, `aside` ×2, `main`, `footer`) te žive regije za spremanje, predaju i dodani komentar.
+
+## Prijedlozi zadataka
+
+| ID | Repo | Linija | Opis | Putanje | Rizik |
+|---|---|---|---|---|---|
+| A11Y-IZJAVA-FOKUS | WEB | Studentska (-LOGIKA) | N1: fokus ostaje na kvačici izjave nakon potvrde i spremanja. Uz to e2e test tipkovnicom. | `packages/app/src/host/student/submission/declaration/**` | nije kritično |
+| A11Y-PRETRAGA-FOKUS | WEB | Design Studio (-IZGLED) | N2: prvo potvrditi okom. Ako okvira nema, dodati vidljiv fokus pretraživačkim poljima iz tokena (`packages/ui`). | `packages/app/src/host/shared/Grouped.tsx`, `packages/app/src/host/institution/InstitutionPanels.tsx`, `packages/ui` | nije kritično, vizual (lokalno) |
+| A11Y-FOKUS-NAKON-NAVIGACIJE | WEB | Lab-editor (editor), Nastavnička (rad), Studentska (uvod) | N3: nakon otvaranja zaslona i zatvaranja dijaloga fokus ide na `h1` ili `main`. | `packages/app/src/host/editor/**`, `packages/app/src/host/teacher/n06/**`, početna studenta | nije kritično |
+
+Nalazi iz editora (N3, dio editora) idu Lab-editoru.
+
+## Otvoreno
+
+- **NVDA BLOK**: prolaz istim tokovima s NVDA-om u Chromeu (najave, načini čitanja, tablice, žive regije). Dok se to ne napravi, PIL-A11Y-RUCNO ostaje otvoren.
+- Skripta prolaza i sirovi zapis (`zapis.jsonl`) nalaze se lokalno kod Graditelja i nisu u repou.
