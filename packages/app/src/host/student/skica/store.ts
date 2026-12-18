@@ -1,5 +1,5 @@
 // Device-only store of skice: list entries and their hash chains. Nothing here is sent anywhere.
-import { appendRecord, outgoingDelete, randomSalt, type SkicaOp, type SkicaRecord } from "./chain.ts";
+import { appendRecord, outgoingOp, randomSalt, type SkicaOp, type SkicaRecord } from "./chain.ts";
 
 export type SkicaMeta = { readonly id: string; readonly title: string; readonly updatedAt: number };
 
@@ -80,14 +80,10 @@ export class SkicaStore {
   append(id: string, change: { kind: "insert"; at: number; text: string } | { kind: "delete"; at: number; deleted: string }, now: number): Promise<SkicaRecord> {
     const run = async (): Promise<SkicaRecord> => {
       const chain = this.chain(id);
-      let op: SkicaOp;
-      let secret;
-      if (change.kind === "insert") op = change;
-      else {
-        const salt = randomSalt();
-        op = await outgoingDelete(change.at, change.deleted, salt);
-        secret = { salt, deleted: change.deleted };
-      }
+      const text = change.kind === "insert" ? change.text : change.deleted;
+      const salt = randomSalt();
+      const op: SkicaOp = await outgoingOp(change.kind, change.at, text, salt);
+      const secret = { salt, text };
       const record = await appendRecord(chain, op, now, secret);
       this.storage.setItem(this.key(`chain:${id}`), JSON.stringify([...chain, record]));
       this.writeList(this.list().map((m) => (m.id === id ? { ...m, updatedAt: now } : m)));

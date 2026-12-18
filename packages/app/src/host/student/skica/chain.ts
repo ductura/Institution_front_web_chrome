@@ -6,18 +6,18 @@ import { canonicalizeJcs } from "../../../../../editor-core/src/document/forensi
 
 /** What a record says about the text. Deleted text is described, never carried (variant B, Daniel 18. 12.). */
 export type SkicaOp =
-  | { readonly kind: "insert"; readonly at: number; readonly text: string }
+  | { readonly kind: "insert"; readonly at: number; readonly length: number; readonly saltedHash: string }
   | { readonly kind: "delete"; readonly at: number; readonly length: number; readonly saltedHash: string };
 
-/** Stays on the device only: the salt and the deleted text behind a delete's `saltedHash`. */
-export type SkicaSecret = { readonly salt: string; readonly deleted: string };
+/** Stays on the device only: the salt and the text (inserted or deleted) behind an op's `saltedHash`. */
+export type SkicaSecret = { readonly salt: string; readonly text: string };
 
 /**
  * PROVISIONAL (variant B): the exact shape of a deletion's outgoing form is final only with the Lab#124 fix.
  * Keep every change of it inside `outgoingDelete` and `SkicaOp`.
  */
-export async function outgoingDelete(at: number, deleted: string, salt: string): Promise<Extract<SkicaOp, { kind: "delete" }>> {
-  return { kind: "delete", at, length: deleted.length, saltedHash: await sha256WebCrypto(canonicalizeJcs({ salt, deleted })) };
+export async function outgoingOp(kind: "insert" | "delete", at: number, text: string, salt: string): Promise<SkicaOp> {
+  return { kind, at, length: text.length, saltedHash: await sha256WebCrypto(canonicalizeJcs({ salt, text })) };
 }
 
 export type SkicaRecord = {
@@ -53,9 +53,9 @@ export async function findBreak(chain: readonly SkicaRecord[]): Promise<number> 
   for (let i = 0; i < chain.length; i++) {
     const r = chain[i]!;
     if (r.seq !== i || r.prev !== prev || r.hash !== (await recordHash(r))) return i;
-    if (r.op.kind === "delete" && r.secret) {
-      const again = await outgoingDelete(r.op.at, r.secret.deleted, r.secret.salt);
-      if (again.saltedHash !== r.op.saltedHash || again.length !== r.op.length) return i;
+    if (r.secret) {
+      const again = await outgoingOp(r.op.kind, r.op.at, r.secret.text, r.secret.salt);
+      if (again.kind !== r.op.kind || (again as { saltedHash: string }).saltedHash !== r.op.saltedHash || (again as { length: number }).length !== r.op.length) return i;
     }
     prev = r.hash;
   }
@@ -83,7 +83,8 @@ export const noopSidroSender: SkicaSidroSender = { async send() {} };
  * Seam for "Pridruži zadatku" (later task): the only thing joining may read is the outgoing form.
  * Not wired to any UI or server yet.
  */
-export type SkicaJoinSource = { readonly skicaId: string; readonly records: ReturnType<typeof outgoingOf> };
-export function prepareJoinSource(skicaId: string, chain: readonly SkicaRecord[]): SkicaJoinSource {
-  return { skicaId, records: outgoingOf(chain) };
+export type SkicaJoinSource = { readonly skicaId: string; readonly finalText: string; readonly records: ReturnType<typeof outgoingOf> };
+/** Joining sends the final text of the work and the chain without secrets: no operation carries text. */
+export function prepareJoinSource(skicaId: string, chain: readonly SkicaRecord[], finalText = ""): SkicaJoinSource {
+  return { skicaId, finalText, records: outgoingOf(chain) };
 }

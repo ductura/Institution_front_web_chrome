@@ -46,7 +46,23 @@ describe("skica hash chain", () => {
     expect(await findBreak([chain[0]!, { ...del, op: { ...del.op, length: 3 } as never }, chain[2]!])).toBe(1);
     expect(await findBreak([chain[0]!, { ...del, op: { ...del.op, saltedHash: "f".repeat(64) } as never }, chain[2]!])).toBe(1);
     // a secret that does not match the hash is caught on the device
-    expect(await findBreak([chain[0]!, { ...del, secret: { salt: del.secret!.salt, deleted: "drugo" } }, chain[2]!])).toBe(1);
+    expect(await findBreak([chain[0]!, { ...del, secret: { salt: del.secret!.salt, text: "drugo" } }, chain[2]!])).toBe(1);
+  });
+
+  it("text typed and then deleted appears nowhere in the outgoing form, neither insert nor delete", async () => {
+    const store = new SkicaStore(memoryStorage(), "a".repeat(64), () => "s2");
+    const id = store.create(1).id;
+    const typed = "privremeni odlomak";
+    await store.append(id, { kind: "insert", at: 1, text: typed }, 2);
+    await store.append(id, { kind: "delete", at: 1, deleted: typed }, 3);
+    const chain = store.chain(id);
+    expect(chain[0]!.op).toMatchObject({ kind: "insert", length: typed.length });
+    expect(chain[0]!.op).not.toHaveProperty("text");
+    const outgoing = JSON.stringify(prepareJoinSource(id, chain, "konačni tekst"));
+    expect(outgoing).not.toContain(typed);
+    expect(outgoing).not.toContain(chain[0]!.secret!.salt);
+    expect(outgoing).toContain("konačni tekst");
+    expect(await verifyChain(chain)).toBe(true);
   });
 
   it("the outgoing records still verify without the secret", async () => {
@@ -58,7 +74,7 @@ describe("skica hash chain", () => {
 
   it("the default sidro sender does nothing", async () => {
     await expect(noopSidroSender.send("x", "h")).resolves.toBeUndefined();
-    const chain = [await appendRecord([], { kind: "insert", at: 0, text: "a" }, 1)];
+    const chain = [await appendRecord([], { kind: "insert", at: 0, length: 1, saltedHash: "h" }, 1)];
     expect(chain[0]!.seq).toBe(0);
   });
 });
