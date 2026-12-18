@@ -81,24 +81,24 @@ export function flyPin(source: HTMLElement, href: string): void {
     const ny = dx / length;
     const side = ny > 0 ? -1 : 1;
     const steps = 8;
-    const frames: Keyframe[] = [];
+    const path: Keyframe[] = [];
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const bend = 4 * t * (1 - t) * lift * side;
       const x = dx * t + nx * bend;
       const y = dy * t + ny * bend;
       const scale = 1 + (to.width / Math.max(from.width, 1) - 1) * t;
-      frames.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(3)})`, opacity: t > 0.85 ? (1 - t) / 0.15 : 1, offset: t });
+      path.push({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${scale.toFixed(3)})`, opacity: t > 0.85 ? (1 - t) / 0.15 : 1, offset: t });
     }
     copy = mark.cloneNode(true) as HTMLElement;
     copy.setAttribute("aria-hidden", "true");
     copy.removeAttribute("id");
     Object.assign(copy.style, {
-      position: "fixed", left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px`,
+      position: "fixed", inset: `${from.top}px auto auto ${from.left}px`, width: `${from.width}px`, height: `${from.height}px`,
       margin: "0", pointerEvents: "none", zIndex: "2147483000", filter: "none", opacity: "1", transformOrigin: "center",
     });
     document.body.appendChild(copy);
-    const flight = copy.animate(frames, { duration: FLIGHT_MS, easing: EASE, fill: "forwards" });
+    const flight = copy.animate(path, { duration: FLIGHT_MS, easing: EASE, fill: "forwards" });
     parts.push(flight);
     // In the last part the row takes the emphasis.
     const arrive = row.animate(
