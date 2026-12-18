@@ -255,14 +255,27 @@
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
 }
 
-/* ED-OGL-5 (sample mobile.css, max-width 1200 px): the tighter gaps of the tabs, filters, card foot and person row. */
+/* ED-OGL-1 and ED-OGL-5: the sample's mobile.css values for the right panel, literally (1200, 1090, 760, 382, low landscape). */
 @media (max-width: 1200px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs { --mentor-pad: 13px; }
   :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 10px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { column-gap: 13px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { gap: 9px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] { gap: 10px; }
 }
-/* ED-OGL-5 (sample mobile.css, max-width 760 px): the tab bar is 58 px. */
+@media (max-width: 1090px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs { --mentor-pad: 16px; }
+}
 @media (max-width: 760px) {
   :root[data-editor-look] [data-panel-scroll] .right-tabs__list { block-size: 58px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block: 12px 17px; }
+}
+@media (max-width: 382px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 8px; gap: 2px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__tab { font-size: .685rem; }
+}
+@media (max-height: 540px) and (max-width: 920px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { block-size: 46px; }
+  :root[data-editor-look] [data-panel-scroll] .right-tabs .right-tabs__panel { padding-block-start: 8px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 4px; }
 }

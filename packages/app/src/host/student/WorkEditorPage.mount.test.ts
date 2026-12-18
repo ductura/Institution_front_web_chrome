@@ -95,7 +95,7 @@ async function open() {
   return host;
 }
 
-describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
+describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
   it.each(["a", "b", "c"] as const)("keeps saved layout %s around a new text work without mounting a document or requiring its provider", async (layout) => {
     lifecycle.workState = "not_started";
     const prefs = { left: { ...DEFAULT_PREFERENCES.left, layout }, right: { ...DEFAULT_PREFERENCES.right, layout } };

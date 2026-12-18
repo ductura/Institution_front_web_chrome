@@ -222,7 +222,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
         context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska" || frame.variant === "prazno"} compact={frame.variant === "puno"}
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska" || frame.variant === "prazno"}
+        inertReason={frame.variant === "prazno" ? workText.notStarted : undefined} compact={frame.variant === "puno"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
       // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
@@ -368,7 +369,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <StartWorkWorkspace assignmentId={assignmentId} base={base} title={read.title}
           byline={{ kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }}
           header={topBar} headerNote={practiceNote} onOpened={() => setAttempt((n) => n + 1)}
-          status={<FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={workText.newWork} />} length={length} withNet />} /> });
+          range={frame.range} profile={institutionSlug ? institutionSlug.toUpperCase() : null} /> });
       }
       const submission = frame.variant === "predano"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })

@@ -40,6 +40,8 @@ export type WorkspaceTopBarProps = {
   readonly readOnly?: boolean;
   /** No document is open yet: writing modes, mentor view and submission wait for it. */
   readonly inert?: boolean;
+  /** ED-OGL-1: why the bar is inert, said in the tooltip of every control that waits (absent: no tooltip of its own). */
+  readonly inertReason?: string;
   /**
    * WEB-NUZ-PREDAJA-1 (P-17): a hook of the host that counts what is left before the submission
    * (the rehearsal's "Što još fali"); null while it cannot say. Constant for the bar's life.
@@ -141,6 +143,7 @@ export function WorkspaceTopBarView({
   now,
   readOnly = false,
   inert = false,
+  inertReason,
   online,
   theme,
   onTheme,
@@ -175,14 +178,14 @@ export function WorkspaceTopBarView({
         <div className={styles.center}>{center}</div>
         <nav className={styles.tabs} aria-label={MODES.label}>
           <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || readOnly} onClick={review?.resume ?? (() => reading?.change(false))} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
+            disabled={inert || readOnly} title={inert ? inertReason : undefined} onClick={review?.resume ?? (() => reading?.change(false))} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
           <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || (!reading && !readOnly)} onClick={() => readOnly ? review?.resume() : reading?.change(true)} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
+            disabled={inert || (!reading && !readOnly)} title={inert ? inertReason : undefined} onClick={() => readOnly ? review?.resume() : reading?.change(true)} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
           {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
           <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
             disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { reading?.change(false); requestPanel("review"); }}
             aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
-            title={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
+            title={inert && inertReason ? inertReason : before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
             <Icon name="check" />{MODES.check}
           </button>
         </nav>
@@ -210,9 +213,9 @@ export function WorkspaceTopBarView({
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
             {/* Package `.role`: "Mentor" is "Kako vidi nastavnik"; the switch's own link (out of sight in this bar) leads there. */}
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={MODES.teacher} disabled={inert}
-              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" />{MODES.mentor}</button>
-            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} online={online} before={before} name={MODES.submit} onTab />
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={inert && inertReason ? inertReason : MODES.teacher} aria-label={MODES.mentor} disabled={inert}
+              onClick={() => { document.querySelector<HTMLAnchorElement>(`[data-shell-mode="write"] a[aria-label="${MODES.teacher}"]`)?.click(); }}><Icon name="eye" /><span>{MODES.mentor}</span></button>
+            <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
             {end}
           </span>
         </div>
@@ -260,8 +263,8 @@ export function WorkspaceTopBarView({
  * the reason beside it, never a link that fails. Nothing on a read only work.
  */
 export function WorkSubmitEntryView({
-  assignmentId, base = "", readOnly = false, inert = false, online, before = null, name, onTab = false,
-}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert"> & { online: boolean; before?: number | null; name?: string; onTab?: boolean }) {
+  assignmentId, base = "", readOnly = false, inert = false, inertReason, online, before = null, name, onTab = false,
+}: Pick<WorkspaceTopBarProps, "assignmentId" | "base" | "readOnly" | "inert" | "inertReason"> & { online: boolean; before?: number | null; name?: string; onTab?: boolean }) {
   // STUD-3: in the one bar the count sits on the Provjera tab and the button carries the send icon; the name still says it.
   const things = before !== null && before > 0 ? beforeCountText(before) : null;
   const count = onTab || before === null || before <= 0 ? null : before;
@@ -278,7 +281,7 @@ export function WorkSubmitEntryView({
   // STUD-1: on a phone the button is the package's "Predaj rad" with the send icon (the name read aloud stays the whole one).
   const body = <>{sendIcon}{names}<span className={styles.phoneLabel} aria-hidden="true">{rehearsal.submitPhone}</span></>;
   if (readOnly) return null;
-  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole}>{body}</button>;
+  if (inert) return <button type="button" className={`${styles.btn} ${styles.pri}`} aria-disabled="true" aria-label={whole} title={inertReason}>{body}</button>;
   if (!online) {
     return (
       <span className={styles.submit}>
