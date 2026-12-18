@@ -41,7 +41,7 @@ export const stemHr = {
     donePackage: (n: number) => `Preuzet je rad.zip (rad.tex i slike: ${n}).`,
     imageSignedOut: "Odjavljeni ste, pa slike nije moguće preuzeti. Prijavite se i pokušajte ponovno.",
     imageUnreadable: "Neka slika rada trenutačno se ne može pročitati, pa izvoz nije napravljen. Pokušajte ponovno.",
-    imageMismatch: "Neka slika ne odgovara spremljenoj, pa izvoz nije napravljen.",
+    imageMismatch: "Neka slika u radu nije ista kao pri umetanju, pa izvoz nije napravljen.",
     packageTooBig: "Slike rada zajedno su prevelike za jedan paket.",
     imagePlaceholder: "Ovdje ide slika (nije uključena u izvoz).",
     bibliography: "Literatura",
