@@ -3,9 +3,9 @@
 import step from "./FirstStep.module.css";
 
 import layout from "./roster.module.css";
-import { InlineChoice } from "./InlineChoice";
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Dialog, SearchField, searchMatcher, Select } from "@ductura/ui";
+import { Button, Dialog, LinkArrow, SearchField, searchMatcher, Select } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { focusHit, useRoleTarget } from "../../shell/search/role-target";
@@ -205,7 +205,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                   onChange={(event) => setGroup(event.target.value)} />
               )}
               {options.some((o) => o.value === group) && group !== "" && (
-                <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}</a>
+                <a className="btn secondary" data-testid="n04-group-overview" href={appHref(base, groupPath(courseId, group))}>{groupText.openOverview(group)}<LinkArrow /></a>
               )}
               <Select label={text.stateLabel} options={[...stateOptions(roster.students)]} value={state}
                 onChange={(event) => setState(event.target.value as StateFilter)} />

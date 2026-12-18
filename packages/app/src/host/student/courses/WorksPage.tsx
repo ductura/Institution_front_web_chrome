@@ -4,6 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
 import { Button, CalmGroup, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
@@ -179,7 +180,7 @@ function WorkGroups({ current, late, kindOf, card }: {
     <>
       <NumbersStatus read={numbers} />
       <StagesStatus stages={stages} />
-      <Select label="Grupiranje" value={mode} onChange={(event) => setMode(event.target.value)}
+      <InlineChoice<string> label="Grupiranje" value={mode} onChange={setMode}
         options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
       <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>

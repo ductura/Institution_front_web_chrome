@@ -275,11 +275,11 @@ describe("N-01 compact course list", () => {
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE] })));
     });
-    // Daniel 18. 12.: the course is a group whose count is the number of its rows; one course shows no views.
-    const rows = [...host.querySelectorAll(`ul[aria-label^="${t.title}: "] > li`)];
-    expect(rows).toHaveLength(2);
+    // DIZ-MIRNO-KOLEGIJI: calm rows in a named list; one course shows no views.
+    expect(host.querySelector(`ul[aria-label="${t.title}"] li`)?.textContent).toContain("Ogledni kolegij");
     expect(host.querySelector(`[aria-label="${t.viewsLabel}"]`)).toBeNull();
     expect(host.textContent).toContain("2026/2027");
+    expect(host.textContent).toContain("2 zadatka");
     expect(host.textContent).toContain("Kućno kompostiranje");
     const open = [...host.querySelectorAll("li a")].map((a) => [a.textContent, a.getAttribute("href")]);
     expect(open).toEqual([[t.openCourse, `/aplikacija/nastavnik/moji-kolegiji/${K1}`]]);
@@ -393,15 +393,13 @@ describe("N-01 compact course list", () => {
     const views = host.querySelector(`[aria-label="${t.viewsLabel}"]`);
     expect(views?.textContent).toContain(t.viewAll);
     expect(views?.textContent).toContain(t.viewQuiet);
-    const items = () => host.querySelectorAll("section[data-appearance-card]").length;
+    const items = () => [...host.querySelectorAll(`ul[aria-label="${t.title}"] > li`)].length;
     expect(items()).toBe(2);
-    // Daniel 18. 12.: a view counts the rows it shows, as the group heads do: the course with a deadline still to
-    // come has 2 rows, the quiet one none (it still opens, to show the course); read by name and drawn by value.
+    // The counts follow the data: 2 courses, 1 with a deadline still to come, 1 without; read by name and drawn by value.
     const buttons = [...(views?.querySelectorAll("button") ?? [])];
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([`${t.viewAll}, 2`, `${t.viewSoon}, 2`, `${t.viewQuiet}, 0`]);
-    expect(buttons.map((b) => b.disabled)).toEqual([false, false, false]);
-    const drawn = buttons.map((b) => (b.querySelector('[aria-hidden="true"]') as HTMLElement).style.getPropertyValue("--n"));
-    expect(drawn).toEqual(["2", "2", "0"]);
+    expect(buttons.map((b) => b.textContent)).toEqual([`${t.viewAll}, 2`, `${t.viewSoon}, 1`, `${t.viewQuiet}, 1`]);
+    const drawn = buttons.map((b) => (b.querySelector('[aria-hidden="true"]') as HTMLElement).style.getPropertyValue("--calm-n"));
+    expect(drawn).toEqual(["2", "1", "1"]);
     const bare = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(t.viewQuiet))!;
     await act(async () => bare.click());
     expect(items()).toBe(1);
