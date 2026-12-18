@@ -52,7 +52,8 @@ describe("ED-70: Donji dijelovi", () => {
     const onChange = vi.fn((next: LayoutPreferences["left"]) => { value = next; });
     const el = await mount(createElement(PanelSettings, { side: "left", value, onChange }));
     await act(async () => { byText(el, t.customize.left).click(); });
-    expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters, t.parts]));
+    expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.parts]));
+    expect([...el.querySelectorAll("label")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters]));
     expect(byLabel(el, t.moveUp(t.leftSections.figures)).disabled).toBe(true);
     expect(byLabel(el, t.moveDown(t.leftSections.thread)).disabled).toBe(true);
     await act(async () => { byLabel(el, t.moveDown(t.leftSections.figures)).click(); });
@@ -60,7 +61,8 @@ describe("ED-70: Donji dijelovi", () => {
     const box = [...el.querySelectorAll("label")].find((l) => l.textContent === t.leftSections.deadlines)?.querySelector("input");
     await act(async () => { box!.click(); });
     expect(value).toEqual({ layout: "a", mobile: "c", hideParts: ["deadlines"] });
-    await act(async () => { byText(el, t.subModes.active).click(); });
+    const subs = [...el.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.textContent === t.subModes.active))!;
+    await act(async () => { subs.value = "active"; subs.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(value).toEqual({ layout: "a", mobile: "c", subs: "active" });
   });
 

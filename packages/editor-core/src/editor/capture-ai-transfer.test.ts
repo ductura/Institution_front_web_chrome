@@ -13,7 +13,7 @@ import { V4_CORE_EXTENSIONS } from "./extensions-v4";
 import { canonicalToTiptapV3 } from "./interop-v3";
 import { canonicalToTiptapV4 } from "./interop-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "./schema";
-import { AI_TRANSFER_META, aiTransferText, NO_OBSERVATION, recordWithSource, type SourceObservation } from "./source";
+import { aiTransferText, asAiTransfer, NO_OBSERVATION, recordWithSource, type SourceObservation } from "./source";
 
 const context = {
   documentId: "rad-izmisljeni", sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",
@@ -53,7 +53,7 @@ describe("an assistant's text in the evidence", () => {
   it("is one ai-transfer event with the record's id and hash, in a v4 segment", async () => {
     const { editor, dispatch, end } = setup();
     dispatch(editor.state.tr.insertText("a", 1), KEY);
-    dispatch(editor.state.tr.insertText("Sintetična rečenica.", 2).setMeta(AI_TRANSFER_META, BINDING));
+    dispatch(asAiTransfer(editor.state.tr.insertText("Sintetična rečenica.", 2), BINDING));
     dispatch(editor.state.tr.insertText("b", 22), KEY);
     const built = await end();
     expect(built.segment.evidenceSchema).toBe(EVIDENCE_SEGMENT_SCHEMA_V4);
@@ -65,8 +65,8 @@ describe("an assistant's text in the evidence", () => {
 
   it("never joins two transfers in one event, even close together", async () => {
     const { editor, dispatch, end } = setup();
-    dispatch(editor.state.tr.insertText("Prvi.", 1).setMeta(AI_TRANSFER_META, BINDING));
-    dispatch(editor.state.tr.insertText(" Drugi.", 6).setMeta(AI_TRANSFER_META, OTHER));
+    dispatch(asAiTransfer(editor.state.tr.insertText("Prvi.", 1), BINDING));
+    dispatch(asAiTransfer(editor.state.tr.insertText(" Drugi.", 6), OTHER));
     const built = await end();
     expect(built.segment.events.map((e) => ["aiTransferId" in e ? e.aiTransferId : null, e.source])).toEqual([
       [BINDING.aiTransferId, "ai-transfer"], [OTHER.aiTransferId, "ai-transfer"],
@@ -76,18 +76,26 @@ describe("an assistant's text in the evidence", () => {
   it("without a record is an unattributed event of its own", async () => {
     const { editor, dispatch, end } = setup();
     dispatch(editor.state.tr.insertText("Program.", 1));
-    dispatch(editor.state.tr.insertText(" Asistent.", 9).setMeta(AI_TRANSFER_META, null));
+    dispatch(asAiTransfer(editor.state.tr.insertText(" Asistent.", 9), null));
     dispatch(editor.state.tr.insertText(" Opet program.", 19));
     const built = await end();
     expect(built.segment.events.map((e) => e.source)).toEqual(["unattributed", "unattributed", "unattributed"]);
     expect(built.segment.evidenceSchema).not.toBe(EVIDENCE_SEGMENT_SCHEMA_V4);
   });
 
+  it("ORIG-REGISTAR-WEB: the old meta key is no transfer and carries no binding", async () => {
+    const { editor, dispatch, end } = setup();
+    dispatch(editor.state.tr.insertText("Krivotvoreno.", 1).setMeta("aiTransfer$", BINDING));
+    const built = await end();
+    expect(built.segment.events.map((e) => e.source)).not.toContain("ai-transfer");
+    expect(built.segment.events.some((e) => "aiTransferId" in e)).toBe(false);
+  });
+
   it("an older recorder keeps the change and drops the binding", async () => {
     const schema = getSchema(createEditorExtensionsV3());
     const state = EditorState.create({ schema, doc: schema.nodeFromJSON(canonicalToTiptapV3(revisionZeroDocumentV3())) });
     const recorder = new EvidenceRecorder(undefined, 3);
-    recordWithSource(recorder, [state.tr.insertText("Sintetično.", 1).setMeta(AI_TRANSFER_META, BINDING)], NO_OBSERVATION, 0);
+    recordWithSource(recorder, [asAiTransfer(state.tr.insertText("Sintetično.", 1), BINDING)], NO_OBSERVATION, 0);
     recorder.close();
     const built = (await recorder.takeSegment(context))!;
     expect(built.segment.events.map((e) => e.source)).toEqual(["unattributed"]);
@@ -97,7 +105,7 @@ describe("an assistant's text in the evidence", () => {
   it("names the inserted text exactly as written, with no normalisation", async () => {
     const text = "Čađa  i šuma, „navod”.";
     const { editor, dispatch, seen } = setup();
-    dispatch(editor.state.tr.insertText(text, 1).setMeta(AI_TRANSFER_META, BINDING));
+    dispatch(asAiTransfer(editor.state.tr.insertText(text, 1), BINDING));
     expect(aiTransferText(seen[0]!)).toBe(text);
     expect(await sha256WebCrypto(aiTransferText(seen[0]!))).toBe(await sha256WebCrypto(text));
   });

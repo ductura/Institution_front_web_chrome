@@ -11,3 +11,8 @@
 }
 .text { margin: 0; color: var(--ink-2); }
 @media (max-width: 640px) { .card { padding: var(--space-4); } }
+/* On a page the empty state is plain text, no box (DIZAJN-PRAVILA §5/3); the Glass look and dialogs keep the card. */
+:global(html:not([data-look="Glass"]) [data-page="true"]) .card:not(dialog *, [role=dialog] *) {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none; padding-inline: 0;
+}
+:global(html:not([data-look="Glass"]) [data-page="true"]) .card:not(dialog *, [role=dialog] *)::before { display: none; }

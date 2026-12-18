@@ -107,7 +107,7 @@ describe("ORIG-VRSTA-WEB: text the application puts in", () => {
     expect(kindOf([tr])).toBeNull();
   });
 
-  it("the Literatura form is citation-form, which keeps no kind (sources.ts, unchanged: CITATION_FORM_META)", () => {
+  it("the Literatura form is citation-form, which keeps no kind (sources.ts, unchanged: asCitationForm)", () => {
     const { editor, seen } = sheet();
     expect(writeSource(editor, "(Sintetični, 2026)", null)).toBe(true);
     expect(sourceOfChange(seen, NO_OBSERVATION)).toBe("citation-form");
