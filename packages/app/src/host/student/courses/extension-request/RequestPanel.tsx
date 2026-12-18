@@ -14,7 +14,7 @@ import {
 } from "../../../../../../../src/client/student-deadline-requests";
 import type { Read } from "../../../../../../../src/client/submission";
 import { requestText as t } from "./messages.hr";
-import styles from "./RequestPanel.module.css";
+import styles from "../coursePage.module.css";
 import { approvedLine, draftFrom, pendingLine, problemText, type Problem } from "./model";
 
 export type RequestsRead = Read<{ kind: "ready"; requests: readonly StudentDeadlineRequest[] }>;
@@ -115,8 +115,8 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
   const showOpener = read?.kind === "ready" && waiting === null && !form;
 
   return (
-    <section className={styles.panel} aria-label={title} data-testid="produljenje-panel" data-kind={kind}>
-      {read?.kind === "ready" && <p className={styles.head} aria-hidden="true">{title}</p>}
+    <section className={styles.requestPanel} aria-label={title} data-testid="produljenje-panel" data-kind={kind}>
+      {read?.kind === "ready" && <p className={styles.requestHead} aria-hidden="true">{title}</p>}
       {read === null && <p className="note" role="status">{t.loading}</p>}
       {read !== null && read.kind === "session-expired" && (
         <>
@@ -148,18 +148,18 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
       {note?.bold === t.unknown && <Button tone="secondary" onClick={() => void load()}>{t.check}</Button>}
       {showOpener && <Button ref={opener} tone="secondary" onClick={() => { setForm(true); setNote(null); }}>{openLabel}</Button>}
       {form && read?.kind === "ready" && (
-        <form className={styles.form} noValidate aria-label={title} onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor={`${fieldId}-rok`}>{kind === "late_exception" ? t.dueFieldLate : t.dueField}</label>
+        <form className={styles.requestForm} noValidate aria-label={title} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+          <div className={styles.requestField}>
+            <label className={styles.requestLabel} htmlFor={`${fieldId}-rok`}>{kind === "late_exception" ? t.dueFieldLate : t.dueField}</label>
             <DateTimeInput type="datetime-local" id={`${fieldId}-rok`} value={due} onChange={(e) => setDue(e.target.value)}
               aria-describedby={`${fieldId}-rok-hint`} aria-invalid={problem === "needDue" || problem === "dueNotLater" || problem === "dueNotFuture" || undefined} />
-            <p className={styles.meta} id={`${fieldId}-rok-hint`}>{t.dueHint}</p>
+            <p className={styles.requestMeta} id={`${fieldId}-rok-hint`}>{t.dueHint}</p>
           </div>
           <TextArea label={t.reasonField} hint={t.reasonHint} value={reason} rows={3} onChange={(e) => setReason(e.target.value)}
             invalid={problem === "needReason" || problem === "reasonTooLong" || problem === "reasonBad"} />
-          <p className={styles.meta}>{t.medical}</p>
+          <p className={styles.requestMeta}>{t.medical}</p>
           {problem !== null && <p className="note" role="alert">{problemText(problem)}</p>}
-          <div className={styles.acts}>
+          <div className={styles.requestActs}>
             <Button type="submit" busy={busy === "send"}>{busy === "send" ? t.sending : t.send}</Button>
             <Button type="button" tone="secondary" onClick={() => { setForm(false); setProblem(null); opener.current?.focus(); }}>{t.cancel}</Button>
           </div>
