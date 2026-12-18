@@ -2,10 +2,10 @@ import {
   bibliographyText, buildStatement, buildTitlePage, countText, ensureTemplatesHeavy, formatCitation, templatesHeavyLoaded, organizeBibliography, selectTemplate, SOURCE_TYPE_FIELDS,
   statementText, templateUnitIds, titlePageText, unitNames,
   type BibResult, type BibSortMode, type CitationInput, type CitationResult, type CitationStyle, type SourceType, type StatementHeading,
-  type StatementInput, type StatementModel, type TextMetrics, type TitlePageInput, type TitlePageModel,
+  type StatementInput, type StatementModel, type TitlePageInput, type TitlePageModel,
 } from "../../../../../lekta/ductura/alati.mjs";
 
-export type { BibResult, BibSortMode, StatementHeading, CitationInput, CitationResult, StatementModel, TextMetrics, TitlePageModel };
+export type { BibResult, BibSortMode, StatementHeading, CitationInput, CitationResult, StatementModel,  TitlePageModel };
 export { bibliographyText, countText, statementText, titlePageText };
 
 /** The four styles the tool offers (the engine knows more; these are the ones the faculties use). */

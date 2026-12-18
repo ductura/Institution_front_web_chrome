@@ -153,7 +153,6 @@ export function submissionWarning(
 
 /** The quick steps of the form: the new deadline is the one now in force plus this many days. */
 export const QUICK_DAYS = [1, 3, 7] as const;
-export type QuickDays = (typeof QUICK_DAYS)[number];
 
 /**
  * The deadline that now applies to the chosen scope: the latest of the assignment's own deadline and of the extensions

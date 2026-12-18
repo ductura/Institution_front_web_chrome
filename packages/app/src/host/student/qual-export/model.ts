@@ -46,10 +46,3 @@ export function toSegmentsCsv(data: QualExport, head: readonly string[]): string
 export function toCodebookCsv(data: QualExport, head: readonly string[]): string {
   return csv(head, countsByCode(data).map((c) => [c.code, c.name, c.description, c.n]));
 }
-
-export function countText(n: number, forms: { one: string; few: string; many: string }): string {
-  const mod10 = n % 10;
-  const mod100 = n % 100;
-  const form = mod10 === 1 && mod100 !== 11 ? forms.one : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? forms.few : forms.many;
-  return form.replace("{n}", String(n));
-}
