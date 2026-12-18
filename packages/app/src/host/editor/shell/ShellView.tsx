@@ -16,6 +16,7 @@ import { shellHr as t } from "./messages.hr";
 import styles from "./ShellView.module.css";
 import prototype from "./Prototip.module.css";
 import "@ductura/ui/editor-fonts.css";
+import "./ogl-base.css";
 import "./prototype-look.css";
 import {
   DEFAULT_VIEW, markEditorLook, readWidths, shellCss, watchWidths, type ShellMode, type ShellView as View,
