@@ -21,6 +21,7 @@ import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
 import { MoreWindow } from "./MoreWindow";
+import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import { ThreadCard } from "../right/thread/ThreadCard";
 import styles from "./comments.module.css";
@@ -634,80 +635,91 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
         <button type="button" className={styles.moreLink} onClick={() => setWholeWork(true)}>{t.moreElsewhere(elsewhere)}</button>
       )}
 
-      <Dialog open={dlg === "rounds"} title={t.rounds} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
-        <p className={styles.muted}>{t.roundsNote}</p>
+      {/* Daniel 18. 12.: every window of the card is the sample editor's #modal (sheet + ogl parts), no inline panel look. */}
+      <Dialog open={dlg === "rounds"} sheet title={t.rounds} onClose={() => setDlg(null)}>
+        <OglScope />
+        <OglNote>{t.roundsNote}</OglNote>
         {byRound(comments, round).map((row) => (
-          <div key={row.round}>
-            <h4 className={styles.ptitle}>{t.round(row.round, row.current)}</h4>
-            <ul className={styles.list}>{row.comments.map((c) => <li key={c.id} className={styles.printItem}>{c.kind ? `${t.kinds[c.kind]}: ` : ""}{c.text} ({statusOf(c)})</li>)}</ul>
-          </div>
+          <OglInfoBox key={row.round} title={t.round(row.round, row.current)}>
+            {row.comments.map((c) => <p key={c.id}>{c.kind ? `${t.kinds[c.kind]}: ` : ""}{c.text} ({statusOf(c)})</p>)}
+          </OglInfoBox>
         ))}
-        {byRound(comments, round).length === 0 && <p className={styles.muted}>{t.noRounds}</p>}
+        {byRound(comments, round).length === 0 && <OglEmpty>{t.noRounds}</OglEmpty>}
       </Dialog>
 
-      <Dialog open={dlg === "print"} title={t.print} onClose={() => setDlg(null)}
-        actions={<><Button onClick={() => void copyPrint()}>{t.printCopy}</Button><Button tone="quiet" onClick={() => window.print()}>{t.printDo}</Button></>}>
-        <p className={styles.muted}>{open.length === 0 ? t.printEmpty : t.printCount(open.length)}</p>
+      <Dialog open={dlg === "print"} sheet title={t.print} onClose={() => setDlg(null)}>
+        <OglScope />
+        <OglNote>{open.length === 0 ? t.printEmpty : t.printCount(open.length)}</OglNote>
         <div className={styles.print}>
           {open.map((c) => (
             <div key={c.id} className={styles.printItem}>
-              <blockquote>„{c.place.quote}”</blockquote>
+              <blockquote className={o.excerpt}>„{c.place.quote}”</blockquote>
               <p>{c.text}</p>
             </div>
           ))}
         </div>
+        <div className={o.foot}>
+          <button type="button" className={o.soft} onClick={() => window.print()}>{t.printDo}</button>
+          <button type="button" className={o.primary} onClick={() => void copyPrint()}>{t.printCopy}</button>
+        </div>
       </Dialog>
 
       {changes && (
-        <Dialog open={dlg === "changes"} title={t.myChanges} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
-          <p className={styles.muted}>{t.myChangesNote}</p>
+        <Dialog open={dlg === "changes"} sheet title={t.myChanges} onClose={() => setDlg(null)}>
+          <OglScope />
+          <OglNote>{t.myChangesNote}</OglNote>
           {dlg === "changes" && <MyChanges workId={workId} read={changes} />}
         </Dialog>
       )}
 
-      <Dialog open={dlg === "templates"} title={t.templatesTitle} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
-        <p className={styles.muted}>{t.templatesNote}</p>
-        {templates.length === 0 && <p className={styles.muted}>{t.templatesEmpty}</p>}
-        <ul className={styles.list}>
-          {templates.map((x) => (
-            <li key={x.id} className={styles.card}>
-              <p className={styles.body}>{x.text} <PillTag tone={kindTone(x.kind)}>{t.kinds[x.kind]}</PillTag></p>
-              <div className={styles.actions}>
-                <Button tone="ghost" size="dense" onClick={() => { setDlg(null); openNew({ text: x.text, kind: x.kind }); }}>{t.templateUse}</Button>
-                <Button tone="ghost" size="dense" busy={busy} onClick={() => void templateWrite(() => port!.deleteTemplate(x.id))}>{t.templateDelete}</Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      <Dialog open={dlg === "templates"} sheet title={t.templatesTitle} onClose={() => setDlg(null)}>
+        <OglScope />
+        <OglNote>{t.templatesNote}</OglNote>
+        {templates.length === 0 && <OglEmpty>{t.templatesEmpty}</OglEmpty>}
+        {templates.map((x) => (
+          <OglInfoBox key={x.id} title={t.kinds[x.kind]}>
+            <p>{x.text}</p>
+            <div className={`${o.flex} ${o.wrap}`}>
+              <button type="button" className={o.soft} onClick={() => { setDlg(null); openNew({ text: x.text, kind: x.kind }); }}>{t.templateUse}</button>
+              <button type="button" className={o.quiet} disabled={busy} onClick={() => void templateWrite(() => port!.deleteTemplate(x.id))}>{t.templateDelete}</button>
+            </div>
+          </OglInfoBox>
+        ))}
       </Dialog>
 
-      <Dialog open={dlg === "new"} title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)} error={message && message !== t.published ? message : undefined}
-        actions={<><Button busy={busy} onClick={() => void publish()}>{t.publish}</Button><Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button></>}>
+      <Dialog open={dlg === "new"} sheet title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
+        <OglScope />
         {form.place ? (
           <>
-            <p className={styles.muted}>{t.newQuote}</p>
-            <p className={styles.quote}>„{form.place.quote}”</p>
+            <OglNote>{t.newQuote}</OglNote>
+            <blockquote className={o.excerpt}>„{form.place.quote}”</blockquote>
           </>
-        ) : <p className={styles.muted}>{t.generalHint}</p>}
+        ) : <OglNote>{t.generalHint}</OglNote>}
         {role === "teacher" && form.place && (
-          <div className={styles.kind} role="group" aria-label={t.newKind}>
+          <div className={o.palette} role="group" aria-label={t.newKind}>
             {KINDS.map((k) => (
-              <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{t.kinds[k]}</button>
+              <button key={k} type="button" className={o.soft} aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{t.kinds[k]}</button>
             ))}
           </div>
         )}
-        <label className={styles.label}>{t.newText}
-          <textarea className={styles.field} value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+        <label className={o.field}><span>{t.newText}</span>
+          <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
         {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
-        <div className={styles.actions}>
-          <Button tone="ghost" size="dense" aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</Button>
-          {!speechSupport().dictation && <span className={styles.muted}>{t.dictateOff}</span>}
-          {dictating && <span role="status" className={styles.muted}>{t.dictateOn}</span>}
-          {dictateNote && <span role="status" className={styles.muted}>{dictateNote}</span>}
+        <div className={`${o.flex} ${o.wrap}`}>
+          <button type="button" className={o.quiet} aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
+          {!speechSupport().dictation && <OglNote>{t.dictateOff}</OglNote>}
+          {dictating && <span role="status" className={o.note}>{t.dictateOn}</span>}
+          {dictateNote && <span role="status" className={o.note}>{dictateNote}</span>}
         </div>
-        {role === "teacher" && form.place && <label className={styles.label}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /> {t.saveAsTemplate}</label>}
+        {role === "teacher" && form.place && (
+          <label className={o.check}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /><span>{t.saveAsTemplate}</span></label>
+        )}
+        {message && message !== t.published && <p role="alert" className={o.error}>{message}</p>}
+        <div className={o.foot}>
+          <button type="button" className={o.primary} disabled={busy} aria-busy={busy || undefined} onClick={() => void publish()}>{t.publish}</button>
+        </div>
       </Dialog>
     </section>
   );
