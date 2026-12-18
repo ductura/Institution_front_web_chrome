@@ -129,9 +129,11 @@ export function isEditorOwnChange(transactions: readonly Transaction[]): boolean
 
 /**
  * The kind of one change: by its source, except a change the editor made itself, which keeps none, and the text of
- * a trusted IME composition (`composed`), which is typing (owner decision, 9. 12.: mobile keyboards and IMEs compose).
+ * a trusted IME composition (`composed`), which is typing (owner decision, 9. 12.: mobile keyboards and IMEs compose),
+ * and keys the key pace watch marked (`paced`, ED-NEMOGUC-UNOS-WEB), whose text is never typed.
  */
-export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false): SegmentKind | null {
+export function originOfChange(transactions: readonly Transaction[], source: string | null, composed = false, paced = false): SegmentKind | null {
+  if (source === "editor" && paced) return "unknown_input";
   if (source === "unattributed" || source === "keyless-input") {
     // Text the application put in on the student's click is not input without a key: a stored document (a version,
     // the one kept in a conflict) keeps no new kind, an application change the kind it declared, and an accepted
