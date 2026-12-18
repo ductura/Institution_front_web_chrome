@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
 import { ORIGIN, fakeRoute } from "./fake-route.test";
+import { pickMore, pressMore } from "./more-window.test-utils";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -36,10 +37,8 @@ describe("kind filter without server kinds (ED-CIJELI D43)", () => {
   it("D49: the general comment button opens a dialog with no quote and publishes with anchor null", async () => {
     const route = fakeRoute();
     await open(route);
-    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === t.generalTitle) as HTMLButtonElement | undefined;
-    expect(button).toBeDefined();
-    await act(async () => { button?.click(); });
-    expect(host.textContent).toContain(t.generalHint);
+    await pressMore(t.generalTitle);
+    expect(host.querySelector("dialog")?.textContent).toContain(t.generalHint);
     const field = host.querySelector("dialog textarea") as HTMLTextAreaElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "Cjelina je dobra.");
@@ -61,8 +60,6 @@ describe("kind filter without server kinds (ED-CIJELI D43)", () => {
     await act(async () => { root?.render(h(CommentsHost, { editor: null, documentId: "doc-demo-1", session: null, submitted: false })); });
   };
   const chooseMust = async () => {
-    const chip = [...host.querySelectorAll("button")].find((b) => b.textContent === t.kinds.must) as HTMLButtonElement | undefined;
-    expect(chip).toBeDefined();
-    await act(async () => { chip?.click(); });
+    await pickMore(t.moreWindow.kind, "must");
   };
 });

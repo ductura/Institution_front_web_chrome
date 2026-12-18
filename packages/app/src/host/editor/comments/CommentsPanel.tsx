@@ -19,6 +19,8 @@ import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
+import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
+import { MoreWindow } from "./MoreWindow";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
 import { ThreadCard } from "../right/thread/ThreadCard";
 import styles from "./comments.module.css";
@@ -38,7 +40,7 @@ import {
 export { requestCommentStep } from "./comment-step";
 
 type Load = { kind: "loading" } | Read;
-type Dlg = "rounds" | "print" | "templates" | "new" | "changes" | null;
+type Dlg = "more" | "rounds" | "print" | "templates" | "new" | "changes" | null;
 
 /**
  * "Prije i poslije" of a comment: the text it was written on and the text in that place now, shown only when
@@ -278,6 +280,19 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
     document.addEventListener(COMMENT_STEP_EVENT, onStep);
     return () => document.removeEventListener(COMMENT_STEP_EVENT, onStep);
   }, []);
+  // Daniel 18. 12.: the Mentor tab's "⋯" opens the card's "more" window (MoreWindow); a request made before the card is ready waits.
+  const [moreAsk, setMoreAsk] = useState(false);
+  useEffect(() => {
+    if (takeCommentMore()) setMoreAsk(true);
+    const onMore = () => { if (takeCommentMore()) setMoreAsk(true); };
+    document.addEventListener(COMMENT_MORE_EVENT, onMore);
+    return () => document.removeEventListener(COMMENT_MORE_EVENT, onMore);
+  }, []);
+  useEffect(() => {
+    if (!moreAsk || load.kind !== "ready") return;
+    setMoreAsk(false);
+    setDlg("more");
+  }, [moreAsk, load.kind]);
   useEffect(() => {
     if (stepAsk === null || load.kind !== "ready") return;
     setStepAsk(null);
@@ -439,17 +454,14 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   const copyPrint = async () => {
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
-  const chip = (label: string, on: boolean, click: () => void, key?: Kind) => (
-    <Chip key={key} pressed={on} onClick={click}>{label}</Chip>
-  );
   const open = openForPrint(comments);
   const groups = repeated(comments);
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
     <section className={styles.root} aria-label={t.title} data-comments-root="">
-      {/* The prototype's order (right.js, comments2.js): the state of the work, "Riješi redom", "Više", "Uz tekst", the scope, the cards.
-          What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
+      {/* Daniel 18. 12.: the state of the work, "Riješi redom", "Uz tekst", the scope, the filters and the old "Više" are in
+          one window (MoreWindow), opened by the Mentor tab's "⋯"; the panel keeps only the cards. */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>
       {role === "student" && !submitted && matchesSelection && (
         <StudentPlan key={workId} comments={live} stale={stale} busy={busy || stale} onJump={onJump} matches={matchesSelection}
@@ -461,53 +473,20 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
             return answer?.kind === "ok" ? null : messageFor(answer?.kind ?? "unknown", t.saved);
           }} />
       )}
-      <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
       {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
-      {walk === null && toWalk.length > 0 && (
-        <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
-      )}
-      <div className={styles.bar}>
-        <details className={styles.more}>
-          <summary>{t.more}</summary>
-          <div className={styles.menu}>
-            {!submitted && <button type="button" onClick={() => openNew()}>{t.newTitle}</button>}
-            {!submitted && port?.createGeneral && <button type="button" onClick={openGeneral}>{t.generalTitle}</button>}
-            <button type="button" onClick={() => void read()}>{t.refresh}</button>
-            <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
-            <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
-            {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChangesMenu}</button>}
-            {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
-            {/* ED-CIJELI D51: "Dnevnik" of the rework has no route yet, so it is shown disabled with the reason. */}
-            {role === "student" && <button type="button" disabled title={t.journalWaiting}>{t.journal}</button>}
-            {role === "student" && <p className={styles.muted}>{t.journalWaiting}</p>}
-            <p className={styles.muted}>{t.noteScope}</p>
-          </div>
-        </details>
-      </div>
-      <div className={styles.row} data-alongside-row="">
-        <Button tone="secondary" size="dense" disabled={!anchorView} aria-pressed={alongside} title={anchorView ? undefined : t.alongsideOff}
-          onClick={() => setAlongside((on) => !on)}>{t.alongside}</Button>
-        <span className={styles.muted}>{t.alongsideHint}</span>
-      </div>
-      {chapter !== undefined && (
-        <div className={styles.scope}>
-          <div role="group" aria-label={t.scope}>
-            <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
-            <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
-          </div>
-          {!wholeWork && <p className={styles.muted} data-scope-where="">{chapter ? chapter.title : t.noChapter}</p>}
-        </div>
-      )}
+      <MoreWindow open={dlg === "more"} onClose={() => setDlg((d) => (d === "more" ? null : d))} role={role} submitted={submitted}
+        workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length)} stale={stale}
+        scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
+        filters={showFilters(live.length, turn, kindFilter, counts.fresh)
+          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, mentorWord }
+          : undefined}
+        alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
+        walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}
+        onNew={() => openNew()} onGeneral={port?.createGeneral ? openGeneral : undefined} onRefresh={() => void read()}
+        onRounds={() => setDlg("rounds")} onPrint={() => setDlg("print")}
+        onChanges={changes ? () => setDlg("changes") : undefined} onTemplates={() => setDlg("templates")} />
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
       {message && <p role="status" className={styles.muted}>{message}</p>}
-      {showFilters(live.length, turn, kindFilter, counts.fresh) && (
-        <div className={styles.tools} role="group" aria-label={t.title}>
-          {chip(t.filters.mine(counts.mine), turn === "mine", () => setTurn(turn === "mine" ? null : "mine"))}
-          {chip(t.filters.waitingFor(mentorWord, counts.other), turn === "other", () => setTurn(turn === "other" ? null : "other"))}
-          {counts.fresh > 0 && chip(t.filters.fresh(counts.fresh), turn === "new", () => setTurn(turn === "new" ? null : "new"))}
-          {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k), k))}
-        </div>
-      )}
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
       {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (

@@ -9,12 +9,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PREFERENCES_KEY } from "@/components/editor/layout-prefs/preferences";
 import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { chapterAt, chapterNameAt } from "./chapter-scope";
+import { requestCommentMore } from "./comment-more";
 import { CommentsPanel, type ChapterScope } from "./CommentsPanel";
 import { fakeCommentsPort } from "./fake-port";
 import type { Comment } from "./model";
 import { commentsHr as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 describe("comments in this chapter (ED-97)", () => {
   let root: Root | undefined;
@@ -31,16 +34,32 @@ describe("comments in this chapter (ED-97)", () => {
   };
   const press = async (label: string) => { await act(async () => { ([...document.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement).click(); }); };
   const ids = (host: HTMLElement) => [...host.querySelectorAll("li[data-cid]")].map((li) => li.getAttribute("data-cid"));
+  // Daniel 18. 12.: the scope and where it points are in the card's "⋯" window (MoreWindow).
+  const openMore = async () => { if (!document.querySelector("dialog")) await act(async () => { requestCommentMore(); }); };
+  const where = async () => { await openMore(); return document.querySelector("dialog [data-more-where]")?.textContent ?? null; };
+  const scopeSelect = async () => {
+    await openMore();
+    const field = [...document.querySelectorAll("dialog label")].find((l) => l.firstElementChild?.textContent === t.scope);
+    return (field?.querySelector("select") ?? null) as HTMLSelectElement | null;
+  };
+  const pickScope = async (value: "chapter" | "work") => {
+    const select = (await scopeSelect())!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
 
   it("shows this chapter first and links to the comments elsewhere", async () => {
     const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
-    expect(host.textContent).toContain("2. Metoda");
+    expect(await where()).toBe("2. Metoda");
     expect(ids(host)).toEqual(["c2"]);
     expect(host.textContent).toContain(t.moreElsewhere(2));
     await press(t.moreElsewhere(2));
     expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-    expect(host.textContent).not.toContain("2. Metoda");
-    await press(t.scopeChapter);
+    expect(await where()).toBeNull();
+    expect((await scopeSelect())!.value).toBe("work");
+    await pickScope("chapter");
     expect(ids(host)).toEqual(["c2"]);
   });
 
@@ -49,7 +68,7 @@ describe("comments in this chapter (ED-97)", () => {
     try {
       const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
       expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-      await press(t.scopeChapter);
+      await pickScope("chapter");
       expect(ids(host)).toEqual(["c2"]);
     } finally {
       window.localStorage.removeItem(PREFERENCES_KEY);
@@ -66,11 +85,12 @@ describe("comments in this chapter (ED-97)", () => {
   it("outside every chapter shows the whole work and says so; without the text there is no scope", async () => {
     const host = await mount(null);
     expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-    expect(host.textContent).toContain(t.noChapter);
+    expect(await where()).toBe(t.noChapter);
     act(() => root?.unmount());
     document.body.innerHTML = "";
     const plain = await mount(undefined);
-    expect(plain.textContent).not.toContain(t.scopeChapter);
+    expect(await scopeSelect()).toBeNull();
+    expect(document.querySelector("dialog")!.textContent).not.toContain(t.scopeChapter);
     expect(ids(plain)).toEqual(["c1", "c2", "c3"]);
   });
 

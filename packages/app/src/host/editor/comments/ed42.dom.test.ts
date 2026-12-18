@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
+import { moreSelect, openMore, pressMore } from "./more-window.test-utils";
 import { ORIGIN, fakeRoute } from "./fake-route.test";
 import { changedBlocks, type MyChangesSnapshot } from "./my-changes";
 import { readSeen, writeSeen, type SeenStorage } from "./seen-store";
@@ -89,12 +90,15 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   it("marks as new only what the mentor wrote after the last visit", async () => {
     // The mentor's two threads are at 10:05 and 10:10; the last visit was at 10:07.
     localStorage.setItem(KEY, String(Date.parse("2026-11-20T10:07:00.000Z")));
-    const host = await mount();
-    expect(host.textContent).toContain(t.filters.fresh(1));
+    await mount();
+    await openMore();
+    const turn = [...moreSelect(t.moreWindow.turn)!.options].map((o) => o.textContent);
+    expect(turn).toContain(t.filters.fresh(1));
   });
 
   it("claims nothing new on the first visit and records the visit when the card closes", async () => {
     const host = await mount();
+    await openMore();
     expect(host.textContent).not.toContain(t.filters.fresh(1));
     expect(host.textContent).not.toContain(t.filters.fresh(2));
     expect(localStorage.getItem(KEY)).toBeNull();
@@ -106,7 +110,7 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   const readRound = async (result: () => Response | Promise<Response> = () => json(SNAPSHOT)) => {
     const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => result());
     const host = await mount(request);
-    await act(async () => { button(host, t.myChangesMenu)!.click(); });
+    await pressMore(t.myChangesMenu);
     expect(request).toHaveBeenCalledTimes(1);
     expect(String(request.mock.calls[0]?.[0])).toBe(ORIGIN + ROUND);
     expect(request.mock.calls[0]?.[1]?.method).toBe("GET");

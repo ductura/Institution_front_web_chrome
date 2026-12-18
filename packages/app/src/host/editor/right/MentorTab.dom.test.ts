@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
-// The Mentor tab wrapper: counts and filters by the state the cards report, heading, chrome toggle and the foot's ask button.
+// The Mentor tab wrapper: counts and filters by the state the cards report, heading with the "⋯" and the foot's ask button.
 // Menu and quote behaviour of a card lives in thread/ThreadCard.dom.test.ts.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { setMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { COMMENT_MORE_EVENT, takeCommentMore } from "../comments/comment-more";
 import { MentorTab } from "./MentorTab";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,14 +34,21 @@ describe("MentorTab", () => {
     expect(q("[data-mentor-tab]").getAttribute("data-show")).toBe("solved");
   });
 
-  it("keeps the heading to the title and the people icon, with the chrome toggle at the end of the filter row", () => {
+  // Daniel 18. 12.: the "⋯" is at the end of the heading and asks the Comments card for its window, instead of unfolding parts in the panel.
+  it("puts the \"⋯\" at the end of the heading, where it asks for the card's window", () => {
     render();
-    expect(q(".mentor-tab__head").querySelector("button")).toBeNull();
-    const row = q(".mentor-tab__filters");
-    expect(row.lastElementChild!.classList.contains("mentor-tab__dots")).toBe(true);
+    const dots = q(".mentor-tab__head").lastElementChild as HTMLButtonElement;
+    expect(dots.classList.contains("mentor-tab__dots")).toBe(true);
+    expect(dots.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(q(".mentor-tab__filters").querySelector(".mentor-tab__dots")).toBeNull();
+    let asked = 0;
+    const count = () => { asked += 1; };
+    document.addEventListener(COMMENT_MORE_EVENT, count);
+    act(() => { dots.click(); });
+    document.removeEventListener(COMMENT_MORE_EVENT, count);
+    expect(asked).toBe(1);
+    expect(takeCommentMore()).toBe(true);
     expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(false);
-    act(() => { (row.lastElementChild as HTMLElement).click(); });
-    expect(q("[data-mentor-tab]").hasAttribute("data-more")).toBe(true);
   });
 
   it("gives the foot's ask button a leading plus icon", () => {

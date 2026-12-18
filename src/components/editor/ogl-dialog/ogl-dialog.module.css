@@ -59,7 +59,9 @@
 :global([data-editor-look]) .check, :global([data-editor-look]) .structRow { display: flex; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; }
 :global([data-editor-look]) .check input[type="checkbox"], :global([data-editor-look]) .structRow input[type="checkbox"] { width: 17px; height: 17px; flex: none; margin: revert; accent-color: var(--gold); }
 :global([data-editor-look]) .structRow { border-bottom: 1px solid var(--line); width: 100%; }
-:global([data-editor-look]) .structRow small { display: block; font-size: 12.88px; margin-top: 2px; }
+:global([data-editor-look]) .structRow small, :global([data-editor-look]) .check > span > small { display: block; font-size: 12.88px; margin-top: 2px; }
+:global([data-editor-look]) .check > span > small { color: var(--muted); }
+:global([data-editor-look]) .field > small { display: block; margin-top: 6px; color: var(--muted); font-size: 12.88px; }
 :global([data-editor-look]) .structRow .icon { color: var(--green); margin-left: auto; }
 
 /* .infoBox, .error, .empty, .palette */

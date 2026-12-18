@@ -7,6 +7,7 @@ import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { commentsHr } from "../comments/messages.hr";
 import { askComment } from "../comments/ask-comment";
 import { requestCommentStep } from "../comments/comment-step";
+import { requestCommentMore } from "../comments/comment-more";
 import { StudentPanelIcon } from "./StudentPanelIcon";
 import { useMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import "./right-panel.css";
@@ -29,7 +30,6 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
   const mentor = useMentorView();
   useEffect(() => { if (mentor) setShow("open"); }, [mentor]);
   const canAsk = askAllowed && !mentor;
-  const [more, setMore] = useState(false);
   const [counts, setCounts] = useState({ open: 0, solved: 0 });
 
   useEffect(() => {
@@ -49,12 +49,15 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
   const total = counts.open + counts.solved;
   const visible = show === "all" ? total : counts[show];
   const filters: Array<[Show, string, number]> = [["open", m.open, counts.open], ["solved", m.solved, counts.solved], ["all", m.all, total]];
-  return <div className="mentor-tab" data-mentor-tab="" data-show={show} data-more={more ? "" : undefined} ref={root}>
-    {/* The package's heading row ("Mentor", people icon). The "⋯" at its end opens what the Comments card's own parts hold
-        (the state of the work, "Riješi redom", new comment, scope, the turn chips), which the package has no place for. */}
+  return <div className="mentor-tab" data-mentor-tab="" data-show={show} ref={root}>
+    {/* The package's heading row ("Mentor", people icon). Daniel 18. 12.: the "⋯" at its end opens one window in the sample's
+        style (comments/MoreWindow) with what the Comments card holds beyond the cards. */}
     <div className="mentor-tab__head">
       <h3>{m.heading}</h3>
       <StudentPanelIcon name="people" className="mentor-tab__people" />
+      <button type="button" className="mentor-tab__dots" aria-haspopup="dialog" aria-label={m.more} title={m.more} onClick={() => requestCommentMore()}>
+        <StudentPanelIcon name="more" size={16} />
+      </button>
     </div>
     {/* The package's `.person`: no frame; the mentor's name is not in the data, so the card names the role. */}
     <div className="mentor-tab__person">
@@ -71,11 +74,9 @@ export function MentorTab({ children, onOpenPlan, chrome, canAsk: askAllowed = t
     </button>}
     <div className="mentor-tab__filters" role="group" aria-label={m.filters}>
       {filters.map(([id, label, n]) => <button key={id} type="button" className="mentor-tab__filter" aria-pressed={show === id} onClick={() => setShow(id)}>{label}<small>{n}</small></button>)}
-      <button type="button" className="mentor-tab__dots" aria-expanded={more} aria-label={m.more} title={m.more} onClick={() => setMore((on) => !on)}>
-        <StudentPanelIcon name="more" size={16} />
-      </button>
     </div>
-    {chrome ? <div className="mentor-tab__chrome">{chrome}</div> : null}
+    {/* Kept mounted (hidden) so the panel settings it carries still answer "Prilagodi desni panel" from the "⋯" window. */}
+    {chrome ? <div className="mentor-tab__chrome" hidden>{chrome}</div> : null}
     {total > 0 && visible === 0 && <p className="rail-empty" role="status">{commentsHr.empty}</p>}
     <div className="mentor-tab__threads">{children}</div>
     <div className="mentor-tab__foot">
