@@ -164,7 +164,22 @@
   }
 }
 
-.taskToggle { min-height: 44px; align-content: center; color: var(--ink-2); cursor: pointer; font: 550 var(--fs-ui)/1.4 var(--ff-ui); }
-.taskLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-block: 12px; border-top: 1px solid var(--rule-2); }
-.taskLine > span { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-.taskLine small { display: block; color: var(--ink-2); }
+
+/* Daniel 18. 12.: "Moji kolegiji" drawn as the student's "Moji zadaci"; the rows, the switch and their colours come from TasksDesk.module.css. */
+.courses { display: grid; gap: 4px; }
+.views { margin-block-end: 6px; }
+.courses section[data-appearance-card] > button[aria-expanded] { gap: 10px; color: var(--ink-2); font: 550 15px/1.3 var(--ff-ui); }
+.courses section[data-appearance-card] > button[aria-expanded] > strong { font: inherit; }
+.courses section[data-appearance-card] > button[aria-expanded] > span { min-inline-size: 22px; text-align: center; background: var(--capsule); color: var(--ink-3); font: 550 12px/1.2 var(--ff-ui); }
+.courses section[data-appearance-card] > button[aria-expanded] > svg { color: var(--ink-3); }
+.courses section[data-appearance-card] > button[aria-expanded]::after { background: var(--line); }
+.courses section[data-appearance-card] + section[data-appearance-card] { margin-block-start: 10px; }
+.courseBlock { display: grid; min-width: 0; }
+.courseHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 4px 4px 12px; border-block-end: 1px solid var(--line); }
+.courseFacts { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; min-width: 0; color: var(--ink-3); font: 500 .875rem/1.42 var(--ff-ui); }
+.courseEmpty { margin: 0; padding: 14px 4px; color: var(--ink-3); font: 500 .875rem/1.42 var(--ff-ui); }
+@media (max-width: 640px) {
+  .courseHead > a { margin-inline-start: auto; min-block-size: 44px; }
+}/* The opened row: one quiet fact line, then the holder's entries in the row's link look. */
+.rowFact { margin: 0; font: 450 13px/1.4 var(--ff-ui); color: var(--ink-2); }
+.rowActs { display: flex; flex-wrap: wrap; gap: 8px; }
