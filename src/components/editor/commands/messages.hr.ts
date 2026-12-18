@@ -60,7 +60,7 @@ export const editorCommandsHr = {
   compare: "Usporedba teksta",
   compareHint: "promjene od zadnjeg slanja",
   firstSteps: "Vodič",
-  firstStepsHint: "obilazak editora",
+  firstStepsHint: "obilazak sučelja",
   customise: "Prilagodi alatnu traku",
   aiDeclaration: "Izjava o AI-ju",
   writingStart: "Sesija pisanja: započni",

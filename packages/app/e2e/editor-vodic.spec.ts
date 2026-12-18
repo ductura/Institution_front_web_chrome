@@ -59,7 +59,8 @@ test("the tour locks the editor behind it: a click on the sheet does not reach i
   await server(page);
   await open(page);
   await expect(tour(page)).toBeVisible();
-  await page.mouse.click(600, 450);
+  const sheetBox = await editor(page).boundingBox();
+  await page.mouse.click(sheetBox!.x + 8, sheetBox!.y + 8);
   await expect(tour(page)).toBeVisible();
   await expect(editor(page)).not.toBeFocused();
 });
@@ -91,6 +92,7 @@ test("'Preskoči vodič' marks it seen: it does not come back by itself", async 
 test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it", async ({ page }) => {
   await server(page);
   await open(page);
+  await expect(tour(page)).toBeVisible();
   const next = tour(page).getByRole("button", { name: "Dalje" });
   while (await next.count()) await next.click();
   await tour(page).getByRole("button", { name: "Završi" }).click();
@@ -98,7 +100,7 @@ test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it"
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await staysAway(page);
-  await page.locator('[data-student-tools] [data-tool="help"] button').first().click();
+  await page.getByRole("button", { name: "Pomoć", exact: true }).click();
   await page.getByRole("menuitem", { name: "Vodič" }).click();
   await expect(tour(page)).toBeVisible();
   await expect(tour(page)).toContainText(/1 od \d+/u);

@@ -78,7 +78,7 @@ for (const [width, theme] of [[1250, 'dark'], [1050, 'light'], [760, 'dark'], [6
   });
 }
 
-test('first visit is scoped to the account and saving works while the tour is open', async ({ page }) => {
+test('first visit is scoped to the account and saving still works after it', async ({ page }) => {
   let account = 'a'.repeat(64);
   await page.route('**/api/v1/me', (route) => route.fulfill({ json: {
     journalScope: account, sessionTag: 'demo-session-tag',
@@ -89,6 +89,7 @@ test('first visit is scoped to the account and saving works while the tour is op
   const help = page.getByRole('button', { name: 'Pomoć', exact: true });
   await expect(guide).toBeVisible();
   await expect(guide).toContainText(/1 od \d+/);
+  expect((await new AxeBuilder({ page }).include('[aria-labelledby="tour-title"]').analyze()).violations).toEqual([]);
   await guide.getByRole('button', { name: 'Preskoči vodič' }).click();
   await expect(guide).toHaveCount(0);
   await page.getByRole('button', { name: 'Spremi', exact: true }).click();

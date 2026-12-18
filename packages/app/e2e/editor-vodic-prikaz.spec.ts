@@ -1,4 +1,4 @@
-// ED-VODIC: "Vodič" is in the Prikaz menu (last row, hint "obilazak editora") and starts the tour from there, also
+// ED-VODIC: "Vodič" is in the Prikaz menu (last row, hint "obilazak sučelja") and starts the tour from there, also
 // after the first-visit tour was skipped; Esc closes it. Invented assignment, invented server.
 import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
@@ -36,7 +36,7 @@ test("Prikaz offers 'Vodič' with its hint and starts the tour on its first step
   await clickBarTool(page, "view", /^Prikaz ›/u);
   const item = page.getByRole("menuitem", { name: /^Vodič/ });
   await expect(item).toBeVisible();
-  await expect(item).toContainText("obilazak editora");
+  await expect(item).toContainText("obilazak sučelja");
   await item.click();
 
   await expect(tour(page)).toBeVisible();
