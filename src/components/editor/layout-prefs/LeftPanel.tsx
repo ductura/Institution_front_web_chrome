@@ -3,7 +3,7 @@
 import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
@@ -266,9 +266,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
   const figureCount = useWorkSnapshotOf(editor).figures.length;
   const stashed = sections.stashCount?.() ?? 0;
   const content = keys.map((key) => ({
-    id: key, label: key === "figures"
-      ? <><span className={rail.label}>{t.leftSections[key]}</span><span className={rail.count}>{figureCount}</span></>
-      : t.leftSections[key] as ReactNode,
+    id: key, label: t.leftSections[key] as string,
+    // The chip is the summary's ::after (CSS), so the shared Details keeps a plain-text summary; it is read as ", n".
+    count: key === "figures" ? figureCount : undefined,
     content: sections[key] ?? <p className="rail-empty">{t.emptyGroup}</p>,
   }));
   // ED-PIKSEL: the prototype's accordion (`.raccs`) is only the parts under the list; what the app has besides (Zahtjevi, the
@@ -280,7 +280,12 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     ...content.filter(({ id }) => id === "history"),
   ];
   const grouped = (group: RailGroup) => accordion.filter(({ id }) => groupOf(id) === group);
-  const part = ({ id, label, content: section }: (typeof accordion)[number]) => <Details key={id} summary={label} data-rail-section={id}>{section}</Details>;
+  const part = ({ id, label, content: section, ...rest }: (typeof accordion)[number] & { count?: number }) => (
+    <Details key={id} summary={label} data-rail-section={id}
+      {...(rest.count !== undefined ? { className: rail.counted, style: { "--rail-count": `"${rest.count}"` } as CSSProperties } : {})}>
+      {section}
+    </Details>
+  );
   // ED-PROTOTIP-USKLADI: the prototype's "…" on a chapter row. The cursor goes to the chapter (the editor keeps its
   // focus where it is) and the chapter sheet below the list opens its "Više radnji" menu for it.
   const openActions = (heading: NumberedHeading, anchor: HTMLElement) => {

@@ -27,7 +27,11 @@
 :global(:root[data-editor-look]) .tabs :global(.panel-tabs__panel) { padding: 0; }
 /* A part's name with its count chip (`.row small`): the name gives way with an ellipsis, the chip keeps its place. */
 :global(:root[data-editor-look]) .label { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-:global(:root[data-editor-look]) summary > .count { margin-inline-start: auto; flex: none; color: var(--ink-3); }
+:global(:root[data-editor-look]) .counted > summary::after {
+  content: var(--rail-count) / ", " var(--rail-count);
+  margin-inline-start: auto; flex: none; min-inline-size: 20px; padding: 3px 4px; border-radius: 5px; text-align: center;
+  font: 500 0.775rem var(--ff-ui, inherit); color: var(--ink-3); background: color-mix(in srgb, currentColor 8%, transparent);
+}
 :global(:root[data-editor-look]) .tabs :global(.rail-empty) { margin: 0; padding: 28px 10px; text-align: center; color: var(--ink-3); }
 
 /* Layout c: the three rows (as layout a's rows, with the same icons) and the page each opens: `.subhead` over its parts. */
