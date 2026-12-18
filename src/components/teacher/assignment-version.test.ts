@@ -20,8 +20,8 @@ const ID = "00000000-0000-4000-8000-0000000000a1";
 const CURRENT: CurrentVersion = {
   assignmentId: ID,
   versionNo: 3,
-  title: "Izmišljeni esej",
-  instructions: "Upute za izmišljeni zadatak.",
+  title: "Ogledni esej",
+  instructions: "Upute za ogledni zadatak.",
   workType: "short_paper",
   evidenceProfile: "extended",
   importAllowed: true,
@@ -36,7 +36,7 @@ const CURRENT: CurrentVersion = {
 describe("DAN-310 new version: what is sent", () => {
   it("publishes nothing when nothing changed, and keeps the stored instants to the second (T032)", () => {
     expect(checkVersion(CURRENT, draftOf(CURRENT))).toEqual({ kind: "unchanged" });
-    expect(checkVersion(CURRENT, { ...draftOf(CURRENT), title: "  Izmišljeni esej  " })).toEqual({ kind: "unchanged" });
+    expect(checkVersion(CURRENT, { ...draftOf(CURRENT), title: "  Ogledni esej  " })).toEqual({ kind: "unchanged" });
   });
 
   it("keeps a rule that allows use with no purpose instead of quietly prohibiting it (T032)", () => {

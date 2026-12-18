@@ -43,7 +43,7 @@ async function run(Dialog: ComponentType<never>) {
   document.body.append(element);
   editor = new Editor({
     element, extensions: createEditorExtensionsV3(),
-    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni odlomak." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni odlomak." }] }] },
   });
   editor.commands.setTextSelection(5);
   let open: ((kind: "footnote" | "crossReference") => boolean) | undefined;
@@ -58,7 +58,7 @@ async function run(Dialog: ComponentType<never>) {
   await act(async () => { root.render(createElement(Harness)); });
 
   await act(async () => { open!("footnote"); });
-  await type("Prva izmišljena napomena.");
+  await type("Prva ogledna napomena.");
   await click("Umetni");
   const inserted = JSON.stringify(editor.getJSON());
   const focusAfterInsert = editor.view.dom.contains(document.activeElement);
@@ -71,7 +71,7 @@ async function run(Dialog: ComponentType<never>) {
     editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
   await click("Uredi");
-  await type("Druga izmišljena napomena.");
+  await type("Druga ogledna napomena.");
   await click("Spremi");
   const edited = JSON.stringify(editor.getJSON());
   const focusAfterEdit = editor.view.dom.contains(document.activeElement);
@@ -86,9 +86,9 @@ describe("footnote dialog in the editor", () => {
     const after = await run(FootnoteDialogHost as never);
     expect(after.inserted).toBe(before.inserted);
     expect(after.edited).toBe(before.edited);
-    expect(after.inserted).toContain("Prva izmišljena napomena.");
-    expect(after.edited).toContain("Druga izmišljena napomena.");
-    expect(after.edited).not.toContain("Prva izmišljena napomena.");
+    expect(after.inserted).toContain("Prva ogledna napomena.");
+    expect(after.edited).toContain("Druga ogledna napomena.");
+    expect(after.edited).not.toContain("Prva ogledna napomena.");
   });
 
   it("returns focus to the editor when the dialog closes", async () => {
@@ -104,7 +104,7 @@ async function openThenDismiss(dismiss: () => Promise<void>) {
   document.body.append(element);
   editor = new Editor({
     element, extensions: createEditorExtensionsV3(),
-    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni odlomak." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni odlomak." }] }] },
   });
   editor.commands.setTextSelection(5);
   editor.view.focus();
@@ -121,7 +121,7 @@ async function openThenDismiss(dismiss: () => Promise<void>) {
   await act(async () => { root.render(createElement(Harness)); });
   await act(async () => { open!("footnote"); });
   expect(document.querySelector("dialog")).toBeTruthy();
-  await type("Izmišljena napomena koja se ne umeće.");
+  await type("Ogledna napomena koja se ne umeće.");
   await dismiss();
   const result = {
     dialogGone: document.querySelector("dialog") === null,
@@ -160,9 +160,9 @@ describe("footnote mark in the editor", () => {
     editor = new Editor({
       element, extensions: createEditorExtensionsV3(),
       content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [
-        { type: "text", text: "Izmišljeni odlomak." },
-        { type: "footnote", attrs: { text: "Prva izmišljena napomena." } },
-        { type: "footnote", attrs: { text: "Druga izmišljena napomena." } },
+        { type: "text", text: "Ogledni odlomak." },
+        { type: "footnote", attrs: { text: "Prva ogledna napomena." } },
+        { type: "footnote", attrs: { text: "Druga ogledna napomena." } },
       ] }] },
     });
     const Harness = () => createElement("div", null, useV3EditorDialogs(editor, 3, FootnoteDialogHost as never).dialog);
@@ -181,7 +181,7 @@ describe("footnote mark in the editor", () => {
     expect(mark.getAttribute("aria-label")).toBe("Fusnota 2");
     await act(async () => { mark.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
     const preview = document.querySelector('[role="dialog"][aria-label="Fusnota 2"]');
-    expect(preview?.textContent).toContain("Druga izmišljena napomena.");
+    expect(preview?.textContent).toContain("Druga ogledna napomena.");
     expect(preview?.contains(document.activeElement)).toBe(true);
     expect(document.querySelector("dialog")).toBeNull();
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });

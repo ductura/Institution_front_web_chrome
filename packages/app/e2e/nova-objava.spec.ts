@@ -13,7 +13,7 @@ const G2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d82";
 const AUTHOR = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d90";
 const A1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0da1";
 const A2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0da2";
-const NAME = "Izmišljeni kolegij objava";
+const NAME = "Ogledni kolegij objava";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const announcement = (announcementId: string, title: string, groupId: string | null = null) => ({
   announcementId, groupId, title, body: `Tekst: ${title}`, authorId: AUTHOR, correctsId: null, createdAt: "2026-12-01T09:00:00.000Z",
@@ -29,7 +29,7 @@ type Server = { posts: unknown[]; stored: ReturnType<typeof announcement>[]; pos
 async function teacher(page: Page): Promise<Server> {
   const server: Server = { posts: [], stored: [announcement(A1, "Raniji naslov")], postStatus: 201 };
   await page.route("**/api/v1/teacher/assignments/**", (route) => route.fulfill(json({ code: "not_found" }, 404)));
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{ id: COURSE, name: NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] })));
   await page.route(`**/api/v1/teacher/courses/${COURSE}/students`, (route) => route.fulfill(json({ students: [
     { studentId: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0db1", givenName: "Ana", familyName: "Šarić", groupName: "Grupa A", assignments: [] },
@@ -124,7 +124,7 @@ for (const [width, height] of [[390, 800], [1280, 900]] as const) {
 
 async function student(page: Page, announcements: unknown[] | number) {
   const ROW = "00000000-0000-4000-8000-000000004101";
-  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } })));
+  await page.route("**/api/v1/me", (route) => route.fulfill(json({ role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } })));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill(json({ courses: [] })));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill(json({ assignments: [] })));
   await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill(json({ assignments: [] })));

@@ -5,7 +5,7 @@ import { afterConfirm, afterNotebook, afterPreview, editorContent, notebookConte
 // ED-20 (NF2-P19): invented text only.
 const preview = {
   importId: "22222222-2222-4222-8222-222222222222", manifestSha256: "a".repeat(64), format: "docx" as const, fileName: "rad.docx",
-  blocks: [{ type: "paragraph" as const, children: [{ type: "text" as const, text: "Izmišljeni odlomak.", marks: [] }] }],
+  blocks: [{ type: "paragraph" as const, children: [{ type: "text" as const, text: "Ogledni odlomak.", marks: [] }] }],
   words: 2, expiresAt: "2026-11-25T12:00:00.000Z",
 };
 

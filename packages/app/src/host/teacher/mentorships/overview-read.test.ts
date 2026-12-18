@@ -5,7 +5,7 @@ import { readOverview, readProgress, type OverviewCall } from "./overview-read";
 
 // Invented ids and texts only.
 const MILESTONE = {
-  id: "00000000-0000-4000-8000-0000000000e1", title: "Izmišljena etapa", description: "", dueAt: "2026-12-10T12:00:00.000Z", state: "submitted",
+  id: "00000000-0000-4000-8000-0000000000e1", title: "Ogledna etapa", description: "", dueAt: "2026-12-10T12:00:00.000Z", state: "submitted",
   everSubmitted: true, submittedRevisionId: 3, submittedAt: "2026-11-30T12:00:00.000Z", revisionComment: null, revisionDueAt: null,
   revisionRequestedAt: null, approvedAt: null, approvalMessage: null,
 };
@@ -38,7 +38,7 @@ describe("MK-11 reads", () => {
   });
 
   it("reads only started works that are not yet submitted", async () => {
-    const base = { assignmentId: "00000000-0000-4000-8000-000000000100", student: null, title: "Izmišljeni rad", workType: "bachelor_thesis" as const };
+    const base = { assignmentId: "00000000-0000-4000-8000-000000000100", student: null, title: "Ogledni rad", workType: "bachelor_thesis" as const };
     const works: MentoredWork[] = [
       { ...base, mentorshipId: "m1", documentId: "d1", workState: "in_progress" },
       { ...base, mentorshipId: "m2", documentId: null, workState: "not_started" },

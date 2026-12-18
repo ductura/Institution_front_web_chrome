@@ -216,10 +216,10 @@ describe("ORIG-PREMJESTI-WEB: what is not a carry", () => {
       doc: { content: "block+" }, heading: { group: "block", content: "text*", attrs: { level: { default: 2 } } },
       paragraph: { group: "block", content: "text*" }, text: {},
     } });
-    const doc = schema.node("doc", null, [schema.node("heading", { level: 2 }, schema.text("Izmišljeno poglavlje")), schema.node("paragraph", null, schema.text("Izmišljena građa."))]);
+    const doc = schema.node("doc", null, [schema.node("heading", { level: 2 }, schema.text("Ogledno poglavlje")), schema.node("paragraph", null, schema.text("Ogledna građa."))]);
     const tr = EditorState.create({ doc }).tr;
     const off = { enabled: false, text: "" };
-    expect(writeWorkParts(tr, { declaration: off, acknowledgments: { enabled: true, text: "Izmišljena zahvala." }, biography: off } as never)).toBe(true);
+    expect(writeWorkParts(tr, { declaration: off, acknowledgments: { enabled: true, text: "Ogledna zahvala." }, biography: off } as never)).toBe(true);
     expect(tr.doc.textContent).toContain(workPartsMessages.acknowledgments);
     expect(originOfChange([tr], sourceOfChange([tr], NO_OBSERVATION))).toBe("unknown_input");
   });

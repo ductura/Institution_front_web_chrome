@@ -29,7 +29,7 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     ]);
     await act(async () => { (buttons[1] as HTMLButtonElement).click(); });
     const article = el.querySelector("[data-version-text='2']")!;
-    expect(article.textContent).toContain("Izmišljeni odlomak verzije 2.");
+    expect(article.textContent).toContain("Ogledni odlomak verzije 2.");
     expect(article.textContent).toContain(text.historyReadOnly);
     expect(buttons[1]!.getAttribute("aria-current")).toBe("true");
     expect(buttons[1]!.hasAttribute("aria-pressed")).toBe(false);
@@ -84,7 +84,7 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     await click(el, 1);
     expect(state(el).getAttribute("role")).toBe("status");
     expect(state(el).textContent).toBe(text.historyShown(`${text.submission} 2, ${state(el).textContent!.split(", ").slice(1).join(", ")}`));
-    expect(state(el).textContent).not.toContain("Izmišljeni odlomak");
+    expect(state(el).textContent).not.toContain("Ogledni odlomak");
     expect(state(el).querySelector("[role], [aria-live]")).toBeNull();
     expect(el.querySelectorAll("[aria-live] [role=alert], [aria-live] [role=status], [role=status] [role=alert], [role=status] [role=status]")).toHaveLength(0);
     expect(el.querySelector("article")!.closest("[role=status], [aria-live]")).toBeNull();

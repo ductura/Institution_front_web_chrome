@@ -96,7 +96,7 @@ describe("PIL-P1-PODUDARANJE-KARTA: model", () => {
 });
 
 describe("F4-NAS-R06: the student's explanation of each finding", () => {
-  const EXPLAINED = { ...FAKE_FINDING, messageId: "00000000-0000-4000-8000-00000000a002", explanation: { text: "Izmišljeno objašnjenje nalaza.", writtenAt: "2026-11-19T10:00:00.000Z" } };
+  const EXPLAINED = { ...FAKE_FINDING, messageId: "00000000-0000-4000-8000-00000000a002", explanation: { text: "Ogledno objašnjenje nalaza.", writtenAt: "2026-11-19T10:00:00.000Z" } };
   const NOT_EXPLAINED = { ...FAKE_FINDING, explanation: null };
 
   it("reads `explanation` of work.assistant-match.get through the contract", async () => {
@@ -117,7 +117,7 @@ describe("F4-NAS-R06: the student's explanation of each finding", () => {
   it("draws the explanation next to its finding and the count above the table", () => {
     const out = view({ kind: "ready", percent: 4, findings: [EXPLAINED, NOT_EXPLAINED] });
     expect(out).toContain("Objašnjeno 1 od 2");
-    expect(out).toContain("Izmišljeno objašnjenje nalaza.");
+    expect(out).toContain("Ogledno objašnjenje nalaza.");
     expect(out).toContain(matchText.noExplanation);
     expect(out).toContain(matchText.colExplanation);
     expect(view({ kind: "ready", percent: 4, findings: [] })).not.toContain("data-assistant-match-explained");

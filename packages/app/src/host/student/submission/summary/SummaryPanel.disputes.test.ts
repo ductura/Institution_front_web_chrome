@@ -29,7 +29,7 @@ const SUMMARY: ProcessSummaryV1 = {
   gaps: { evidenceKind: "observed", items: [{ previousEndedAt: "2026-10-20T17:40:00.000Z", nextStartedAt: "2026-11-05T18:00:00.000Z" }] },
   recordState: "has_gaps",
 };
-const MARK = { disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "pastes/1", text: "Izmišljeno: lijepljenje iz mojih bilješki.", createdAt: "2026-11-21T09:15:00.123Z" };
+const MARK = { disputeId: "00000000-0000-4000-8000-0000000000d1", kind: "dispute", eventId: "pastes/1", text: "Ogledno: lijepljenje iz mojih bilješki.", createdAt: "2026-11-21T09:15:00.123Z" };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const ERROR = (code: string, status: number) => ({ error: code, code, messageKey: "errors.x", status, requestId: MARK.disputeId });
 
@@ -101,18 +101,18 @@ describe("process summary with event disputes (WEB-1305 in E-8)", () => {
       ? json(201, { disputeId: "00000000-0000-4000-8000-0000000000d2", createdAt: "2026-11-22T10:00:00.000Z" })
       : json(200, { disputes: [] }));
     const host = await mount({ ...base, disputes: { port, documentId: DOC } });
-    await write(host, "Izmišljeno: sesija je bila kraća.");
+    await write(host, "Ogledno: sesija je bila kraća.");
     expect(posts(fetchImpl)).toHaveLength(1);
-    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: "sessions/0", kind: "dispute", text: "Izmišljeno: sesija je bila kraća." });
-    expect(marks(host)).toEqual(["Izmišljeno: sesija je bila kraća."]);
-    expect(host.querySelector('li[data-event="sessions/0"]')?.querySelector(MARKS)?.textContent).toContain("Izmišljeno: sesija je bila kraća.");
+    expect(JSON.parse(String(posts(fetchImpl)[0]?.[1]?.body))).toEqual({ eventId: "sessions/0", kind: "dispute", text: "Ogledno: sesija je bila kraća." });
+    expect(marks(host)).toEqual(["Ogledno: sesija je bila kraća."]);
+    expect(host.querySelector('li[data-event="sessions/0"]')?.querySelector(MARKS)?.textContent).toContain("Ogledno: sesija je bila kraća.");
     expect(gets(fetchImpl)).toHaveLength(1);
   });
 
   it("a refused dispute is not shown", async () => {
     const { port, fetchImpl } = server((method) => method === "POST" ? json(503, ERROR("unavailable", 503)) : json(200, { disputes: [] }));
     const host = await mount({ ...base, disputes: { port, documentId: DOC } });
-    await write(host, "Izmišljeno: ovo poslužitelj nije zabilježio.");
+    await write(host, "Ogledno: ovo poslužitelj nije zabilježio.");
     expect(posts(fetchImpl)).toHaveLength(1);
     expect(marks(host)).toEqual([]);
   });

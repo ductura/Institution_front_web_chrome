@@ -15,10 +15,10 @@ import { institutionLoadingContext } from "./institution-loading";
 
 const HOME = "/fakultet/demo/student/moji-zadaci";
 const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
-const student: Session = { role: "student", roles: ["student"], displayName: "Izmišljeni student", institution: "Izmišljeni fakultet", institutionSlug: "demo" };
+const student: Session = { role: "student", roles: ["student"], displayName: "Ogledni student", institution: "Ogledni fakultet", institutionSlug: "demo" };
 const context = institutionLoadingContext(student, HOME, HOME)!;
 const answer = {
-  shortLabel: "DEMO", universityNameHr: "Izmišljeno sveučilište", universityNameEn: "Invented University",
+  shortLabel: "DEMO", universityNameHr: "Ogledno sveučilište", universityNameEn: "Invented University",
   logo: { url: `/api/v1/institution/branding/logo/${HASH}`, mediaType: "image/png", width: 1, height: 1, sha256: HASH, bytes: 70 },
   sourceUrl: null, permissionNote: null, updatedAt: "2026-12-03T09:30:00.000Z",
 };
@@ -52,7 +52,7 @@ describe("ekran učitavanja ustanove sa znakom s poslužitelja", () => {
     const img = host!.querySelector("img")!;
     expect(img.getAttribute("src")).toBe(answer.logo.url);
     expect(img.getAttribute("alt")).toBe("");
-    expect(host!.textContent).toContain("Izmišljeno sveučilište");
+    expect(host!.textContent).toContain("Ogledno sveučilište");
     expect(host!.textContent).not.toContain("Invented University");
   });
 
@@ -79,7 +79,7 @@ describe("ekran učitavanja ustanove sa znakom s poslužitelja", () => {
     await mount({ context, locale: "en" });
     await settle();
     expect(host!.textContent).toContain("Invented University");
-    expect(host!.textContent).not.toContain("Izmišljeno sveučilište");
+    expect(host!.textContent).not.toContain("Ogledno sveučilište");
     expect(host!.querySelector("img")).toBeNull();
     expect(host!.textContent).toContain("DEMO");
   });
@@ -94,7 +94,7 @@ describe("ekran učitavanja ustanove sa znakom s poslužitelja", () => {
     await mount({ context, locale: "hr" });
     await settle();
     expect(host!.querySelector("img")).toBeNull();
-    expect(host!.textContent).toContain("Izmišljeni fakultet");
+    expect(host!.textContent).toContain("Ogledni fakultet");
     expect(host!.querySelector("h1")?.previousElementSibling?.textContent).toBe("D");
   });
 
@@ -102,7 +102,7 @@ describe("ekran učitavanja ustanove sa znakom s poslužitelja", () => {
     stubFetch(() => new Promise<Response>(() => undefined));
     await mount({ context, locale: "hr" });
     // No settle: the first render already shows the confirmed institution with the neutral mark.
-    expect(host!.querySelector("h1")?.textContent).toBe("Izmišljeni fakultet");
+    expect(host!.querySelector("h1")?.textContent).toBe("Ogledni fakultet");
     expect(host!.querySelector("h1")?.previousElementSibling?.textContent).toBe("D");
     expect(host!.querySelector("img")).toBeNull();
     await act(async () => { root!.unmount(); });

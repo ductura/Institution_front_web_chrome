@@ -68,8 +68,8 @@ describe("Prilozi card", () => {
   it("lists the attachments with their reference and offers to add one", async () => {
     const { port } = fakePort([ready(listing())]);
     const host = await mount(port);
-    expect(host.textContent).toContain("Izmišljeni skup podataka");
-    expect(host.textContent).toContain("Horvat, A. (2026). Izmišljeni skup podataka [Skup podataka].");
+    expect(host.textContent).toContain("Ogledni skup podataka");
+    expect(host.textContent).toContain("Horvat, A. (2026). Ogledni skup podataka [Skup podataka].");
     expect(host.textContent).toContain(t.inPackage);
     expect(button(host, t.add)).toBeDefined();
     expect(button(host, t.edit)).toBeDefined();
@@ -100,7 +100,7 @@ describe("Prilozi card", () => {
     const file = new File(["a,b"], "izmisljeni-skup.csv", { type: "text/csv" });
     Object.defineProperty(input, "files", { value: [file], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-    await type(field(host, t.form.titleField), "Izmišljeni skup podataka");
+    await type(field(host, t.form.titleField), "Ogledni skup podataka");
     await type(field(host, t.form.authors), "Horvat, A.\nIstraživačka skupina");
     await type(field(host, t.form.year), "2026");
     await submit(host);
@@ -108,7 +108,7 @@ describe("Prilozi card", () => {
     const [assignmentId, sent, description] = calls.add[0]!;
     expect(assignmentId).toBe(ASSIGNMENT);
     expect(sent).toEqual({ kind: "dataset", fileName: "izmisljeni-skup.csv", contentBase64: "YSxi" });
-    expect(description).toMatchObject({ title: "Izmišljeni skup podataka", authors: ["Horvat, A.", "Istraživačka skupina"], year: 2026, includeInSubmission: true });
+    expect(description).toMatchObject({ title: "Ogledni skup podataka", authors: ["Horvat, A.", "Istraživačka skupina"], year: 2026, includeInSubmission: true });
     expect(calls.list).toBe(2);
     expect(host.textContent).toContain(t.saved);
   });
@@ -185,7 +185,7 @@ describe("Prilozi card", () => {
     await act(async () => { fire?.([{ isIntersecting: true }]); });
     await settle();
     expect(calls.list).toBe(1);
-    expect(host.textContent).toContain("Izmišljeni skup podataka");
+    expect(host.textContent).toContain("Ogledni skup podataka");
   });
 
   it("only shows the package once a submission fixed it", async () => {

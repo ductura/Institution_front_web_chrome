@@ -38,7 +38,7 @@ describe("Oblik stranice from Pregled", () => {
       // Fixed block ids: the editor gives ids to blocks without one at its first transaction, which is not a change of the text.
       content: { type: "doc", content: [
         { type: "heading", attrs: { level: 1, nodeId: "00000000-0000-4000-8000-000000000001" }, content: [{ type: "text", text: "Uvod" }] },
-        { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000002" }, content: [{ type: "text", text: "Prva rečenica izmišljenog rada." }] },
+        { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000002" }, content: [{ type: "text", text: "Prva rečenica oglednog rada." }] },
         { type: "heading", attrs: { level: 1, nodeId: "00000000-0000-4000-8000-000000000003" }, content: [{ type: "text", text: "Zaključak" }] },
         { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000004" }, content: [{ type: "text", text: "Zadnja rečenica." }] },
       ] },

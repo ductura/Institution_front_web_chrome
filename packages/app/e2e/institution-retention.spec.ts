@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const ID1 = "b1301000-0000-4000-8000-000000000001";
 const ID2 = "b1301000-0000-4000-8000-000000000002";
 const STUDENT = "c1301000-0000-4000-8000-000000000001";
@@ -92,7 +92,7 @@ test("a refused release of an own hold (403) shows the catalogue text", async ({
   await page.goto("/aplikacija/ustanova/cuvanje-podataka");
   await page.getByRole("tab", { name: "Pravna zadržavanja" }).click();
   await page.getByRole("button", { name: "Skini zadržavanje" }).click();
-  await page.getByLabel("Razlog skidanja").fill("Izmišljeni slučaj je zatvoren.");
+  await page.getByLabel("Razlog skidanja").fill("Ogledni slučaj je zatvoren.");
   await page.getByRole("button", { name: "Skini zadržavanje" }).last().click();
   await expect(page.getByRole("alert").filter({ hasText: "Zadržavanje koje ste sami postavili" })).toBeVisible();
   await expect(page.getByText("Zadržavanje je skinuto.")).toHaveCount(0);
@@ -107,10 +107,10 @@ test("another administrator's hold is released with a reason", async ({ page }) 
   await page.getByRole("button", { name: "Skini zadržavanje" }).last().click();
   await expect(page.getByText("Upišite razlog skidanja.")).toBeVisible();
   expect(fake.releases).toEqual([]);
-  await page.getByLabel("Razlog skidanja").fill("Izmišljeni slučaj je zatvoren.");
+  await page.getByLabel("Razlog skidanja").fill("Ogledni slučaj je zatvoren.");
   await page.getByRole("button", { name: "Skini zadržavanje" }).last().click();
   await expect(page.getByText("Zadržavanje je skinuto.")).toBeVisible();
-  expect(fake.releases).toEqual([{ id: ID1, body: { reason: "Izmišljeni slučaj je zatvoren." } }]);
+  expect(fake.releases).toEqual([{ id: ID1, body: { reason: "Ogledni slučaj je zatvoren." } }]);
   await expect(page.getByText("Nema aktivnih pravnih zadržavanja.")).toBeVisible();
 });
 

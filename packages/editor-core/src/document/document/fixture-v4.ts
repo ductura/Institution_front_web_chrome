@@ -15,7 +15,7 @@ const id = (n: number): NodeId => nid(`aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padSt
 export const FIXTURE_V4: CanonicalDocumentV4 = {
   schemaVersion: 4,
   sources: [],
-  cover: { date: "studeni 2026.", place: "Zagreb", study: "Izmišljeni studij" },
+  cover: { date: "studeni 2026.", place: "Zagreb", study: "Sintetični studij" },
   nodes: [
     { type: "heading", id: id(1), level: 1, children: [{ type: "text", text: "Kućno kompostiranje", marks: [] }] },
     {
@@ -59,7 +59,7 @@ export const FIXTURE_V4: CanonicalDocumentV4 = {
       merges: [{ column: 0, columnSpan: 2, row: 1, rowSpan: 1 }],
       rows: [
         ["Grad", "Kućanstva", "Udio"],
-        ["Izmišljeni Grad", "", "12 %"],
+        ["Sintetični Grad", "", "12 %"],
         ["Drugi Grad", "340", "9 %"],
       ],
       title: "Kućno kompostiranje po gradovima",

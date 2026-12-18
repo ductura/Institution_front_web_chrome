@@ -21,7 +21,7 @@ afterEach(kit.cleanup);
 
 const VALID: CanonicalDocument = {
   schemaVersion: 1,
-  nodes: [paragraphNode(newNodeId(() => "cccccccc-0000-4000-8000-000000000001"), [textNode("Izmišljeni otvoreni tekst")])],
+  nodes: [paragraphNode(newNodeId(() => "cccccccc-0000-4000-8000-000000000001"), [textNode("Ogledni otvoreni tekst")])],
 };
 
 /** An open answer for `bytes` whose documentHash is the true hash of those bytes. */
@@ -52,7 +52,7 @@ describe("M0.1 queries: a stored document the model cannot read", () => {
   it.each([
     ["an unknown schema version", canonicalizeJcs({ ...VALID, schemaVersion: 9 })],
     ["nodes that are not a list", canonicalizeJcs({ nodes: "smeće", schemaVersion: 1 })],
-    ["an unknown node type", canonicalizeJcs({ nodes: [{ type: "izmišljeni-čvor" }], schemaVersion: 1 })],
+    ["an unknown node type", canonicalizeJcs({ nodes: [{ type: "ogledni-čvor" }], schemaVersion: 1 })],
     ["valid JSON that is not JCS", JSON.stringify(VALID, null, 2)],
     ["bytes that are not JSON", "{\"schemaVersion\":1,"],
   ])("7: %s with a correct documentHash is invalid_input and writes nothing", async (_label, text) => {

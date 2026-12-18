@@ -11,7 +11,7 @@ import { clientRestorePort, restorableDocument, type RestoreApplication, type Re
 const baseUrl = "https://ductura.example.invalid";
 const VERSION_1 = JSON.stringify({ schemaVersion: 1, nodes: [
   { type: "heading", id: "11111111-1111-4111-8111-111111111111", level: 2, children: [{ type: "text", text: "Uvod", marks: [] }] },
-  { type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "Izmišljeni odlomak prve verzije.", marks: [] }] },
+  { type: "paragraph", id: "22222222-2222-4222-8222-222222222222", children: [{ type: "text", text: "Ogledni odlomak prve verzije.", marks: [] }] },
 ] });
 const listed = (...revisions: number[]) => ({
   versions: revisions.map((revision) => ({ kind: "checkpoint", revision, savedMinute: "2026-11-20T09:15:00.000Z" })),

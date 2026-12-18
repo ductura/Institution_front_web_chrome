@@ -45,18 +45,18 @@ describe("dnevnik radnji (NF-7 OA-3)", () => {
 
   it("ime izvršitelja ide uz ulogu; bez imena (nema ga ili je null ili prazno) ostaje samo uloga", () => {
     const rows = rowsOf([
-      { at: "2026-11-23T09:00:00.000Z", actorRole: "institution_admin", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: "Ana Izmišljena" },
+      { at: "2026-11-23T09:00:00.000Z", actorRole: "institution_admin", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: "Ana Ogledna" },
       { at: "2026-11-22T09:00:00.000Z", actorRole: "operator", action: "hold_released", subjectRole: null, outcome: "completed", actorName: null },
       { at: "2026-11-21T09:00:00.000Z", actorRole: "registry_clerk", action: "export_requested", subjectRole: null, outcome: "completed", actorName: "   " },
       { at: "2026-11-20T09:00:00.000Z", actorRole: "registry_clerk", action: "export_requested", subjectRole: null, outcome: "completed" },
     ]);
-    expect(rows.map((r) => r.actor)).toEqual(["Ana Izmišljena (administrator fakulteta)", "operater", "referada", "referada"]);
+    expect(rows.map((r) => r.actor)).toEqual(["Ana Ogledna (administrator fakulteta)", "operater", "referada", "referada"]);
   });
 
   it("filtri se zbrajaju; ime ne razlikuje velika slova ni dijakritike i ne pogađa redak bez imena", () => {
     const rows = rowsOf([
       { at: "2026-11-23T09:00:00.000Z", actorRole: "institution_admin", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: "Đuro Čakić" },
-      { at: "2026-11-22T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: "Ana Izmišljena" },
+      { at: "2026-11-22T09:00:00.000Z", actorRole: "institution_admin", action: "rule_published", subjectRole: null, outcome: "completed", actorName: "Ana Ogledna" },
       { at: "2026-11-21T09:00:00.000Z", actorRole: "operator", action: "hold_placed", subjectRole: null, outcome: "completed", actorName: null },
     ]);
     expect(filterRows(rows, NO_FILTER)).toHaveLength(3);

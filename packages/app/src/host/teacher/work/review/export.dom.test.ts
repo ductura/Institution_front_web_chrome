@@ -120,7 +120,7 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
   describe("PG-12 cards", () => {
     type Row = { id: string; kind: string; share: string };
     const props = (rows: Row[]) => ({
-      caption: "Izmišljeni sastav", rowKey: (r: Row) => r.id, empty: "Nema redaka.", rows,
+      caption: "Ogledni sastav", rowKey: (r: Row) => r.id, empty: "Nema redaka.", rows,
       columns: [{ id: "kind", header: "Način unosa", cell: (r: Row) => r.kind }, { id: "share", header: "Udio", cell: (r: Row) => r.share }],
     });
     const narrow = (matches: boolean) => vi.stubGlobal("matchMedia", (query: string) => ({
@@ -132,7 +132,7 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
       const el = await mount(h(CardTable<Row>, props([{ id: "a", kind: "Tipkano", share: "86 %" }, { id: "b", kind: "Zalijepljeno", share: "10 %" }])));
       expect(el.querySelector("table")).toBeNull();
       const list = el.querySelector("ul")!;
-      expect(document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent).toBe("Izmišljeni sastav");
+      expect(document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent).toBe("Ogledni sastav");
       const cards = [...list.querySelectorAll("li")];
       expect(cards).toHaveLength(2);
       expect([...cards[0]!.querySelectorAll("dt")].map((n) => n.textContent)).toEqual(["Način unosa", "Udio"]);
@@ -142,7 +142,7 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
     it("from 760 px, and without matchMedia, it stays the table with column headers", async () => {
       narrow(false);
       const el = await mount(h(CardTable<Row>, props([{ id: "a", kind: "Tipkano", share: "86 %" }])));
-      expect(el.querySelector("table caption")?.textContent).toBe("Izmišljeni sastav");
+      expect(el.querySelector("table caption")?.textContent).toBe("Ogledni sastav");
       expect([...el.querySelectorAll('th[scope="col"]')].map((n) => n.textContent)).toEqual(["Način unosa", "Udio"]);
     });
 

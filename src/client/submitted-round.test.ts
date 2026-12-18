@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readSubmittedRound, roundIsConsistent } from "./submitted-round";
 
-const block = (change: "unchanged" | "removed" | "added") => ({ kind: "paragraph", text: "Izmišljeni odlomak.", change });
+const block = (change: "unchanged" | "removed" | "added") => ({ kind: "paragraph", text: "Ogledni odlomak.", change });
 const answering = (status: number, body: unknown = {}) => ((input: string) => {
   void input;
   return Promise.resolve(status === 200 ? { ok: true, status, body } : { ok: false, status, code: "x" });

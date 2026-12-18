@@ -20,8 +20,8 @@ const row = (courseId: string, name: string, over: object = {}) => ({
   courseId, name, academicYear: "2026/2027", aiPolicy: "prohibited", openedBy: P, openedAt: "2026-10-01T10:00:00.000Z",
   state: "pending", resolvedAt: null, mergedInto: null, similarCourseId: null, ...over,
 });
-const PENDING = [row(A, "Izmišljeni seminar", { similarCourseId: C }), row(B, "Drugi izmišljeni kolegij", { state: "kept", resolvedAt: "2026-10-05T10:00:00.000Z" })];
-const YEAR = { academicYear: "2026/2027", courses: [A, B, C].map((courseId, i) => ({ courseId, name: ["Izmišljeni seminar", "Drugi izmišljeni kolegij", "Postojeći kolegij"][i], students: 0, holder: null, team: [], groups: [] })) };
+const PENDING = [row(A, "Ogledni seminar", { similarCourseId: C }), row(B, "Drugi ogledni kolegij", { state: "kept", resolvedAt: "2026-10-05T10:00:00.000Z" })];
+const YEAR = { academicYear: "2026/2027", courses: [A, B, C].map((courseId, i) => ({ courseId, name: ["Ogledni seminar", "Drugi ogledni kolegij", "Postojeći kolegij"][i], students: 0, holder: null, team: [], groups: [] })) };
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -71,8 +71,8 @@ describe("Otvoreni kolegiji", () => {
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
     expect(text()).toContain("Čeka odluku");
     expect(text()).toContain("Zadržan");
-    expect(button("Zadrži kolegij Izmišljeni seminar")).toBeTruthy();
-    expect(button("Zadrži kolegij Drugi izmišljeni kolegij")).toBeUndefined();
+    expect(button("Zadrži kolegij Ogledni seminar")).toBeTruthy();
+    expect(button("Zadrži kolegij Drugi ogledni kolegij")).toBeUndefined();
   });
 
   it("prazno: kaže da nastavnici nisu otvorili nijedan kolegij", async () => {
@@ -104,7 +104,7 @@ describe("Otvoreni kolegiji", () => {
       post: (courseId) => Response.json({ courseId, resolution: "kept" }),
     });
     await mount();
-    await click("Zadrži kolegij Izmišljeni seminar");
+    await click("Zadrži kolegij Ogledni seminar");
     expect(text()).toContain("Zadržati kolegij?");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     await click("Zadrži kolegij");
@@ -112,26 +112,26 @@ describe("Otvoreni kolegiji", () => {
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ path: `/api/v1/institution/admin/course-openings/${A}/resolution`, body: { resolution: "kept", targetCourseId: null } });
     expect(lists).toBe(2);
-    expect(text()).toContain("Kolegij Izmišljeni seminar je zadržan.");
-    expect(button("Zadrži kolegij Izmišljeni seminar")).toBeUndefined();
+    expect(text()).toContain("Kolegij Ogledni seminar je zadržan.");
+    expect(button("Zadrži kolegij Ogledni seminar")).toBeUndefined();
   });
 
   it("spoji u: nudi druge kolegije godine, predlaže sličan i šalje merged s ciljem", async () => {
     const calls = stub({ list: list(PENDING), post: (courseId) => Response.json({ courseId, resolution: "merged" }) });
     await mount();
-    await click("Spoji kolegij Izmišljeni seminar u postojeći");
+    await click("Spoji kolegij Ogledni seminar u postojeći");
     const select = host!.querySelector("dialog select") as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual(["Odaberite kolegij", "Drugi izmišljeni kolegij", "Postojeći kolegij"]);
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Odaberite kolegij", "Drugi ogledni kolegij", "Postojeći kolegij"]);
     expect(select.value).toBe(C);
     await click("Spoji kolegij");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ resolution: "merged", targetCourseId: C });
-    expect(text()).toContain("Kolegij Izmišljeni seminar je spojen.");
+    expect(text()).toContain("Kolegij Ogledni seminar je spojen.");
   });
 
   it("spoji bez odabranog cilja ne šalje ništa", async () => {
-    const calls = stub({ list: list([row(A, "Izmišljeni seminar")]), post: () => Response.json({}) });
+    const calls = stub({ list: list([row(A, "Ogledni seminar")]), post: () => Response.json({}) });
     await mount();
-    await click("Spoji kolegij Izmišljeni seminar u postojeći");
+    await click("Spoji kolegij Ogledni seminar u postojeći");
     await click("Spoji kolegij");
     expect(text()).toContain("Odaberite kolegij u koji se spaja.");
     expect(calls.some((c) => c.method === "POST")).toBe(false);
@@ -141,7 +141,7 @@ describe("Otvoreni kolegiji", () => {
     let lists = 0;
     stub({ list: () => { lists++; return Response.json({ courses: PENDING, truncated: false }); }, post: () => Response.json({ error: "conflict" }, { status: 409 }) });
     await mount();
-    await click("Zadrži kolegij Izmišljeni seminar");
+    await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
     expect(text()).toContain("odluka je već donesena");
     expect(lists).toBe(2);
@@ -151,7 +151,7 @@ describe("Otvoreni kolegiji", () => {
   it("403 pri odluci ostaje u dijalogu s jasnom porukom i ništa ne označava kao odlučeno", async () => {
     stub({ list: list(PENDING), post: () => Response.json({ error: "forbidden" }, { status: 403 }) });
     await mount();
-    await click("Zadrži kolegij Izmišljeni seminar");
+    await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
     expect(text()).toContain("Poslužitelj ne dopušta ovu odluku");
     expect(text()).not.toContain("je zadržan.");
@@ -160,7 +160,7 @@ describe("Otvoreni kolegiji", () => {
   it("odgovor 200 za drugi kolegij ili drugu odluku ne vrijedi kao odluka", async () => {
     stub({ list: list(PENDING), post: () => Response.json({ courseId: B, resolution: "kept" }) });
     await mount();
-    await click("Zadrži kolegij Izmišljeni seminar");
+    await click("Zadrži kolegij Ogledni seminar");
     await click("Zadrži kolegij");
     expect(text()).toContain("Odluka nije zabilježena");
     expect(text()).not.toContain("je zadržan.");

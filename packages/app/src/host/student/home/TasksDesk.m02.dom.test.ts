@@ -35,7 +35,7 @@ const NOW = Date.parse("2099-03-02T09:00:00.000Z");
 const DAY = 86_400_000;
 const task = (n: number, dueIn: number, course: string): TaskRow => ({
   id: `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`,
-  title: `Izmišljeni zadatak ${n}`,
+  title: `Ogledni zadatak ${n}`,
   course,
   kind: "zadatak",
   dueAt: new Date(NOW + dueIn).toISOString(),
@@ -45,9 +45,9 @@ const task = (n: number, dueIn: number, course: string): TaskRow => ({
   practice: false,
 });
 const ROWS = [
-  task(1, -2 * DAY, "Izmišljeni kolegij A"), task(2, -1 * DAY, "Izmišljeni kolegij B"),
-  task(3, 3 * DAY, "Izmišljeni kolegij A"), task(4, 9 * DAY, "Izmišljeni kolegij B"),
-  task(5, 30 * DAY, "Izmišljeni kolegij A"), task(6, 40 * DAY, "Izmišljeni kolegij B"),
+  task(1, -2 * DAY, "Ogledni kolegij A"), task(2, -1 * DAY, "Ogledni kolegij B"),
+  task(3, 3 * DAY, "Ogledni kolegij A"), task(4, 9 * DAY, "Ogledni kolegij B"),
+  task(5, 30 * DAY, "Ogledni kolegij A"), task(6, 40 * DAY, "Ogledni kolegij B"),
 ];
 
 function Desk({ initial }: { initial: Order }) {

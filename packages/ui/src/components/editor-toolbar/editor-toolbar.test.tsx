@@ -126,7 +126,7 @@ describe("EditorProgress", () => {
 describe("progress logic", () => {
   it("counts body words and leaves footnotes out", () => {
     expect(bodyWordCount([
-      { kind: "paragraph", text: "Izmišljeni vrt raste." }, { kind: "footnote", text: "Izmišljena fusnota uz vrt" },
+      { kind: "paragraph", text: "Ogledni vrt raste." }, { kind: "footnote", text: "Ogledna fusnota uz vrt" },
       { kind: "heading", text: "  Uvod " }, { kind: "paragraph", text: "" },
     ])).toBe(4);
   });

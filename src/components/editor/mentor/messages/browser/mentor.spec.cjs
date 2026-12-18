@@ -18,7 +18,7 @@ test("the teacher changes a deadline and both accounts read the same saved time"
   const student = await browser.newPage({ timezoneId: "Asia/Tokyo" });
   // Shape of work.milestone-states.get (the "Etape" card, WEB-1520), not the retired /milestones read.
   let milestone = {
-    id: milestoneId, title: "Izmišljeni nacrt", description: "Raspored poglavlja.", state: "not_submitted",
+    id: milestoneId, title: "Ogledni nacrt", description: "Raspored poglavlja.", state: "not_submitted",
     dueAt: "2026-11-27T16:00:00.000Z", everSubmitted: false, submittedRevisionId: null, submittedAt: null,
     revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null,
   };
@@ -73,7 +73,7 @@ test("blank and refused messages keep the draft, and a saved message survives re
   await serveFixture(page);
   const messages = [];
   let attempts = 0;
-  const text = "Ovo je izmišljena poruka uz rad.";
+  const text = "Ovo je ogledna poruka uz rad.";
   await page.route(`${api}/milestone-states`, (route) => route.fulfill({ json: { milestones: [] } }));
   await page.route(`${api}/messages`, (route) => {
     if (route.request().method() === "GET") {

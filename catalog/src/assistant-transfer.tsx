@@ -17,8 +17,8 @@ const LABELS: AssistantTransferLabels = {
 };
 
 /** Invented paragraph and answer; no real student text. */
-const PARAGRAPH = "Izmišljeno selo Lipovac ima tri bunara i staru školu.";
-const ANSWER = "Izmišljeno selo Lipovac ima četiri bunara i obnovljenu staru školu.";
+const PARAGRAPH = "Ogledno selo Lipovac ima tri bunara i staru školu.";
+const ANSWER = "Ogledno selo Lipovac ima četiri bunara i obnovljenu staru školu.";
 
 /** Applying only flips local state here; the real parent decides what is written. */
 function TransferExample({ paragraph = PARAGRAPH, busy, disabled, error }: { paragraph?: string; busy?: boolean; disabled?: boolean; error?: string }) {

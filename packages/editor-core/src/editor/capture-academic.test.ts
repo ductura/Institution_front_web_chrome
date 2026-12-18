@@ -33,8 +33,8 @@ describe("capture by work document version", () => {
       recorder.record(changeOf([tr], "editor", at));
     };
     record(state.tr.setDocAttribute("sources", [source])
-      .insert(1, schema.nodes.citation!.create({ sourceId: source.id, locator: "12", via: "Izmišljeni, 1973" }))
-      .insert(2, schema.nodes.footnote!.create({ text: "Izmišljena bilješka" })), 0);
+      .insert(1, schema.nodes.citation!.create({ sourceId: source.id, locator: "12", via: "Ogledni, 1973" }))
+      .insert(2, schema.nodes.footnote!.create({ text: "Ogledna bilješka" })), 0);
     record(state.tr.setNodeMarkup(2, undefined, { text: "Nova bilješka" }), 1);
     recorder.close();
     const built = (await recorder.takeSegment(context))!;
@@ -42,8 +42,8 @@ describe("capture by work document version", () => {
     expect(built.segment.captureContext.transactionFormat).toBe(EDIT_STEP_FORMAT_V3);
     expect(built.segment.events[0]!.steps).toMatchObject([
       { stepType: "sourceSet", source },
-      { stepType: "replace", slice: { content: [{ type: "citation", sourceId: source.id, locator: "12", via: "Izmišljeni, 1973" }] } },
-      { stepType: "replace", slice: { content: [{ type: "footnote", text: "Izmišljena bilješka" }] } },
+      { stepType: "replace", slice: { content: [{ type: "citation", sourceId: source.id, locator: "12", via: "Ogledni, 1973" }] } },
+      { stepType: "replace", slice: { content: [{ type: "footnote", text: "Ogledna bilješka" }] } },
       { stepType: "replace", from: 2, to: 3, removedSha256: expect.stringMatching(/^[0-9a-f]{64}$/u) },
     ]);
     expect(await verifyCanonicalEvidencePayloadV2(built.bytes, EDIT_STEP_FORMAT_V2)).toEqual({ ok: false, reason: "invalid" });
@@ -57,7 +57,7 @@ describe("capture by work document version", () => {
     const schema = getSchema(createEditorExtensionsV2());
     const state = EditorState.create({ schema, doc: schema.nodeFromJSON(canonicalToTiptapV2(zero)) });
     const recorder = new EvidenceRecorder(undefined, 2);
-    recorder.record(changeOf([state.tr.insertText("Izmišljeni tekst", 1)], "editor", 0));
+    recorder.record(changeOf([state.tr.insertText("Ogledni tekst", 1)], "editor", 0));
     recorder.close();
     const built = (await recorder.takeSegment(context))!;
     expect(built.segment.captureContext.transactionFormat).toBe(EDIT_STEP_FORMAT_V2);

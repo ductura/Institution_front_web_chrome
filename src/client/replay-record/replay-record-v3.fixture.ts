@@ -18,8 +18,8 @@ import { sha256WebCrypto } from "@/domain/forensics/crypto";
 
 export const V3_DOCUMENT_ID = "rad-izmisljeni-v3";
 export const V3_SOURCE = {
-  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", type: "book", title: "Izmišljeni izvor", year: 2021,
-  authors: [{ kind: "person", family: "Izmišljenić", given: "Ana" }], place: "Zagreb", publisher: "Izmišljeni nakladnik",
+  id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", type: "book", title: "Sintetični izvor", year: 2021,
+  authors: [{ kind: "person", family: "Sintetičnić", given: "Ana" }], place: "Zagreb", publisher: "Sintetični nakladnik",
 } as const;
 
 export const v3Schema: Schema = getSchema(createEditorExtensionsV3());
@@ -72,7 +72,7 @@ export async function buildRecordV3(plans: V3Edit[][]) {
 export const citeAndFootnote: V3Edit = (state) =>
   state.tr.setDocAttribute("sources", [V3_SOURCE])
     .insert(1, v3Schema.nodes.citation!.create({ sourceId: V3_SOURCE.id, locator: "7" }))
-    .insert(2, v3Schema.nodes.footnote!.create({ text: "Izmišljena bilješka." }));
+    .insert(2, v3Schema.nodes.footnote!.create({ text: "Sintetična bilješka." }));
 
 export const typeAt = (pos: number, value: string): V3Edit => (state) => state.tr.insertText(value, pos);
 

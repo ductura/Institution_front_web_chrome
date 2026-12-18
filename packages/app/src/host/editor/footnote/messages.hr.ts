@@ -31,6 +31,6 @@ export const crossReferenceHr = {
   remove: "Ukloni",
   close: "Zatvori",
   unavailable: "Poveznicu sada nije moguće promijeniti.",
-  /** Prikazi (tablice, slike) nisu u shemi rada: stanje „nedostupno”, ne izmišljamo čvor. */
+  /** Prikazi (tablice, slike) nisu u shemi rada: stanje „nedostupno”, ne pretpostavljamo čvor. */
   displaysUnavailable: "Poveznica na tablicu ili sliku još nije dostupna.",
 } as const;

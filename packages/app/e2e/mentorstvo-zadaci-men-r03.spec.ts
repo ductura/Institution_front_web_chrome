@@ -11,15 +11,15 @@ import { mentorPlanText } from "../src/host/teacher/mentorships/messages.hr";
 const t = mentorPlanText.agreed.taskList;
 const RECORD = "00000000-0000-4000-8000-00000000e7a1";
 const RECORDS = { records: [{
-  id: RECORD, heldOn: "2026-11-14", revision: 3, topic: "Izmišljena tema: metoda",
-  agreement: "Izmišljeni dogovor: dovršiti uvod.", additions: [],
+  id: RECORD, heldOn: "2026-11-14", revision: 3, topic: "Ogledna tema: metoda",
+  agreement: "Ogledni dogovor: dovršiti uvod.", additions: [],
 }] };
 const task = (n: number, text: string, done: boolean) => ({
   id: `00000000-0000-4000-8000-00000000e7${String(n).padStart(2, "0")}`, recordId: RECORD, position: n, text, done,
   markedAt: done ? "2026-11-24T10:00:00.000Z" : null, createdAt: "2026-11-14T10:00:00.000Z",
 });
-const FIRST = task(1, "Izmišljeni zadatak: proširiti metodu", false);
-const ADDED = task(2, "Izmišljeni zadatak: dopisati zaključak", false);
+const FIRST = task(1, "Ogledni zadatak: proširiti metodu", false);
+const ADDED = task(2, "Ogledni zadatak: dopisati zaključak", false);
 
 type Sent = { path: string; body: unknown };
 
@@ -46,7 +46,7 @@ async function serve(page: Page, add: { status: number; json: unknown }) {
   return sent;
 }
 
-const planOf = (page: Page) => page.getByTestId("mentor-work-plan").filter({ has: page.getByText("Izmišljeni dogovor: dovršiti uvod.") });
+const planOf = (page: Page) => page.getByTestId("mentor-work-plan").filter({ has: page.getByText("Ogledni dogovor: dovršiti uvod.") });
 
 for (const width of [1280, 390]) {
   test(`F4-MEN-R03: the mentor adds an agreed task and ticks it by keyboard (${width} px)`, async ({ page }, info) => {
@@ -63,7 +63,7 @@ for (const width of [1280, 390]) {
       await axe(page, info, `mentorstva-zadaci-${width}-${theme}`);
     }
 
-    await plan.getByLabel(t.field).fill("  Izmišljeni zadatak: dopisati zaključak  ");
+    await plan.getByLabel(t.field).fill("  Ogledni zadatak: dopisati zaključak  ");
     await plan.getByLabel(t.field).press("Enter");
     await expect(plan.getByText(t.added)).toBeVisible();
     await expect(plan.getByLabel(t.field)).toHaveValue("");
@@ -74,7 +74,7 @@ for (const width of [1280, 390]) {
     await page.keyboard.press("Space");
     await expect(added).toBeChecked();
     expect(sent).toEqual([
-      { path: `/api/v1/works/${DOKUMENT_T1}/consultation-records/${RECORD}/tasks`, body: { text: "Izmišljeni zadatak: dopisati zaključak" } },
+      { path: `/api/v1/works/${DOKUMENT_T1}/consultation-records/${RECORD}/tasks`, body: { text: "Ogledni zadatak: dopisati zaključak" } },
       { path: `/api/v1/works/${DOKUMENT_T1}/consultation-tasks/${ADDED.id}/mark`, body: { done: true } },
     ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -85,9 +85,9 @@ test("F4-MEN-R03: a refused task is said as refused and the draft stays", async 
   await serve(page, { status: 422, json: { error: "validation_failed", code: "validation_failed" } });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
   const plan = planOf(page);
-  await plan.getByLabel(t.field).fill("Izmišljeni zadatak");
+  await plan.getByLabel(t.field).fill("Ogledni zadatak");
   await plan.getByRole("button", { name: t.add }).click();
   await expect(plan.getByText(t.invalid)).toBeVisible();
-  await expect(plan.getByLabel(t.field)).toHaveValue("Izmišljeni zadatak");
+  await expect(plan.getByLabel(t.field)).toHaveValue("Ogledni zadatak");
   await expect(plan.getByRole("checkbox")).toHaveCount(1);
 });

@@ -58,7 +58,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     await expectDemoSession(teacher, 'teacher');
     const suffix = randomUUID().slice(0, 8);
     const { assignmentId, code } = await createFreshAssignment(teacher, {
-      courseName: 'Izmišljeni seminar o vrtovima ' + suffix, title: 'Izmišljeni kišni vrt ' + suffix,
+      courseName: 'Ogledni seminar o vrtovima ' + suffix, title: 'Ogledni kišni vrt ' + suffix,
     });
     await signInDemoStudent(student, 'demo-student-12');
     const path = await enrolAndStartWork(student, code, assignmentId);
