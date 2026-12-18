@@ -8,6 +8,7 @@ import { createEditorExtensionsV2 } from "@/editor";
 
 import { toolSections } from "./all-tools-logic";
 import { commandGlyph, sampleTitle } from "./command-glyphs";
+import { offerDialog } from "./dialog-request";
 import { paletteActions } from "./palette";
 import { PALETTE_GROUPS } from "./palette-groups";
 import { SAMPLE_COMMANDS } from "./sample-commands";
@@ -63,4 +64,15 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
     const locked = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable: false });
     expect(paletteActions(locked, () => {}).some((a) => a.id.startsWith("sample:"))).toBe(false);
   });
-});
+
+  it("opens the overviews of the open work once their dialog is on the page (ED-OGL-3b)", () => {
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    expect(find("outline")?.disabled).toBe(true);
+    const off = offerDialog("oglViews");
+    try {
+      for (const id of ["outline", "seams", "terms", "holes"]) {
+        expect(find(id)?.disabled, id).toBeFalsy();
+        expect(find(id)?.run, id).toBeTypeOf("function");
+      }
+    } finally { off(); }
+  });});
