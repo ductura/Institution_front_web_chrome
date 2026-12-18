@@ -262,6 +262,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // close the open dialog, the open tab and the comments with it.
   const withDensity = (side: Side, node: ReactNode) => <div className={styles.density} data-density={prefs[side].dense ? "dense" : "airy"}>{node}</div>;
   const left = withDensity("left", <LeftPanel layout={leftLayout} sections={leftSections} onJump={close} row={rowShows(prefs.left)} parts={prefs.left}
+    onLayout={(layout) => setSide("left", { ...prefs.left, layout })}
     settings={<PanelSettings side="left" value={prefs.left} onChange={(value) => setSide("left", value)}
       width={sizes.rail} onWidth={pickWidth("rail")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;

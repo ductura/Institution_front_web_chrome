@@ -53,7 +53,8 @@ describe("ED-70: Donji dijelovi", () => {
     const el = await mount(createElement(PanelSettings, { side: "left", value, onChange }));
     await act(async () => { byText(el, t.customize.left).click(); });
     expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.parts]));
-    expect([...el.querySelectorAll("label")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters]));
+    // ED-PRIKAZ: a field is the sample's label over a select, its name in the first span.
+    expect([...el.querySelectorAll("label > span:first-child")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters]));
     expect(byLabel(el, t.moveUp(t.leftSections.figures)).disabled).toBe(true);
     expect(byLabel(el, t.moveDown(t.leftSections.thread)).disabled).toBe(true);
     await act(async () => { byLabel(el, t.moveDown(t.leftSections.figures)).click(); });

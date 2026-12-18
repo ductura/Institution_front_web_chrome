@@ -27,6 +27,7 @@ import { useEditorRead } from "../use-editor-read";
 import styles from "../SidePanels.module.css";
 import { layoutPrefsHr as prefsHr } from "./messages.hr";
 import { onRevealSection } from "./reveal-section";
+import { PrikazMenu } from "./PrikazMenu";
 import { partOrder, type LayoutPreferences, type LeftPart, type PanelLayout, type RowPart, type SubMode } from "./preferences";
 
 const w = messagesHr.workspace;
@@ -283,8 +284,10 @@ function RowBar({ heading, words, goal, longest, inCard = false }: { heading: Nu
     aria-valuenow={percent} title={title} data-row-bar=""><i style={{ inlineSize: `${percent}%` }} /></span>;
 }
 
-export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_ROW, parts = {} }: {
+export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, row = ALL_ROW, parts = {} }: {
   layout: PanelLayout;
+  /** ED-PRIKAZ: the way of listing chosen in the "Prikaz" menu. */
+  onLayout?: (layout: PanelLayout) => void;
   /** ED-70: the "Potpoglavlja" mode and the order and hiding of "Donji dijelovi"; defaults show all, open. */
   parts?: LeftParts;
   /** ED-37: the row parts the person chose in "U retku poglavlja"; all by default. */
@@ -558,6 +561,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     <span><b>{faculty.title}</b>{facultySub && <small>{facultySub}</small>}</span>
   </>;
   // "Prikaz" is a disclosure: Escape closes it and puts the focus back on its row.
+  const viewRef = useRef<HTMLDetailsElement>(null);
+  const closeViewMenu = () => { if (viewRef.current) viewRef.current.open = false; viewRef.current?.querySelector("summary")?.focus(); };
   const closeView = (event: KeyboardEvent<HTMLDetailsElement>) => {
     if (event.key !== "Escape" || !event.currentTarget.open) return;
     // The settings dialog opened from the menu answers its own Escape (React bubbles it here through the portal).
@@ -604,9 +609,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, row = ALL_R
     {sections.footer}
     {/* STUD-2 (package `.preferences`): "Prikaz" closes the column; the way of listing and "Prilagodi panel" live here. */}
     <div className={styles.panelHeading} data-rail-variant="">
-      <details data-rail-view="" onKeyDown={closeView}>
+      <details data-rail-view="" ref={viewRef} onKeyDown={closeView}
+        onToggle={(event) => { if (event.currentTarget.open && document.activeElement?.tagName === "SUMMARY") event.currentTarget.querySelector<HTMLElement>("[role=\"menuitemradio\"][aria-checked=\"true\"]")?.focus(); }}>
         <summary>{leftHr.tools.view}</summary>
-        <div data-rail-view-menu=""><span>{t.variants.left[layout]}</span>{settings}</div>
+        <PrikazMenu layout={layout} onLayout={onLayout} settings={settings} onPicked={closeViewMenu} />
       </details>
       {editor && canHelp && <Button tone="quiet" className="outline__mini" data-rail-help="" aria-label={leftHr.tools.shortcuts} title={leftHr.tools.shortcuts}
         aria-keyshortcuts="Control+/" onClick={() => requestDialog("shortcuts")}><span aria-hidden="true" /></Button>}</div>

@@ -115,18 +115,6 @@
 }
 
 .panelHeading { display: flex; justify-content: space-between; align-items: center; gap: 4px; color: var(--ink-2); }
-/* "Prilagodi panel" in the look of the sample's sheet (ogledni rad "Prikaz i čitanje", "Prilagodi panele"): fields as a
-   label over a select in two columns, ticked rows, ordered rows with small arrow buttons, a note with an info icon. */
-.settings { display: grid; gap: 0; font-family: Instrument, "Segoe UI", sans-serif; }
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; align-items: start; }
-.settings .pair label { margin-block-end: 7px; font-size: 0.87rem; font-weight: 550; color: var(--ink); }
-.settings .pair select {
-  min-block-size: 41.6px; padding: 10px 12px; border: 1px solid var(--pk-edge, var(--rule-2)); border-radius: 9px;
-  background-color: var(--pk-field, var(--well)); font-size: 0.95rem; color: var(--ink);
-}
-.pair p { margin: 6px 0 0; font-size: 0.855rem; line-height: 1.4; color: var(--pk-note, var(--ink-3)); }
-.choiceSet { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
-.choiceSet legend { padding: 0; margin: 14px 0 9px; font-size: 1.03rem; font-weight: 600; color: var(--ink); }
 .seg { display: flex; padding: 2px; border-radius: var(--radius, 8px); background: var(--well, var(--hover)); }
 .seg > button {
   flex: 1; min-block-size: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent;
@@ -134,11 +122,7 @@
 }
 .seg > button:hover:not([aria-pressed="true"]) { color: var(--ink); }
 .seg > button[aria-pressed="true"] { background: var(--chrome, var(--raised)); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--rule); }
-.rowParts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
-.settings :is(.rowParts, .partList) label { min-block-size: 0; padding-block: 11px; font-size: 0.92rem; color: var(--ink); }
-.partList { display: grid; }
 @media (max-width: 640px) {
-  .pair, .rowParts { grid-template-columns: minmax(0, 1fr); }
   .seg > button { min-block-size: 40px; white-space: normal; }
 }
 .chapterCards { display: grid; gap: 6px; margin: 8px 0; }
@@ -304,20 +288,6 @@
   }
 }
 
-/* ED-39 "Prilagodi panel": the note under the title, and "Gustoća: Zbijeno" (prototype .rail.dense, .rp-dense). */
-/* ED-70 "Donji dijelovi": one part per row, its checkbox at the start, ↑ ↓ at the end. */
-.partRow { display: flex; align-items: center; gap: 3px; border-block-end: 1px solid var(--pk-line, var(--rule-2)); }
-.partRow > :first-child { flex: 1; }
-.partRow > :first-child > p { margin: -4px 0 6px 26px; font-size: 0.855rem; color: var(--pk-note, var(--ink-3)); }
-.partRow > button {
-  display: grid; place-items: center; inline-size: 26px; block-size: 30px; padding: 0; border: 0; border-radius: var(--radius-sm, 6px);
-  background: transparent; color: var(--pk-icon, var(--ink-2)); cursor: pointer;
-}
-.partRow > button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
-.partRow > button:focus-visible { outline: 2px solid var(--pk-focus, var(--accent)); outline-offset: 1px; }
-.partRow > button:disabled { opacity: 0.3; cursor: default; }
-.settingsNote { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; color: var(--pk-note, var(--ink-3)); font-size: 0.855rem; line-height: 1.4; }
-.settingsNote > svg { flex: none; margin-block-start: 1px; }
 .density { display: contents; }
 .density[data-density="dense"] :global(.outline__link) { min-height: 28px; padding-top: 1px; padding-bottom: 1px; }
 .density[data-density="dense"] .chapterCards { gap: 3px; margin: 4px 0; }

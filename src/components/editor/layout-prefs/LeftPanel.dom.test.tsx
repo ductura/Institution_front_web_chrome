@@ -213,7 +213,7 @@ it("layout a: \"Pronađi alat\" asks for the palette and the (?) for the shortcu
 // listing with its settings closes the column after the foot, outside what scrolls.
 it("layout a: \"Što sada\" and the thesis are rows under the chapters, and \"Prikaz\" comes after the foot", () => {
   const host = twoChapters();
-  act(() => root!.render(<LeftPanel layout="a" settings={<button type="button">Prilagodi panel</button>} onJump={() => undefined}
+  act(() => root!.render(<LeftPanel layout="a" settings={<button type="button" role="menuitem">Prilagodi panel</button>} onJump={() => undefined}
     sections={{ top: <p data-next-step="">Ogledni korak</p>, thesis: <div data-rail-thesis="">Ogledna teza</div>, footer: <button data-rail-foot="" /> }} />));
   const rows = host.querySelector("[data-rail-sections]")!;
   const next = rows.querySelector<HTMLDetailsElement>('details[data-rail-section="next"]')!;
@@ -228,7 +228,14 @@ it("layout a: \"Što sada\" and the thesis are rows under the chapters, and \"Pr
   // STUD-2 (package `.preferences`): one row "Prikaz" opens the way of listing and the settings; Escape closes it.
   const view = variant.querySelector<HTMLDetailsElement>("details[data-rail-view]")!;
   expect(view.querySelector("summary")?.textContent).toBe(leftHr.tools.view);
-  expect(view.querySelector("[data-rail-view-menu]")?.textContent).toContain("Prilagodi panel");
+  const menu = view.querySelector("[data-rail-view-menu]")!;
+  expect(menu.textContent).toContain("Prilagodi panel");
+  // ED-PRIKAZ: the sample's menu actions: the way of listing is a radio item with a check mark on the current one.
+  expect(menu.getAttribute("role")).toBe("menu");
+  const ways = [...menu.querySelectorAll<HTMLElement>("[role=\"menuitemradio\"]")];
+  expect(ways.map((way) => way.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+  expect(ways[0]!.querySelector("svg")).not.toBeNull();
+  expect(ways[1]!.querySelector("svg")).toBeNull();
   view.open = true;
   act(() => { view.querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
   expect(view.open).toBe(false);
@@ -382,4 +389,18 @@ it("layout b: a reveal request selects the stash tab again after the person went
   expect(stash().getAttribute("aria-selected")).toBe("false");
   act(() => { requestRevealSection("stash"); });
   expect(stash().getAttribute("aria-selected")).toBe("true");
+});
+
+// ED-PRIKAZ: choosing a way of listing in the "Prikaz" menu tells the choice and closes the menu.
+it("the Prikaz menu: picking a way of listing reports it and closes the menu", () => {
+  const host = twoChapters();
+  const picked: string[] = [];
+  act(() => root!.render(<LeftPanel layout="a" settings={<button type="button" role="menuitem">Prilagodi panel</button>} onJump={() => undefined}
+    onLayout={(next) => picked.push(next)} />));
+  const view = host.querySelector<HTMLDetailsElement>("details[data-rail-view]")!;
+  view.open = true;
+  const second = view.querySelectorAll<HTMLButtonElement>("[role=\"menuitemradio\"]")[1]!;
+  act(() => second.click());
+  expect(picked).toEqual(["b"]);
+  expect(view.open).toBe(false);
 });
