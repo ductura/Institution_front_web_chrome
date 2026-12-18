@@ -50,11 +50,11 @@ function writing() {
   const endTask = (): void => { vi.advanceTimersByTime(1); };
 
   /** The keydown of a character key at `at` and the text it types, in one task. */
-  const down = (key: string, at: number, extra: Partial<Fake> = {}): void => {
+  const down = (key: string, at: number, extra: Partial<Fake> = {}, task = true): void => {
     fire("keydown", { isTrusted: true, key, code: `Key${key.toUpperCase()}`, timeStamp: at, isComposing: false, ...extra });
     fire("beforeinput", { isTrusted: true, inputType: "insertText", data: key });
     apply((current) => current.tr.insertText(key, endOfBlock()));
-    endTask();
+    if (task) endTask();
   };
   const up = (key: string, at: number): void => {
     fire("keyup", { isTrusted: true, key, code: `Key${key.toUpperCase()}`, timeStamp: at });
@@ -82,7 +82,7 @@ function writing() {
     return tracker.segmentsFor(canonicalTextBlocks(canonical.doc)).map((s) => [chars.slice(s.start, s.end).join(""), s.kind]);
   };
 
-  return { fire, down, up, other, typeAt, runs };
+  return { fire, down, up, other, typeAt, runs, pace };
 }
 
 const TEXT = "ogledna recenica za probu";
@@ -91,7 +91,7 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); });
 
 describe("key pace (ED-NEMOGUC-UNOS-WEB)", () => {
-  it("a run of keys released and followed within the bound: the keys from the one that completes the run are unknown input", () => {
+  it("a run of keys each down within the bound of the one before: the keys from the one that completes the run are unknown input", () => {
     const w = writing();
     w.typeAt(TEXT, 1000, 2, 1);
     expect(w.runs()).toEqual([[TEXT.slice(0, PACE_RUN), "typed"], [TEXT.slice(PACE_RUN), "unknown_input"]]);
@@ -118,11 +118,32 @@ describe("key pace (ED-NEMOGUC-UNOS-WEB)", () => {
     expect(w.runs()).toEqual([[TEXT, "typed"]]);
   });
 
-  it("a key still held when the next goes down (rollover) counts as nothing, however close the keys", () => {
+  it("keys down within the bound count whether or not the one before was released", () => {
+    const held = writing();
+    [...TEXT].forEach((key, i) => {
+      held.down(key, 1000 + i * 2);
+      if (i > 0) held.up(TEXT[i - 1]!, 1000 + i * 2 + 1);
+    });
+    expect(held.runs()).toEqual([[TEXT.slice(0, PACE_RUN), "typed"], [TEXT.slice(PACE_RUN), "unknown_input"]]);
+    const noUp = writing();
+    [...TEXT].forEach((key, i) => noUp.down(key, 1000 + i * 2));
+    expect(noUp.runs()).toEqual([[TEXT.slice(0, PACE_RUN), "typed"], [TEXT.slice(PACE_RUN), "unknown_input"]]);
+  });
+
+  it("a release with another key's code or an untrusted release changes nothing", () => {
     const w = writing();
     [...TEXT].forEach((key, i) => {
       w.down(key, 1000 + i * 2);
-      if (i > 0) w.up(TEXT[i - 1]!, 1000 + i * 2 + 1);
+      w.fire("keyup", { isTrusted: i % 2 === 0, key: "x", code: "KeyQ", timeStamp: 1000 + i * 2 + 1 });
+    });
+    expect(w.runs()).toEqual([[TEXT.slice(0, PACE_RUN), "typed"], [TEXT.slice(PACE_RUN), "unknown_input"]]);
+  });
+
+  it("rollover at a human pace stays typed", () => {
+    const w = writing();
+    [...TEXT].forEach((key, i) => {
+      w.down(key, 1000 + i * 60);
+      if (i > 0) w.up(TEXT[i - 1]!, 1000 + i * 60 + 20);
     });
     expect(w.runs()).toEqual([[TEXT, "typed"]]);
   });
@@ -145,24 +166,36 @@ describe("key pace (ED-NEMOGUC-UNOS-WEB)", () => {
     expect(w.runs()).toEqual([["o".repeat(3 * PACE_RUN + 1), "typed"]]);
   });
 
-  it("a coarsened clock (event times rounded to 100 ms) does not turn ordinary typing into a run", () => {
+  it("a repeat marked on a key other than the one down counts like any key", () => {
     const w = writing();
-    const tick = (t: number) => Math.floor(t / 100) * 100;
-    [...TEXT].forEach((key, i) => {
-      const at = 1000 + i * 90;
-      w.down(key, tick(at));
-      w.up(key, tick(at + 40));
-    });
-    expect(w.runs()).toEqual([[TEXT, "typed"]]);
+    [...TEXT].forEach((key, i) => w.down(key, 1000 + i * 2, { repeat: i > 0 && key !== TEXT[i - 1] }));
+    expect(w.runs()).toEqual([[TEXT.slice(0, PACE_RUN), "typed"], [TEXT.slice(PACE_RUN), "unknown_input"]]);
   });
 
-  it("an untrusted keyup leaves the hold unknown, so its key counts as nothing", () => {
-    const w = writing();
+  it("an untrusted key or a blur ends the run", () => {
+    const untrusted = writing();
     [...TEXT].forEach((key, i) => {
-      w.down(key, 1000 + i * 2);
-      w.fire("keyup", { isTrusted: false, key, code: `Key${key.toUpperCase()}`, timeStamp: 1000 + i * 2 + 1 });
+      if (i % (PACE_RUN - 1) === 0) untrusted.fire("keydown", { isTrusted: false, key: "x", code: "KeyX", timeStamp: 1000 + i * 2 - 1 });
+      untrusted.down(key, 1000 + i * 2);
     });
-    expect(w.runs()).toEqual([[TEXT, "typed"]]);
+    expect(untrusted.runs()).toEqual([[TEXT, "typed"]]);
+    const blurred = writing();
+    [...TEXT].forEach((key, i) => {
+      if (i % (PACE_RUN - 1) === 0) blurred.fire("blur", { isTrusted: true });
+      blurred.down(key, 1000 + i * 2);
+    });
+    expect(blurred.runs()).toEqual([[TEXT, "typed"]]);
+  });
+
+  it("the mark ends with the key that completed the run: the next key, even before its task ends, is unmarked", () => {
+    for (const next of [{ key: "Enter", code: "Enter" }, { key: "x", code: "KeyX" }]) {
+      const w = writing();
+      const keys = [...TEXT.slice(0, PACE_RUN + 1)];
+      keys.forEach((key, i) => w.down(key, 1000 + i * 2, {}, i < keys.length - 1));
+      expect(w.pace.impossible).toBe(true);
+      w.fire("keydown", { isTrusted: true, ...next, timeStamp: 1000 + keys.length * 2 + 200, isComposing: false });
+      expect(w.pace.impossible).toBe(false);
+    }
   });
 
   it("after a run, ordinary typing is typed again", () => {
