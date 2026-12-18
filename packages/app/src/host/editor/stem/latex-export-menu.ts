@@ -9,9 +9,10 @@ import { useEffect, useState } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import {
-  assignYearSuffixes, formatBibliographyEntry, formatCitationInText, formatNumberedBibliographyEntry, formatNumericCitation,
-  sortBibliography,
+  assignYearSuffixes, formatBibliographyEntry, formatCitationInText, formatNumericCitation, sortBibliography,
 } from "../../../../../editor-core/src/document/citation/format.ts";
+// The numbered list line: IEEE has its own form there, the other styles keep the shared one.
+import { formatNumberedBibliographyEntry } from "../../../../../editor-core/src/document/citation/numbered.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import type { DocumentSource } from "../../../../../editor-core/src/document/document/index.ts";
 import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4.ts";
