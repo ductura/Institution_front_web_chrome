@@ -1,5 +1,5 @@
 {
-  "_opis": "WEB-1602 (M5.3): brojevi naslova po id-u bloka iz jedine projekcije (deriveChapters, neutralno numeriranje D-229). Izvoz (SRV-1512) mora nositi iste parove [blockId, broj]. Samo izmišljeni tekst.",
+  "_opis": "WEB-1602 (M5.3): brojevi naslova po id-u bloka iz jedine projekcije (deriveChapters, neutralno numeriranje D-229). Izvoz (SRV-1512) mora nositi iste parove [blockId, broj]. Samo ogledni tekst.",
   "version": 1,
   "cases": [
     {
@@ -13,7 +13,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 1.",
+                "text": "Ogledni odlomak 1.",
                 "marks": []
               }
             ]
@@ -45,7 +45,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 2.",
+                "text": "Ogledni odlomak 2.",
                 "marks": []
               }
             ]
@@ -68,7 +68,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 4.",
+                "text": "Ogledni odlomak 4.",
                 "marks": []
               }
             ]
@@ -115,7 +115,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 8.",
+                "text": "Ogledni odlomak 8.",
                 "marks": []
               }
             ]
@@ -214,7 +214,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 1.",
+                "text": "Ogledni odlomak 1.",
                 "marks": []
               }
             ]
@@ -315,7 +315,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 8.",
+                "text": "Ogledni odlomak 8.",
                 "marks": []
               }
             ]
@@ -338,7 +338,7 @@
             "children": [
               {
                 "type": "text",
-                "text": "Izmišljeni odlomak 2.",
+                "text": "Ogledni odlomak 2.",
                 "marks": []
               }
             ]

@@ -49,3 +49,23 @@ export async function readRevisionRequest(call: RevisionCall, assignmentId: stri
     return UNKNOWN;
   }
 }
+
+/**
+ * IDE-F3-WEB-POCETNA-SLJEDECE: the newest return of each assignment from the same first page, for the home's
+ * next step. Keyed by the assignment (lowercase). null when the read did not answer: nothing is then guessed.
+ */
+export async function readReturnsByAssignment(call: RevisionCall): Promise<ReadonlyMap<string, { dueAt: string | null; createdAt: string }> | null> {
+  try {
+    const result = await call("notifications.returned-for-revision.list.get", { params: undefined, query: undefined, body: undefined });
+    if (!result.ok || result.status !== 200 || !matchesSchema(PAGE, result.body)) return null;
+    const byAssignment = new Map<string, { dueAt: string | null; createdAt: string }>();
+    for (const n of (result.body as { notifications: Raw[] }).notifications) {
+      const key = n.targetId.toLowerCase();
+      const known = byAssignment.get(key);
+      if (known === undefined || known.createdAt < n.createdAt) byAssignment.set(key, { dueAt: n.revisionDueAt, createdAt: n.createdAt });
+    }
+    return byAssignment;
+  } catch {
+    return null;
+  }
+}

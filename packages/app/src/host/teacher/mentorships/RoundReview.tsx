@@ -4,7 +4,7 @@
 // the last review, the mentor's requests on the text and the revision request with its mandatory deadline
 // (RevisionSection of N-06, the same dialog and banners). Each card reads on its own; a failed read never
 // hides the page.
-import { Button, Card } from "@ductura/ui";
+import { Button, Card, LinkArrow } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { watchSessionEnd } from "../../../../../../src/client/session-end";
@@ -63,7 +63,7 @@ export function RoundReview({ work, changes = changesPort, revision = revisionPo
       <RevisionSection documentId={work.documentId} current={current} port={revision}>
         {(rev) => <>{rev.banner}{rev.action}{rev.dialog}</>}
       </RevisionSection>
-      {work.href !== null && <a className="rowlink" href={work.href}>{t.openWork}</a>}
+      {work.href !== null && <a className="rowlink" href={work.href}>{t.openWork}<LinkArrow /></a>}
     </Card>
     </div>
   );

@@ -15,13 +15,13 @@ export type Transport = (path: string, body: Record<string, unknown>) => Promise
 export type ListOutcome =
   | { kind: "ok"; suggestions: Suggestion[] }
   | { kind: "signedOut" | "forbidden" | "unavailable" };
-export type ActionOutcome = "ok" | "signedOut" | "forbidden" | "conflict" | "invalid" | "unavailable";
+export type ActionOutcome = "ok" | "pending" | "signedOut" | "forbidden" | "conflict" | "invalid" | "unavailable";
 export type Decision = "accept" | "reject" | "withdraw";
 
 // The transport prefixes the API root; this module names only the route and its action.
 const PATH = "suggestions/";
 
-function failure(reply: Reply): Exclude<ActionOutcome, "ok"> {
+function failure(reply: Reply): Exclude<ActionOutcome, "ok" | "pending"> {
   switch (reply?.status) {
     case 401: return "signedOut";
     case 403: return "forbidden";

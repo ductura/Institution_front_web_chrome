@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
+import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
 import { Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
@@ -25,7 +25,7 @@ const FILTERS = ["all", "week", "late", "submitted"] as const satisfies readonly
 const dueText = protoDateTime;
 
 /** The count in a capsule rolls through a registered integer property; the real number stays for assistive technology. */
-function Num({ n }: { n: number }) {
+export function Num({ n }: { n: number }) {
   // Set through the CSSOM, not a style attribute: the page policy is `style-src 'self'`, which drops inline styles.
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => { ref.current?.style.setProperty("--n", String(n)); }, [n]);
@@ -73,7 +73,7 @@ function Flag() {
 }
 
 /** Daniel 6. 12.: the deadline as a calendar leaf, the day over the short month; the row says the full deadline for assistive technology. */
-function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
+export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | undefined }) {
   const date = leafDate(dueAt);
   if (date === null) return null;
   return <span className={styles.cal} data-tone={tone}><b>{date.day}</b><small>{t.monthsShort[date.month - 1]}</small></span>;
@@ -102,7 +102,7 @@ function DetailsPanel({ id, assignmentId, dueAt, plan, focusPlan = 0 }: { id: st
 function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; base: Base; label: string; whenId: string; lead?: boolean }) {
   return (
     <a className={styles.open} data-tone={lead ? "primary" : "secondary"} aria-label={t.openFor.replace("{action}", label).replace("{title}", row.title)}
-      aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<span className={styles.arrow} aria-hidden="true">→</span></a>
+      aria-describedby={whenId} href={appHref(base, rowRoute(row))}>{label}<LinkArrow /></a>
   );
 }
 
@@ -139,7 +139,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
   const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
-    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
+    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
       {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
@@ -259,11 +259,15 @@ function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) =
         <span aria-hidden="true">{t.orders[order]}</span>
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
       </button>
-      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} hidden={!open}>
-        {ORDERS.map((value) => (
-          <button key={value} type="button" aria-pressed={order === value}
-            onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
-        ))}
+      {/* Daniel 17. 12.: the orders open in the page and push the list down, as the notifications make room;
+          closed, the row is folded to nothing and inert, so it is neither seen nor reached. */}
+      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} data-open={open} inert={!open}>
+        <div className={styles.popInner}>
+          {ORDERS.map((value) => (
+            <button key={value} type="button" aria-pressed={order === value}
+              onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -404,7 +408,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
             );
             // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
             return (
-              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined}
+              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} data-return-group={`${order}:${group.key}`}
                 open={!folded.includes(foldKey)}
                 onToggle={event => {
                   const closed = !event.currentTarget.open;

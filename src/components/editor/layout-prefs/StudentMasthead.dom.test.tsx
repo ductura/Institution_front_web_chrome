@@ -18,22 +18,22 @@ it("keeps the title in place and shows only the open work's saved cover details"
     element: document.createElement("div"), extensions: createEditorExtensionsV4(),
     enableCoreExtensions: V4_CORE_EXTENSIONS, content: canonicalToTiptapV4(revisionZeroDocumentV4()),
   });
-  const show = (sheet?: Editor) => act(() => root.render(<StudentMasthead editor={sheet} title="Izmišljeni seminar" />));
+  const show = (sheet?: Editor) => act(() => root.render(<StudentMasthead editor={sheet} title="Ogledni seminar" />));
   const line = () => host.querySelector("[data-work-cover]")?.textContent;
   try {
     show();
     const heading = host.querySelector(":scope > h1");
-    expect(heading?.textContent).toBe("Izmišljeni seminar");
+    expect(heading?.textContent).toBe("Ogledni seminar");
     expect(line()).toBeUndefined();
     show(editor);
     expect(line()).toBeUndefined();
-    act(() => { applyCover(editor, { study: "Izmišljeni studij", place: "Split", date: "lipanj 2027." }); });
-    expect(line()).toBe("Izmišljeni studij · Split, lipanj 2027.");
+    act(() => { applyCover(editor, { study: "Ogledni studij", place: "Split", date: "lipanj 2027." }); });
+    expect(line()).toBe("Ogledni studij · Split, lipanj 2027.");
     expect(host.querySelector(":scope > h1")).toBe(heading);
     show();
     expect(line()).toBeUndefined();
     show(editor);
-    expect(line()).toBe("Izmišljeni studij · Split, lipanj 2027.");
+    expect(line()).toBe("Ogledni studij · Split, lipanj 2027.");
     act(() => { applyCover(editor, { study: "", place: "", date: "lipanj 2027." }); });
     expect(line()).toBe("lipanj 2027.");
     act(() => { applyCover(editor, { study: "", place: "", date: "" }); });

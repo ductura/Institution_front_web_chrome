@@ -313,6 +313,8 @@ async function documentDigest(
  */
 export class EvidenceRecorder {
   private closed: RawEvent[] = [];
+  /** A boundary belongs to its event, so consuming or discarding a prefix never moves it onto another edit. */
+  private readonly segmentEnds = new WeakSet<RawEvent>();
   private open: RawEvent | null = null;
   private last: CapturedChange | null = null;
   private failure: CaptureFailure | null = null;
@@ -392,6 +394,13 @@ export class EvidenceRecorder {
     this.open = null;
   }
 
+  /** Keep all changes recorded so far apart from later edits, even if their first local save is delayed or fails. */
+  sealSegment(): void {
+    this.close();
+    const last = this.closed.at(-1);
+    if (last) this.segmentEnds.add(last);
+  }
+
   /** Closed events not yet in a segment. */
   get pendingEvents(): number {
     return this.closed.length;
@@ -417,6 +426,7 @@ export class EvidenceRecorder {
     let count = 1;
     while (
       count < this.closed.length &&
+      !this.segmentEnds.has(this.closed[count - 1]!) &&
       count < MAX_SEGMENT_EVENTS &&
       lastAt(this.closed[count]!) - startedAt < MAX_SEGMENT_SPAN_MS
     ) {

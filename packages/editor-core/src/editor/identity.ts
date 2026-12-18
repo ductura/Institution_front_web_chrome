@@ -162,6 +162,8 @@ const identityKey = new PluginKey<Removed>("nodeIdentity");
  * so no meta key or value written by other code can mark a load.
  */
 const storedLoads = new WeakSet<Transaction>();
+/** A validated stored version restored as an edit keeps the old blocks available to Undo. */
+const storedEdits = new WeakSet<Transaction>();
 
 function carriesId(node: PmNode): boolean {
   return NODE_ID_ATTRIBUTE in node.attrs;
@@ -559,7 +561,7 @@ export function createNodeIdentityPlugin(mint: NodeIdMinter = newNodeId): Plugin
         if (!tr.docChanged) {
           return remembered;
         }
-        if (storedLoads.has(tr)) {
+        if (storedLoads.has(tr) && !storedEdits.has(tr)) {
           return NOTHING_REMOVED;
         }
         return changesTextBlocksOnly(tr) ? remembered : remember(remembered, tr);
@@ -623,16 +625,28 @@ export function isStoredLoad(tr: Transaction): boolean {
 
 type Dispatcher = { state: EditorState; dispatch: (tr: Transaction) => void };
 
+/** Initial loads stay silent; an explicit restore is an ordinary recorded, undoable edit. */
+type StoredReplacementOptions = { asEdit?: true };
+
+function dispatchStored(view: Dispatcher, tr: Transaction, options: StoredReplacementOptions): void {
+  tr.setMeta("addToHistory", options.asEdit === true).setMeta("preventUpdate", options.asEdit !== true);
+  storedLoads.add(tr);
+  if (options.asEdit) storedEdits.add(tr);
+  view.dispatch(tr);
+}
+
 /**
  * Replaces the editor content with a stored canonical document, ids included.
  * This is the only way ids enter the editor from outside, so it takes a
  * canonical document, not editor JSON, and refuses one the domain validator
- * refuses (a duplicated id among them) instead of repairing it. Not an edit:
- * it stays out of the undo history and raises no update.
+ * refuses (a duplicated id among them) instead of repairing it. By default it
+ * stays out of the undo history and raises no update. `asEdit` is the explicit
+ * version restore: it records a new change and keeps removed ids for Undo.
  */
 export function replaceWithStoredDocument(
   view: Dispatcher,
   doc: CanonicalDocument,
+  options: StoredReplacementOptions = {},
 ): { ok: true } | { ok: false; errors: ValidationError[] } {
   const validated = validateDocument(doc);
   if (!validated.ok) {
@@ -640,12 +654,8 @@ export function replaceWithStoredDocument(
   }
   const { state } = view;
   const content = state.schema.nodeFromJSON(canonicalToTiptap(validated.doc)).content;
-  const tr = state.tr
-    .replaceWith(0, state.doc.content.size, content)
-    .setMeta("addToHistory", false)
-    .setMeta("preventUpdate", true);
-  storedLoads.add(tr);
-  view.dispatch(tr);
+  const tr = state.tr.replaceWith(0, state.doc.content.size, content);
+  dispatchStored(view, tr, options);
   return { ok: true };
 }
 
@@ -654,11 +664,12 @@ export function replaceWithStoredDocument(
  * (PIL-K-SPREMANJE-V3): the editor must be built with
  * `createEditorExtensionsV3`. Takes only a valid v3 document, never repairs
  * one, and sets the work's sources on the document node with the content, so
- * the editor holds exactly what the journal holds. Not an edit either.
+ * the editor holds exactly what the journal holds. Silent unless `asEdit`.
  */
 export function replaceWithStoredDocumentV3(
   view: Dispatcher,
   doc: CanonicalDocumentV3,
+  options: StoredReplacementOptions = {},
 ): { ok: true } | { ok: false; errors: ValidationError[] } {
   const validated = validateVersionedDocument(doc);
   if (!validated.ok) {
@@ -672,11 +683,8 @@ export function replaceWithStoredDocumentV3(
   const content = state.schema.nodeFromJSON(json).content;
   const tr = state.tr
     .replaceWith(0, state.doc.content.size, content)
-    .setDocAttribute("sources", json.attrs.sources)
-    .setMeta("addToHistory", false)
-    .setMeta("preventUpdate", true);
-  storedLoads.add(tr);
-  view.dispatch(tr);
+    .setDocAttribute("sources", json.attrs.sources);
+  dispatchStored(view, tr, options);
   return { ok: true };
 }
 
@@ -685,13 +693,13 @@ export function replaceWithStoredDocumentV3(
  * be built with `createEditorExtensionsV4`. Takes only a document
  * `validateDocumentV4` accepts (so `schemaVersion: 4`), never repairs one, and
  * sets the sources and the cover (`null` when absent) on the document node
- * with the content, ids of the box and of its paragraphs included. Not an
- * edit either. No work is opened as v4 yet: nothing calls this until the
- * client confirms a v4 work.
+ * with the content, ids of the box and of its paragraphs included. Silent
+ * unless `asEdit`. Called only after the client confirms a v4 work.
  */
 export function replaceWithStoredDocumentV4(
   view: Dispatcher,
   doc: CanonicalDocumentV4,
+  options: StoredReplacementOptions = {},
 ): { ok: true } | { ok: false; errors: ValidationError[] } {
   const validated = validateDocumentV4(doc);
   if (!validated.ok) {
@@ -703,10 +711,7 @@ export function replaceWithStoredDocumentV4(
   const tr = state.tr
     .replaceWith(0, state.doc.content.size, content)
     .setDocAttribute("sources", json.attrs.sources)
-    .setDocAttribute("cover", json.attrs.cover)
-    .setMeta("addToHistory", false)
-    .setMeta("preventUpdate", true);
-  storedLoads.add(tr);
-  view.dispatch(tr);
+    .setDocAttribute("cover", json.attrs.cover);
+  dispatchStored(view, tr, options);
   return { ok: true };
 }

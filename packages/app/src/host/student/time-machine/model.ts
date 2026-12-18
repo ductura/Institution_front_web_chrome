@@ -7,7 +7,7 @@ import type { DiffPart } from "@ductura/ui";
 import { timeMachineMessages as text } from "./messages.hr";
 
 export type VersionKind = "checkpoint" | "submission";
-export type Version = { readonly kind: VersionKind; readonly revision: number; readonly savedMinute: string };
+export type Version = { readonly kind: VersionKind; readonly revision: number; readonly savedMinute: string; readonly restoredFromRevision?: number };
 
 export type CompareBlock = {
   readonly op: "same" | "added" | "removed" | "changed";

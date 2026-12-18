@@ -16,9 +16,9 @@ function item(n: number, over: Partial<StudentWorkspaceItem> = {}): StudentWorks
   return {
     assignmentId: `10000000-0000-4000-8000-00000000000${n}`,
     courseId: "00000000-0000-4000-8000-00000000000a",
-    courseName: "Izmišljeni kolegij A",
+    courseName: "Sintetični kolegij A",
     academicYear: "2026/2027",
-    title: `Izmišljeni esej ${n}`,
+    title: `Sintetični esej ${n}`,
     opensAt: "2026-10-01T08:00:00.000Z",
     dueAt: "2026-11-30T22:59:00.000Z",
     currentVersion: 1,
@@ -35,7 +35,7 @@ function item(n: number, over: Partial<StudentWorkspaceItem> = {}): StudentWorks
 const started = { documentId: "doc-1", serverRevision: 4 };
 const ITEMS = [
   item(1, { title: "Čitanje naglas", acknowledged: false, currentVersion: 2 }),
-  item(2, { courseName: "Izmišljeni kolegij B", academicYear: "2025/2026", ...started }),
+  item(2, { courseName: "Sintetični kolegij B", academicYear: "2025/2026", ...started }),
   item(3, { ...started, submittedRevision: 4, submittedAt: "2026-11-02T10:15:00.000Z", afterDeadline: false }),
 ];
 

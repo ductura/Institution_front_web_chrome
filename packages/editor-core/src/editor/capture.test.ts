@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { createEditStepsV1Replayer, removedRangeSha256 } from "../document/forensics/replay/edit-steps-v1-replayer";
 import { verifyDocumentSnapshot } from "../document/document/snapshot";
-import { verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
+import { MAX_EVIDENCE_SEGMENT_BYTES, verifyCanonicalEvidencePayloadV2 } from "../document/forensics/evidence-chain-v2";
 import { digestCanonicalDocumentV2, replayEvidenceSegmentsV2 } from "../document/forensics/evidence-replay-v2";
 import type { EvidenceSourceV2 } from "../document/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "../document/forensics/jcs";
@@ -35,14 +35,13 @@ const CONTEXT: SegmentContext = {
 };
 
 /** An editor whose every change is recorded with the source and time the test sets. */
-function setup(text = "Odlomak B") {
+function setup(text = "Odlomak B", recorder = new EvidenceRecorder()) {
   const editor = new Editor({
     element: null,
     extensions: createEditorExtensions(),
     content: { type: "doc", content: [{ type: "paragraph", attrs: { nodeId: ID_A }, content: [{ type: "text", text }] }] },
   });
   editor.view.updateState(editor.state.reconfigure({ plugins: editor.extensionManager.plugins }));
-  const recorder = new EvidenceRecorder();
   const initial = canonical(editor);
   let source: EvidenceSourceV2 = "editor";
   let at = T0 + 5_000;
@@ -476,6 +475,104 @@ async function takeAll(recorder: EvidenceRecorder) {
 
 /** The editor's canonical document as segment bytes hold it. */
 const documentBytes = async (editor: Editor) => (await digestCanonicalDocumentV2(canonical(editor))).canonical;
+
+describe("sealed segment boundaries", () => {
+  it("keeps an isolated edit separate from later same-source typing before its first local save", async () => {
+    const t = setup("Earlier text");
+    t.editor.commands.setTextSelection(t.editor.state.doc.content.size - 1);
+    t.type(" restored");
+    t.recorder.sealSegment();
+    const restored = await documentBytes(t.editor);
+    t.type(" unrelated typing");
+    t.recorder.close();
+
+    const { segments, thrown } = await takeAll(t.recorder);
+    expect(thrown).toBeNull();
+    expect(segments.map((built) => built.eventCount)).toEqual([1, 1]);
+    expect(new TextDecoder().decode(segments[0]!.document)).toBe(restored);
+    expect(segments[1]!.segment.initialDocumentHash).toBe(segments[0]!.segment.finalDocumentHash);
+    expect(segments[1]!.segment.predecessorSegmentHash).toBe(segments[0]!.sha256);
+    expect(segments.map((built) => built.segment.sequenceFrom)).toEqual([1, 2]);
+    expect(segments.flatMap((built) => built.segment.events.map((event) => event.source))).toEqual(["editor", "editor"]);
+    const replay = await replayEvidenceSegmentsV2(t.initial, segments.map((built) => built.segment), createEditStepsV1Replayer());
+    expect(replay).toMatchObject({ ok: true, documentSha256: (await digestCanonicalDocumentV2(canonical(t.editor))).sha256 });
+    for (const built of segments) expect((await verifyCanonicalEvidencePayloadV2(built.bytes)).ok).toBe(true);
+  });
+
+  it("keeps multiple boundaries without empty segments, while ordinary close still batches events", async () => {
+    const t = setup();
+    t.recorder.sealSegment();
+    t.type("a"); t.recorder.sealSegment(); t.recorder.sealSegment();
+    t.type("b"); t.recorder.sealSegment();
+    t.type("c"); t.recorder.close();
+    t.type("d"); t.recorder.close();
+    const { segments, thrown } = await takeAll(t.recorder);
+    expect(thrown).toBeNull();
+    expect(segments.map((built) => built.eventCount)).toEqual([1, 1, 2]);
+    expect(segments.map((built) => [built.segment.sequenceFrom, built.segment.sequenceTo])).toEqual([[1, 1], [2, 2], [3, 4]]);
+    expect(t.recorder.pendingEvents).toBe(0);
+  });
+
+  it("retains later boundaries when a previous segment is already being built", async () => {
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    let firstPause = true;
+    const recorder = new EvidenceRecorder(undefined, undefined, async () => {
+      if (firstPause) { firstPause = false; await blocked; }
+    });
+    const t = setup("Before", recorder);
+    t.type("a"); recorder.sealSegment();
+    const taking = recorder.takeSegment(CONTEXT);
+    t.type("b"); recorder.sealSegment();
+    t.type("c"); recorder.close();
+    release();
+    const first = (await taking)!;
+    const second = (await recorder.takeSegment({ ...CONTEXT, sequenceFrom: 2, predecessorSegmentHash: first.sha256 }))!;
+    const third = (await recorder.takeSegment({ ...CONTEXT, sequenceFrom: 3, predecessorSegmentHash: second.sha256 }))!;
+    expect([first.eventCount, second.eventCount, third.eventCount]).toEqual([1, 1, 1]);
+    expect(second.segment.initialDocumentHash).toBe(first.segment.finalDocumentHash);
+    expect(third.segment.initialDocumentHash).toBe(second.segment.finalDocumentHash);
+    expect(await recorder.takeSegment(CONTEXT)).toBeNull();
+  });
+
+  it("keeps a seal after size-based shrinking without adding the later edit to its remainder", async () => {
+    const t = setup("Before");
+    for (const prefix of ["a", "b", "c"]) {
+      t.editor.view.dispatch(t.editor.state.tr.insertText(prefix + "z".repeat(749_999), 1, t.editor.state.doc.content.size - 1));
+      t.recorder.close();
+    }
+    t.recorder.sealSegment();
+    const sealed = await documentBytes(t.editor);
+    t.type("later"); t.recorder.close();
+    const { segments, thrown } = await takeAll(t.recorder);
+    expect(thrown).toBeNull();
+    expect(segments.map((built) => built.eventCount)).toEqual([2, 1, 1]);
+    expect(new TextDecoder().decode(segments[1]!.document)).toBe(sealed);
+    expect(segments.every((built) => built.bytes.byteLength <= MAX_EVIDENCE_SEGMENT_BYTES)).toBe(true);
+    expect(segments[2]!.segment.initialDocumentHash).toBe(segments[1]!.segment.finalDocumentHash);
+    expect(segments.map((built) => [built.segment.sequenceFrom, built.segment.sequenceTo])).toEqual([[1, 2], [3, 3], [4, 4]]);
+  }, 30_000);
+
+  it("preserves earlier seals when a later failed event discards its boundary and all following changes", async () => {
+    const t = setup();
+    t.type("a"); t.recorder.sealSegment();
+    t.type("b"); t.recorder.close();
+    const sound = await documentBytes(t.editor);
+    const unsupported = { toJSON: () => { throw new Error("no JSON form"); } } as unknown as Step;
+    const tr = t.editor.state.tr.insertText("q");
+    t.recorder.record({ steps: [unsupported], docs: [t.editor.state.doc], after: tr.doc, source: "editor", at: T0 + 9_000 });
+    t.recorder.sealSegment();
+    t.editor.view.updateState(t.editor.state.apply(tr));
+    t.as("editor", 10_000); t.type("c"); t.recorder.close();
+    const { segments, thrown } = await takeAll(t.recorder);
+    expect(thrown).toMatchObject({ code: "unsupported_step" });
+    expect(segments.map((built) => built.eventCount)).toEqual([1, 1]);
+    expect(new TextDecoder().decode(segments[1]!.document)).toBe(sound);
+    expect(t.recorder.intact).toBe(false);
+    expect(t.recorder.pendingEvents).toBe(0);
+    await expect(t.recorder.takeSegment(CONTEXT)).rejects.toMatchObject({ code: "unsupported_step" });
+  });
+});
 
 describe("F-8 3d-1b: a stop keeps the events closed before it (granica 10, F-104 t. 1)", () => {
   // QA t. 3.

@@ -47,7 +47,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
@@ -62,11 +62,7 @@ import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
 import { teacherViewText } from "./host/student/work/teacher-view/messages.hr";
 import { reviewMessages } from "./host/teacher/work/review/messages.hr";
-import { practiceJournalText } from "./host/student/practice-journal/messages.hr";
-import { qualExportText } from "./host/student/qual-export/messages.hr";
 import { qualCodingText } from "./host/student/qual-coding/messages.hr";
-import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
-import { questionnaireText } from "./host/student/questionnaire/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
 import { addinWordText } from "./host/student/addin-word/messages.hr";
@@ -75,10 +71,11 @@ import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
 import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
+import { SECURITY_CONTACT_PATH, securityContactPage } from "./host/legal/security-contact";
 import { INFO_PAGES } from "./host/public/pages/content.hr";
 import { isOldAddress, movedAddress, sharedMovedAddress } from "./host/addresses";
 
-export { BASES, type Base } from "./bases";
+export {  type Base } from "./bases";
 
 /** The base of every path: /aplikacija is the only prefix the app is served under (D-318). */
 export function baseOf(_pathname: string): Base {
@@ -367,6 +364,8 @@ export const PAGES: readonly Page[] = [
   { path: "/o-aplikaciji", label: t.landing.demo.pageTitle, kind: "pending", roles: [], public: true },
   // D-318 (DAN-1574): the five public information pages of the address map; public, they read no session.
   ...INFO_PAGES.map((page): Page => ({ path: page.path, label: page.title, kind: "pending", roles: [], public: true })),
+  // SIG-PRIJAVA-RANJIVOSTI: how to report a vulnerability; public, it reads no session.
+  { path: SECURITY_CONTACT_PATH, label: securityContactPage.title, kind: "pending", roles: [], public: true },
   // WEB-1302: the student's one-time download; public, the token in the link is the only key.
   { path: "/izvoz-podataka/[token]", label: studentDataDownloadMessages.labels.title, kind: "pending", roles: [], public: true },
   // WEB-2111 (R-41, V-5, C-6): the check of a receipt; public, anyone holding the receipt checks it.

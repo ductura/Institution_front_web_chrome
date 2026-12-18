@@ -33,7 +33,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
   test('veza pada nakon slanja, a prije odgovora: ništa se ne gubi, ništa se ne udvostručuje', async ({ browser, page }) => {
     const seen = await recordChip(page);
     await openWork(page, assignmentId);
-    const text = unique('Izmišljeni odlomak, odgovor se izgubio');
+    const text = unique('Ogledni odlomak, odgovor se izgubio');
     let delivered = 0;
     let dropAnswers = true;
     await page.route(COMMIT_URL, async (route) => {
@@ -74,7 +74,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
       await expect.poll(() => release, { timeout: LONG_MS }).toBe(true);
       return route.continue();
     });
-    const lines = [unique('Izmišljeni odlomak A'), unique('Izmišljeni odlomak B'), unique('Izmišljeni odlomak C')];
+    const lines = [unique('Ogledni odlomak A'), unique('Ogledni odlomak B'), unique('Ogledni odlomak C')];
     for (const text of lines) await appendParagraph(page, text);
     await expect.poll(() => attempts, { timeout: LONG_MS }).toBeGreaterThan(1);
     // While the answers fail or are late the chip is never the claim of the server.
@@ -88,7 +88,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
 
   test('dvije kartice istog rada: druga ne može pisati, prva zadržava svoj tekst jednom', async ({ browser, page, context }) => {
     await openWork(page, assignmentId);
-    const mine = unique('Izmišljeni odlomak prve kartice');
+    const mine = unique('Ogledni odlomak prve kartice');
     await appendParagraph(page, mine);
     await expect(chipOf(page)).toHaveText(SYNCED, { timeout: LONG_MS });
 
@@ -112,7 +112,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     await second.reload();
     await expect(editorOf(second)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
     await expect(editorOf(second)).toContainText(mine);
-    const next = unique('Izmišljeni odlomak druge kartice');
+    const next = unique('Ogledni odlomak druge kartice');
     await appendParagraph(second, next);
     await expect(chipOf(second)).toHaveText(SYNCED, { timeout: LONG_MS });
     expect(await occurrencesOnServer(browser, assignmentId, mine)).toBe(1);
@@ -123,7 +123,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     const seen = await recordChip(page);
     await openWork(page, assignmentId);
     await context.setOffline(true);
-    const lines = Array.from({ length: 6 }, (_, i) => unique(`Izmišljeni odlomak izvan mreže ${i + 1}`));
+    const lines = Array.from({ length: 6 }, (_, i) => unique(`Ogledni odlomak izvan mreže ${i + 1}`));
     for (const text of lines) {
       await appendParagraph(page, text);
       // A longer stay offline: a pause between the paragraphs, as a student on a train.

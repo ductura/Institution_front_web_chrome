@@ -24193,6 +24193,17 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "teamConfirmedAt": {
+                            "anyOf": [
+                              {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         }
                       },
@@ -40773,6 +40784,11 @@
         "fromRevision": {
           "minimum": 1,
           "maximum": 9007199254740990,
+          "type": "integer"
+        },
+        "revision": {
+          "minimum": 2,
+          "maximum": 9007199254740991,
           "type": "integer"
         }
       }

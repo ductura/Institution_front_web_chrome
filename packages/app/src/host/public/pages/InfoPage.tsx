@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, PageFrame } from "@ductura/ui";
+import { Card, LinkArrow, PageFrame } from "@ductura/ui";
 import type { ReactNode } from "react";
 
 import { EDGE_LINK } from "../landing/edge";
@@ -23,9 +23,9 @@ export function RichText({ text }: { text: Rich }): ReactNode {
     if (typeof part === "string") return part;
     if ("b" in part) return <b key={index}>{part.b}</b>;
     return isExternal(part.href) ? (
-      <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">{part.label}</a>
+      <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">{part.label}<LinkArrow external /></a>
     ) : (
-      <a key={index} href={part.href}>{part.label}</a>
+      <a key={index} href={part.href}>{part.label}<LinkArrow /></a>
     );
   });
 }

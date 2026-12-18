@@ -92,6 +92,7 @@ import { startContentFor } from "./start-work/template";
 import { workKindOf } from "../slides/editor/work-kind";
 import { pageKindOf } from "../editor/sheet/kind-port";
 import { RubricCard } from "./rubric/RubricCard";
+import { RubricSelfCheck } from "./rubric/SelfCheck";
 import { StudentGrade } from "./rubric/StudentGrade";
 import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
@@ -294,7 +295,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // PIL-K-KOMENTARI-EDITOR: the Comments card over the real port, in place of the old CommentPanel.
               comments: ({ editor, documentId, session, submitted, signedOut }) =>
                 <CommentsHost feed={feed} replayHref={`${here}/reprodukcija`} editor={editor} documentId={documentId} session={session} submitted={submitted} signedOut={signedOut} />,
-              hints: ({ editor, scope }) => <ChapterHints editor={editor} scope={scope} workId={assignmentId} />,
+              // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own check against the rubric goes with the notes of the part under the cursor.
+              hints: ({ editor, scope }) => <><ChapterHints editor={editor} scope={scope} workId={assignmentId} />
+                <RubricSelfCheck editor={editor} scope={scope} assignmentId={assignmentId} /></>,
               // The dialog "Prije prve rečenice" shows the assignment's instructions (the Upute view of Pregled holds them too).
               // main (#1426): the published practice rubric goes with them; the rubric card itself is in Upute (ED-CIJELI B24/B42).
               instructions: ({ documentId, session, signedOut }) => <>

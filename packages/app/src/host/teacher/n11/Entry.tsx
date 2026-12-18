@@ -1,5 +1,6 @@
 "use client";
 
+import { LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { loadVersions, submittedVersions, type N11Port, type N11Version } from "./model";
@@ -20,5 +21,5 @@ export default function N11Entry({ port, documentId, href, onVersions }: {
     });
     return () => { live = false; };
   }, [port, documentId, onVersions]);
-  return shown ? <li><a href={href}>{text.entry}</a></li> : null;
+  return shown ? <li><a href={href}>{text.entry}<LinkArrow /></a></li> : null;
 }

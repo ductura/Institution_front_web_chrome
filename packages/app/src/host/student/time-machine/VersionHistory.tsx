@@ -42,7 +42,7 @@ export default function VersionHistory({ documentId, port }: { documentId: strin
   };
 
   const list = versions !== null && typeof versions === "object" ? versions.list : null;
-  const label = (v: Version) => text.version(v.kind, v.revision, v.savedMinute);
+  const label = (v: Version) => text.version(v.kind, v.revision, v.savedMinute, v.restoredFromRevision);
   const chosen = list?.find((v) => v.revision === shown?.revision);
 
   return (

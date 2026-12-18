@@ -30,7 +30,7 @@ const H1 = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d" as NodeId;
 const DOC: CanonicalDocument = {
   schemaVersion: 1,
   nodes: [
-    { type: "heading", level: 1, id: H1, children: [{ type: "text", text: "Izmišljeni naslov", marks: [] }] },
+    { type: "heading", level: 1, id: H1, children: [{ type: "text", text: "Ogledni naslov", marks: [] }] },
     { type: "paragraph", id: P1, children: [{ type: "text", text: "Gradske knjižnice su mjesto susreta.", marks: ["italic"] }] },
   ],
 } as CanonicalDocument;
@@ -68,15 +68,15 @@ describe("LiveText", () => {
     const B1 = "2b3c4d5e-6f70-4a8b-9cad-1e2f3a4b5c6d" as NodeId;
     const B2 = "3c4d5e6f-7081-4b9c-8dbe-2f3a4b5c6d7e" as NodeId;
     const item = (id: NodeId, text: string) => ({ type: "bulletItem", id, children: [{ type: "text", text, marks: [] }] });
-    const document = { ...DOC, nodes: [DOC.nodes[0], item(B1, "Prva izmišljena stavka"), item(B2, "Druga izmišljena stavka"), DOC.nodes[1]] } as CanonicalDocument;
+    const document = { ...DOC, nodes: [DOC.nodes[0], item(B1, "Prva ogledna stavka"), item(B2, "Druga ogledna stavka"), DOC.nodes[1]] } as CanonicalDocument;
     const html = render({ view: { ...SHOWN, document }, marks: [] });
-    expect(html).toContain(`<ul><li data-node-id="${B1}"><span>Prva izmišljena stavka</span></li><li data-node-id="${B2}">`);
+    expect(html).toContain(`<ul><li data-node-id="${B1}"><span>Prva ogledna stavka</span></li><li data-node-id="${B2}">`);
     expect(html.match(/<ul>/g)).toHaveLength(1);
     expect(html.indexOf("<ul>")).toBeLessThan(html.indexOf(`<p data-node-id="${P1}">`));
   });
 
   it("draws a heading above the text region and leaves the region itself unchanged", () => {
-    const heading = h("h1", { className: "manuscript manuscript__title" }, "Izmišljeni rad");
+    const heading = h("h1", { className: "manuscript manuscript__title" }, "Ogledni rad");
     const withHeading = render({ view: SHOWN, marks: [MARK], heading });
     const without = render({ view: SHOWN, marks: [MARK] });
     expect(region(withHeading)).toBe(region(without));
@@ -93,8 +93,8 @@ describe("LiveText", () => {
       schemaVersion: 1,
       nodes: [
         ...DOC.nodes,
-        { type: "bulletItem", id: B1, children: [{ type: "text", text: "Prva izmišljena stavka", marks: [] }] },
-        { type: "bulletItem", id: B2, children: [{ type: "text", text: "Druga izmišljena stavka", marks: [] }] },
+        { type: "bulletItem", id: B1, children: [{ type: "text", text: "Prva ogledna stavka", marks: [] }] },
+        { type: "bulletItem", id: B2, children: [{ type: "text", text: "Druga ogledna stavka", marks: [] }] },
       ],
     } as CanonicalDocument;
     const html = render({ view: { ...SHOWN, document: doc }, marks: [{ nodeId: B2, start: 0, end: 5 }] });
@@ -107,9 +107,9 @@ describe("LiveText", () => {
     const Q1 = "4d5e6f70-8192-4cad-9e2f-3a4b5c6d7e8f" as NodeId;
     const Q2 = "5e6f7081-92a3-4dbe-8f30-4b5c6d7e8f90" as NodeId;
     const quote = (id: NodeId, text: string) => ({ type: "quote", id, children: [{ type: "text", text, marks: [] }] });
-    const document = { ...DOC, nodes: [DOC.nodes[0], quote(Q1, "Prvi izmišljeni citat"), quote(Q2, "Drugi izmišljeni citat"), DOC.nodes[1]] } as CanonicalDocument;
+    const document = { ...DOC, nodes: [DOC.nodes[0], quote(Q1, "Prvi ogledni citat"), quote(Q2, "Drugi ogledni citat"), DOC.nodes[1]] } as CanonicalDocument;
     const html = render({ view: { ...SHOWN, document }, marks: [] });
-    expect(html).toContain(`<blockquote><p data-node-id="${Q1}"><span>Prvi izmišljeni citat</span></p><p data-node-id="${Q2}">`);
+    expect(html).toContain(`<blockquote><p data-node-id="${Q1}"><span>Prvi ogledni citat</span></p><p data-node-id="${Q2}">`);
     expect(html.match(/<blockquote>/g)).toHaveLength(1);
     expect(html.indexOf("</blockquote>")).toBeLessThan(html.indexOf(`<p data-node-id="${P1}">`));
   });
@@ -238,15 +238,15 @@ describe("live text of a v3 work (INT-26)", () => {
     const result = validateVersionedDocument({
       schemaVersion: 3,
       sources: [{
-        id: SRC, type: "book", authors: [{ kind: "person", family: "Izmišljenić", given: "Ana" }],
-        year: 2024, title: "Izmišljena knjiga o kompostu", place: "Zagreb", publisher: "Izmišljena naklada",
+        id: SRC, type: "book", authors: [{ kind: "person", family: "Oglednić", given: "Ana" }],
+        year: 2024, title: "Ogledna knjiga o kompostu", place: "Zagreb", publisher: "Ogledna naklada",
       }],
       nodes: [
         { type: "heading", level: 1, id: V3H, children: [{ type: "text", text: "Uvod", marks: [] }] },
         {
           type: "paragraph", id: V3P, children: [
             { type: "text", text: "Kompost smanjuje otpad.", marks: [] },
-            { type: "footnote", text: "Prema izmišljenim podacima." },
+            { type: "footnote", text: "Prema oglednim podacima." },
             { type: "text", text: " Vidi", marks: [] },
             { type: "crossReference", targetId: V3H },
             { type: "citation", sourceId: SRC, locator: "str. 5" },
@@ -286,9 +286,9 @@ describe("live text of a v3 work (INT-26)", () => {
     const html = render({ view: V3_SHOWN, marks: [] });
     expect(html).toContain(
       `<p data-node-id="${V3P}"><span>Kompost smanjuje otpad.</span>`
-      + `<span data-atom="footnote"> [${t.footnote}: Prema izmišljenim podacima.]</span>`
+      + `<span data-atom="footnote"> [${t.footnote}: Prema oglednim podacima.]</span>`
       + `<span> Vidi</span><span data-atom="crossReference"> [${t.crossReference}: Uvod]</span>`
-      + `<span data-atom="citation"> [Izmišljenić 2024, str. 5]</span></p>`,
+      + `<span data-atom="citation"> [Oglednić 2024, str. 5]</span></p>`,
     );
     expect(t.footnote).toBe("fusnota");
     expect(html).toContain(t.note);

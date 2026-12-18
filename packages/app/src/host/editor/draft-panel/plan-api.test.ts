@@ -72,7 +72,7 @@ describe("createPlanApi", () => {
       inits.push(init);
       return new Promise((_, reject) => { init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError"))); });
     }));
-    const write = createPlanApi().write("00000000-0000-4000-8000-000000000001", { ...EMPTY_PLAN, question: "izmišljeno" }, "0");
+    const write = createPlanApi().write("00000000-0000-4000-8000-000000000001", { ...EMPTY_PLAN, question: "ogledno" }, "0");
     await vi.advanceTimersByTimeAsync(0);
     expect(inits).toHaveLength(1);
     expect(inits[0]!.signal?.aborted).toBe(false);

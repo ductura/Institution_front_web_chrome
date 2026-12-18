@@ -19,8 +19,6 @@ export function healthLine(data: Data<"health">): { text: string; bad: boolean }
   return data.problems > 0 ? { text: fill(t.health.problems, data.problems), bad: true } : { text: t.health.ok, bad: false };
 }
 
-export const sessionsLine = (data: { total: number; institutions: number }) => [fill(t.sessions.total, data.total), fill(t.sessions.institutions, data.institutions)];
-
 export function eventsLine(data: { count: number; more: boolean }): string {
   if (data.count === 0) return t.events.none;
   return fill(data.more ? t.events.countMore : t.events.count, data.count);

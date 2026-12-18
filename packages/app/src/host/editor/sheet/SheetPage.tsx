@@ -32,6 +32,7 @@ import type { SyncState } from "../../../../../editor-core/src/sync/states.ts";
 import { LoadAlert } from "../../states/States";
 import { tabCommitProtocol } from "../evidence-protocol";
 import SheetExport from "../sheet-export/SheetExport";
+import SheetImport from "../sheet-import/SheetImport";
 import { SheetGrid } from "./SheetGrid";
 import { sheetPageHr as t } from "./messages.hr";
 
@@ -493,6 +494,12 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
             return ok;
           }} />
         <SavedVersions key={session.documentId} documentId={session.documentId} path={`/student/radni-prostor/${assignmentId}`} kind="spreadsheet" />
+        <SheetImport getDocument={session.getWorkingDocument} readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
+          onChange={(next) => {
+            const ok = session.onChange(next);
+            setRefusal(!ok);
+            return ok;
+          }} />
         <SheetExport documentId={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`} />
       </>
     );

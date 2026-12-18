@@ -7,7 +7,6 @@ type ReadBody = Extract<ApiResult<typeof READ>, { ok: true }>["body"];
 export type ConfigVersion = ReadBody["versions"][number];
 export type ConfigRules = ConfigVersion["rules"];
 export type WorkLanguage = ConfigRules["workLanguages"][number];
-export type CitationStyle = ConfigRules["citationStyle"];
 
 export const WORK_LANGUAGES: readonly WorkLanguage[] = ["hr", "en"];
 

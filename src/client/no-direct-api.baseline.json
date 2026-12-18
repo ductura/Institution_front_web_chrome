@@ -56,11 +56,6 @@
  "src/components/how-it-works/access.ts": [
   "API URL"
  ],
- "src/components/shell/ShellLogout.tsx": [
-  "API URL",
-  "form submit",
-  "navigation"
- ],
  "src/components/status/StatusBoard.tsx": [
   "API URL",
   "global alias"

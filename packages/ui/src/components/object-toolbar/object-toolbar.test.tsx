@@ -117,7 +117,7 @@ describe("PreviewDialog", () => {
     const opener = document.createElement("button");
     document.body.append(opener);
     opener.focus();
-    mount(<PreviewDialog open kind="image" caption="Izmišljeni primjer" onClose={onClose}><img src="data:," alt="Dijagram kompostiranja" /></PreviewDialog>);
+    mount(<PreviewDialog open kind="image" caption="Ogledni primjer" onClose={onClose}><img src="data:," alt="Dijagram kompostiranja" /></PreviewDialog>);
     const dialog = document.querySelector("dialog")!;
     expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)!.textContent).toBe("Pregled slike");
     expect(document.activeElement?.textContent).toBe("Zatvori");

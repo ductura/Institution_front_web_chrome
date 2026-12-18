@@ -9,7 +9,7 @@ import { citationLabels } from "./citation-labels";
 const schema = getSchema(createEditorExtensionsV3());
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const book = (id: string, name: string, year: number) => ({ id, type: "book", authors: [{ kind: "organization", name }], year, title: `Izmišljeni naslov ${name}`, place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" });
+const book = (id: string, name: string, year: number) => ({ id, type: "book", authors: [{ kind: "organization", name }], year, title: `Ogledni naslov ${name}`, place: "Ogledni grad", publisher: "Ogledni nakladnik" });
 const doc = (cites: Record<string, unknown>[]) => schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020), book(B, "Beta", 1973)] }, content: [
   { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: cites.flatMap((c) => [{ type: "citation", attrs: c }, { type: "text", text: " x" }]) },
 ] });
@@ -27,7 +27,7 @@ describe("citationLabels", () => {
     const d = schema.nodeFromJSON({ type: "doc", attrs: { sources: [book(A, "Alfa", 2020)] }, content: [
       { type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }, content: [
         { type: "citation", attrs: { sourceId: A, locator: null } }, { type: "text", text: " x" },
-        { type: "footnote", attrs: { text: "Izmišljena bilješka" } },
+        { type: "footnote", attrs: { text: "Ogledna bilješka" } },
         { type: "citation", attrs: { sourceId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", locator: null } },
       ] },
     ] });

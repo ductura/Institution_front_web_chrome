@@ -10,7 +10,7 @@ const RULES: FormatRules = { wordMin: 5, wordMax: 12, minSources: 2, requiredSec
 const status = (nodes: TextNode[], rules: Partial<FormatRules> = {}) =>
   Object.fromEntries(checkFormat(nodes, { ...RULES, ...rules }).items.map((i) => [i.id, i.status]));
 
-const GOOD = [h("1. Uvod"), p("Izmišljeni kompost raste (Horvat, 2019: 4) svaki dan."), h("Zaključak"), h("Literatura"), p("Horvat, A. (2019) Kompost."), p("Kovač, B. (2020) Vrt.")];
+const GOOD = [h("1. Uvod"), p("Ogledni kompost raste (Horvat, 2019: 4) svaki dan."), h("Zaključak"), h("Literatura"), p("Horvat, A. (2019) Kompost."), p("Kovač, B. (2020) Vrt.")];
 
 describe("checkFormat", () => {
   it("passes a text that follows every rule, leaving the literature out of the word count", () => {
@@ -23,7 +23,7 @@ describe("checkFormat", () => {
     const bad = [h("Uvod"), p("Premalo (Horvat 2019)."), h("Literatura"), p("Jedan izvor.")];
     expect(status(bad)).toMatchObject({ words: "deviation", sources: "deviation", sections: "deviation", citations: "deviation" });
     expect(checkFormat(bad, RULES).items.find((i) => i.id === "sections")?.values.names).toBe("Zaključak");
-    const long = [GOOD[0]!, p("Izmišljeni kompost raste (Horvat, 2019: 4) " + "riječ ".repeat(10)), ...GOOD.slice(2)];
+    const long = [GOOD[0]!, p("Ogledni kompost raste (Horvat, 2019: 4) " + "riječ ".repeat(10)), ...GOOD.slice(2)];
     expect(checkFormat(long, RULES).deviations).toBe(1);
     expect(status(long)).toMatchObject({ words: "deviation", sources: "ok", sections: "ok", citations: "ok" });
     expect(status([h("Uvod"), p("riječ ".repeat(13))], { requiredSections: [], minSources: 0 })).toMatchObject({ words: "deviation", sources: "none", sections: "none" });

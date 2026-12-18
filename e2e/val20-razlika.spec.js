@@ -51,7 +51,7 @@ async function fakeSpeech(page) {
       pause() { log.paused += 1; },
       resume() { log.resumed += 1; },
       cancel() { log.cancelled += 1; },
-      getVoices: () => [{ lang: 'hr-HR', name: 'Izmišljeni hrvatski glas', voiceURI: 'izmisljeni-hr', default: true }],
+      getVoices: () => [{ lang: 'hr-HR', name: 'Ogledni hrvatski glas', voiceURI: 'izmisljeni-hr', default: true }],
     });
   });
 }
@@ -181,7 +181,7 @@ if (process.env.DUCTURA_STOG === '1') {
       const otherContext = await browser.newContext({ baseURL: webOrigin });
       try {
         const other = await otherContext.newPage();
-        await signInDemoStudent(other, 'demo-student-2');
+        await signInDemoStudent(other, 'demo-student-12');
         const foreign = await other.request.get(`/api/v1/student/assignments/${assignmentId}/text-check-config`);
         const missing = await other.request.get('/api/v1/student/assignments/00000000-0000-4000-8000-000000000000/text-check-config');
         // A foreign and an unknown id answer the same way: nothing tells the student the foreign one exists.

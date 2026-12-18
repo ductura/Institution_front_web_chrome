@@ -17,7 +17,7 @@ import { paletteActions, registerEditorToolbarActions } from "./palette";
 function editorWith(editable: boolean) {
   return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
     type: "doc", content: [
-      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2" }, content: [{ type: "text", text: "Izmišljen tekst o mostovima." }] },
+      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2" }, content: [{ type: "text", text: "Ogledni tekst o mostovima." }] },
     ] } });
 }
 const find = (editor: Editor, id: string) => paletteActions(editor as never, () => {}).find((a) => a.id === id)!;

@@ -3,7 +3,7 @@
 import { Grouped } from "../../shared/Grouped";
 import { useReturnState } from "../../shared/return-state";
 import {
-  Button, CalmFilters, CalmRow, CalmRows, Dialog, PracticeBadge, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
+  Button, Dialog, LinkArrow, PracticeBadge, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, TextField, ToastRegion,
   hrCount, timeLeftOf, useToasts, type TimeLeftLabels,
 } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -19,6 +19,9 @@ import { useHost } from "../../context";
 import { courseSlot } from "../../student/home/desk";
 import { leafDate, rowClock } from "../../student/home/format";
 import { homeText } from "../../student/home/messages.hr";
+import { Leaf, Num } from "../../student/home/TasksDesk";
+import desk from "../../student/home/TasksDesk.module.css";
+import page from "../../student/courses/coursePage.module.css";
 import { readTeam } from "../teaching-team/team-read";
 import { followUp, openRevisions } from "../assignment-facts/read";
 import { canRevoke, chosenInstant, codeStateOf, codeStateText, firstValidUntil, revocationOf, type CodeState } from "./code-state";
@@ -60,8 +63,9 @@ function useOpenRevisions(assignmentId: string): { done: boolean; count: number 
   return state;
 }
 
+/** One fact of the course, as on the student's course page (`coursePage.module.css` `.facts`). */
 function Field({ name, children }: { name: string; children: string }) {
-  return <div><span className={styles.label}>{name}</span>{children}</div>;
+  return <div><dt>{name}</dt><dd>{children}</dd></div>;
 }
 
 /** The caller's role in the card being drawn, for the task entries inside it (NZ-1). */
@@ -73,26 +77,30 @@ const CardRoleContext = createContext<CardRole>("unknown");
  * A collaborator reads and comments only (INVENTAR §7 t. 5), so the entries that write are not offered to them;
  * the server decides the rest.
  */
-export function TaskActions({ assignment }: { assignment: { readonly id: string; readonly title: string } }) {
+export function TaskActions({ assignment, inRow = false }: {
+  assignment: { readonly id: string; readonly title: string };
+  /** In a list row the row itself already links to the submissions: the entry is not repeated, and the entries take the row's link look. */
+  inRow?: boolean;
+}) {
   const { base } = useHost();
   const role = useContext(CardRoleContext);
   const paths = taskPaths(assignment.id);
   // Only a known holder: while the team view is unread (or failed), no entry that writes is offered.
   const writes = role === "holder";
   const link = (path: string, label: string) => (
-    <a className="btn secondary small" href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}</a>
+    <a className={desk.open} href={appHref(base, path)} aria-label={`${label}: ${assignment.title}`}>{label}<LinkArrow /></a>
   );
   const revisions = useOpenRevisions(assignment.id);
   return (
     <>
-    {revisions.done ? <p className="meta">{t.openRevisions(revisions.count)}</p> : null}
-    <div className="acts" role="group" aria-label={`${t.taskActions}: ${assignment.title}`}>
-      {link(paths.submissions, t.submissions)}
+    {revisions.done ? <p className={styles.rowFact}>{t.openRevisions(revisions.count)}</p> : null}
+    {inRow && !writes ? null : <div className={styles.rowActs} role="group" aria-label={`${t.taskActions}: ${assignment.title}`}>
+      {inRow ? null : link(paths.submissions, t.submissions)}
       {writes ? link(paths.edit, t.edit) : null}
       {writes ? link(paths.copy, t.copy) : null}
       {writes ? link(paths.extension, t.taskExtension) : null}
       {writes ? link(paths.merlin, t.taskMerlin) : null}
-    </div>
+    </div>}
     </>
   );
 }
@@ -163,7 +171,7 @@ function TaskPicker({ course, pick, onClose }: { course: TeacherCourse; pick: Ta
     <Dialog open={pick !== null} title={pick === null ? "" : t.pickTitle[pick]} onClose={onClose}
       actions={<>
         {path === null ? <Button onClick={() => setTried(true)}>{t.pickGo}</Button>
-          : <a className="btn" href={appHref(base, path)}>{t.pickGo}</a>}
+          : <a className="btn" href={appHref(base, path)}>{t.pickGo}<LinkArrow /></a>}
         <Button tone="secondary" onClick={onClose}>{t.cancel}</Button>
       </>}>
       {pick === null ? null : <p className="note">{t.pickLead[pick]}</p>}
@@ -182,50 +190,15 @@ function TaskPicker({ course, pick, onClose }: { course: TeacherCourse; pick: Ta
 /** "Novi kolegij i zadatak": the head's action when there are courses, the card's when there are none. */
 export function NewCourseLink() {
   const { base } = useHost();
-  return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a></div>;
+  return <div className="acts"><a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}<LinkArrow /></a></div>;
 }
 
-// Grouped keeps collapsed cards mounted. Mount the team read only while
+// Grouped keeps collapsed groups mounted. Mount the team read only while
 // visible so reopening never reuses a previous enrolment count.
 function CourseEnrollment({ courseId }: { courseId: string }) {
   const team = useTeam(courseId);
   const enrolled = team.done ? enrolledText(team.view) : null;
   return enrolled ? <span>{enrolled}</span> : null;
-}
-
-/**
- * Daniel 9. 12.: one course of N-01 as the student's "Moji kolegiji" card: the next deadline's leaf, the name,
- * one line (year, enrolled, tasks) and "Otvori kolegij", which leads to the course page with everything else.
- */
-export function CourseListCard({ course, expanded = true }: { course: TeacherCourse; expanded?: boolean }) {
-  const { base } = useHost();
-  const [tasksOpen, setTasksOpen] = useReturnState("teacher-courses:tasks:" + course.id, false);
-  const now = Date.now();
-  const next = nextDeadline(course, now);
-  const clock = next === null ? null : rowClock(next.dueAt, now);
-  return (
-    <CalmRow title={course.name} headingLevel={2}
-      details={course.assignments.length > 0 ? (
-        <details open={tasksOpen} onToggle={event => setTasksOpen(event.currentTarget.open)}>
-          <summary className={styles.taskToggle}>Zadaci ({course.assignments.length})</summary>
-          {tasksOpen && course.assignments.map(a => (
-            <div key={a.id} className={styles.taskLine}>
-              <span>{a.title} <small>{dueText(a.dueAt)}</small></span>
-              <TaskCardLink tone="secondary" href={appHref(base, taskPaths(a.id).submissions)}
-                aria-label={`Predaje za ${a.title}`}>Predaje</TaskCardLink>
-            </div>
-          ))}
-        </details>
-      ) : undefined}
-      meta={<>
-        <span>{course.academicYear}</span>
-        {expanded ? <CourseEnrollment courseId={course.id} /> : null}
-        <span>{course.assignments.length === 0 ? t.noTasksLine : hrCount(course.assignments.length, t.taskForms)}</span>
-        {next ? <span>{t.nextLine} {next.title}</span> : null}
-      </>}
-      trail={clock === null ? undefined : <><b>{clock.time}</b><span>{clock.day}</span></>}
-      actions={<TaskCardLink tone="secondary" href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>{t.openCourse}</TaskCardLink>} />
-  );
 }
 
 type CoursesView = "all" | "soon" | "quiet";
@@ -347,7 +320,6 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
     }
   }
 
-  const small = "btn secondary small";
   const unknown = (value: string | null) => value ?? t.unavailableValue;
   const roleText = role === "holder" ? t.roleHolder : role === "collaborator" ? t.roleCollaborator : null;
   return (
@@ -355,41 +327,41 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, tasks
     <section className={styles.course} aria-labelledby={head ? id : undefined} aria-label={head ? undefined : course.name}>
       {/* Daniel 8. 12.: the course is a group head, as on the student's "Moji zadaci"; its tasks are the cards. */}
       {head ? <TaskGroupHead id={id} slot={courseSlot(course.name)} name={course.name} count={course.assignments.length} /> : null}
-      <div className={styles.kv}>
+      <dl className={page.facts}>
         <Field name={t.role}>{unknown(roleText)}</Field>
         <Field name={t.enrolled}>{unknown(team.done ? enrolledText(team.view) : null)}</Field>
         <Field name={t.codeField}>{role === "collaborator" ? t.codeHolderIssues : codeStateText(codeState ?? { kind: "unknown" })}</Field>
         {course.assignments.length === 0 ? <Field name={t.tasks}>{t.noTasks}</Field>
           : <Field name={t.nextDeadline}>{next ? dueText(next.dueAt) : t.noDeadline}</Field>}
-      </div>
+      </dl>
       {code ? (
         <>
           <p className={styles.code} aria-label={t.codeLabel}>{code}</p>
           <p className="meta">{t.codeOnce}</p>
           <p className="meta">{t.codeHowTo}</p>
-          <div className="acts">
-            <button type="button" className={small} onClick={() => void copy()}>{t.copyCode}</button>
+          <div className={styles.entries}>
+            <button type="button" className={desk.open} onClick={() => void copy()}>{t.copyCode}</button>
           </div>
           {copied === null ? null : <p className="meta" role={copied === "failed" ? "alert" : "status"}>{copied === "done" ? t.copied : t.copyFailed}</p>}
         </>
       ) : null}
-      <div className="acts">
-        <a className={small} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}</a>
-        {role !== "collaborator" ? <a className={small} href={link(newAssignmentHref(course.id))}>{t.addTask}</a> : null}
-        <a className={small} href={link(courseOverviewPath(course.id))}>{t.overview}</a>
+      <div className={styles.entries}>
+        <a className={desk.open} href={link(`/nastavnik/moji-kolegiji/${encodeURIComponent(course.id)}/popis-studenata`)}>{t.studentList}<LinkArrow /></a>
+        {role !== "collaborator" ? <a className={desk.open} href={link(newAssignmentHref(course.id))}>{t.addTask}<LinkArrow /></a> : null}
+        <a className={desk.open} href={link(courseOverviewPath(course.id))}>{t.overview}<LinkArrow /></a>
       </div>
       {tasks ?? <CardTasks course={course} />}
       {/* Daniel 9. 12.: the three daily entries stay in sight; the rest of the course opens on demand. */}
       <details className={styles.more}>
         <summary aria-label={`${t.more}, ${course.name}`}>{t.more}</summary>
-        <div className="acts">
+        <div className={styles.entries}>
           {role === "holder" && hasTasks
-            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
+            ? <button type="button" className={desk.open} aria-haspopup="dialog" onClick={() => setPick("extension")}>{t.extension}</button> : null}
           {role === "holder" && hasTasks
-            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
-          {role === "holder" ? <button type="button" className={small} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
+            ? <button type="button" className={desk.open} aria-haspopup="dialog" onClick={() => setPick("merlin")}>{t.merlin}</button> : null}
+          {role === "holder" ? <button type="button" className={desk.open} onClick={() => setOpen(true)} aria-label={`${t.newCode}: ${course.name}`}>{t.newCode}</button> : null}
           {role === "holder" && canRevoke(codeState ?? { kind: "unknown" })
-            ? <button type="button" className={small} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
+            ? <button type="button" className={desk.open} aria-haspopup="dialog" onClick={() => { setFailure(null); setRevokeOpen(true); }} aria-label={`${t.revokeCode}: ${course.name}`}>{t.revokeCode}</button> : null}
         </div>
         {extra ? <div className={styles.extras}>{extra}</div> : null}
       </details>
@@ -431,7 +403,7 @@ export function AssignmentCards({ courses, here, extra, tasks, head = true }: {
       <section className="card center">
         <h2>{t.empty}</h2>
         <p className="note">{t.emptyLead}</p>
-        <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}</a>
+        <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{t.newCourse}<LinkArrow /></a>
       </section>
     );
   }
@@ -457,36 +429,128 @@ export function CourseListCards({ courses }: { courses: readonly TeacherCourse[]
     }
   }, [askCode, base, courses, router]);
   if (courses.length === 0) return <AssignmentCards courses={courses} here={appHref(base, "/nastavnik/moji-kolegiji")} />;
-  return <CoursesCalm courses={courses} />;
+  return <CoursesList courses={courses} />;
 }
 
 /**
- * DIZ-MIRNO-KOLEGIJI: the calm list. Courses are few, so rows on hairlines, not a table; no highlighted
- * surface, because no course is "the" most important one. The views and their counts show from two courses.
+ * Daniel 18. 12.: N-01 drawn as the student's "Moji zadaci": the views as the sliding glass switch with their
+ * counts, each course a group whose count is the number of its rows, and "Bez grupiranja" one list of every
+ * assignment by deadline, each row naming its course.
  */
-function CoursesCalm({ courses }: { courses: readonly TeacherCourse[] }) {
+function CoursesList({ courses }: { courses: readonly TeacherCourse[] }) {
   const [chosenView, setView] = useReturnState<CoursesView>("teacher-courses:deadline", "all");
   const now = Date.now();
   const { counts, matches } = courseViews(courses, now);
   const view = courses.length > 1 && counts[chosenView] ? chosenView : "all";
   const shown = byNextDeadline(courses, now).filter((course) => matches(course, view));
+  const views: [CoursesView, string][] = [["all", t.viewAll], ["soon", t.viewSoon], ["quiet", t.viewQuiet]];
+  // Daniel 18. 12.: a view's number is the number of rows it shows, as on the group heads, not of its courses.
+  const rows = (which: CoursesView) =>
+    courses.filter((course) => matches(course, which)).reduce((sum, course) => sum + course.assignments.length, 0);
   return (
-    <>
+    <div className={`${desk.desk} ${styles.courses}`}>
       <Grouped items={shown} label="Po kolegiju" scope="teacher-courses" by={course=>course.name} identity={course=>course.id}
         filters={courses.length < 2 ? null : (
-        <CalmFilters label={t.viewsLabel} value={view} onChange={(value) => setView(value as CoursesView)}
-          filters={[
-            { value: "all", label: t.viewAll, count: counts.all },
-            { value: "soon", label: t.viewSoon, count: counts.soon, disabled: counts.soon === 0 },
-            { value: "quiet", label: t.viewQuiet, count: counts.quiet, disabled: counts.quiet === 0 },
-          ]} />
-      )}
+          <SegmentedControl slide className={`${desk.filters} ${styles.views}`} label={t.viewsLabel} value={view}
+            onChange={(value) => setView(value as CoursesView)}
+            options={views.map(([value, label]) => ({
+              value, label: <>{label}<Num n={rows(value)} /></>, ariaLabel: `${label}, ${rows(value)}`,
+              disabled: value !== "all" && counts[value] === 0,
+            }))} />
+        )}
         count={items=>items.reduce((sum,course)=>sum+course.assignments.length,0)}
         search={course=>[course.name,course.academicYear,...course.assignments.map(task=>task.title)].join(" ")}>
-        {(courses, expanded = true) => <CalmRows label={t.title}>
-        {courses.map((course) => <CourseListCard key={course.id} course={course} expanded={expanded} />)}
-      </CalmRows>}
+        {(courses, expanded = true, _term, mode) => mode === "flat"
+          ? <AllTasks courses={courses} now={now} />
+          : courses.map((course) => <CourseBlock key={course.id} course={course} expanded={expanded} now={now} />)}
       </Grouped>
-    </>
+    </div>
+  );
+}
+
+const byDue = <T extends { dueAt: string }>(items: readonly T[]) =>
+  [...items].sort((a, b) => Date.parse(a.dueAt) - Date.parse(b.dueAt));
+
+/** "Bez grupiranja": every assignment of the shown courses in one list by deadline; each row names its course. */
+function AllTasks({ courses, now }: { courses: readonly TeacherCourse[]; now: number }) {
+  const rows = byDue(courses.flatMap((course) => course.assignments.map((assignment) => ({ course, assignment, dueAt: assignment.dueAt }))));
+  if (rows.length === 0) return <p className={styles.courseEmpty}>{t.noTasksLine}</p>;
+  return (
+    <ul className={desk.list} aria-label={t.title}>
+      {rows.map(({ course, assignment }) => <CourseTaskRow key={assignment.id} course={course} assignment={assignment} now={now} withCourse />)}
+    </ul>
+  );
+}
+
+/** One course inside its group: the year, who is enrolled and the next deadline, "Otvori kolegij", then its assignments as rows. */
+function CourseBlock({ course, expanded, now }: { course: TeacherCourse; expanded: boolean; now: number }) {
+  const { base } = useHost();
+  const next = nextDeadline(course, now);
+  return (
+    <div className={styles.courseBlock}>
+      <h2 className={desk.sr}>{course.name}</h2>
+      <div className={styles.courseHead}>
+        <p className={styles.courseFacts}>
+          <span>{course.academicYear}</span>
+          {expanded ? <CourseEnrollment courseId={course.id} /> : null}
+          {next ? <span>{t.nextLine} {next.title}</span> : null}
+        </p>
+        <a className={desk.open} href={appHref(base, coursePagePath(course.id))} aria-label={`${t.openCourse}: ${course.name}`}>
+          {t.openCourse}<LinkArrow />
+        </a>
+      </div>
+      {course.assignments.length === 0 ? <p className={styles.courseEmpty}>{t.noTasksLine}</p> : (
+        <ul className={desk.list} aria-label={`${t.title}: ${course.name}`}>
+          {byDue(course.assignments).map((assignment) => (
+            <CourseTaskRow key={assignment.id} course={course} assignment={assignment} now={now} withCourse={false} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One assignment as a row of the student's "Moji zadaci": the deadline's leaf, the title and its deadline, the
+ * clock, "Pojedinosti" opening the assignment's entries, and "Predaje".
+ */
+function CourseTaskRow({ course, assignment, now, withCourse }: {
+  course: TeacherCourse; assignment: TeacherCourse["assignments"][number]; now: number; withCourse: boolean;
+}) {
+  const { base } = useHost();
+  const [open, setOpen] = useReturnState("teacher-courses:task:" + assignment.id, false);
+  const passed = Date.parse(assignment.dueAt) < now;
+  const time = timeLeftOf(assignment.dueAt, now, timeLabels);
+  const tone = passed ? "late" : time?.near ? "near" : undefined;
+  const clock = rowClock(assignment.dueAt, now);
+  const id = `kolegiji-${assignment.id}`;
+  return (
+    <li className={desk.item} data-slot={courseSlot(course.name)}>
+      <span className={desk.disc} aria-hidden="true"><Leaf dueAt={assignment.dueAt} tone={tone} /></span>
+      <span className={desk.body}>
+        <label className={desk.title} htmlFor={`${id}-gumb`}>{assignment.title}</label>
+        <span className={desk.when} id={`${id}-rok`}>
+          {withCourse ? <span className={desk.eyebrow}>{course.name}</span> : null}
+          <span data-tone={tone}>{t.due} {dueText(assignment.dueAt)}{passed ? `, ${t.deadlinePassed}` : ""}</span>
+        </span>
+      </span>
+      <span className={desk.clock} data-tone={tone} aria-hidden="true">
+        {clock ? <><b className={desk.ctime}>{clock.time}</b><span className={desk.cday}>{clock.day}</span></> : null}
+      </span>
+      <span className={desk.actions}>
+        <button type="button" id={`${id}-gumb`} className={desk.more} aria-expanded={open} aria-controls={`${id}-pojedinosti`}
+          aria-label={`${t.detailsFor}: ${assignment.title}`} onClick={() => setOpen((was) => !was)}>
+          <span aria-hidden="true">{t.details}</span>
+          <svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+        <a className={desk.open} href={appHref(base, taskPaths(assignment.id).submissions)} aria-label={`Predaje za ${assignment.title}`}
+          aria-describedby={`${id}-rok`}>{t.submissions}<LinkArrow /></a>
+      </span>
+      {open ? (
+        <div id={`${id}-pojedinosti`} className={desk.details} role="region" aria-label={`${t.detailsFor}: ${assignment.title}`}>
+          <TaskActions assignment={assignment} inRow />
+        </div>
+      ) : null}
+    </li>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, Dialog, PageFrame, PageState, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, DataTable, Dialog, LinkArrow, PageFrame, PageState, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
@@ -126,8 +126,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
       <Card level={2} title={text.summaryTitle}>
         <div className={stack.stack}>
           <p>{text.summaryNote}</p>
-          <p><a href={summaryHref}>{text.summaryLink}</a></p>
-          {originHref !== undefined && <p><a href={originHref}>{text.originLink}</a></p>}
+          <p><a href={summaryHref}>{text.summaryLink}<LinkArrow /></a></p>
+          {originHref !== undefined && <p><a href={originHref}>{text.originLink}<LinkArrow /></a></p>}
         </div>
       </Card>
 

@@ -22,30 +22,30 @@ const document = (...nodes: Node[]) => schema.node("doc", null, nodes);
 const sections: WorkParts = {
   ...display,
   declaration: { enabled: true, text: "" },
-  acknowledgments: { enabled: true, text: "Prva izmišljena rečenica.\nDruga izmišljena rečenica." },
-  biography: { enabled: true, text: "Izmišljeni životopis." },
+  acknowledgments: { enabled: true, text: "Prva ogledna rečenica.\nDruga ogledna rečenica." },
+  biography: { enabled: true, text: "Ogledni životopis." },
 };
 
 afterEach(() => vi.unstubAllGlobals());
 
 it("places front and back sections around existing content as ordinary document nodes", () => {
-  const title = heading("Izmišljeni rad", 1);
+  const title = heading("Ogledni rad", 1);
   const chapter = heading("Pokus");
-  const body = paragraph("Izmišljeni opis pokusa.");
+  const body = paragraph("Ogledni opis pokusa.");
   const tr = EditorState.create({ doc: document(title, chapter, body) }).tr;
 
   expect(writeWorkParts(tr, sections)).toBe(true);
   expect(tr.doc.eq(document(
     title, heading(t.declaration), paragraph(t.declarationTemplate),
-    heading(t.acknowledgments), paragraph("Prva izmišljena rečenica."), paragraph("Druga izmišljena rečenica."),
-    chapter, body, heading(t.biography), paragraph("Izmišljeni životopis."),
+    heading(t.acknowledgments), paragraph("Prva ogledna rečenica."), paragraph("Druga ogledna rečenica."),
+    chapter, body, heading(t.biography), paragraph("Ogledni životopis."),
   ))).toBe(true);
   expect(readWorkParts(tr.doc, display)?.acknowledgments).toEqual(sections.acknowledgments);
 });
 
 it("maps edits to several existing sections without touching the following chapter", () => {
-  const chapter = heading("Izmišljeni uvod");
-  const body = paragraph("Izmišljena građa.");
+  const chapter = heading("Ogledni uvod");
+  const body = paragraph("Ogledna građa.");
   const tr = EditorState.create({ doc: document(
     heading(t.declaration), paragraph(t.declarationTemplate),
     heading(t.acknowledgments), paragraph("Stara zahvala."),
@@ -56,7 +56,7 @@ it("maps edits to several existing sections without touching the following chapt
     ...sections, declaration: { enabled: false, text: "" }, biography: { enabled: false, text: "" },
   })).toBe(true);
   expect(tr.doc.eq(document(
-    heading(t.acknowledgments), paragraph("Prva izmišljena rečenica."), paragraph("Druga izmišljena rečenica."), chapter, body,
+    heading(t.acknowledgments), paragraph("Prva ogledna rečenica."), paragraph("Druga ogledna rečenica."), chapter, body,
   ))).toBe(true);
 });
 
@@ -64,7 +64,7 @@ it("keeps a same-name work title and ordinary internal subheading outside the wo
   const title = heading(t.acknowledgments, 1);
   const chapter = heading("Pokus");
   const ordinary = heading(t.acknowledgments);
-  const body = paragraph("Izmišljeni opis pokusa.");
+  const body = paragraph("Ogledni opis pokusa.");
   const next = heading("Zaključak");
   const doc = document(title, chapter, ordinary, body, next);
   const tr = EditorState.create({ doc }).tr;
@@ -72,18 +72,18 @@ it("keeps a same-name work title and ordinary internal subheading outside the wo
   expect(workPartPositions(doc)).toEqual({});
   expect(original.acknowledgments.enabled).toBe(false);
 
-  const enable = { ...original, acknowledgments: { enabled: true, text: "Izmišljena zahvala." } };
+  const enable = { ...original, acknowledgments: { enabled: true, text: "Ogledna zahvala." } };
   expect(overwritesWorkPart(original, enable)).toBe(false);
   expect(writeWorkParts(tr, enable)).toBe(true);
-  expect(tr.doc.eq(document(title, heading(t.acknowledgments), paragraph("Izmišljena zahvala."), chapter, ordinary, body, next))).toBe(true);
+  expect(tr.doc.eq(document(title, heading(t.acknowledgments), paragraph("Ogledna zahvala."), chapter, ordinary, body, next))).toBe(true);
   expect(workPartPositions(tr.doc).acknowledgments?.from).toBe(title.nodeSize);
   expect(readWorkParts(tr.doc, display)?.acknowledgments).toEqual(enable.acknowledgments);
 });
 
 it("requires confirmation only for changes to existing same-position text", () => {
-  const doc = document(heading("Izmišljeni rad", 1), heading(t.acknowledgments), paragraph("Izmišljeni odjeljak."), heading("Uvod"));
+  const doc = document(heading("Ogledni rad", 1), heading(t.acknowledgments), paragraph("Ogledni odjeljak."), heading("Uvod"));
   const original = readWorkParts(doc, display)!;
-  expect(original.acknowledgments).toEqual({ enabled: true, text: "Izmišljeni odjeljak." });
+  expect(original.acknowledgments).toEqual({ enabled: true, text: "Ogledni odjeljak." });
   expect(overwritesWorkPart(original, { ...original, endnotes: true })).toBe(false);
   expect(overwritesWorkPart(original, { ...original, acknowledgments: { enabled: false, text: original.acknowledgments.text } })).toBe(true);
   expect(overwritesWorkPart(original, { ...original, acknowledgments: { enabled: true, text: "Drukčiji tekst." } })).toBe(true);
@@ -98,7 +98,7 @@ it("protects an ambiguous document with duplicate section headings", () => {
 });
 
 it("keeps reversed opening parts outside destructive edits", () => {
-  const doc = document(heading(t.acknowledgments), paragraph("Izmišljena građa."), heading(t.declaration));
+  const doc = document(heading(t.acknowledgments), paragraph("Ogledna građa."), heading(t.declaration));
   const tr = EditorState.create({ doc }).tr;
   expect(workPartPositions(doc)).toEqual({});
   expect(readWorkParts(doc, display)).toBeNull();
@@ -107,7 +107,7 @@ it("keeps reversed opening parts outside destructive edits", () => {
 });
 
 it("keeps formatting when another part changes and refuses to flatten a formatted part", () => {
-  const bio = schema.node("paragraph", null, schema.text("Izmišljeni životopis.", [schema.mark("bold")]));
+  const bio = schema.node("paragraph", null, schema.text("Ogledni životopis.", [schema.mark("bold")]));
   const doc = document(heading(t.biography), bio);
   const tr = EditorState.create({ doc }).tr;
   expect(writeWorkParts(tr, sections)).toBe(true);
@@ -115,7 +115,7 @@ it("keeps formatting when another part changes and refuses to flatten a formatte
 
   const edited = EditorState.create({ doc }).tr;
   const parts = readWorkParts(doc, display)!;
-  expect(writeWorkParts(edited, { ...parts, biography: { enabled: true, text: "Drugi izmišljeni životopis." } })).toBe(false);
+  expect(writeWorkParts(edited, { ...parts, biography: { enabled: true, text: "Drugi ogledni životopis." } })).toBe(false);
   expect(edited.doc.eq(doc)).toBe(true);
 });
 

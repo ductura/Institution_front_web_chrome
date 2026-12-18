@@ -11,7 +11,7 @@ import { dueState, TopBarCenterSlot, WorkSubmitEntryView, WorkspaceTopBarView } 
 const ID = "00000000-0000-4000-8000-000000000023";
 const bar = (online: boolean, theme: "light" | "dark" = "light") =>
   renderToStaticMarkup(
-    createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", online, theme, onTheme: () => {} }),
+    createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Ogledni rad", online, theme, onTheme: () => {} }),
   );
 
 describe("WorkspaceTopBarView", () => {
@@ -19,7 +19,7 @@ describe("WorkspaceTopBarView", () => {
     const html = bar(true);
     expect(html).toContain('href="/student/moji-zadaci"');
     expect(html).toContain(t.workspace.backToAssignments);
-    expect(html).toContain("Izmišljeni rad");
+    expect(html).toContain("Ogledni rad");
     expect(html).toContain(`href="/student/radni-prostor/${ID}/predaja"`);
     expect(html).toContain(t.workspace.submitWork);
     expect(html).not.toContain(t.workspace.submitOffline);
@@ -27,7 +27,7 @@ describe("WorkspaceTopBarView", () => {
 
   it("leads the mark to Moji zadaci under the base the app is served under (EDI-R02)", () => {
     const under = (base?: string) =>
-      renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, base, title: "Izmišljeni rad", online: true, theme: "dark", onTheme: () => {} }));
+      renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, base, title: "Ogledni rad", online: true, theme: "dark", onTheme: () => {} }));
     expect(under("/aplikacija")).toContain('href="/aplikacija/student/moji-zadaci"');
     expect(under("/aplikacija")).toContain('href="/aplikacija/student/moji-zadaci"');
     expect(under("/aplikacija")).not.toContain('href="/student/moji-zadaci"');
@@ -36,7 +36,7 @@ describe("WorkspaceTopBarView", () => {
 
   it("keeps Predaja rada under the same base (ED-81, NF2-P23)", () => {
     const under = (base?: string) =>
-      renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, base, title: "Izmišljeni rad", online: true, theme: "dark", onTheme: () => {} }));
+      renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, base, title: "Ogledni rad", online: true, theme: "dark", onTheme: () => {} }));
     expect(under("/aplikacija")).toContain(`href="/aplikacija/student/radni-prostor/${ID}/predaja"`);
     expect(under()).toContain(`href="/student/radni-prostor/${ID}/predaja"`);
   });
@@ -63,19 +63,19 @@ describe("WorkspaceTopBarView", () => {
     const html = renderToStaticMarkup(
       createElement(WorkspaceTopBarView, {
         // Design alignment 27. 11. 2026. (S-07, text 2): parts joined by a comma, full date.
-        assignmentId: ID, title: "Izmišljeni rad", subtitle: "Izmišljeni kolegij, Esej, rok 8. studenoga 2026. u 23:59",
+        assignmentId: ID, title: "Ogledni rad", subtitle: "Ogledni kolegij, Esej, rok 8. studenoga 2026. u 23:59",
         readOnly: true, online: true, theme: "dark", onTheme: () => {},
       }),
     );
-    expect(html).toContain('title="Izmišljeni kolegij, Esej, rok 8. studenoga 2026. u 23:59"');
+    expect(html).toContain('title="Ogledni kolegij, Esej, rok 8. studenoga 2026. u 23:59"');
     // ED-DIZ: the deadline's date is set apart; the line reads the same.
-    expect(html).toMatch(/>Izmišljeni kolegij, Esej, rok <b[^>]*>8\. studenoga 2026\. u 23:59<\/b><\/span>/);
+    expect(html).toMatch(/>Ogledni kolegij, Esej, rok <b[^>]*>8\. studenoga 2026\. u 23:59<\/b><\/span>/);
     expect(html).not.toContain(t.workspace.submitWork);
   });
 
   it("shows the status bar's save chip as a dot after the title, hidden from screen readers (ED-DIZ)", () => {
     const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, {
-      assignmentId: ID, title: "Izmišljeni rad", online: true, theme: "light", onTheme: () => {}, saved: { text: "Spremljeno", dot: "ok" },
+      assignmentId: ID, title: "Ogledni rad", online: true, theme: "light", onTheme: () => {}, saved: { text: "Spremljeno", dot: "ok" },
     }));
     expect(html).toMatch(/data-save-dot="ok" title="Spremljeno" aria-hidden="true">.*data-label="Spremljeno"/);
     expect(html).not.toContain(">Spremljeno<");
@@ -85,8 +85,8 @@ describe("WorkspaceTopBarView", () => {
 
 describe("the bar's order (nf2.js header())", () => {
   it("keeps the sheet switch and Predaja rada also when `compact` is passed: the prototype's bar has both", () => {
-    const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", compact: true, online: true, theme: "light", onTheme: () => {} }));
-    expect(html).toContain("Izmišljeni rad");
+    const html = renderToStaticMarkup(createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Ogledni rad", compact: true, online: true, theme: "light", onTheme: () => {} }));
+    expect(html).toContain("Ogledni rad");
     expect(html).toContain(t.workspace.submitWork);
     expect(html.indexOf(t.workspace.sheetThemeLight)).toBeLessThan(html.indexOf(`>${t.workspace.submitWork.split(" ")[0]}<`));
   });
@@ -106,15 +106,15 @@ describe("EditorPage with a top bar", () => {
   it("puts the top bar in place of the course line and themes the sheet", () => {
     const html = renderToStaticMarkup(
       createElement(EditorPage, {
-        course: "Izmišljeni seminar",
-        title: "Izmišljeni rad",
+        course: "Ogledni seminar",
+        title: "Ogledni rad",
         status: createElement("footer", null, "traka"),
         topBar: createElement("header", null, "gornja traka"),
         children: createElement("p", null, "list"),
       }),
     );
     expect(html).toContain("gornja traka");
-    expect(html).not.toContain("Izmišljeni seminar / Izmišljeni rad");
+    expect(html).not.toContain("Ogledni seminar / Ogledni rad");
     expect(html).toMatch(/<article class="sheet [^"]*" data-sheet-theme="light"/);
   });
 });
@@ -125,7 +125,7 @@ describe("the one top bar", () => {
   const one = (now: number) =>
     renderToStaticMarkup(
       createElement(TopBarCenterSlot.Provider, { value: createElement("div", { "data-tools": "" }, "alati") },
-        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", context: "Izmišljeni kolegij, Esej", dueAt: DUE, now, online: true, theme: "dark", onTheme: () => {} })),
+        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Ogledni rad", context: "Ogledni kolegij, Esej", dueAt: DUE, now, online: true, theme: "dark", onTheme: () => {} })),
     );
 
   it("pairs the Ductura mark with the named link back to assignments", () => {
@@ -146,7 +146,7 @@ describe("the one top bar", () => {
   it("has no save dot beside the title (Daniel 12. 12.): the status line says how the work is saved", () => {
     const html = renderToStaticMarkup(
       createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") },
-        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Izmišljeni rad", online: true, theme: "dark", onTheme: () => {}, saved: { text: "Spremljeno", dot: "ok" } })),
+        createElement(WorkspaceTopBarView, { assignmentId: ID, title: "Ogledni rad", online: true, theme: "dark", onTheme: () => {}, saved: { text: "Spremljeno", dot: "ok" } })),
     );
     expect(html).toContain("data-one-bar");
     expect(html).not.toContain("data-save-dot=");

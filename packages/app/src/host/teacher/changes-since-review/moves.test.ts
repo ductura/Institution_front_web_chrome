@@ -10,7 +10,7 @@ import { changeItems, otherMoves, type ChangesSnapshot, type ReviewBlock } from 
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const moved = (change: "removed" | "added"): ReviewBlock => ({ kind: "paragraph", text: "Izmišljeni premješteni odlomak.", change });
+const moved = (change: "removed" | "added"): ReviewBlock => ({ kind: "paragraph", text: "Ogledni premješteni odlomak.", change });
 
 // Reviewed version: [Uvod, P, A]; current: [Uvod, A, Metoda, P]. P moved from position 1 to 3.
 const SNAPSHOT: ChangesSnapshot = {
@@ -18,7 +18,7 @@ const SNAPSHOT: ChangesSnapshot = {
   blocks: [
     { kind: "heading", level: 2, text: "Uvod", change: "unchanged" },
     moved("removed"),
-    { kind: "paragraph", text: "Izmišljeni odlomak A.", change: "unchanged" },
+    { kind: "paragraph", text: "Ogledni odlomak A.", change: "unchanged" },
     { kind: "heading", level: 2, text: "Metoda", change: "added" },
     moved("added"),
   ],
@@ -48,7 +48,7 @@ describe("moved blocks in the change review", () => {
     expect(plain({ ...SNAPSHOT, moves: [{ ...first, state: "changed" }] })).toEqual(base);
     expect(plain({ ...SNAPSHOT, moves: undefined })).toEqual(base);
     const blocks = [...SNAPSHOT.blocks];
-    blocks[4] = { kind: "paragraph", text: "Izmišljeni drugi odlomak.", change: "added" };
+    blocks[4] = { kind: "paragraph", text: "Ogledni drugi odlomak.", change: "added" };
     expect(plain({ ...SNAPSHOT, blocks })).toEqual(base);
   });
 
@@ -83,8 +83,8 @@ describe("moved blocks in the change review", () => {
     const to = host.querySelector('[data-change="movedTo"]')!;
     // DIZ-KARTICE-PROMJENE: the block reads first, its state after it.
     expect(from.textContent).toBe("Sada je na mjestu: Metoda, mjesto 4. Premješteno odavde");
-    expect(to.textContent).toBe("Izmišljeni premješteni odlomak.Prije je bilo na mjestu: Uvod, mjesto 2. Premješteno");
-    expect(host.textContent!.split("Izmišljeni premješteni odlomak.").length - 1).toBe(1);
+    expect(to.textContent).toBe("Ogledni premješteni odlomak.Prije je bilo na mjestu: Uvod, mjesto 2. Premješteno");
+    expect(host.textContent!.split("Ogledni premješteni odlomak.").length - 1).toBe(1);
     expect(host.querySelector("[data-change=removed]")).toBeNull();
     const summary = host.querySelector('section[aria-label="Premještaji i izmjene"]')!;
     // DIZ-KARTICE-PROMJENE: one card per move, its kind as the title and the two places on the line under it.

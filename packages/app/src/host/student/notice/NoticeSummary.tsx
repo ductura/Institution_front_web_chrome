@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 
 import { Card, formatDateTime } from "@ductura/ui";
 
+import styles from "./Notice.module.css";
 import { summaryText } from "./messages.hr";
 import { summaryLines, type SummaryInput } from "./summary";
 
@@ -15,7 +16,17 @@ export default function NoticeSummary({ view }: { view: SummaryInput }) {
   const lines = summaryLines(view, (iso) => (inBrowser ? formatDateTime(iso, "hr") : "…"));
   return (
     <Card title={summaryText.heading} level={2}>
-      <ul>{lines.map((line) => <li key={line}>{line}</li>)}</ul>
+      {/* Daniel 18. 12.: rows under a rule, no dashes; "Rok: …" shows its label in its own column. */}
+      <ul className={styles.facts}>
+        {lines.map((line) => {
+          const cut = line.indexOf(": ");
+          return cut > 0 && cut < 30 ? (
+            <li key={line}><span className={styles.factLabel}>{line.slice(0, cut)}<span className="visually-hidden">:</span></span> <span>{line.slice(cut + 2)}</span></li>
+          ) : (
+            <li key={line} className={styles.factWhole}>{line}</li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }

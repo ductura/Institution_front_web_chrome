@@ -17,7 +17,7 @@ const ID = "00000000-0000-4000-8000-0000000000a1";
 
 describe("the answer's rules", () => {
   it("trims, keeps line feeds, and takes an empty answer as taken back", () => {
-    expect(checkAnswer("  Izmišljeni odgovor.\r\nDrugi red.  ")).toEqual({ kind: "ok", text: "Izmišljeni odgovor.\nDrugi red." });
+    expect(checkAnswer("  Ogledni odgovor.\r\nDrugi red.  ")).toEqual({ kind: "ok", text: "Ogledni odgovor.\nDrugi red." });
     expect(checkAnswer(" \n ")).toEqual({ kind: "empty" });
   });
 
@@ -32,28 +32,28 @@ describe("the answer's rules", () => {
     const read = await fakeStatementPort(false, PROBE_QUESTION).read(ID);
     expect(answerAfterRead(null, read)).toBe("");
     expect(answerAfterRead("tipkam", read)).toBe("tipkam");
-    const held = { ...read, answer: { questionId: PROBE_QUESTION.questionId, questionText: PROBE_QUESTION.text, text: "Izmišljeno." } } as StatementRead;
-    expect(answerAfterRead(null, held)).toBe("Izmišljeno.");
+    const held = { ...read, answer: { questionId: PROBE_QUESTION.questionId, questionText: PROBE_QUESTION.text, text: "Ogledno." } } as StatementRead;
+    expect(answerAfterRead(null, held)).toBe("Ogledno.");
     const other = { ...read, answer: { questionId: "00000000-0000-4000-8000-0000000000e0", questionText: "Staro.", text: "Staro." } } as StatementRead;
     expect(answerAfterRead(null, other)).toBe("");
   });
 
   it("sends nothing without a question, after submission, or for an answer the server cannot take", async () => {
     const without = fakeStatementPort();
-    expect(await saveAnswer(without, ID, await without.read(ID), "Izmišljeno.")).toEqual({ kind: "readOnly" });
+    expect(await saveAnswer(without, ID, await without.read(ID), "Ogledno.")).toEqual({ kind: "readOnly" });
     const submitted = fakeStatementPort(true, PROBE_QUESTION);
-    expect(await saveAnswer(submitted, ID, await submitted.read(ID), "Izmišljeno.")).toEqual({ kind: "readOnly" });
+    expect(await saveAnswer(submitted, ID, await submitted.read(ID), "Ogledno.")).toEqual({ kind: "readOnly" });
     const port = fakeStatementPort(false, PROBE_QUESTION);
     expect((await saveAnswer(port, ID, await port.read(ID), "x".repeat(ANSWER_MAX_CHARS + 1))).kind).toBe("invalid");
     expect(port.answers).toEqual([]);
-    expect(await saveAnswer(port, ID, await port.read(ID), " Izmišljeno. ")).toEqual({ kind: "saved" });
+    expect(await saveAnswer(port, ID, await port.read(ID), " Ogledno. ")).toEqual({ kind: "saved" });
     expect(await saveAnswer(port, ID, await port.read(ID), "")).toEqual({ kind: "saved" });
-    expect(port.answers).toEqual([{ questionId: PROBE_QUESTION.questionId, text: "Izmišljeno." }, null]);
+    expect(port.answers).toEqual([{ questionId: PROBE_QUESTION.questionId, text: "Ogledno." }, null]);
   });
 
   it("a thrown port is unavailable, never saved", async () => {
     const port = { ...fakeStatementPort(false, PROBE_QUESTION), saveAnswer: async () => { throw new Error("mreža"); } };
-    expect(await saveAnswer(port, ID, await port.read(ID), "Izmišljeno.")).toEqual({ kind: "unavailable" });
+    expect(await saveAnswer(port, ID, await port.read(ID), "Ogledno.")).toEqual({ kind: "unavailable" });
   });
 });
 
@@ -92,10 +92,10 @@ describe("TeacherQuestion", () => {
     const button = [...view.querySelectorAll("button")].find((b) => b.textContent === q.save)!;
     // Nothing typed, nothing to save.
     expect(button.disabled).toBe(true);
-    type(area, "Izmišljeni odgovor.");
+    type(area, "Ogledni odgovor.");
     expect(button.disabled).toBe(false);
     await act(async () => { button.click(); });
-    expect(port.answers).toEqual([{ questionId: PROBE_QUESTION.questionId, text: "Izmišljeni odgovor." }]);
+    expect(port.answers).toEqual([{ questionId: PROBE_QUESTION.questionId, text: "Ogledni odgovor." }]);
     expect(view.querySelector('[role="status"]')?.textContent).toBe(q.saved);
     expect(onReload).toHaveBeenCalledTimes(1);
   });
@@ -111,20 +111,20 @@ describe("TeacherQuestion", () => {
   it("a failed write stays as an alert and keeps the text", async () => {
     const port = { ...fakeStatementPort(false, PROBE_QUESTION), saveAnswer: async () => ({ kind: "unavailable" as const }) };
     const view = await show(port);
-    type(view.querySelector("textarea")!, "Izmišljeni odgovor.");
+    type(view.querySelector("textarea")!, "Ogledni odgovor.");
     await act(async () => { [...view.querySelectorAll("button")].find((b) => b.textContent === q.save)!.click(); });
     expect(view.querySelector('[role="alert"]')?.textContent).toBe(statementMessages.failed);
-    expect(view.querySelector("textarea")!.value).toBe("Izmišljeni odgovor.");
+    expect(view.querySelector("textarea")!.value).toBe("Ogledni odgovor.");
   });
 
   it("after submission the answer is read only, and a missing one is said plainly", async () => {
     const port = fakeStatementPort(false, PROBE_QUESTION);
-    await port.saveAnswer(ID, { questionId: PROBE_QUESTION.questionId, text: "Izmišljeni odgovor." });
+    await port.saveAnswer(ID, { questionId: PROBE_QUESTION.questionId, text: "Ogledni odgovor." });
     port.submit();
     const view = await show(port);
     expect(view.querySelector("textarea")).toBeNull();
     expect(view.querySelector("button")).toBeNull();
-    expect(view.textContent).toContain("Izmišljeni odgovor.");
+    expect(view.textContent).toContain("Ogledni odgovor.");
     expect(view.textContent).toContain(q.readOnly);
     act(() => root?.unmount());
     host?.remove();

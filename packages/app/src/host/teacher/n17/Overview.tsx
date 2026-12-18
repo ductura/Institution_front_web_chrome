@@ -5,7 +5,7 @@ import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
 import { useEffect, useState } from "react";
 
-import { DataTable, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
+import { DataTable, LinkArrow, SegmentedControl, Select, TaskCard, TaskCardLink, TaskCardList, searchMatcher } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
@@ -59,7 +59,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
   const task = (id: string, rest: string) => appHref(base, `/nastavnik/zadatak/${encodeURIComponent(id)}/${rest}`);
   // NZ-2: the overview of one course (from its card) says so and leads back to all courses.
   const scope = read?.kind === "ready" && read.course !== undefined ? (
-    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}</a></p>
+    <p className="meta">{text.courseScope(read.course)} <a href={appHref(base, "/nastavnik/zbirni-pregled")}>{text.allCourses}<LinkArrow /></a></p>
   ) : null;
   return (
     <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
@@ -68,7 +68,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
         <section className="card center" aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
-          <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}</a>
+          <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}<LinkArrow /></a>
         </section>
       ) : (
         <>
@@ -111,9 +111,9 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
               <div className={`acts ${styles.taskActions}`} role="group" aria-label={`${text.taskActions}: ${card.title}`}>
-                <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}</a>
-                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}</a> : null}
-                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}</a> : null}
+                <a className="btn secondary small" href={task(card.assignmentId, "predaje")}>{text.submissions}<LinkArrow /></a>
+                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "produljenje")}>{text.extension}<LinkArrow /></a> : null}
+                {card.role === "holder" ? <a className="btn secondary small" href={task(card.assignmentId, "merlin")}>{text.merlin}<LinkArrow /></a> : null}
               </div>
               <ExportActions scope="assignment" id={card.assignmentId} label={card.title} noteId={`n17-izvoz-${card.assignmentId}`} />
               {card.rows === null ? (

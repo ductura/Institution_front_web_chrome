@@ -13,7 +13,7 @@ import { FormsView, say } from "./section";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const form = (state: ThesisForm["state"] = "not_submitted", code = "obrazac-a"): ThesisForm =>
-  ({ code, title: "Izmišljeni obrazac A", state, changedAt: null, changedByPart: null });
+  ({ code, title: "Ogledni obrazac A", state, changedAt: null, changedByPart: null });
 const consent = (state: "none" | "given" | "withdrawn" = "none") =>
   ({ state, changedBy: null, changedAt: null, comment: null, requiredForSubmission: false, history: [] });
 const ok = (body: unknown) => ({ ok: true, status: 200, body, headers: {} });
@@ -57,7 +57,7 @@ describe("rules", () => {
     for (const [status, out] of [[403, "forbidden"], [404, "notFound"], [409, "conflict"], [422, "invalid"], [500, "unknown"]] as const) {
       expect(await setFormState(fake(() => fail(status)), "d1", "mentor", form(), "accepted")).toBe(out);
     }
-    expect(await setFormState(fake(() => { throw new Error("izmišljena"); }), "d1", "mentor", form(), "accepted")).toBe("unknown");
+    expect(await setFormState(fake(() => { throw new Error("ogledna"); }), "d1", "mentor", form(), "accepted")).toBe("unknown");
   });
   it("only the mentor writes consent; the same state twice is a message; a long comment is refused unsent", async () => {
     const call = fake(() => ok(consent("given")));
@@ -85,7 +85,7 @@ describe("FormsView", () => {
   it("the student sees no consent button, flips the form, and the message survives the re-read", async () => {
     const call = fake((id) => (id === "work.thesis-forms.get" ? ok({ forms: [wire(form("submitted"))] }) : id === "work.mentor-consent.get" ? ok(consent()) : ok(wire(form("submitted")))));
     const { host, reload } = await mount("student", call);
-    expect(host.textContent).toContain("Izmišljeni obrazac A");
+    expect(host.textContent).toContain("Ogledni obrazac A");
     expect(button(host, formsHr.give)).toBeUndefined();
     expect(button(host, formsHr.withdraw)).toBeUndefined();
     await act(async () => { button(host, formsHr.markSubmitted)!.click(); });

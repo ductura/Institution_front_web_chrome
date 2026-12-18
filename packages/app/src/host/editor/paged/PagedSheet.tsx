@@ -4,7 +4,7 @@
 // ED-PIKSEL: as the prototype's `#sheet.pg`, the sheet's padding IS the page's margins, so one centimetre is the sheet's width
 // over the 21 cm of an A4 page; the geometry is set as `--pg-*` on the sheet (`article[data-paged]`) and the look follows from
 // those (Paged.module.css, shell/prototype-look.css).
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Editor } from "@tiptap/core";
 
@@ -16,6 +16,9 @@ import { PAGE_WIDTH_CM, type PageFormat } from "@/components/editor/pages/page-f
 import { BREAKPOINTS } from "@/components/editor/layout/layout-settings";
 
 import { cssZoomOf } from "@ductura/ui";
+import { HostContext } from "../../context";
+import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
+import { coverFactsOf, withCoverFacts } from "./cover-facts";
 import { geometryOf, pageBreaks, type PageView } from "./paged";
 import { measureBlocks, PAGED_KEY, pagedPlugin, pageNumbers, type Drawn } from "./paged-plugin";
 import { PageBand } from "./PageBand";
@@ -65,9 +68,11 @@ function openCoverData() {
 export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
 
 /** Lays the pages over the sheet of the given editor; draws nothing itself. */
-export function PagedSheet({ editor, format, mode, toc, zoom }: {
-  editor: Editor | null; format: PageFormat; mode: PageView; toc: boolean; zoom: number;
+export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
+  editor: Editor | null; format: PageFormat; mode: PageView; toc: boolean; zoom: number; assignmentId?: string;
 }) {
+  const host = useContext(HostContext);
+  const facts = coverFactsOf(host, useAssignmentNotice(assignmentId ?? ""));
   // The title page above the first page; null while the pages are not drawn.
   const [cover, setCover] = useState<{ host: HTMLElement; data: Cover; editable: boolean } | null>(null);
 
@@ -188,7 +193,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom }: {
   const rule = format.coverRules[0];
   return createPortal(
     <div className={styles.coverFrame}>
-      <CoverPage cover={cover.data} note={cover.editable ? { rule: rule ?? null, onEdit: openCoverData } : undefined} />
+      <CoverPage cover={withCoverFacts(cover.data, facts)} note={cover.editable ? { rule: rule ?? null, onEdit: openCoverData } : undefined} />
       <PageBand align={format.numberPosition} label={format.known.numbering && format.numberStart === "all" ? "1" : ""} />
     </div>,
     cover.host,

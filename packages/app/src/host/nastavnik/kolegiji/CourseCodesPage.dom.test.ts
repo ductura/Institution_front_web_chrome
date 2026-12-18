@@ -15,7 +15,7 @@ const HOST = { base: "/aplikacija", page: { path: "/nastavnik/kolegiji-i-kodovi"
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const FAR = "2099-01-01T10:00:00.000Z";
 const course = (id: string, name: string): TeacherCourse => ({ id, name, academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }) as TeacherCourse;
-const COURSES = [course("k1", "Izmišljeni kolegij A"), course("k2", "Izmišljeni kolegij B"), course("k3", "Izmišljeni kolegij C")];
+const COURSES = [course("k1", "Ogledni kolegij A"), course("k2", "Ogledni kolegij B"), course("k3", "Ogledni kolegij C")];
 const team = (role: "holder" | "collaborator") => ({ kind: "ready", view: { role, students: [], groups: [] } }) as never;
 
 function ports(over: Partial<CourseCodesPorts> = {}, asked: string[] = []): CourseCodesPorts {
