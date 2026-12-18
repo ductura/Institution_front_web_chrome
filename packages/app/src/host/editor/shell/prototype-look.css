@@ -862,6 +862,9 @@
   content: ""; flex: none; inline-size: 17px; block-size: 17px; background: var(--ink-3);
   -webkit-mask: url("./tool-icons/rail-literature.svg") center / contain no-repeat; mask: url("./tool-icons/rail-literature.svg") center / contain no-repeat;
 }
+@media (pointer: coarse), (max-width: 640px) {
+  :root[data-editor-look] :is([data-rail-sections] > button[data-rail-row="find"], button[data-rail-row="literature"]) { min-block-size: 44px; }
+}
 :root[data-editor-look] [data-rail-sections] > button[data-rail-row="find"] > kbd {
   margin-inline-start: auto; padding: 1px 6px; border: 1px solid var(--rule-2); border-radius: 5px; font: 500 11px/1.5 var(--ff-ui, inherit); color: var(--ink-3);
 }

@@ -174,12 +174,20 @@ export const leftHr = {
     view: "Prikaz",
     /** The work's start, from the "Sadržaj rada" head (the work's name stands in the title). */
     toTop: (title: string) => (title === "" ? "Na početak rada" : `Na početak rada: ${title}`),
+    /** ED-RASPORED (layout c): the row over a group's page that leads back to the chapters. */
+    back: "Sadržaj rada",
   },
   /** STUD-2 (package `.leftRows`): the three rows under the chapters that hold every lower part of the column. */
   groups: {
     structure: "Struktura rada",
     notes: "Moje bilješke",
     history: "Povijest rada",
+  },
+  /** ED-RASPORED (layout b, sample `.filters`): the same three groups as tabs on one line. */
+  groupTabs: {
+    structure: "Struktura",
+    notes: "Bilješke",
+    history: "Povijest",
   },
   /** STUD-2: the faculty card; it opens the student's works. */
   faculty: (title: string) => `${title}, moji radovi`,

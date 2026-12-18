@@ -59,8 +59,8 @@ export const editorPanelLayoutsHr = {
   descriptions: {
     left: {
       a: "Sva poglavlja i potpoglavlja u jednom popisu; opcije poglavlja na ⋯.",
-      b: "Struktura, Prikazi, Odloženo i Napredak kao kartice; opcije ispod aktivnog poglavlja.",
-      c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
+      b: "Ispod poglavlja Struktura, Bilješke i Povijest kao kartice.",
+      c: "Ispod poglavlja Struktura, Bilješke i Povijest; svaki otvara svoju stranicu.",
     },
     right: {
       a: "Kartice u jednom redu: Mentor, Izvori, Pregled, Rad, Pomoćnik.",
@@ -72,17 +72,9 @@ export const editorPanelLayoutsHr = {
     requirements: "Zahtjevi", figures: "Prikazi i fusnote", stash: "Odloženo",
     progress: "Napredak", deadlines: "Rokovi", thread: "Nit rada", history: "Povijest dokumenta",
   },
-  /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
   stashCount: (n: number) => `${n} odloženo`,
-  leftTabShort: { figures: "Prikazi", thread: "Nit" },
   structureHeading: "Sadržaj rada",
-  allChapters: "‹ Sva poglavlja",
-  /** Prototype rail.js `railC` drill. */
-  cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,
-  addSubchapter: "+ Dodaj podnaslov",
-  moreActions: "Više radnji ⋯",
   subchapters: "Potpoglavlja",
-  noSubchapters: "Poglavlje nema potpoglavlja.",
   collapseAll: "Sklopi sve",
   expandAll: "Rasklopi sve",
   /** ED-PROTO-JEDNAKO (L3): the prototype's ≡ and ⧉ in the head of "Struktura" (rail.js `headBar`). */

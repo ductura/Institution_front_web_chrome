@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Checkbox, Dialog, Select } from "@ductura/ui";
-import { useState, type SyntheticEvent } from "react";
+import { useRef, useState, type SyntheticEvent } from "react";
 
 import { editorPanelLayoutsHr as t } from "@/lib/i18n/messages.hr";
 
@@ -54,6 +54,15 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
   onWidth?: (width: Width, reset?: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  // The left opener sits in "Prikaz", a menu that closes when the dialog opens: focus goes back to "Prikaz" itself then.
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => {
+      const button = opener.current;
+      (button?.closest("details:not([open])")?.querySelector("summary") ?? button)?.focus();
+    });
+  };
   const title = t.customize[side];
   const labels = t.variants[side];
   const density = <Choices legend={t.density} options={["airy", "dense"] as const} chosen={value.dense === true ? "dense" : "airy"}
@@ -66,7 +75,7 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
       label={(m) => m === "same" ? words.same : t.mobileRight[m]} onPick={(next) => onChange({ ...value, mobile: next })} />;
 
   return <>
-    <Button tone="quiet" aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}>
+    <Button ref={opener} tone="quiet" aria-haspopup="dialog" aria-label={title} onClick={() => setOpen(true)}>
       {side === "left" ? title : <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
         <path d="M4 7h10M18 7h2M4 17h2M10 17h10" /><circle cx="16" cy="7" r="2" /><circle cx="8" cy="17" r="2" />
@@ -74,12 +83,12 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
     </Button>
     {open && <div {...{ onCancel: (event: SyntheticEvent) => event.stopPropagation() }}
       onKeyDown={(event) => { if (event.defaultPrevented) event.stopPropagation(); }}>
-      <Dialog open sheet wide title={title} onClose={() => setOpen(false)} actions={<>
+      <Dialog open sheet wide title={title} onClose={close} actions={<>
         <Button tone="quiet" onClick={() => {
           onChange(DEFAULT_PREFERENCES[side]);
           onWidth?.(DEFAULT_SETTINGS[side === "left" ? "rail" : "panel"], true);
         }}>{t.reset}</Button>
-        <Button onClick={() => setOpen(false)}>{t.done}</Button>
+        <Button onClick={close}>{t.done}</Button>
       </>}>
         <div className={styles.settings} data-panel-settings="">
           <div className={styles.pair}>
