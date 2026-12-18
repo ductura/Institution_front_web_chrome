@@ -23,7 +23,7 @@ import { isHistoryTransaction } from "@tiptap/pm/history";
 import { Mapping, ReplaceStep } from "@tiptap/pm/transform";
 
 import { BLOCK_ID, MAX_ORIGIN_SEGMENTS, type OriginSegment, type SegmentKind } from "@/client/origin-segments";
-import { AI_TRANSFER_META, FIND_REPLACE_META, isStoredLoad } from "@/editor";
+import { aiTransferOfTransaction, isFindReplaceTransaction, isStoredLoad } from "@/editor";
 
 /**
  * The transactions the application itself built on the student's click (a template's headings, "[izvor]", a spelling
@@ -100,7 +100,7 @@ const TYPOGRAPHY = /^[„”‚’–… ]+$/u;
  * conversion of what was just typed (`"` to `„`, ` - ` to ` – `, `...` to `…`). Its text keeps no new kind.
  */
 export function isEditorOwnChange(transactions: readonly Transaction[]): boolean {
-  if (transactions.some((tr) => isHistoryTransaction(tr) || tr.getMeta(FIND_REPLACE_META) === true)) return true;
+  if (transactions.some((tr) => isHistoryTransaction(tr) || isFindReplaceTransaction(tr))) return true;
   const steps = transactions.flatMap((tr) => tr.steps);
   return steps.length > 0 && steps.every((step) => {
     if (!(step instanceof ReplaceStep) || step.to - step.from > 3) return false;
@@ -121,7 +121,7 @@ export function originOfChange(transactions: readonly Transaction[], source: str
     if (transactions.some(isStoredLoad)) return null;
     const app = transactions.find((tr) => appChanges.has(tr));
     if (app !== undefined) return appChanges.get(app) ?? null;
-    if (transactions.some((tr) => tr.getMeta(AI_TRANSFER_META) !== undefined)) return "assistant_inserted";
+    if (transactions.some((tr) => aiTransferOfTransaction(tr) !== undefined)) return "assistant_inserted";
   }
   if (source === "unattributed" && isEditorOwnChange(transactions)) return null;
   if (source === "keyless-input" && composed) return "typed";
