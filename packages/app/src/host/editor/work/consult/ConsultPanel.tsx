@@ -3,15 +3,23 @@
 // WEB-2122 (PARITET EditorPageWork dio 2): consultations and grading criteria of the Mentor card.
 // The caller owns the transports (`slotsCall`, `criteriaCall`) and the role; this file reaches the server
 // only through the shared client in src/client.
+// ED-RAD-POPIS: the three parts are rows of the Rad tab (as in the sample); each opens its part, unchanged, in a dialog,
+// and a part reads from the server only once its dialog is open.
+import { Dialog } from "@ductura/ui";
+import { useState } from "react";
+
 import type { SlotsApi } from "../../../../../../../src/client/consultation-slots";
 import type { StudentCriteriaCall } from "../../../../../../../src/client/student-working-criteria";
 import type { CriteriaCall } from "../../../../../../../src/client/teacher-working-criteria";
 
+import type { OglGlyph } from "../../../../../../../src/components/editor/ogl-dialog/glyphs.ts";
+import { WorkRow } from "../review/WorkRow";
 import { ConsultCriteria } from "./ConsultCriteria";
 import { ConsultRecords } from "./ConsultRecords";
 import { ConsultSlots } from "./ConsultSlots";
 import { StudentCriteria } from "./StudentCriteria";
 import type { Role } from "./consult-model";
+import { consultHr as t } from "./messages.hr";
 
 export type ConsultPanelProps = {
   documentId: string;
@@ -30,14 +38,29 @@ export type ConsultPanelProps = {
   submitted?: boolean;
 };
 
+type Part = "slots" | "records" | "criteria";
+const ICONS: Record<Part, OglGlyph> = { slots: "Users", records: "FileText", criteria: "ListChecks" };
+
 export function ConsultPanel({ documentId, role, revision, slotsCall, criteriaCall, studentCriteriaCall, onSessionEnd, byRubric, submitted }: ConsultPanelProps) {
+  const [open, setOpen] = useState<Part | null>(null);
+  const close = () => setOpen(null);
+  const part = (key: Part) => <WorkRow key={key} icon={ICONS[key]} title={t.rows[key].title} meta={t.rows[key].meta} onClick={() => setOpen(key)} />;
   return (
-    <div data-consult-panel="">
-      <ConsultSlots documentId={documentId} role={role} call={slotsCall} onSessionEnd={onSessionEnd} readOnly={submitted} />
-      <ConsultRecords documentId={documentId} role={role} revision={revision} />
-      {role === "student" && !byRubric
-        ? <StudentCriteria documentId={documentId} call={studentCriteriaCall ?? null} onSessionEnd={onSessionEnd} />
-        : <ConsultCriteria documentId={documentId} role={role} call={criteriaCall} onSessionEnd={onSessionEnd} byRubric={byRubric} />}
+    <div data-consult-panel="" role="group" aria-label={t.rows.slots.title}>
+      {part("slots")}
+      {part("records")}
+      {part("criteria")}
+      {open === "slots" && <Dialog open title={t.rows.slots.title} onClose={close}>
+        <ConsultSlots documentId={documentId} role={role} call={slotsCall} onSessionEnd={onSessionEnd} readOnly={submitted} />
+      </Dialog>}
+      {open === "records" && <Dialog open title={t.rows.records.title} onClose={close}>
+        <ConsultRecords documentId={documentId} role={role} revision={revision} />
+      </Dialog>}
+      {open === "criteria" && <Dialog open title={t.rows.criteria.title} onClose={close}>
+        {role === "student" && !byRubric
+          ? <StudentCriteria documentId={documentId} call={studentCriteriaCall ?? null} onSessionEnd={onSessionEnd} />
+          : <ConsultCriteria documentId={documentId} role={role} call={criteriaCall} onSessionEnd={onSessionEnd} byRubric={byRubric} />}
+      </Dialog>}
     </div>
   );
 }

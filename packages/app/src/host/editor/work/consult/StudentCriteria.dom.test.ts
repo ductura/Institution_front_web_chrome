@@ -81,7 +81,13 @@ describe("StudentCriteria", () => {
   it("in the panel the student reads through the student route, never the teacher's", async () => {
     const studentCriteriaCall = answer(TWO);
     const criteriaCall = vi.fn();
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
     await mount(h(ConsultPanel, { documentId: DOC, role: "student", revision: 1, slotsCall: null, criteriaCall, studentCriteriaCall }));
+    // ED-RAD-POPIS: the criteria are a row of the Rad tab and are read once its dialog is opened.
+    expect(studentCriteriaCall).not.toHaveBeenCalled();
+    const row = [...host.querySelectorAll("button")].find((b) => b.querySelector("b")?.textContent === "Kriteriji ocjene") as HTMLButtonElement;
+    await act(async () => { row.click(); });
     expect(studentCriteriaCall).toHaveBeenCalledTimes(1);
     expect(criteriaCall).not.toHaveBeenCalled();
     expect(host.querySelectorAll("[data-student-criteria] section")).toHaveLength(2);
