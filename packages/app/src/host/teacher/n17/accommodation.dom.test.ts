@@ -78,3 +78,18 @@ it("counts each filter within the other selection and keeps an empty group until
   act(() => [...page.querySelectorAll("button")].find(b => b.textContent === text.filters.clear)!.click());
   expect(page.querySelectorAll('[data-testid="n17-row-card"]')).toHaveLength(2);
 });
+
+it("counts submissions across assignments, keeps their denominator and distinguishes unavailable reads", async () => {
+  const page = await show([
+    card([row("s1", "Ana", { submitted: true }), row("s2", "Iva", { phase: "writing" })]),
+    card([row("s1", "Ana", { phase: "notStarted" })], { assignmentId: "a2" }),
+    card([], { assignmentId: "a3", courseName: "Drugi kolegij", rows: null }),
+  ]);
+  const line = page.querySelector('[data-testid="n17-submission-count"]')!;
+  expect(line.textContent).toBe("Predano 1 od 3");
+  expect(line.querySelectorAll("i")).toHaveLength(3);
+  expect(page.textContent).toContain(text.missing);
+  const state = page.querySelector<HTMLSelectElement>('[data-testid="n17-filters"] select')!;
+  act(() => { state.value = "submitted"; state.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(line.textContent).toBe("Predano 1 od 3");
+});

@@ -76,9 +76,9 @@ async function axe(page: Page) {
 test("NZ-1: every assignment of the card leads to its own screens", async ({ page }) => {
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");
-  await page.getByRole("button", { name: "Proširi sve" }).click();
-  // Daniel 9. 12.: home has one compact card per course; "Otvori kolegij" leads to the course page with the tasks.
-  await page.getByRole("link", { name: "Otvori kolegij: Ogledni kolegij ulaza" }).click();
+  const direct = page.getByRole("main").getByRole("link", { name: /^Ogledni kolegij ulaza/ });
+  await expect(direct).toHaveAttribute("href", `/aplikacija/nastavnik/moji-kolegiji/${K1}`);
+  await direct.click();
   await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // Daniel 8. 12.: "Brz put kroz radove" is the card's one link; the other entries are behind its chevron.
   await expect(page.getByRole("link", { name: "Brz put kroz radove: Ogledni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);

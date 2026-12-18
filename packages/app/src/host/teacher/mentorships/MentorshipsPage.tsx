@@ -1,5 +1,7 @@
 "use client";
 
+import step from "../n04/FirstStep.module.css";
+
 import { createApi } from "../../../../../../src/client/api";
 import type { MentorshipCall } from "../../../../../../src/client/mentorship-requests";
 import { readMentoredWorks, type MentoredWork, type MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
@@ -7,9 +9,10 @@ import { readMentorshipRequests } from "../../../../../../src/client/mentorship-
 import { type RequestsRead } from "../../../../../../src/components/teacher/MentorshipRequests";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { messagesHr as t } from "../../../../../../locales/hr";
-import { Button, Card, LinkArrow, PageFrame } from "@ductura/ui";
+import { Button, Card, PageFrame } from "@ductura/ui";
+import { mentorPlanText, substitutionText } from "./messages.hr";
 import styles from "./MentorshipsPage.module.css";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
 import { teacherShellHr } from "../shell/messages.hr";
@@ -46,6 +49,24 @@ const openCall = () => createApi() as unknown as OpenCall;
 const notesCall = () => createApi() as unknown as NotesCall;
 const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
 
+const actions = [
+  ["zahtjevi", "Zahtjevi"],
+  ["novo-mentorstvo", mentorPlanText.open.title],
+  ["zamjena", substitutionText.title],
+] as const;
+type Action = (typeof actions)[number][0];
+
+/** Read each collection on first use. Closing a panel must not discard a note or an unfinished plan. */
+function Collection({ label, children }: { label: string; children: ReactNode }) {
+  const [visited, setVisited] = useState(false);
+  return (
+    <details className={styles.collection} onToggle={(event) => { if (event.currentTarget.open) setVisited(true); }}>
+      <summary>{label}</summary>
+      {visited && <div className={styles.collectionBody}>{children}</div>}
+    </details>
+  );
+}
+
 /**
  * N-16 (WEB-1404): the requests of students (approve or decline), "Moji studenti"
  * (the students whose request was approved) and their works. The requests read
@@ -64,6 +85,14 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, HREF);
   const signedOut = () => goToSignIn(here);
+  const requestTab = useRef<HTMLButtonElement>(null);
+  const [active, setActive] = useState<Action | null>(null);
+  useEffect(() => {
+    const readHash = () => setActive(actions.find(([id]) => location.hash === "#" + id)?.[0] ?? null);
+    readHash();
+    window.addEventListener("hashchange", readHash);
+    return () => window.removeEventListener("hashchange", readHash);
+  }, []);
   const [justOpened, setJustOpened] = useState(false);
   const [read, retry] = useTeacherRead<{ asked: RequestsRead; works: MentoredWork[] }>(base, async () => {
     const [list, mentored] = await Promise.all([readMentorshipRequests(requests()), readMentoredWorks(works())]);
@@ -76,7 +105,7 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   const mw = t.mentoredWorks;
   const busy = read === null || read.kind === "signedOut";
   return (
-    <PageFrame title={mw.title} lede={mw.lead}>
+    <PageFrame title={mw.title} align="start">
       <div className={styles.stack} aria-busy={busy ? "true" : undefined}>
         {read === null || read.kind === "signedOut" ? <Card title={read === null ? teacherShellHr.loadingMentorships : hostText.signingIn} busy />
           : read.kind === "notTeacher" ? <Card title={mw.title}><p role="status">{t.teacher.signedOut}</p></Card>
@@ -91,40 +120,82 @@ export default function MentorshipsPage({ requests = requestsCall, works = works
   );
 
   function ready(value: { asked: RequestsRead; works: MentoredWork[] }) {
+    const people = mentorshipsOf(value.works);
+    const rounds = roundWorks(value.works);
+    const started = startedWorks(value.works);
     return (
-        <>
-          {/* One list of the works: "Moji studenti" (stage and turn); the plain list only stands in while it cannot be read. */}
-          {value.works.length === 0 ? (
-            <Card level={2} center title={mw.empty}><p className="note">{mw.emptyHint}</p></Card>
-          ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
-          {/* WEB-V19-DNEVNIK-MENTOR: the way into the practice journals of the mentored students. */}
-          <Card level={2} title={mentorJournalText.title}>
-            <p><a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">{mentorJournalText.linkFromMentorships}<LinkArrow /></a></p>
-          </Card>
-          {/* WEB-NF6-RUNDA (MK-8): "Pregled runde" of each started work. */}
-          {roundWorks(value.works).map((w) => (
-            <RoundReview key={w.documentId} work={{ documentId: w.documentId, name: w.name, href: appHref(base, w.path) }} />
-          ))}
-          {mentorshipsOf(value.works).map((m) => (
-            <KeyDates key={m.mentorshipId} mentorshipId={m.mentorshipId} port={datesPort} title={keyDatesMessages.forStudent(m.name)} />
-          ))}
-          {/* MEN-R14 (MEN-38): the mentor's private working notes, one card per mentorship. */}
-          {mentorshipsOf(value.works).map((m) => (
-            <MentorNotes key={m.mentorshipId} mentorshipId={m.mentorshipId} name={m.name} call={notes} onSignedOut={signedOut} />
-          ))}
+      <>
+        <nav className={styles.shortcuts} aria-label="Mentorstvo">
+          <div className={styles.switch}>
+            <button type="button" aria-controls="studenti" aria-pressed={active !== "zahtjevi"}
+              onClick={() => setActive(null)}>Moji studenti</button>
+            <button ref={requestTab} type="button" aria-controls="zahtjevi" aria-pressed={active === "zahtjevi"}
+              onClick={() => setActive("zahtjevi")}>
+              Zahtjevi
+              {value.asked.kind === "ready" && value.asked.requests.length > 0 &&
+                <span>{value.asked.requests.length}</span>}
+            </button>
+          </div>
+          <a href={appHref(base, "/nastavnik/radovi-uz-mentora/dnevnik-prakse")} data-testid="practice-journal-link">
+            {mentorJournalText.linkFromMentorships} <span aria-hidden="true">→</span>
+          </a>
+        </nav>
+        <div className={styles.destination} id="zahtjevi" hidden={active !== "zahtjevi" && value.asked.kind === "ready"}>
           <RequestsCard read={value.asked} here={here} call={requests()} onDecided={retry} />
-          <OpenMentorshipCard call={open} onOpened={() => { setJustOpened(true); retry(); }} onSignedOut={signedOut} justOpened={justOpened} />
-          {/* NF-A-MENTOR-ZAMJENA-WEB: the temporary substitute of the mentor and the works held in a substitution. */}
-          <SubstitutionCard call={substitutions} mentorships={mentorshipsOf(value.works)} onSignedOut={signedOut} />
-          {startedWorks(value.works).map((work) => (
-            <Fragment key={work.documentId}>
-              <WorkPlan documentId={work.documentId} name={studentName(work)} title={work.title} base={base}
-                onSignedOut={signedOut} plan={plan} records={records} />
-              {/* WEB-V16-KOSTUR: the shared "Završni rad" panel of this mentored work. */}
-              <ThesisPanel documentId={work.documentId} role="mentor" />
-            </Fragment>
-          ))}
-        </>
+        </div>
+        <div id="studenti" className={styles.students} hidden={active === "zahtjevi"}>
+          <div className={styles.actions}>
+            {actions.map(([id, label]) => id !== "zahtjevi" && (
+              <button type="button" key={id} aria-controls={id} aria-expanded={active === id}
+                onClick={() => setActive(active === id ? null : id)}>{label}</button>
+            ))}
+          </div>
+          <div className={styles.destination} id="novo-mentorstvo" hidden={active !== "novo-mentorstvo"}>
+            <OpenMentorshipCard call={open} onOpened={() => { setJustOpened(true); retry(); }} onSignedOut={signedOut} justOpened={justOpened} />
+          </div>
+          <div className={styles.destination} id="zamjena" hidden={active !== "zamjena"}>
+            <SubstitutionCard call={substitutions} mentorships={people} onSignedOut={signedOut} />
+          </div>
+          {value.works.length === 0 ? (
+            <section className={step.start} aria-labelledby="mentor-first-student">
+              <h2 id="mentor-first-student">{mw.empty}</h2>
+              <p>{mw.emptyHint}</p>
+              {value.asked.kind === "ready" && value.asked.requests.length > 0 && (
+                <button type="button" className="btn" aria-controls="zahtjevi" onClick={() => {
+                  setActive("zahtjevi");
+                  requestTab.current?.focus();
+                }}>Pregledaj zahtjeve</button>
+              )}
+            </section>
+          ) : <MyStudents works={value.works} call={overview} base={base} fallback={<WorksList works={value.works} base={base} />} />}
+          {people.length > 0 && <div className={styles.collections}>
+            <Collection label="Rokovi i termini">
+              {people.map((m) => (
+                <KeyDates key={m.mentorshipId} mentorshipId={m.mentorshipId} port={datesPort} title={keyDatesMessages.forStudent(m.name)} />
+              ))}
+            </Collection>
+            {rounds.length > 0 && <Collection label="Pregled runde">
+              {rounds.map((w) => (
+                <RoundReview key={w.documentId} work={{ documentId: w.documentId, name: w.name, href: appHref(base, w.path) }} />
+              ))}
+            </Collection>}
+            {started.length > 0 && <Collection label="Etape, dogovori i poruke">
+              {started.map((work) => (
+                <Fragment key={work.documentId}>
+                  <WorkPlan documentId={work.documentId} name={studentName(work)} title={work.title} base={base}
+                    onSignedOut={signedOut} plan={plan} records={records} />
+                  <ThesisPanel documentId={work.documentId} role="mentor" />
+                </Fragment>
+              ))}
+            </Collection>}
+            <Collection label="Radne bilješke">
+              {people.map((m) => (
+                <MentorNotes key={m.mentorshipId} mentorshipId={m.mentorshipId} name={m.name} call={notes} onSignedOut={signedOut} />
+              ))}
+            </Collection>
+          </div>}
+        </div>
+      </>
     );
   }
 }

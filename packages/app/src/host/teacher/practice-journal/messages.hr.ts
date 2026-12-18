@@ -1,7 +1,9 @@
 // WEB-V19-DNEVNIK-MENTOR: the texts of the mentor's "Dnevnik prakse". Invented examples only.
 export const mentorJournalText = {
   title: "Dnevnik prakse studenata",
-  lead: "Započnite praksu uz svoje mentorstvo, čitajte dnevnik studenta i potpišite zapise do odabranog datuma. Potpis je zapis u Ducturi, ne kvalificirani potpis. Zapisi se ne mijenjaju. Ispravak je novi zapis pa ga mentor ponovno potpisuje.",
+  summaryLead: "Odaberite praksu za pregled zapisa i potvrdu sati.",
+  signatureNote: "Potpis je zapis u Ducturi, ne kvalificirani potpis. Ispravak je novi zapis koji treba ponovno potpisati.",
+  hoursHint: "U zbroj sati ulazi samo zadnja verzija svakog zapisa.",
   linkFromMentorships: "Dnevnik prakse",
   backToMentorships: "Natrag na radove uz mentora",
   loading: "Učitavanje dnevnika prakse…",
@@ -13,9 +15,10 @@ export const mentorJournalText = {
   deniedTitle: "Nemate pristup ovom prikazu",
   backToOwn: "Natrag na moj prostor",
   placementGone: "Ova praksa nije dostupna.",
+  requests: "Pregledaj zahtjeve za mentorstvo",
   noMentorships: {
     title: "Nema mentoriranih studenata",
-    body: "Praksa se otvara uz mentorstvo. Kad prihvatite zahtjev studenta za mentorstvo, moći ćete započeti praksu.",
+    body: "Najprije otvorite mentorstvo ili prihvatite zahtjev studenta. Zatim možete započeti praksu.",
   },
   noPlacements: "Još nema prakse. Započnite je obrascem ispod.",
   placementsTitle: "Prakse",

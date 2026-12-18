@@ -71,6 +71,35 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(host.textContent).toContain("23:59");
   });
 
+  it("narrows the week without rereading and restores the chosen date on return", async () => {
+    const { host, urls, render } = await mount([{ status: 200, body: { items: ITEMS } }]);
+    const days = () => [...host.querySelectorAll(`[aria-label="${t.chooseDay}"] button`)];
+    expect(days()).toHaveLength(7);
+    expect(days()[3]?.getAttribute("aria-current")).toBe("date");
+    await click(days()[2]);
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+    expect(urls).toHaveLength(1);
+    await render("back");
+    expect(days()[2]?.getAttribute("aria-pressed")).toBe("true");
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+    await click(days()[4]);
+    expect(host.textContent).toContain(t.emptyDay);
+    await click(days()[4]);
+    expect(titles(host)).toHaveLength(2);
+    expect(urls).toHaveLength(2);
+  });
+
+  it("synchronizes the weekday overview and strip and clears the choice on filter changes", async () => {
+    const { host, urls } = await mount([{ status: 200, body: { items: ITEMS } }]);
+    const overview = host.querySelectorAll('[aria-labelledby="calendar-summary"] button');
+    await click(overview[3]);
+    expect(titles(host)).toEqual(["Ogledni zadatak"]);
+    expect(host.querySelector('button[aria-current="date"]')?.getAttribute("aria-pressed")).toBe("true");
+    await pick(host, t.filters.course, C2);
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+    expect(urls).toHaveLength(1);
+  });
+
   it("filters by course and by kind, and says so when nothing is left", async () => {
     const { host } = await mount([{ status: 200, body: { items: ITEMS } }]);
     await pick(host, t.filters.course, C2);
@@ -120,6 +149,8 @@ describe("TeacherCalendarPage in the browser", () => {
   it("says an empty period is empty", async () => {
     const { host } = await mount([{ status: 200, body: { items: [] } }]);
     expect(host.textContent).toContain(t.empty);
+    expect(host.querySelector("#calendar-summary")).toBeNull();
+    expect(host.querySelectorAll("button time")).toHaveLength(7);
   });
 
   it("an unavailable read is an error with a real second read, never an empty calendar", async () => {

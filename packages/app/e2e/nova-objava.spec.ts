@@ -58,14 +58,14 @@ test("teacher: new announcement for a group, preview, send; the list shows it on
   expect(await axe(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Nova objava" }).click();
-  await expect(page.getByRole("combobox", { name: "Kome se šalje" }).locator("option")).toHaveText(["Cijeli kolegij", "Grupa Grupa A", "Grupa Grupa B"]);
-  await page.getByRole("combobox", { name: "Kome se šalje" }).selectOption({ label: "Grupa Grupa B" });
+  await expect(page.getByRole("combobox", { name: "Kome se šalje" }).locator("option")).toHaveText(["Cijeli kolegij", "Grupa A", "Grupa B"]);
+  await page.getByRole("combobox", { name: "Kome se šalje" }).selectOption({ label: "Grupa B" });
   await page.getByRole("button", { name: "Pregled" }).click();
   await expect(page.getByText("Upišite naslov objave.")).toBeVisible();
   await page.getByLabel("Naslov", { exact: true }).fill("Promjena termina");
   await page.getByLabel("Tekst objave", { exact: true }).fill("Predavanje je u srijedu.");
   await page.getByRole("button", { name: "Pregled" }).click();
-  await expect(page.getByTestId("objava-pregled")).toContainText("Šalje se: Grupa Grupa B");
+  await expect(page.getByTestId("objava-pregled")).toContainText("Šalje se: Grupa B");
   expect(server.posts).toEqual([]);
   expect(await axe(page)).toEqual([]);
 
@@ -97,7 +97,7 @@ test("teacher: on the group's page the announcement is for that group only", asy
   const server = await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
   await page.getByRole("button", { name: "Nova objava" }).click();
-  await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa Grupa A");
+  await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa A");
   await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
   await page.getByLabel("Naslov", { exact: true }).fill("Za grupu A");
   await page.getByLabel("Tekst objave", { exact: true }).fill("Samo za vas.");
