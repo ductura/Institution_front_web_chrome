@@ -4,14 +4,14 @@
   --spot: #e5c487;
   position: relative; list-style: none; min-inline-size: 0; overflow-wrap: anywhere; scroll-margin-block: 70px;
   padding: 15px 16px; margin: 0 0 13px; background: var(--raised); border: 1px solid var(--rule-2); border-radius: 13px; color: var(--ink);
-  font: 400 .92rem/1.5 Instrument, "Segoe UI", sans-serif; counter-increment: thread;
+  font: 400 15px/1.48 Instrument, "Segoe UI", sans-serif; counter-increment: thread;
 }
 :global(:root[data-theme="light"]) .thread { --spot: #8b621c; }
 .thread[data-comment-kind="sugg"] { --spot: #a5c8f2; }
 .thread[data-comment-kind="praise"] { --spot: #99d5bd; }
 :global(:root[data-theme="light"]) .thread[data-comment-kind="sugg"] { --spot: #396097; }
 :global(:root[data-theme="light"]) .thread[data-comment-kind="praise"] { --spot: #2a694d; }
-.thread.active { border-color: color-mix(in srgb, var(--spot) 56%, var(--rule-2)); background: color-mix(in srgb, var(--spot) 7%, var(--raised)); }
+.thread.active { border-color: color-mix(in srgb, var(--spot) 56%, var(--rule-2)); background: color-mix(in srgb, var(--spot) 7%, var(--chrome)); }
 
 .head { display: flex; align-items: center; gap: 8px; position: relative; color: var(--spot); font-size: .84rem; }
 .num {
@@ -19,7 +19,8 @@
   background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 .79rem/1 Instrument, "Segoe UI", sans-serif;
 }
 .num:empty::before { content: counter(thread); }
-.active .num { background: var(--spot); color: var(--accent-ink); }
+.active .num { background: var(--spot); color: #322a1b; }
+:global(:root[data-theme="light"]) .active .num { color: white; }
 .label { color: var(--spot); font: 500 .84rem/1.28 Instrument, "Segoe UI", sans-serif; }
 .label[data-tone="warn"] { color: var(--warn); }
 .label[data-tone="err"] { color: var(--error); }
@@ -40,7 +41,7 @@
 .foot:empty { display: none; }
 :global(:root[data-editor-look]) .thread .foot button {
   display: inline-flex; align-items: center; gap: 6px; min-block-size: 30px; block-size: auto; padding: 4px 1px; border: 0; border-radius: 0; background: none;
-  color: var(--ink-2); font: 500 14px Instrument, "Segoe UI", sans-serif; box-shadow: none;
+  color: var(--ink-2); font: 500 .86rem/1.28 Instrument, "Segoe UI", sans-serif; box-shadow: none;
 }
 :global(:root[data-editor-look]) .thread .foot button:hover { background: none; color: var(--accent); }
 .thread button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
