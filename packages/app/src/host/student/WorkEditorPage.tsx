@@ -73,7 +73,6 @@ import { TypewriterHost } from "../editor/ogl-alati/TypewriterHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
 import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
 import { WritingPaceCard } from "../editor/writing-pace/WritingPaceCard";
-import { WritingPaceLine } from "../editor/writing-pace/WritingPaceLine";
 import { studentFeed } from "../editor/comments/student-feed";
 import { CommentCardHost } from "../editor/comments/CommentCard";
 import { ChapterMarks } from "../editor/left/ChapterMarks";
@@ -322,8 +321,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               </>,
               // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
               footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
-                : <><WritingPaceLine assignmentId={assignmentId} here={here} />
-                  <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} /></>,
+                : <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} />,
               // ED-71: "Prikaz › Sadržaj na listu" puts the table of contents on the sheet above the text.
               // ED-79: "Dijelovi rada › Popis kratica" puts the list of abbreviations under it.
               sheetTop: ({ editor, scope, documentId }) => <>

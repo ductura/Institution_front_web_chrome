@@ -2,13 +2,13 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// WEB-TEMPO-PISANJA: the card and the line are used by the student's work page, once each, and the module reaches
+// WEB-TEMPO-PISANJA: the card is used by the student's work page once (the sample has no pace line in the panel foot), and the module reaches
 // the server only through src/client.
 describe("the pace is mounted", () => {
-  it("WorkEditorPage.tsx mounts the card in the instructions and the line in the footer", () => {
+  it("WorkEditorPage.tsx mounts the card in the instructions and no pace line in the footer", () => {
     const source = readFileSync(join(import.meta.dirname, "../../student/WorkEditorPage.tsx"), "utf8");
     expect(source.match(/<WritingPaceCard assignmentId=\{assignmentId\}/g)).toHaveLength(1);
-    expect(source.match(/<WritingPaceLine /g)).toHaveLength(1);
+    expect(source).not.toMatch(/WritingPaceLine/);
   });
   it("no network primitive, no API URL and no cast past the contract types", () => {
     const FORBIDDEN = /\bfetch\s*\(|XMLHttpRequest|\bWebSocket\b|\bEventSource\b|sendBeacon|\baxios\b|["'`]\/?api\/|as unknown as/;
