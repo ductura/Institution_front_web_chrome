@@ -8,7 +8,7 @@
  */
 .bar.bar.bar { flex-grow: 999; }
 .mark {
-  flex: none; font-family: var(--ff-display); font-size: 19px; font-weight: 600; letter-spacing: -.01em;
+  flex: none; font-family: var(--ff-ui); font-size: 19px; font-weight: 600; letter-spacing: -.01em;
   color: var(--ink); text-decoration: none; border-radius: var(--radius-sm);
 }
 .mark b { font-weight: 600; color: var(--accent); }
@@ -19,7 +19,7 @@
    line, the title, the controls. A side that needs more room than its half pushes the title over; nothing is cut. */
 .bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr); gap: 20px; }
 .lead { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.meta, .title { font-family: var(--ff-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta, .title { font-family: var(--ff-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { min-width: 0; color: var(--ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
 .title { min-width: 0; max-width: calc(46vw / var(--editor-scale, 1)); color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.005em; text-align: center; }
 /* ED-DIZ: the title in the mark's ink, a shade toward the accent; the course line's date in the ink, the rest quieter. */
@@ -184,7 +184,7 @@
 .phoneLabel { display: none; }
 @media (max-width: 640px) {
   .one .mark { gap: 4px; min-width: 32px; min-height: 40px; }
-  .one .wordmark { display: inline; font-family: var(--ff-display); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.048em; color: var(--ink); padding-top: 5px; }
+  .one .wordmark { display: inline; font-family: var(--ff-manuscript); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.048em; color: var(--ink); padding-top: 5px; }
   .one .fullLabel { display: none; }
   .one .phoneLabel { display: inline-flex; align-items: center; gap: 6px; }
 }
@@ -222,7 +222,7 @@
 
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
-.brand { gap: 8px; font: 500 30px / 1 var(--ff-display); letter-spacing: -.048em; }
+.brand { gap: 8px; font: 500 30px / 1 var(--ff-manuscript); letter-spacing: -.048em; }
 .wordmark { padding-top: 4px; }
 @media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark { display: none; } }
 .tabs { display: none; }

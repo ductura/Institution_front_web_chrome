@@ -10,10 +10,9 @@
    (globals.css:97) stays for the rest of the app, so the change is scoped to the editor's <html>. Width and colour are untouched. */
 :root[data-editor-look] { --focus-offset: 2px; }
 
-/* The prototype's serif: Newsreader with its optical sizes, the 600 weight and a true italic
-   (@ductura/ui editor-fonts.css). Only the editor; the rest of the app keeps 400 to 500. */
+/* The paper's serif: Newsreader with its optical sizes, the 600 weight and a true italic
+   (@ductura/ui editor-fonts.css). Only the paper text; the chrome's face (--ff-ui, --ff-display) is in ogl-base.css. */
 :root[data-editor-look] {
-  --ff-display: "Ductura Editor Serif", Georgia, serif;
   --ff-manuscript: "Ductura Editor Serif", Georgia, serif;
 }
 

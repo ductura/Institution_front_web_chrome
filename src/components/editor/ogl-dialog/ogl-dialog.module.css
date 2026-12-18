@@ -90,10 +90,6 @@
 :global([data-editor-look]) .commands .entry span { font-size: 14.4px; }
 :global([data-editor-look]) .search { margin-bottom: 4px; }
 
-/* theme.css: the sample's own face, the same Instrument Sans files as packages/ui's "Ductura UI" but up to weight 700
-   (Ductura UI stops at 600), so a bold 700 renders as in the sample. Only the sample dialogs use it. */
-@font-face { font-family: Instrument; src: url("../../../../packages/ui/src/fonts/InstrumentSans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
-@font-face { font-family: Instrument; src: url("../../../../packages/ui/src/fonts/InstrumentSans-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
 
 /* #modal (editor.css): centred by margin:auto, at most 90dvh high, the font of the sample, a 35 px wide X */
 :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) {
