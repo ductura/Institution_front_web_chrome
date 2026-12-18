@@ -137,10 +137,10 @@ test("the selected task filter stays aligned after search and phone rotation", a
   }
 });
 
-test("task filters keep plain labels, aligned group counts and the last rapid selection", async ({ page }) => {
+test("task filters keep their labels with counts, aligned group counts and the last rapid selection", async ({ page }) => {
   await otvori(page, SCREENS.find(screen => screen.path === "/student/moji-zadaci")!, "puno");
   const filters = page.getByRole("group", { name: "Prikaz zadataka", exact: true });
-  await expect(filters.getByRole("button")).toHaveText(["Sve", "Idućih 7 dana", "Predano"]);
+  await expect(filters.getByRole("button")).toHaveText(["Sve5", "Idućih 7 dana1", "Predano1"]);
   const results = page.locator('main [data-order="rok"]');
   const counts = results.locator('summary h3 span[aria-hidden="true"]');
   await expect(counts).toHaveText(["1", "3", "1"]);

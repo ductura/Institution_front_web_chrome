@@ -23,6 +23,8 @@
   --capsule: rgb(255 255 255 / 0.03);
 
   display: grid;
+  /* One column no wider than the page: the filters scroll inside themselves at 360 px (WCAG 1.4.10). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   min-width: 0;
 }
@@ -148,6 +150,8 @@
 .cal[data-tone="near"], .cal[data-tone="near"] small { color: var(--gold); }
 .cal[data-tone="late"], .cal[data-tone="late"] small { color: var(--error); }
 .item[data-kind="predano"] .cal { opacity: 0.7; }
+/* The faded date keeps its small month readable (WCAG 1.4.3): full ink under the 0.7 fade. */
+.item[data-kind="predano"] .cal small { color: var(--ink); }
 
 .body { display: grid; gap: 4px; min-width: 0; }
 .title { display: block; font: 580 clamp(1.0625rem, 1rem + 0.22vw, 1.25rem)/1.32 var(--ff-ui); letter-spacing: -0.016em; color: var(--ink); overflow-wrap: anywhere; }

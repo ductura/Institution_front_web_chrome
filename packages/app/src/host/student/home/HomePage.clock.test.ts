@@ -70,7 +70,7 @@ describe("the student home clock", () => {
     expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Petak, 20. studenoga 2026.");
     expect(nearMidnight()).not.toContain("Rok je danas");
     expect(nearMidnight()).not.toContain("Rok je prošao");
-    expect(weekButton()?.textContent).toBe(t.desk.filterWeek);
+    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
     expect(nearMidnight()).toContain("Rok je danas");
@@ -80,7 +80,7 @@ describe("the student home clock", () => {
     expect(nearMidnight()).toContain("Rok je prošao (21. 11.)");
     // STU-TJEDAN-ISTI: a passed deadline leaves „Idućih 7 dana”, and the next one is still beyond the week.
     act(() => weekButton()?.click());
-    expect(weekButton()?.textContent).toBe(t.desk.filterWeek);
+    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "0");
     expect(host.querySelectorAll("li[data-kind]")).toHaveLength(0);
     expect(host.textContent).toContain(t.desk.noWeek);
     expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Subota, 21. studenoga 2026.");
@@ -106,7 +106,7 @@ describe("the student home clock", () => {
 
     // STU-TJEDAN-ISTI: the deadline that came into the week is listed, the one that passed has left it.
     expect(host.querySelector("#po-rok-week, #po-rok-n-week")).not.toBeNull();
-    expect(weekButton()?.textContent).toBe(t.desk.filterWeek);
+    expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "1");
     expect(host.querySelector("#po-rok-midnight, #po-rok-n-midnight")).toBeNull();
   });
 });
