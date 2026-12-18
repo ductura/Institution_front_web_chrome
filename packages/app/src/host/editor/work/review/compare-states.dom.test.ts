@@ -17,7 +17,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const ROUND = {
   fromRevision: 1, toRevision: 2, changed: true,
-  blocks: [{ kind: "paragraph", text: "Izmišljeni dodani odlomak.", change: "added" }],
+  blocks: [{ kind: "paragraph", text: "Ogledni dodani odlomak.", change: "added" }],
 };
 const VERSIONS = { versions: [
   { kind: "submission", revision: 2, savedMinute: "2026-12-01T10:00:00.000Z", afterDeadline: false },
@@ -45,7 +45,7 @@ describe("comparison dialog states", () => {
 
   it("shows the round and the versions when both reads succeed", async () => {
     const text = await open((u) => url(u, "submitted-round") ? json(ROUND) : url(u, "versions") ? json(VERSIONS) : null);
-    expect(text).toContain("Izmišljeni dodani odlomak.");
+    expect(text).toContain("Ogledni dodani odlomak.");
     expect(text).not.toContain(t.waitsForServer);
   });
 

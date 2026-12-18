@@ -31,7 +31,7 @@ describe("requestNewSource (r.524)", () => {
     const target = new EventTarget();
     let seen: unknown;
     target.addEventListener(NEW_SOURCE_REQUEST, (event) => { event.preventDefault(); seen = (event as CustomEvent).detail; });
-    expect(requestNewSource(target, undefined, { author: "Izmišljenić", year: 2020 })).toBe(true);
-    expect(seen).toEqual({ prefill: { author: "Izmišljenić", year: 2020 } });
+    expect(requestNewSource(target, undefined, { author: "Oglednić", year: 2020 })).toBe(true);
+    expect(seen).toEqual({ prefill: { author: "Oglednić", year: 2020 } });
   });
 });

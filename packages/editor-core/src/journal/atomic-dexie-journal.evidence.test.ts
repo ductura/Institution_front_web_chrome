@@ -95,7 +95,7 @@ describe("F-8 3d-2a: journal v3", () => {
   it("13: startEvidence refuses a stored document the canonical model cannot read, even under its own hash", async () => {
     const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
     expect(hashOf(chain.opened.document)).toBe(chain.opened.documentHash);
-    for (const unreadable of [{ type: "nije-dokument" }, { type: "doc", content: "Izmišljeni tekst izvan bloka." }]) {
+    for (const unreadable of [{ type: "nije-dokument" }, { type: "doc", content: "Ogledni tekst izvan bloka." }]) {
       const document = jcsUtf8Bytes(unreadable);
       const journal = open();
       await refuses(journal, "invalid_input", () =>
@@ -231,10 +231,11 @@ describe("F-8 3d-2a: journal v3", () => {
     });
     expect(await journal.hasPendingLogout()).toBe(true);
     // Version 4 (3d-2b) added the store of kept copies, version 5 (PIL-K-V3-BEZ-MREZE) that of openings.
-    expect(raw(journal).verno).toBe(5);
+    expect(raw(journal).verno).toBe(6);
     expect(await raw(journal).table("timings").count()).toBe(0);
     expect(await raw(journal).table("salvage").count()).toBe(0);
     expect(await raw(journal).table("works").count()).toBe(0);
+    expect(await raw(journal).table("restoreIntents").count()).toBe(0);
   });
 
   it("9: an owed segment blocks logout; the timing record does not, and goes with the database", async () => {

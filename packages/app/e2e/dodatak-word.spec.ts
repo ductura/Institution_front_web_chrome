@@ -12,7 +12,7 @@ const CODE = "K7M3-QX9P";
 const TOKEN = "IzmisljeniTokenVezeZaProvjeruDodatka_000001";
 const LINK_ID = "6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d01";
 const recordIdOf = (n: number) => `7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e${String(n).padStart(2, "0")}`;
-const TEXT = "Izmišljeni seminar o kompostiranju.\rDrugi odlomak.";
+const TEXT = "Ogledni seminar o kompostiranju.\rDrugi odlomak.";
 
 const OFFICE_JS_STAND_IN = "window.history.pushState = null; window.history.replaceState = null; window.__officeLoaded = true;";
 
@@ -50,7 +50,7 @@ function fakeAddinServer() {
 type State = ReturnType<typeof fakeAddinServer>["state"];
 
 async function install(page: Page, state: State) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
   await page.route(`**/api/v1/student/assignments/${ID}/addin-link`, async (route) => {
     const method = route.request().method();
     if (method === "POST") {
@@ -128,7 +128,7 @@ test("pairs a Word document by code, records a snapshot with the token, and the 
   await pane.getByRole("button", { name: "Poveži dokument" }).click();
   await expect(pane.getByTestId("recording-sign")).toContainText("Ductura bilježi ovaj dokument");
   await expect(pane.getByTestId("sent-entry")).toHaveCount(1);
-  expect(server.posts).toEqual([{ authorization: `Bearer ${TOKEN}`, body: { kind: "snapshot", trigger: "interval", text: "Izmišljeni seminar o kompostiranju.\nDrugi odlomak." } }]);
+  expect(server.posts).toEqual([{ authorization: `Bearer ${TOKEN}`, body: { kind: "snapshot", trigger: "interval", text: "Ogledni seminar o kompostiranju.\nDrugi odlomak." } }]);
   // Only the body of this document was read, once.
   expect(await pane.evaluate(() => (window as unknown as { __bodyReads: number }).__bodyReads)).toBe(1);
 
@@ -140,7 +140,7 @@ test("pairs a Word document by code, records a snapshot with the token, and the 
   await expect(page.getByTestId("addin-code")).toHaveCount(0);
   await expect(page.getByRole("cell", { name: "Dodatak za Word, izvan Ducture" })).toBeVisible();
   await page.getByRole("button", { name: /^Prikaži tekst snimke od / }).click();
-  await expect(page.getByTestId("addin-text")).toHaveText("Izmišljeni seminar o kompostiranju.\nDrugi odlomak.");
+  await expect(page.getByTestId("addin-text")).toHaveText("Ogledni seminar o kompostiranju.\nDrugi odlomak.");
 
   // Ending in the pane: the sign goes and nothing more is sent.
   await pane.getByRole("button", { name: "Prekini vezu" }).click();

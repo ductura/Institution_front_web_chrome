@@ -21,7 +21,7 @@ for (const node of manuscript.nodes) {
     delete node.crop;
   }
 }
-const TYPED = "Izmišljena rečenica koja mora preživjeti osvježavanje";
+const TYPED = "Sintetična rečenica koja mora preživjeti osvježavanje";
 
 /** The invented server: evidence/open answers the stored document; every commit stores its document and waits. */
 async function serve(page: Page, stored: { document: string }, commits: string[]) {
@@ -137,7 +137,7 @@ test("the save is computed in the evidence worker under the loader's CSP", async
   await worker.evaluate(() => { (self as unknown as { answers: { evidence: number } }).answers.evidence = 0; });
 
   // The next save is computed by the same worker; its commit waits behind the first, which the server never answers.
-  await page.keyboard.type(" Druga izmišljena rečenica");
+  await page.keyboard.type(" Druga sintetična rečenica");
   await expect.poll(async () => (await answersOf(worker)).evidence, { timeout: 20_000 }).toBeGreaterThan(0);
   // No other worker ever computed a save, and no loader worker answers both ways.
   const all = await Promise.all(workers.map(answersOf));
@@ -180,17 +180,17 @@ for (const width of [1440, 390]) {
     await lekta.locator('[data-lekta="cover"]').click();
     const cover = page.getByRole("dialog", { name: "Podaci za naslovnicu" });
     await expect(cover.getByLabel("Mjesto")).toHaveValue("");
-    await cover.getByLabel("Mjesto").fill("Izmišljeni Grad");
+    await cover.getByLabel("Mjesto").fill("Sintetični Grad");
     await cover.getByRole("button", { name: "Spremi naslovnicu" }).click();
     await expect(lekta).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-work-cover]")).toContainText("Izmišljeni Grad");
+    await expect(page.locator("[data-work-cover]")).toContainText("Sintetični Grad");
     await expect(editor).toBeFocused();
     await expect(editor).toHaveCSS("outline-style", "none");
     await expect(editor).toHaveCSS("box-shadow", "none");
     await page.screenshot({ path: info.outputPath(`cover-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
     await expect.poll(() => commits.some((d) =>
-      JSON.parse(Buffer.from(d, "base64").toString("utf8")).cover?.place === "Izmišljeni Grad"), { timeout: 30_000 }).toBe(true);
+      JSON.parse(Buffer.from(d, "base64").toString("utf8")).cover?.place === "Sintetični Grad"), { timeout: 30_000 }).toBe(true);
 
     const paragraph = editor.locator("p").first();
     await paragraph.click();
@@ -204,15 +204,15 @@ for (const width of [1440, 390]) {
     await form.getByLabel("Prezime").fill("Horvat");
     await form.getByLabel("Ime", { exact: true }).fill("Ivana");
     await form.getByLabel("Godina izdanja").fill("2024");
-    await form.getByLabel("Naslov", { exact: true }).fill("Izmišljena knjiga o vrtovima");
-    await form.getByLabel("Mjesto izdanja").fill("Izmišljeni Grad");
-    await form.getByLabel("Nakladnik").fill("Izmišljeni nakladnik");
+    await form.getByLabel("Naslov", { exact: true }).fill("Ogledna knjiga o vrtovima");
+    await form.getByLabel("Mjesto izdanja").fill("Sintetični Grad");
+    await form.getByLabel("Nakladnik").fill("Sintetični nakladnik");
     await page.screenshot({ path: info.outputPath(`source-${width}.jpg`), quality: 90, animations: "disabled", caret: "hide" });
     await form.getByRole("button", { name: "Dodaj i citiraj" }).click();
     await expect(paragraph.locator("[data-citation]")).toHaveCount(1);
     // The chip paints its author and year via CSS. The text node before it must keep the selection and a space.
     expect(await paragraph.locator("[data-citation]").evaluate((node) => node.previousSibling?.textContent)).toBe(sentence + " ");
-    await expect(page.locator("#bib")).toContainText("Izmišljena knjiga o vrtovima");
+    await expect(page.locator("#bib")).toContainText("Ogledna knjiga o vrtovima");
     await expect(editor).toBeFocused();
     await expect(editor).toHaveCSS("outline-style", "none");
     await expect(editor).toHaveCSS("box-shadow", "none");

@@ -4,6 +4,8 @@
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 
+import { asCarry } from "@/components/editor/origin/origin-tracker";
+
 import { insertBlocksHr as t } from "./messages.hr.ts";
 
 export type BlocksAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -64,6 +66,8 @@ export function insertVariant(editor: Editor, makeGroup: () => string = () => cr
     tr.setNodeMarkup(pos, null, { ...node.attrs, variantGroup: group });
     // The copy has no node id: the identity step mints one, a duplicated id is never kept.
     tr.insert(pos + node.nodeSize, node.type.create({ ...node.attrs, nodeId: null, variantGroup: group }, node.content));
+    // A copy of the paragraph: its text keeps the kinds of the original (ORIG-PREMJESTI-WEB).
+    asCarry(tr, [{ from: pos + 1, to: pos + 1 + node.content.size, at: pos + node.nodeSize + 1 }]);
     return true;
   }).run();
 }

@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (role: string) => ({ role, displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (role: string) => ({ role, displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const A = "a2028000-0000-4000-8000-000000000001";
 const B = "a2028000-0000-4000-8000-000000000002";
 const C = "a2028000-0000-4000-8000-000000000003";
@@ -13,12 +13,12 @@ const opening = (courseId: string, name: string, over: object = {}) => ({
   courseId, name, academicYear: "2026/2027", aiPolicy: "partially_allowed", openedBy: OPENER, openedAt: "2026-10-01T10:00:00.000Z",
   state: "pending", resolvedAt: null, mergedInto: null, similarCourseId: null, ...over,
 });
-const YEAR = { academicYear: "2026/2027", courses: [[A, "Izmišljeni seminar"], [B, "Izmišljena vježba"], [C, "Postojeći izmišljeni kolegij"]].map(([courseId, name]) => ({ courseId, name, students: 0, holder: null, team: [], groups: [] })) };
+const YEAR = { academicYear: "2026/2027", courses: [[A, "Ogledni seminar"], [B, "Ogledna vježba"], [C, "Postojeći ogledni kolegij"]].map(([courseId, name]) => ({ courseId, name, students: 0, holder: null, team: [], groups: [] })) };
 const FORBIDDEN = { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 };
 const CONFLICT = { error: "conflict", code: "conflict", messageKey: "errors.conflict", status: 409 };
 
 type Fake = { courses: Record<string, object>; posts: { id: string; body: unknown }[]; reply?: { status: number; body: unknown }; denyList?: boolean };
-const fresh = (): Fake => ({ courses: { [A]: opening(A, "Izmišljeni seminar", { similarCourseId: C }), [B]: opening(B, "Izmišljena vježba") }, posts: [] });
+const fresh = (): Fake => ({ courses: { [A]: opening(A, "Ogledni seminar", { similarCourseId: C }), [B]: opening(B, "Ogledna vježba") }, posts: [] });
 
 async function fakeServer(page: Page, role: string, fake: Fake) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: ME(role) }));
@@ -43,7 +43,7 @@ test("lists the opened courses by year with their state, and has no axe findings
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Otvoreni kolegiji");
   await expect(page.getByRole("heading", { level: 2, name: "Akademska godina 2026/2027" })).toBeVisible();
   const table = page.getByRole("table", { name: /otvorili u akademskoj godini 2026\/2027/ });
-  await expect(table.getByRole("row", { name: /Izmišljeni seminar/ })).toContainText("Čeka odluku");
+  await expect(table.getByRole("row", { name: /Ogledni seminar/ })).toContainText("Čeka odluku");
   expect(await serious(page)).toEqual([]);
 });
 
@@ -52,21 +52,21 @@ test("main flow: keep one course, merge the other, the list is read again after 
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
 
-  await page.getByRole("button", { name: "Zadrži kolegij Izmišljeni seminar" }).click();
+  await page.getByRole("button", { name: "Zadrži kolegij Ogledni seminar" }).click();
   await expect(page.getByRole("dialog", { name: "Zadržati kolegij?" })).toBeVisible();
   expect(fake.posts).toEqual([]);
   expect(await serious(page)).toEqual([]);
   await page.getByRole("button", { name: "Zadrži kolegij", exact: true }).click();
-  await expect(page.getByText("Kolegij Izmišljeni seminar je zadržan.")).toBeVisible();
+  await expect(page.getByText("Kolegij Ogledni seminar je zadržan.")).toBeVisible();
   expect(fake.posts).toEqual([{ id: A, body: { resolution: "kept", targetCourseId: null } }]);
-  await expect(page.getByRole("row", { name: /Izmišljeni seminar/ })).toContainText("Zadržan");
+  await expect(page.getByRole("row", { name: /Ogledni seminar/ })).toContainText("Zadržan");
 
-  await page.getByRole("button", { name: "Spoji kolegij Izmišljena vježba u postojeći" }).click();
+  await page.getByRole("button", { name: "Spoji kolegij Ogledna vježba u postojeći" }).click();
   await page.getByLabel("Spoji u kolegij").selectOption(C);
   await page.getByRole("button", { name: "Spoji kolegij", exact: true }).click();
-  await expect(page.getByText("Kolegij Izmišljena vježba je spojen.")).toBeVisible();
+  await expect(page.getByText("Kolegij Ogledna vježba je spojen.")).toBeVisible();
   expect(fake.posts.at(-1)).toEqual({ id: B, body: { resolution: "merged", targetCourseId: C } });
-  await expect(page.getByRole("row", { name: /Izmišljena vježba/ })).toContainText("Spojen");
+  await expect(page.getByRole("row", { name: /Ogledna vježba/ })).toContainText("Spojen");
   await expect(page.getByRole("button", { name: /Zadrži kolegij/ })).toHaveCount(0);
 });
 
@@ -74,7 +74,7 @@ test("a 409 is shown plainly and the list is read again", async ({ page }) => {
   const fake: Fake = { ...fresh(), reply: { status: 409, body: CONFLICT } };
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
-  await page.getByRole("button", { name: "Zadrži kolegij Izmišljeni seminar" }).click();
+  await page.getByRole("button", { name: "Zadrži kolegij Ogledni seminar" }).click();
   await page.getByRole("button", { name: "Zadrži kolegij", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "odluka je već donesena" })).toBeVisible();
   await expect(page.getByText("conflict")).toHaveCount(0);
@@ -84,10 +84,10 @@ test("a 403 on the decision is shown in the dialog, not as a decision", async ({
   const fake: Fake = { ...fresh(), reply: { status: 403, body: FORBIDDEN } };
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/otvoreni-kolegiji");
-  await page.getByRole("button", { name: "Zadrži kolegij Izmišljeni seminar" }).click();
+  await page.getByRole("button", { name: "Zadrži kolegij Ogledni seminar" }).click();
   await page.getByRole("button", { name: "Zadrži kolegij", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Poslužitelj ne dopušta ovu odluku" })).toBeVisible();
-  await expect(page.getByText("Kolegij Izmišljeni seminar je zadržan.")).toHaveCount(0);
+  await expect(page.getByText("Kolegij Ogledni seminar je zadržan.")).toHaveCount(0);
 });
 
 test("a 403 on the list says that only the administrator decides", async ({ page }) => {

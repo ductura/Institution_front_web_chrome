@@ -46,7 +46,7 @@ describe("submitted v4 live text and comment positions", () => {
       expect(root.querySelector(`[data-node-id="${item.id}"]`)).toBeNull();
       expect(root.querySelector(`[data-studio-item="${item.id}"]`)).not.toBeNull();
     }
-    expect(JSON.stringify(items)).not.toContain("Izmišljeni Grad");
+    expect(JSON.stringify(items)).not.toContain("Sintetični Grad");
     expect(JSON.stringify(items)).not.toContain("ffffffff-ffff");
     expect(root.querySelector("[data-image]")).not.toBeNull();
     const start = item.childNodes[1]!;

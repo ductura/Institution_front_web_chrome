@@ -11,7 +11,7 @@ const t = messagesHr.teacherLiveWork;
 // Invented work and people (demo-*); no real student data.
 const FRAME: LiveWorkFrameData = {
   studentName: "Demo Studentica",
-  assignmentTitle: "Izmišljeni seminar: javne politike",
+  assignmentTitle: "Ogledni seminar: javne politike",
   submitted: false,
   previousId: "demo-rad-1",
   nextId: "demo-rad-3",
@@ -26,7 +26,7 @@ describe("LiveWorkFrame (WEB-34, N-06)", () => {
   it("shows the student, the assignment, the neighbours and the text slot", () => {
     const html = render();
     expect(html).toContain("<h1>Demo Studentica</h1>");
-    expect(html).toContain("Izmišljeni seminar: javne politike");
+    expect(html).toContain("Ogledni seminar: javne politike");
     expect(html).toContain(`href="/nastavnik/rad/demo-rad-1" rel="prev"`);
     expect(html).toContain(`href="/nastavnik/rad/demo-rad-3" rel="next"`);
     expect(html).toContain("<p>TEKST</p>");

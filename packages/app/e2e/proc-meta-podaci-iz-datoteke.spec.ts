@@ -37,7 +37,7 @@ async function serve(page: Page, role: "student" | "teacher") {
   const asked: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
     json: role === "student"
-      ? { role, displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } }
+      ? { role, displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } }
       : { ...teacherProfile, roles: ["teacher"] },
   }));
   await page.route(`**/api/v1/works/${WORK}/milestone-versions`, (route) => route.fulfill({
@@ -54,20 +54,20 @@ async function serve(page: Page, role: "student" | "teacher") {
 async function studentPage(page: Page) {
   const asked = await serve(page, "student");
   await page.route("**/api/v1/student/works", (route) => route.fulfill({
-    json: { works: [{ workId: WORK, assignmentId: ASSIGNMENT, assignmentTitle: "Izmišljeni esej", courseId: "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e704",
-      courseName: "Izmišljeni kolegij", academicYear: "2026/2027", dueAt: "2099-12-30T10:00:00.000Z", state: "in_progress", revision: 1,
+    json: { works: [{ workId: WORK, assignmentId: ASSIGNMENT, assignmentTitle: "Ogledni esej", courseId: "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e704",
+      courseName: "Ogledni kolegij", academicYear: "2026/2027", dueAt: "2099-12-30T10:00:00.000Z", state: "in_progress", revision: 1,
       submittedAt: null, language: "hr" }] },
   }));
   const COURSE = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e704";
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", academicYear: "2026/2027", assignments: [
-      { id: ASSIGNMENT, title: "Izmišljeni esej", dueAt: "2099-12-30T10:00:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", academicYear: "2026/2027", assignments: [
+      { id: ASSIGNMENT, title: "Ogledni esej", dueAt: "2099-12-30T10:00:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ASSIGNMENT, workState: "in_progress" }] } }));
   await page.route("**/api/v1/student/assignment-submissions", (route) => route.fulfill({ json: { assignments: [] } }));
   await page.route(`**/api/v1/works/${WORK}/milestone-states`, (route) => route.fulfill({
-    json: { milestones: [{ id: STAGE, title: "Izmišljeni nacrt", description: "", dueAt: "2099-12-01T10:00:00.000Z", state: "not_submitted", everSubmitted: false,
+    json: { milestones: [{ id: STAGE, title: "Ogledni nacrt", description: "", dueAt: "2099-12-01T10:00:00.000Z", state: "not_submitted", everSubmitted: false,
       submittedRevisionId: null, submittedAt: null, revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null }] },
   }));
   await page.goto("/aplikacija/student/moji-radovi");
@@ -85,7 +85,7 @@ for (const width of [1440, 1250, 1050, 400]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.emulateMedia({ colorScheme });
       const asked = await studentPage(page);
-      await page.getByRole("button", { name: "Datoteke: Izmišljeni nacrt" }).click();
+      await page.getByRole("button", { name: "Datoteke: Ogledni nacrt" }).click();
       const kept = page.getByTestId(`file-facts-${V_KEPT}`);
       await expect(kept).toBeVisible();
       expect(asked).toEqual([]);
@@ -109,16 +109,16 @@ test("the teacher sees the same section, with the same note and the same facts, 
   await page.setViewportSize({ width: 1250, height: 1000 });
   const asked = await serve(page, "teacher");
   await page.route(`**/api/v1/works/${WORK}/milestone-states`, (route) => route.fulfill({
-    json: { milestones: [{ id: STAGE, title: "Izmišljeni nacrt", description: "", dueAt: "2099-12-01T10:00:00.000Z", state: "submitted", everSubmitted: true,
+    json: { milestones: [{ id: STAGE, title: "Ogledni nacrt", description: "", dueAt: "2099-12-01T10:00:00.000Z", state: "submitted", everSubmitted: true,
       submittedRevisionId: 1, submittedAt: "2026-12-07T09:10:00.000Z", revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: null, approvalMessage: null }] },
   }));
   await page.route(`**/api/v1/works/${WORK}/milestones`, (route) => route.fulfill({
-    json: { milestones: [{ id: STAGE, title: "Izmišljeni nacrt", description: "", dueAt: "2099-12-01T10:00:00.000Z", state: "submitted" }] },
+    json: { milestones: [{ id: STAGE, title: "Ogledni nacrt", description: "", dueAt: "2099-12-01T10:00:00.000Z", state: "submitted" }] },
   }));
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
   await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route("**/api/v1/teacher/works/*", (route) => route.fulfill({ json: {
-    documentId: WORK, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Izmišljena",
+    documentId: WORK, studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Ogledna",
     assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
   } }));
   await page.goto(`/aplikacija/nastavnik/rad/${WORK}`);

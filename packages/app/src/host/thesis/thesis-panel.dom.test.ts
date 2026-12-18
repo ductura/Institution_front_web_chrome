@@ -38,7 +38,7 @@ describe("ThesisPanel states", () => {
 
   it("unavailable (and a throwing read) is an error with a working retry, never 'nema zapisa'", async () => {
     const read = vi.fn<ThesisSectionDef<string>["read"]>()
-      .mockRejectedValueOnce(new Error("izmišljena greška"))
+      .mockRejectedValueOnce(new Error("ogledna greška"))
       .mockResolvedValueOnce({ kind: "ready", value: "nakon" });
     const host = await panel([section("a", read)]);
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(thesisHr.unavailable);

@@ -15,25 +15,25 @@ describe("Popis tablica i Popis slika on the sheet (prototype features.js 229)",
   it("numbers the tables and the figures each within its kind, in the order of the text", () => {
     const prikazi = sheetPrikazi(docOf([
       ["paragraph", {}],
-      ["table", { title: "Izmišljena tablica" }],
-      ["image", { title: " Izmišljena slika " }],
+      ["table", { title: "Ogledna tablica" }],
+      ["image", { title: " Ogledna slika " }],
       ["table", { title: null }],
     ]));
-    expect(prikazi.tables).toEqual([{ pos: 10, n: 1, title: "Izmišljena tablica" }, { pos: 30, n: 2, title: "" }]);
-    expect(prikazi.figures).toEqual([{ pos: 20, n: 1, title: "Izmišljena slika" }]);
+    expect(prikazi.tables).toEqual([{ pos: 10, n: 1, title: "Ogledna tablica" }, { pos: 30, n: 2, title: "" }]);
+    expect(prikazi.figures).toEqual([{ pos: 20, n: 1, title: "Ogledna slika" }]);
   });
 
   it("draws each list after Literatura, an untitled one as \"bez naslova\"", () => {
     const html = renderToStaticMarkup(createElement(SheetTocBox, {
       lines: [], onSelect: () => {},
-      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Izmišljena slika" }], listings: [{ pos: 3, n: 1, title: "Izmišljeni ispis" }] },
+      prikazi: { tables: [{ pos: 1, n: 1, title: "" }], figures: [{ pos: 2, n: 1, title: "Ogledna slika" }], listings: [{ pos: 3, n: 1, title: "Ogledni ispis" }] },
     }));
     const at = (text: string) => html.indexOf(text);
     expect(at(">Literatura<")).toBeLessThan(at(">Popis tablica</h2>"));
     expect(at(">Popis tablica</h2>")).toBeLessThan(at("Tablica 1. bez naslova"));
     expect(at("Tablica 1. bez naslova")).toBeLessThan(at(">Popis slika</h2>"));
-    expect(at("Slika 1. Izmišljena slika")).toBeLessThan(at(">Popis ispisa</h2>"));
-    expect(at(">Popis ispisa</h2>")).toBeLessThan(at("Ispis 1. Izmišljeni ispis"));
+    expect(at("Slika 1. Ogledna slika")).toBeLessThan(at(">Popis ispisa</h2>"));
+    expect(at(">Popis ispisa</h2>")).toBeLessThan(at("Ispis 1. Ogledni ispis"));
   });
 
   it("leaves a list out when the text has none of its kind", () => {

@@ -13,14 +13,14 @@ import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 import { createBrowserEditStepsV1Replayer } from "@/domain/forensics/replay/edit-steps-v1-browser-replayer";
 import { createBrowserAcademicReplayer } from "@/domain/forensics/replay/edit-steps-versioned-browser-replayer";
 import { verifyWorkOpening } from "@/domain/serverSync/work-opening";
-import type { QueuedTransaction } from "@/domain/sync/journal-types";
+import type { EvidenceTiming, QueuedTransaction } from "@/domain/sync/journal-types";
 import {
   canonicalToTiptap, canonicalToTiptapV3, createEditorExtensions, createEditorExtensionsV3, sheetSchemaVersion, tiptapToCanonical,
 } from "@/editor";
 import type { AtomicDexieJournal } from "@/lib/journal/atomic-dexie-journal";
 import { createDrainRunner } from "@/lib/sync/drain-runner";
 import { createEvidenceTransport, evidenceVerifierFor } from "@/lib/sync/evidence-transport";
-import { DOC, DOMAIN, journalKit, PROFILE, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
+import { DOC, DOMAIN, journalKit, PROFILE, raw, server, sha256, trusted } from "@/lib/sync/evidence-test-kit";
 
 import {
   answerComputeRequest, computeInThread, replayerFor, workerCompute, type ComputeWorker,
@@ -44,7 +44,7 @@ afterEach(async () => {
 });
 
 const encoder = new TextEncoder();
-const FOOTNOTE = "Izmišljena bilješka o izvoru.";
+const FOOTNOTE = "Sintetična bilješka o izvoru.";
 
 /** The open answer for revision zero of `version`, as the server states it. */
 function revisionZero(version: 1 | 3, over: Partial<OpenedWork> = {}): OpenedWork {
@@ -149,6 +149,46 @@ describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
 });
 
 describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
+  it("ordinary signed typing checks restore intents without reading unrelated timing history", async () => {
+    const journal = openJournal();
+    const recordRestore = vi.fn(async () => "recorded" as const);
+    const session = sessionFor(journal, 3, revisionZero(3), {
+      network: { online: () => true, onOnline: () => () => {} }, recordRestore,
+    });
+    let committedRevision: number | null = null;
+    const off = session.onCommitted(({ revision }) => { committedRevision = revision; });
+    const completedReads = new Set<number>();
+    const read = journal.readRestoreIntents.bind(journal);
+    const readRestores = vi.spyOn(journal, "readRestoreIntents").mockImplementation(async (id, work) => {
+      const revision = committedRevision;
+      const intents = await read(id, work);
+      if (revision !== null) completedReads.add(revision);
+      return intents;
+    });
+    const timings = raw(journal).table<EvidenceTiming, string>("timings");
+    const timingRows: EvidenceTiming[] = [];
+    const observe = (row: EvidenceTiming | undefined) => { if (row !== undefined) timingRows.push(row); return row; };
+    timings.hook("reading", observe);
+    try {
+      const sheet = sheetFor(session, 3, await ready(session));
+      for (let revision = 1; revision <= 3; revision += 1) {
+        sheet.type(` obična promjena ${revision}`);
+        await sheet.save();
+        // settled() does not await restoreFlight: observe the completed read started after this receipt.
+        await expect.poll(() => completedReads.has(revision)).toBe(true);
+        expect(session.snapshot()).toMatchObject({ state: "SYNCED", receiptVerified: true, stopped: false, failure: null });
+        expect(timingRows).toEqual([]);
+      }
+      expect(await timings.count()).toBe(3);
+      expect(recordRestore).not.toHaveBeenCalled();
+    } finally {
+      session.close();
+      off();
+      timings.hook("reading").unsubscribe(observe);
+      readRestores.mockRestore();
+    }
+  });
+
   it("(1) a work with a footnote is saved and loads again without TIPTAP_UNKNOWN_NODE_TYPE", async () => {
     const journal = openJournal();
     const session = sessionFor(journal, 3, revisionZero(3));
@@ -213,7 +253,7 @@ describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
       const journal = openJournal();
       const session = sessionFor(journal, 3, revisionZero(3), over);
       const sheet = sheetFor(session, 3, await ready(session));
-      sheet.type("Izmišljena rečenica o kompostu");
+      sheet.type("Sintetična rečenica o kompostu");
       sheet.footnote(FOOTNOTE);
       sheet.type(" i njezin nastavak.");
       await sheet.save();
@@ -263,10 +303,10 @@ describe("PIL-K-SPREMANJE-V3: a v3 work saves and opens again", () => {
 });
 
 describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
-  // Captured from the same flow on migracija/kopija-ductus-front ab383c8, before this change.
+  // Captured from the same flow on migracija/kopija-ductus-front ab383c8, before this change; the hash was recomputed once when BEZ-IZMISLJENO-WEB changed the invented title text.
   const GOLDEN = {
-    segmentHash: "9aacc421ab3bcf234f20006075accf293e6dec2292444a7ef9c365a44aea26db",
-    document: '{"nodes":[{"children":[{"marks":[],"text":"Uvod u izmišljeni rad","type":"text"}],"id":"00000000-0000-4000-8000-000000000000","type":"paragraph"}],"schemaVersion":1}',
+    segmentHash: "05bb61821b9da4867f719326ab6727669f8205df4fc02bccd31c1f1de77c91ff",
+    document: '{"nodes":[{"children":[{"marks":[],"text":"Uvod u sintetični rad","type":"text"}],"id":"00000000-0000-4000-8000-000000000000","type":"paragraph"}],"schemaVersion":1}',
   };
 
   it("the same journal row and snapshot, byte for byte", async () => {
@@ -275,7 +315,7 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const loaded = await ready(session);
     expect(canonicalizeJcs(loaded)).toBe(canonicalizeJcs(revisionZeroDocument()));
     const sheet = sheetFor(session, 1, loaded);
-    sheet.type("Uvod u izmišljeni rad");
+    sheet.type("Uvod u sintetični rad");
     await sheet.save();
     const stored = await journal.readEvidence(DOC);
     expect(stored.pending).toHaveLength(1);
@@ -294,7 +334,7 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const journal = openJournal();
     const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), { pause });
     const sheet = sheetFor(session, 1, await ready(session));
-    sheet.type("Uvod u izmišljeni rad");
+    sheet.type("Uvod u sintetični rad");
     await sheet.save();
     const stored = await journal.readEvidence(DOC);
     // The build (a change, two hashes) and the replay (load, event, hash) each paused.
@@ -323,7 +363,7 @@ describe("PIL-K-SPREMANJE-V3: (3) a v1 work stays as it was", () => {
     const journal = openJournal();
     const session = sessionFor(journal, 1, revisionZero(1, { schemaVersion: undefined }), { compute });
     const sheet = sheetFor(session, 1, await ready(session));
-    sheet.type("Uvod u izmišljeni rad");
+    sheet.type("Uvod u sintetični rad");
     await sheet.save();
     const stored = await journal.readEvidence(DOC);
     // Two digests of the build, the replay and the canonical forms of the check.

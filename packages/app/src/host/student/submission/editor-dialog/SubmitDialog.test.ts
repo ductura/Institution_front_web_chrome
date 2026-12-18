@@ -27,7 +27,7 @@ vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () 
 vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false, sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Izmišljen tekst rada." }] }] }),
+  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Ogledni tekst rada." }] }] }),
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({ ...(await actual<object>()), submitWork: (...a: unknown[]) => submitWork(...a) }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -67,7 +67,7 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing | n
   const onClose = vi.fn();
   await act(async () => {
     root!.render(h(SubmitDialog, {
-      assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
+      assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
       timing: options.timing === undefined ? OPEN : options.timing, open: true, onClose, declarationGate: s.gate, ports: s.ports,
       attachedConversations: async () => null, sessionMark: async () => null,
       checks: { places: options.places ?? [], advice: [] },
@@ -88,7 +88,7 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(dialog().getAttribute("aria-modal")).toBe("true");
     expect(title()).toBe(st.submit);
     expect(dialog().querySelector('[aria-current="step"]')).toBeNull();
-    expect(dialog().textContent).toContain("Izmišljeni rad");
+    expect(dialog().textContent).toContain("Ogledni rad");
     expect(dialog().textContent).toContain(t.nothingBlocks);
     expect(dialog().textContent).toContain(t.authorship);
     expect(button(t.confirmSubmit)).toBeDefined();
@@ -123,12 +123,12 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   });
 
   it("places left for later are a warning and do not hold the submission (PRODUCT §5 rule 11)", async () => {
-    await show(server(CONFIRMED), { places: ["Izmišljeno mjesto za provjeru."] });
+    await show(server(CONFIRMED), { places: ["Ogledno mjesto za provjeru."] });
     expect(dialog().textContent).toContain(t.canWithWarnings);
     expect(dialog().textContent).not.toContain(t.blocked);
     expect(dialog().textContent).toContain(t.warnsGroup);
     expect(dialog().textContent).not.toContain(t.blocksGroup);
-    expect(dialog().textContent).toContain("Izmišljeno mjesto za provjeru.");
+    expect(dialog().textContent).toContain("Ogledno mjesto za provjeru.");
     expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
   });
 

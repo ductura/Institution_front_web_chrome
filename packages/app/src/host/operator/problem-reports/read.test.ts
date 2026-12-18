@@ -5,7 +5,7 @@ import { reportRows } from "./view";
 
 const baseUrl = "https://ductura.example.invalid";
 const report = (n: number, over: Partial<ReportsData["reports"][number]> = {}): ReportsData["reports"][number] => ({
-  reference: `PR-00000000A${n}`, category: "technical", routedTo: "network_engineer", courseId: null, description: `Izmišljen opis ${n}`,
+  reference: `PR-00000000A${n}`, category: "technical", routedTo: "network_engineer", courseId: null, description: `Ogledni opis ${n}`,
   route: "/student", appVersion: "1.2.3", browser: { family: "chromium", major: 130 }, syncState: null,
   createdAt: `2026-11-2${n}T09:00:00.000Z`, status: "received", statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false, ...over,
 });
@@ -62,7 +62,7 @@ describe("eskalacija prijave u incident", () => {
     expect(seen[0]!.url).toBe("/api/v1/ops/incidents");
     expect(seen[0]!.body).toMatchObject({ state: "investigating", publicMessage: null, institutionId: null, alarmId: null });
     expect(String(seen[0]!.body.note)).toContain("PR-00000000A1");
-    expect(JSON.stringify(seen[0]!.body)).not.toContain("Izmišljen opis");
+    expect(JSON.stringify(seen[0]!.body)).not.toContain("Ogledni opis");
   });
 
   it("401 i 403 su 'nema ovlasti', ostalo i prekid veze 'nedostupno'", async () => {

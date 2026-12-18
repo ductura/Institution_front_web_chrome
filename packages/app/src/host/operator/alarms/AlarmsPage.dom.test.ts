@@ -19,7 +19,7 @@ const ID = "00000000-0000-4000-8000-000000000001";
 const INC = "10000000-0000-4000-8000-000000000001";
 const alarm = { alarmId: ID, kind: "ready_database", category: "operational", firstRaisedAt: "2026-12-01T08:00:00.000Z", lastRaisedAt: "2026-12-01T09:00:00.000Z", raiseCount: 2, resolvedAt: null, acknowledgedAt: null, acknowledgedBy: null };
 const incident = { incidentId: INC, institutionId: null, alarmId: ID, state: "investigating", publicMessage: "Radimo na tome.", openedAt: "2026-12-01T09:00:00.000Z", updatedAt: "2026-12-01T09:10:00.000Z", resolvedAt: null };
-const entry = { entryId: "30000000-0000-4000-8000-000000000001", kind: "incident_opened", alarmId: ID, incidentId: INC, state: "investigating", note: "Izmišljena bilješka", publicMessage: null, operatorId: "20000000-0000-4000-8000-000000000001", at: "2026-12-01T09:00:00.000Z" };
+const entry = { entryId: "30000000-0000-4000-8000-000000000001", kind: "incident_opened", alarmId: ID, incidentId: INC, state: "investigating", note: "Ogledna bilješka", publicMessage: null, operatorId: "20000000-0000-4000-8000-000000000001", at: "2026-12-01T09:00:00.000Z" };
 
 type Handler = (body: unknown) => Response | Promise<Response>;
 function stub(routes: Record<string, Handler>) {
@@ -114,7 +114,7 @@ describe("Alarmi i incidenti: stanja", () => {
     const order = [...host!.querySelectorAll("[data-e2='alarm']")].map((n) => n.getAttribute("data-alarm"));
     expect(order).toEqual([ID, resolved.alarmId]);
     expect(host!.textContent).toContain("Radimo na tome.");
-    expect(host!.textContent).toContain("Izmišljena bilješka");
+    expect(host!.textContent).toContain("Ogledna bilješka");
     expect(host!.querySelector("a[href$='/operater/stanje-sustava']")).not.toBeNull();
     await audit();
   });
@@ -169,11 +169,11 @@ describe("Alarmi i incidenti: radnje", () => {
     expect(sent).toBeNull();
     expect(host!.textContent).toContain(t.form.noteRequired);
     const [note, message] = [...host!.querySelectorAll("textarea")];
-    await type(note!, "Izmišljena bilješka");
+    await type(note!, "Ogledna bilješka");
     await type(message!, "Poruka ustanovama");
     await audit();
     await click(button(t.form.submitOpen));
-    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Izmišljena bilješka", publicMessage: "Poruka ustanovama" });
+    expect(sent).toEqual({ institutionId: null, alarmId: ID, state: "investigating", note: "Ogledna bilješka", publicMessage: "Poruka ustanovama" });
     expect(host!.textContent).toContain(t.status.incidentOpened);
   });
 

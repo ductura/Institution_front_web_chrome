@@ -5,9 +5,9 @@ import { fullNamesKey, listAbbreviations, readFullNames, resetFullNamesForTest, 
 // ED-79: the prototype's list (more2.js `abbrs`). Every text and name is invented.
 describe("ED-79 the list of abbreviations", () => {
   it("guesses the full name from the words whose initials spell it, skipping small words", () => {
-    expect(listAbbreviations(["Izmišljena Europska unija (EU) i Ured za izmišljene poslove (UIP) rade zajedno."])).toEqual([
+    expect(listAbbreviations(["Sintetična Europska unija (EU) i Ured za sintetične poslove (USP) rade zajedno."])).toEqual([
       { abbreviation: "EU", full: "Europska unija", guessed: true },
-      { abbreviation: "UIP", full: "Ured za izmišljene poslove", guessed: true },
+      { abbreviation: "USP", full: "Ured za sintetične poslove", guessed: true },
     ]);
   });
 
@@ -17,8 +17,8 @@ describe("ED-79 the list of abbreviations", () => {
   });
 
   it("keeps a name found later when the first use had none", () => {
-    expect(listAbbreviations(["Samo (IZM) bez naziva.", "Izmišljeni Zavod Mjerenja (IZM) kasnije."])).toEqual([
-      { abbreviation: "IZM", full: "Izmišljeni Zavod Mjerenja", guessed: true },
+    expect(listAbbreviations(["Samo (SZM) bez naziva.", "Sintetični Zavod Mjerenja (SZM) kasnije."])).toEqual([
+      { abbreviation: "SZM", full: "Sintetični Zavod Mjerenja", guessed: true },
     ]);
   });
 
@@ -27,8 +27,8 @@ describe("ED-79 the list of abbreviations", () => {
   });
 
   it("a name the student wrote wins over the guess", () => {
-    expect(listAbbreviations(["Izmišljena Europska unija (EU)."], { EU: "Europska unija, izmišljena" })).toEqual([
-      { abbreviation: "EU", full: "Europska unija, izmišljena", guessed: false },
+    expect(listAbbreviations(["Sintetična Europska unija (EU)."], { EU: "Europska unija, sintetična" })).toEqual([
+      { abbreviation: "EU", full: "Europska unija, sintetična", guessed: false },
     ]);
   });
 });

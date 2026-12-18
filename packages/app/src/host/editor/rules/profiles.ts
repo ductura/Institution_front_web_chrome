@@ -67,7 +67,7 @@ export const STUDY_RULES: readonly { match: RegExp; tools?: readonly ToolKey[]; 
   { match: /kemij|biokem/, tools: ["chem"] },
 ];
 
-const SOURCE = [{ t: "Pravilnik o završnim radovima (izmišljeni primjer)", u: "https://example.org/pravilnik" }] as const;
+const SOURCE = [{ t: "Pravilnik o završnim radovima (ogledni primjer)", u: "https://example.org/pravilnik" }] as const;
 
 function profile(p: Partial<RuleProfile> & Pick<RuleProfile, "id" | "unitId" | "label" | "workType">): RuleProfile {
   return {

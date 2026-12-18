@@ -14,7 +14,7 @@ import { actionLogText as t } from "./messages.hr";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const entry = (seq: number, over: Record<string, unknown> = {}) => ({
-  seq, at: `2026-12-10T10:0${seq}:00.000Z`, actorKind: "account", actorId: null, actorRole: "teacher", actorName: { givenName: "Ana", familyName: "Izmišljena" },
+  seq, at: `2026-12-10T10:0${seq}:00.000Z`, actorKind: "account", actorId: null, actorRole: "teacher", actorName: { givenName: "Ana", familyName: "Ogledna" },
   systemJob: null, action: "work_read", subjectKind: "work", subjectId: null, requestId: null, sessionId: null, deviceLabel: null, ...over,
 });
 let host: HTMLDivElement;
@@ -30,7 +30,7 @@ describe("ActionLog", () => {
     await mount();
     expect(host.textContent).toContain("Otvoren vaš rad");
     expect(host.textContent).toContain("Ocjena promijenjena");
-    expect(host.textContent).toContain("Ana Izmišljena (nastavnik)");
+    expect(host.textContent).toContain("Ana Ogledna (nastavnik)");
     expect([...host.querySelectorAll("button")].some((b) => b.textContent === t.more)).toBe(false);
   });
   it("an empty log says so", async () => {

@@ -24,10 +24,10 @@ describe("documentText", () => {
     const doc = (locator: string, title: string) => ({ schemaVersion: 3, nodes: [
       { id: "a", type: "paragraph", children: [{ text: "Tvrdnja " }, { type: "citation", sourceId: "s1", locator }] },
     ], sources: [{ id: "s1", title }] });
-    const a = documentText(doc("str. 4", "Izmišljena knjiga") as never);
+    const a = documentText(doc("str. 4", "Ogledna knjiga") as never);
     expect(a).toContain("[s1, str. 4]");
-    expect(a).toContain("Izmišljena knjiga");
-    expect(documentText(doc("str. 9", "Izmišljena knjiga") as never)).not.toBe(a);
+    expect(a).toContain("Ogledna knjiga");
+    expect(documentText(doc("str. 9", "Ogledna knjiga") as never)).not.toBe(a);
     expect(documentText(doc("str. 4", "Druga knjiga") as never)).not.toBe(a);
   });
   it("is empty for a document with no blocks", () => {
@@ -41,7 +41,7 @@ describe("documentText", () => {
     const text = (value: string) => ({ type: "text", text: value, marks: [] });
     const v4 = (over: { cover?: object; nodes?: object[] } = {}) => ({
       schemaVersion: 4, sources: [], ...over.cover ? { cover: over.cover } : {},
-      nodes: over.nodes ?? [{ type: "paragraph", id: P, children: [text("Izmišljeni odlomak")] }],
+      nodes: over.nodes ?? [{ type: "paragraph", id: P, children: [text("Ogledni odlomak")] }],
     });
     const table = (rows: string[][], title?: string, source?: string) => ({
       type: "table", id: T, rows, header: true, stripes: false, landscape: false,
@@ -53,11 +53,11 @@ describe("documentText", () => {
     };
 
     it("shows the rows of a table, its title and its source", () => {
-      const doc = v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Izmišljena tablica", "Izmišljeni izvor")] });
-      expect(documentText(doc as never)).toBe("Godina | Broj\n2025 | 12\nIzmišljena tablica\nIzmišljeni izvor");
-      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "13"]], "Izmišljena tablica", "Izmišljeni izvor")] }));
-      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Druga tablica", "Izmišljeni izvor")] }));
-      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Izmišljena tablica", "Drugi izvor")] }));
+      const doc = v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Ogledna tablica", "Ogledni izvor")] });
+      expect(documentText(doc as never)).toBe("Godina | Broj\n2025 | 12\nOgledna tablica\nOgledni izvor");
+      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "13"]], "Ogledna tablica", "Ogledni izvor")] }));
+      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Druga tablica", "Ogledni izvor")] }));
+      differs(doc, v4({ nodes: [table([["Godina", "Broj"], ["2025", "12"]], "Ogledna tablica", "Drugi izvor")] }));
     });
 
     it("shows a block formula and an inline formula as $tex$", () => {
@@ -70,19 +70,19 @@ describe("documentText", () => {
     });
 
     it("shows the cover as a block of its own, before the text", () => {
-      const doc = v4({ cover: { study: "Izmišljeni studij", place: "Izmišljeni grad", date: "2026." } });
-      expect(documentText(doc as never)).toBe("Izmišljeni studij\nIzmišljeni grad\n2026.\n\nIzmišljeni odlomak");
-      differs(doc, v4({ cover: { study: "Izmišljeni studij", place: "Drugi grad", date: "2026." } }));
+      const doc = v4({ cover: { study: "Ogledni studij", place: "Ogledni grad", date: "2026." } });
+      expect(documentText(doc as never)).toBe("Ogledni studij\nOgledni grad\n2026.\n\nOgledni odlomak");
+      differs(doc, v4({ cover: { study: "Ogledni studij", place: "Drugi grad", date: "2026." } }));
       differs(doc, v4());
     });
 
     it("shows the title and source of an image, and the language and caption of a code block", () => {
-      const image = (title: string) => v4({ nodes: [{ type: "image", id: P, widthPercent: 50, align: "center", landscape: false, title, source: "Izmišljeni autor" }] });
-      expect(documentText(image("Izmišljena slika") as never)).toBe("Izmišljena slika\nIzmišljeni autor");
-      differs(image("Izmišljena slika"), image("Druga slika"));
+      const image = (title: string) => v4({ nodes: [{ type: "image", id: P, widthPercent: 50, align: "center", landscape: false, title, source: "Ogledni autor" }] });
+      expect(documentText(image("Ogledna slika") as never)).toBe("Ogledna slika\nOgledni autor");
+      differs(image("Ogledna slika"), image("Druga slika"));
       const code = (caption: string) => v4({ nodes: [{ type: "codeBlock", id: P, children: [text("x = 1")], language: "python", caption }] });
-      expect(documentText(code("Izmišljeni ispis") as never)).toBe("x = 1\npython\nIzmišljeni ispis");
-      differs(code("Izmišljeni ispis"), code("Drugi ispis"));
+      expect(documentText(code("Ogledni ispis") as never)).toBe("x = 1\npython\nOgledni ispis");
+      differs(code("Ogledni ispis"), code("Drugi ispis"));
     });
 
     it("shows the paragraphs of a box apart", () => {
@@ -99,8 +99,8 @@ describe("conflictParts", () => {
     parts.filter((part) => part.kind === kind).map((part) => part.text.trim());
 
   it("marks what only the server has as added and what only this device has as removed", () => {
-    const parts = conflictParts("Moj izmišljeni uvod", "Uvod s drugog uređaja");
-    expect(sayOf("removed", parts)).toEqual(["Moj", "izmišljeni", "uvod"]);
+    const parts = conflictParts("Moj ogledni uvod", "Uvod s drugog uređaja");
+    expect(sayOf("removed", parts)).toEqual(["Moj", "ogledni", "uvod"]);
     expect(sayOf("added", parts)).toEqual(["Uvod", "s", "drugog", "uređaja"]);
     expect(sayOf("same", parts)).toEqual([]);
     const shared = conflictParts("Moj uvod ostaje", "Njihov uvod ostaje");
@@ -179,17 +179,17 @@ describe("ED-86: shownFor, the dialog's view of the server's version as it was r
   const doc = (text: string) => ({ schemaVersion: 1, nodes: [{ id: "a", type: "paragraph", children: [{ text }] }] }) as never;
 
   it("an ended sign-in shows signed-out, whatever the sheet holds", () => {
-    expect(shownFor("signed-out", doc("Moj izmišljeni uvod"))).toEqual({ kind: "signed-out" });
+    expect(shownFor("signed-out", doc("Moj ogledni uvod"))).toEqual({ kind: "signed-out" });
     expect(shownFor("signed-out", null)).toEqual({ kind: "signed-out" });
   });
 
   it("no answer, or no sheet, shows unavailable", () => {
-    expect(shownFor(null, doc("Moj izmišljeni uvod"))).toEqual({ kind: "unavailable" });
+    expect(shownFor(null, doc("Moj ogledni uvod"))).toEqual({ kind: "unavailable" });
     expect(shownFor(doc("Uvod s drugog uređaja"), null)).toEqual({ kind: "unavailable" });
   });
 
   it("both versions show the difference", () => {
-    const shown = shownFor(doc("Uvod s drugog uređaja"), doc("Moj izmišljeni uvod"));
+    const shown = shownFor(doc("Uvod s drugog uređaja"), doc("Moj ogledni uvod"));
     expect(shown.kind).toBe("ready");
   });
 });

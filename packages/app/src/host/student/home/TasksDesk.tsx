@@ -139,7 +139,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
   const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
-    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
+    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
       {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={row.dueAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
@@ -404,7 +404,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
             );
             // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
             return (
-              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined}
+              <details className={`${styles.group} ${styles.fold}`} key={`${order}:${group.key}:${focusMode ? index : "all"}`} data-slot={group.slot ?? undefined} data-return-group={`${order}:${group.key}`}
                 open={!folded.includes(foldKey)}
                 onToggle={event => {
                   const closed = !event.currentTarget.open;

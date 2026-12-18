@@ -8,7 +8,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 
 // The outline is independent of panel visibility. Keep the real right panel so
 // these checks also catch a hidden group's contents being unmounted.
-vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Izmišljena struktura</nav> }));
+vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Ogledna struktura</nav> }));
 import { requestPanel } from "./open-panel";
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
@@ -36,7 +36,7 @@ afterEach(() => {
 
 function DraftReply() {
   const [draft, setDraft] = useState("");
-  return <textarea aria-label="Izmišljeni odgovor" value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />;
+  return <textarea aria-label="Ogledni odgovor" value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />;
 }
 
 function mount(headerNote?: ReactNode, student = false) {
@@ -44,10 +44,10 @@ function mount(headerNote?: ReactNode, student = false) {
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<EditorPanelLayout header={<span>Izmišljeni kolegij</span>} headerNote={headerNote} tools={<span>Izmišljeni alati</span>} status={null}
-    title="Izmišljeni seminar" toolsInHeader={student} leftSections={student ? { workTitle: "Izmišljeni seminar" } : undefined}
+  act(() => root.render(<EditorPanelLayout header={<span>Ogledni kolegij</span>} headerNote={headerNote} tools={<span>Ogledni alati</span>} status={null}
+    title="Ogledni seminar" toolsInHeader={student} leftSections={student ? { workTitle: "Ogledni seminar" } : undefined}
     rightSections={{ comments: <DraftReply /> }}>
-    <p>Izmišljen tekst.</p>
+    <p>Ogledni tekst.</p>
   </EditorPanelLayout>));
 }
 
@@ -79,12 +79,12 @@ describe("EditorPanelLayout: requested hidden groups", () => {
     width = 1440;
     writePreferences(savedHidden);
     mount(undefined, true);
-    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBeNull();
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBeNull();
 
     act(() => requestPanel("comments"));
     expect(tab("comments")?.getAttribute("aria-selected")).toBe("true");
-    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Izmišljeni odgovor"]')!;
-    const text = "Izmišljeni odgovor koji još nije poslan";
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!;
+    const text = "Ogledni odgovor koji još nije poslan";
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reply, text);
       reply.dispatchEvent(new Event("input", { bubbles: true }));
@@ -95,17 +95,17 @@ describe("EditorPanelLayout: requested hidden groups", () => {
     expect(reply.closest("aside")?.hidden).toBe(true);
     act(() => panelToggle().click());
     expect(reply.closest("aside")?.hidden).toBe(false);
-    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBe(reply);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
     expect(reply.value).toBe(text);
 
     act(() => tab("work")!.click());
     expect(document.getElementById("right-panel-comments")?.hidden).toBe(true);
-    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBe(reply);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
     act(() => panelToggle().click());
     act(() => panelToggle().click());
     act(() => tab("comments")!.click());
     expect(document.getElementById("right-panel-comments")?.hidden).toBe(false);
-    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBe(reply);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
     expect(reply.value).toBe(text);
     expect(tab("sources")).toBeNull();
     expect(readPreferences()).toEqual(savedHidden);
@@ -114,11 +114,11 @@ describe("EditorPanelLayout: requested hidden groups", () => {
 
 it("keeps a header note in its own chrome row at a narrow width", () => {
   width = 390;
-  mount(<p data-test-note="">Izmišljena napomena.</p>);
+  mount(<p data-test-note="">Ogledna napomena.</p>);
   const note = document.querySelector("[data-test-note]")!.parentElement!;
   expect(note.hasAttribute("data-editor-chrome")).toBe(true);
-  expect(note.previousElementSibling?.textContent).toContain("Izmišljeni kolegij");
-  expect(note.nextElementSibling?.textContent).toContain("Izmišljeni alati");
+  expect(note.previousElementSibling?.textContent).toContain("Ogledni kolegij");
+  expect(note.nextElementSibling?.textContent).toContain("Ogledni alati");
   press({ key: ".", ctrlKey: true });
   expect(note.parentElement?.getAttribute("data-focus")).toBe("true");
   press({ key: "Escape" });
@@ -241,15 +241,15 @@ describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () =
   it("hiding the side panel keeps it mounted, so an unsent reply is still there when it is shown again", () => {
     width = 1440;
     mount();
-    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Izmišljeni odgovor"]')!;
-    reply.value = "Izmišljeni neposlani odgovor";
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!;
+    reply.value = "Ogledni neposlani odgovor";
     act(() => panelToggle().click());
     expect(panel()).toBeNull();
     expect(reply.isConnected).toBe(true);
     expect(reply.closest("aside")?.hidden).toBe(true);
     act(() => panelToggle().click());
-    expect(document.querySelector('textarea[aria-label="Izmišljeni odgovor"]')).toBe(reply);
-    expect(reply.value).toBe("Izmišljeni neposlani odgovor");
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
+    expect(reply.value).toBe("Ogledni neposlani odgovor");
   });
 
   it("Ctrl+Shift+\\ hides and shows the side panel and leaves the structure alone", () => {
@@ -293,14 +293,14 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     const panel = document.querySelector<HTMLElement>('aside[aria-label="Bočni panel"]');
     expect(panel).not.toBeNull();
     const reply = panel!.querySelector<HTMLTextAreaElement>("textarea")!;
-    reply.value = "Izmišljeni neposlani odgovor";
+    reply.value = "Ogledni neposlani odgovor";
     const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
     act(() => toggle.click());
     expect(panel!.hidden).toBe(true);
     act(() => toggle.click());
     expect(panel!.hidden).toBe(false);
     expect(panel!.querySelector("textarea")).toBe(reply);
-    expect(reply.value).toBe("Izmišljeni neposlani odgovor");
+    expect(reply.value).toBe("Ogledni neposlani odgovor");
   });
 
   it("moves the work panel into a drawer at 920 px", () => {

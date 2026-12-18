@@ -21,7 +21,7 @@ describe("next.config (LOK-WEB-6)", () => {
     for (const rule of Array.isArray(rewrites) ? rewrites : [])
       if (rule.basePath === false) expect(rule.destination).toMatch(/^https?:\/\//);
     const text = readFileSync(join(import.meta.dirname, "../public/.well-known/security.txt"), "utf8");
-    expect(text).toMatch(/^Contact: mailto:sigurnost@ductura\.org$/m);
+    expect(text).toMatch(/^Contact: mailto:kontakt@ductura\.org$/m);
     expect(text).toMatch(/^Expires: \d{4}-\d{2}-\d{2}T/m);
     expect(text).toMatch(/^Canonical: https:\/\/ductura\.org\/\.well-known\/security\.txt$/m);
   });

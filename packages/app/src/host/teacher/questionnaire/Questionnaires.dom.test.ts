@@ -14,7 +14,7 @@ const course = "c0000000-0000-4000-8000-000000000001";
 const qid = "c0000000-0000-4000-8000-000000000002";
 const q1 = "c0000000-0000-4000-8000-000000000003";
 const q2 = "c0000000-0000-4000-8000-000000000004";
-const item = (state: ListItem["state"], over: Partial<ListItem> = {}): ListItem => ({ id: qid, title: "Izmišljeno istraživanje: navike kompostiranja", state, createdOn: "2026-11-20", questionCount: 2, responseCount: 0, ...over });
+const item = (state: ListItem["state"], over: Partial<ListItem> = {}): ListItem => ({ id: qid, title: "Ogledno istraživanje: navike kompostiranja", state, createdOn: "2026-11-20", questionCount: 2, responseCount: 0, ...over });
 const full = (state: Questionnaire["state"]): Questionnaire => ({ id: qid, courseId: course, title: item(state).title, state, questions: [
   { id: q1, order: 1, kind: "single", text: "Kompostirate li?", options: [{ code: "da", label: "Da" }, { code: "ne", label: "Ne" }], scale: null },
   { id: q2, order: 2, kind: "scale", text: "Koliko ste zadovoljni?", options: null, scale: { min: 1, max: 5 } },
@@ -95,7 +95,7 @@ describe("questionnaire panel", () => {
     expect(host!.textContent).not.toContain(text.empty);
     await click(text.retry);
     expect(host!.textContent).toContain(text.state.open);
-    expect(host!.textContent).toContain("Izmišljeno istraživanje");
+    expect(host!.textContent).toContain("Ogledno istraživanje");
   });
 
   it("an empty list says so only after the server answered", async () => {
@@ -119,7 +119,7 @@ describe("questionnaire panel", () => {
     await click(text.save);
     expect(create).not.toHaveBeenCalled();
     expect(host!.textContent).toContain(text.problem.title);
-    await type(field(text.fieldTitle), "Izmišljeni upitnik");
+    await type(field(text.fieldTitle), "Ogledni upitnik");
     await click(text.save);
     expect(host!.textContent).toContain(text.problem.text);
     await type(field(text.fieldText), "Kompostirate li?");
@@ -127,7 +127,7 @@ describe("questionnaire panel", () => {
     expect(host!.textContent).toContain(text.problem.options);
     await type(field(text.fieldOptions), "Da\nNe");
     await click(text.save);
-    expect(create).toHaveBeenCalledWith(course, { title: "Izmišljeni upitnik", questions: [{ kind: "single", text: "Kompostirate li?", options: [{ code: "da", label: "Da" }, { code: "ne", label: "Ne" }] }] });
+    expect(create).toHaveBeenCalledWith(course, { title: "Ogledni upitnik", questions: [{ kind: "single", text: "Kompostirate li?", options: [{ code: "da", label: "Da" }, { code: "ne", label: "Ne" }] }] });
     expect(host!.textContent).toContain(text.saved);
   });
 

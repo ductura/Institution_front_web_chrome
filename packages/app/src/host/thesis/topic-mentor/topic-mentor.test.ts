@@ -12,7 +12,7 @@ import { section, TopicMentorView } from "./section";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const v = (version: number) => ({ version, title: `Izmišljena tema ${version}`, summary: "Izmišljeni sažetak.", proposedAt: "2026-03-01T10:00:00Z" });
+const v = (version: number) => ({ version, title: `Ogledna tema ${version}`, summary: "Ogledni sažetak.", proposedAt: "2026-03-01T10:00:00Z" });
 const wire = (state: TopicValue["state"] = "proposed", version = 2) => ({
   state, current: state === "none" ? null : v(version), decision: null, history: state === "none" ? [] : [v(1)],
 });
@@ -66,7 +66,7 @@ describe("rules", () => {
     for (const [status, out] of [[401, "signedOut"], [403, "forbidden"], [404, "notFound"], [409, "conflict"], [422, "invalid"], [500, "unknown"]] as const) {
       expect(await decide(fake(() => fail(status)), "d1", "mentor", topic(), "approved", "")).toBe(out);
     }
-    expect(await decide(fake(() => { throw new Error("izmišljena"); }), "d1", "mentor", topic(), "approved", "")).toBe("unknown");
+    expect(await decide(fake(() => { throw new Error("ogledna"); }), "d1", "mentor", topic(), "approved", "")).toBe("unknown");
   });
 });
 
@@ -93,8 +93,8 @@ function type(el: HTMLElement, value: string) {
 describe("view", () => {
   it("the student sees the topic and its history but has no controls", () => {
     const el = mount("student", topic(), fake(() => ok(wire())));
-    expect(el.textContent).toContain("Izmišljena tema 2");
-    expect(el.textContent).toContain("Izmišljena tema 1");
+    expect(el.textContent).toContain("Ogledna tema 2");
+    expect(el.textContent).toContain("Ogledna tema 1");
     expect(button(el, topicMentorHr.approve)).toBeUndefined();
     expect(button(el, topicMentorHr.returnForRework)).toBeUndefined();
     expect(el.querySelector("textarea")).toBeNull();
@@ -112,7 +112,7 @@ describe("view", () => {
     await act(async () => { button(el, topicMentorHr.approve)!.click(); });
     await flush();
     expect(el.textContent).toContain(topicMentorHr.conflict);
-    expect(el.textContent).toContain("Izmišljena tema 3");
+    expect(el.textContent).toContain("Ogledna tema 3");
   });
   it("a decision answered with 404 reloads the section so the frame can hide it", async () => {
     const reload = vi.fn();

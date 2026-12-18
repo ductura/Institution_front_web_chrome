@@ -28,8 +28,8 @@ describe("editor notices", () => {
   });
 
   it("shows the real chapter title as text and offers the corresponding action", () => {
-    const html = renderToStaticMarkup(<EditorNotices notices={[{ kind: "chapter", title: "Izmišljeno <poglavlje> $&", showAll() {} }]} />);
-    expect(html).toContain("„Izmišljeno &lt;poglavlje&gt; $&amp;”.");
+    const html = renderToStaticMarkup(<EditorNotices notices={[{ kind: "chapter", title: "Ogledno <poglavlje> $&", showAll() {} }]} />);
+    expect(html).toContain("„Ogledno &lt;poglavlje&gt; $&amp;”.");
     expect(html).toContain("Prikaži cijeli rad</button>");
     expect(findForbiddenTerms(JSON.stringify(editorNoticesHr), "hr")).toEqual([]);
   });

@@ -20,6 +20,7 @@ const forksOnly = [
   "src/host/editor/comments/ed42.dom.test.ts",
   "src/host/editor/comments/kinds-note.dom.test.ts",
   "src/host/editor/comments/suggestion-host.dom.test.ts",
+  "src/host/editor/comments/suggestion-acceptance.test.ts",
   "src/host/editor/comments/suggestions.dom.test.ts",
   "src/host/editor/evidence-protocol.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",

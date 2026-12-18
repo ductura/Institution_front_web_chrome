@@ -76,7 +76,7 @@ async function record(compute: EvidenceCompute) {
     recorder.record(changeOf(all, "editor", at));
     at += 1000;
   });
-  editor.view.dispatch(editor.state.tr.insertText("Izmišljeni tekst", 1));
+  editor.view.dispatch(editor.state.tr.insertText("Ogledni tekst", 1));
   editor.view.dispatch(editor.state.tr.insertText(" i još malo", editor.state.doc.content.size - 1));
   recorder.close();
   const built = (await recorder.takeSegment(context))!;

@@ -48,7 +48,7 @@ describe("sentenceSpans", () => {
       "Omjer je 0,25.", "Iznos je 1.234,56 eura.", "Drugi je 1,234.56 eura.",
     ]],
     ["titles, initials and page numbers", [
-      "Pišu prof. dr. sc. A. B. Čičak i Lj. Žunić.", "V. Tablicu 3 na str. 14.", "Podaci su izmišljeni.",
+      "Pišu prof. dr. sc. A. B. Čičak i Lj. Žunić.", "V. Tablicu 3 na str. 14.", "Podaci su ogledni.",
     ]],
     ["dotted abbreviations that can end a sentence", [
       "Navodi uzorke, mjere itd.", "Rad o d. o. o. sadrži tablice.", "Zatim navodi uzorke itd. iz drugog rada.",

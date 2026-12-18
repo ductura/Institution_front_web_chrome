@@ -9,8 +9,8 @@ export const FAKE_ROWS: readonly SubmittedRow[] = [
 const DOCUMENT = JSON.stringify({
   schemaVersion: 2, sources: [],
   nodes: [
-    { type: "heading", level: 1, children: [{ type: "text", text: "Izmišljeni naslov" }] },
-    { type: "paragraph", children: [{ type: "text", text: "Izmišljeni odlomak predanog rada." }] },
+    { type: "heading", level: 1, children: [{ type: "text", text: "Ogledni naslov" }] },
+    { type: "paragraph", children: [{ type: "text", text: "Ogledni odlomak predanog rada." }] },
   ],
 });
 

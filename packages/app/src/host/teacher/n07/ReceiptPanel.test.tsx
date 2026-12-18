@@ -8,7 +8,7 @@ import { n07Messages as text } from "./messages.hr";
 // Invented receipt of an invented work.
 const SHA = "fedcba9876543210".repeat(4);
 const view = receiptView({
-  kind: "ready", state: "predano", studentName: "Iva Izmišljena",
+  kind: "ready", state: "predano", studentName: "Iva Ogledna",
   submission: { kind: "potvrdeno", receipt: { payload: {
     receiptSchema: "ductus-submission-receipt-v2", submissionId: "00000000-0000-4000-8000-0000000000c7", evidenceDomainId: "d",
     principalId: "p", assignmentId: "a", assignmentVersion: 1, documentId: "doc", evidencePackageId: "e", revision: 1,

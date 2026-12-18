@@ -23,8 +23,8 @@ const posIn = (e: Editor, index: number) => { let at = 0; e.state.doc.forEach((_
 
 describe("Oznake (ED-102)", () => {
   it("marks the paragraph at the cursor with its words and its chapter", () => {
-    const e = editorWith([h(1, "Uvod"), p(2, "Izmišljeni odlomak o jednoj vrlo dugoj temi koja ne stane.")]);
-    expect(blockAt(e.state.doc, posIn(e, 1))).toMatchObject({ block: id(2), label: "Izmišljeni odlomak o jednoj vrlo…", where: "1 Uvod" });
+    const e = editorWith([h(1, "Uvod"), p(2, "Sintetični odlomak o jednoj vrlo dugoj temi koja ne stane.")]);
+    expect(blockAt(e.state.doc, posIn(e, 1))).toMatchObject({ block: id(2), label: "Sintetični odlomak o jednoj vrlo…", where: "1 Uvod" });
   });
 
   it("marks a paragraph once and says so the second time", () => {

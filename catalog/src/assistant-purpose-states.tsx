@@ -38,7 +38,7 @@ function PickerExample({ state }: { state: CatalogState }) {
 }
 
 /** Invented earlier conversation shown under a notice (read-only). */
-const EARLIER: ReactNode = <p>Izmišljeni raniji odgovor: usporedite dvije metode kompostiranja.</p>;
+const EARLIER: ReactNode = <p>Ogledni raniji odgovor: usporedite dvije metode kompostiranja.</p>;
 
 type StateProps = { busy?: boolean; disabled?: boolean; error?: string; children?: ReactNode };
 function stateEntry(render: (props: StateProps) => ReactNode) {

@@ -38,7 +38,7 @@ const task = (id: string, title: string, dueAt: string) => ({
   id, title, workType: "essay", opensAt: "2026-10-01T08:00:00.000Z", dueAt, currentVersion: 1, enrolledStudents: 3,
 });
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  id: K1, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [task(A1, "Kućno kompostiranje", "2099-12-15T22:59:00.000Z"), task(A2, "Prikaz članka", "2020-11-08T22:59:00.000Z")],
 } as unknown as TeacherCourse;
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
@@ -105,7 +105,7 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
   it("Daniel 8. 12.: the course is a group head and each assignment a card with one link, the rest behind the chevron", async () => {
     const host = await mount();
     const head = host.querySelector(`h2#kolegij-${K1}`)!;
-    expect(head.textContent).toContain("Izmišljeni kolegij");
+    expect(head.textContent).toContain("Ogledni kolegij");
     const cards = [...host.querySelectorAll("ul[role=list] > li")];
     expect(cards.map((card) => card.querySelector("a")?.textContent)).toEqual(["Brz put kroz radove", "Brz put kroz radove"]);
     expect(cards[1]?.textContent).toContain(`${t.due} 8. 11. 2020. u 23:59, ${t.deadlinePassed}`);
@@ -254,7 +254,7 @@ describe("N-01 compact course list", () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE] })));
     });
     // DIZ-MIRNO-KOLEGIJI: calm rows in a named list; one course shows no views.
-    expect(host.querySelector(`ul[aria-label="${t.title}"] li`)?.textContent).toContain("Izmišljeni kolegij");
+    expect(host.querySelector(`ul[aria-label="${t.title}"] li`)?.textContent).toContain("Ogledni kolegij");
     expect(host.querySelector(`[aria-label="${t.viewsLabel}"]`)).toBeNull();
     expect(host.textContent).toContain("2026/2027");
     expect(host.textContent).toContain("2 zadatka");
@@ -295,7 +295,7 @@ describe("N-01 compact course list", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    const quiet = { ...COURSE, id: "k2", name: "Izmišljeni mirni kolegij", assignments: [] };
+    const quiet = { ...COURSE, id: "k2", name: "Ogledni mirni kolegij", assignments: [] };
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST }, h(CourseListCards, { courses: [COURSE, quiet] })));
     });
@@ -312,7 +312,7 @@ describe("N-01 compact course list", () => {
     const bare = [...host.querySelectorAll("button")].find((b) => b.textContent?.includes(t.viewQuiet))!;
     await act(async () => bare.click());
     expect(items()).toBe(1);
-    expect(host.textContent).toContain("Izmišljeni mirni kolegij");
+    expect(host.textContent).toContain("Ogledni mirni kolegij");
   });
 });
 

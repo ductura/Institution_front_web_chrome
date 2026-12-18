@@ -22,7 +22,7 @@ describe("WEB-1111 Mentor panel", () => {
 
   it("only offers roster choices for a teacher with a successfully read course", () => {
     const course: TeacherCourse = {
-      id: "demo-kolegij", name: "Izmišljeni seminar", academicYear: "2026./2027.", aiPolicy: "prohibited", assignments: [],
+      id: "demo-kolegij", name: "Ogledni seminar", academicYear: "2026./2027.", aiPolicy: "prohibited", assignments: [],
     };
     expect(availableMentorCourses("teacher", { kind: "ready", courses: [course] })).toEqual([course]);
     expect(availableMentorCourses("student", { kind: "ready", courses: [course] })).toEqual([]);
