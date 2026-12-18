@@ -11,7 +11,11 @@
 .popup {
   padding: 8px; background: var(--glass-fill), var(--glass-raised); border: 1px solid var(--glass-rim); border-radius: var(--radius-card);
   box-shadow: var(--glass-sheen); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); width: max-content; max-width: 100%;
+  overflow: hidden; animation: popup-grow 0.21s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+/* Daniel 17. 12.: the calendar unfolds in the page and pushes what follows down. */
+@keyframes popup-grow { from { opacity: 0; max-block-size: 0; } to { max-block-size: 30rem; } }
+@media (prefers-reduced-motion: reduce) { .popup { animation: none; } }
 .nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-weight: 600; }
 .grid { border-collapse: collapse; }
 .grid th { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 2px; }
