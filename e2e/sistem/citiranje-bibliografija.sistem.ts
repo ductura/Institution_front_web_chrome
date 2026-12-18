@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { devices, expect, test, type Browser, type Page } from '@playwright/test';
+import { devices, expect, test, type Browser, type Locator, type Page, type Response } from '@playwright/test';
 
 import { webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
@@ -7,8 +7,8 @@ import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
 
 /**
  * IDE-F3-WEB-CITIRANJE-E2E (Ductus#2074): citing and the bibliography to the end on the real stack, on desktop and on
- * a phone. A source is looked up by DOI (on this stack the catalogue is off, so the student is told so and writes the
- * source by hand), cited through "@", kept by the server across a reload, listed in two styles of the catalogue
+ * a phone. A source is looked up by DOI (with the catalogue off the student is told so; with it on the answer is 200 with a
+ * record or none; either way the source is written or checked by hand), cited through "@", kept by the server across a reload, listed in two styles of the catalogue
  * (FPZG, then IEEE set for the institution) and imported as BibTeX. Every person, title and identifier is invented.
  */
 
@@ -67,7 +67,34 @@ async function freshWork(browser: Browser, student: Page, account: 'demo-student
   }
 }
 
-/** "+ Izvor": the DOI first; with the catalogue off the student is told so and the form stays to be filled by hand. */
+/**
+ * Whether the stack's server has a catalogue contact. The server reads SOURCE_LOOKUP_CONTACT; the test is told the
+ * same variable (the stack's own environment), so both modes are covered: without it the catalogue is off, with it on.
+ */
+const catalogueOn = (process.env.SOURCE_LOOKUP_CONTACT ?? '').trim() !== '';
+
+/** The lookup's answer in both modes; either way the form stays open and the rest of the steps are done by hand. */
+async function expectLookupOutcome(dialog: Locator, lookup: Response) {
+  if (!catalogueOn) {
+    // Without SOURCE_LOOKUP_CONTACT the catalogue is off: exactly 503, never another failure.
+    expect(lookup.status(), 'sources/lookup without a catalogue contact answers 503').toBe(503);
+    await expect(dialog.getByText('Dohvat podataka trenutačno nije dostupan. Izvor možete unijeti ručno.')).toBeVisible();
+    return;
+  }
+  // With the contact the catalogue is on: 200 with a record or null, never 503 or another failure.
+  expect(lookup.status(), 'sources/lookup with a catalogue contact answers 200').toBe(200);
+  const body = (await lookup.json()) as { source: unknown };
+  expect(body, 'sources/lookup 200 carries a source field').toHaveProperty('source');
+  if (body.source === null) {
+    await expect(dialog.getByText('Izvor nije pronađen, unesite ga ručno.')).toBeVisible();
+  } else {
+    expect(typeof body.source, 'a found source is a record').toBe('object');
+    // The record becomes a draft of the form, which the student checks and overwrites below.
+    await expect(dialog.getByLabel('Naslov', { exact: true })).not.toHaveValue('');
+  }
+}
+
+/** "+ Izvor": the DOI first; the lookup answers by the catalogue mode and the form is then filled by hand. */
 async function addSource(page: Page, title: string) {
   await dismissGuide(page);
   await openPart(page, 'Izvori');
@@ -78,9 +105,7 @@ async function addSource(page: Page, title: string) {
     page.waitForResponse((r) => r.url() === webOrigin + '/api/v1/sources/lookup' && r.request().method() === 'POST'),
     dialog.getByRole('button', { name: 'Dohvati podatke' }).click(),
   ]);
-  // The local stack and CI run without SOURCE_LOOKUP_CONTACT, so the catalogue is off: exactly 503, never another failure.
-  expect(lookup.status(), 'sources/lookup without a catalogue contact answers 503').toBe(503);
-  await expect(dialog.getByText('Dohvat podataka trenutačno nije dostupan. Izvor možete unijeti ručno.')).toBeVisible();
+  await expectLookupOutcome(dialog, lookup);
   await dialog.getByLabel('Prezime', { exact: true }).fill(AUTHOR.family);
   await dialog.getByLabel('Ime', { exact: true }).fill(AUTHOR.given);
   await dialog.getByLabel('Godina izdanja').fill('2021');
