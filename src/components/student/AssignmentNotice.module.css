@@ -3,13 +3,6 @@
  * app/globals.css. One centred column; the long notice text stays left
  * aligned so it reads as a list. No text below 13 px (e2e at 390 px).
  */
-.screen {
-  align-items: center;
-}
-
-.screen > * {
-  width: 100%;
-}
 
 .notice {
   display: flex;
@@ -255,18 +248,6 @@
   color: var(--error);
 }
 
-.status {
-  text-align: center;
-}
-
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px 20px;
-  align-items: center;
-}
-
 @media (max-width: 640px) {
   .card {
     padding: 20px 18px;
@@ -298,21 +279,6 @@
 }
 
 /* DAN-344 (Archivum S03): the way back to /zadaci, above the notice. */
-.back {
-  margin: 0;
-  font-size: var(--fs-md);
-}
-
-.back a {
-  color: var(--ink-2);
-  text-decoration: none;
-  border-bottom: 1px solid var(--rule);
-}
-
-.back a:hover {
-  color: var(--accent);
-  border-bottom-color: var(--accent);
-}
 
 /* ED-D-SVRHE: the teacher's reason under a purpose the assignment does not allow. */
 .why {

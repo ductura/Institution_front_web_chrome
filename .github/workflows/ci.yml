@@ -437,6 +437,12 @@ jobs:
       - name: Tekst-lint (Croatian interface texts)
         if: matrix.part == 'checks'
         run: pnpm run tekst:lint
+      # ZEL-WEB-MRTVI-KOD: no dead code outside the editor and packages/ui. knip (knip.json)
+      # for files, exports, types and dependencies; scripts/mrtvi-kod for unused classes of
+      # CSS modules and keys of locales/. Every exception names its reason in those files.
+      - name: Dead code (knip, CSS module classes, locale keys)
+        if: matrix.part == 'checks'
+        run: pnpm run mrtvi-kod
       - name: Typecheck of src/client
         if: matrix.part == 'checks' && needs.changes.outputs.client == 'true'
         working-directory: src/client

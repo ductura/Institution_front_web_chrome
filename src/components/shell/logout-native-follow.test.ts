@@ -30,7 +30,6 @@ const SIGN_OUT = /\b(signOut|signOutHere|postLogout)\(|<(LocalLogout|ShellLogout
  * names the exact line, so a new one needs a reason here.
  */
 const ALLOWED_EXITS: Readonly<Record<string, readonly string[]>> = {
-  "src/components/shell/ShellLogout.tsx": ['window.location.assign("/");'],
   "src/components/editor/LocalDocument.tsx": ['window.location.assign("/");'],
   // QA-ODJAVA: leaveFor is the one primitive the client's exits go through. The fallback leaves only after the
   // browser refused the native follow-up (form-action), when the route has already ended the session; it goes
@@ -68,7 +67,6 @@ describe("every confirmed sign-out follows the logout route natively (INT-20c)",
       "packages/app/src/host/SignOut.tsx",
       "packages/app/src/host/editor/save-status/EditorSessionControls.tsx",
       "src/components/shell/ShellSignOut.tsx",
-      "src/components/shell/ShellLogout.tsx",
       "src/components/editor/LocalDocument.tsx",
       "src/client/api.ts",
     ]));
@@ -103,7 +101,7 @@ describe("the guard catches what it is for", () => {
 
   it("an allowed exit counts once per listed line", () => {
     const twice = 'void signOutHere(s, d).then(followLogoutNatively);\nwindow.location.assign("/");\nwindow.location.assign("/");';
-    expect(violations("src/components/shell/ShellLogout.tsx", twice)).toEqual(['exit: window.location.assign("/");']);
+    expect(violations("src/components/editor/LocalDocument.tsx", twice)).toEqual(['exit: window.location.assign("/");']);
   });
 
   it("the native follow passes", () => {

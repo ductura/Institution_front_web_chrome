@@ -1,0 +1,69 @@
+{
+  "css": {
+    "scope": [
+      "packages/app/src/",
+      "src/components/"
+    ]
+  },
+  "locales": {
+    "dir": "locales/",
+    "files": [
+      {
+        "path": "locales/hr.ts",
+        "variable": "hr"
+      },
+      {
+        "path": "locales/en.ts",
+        "variable": "en"
+      }
+    ],
+    "dynamic": [
+      {
+        "branch": "errors",
+        "reason": "Server error texts looked up by the message key of a server answer (server/contracts ERROR_MESSAGE_KEYS)."
+      },
+      {
+        "branch": "statusPage.states",
+        "reason": "StatusView reads t.states[status.components[name]]."
+      },
+      {
+        "branch": "replay.sources",
+        "reason": "Replay source labels looked up by the source name the server sends."
+      },
+      {
+        "branch": "teacher.course.years",
+        "reason": "TeacherCourses reads years[year] for the label of a school year"
+      }
+    ]
+  },
+  "ignore": [
+    {
+      "path": "packages/app/src/host/editor/",
+      "reason": "Editor belongs to Lab-editor; findings listed in the PR (ZEL-WEB-MRTVI-KOD)."
+    },
+    {
+      "path": "src/components/editor/",
+      "reason": "Editor belongs to Lab-editor; findings listed in the PR (ZEL-WEB-MRTVI-KOD)."
+    },
+    {
+      "path": "src/components/home/Home.module.css",
+      "reason": "Read only by the parked src/_cekanje/app/page.tsx, which comes back when it reads through /api/v1."
+    },
+    {
+      "path": "packages/app/src/host/student/home/TasksDesk.module.css",
+      "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
+    },
+    {
+      "path": "packages/app/src/host/student/submission/editor-dialog/SubmitDialog.module.css",
+      "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
+    },
+    {
+      "path": "packages/app/src/host/teacher/n09/Replay.module.css",
+      "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
+    },
+    {
+      "path": "src/components/teacher/TeacherSetup.module.css",
+      "reason": "Open work changes this file (PR or Design Studio train); clean it in ZEL-WEB-MRTVI-KOD-2 after that merges."
+    }
+  ]
+}

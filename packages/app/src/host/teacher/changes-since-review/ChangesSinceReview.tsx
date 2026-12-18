@@ -26,16 +26,6 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    // r.503: "Sljedeća promjena" moves focus through the changed blocks of the list, wrapping at the end.
-  const nextChange = () => {
-    const changed = [...(list.current?.querySelectorAll<HTMLElement>(`li:not([data-change="unchanged"])`) ?? [])];
-    if (changed.length === 0) { setNote(text.noChangeLeft); return; }
-    const at = changed.indexOf(document.activeElement as HTMLElement);
-    const target = changed[(at + 1) % changed.length]!;
-    target.focus();
-    target.scrollIntoView?.({ block: "center" });
-  };
-
   if (!shown) return;
     let active = true;
     void port.read(documentId)

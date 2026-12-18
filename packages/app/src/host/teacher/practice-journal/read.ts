@@ -6,7 +6,7 @@
 import type { createApi, Input } from "@/client/api";
 
 export { readEntries, readPlacements } from "../../student/practice-journal/read";
-export type { EntriesRead, Entry, Placement, PlacementsRead, Signoff } from "../../student/practice-journal/read";
+export type { EntriesRead,  Placement, PlacementsRead,  } from "../../student/practice-journal/read";
 
 type Api = ReturnType<typeof createApi>;
 

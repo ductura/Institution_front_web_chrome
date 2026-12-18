@@ -286,18 +286,6 @@ export async function verifyReceipt(receipt: unknown, keys: readonly PublicKey[]
 const EVIDENCE_RECEIPT_SCHEMA = "ductus-evidence-receipt-v2";
 const MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00(?:\.000)?Z$/;
 
-/** One receipt key of a work's evidence domain, as the export's kljucevi-potvrda.json lists it. */
-export type EvidenceDomainKey = {
-  readonly keyId: string;
-  readonly keyVersion: string;
-  readonly algorithm: string;
-  readonly keyBase64Url: string;
-  readonly evidenceDomainId: string;
-  readonly purpose: string;
-  readonly validTo: string | null;
-  readonly revokedAt: string | null;
-};
-
 export type EvidenceReceiptCheck =
   | { readonly ok: true; readonly payload: Record<string, unknown>; readonly keyId: string }
   | { readonly ok: false; readonly problem: "malformed" | "digest" | "key" | "signature" };
