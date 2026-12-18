@@ -1,5 +1,6 @@
 "use client";
 
+import styles from "./overview.module.css";
 import { n17Messages as text } from "./messages.hr";
 import { statusExportPath, type ExportScope } from "./export";
 
@@ -15,7 +16,8 @@ export default function ExportActions({ scope, id, label, noteId }: { scope: Exp
   if (csv === null || xlsx === null) return null;
   const group = scope === "course" ? text.export.courseGroup(label) : text.export.taskGroup(label);
   return (
-    <div data-testid="n17-export">
+    <div className={styles.exportRow} data-testid="n17-export">
+      {scope === "course" && <h3>{label}</h3>}
       <div className="acts" role="group" aria-label={group}>
         <a className="btn secondary small" href={csv} download aria-label={text.export.csvFor(label)} aria-describedby={noteId}>{text.export.csv}</a>
         <a className="btn secondary small" href={xlsx} download aria-label={text.export.excelFor(label)} aria-describedby={noteId}>{text.export.excel}</a>

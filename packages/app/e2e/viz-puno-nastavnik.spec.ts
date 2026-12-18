@@ -34,6 +34,7 @@ for (const width of [390, 1280]) {
       await teacher(page);
       // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
       await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+      await page.getByText("Upravljanje kolegijima", { exact: true }).click();
       await page.getByRole("button", { name: "Proširi sve" }).click();
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
@@ -78,6 +79,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+      await page.getByText("Rokovi i termini", { exact: true }).click();
       await setTheme(page, theme);
       await expect(main(page).getByText("Rok predaje: 8. 11. 2026. u 23:59")).toBeVisible();
       await expect(main(page).getByText("Za ovo mentorstvo još nema rokova ni termina.")).toBeVisible();

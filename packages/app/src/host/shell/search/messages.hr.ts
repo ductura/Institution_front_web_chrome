@@ -5,13 +5,13 @@ export const searchText = {
   pages: "Stranice",
   labels: {
     student: "Pretraga zadataka, kolegija i obavijesti",
-    teacher: "Pretraga kolegija, zadataka, studenata i stranica",
+    teacher: "Pretraga kolegija, studenata, zadataka, radova i stranica",
     admin: "Pretraga osoba, kolegija i stranica",
     operator: "Pretraga stranica",
   },
   placeholders: {
     student: "Zadatak, kolegij, rad ili rok",
-    teacher: "Kolegij, zadatak ili student",
+    teacher: "Kolegij, student, zadatak ili rad",
     admin: "Osoba, kolegij ili stranica",
     operator: "Naziv stranice",
   },

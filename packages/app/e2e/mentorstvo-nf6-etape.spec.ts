@@ -63,6 +63,7 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   const sent = await serveTeacher(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   const plans = page.getByTestId("mentor-work-plan");
   await expect(plans).toHaveCount(2);
   const first = plans.first();
@@ -72,6 +73,7 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   await expect(first.getByText("Ogledna napomena: proširiti metodu.")).toBeVisible();
   await expect(first.getByText("Ogledni dogovor: dovršiti uvod do idućeg tjedna.")).toBeVisible();
   await expect(first.getByRole("heading", { name: t.agreed.taskList.title })).toBeVisible();
+  await page.locator('button[aria-controls="novo-mentorstvo"]').click();
   // F4-MEN-R01: the card offers the students of the teacher's courses; nothing is sent before the click.
   await expect(page.getByLabel(t.open.student).locator("option", { hasText: "Lana Ogledna" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: t.open.button })).toBeEnabled();
@@ -109,6 +111,7 @@ test("F4-MEN-R01: the mentor opens a mentorship by keyboard; only the 201 says o
   const sent = await serveTeacher(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.locator('button[aria-controls="novo-mentorstvo"]').click();
   const card = page.getByTestId("open-mentorship");
   await card.getByRole("button", { name: t.open.button }).click();
   await expect(page.getByText(t.open.studentRequired)).toBeVisible();
@@ -133,6 +136,7 @@ test("F4-MEN-R01: the mentor opens a mentorship by keyboard; only the 201 says o
 test("F4-MEN-R01: a mentorship of that kind already open is said as the server said it", async ({ page }) => {
   await serveTeacher(page, { status: 409, json: { error: "conflict", code: "conflict" } });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.locator('button[aria-controls="novo-mentorstvo"]').click();
   const card = page.getByTestId("open-mentorship");
   await card.getByLabel(t.open.student).selectOption(S1);
   await card.getByRole("button", { name: t.open.button }).click();
@@ -144,6 +148,7 @@ test("on a phone the mentor's plan has no sideways scroll and no axe findings", 
   await serveTeacher(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   await expect(page.getByTestId("mentor-work-plan")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   for (const theme of ["dark", "light"] as const) {

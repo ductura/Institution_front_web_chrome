@@ -11,7 +11,7 @@ export const myStudentsText = {
 /** NF-6 MK-11: the mentor's overview "Moji studenti" on N-16 (prototype `mentorstva`, card `ms-h`). */
 export const overviewText = {
   title: "Moji studenti",
-  lead: "Prvo je ono što čeka Vas. Stanje opisuje rad i rok, ne studenta; nema poretka po uspjehu ni ocjene aktivnosti.",
+  lead: "Prvo su prikazani radovi koji čekaju Vaš odgovor.",
   caption: "Radovi uz mentora: etapa i tko je na redu",
   colStage: "Etapa",
   filter: "Vrsta rada",

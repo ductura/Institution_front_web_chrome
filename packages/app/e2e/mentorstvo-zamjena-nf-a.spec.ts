@@ -56,6 +56,7 @@ for (const width of [1280, 390]) {
     const sent = await serve(page, "teacher", state, { propose: { status: 201, json: { substitutionId: SUBSTITUTION, status: "pending" } } });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+    await page.locator('button[aria-controls="zamjena"]').click();
     await expect(page.getByRole("heading", { name: t.title })).toBeVisible();
     await expect(page.getByText(t.mine.empty)).toBeVisible();
     for (const theme of ["dark", "light"] as const) {
@@ -92,6 +93,7 @@ for (const width of [1280, 390]) {
 test("a refused proposal is said as refused and the draft stays", async ({ page }) => {
   const sent = await serve(page, "teacher", { rows: [] }, { propose: { status: 409, json: { error: "conflict", code: "conflict" } } });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.locator('button[aria-controls="zamjena"]').click();
   const form = page.getByTestId("substitution-form");
   await form.getByLabel(t.propose.mentorship).selectOption(M1);
   await form.getByLabel(t.propose.substitute).fill(SUBSTITUTE);
@@ -106,6 +108,7 @@ test("a refused proposal is said as refused and the draft stays", async ({ page 
 test("the teacher who substitutes sees the work in substitution with its period", async ({ page }) => {
   await serve(page, "teacher", { rows: [row("substitute", "active")] }, { propose: { status: 500, json: {} } });
   await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.locator('button[aria-controls="zamjena"]').click();
   const held = page.getByTestId("substitution-held");
   await expect(held).toContainText("Završni rad, umjesto: Marija Mentorić");
   await expect(held).toContainText(t.substitute.period("1. 2. 2027. – 28. 2. 2027."));

@@ -181,7 +181,7 @@ test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji kolegiji");
-  await expect(page.getByRole("button", { name: /Ogledni kolegij nastavnika/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Ogledni kolegij nastavnika/ })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   await axe(page);
 

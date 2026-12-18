@@ -1,5 +1,7 @@
 "use client";
 
+import step from "../n04/FirstStep.module.css";
+
 import { useReturnState } from "../../shared/return-state";
 import { useTableVisit } from "../../shared/useTableVisit";
 import { Grouped } from "../../shared/Grouped";
@@ -15,6 +17,8 @@ import {
   afterDeadlineText, allRows, cardDeadline, filteredRows, groupFilterOptions, stateFilterOptions, type N17StateFilter, deadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText,
   unavailablePort, workHref, type N17Card, type N17Port, type N17Row, type N17Read,
 } from "./model";
+import { rosterPath } from "../n04/model";
+import { courseStudentsMessages } from "../n04/messages.hr";
 import { n17Messages as text } from "./messages.hr";
 import ExportActions from "./ExportActions";
 import { exportCourses } from "./export";
@@ -65,15 +69,15 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
     <TeacherPage align="start" title={text.title} lead={text.lead} loading={text.loading} read={teacherRead} retry={retry}
       unavailable={text.unavailable} retryLabel={text.retry} notice={scope}
       ready={(cards) => cards.length === 0 ? (
-        <section className="card center" aria-labelledby="n17-prazno">
+        <section className={step.start} aria-labelledby="n17-prazno">
           <h2 id="n17-prazno">{text.emptyTitle}</h2>
           <p className="note">{text.emptyBody}</p>
           <a className="btn" href={appHref(base, "/nastavnik/zadatak/novi")}>{text.emptyAction}<LinkArrow /></a>
         </section>
       ) : (
         <>
-          <div className="acts" role="group" aria-label={text.filters.label} data-testid="n17-filters">
-            <SegmentedControl slide label="Način prikaza" value={view} onChange={setView}
+          <div className={styles.filters} role="group" aria-label={text.filters.label} data-testid="n17-filters">
+            <SegmentedControl className={styles.view} slide label="Način prikaza" value={view} onChange={setView}
               options={[{ value: "table", label: "Tablica" }, { value: "list", label: "Popis" }]} />
             <Select label={text.filters.stateLabel} options={[...stateFilterOptions(filteredRows(rows, "", group))]} value={stateFilter}
               onChange={(event) => setStateFilter(event.target.value as N17StateFilter)} />
@@ -95,7 +99,12 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
               ))}
             </details>
           )}
-          <Grouped items={cards} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
+          <div className={styles.legend}>
+            <span>{text.filters.state.submitted}</span>
+            <span>{"U pisanju"}</span>
+            <span>{text.other}</span>
+          </div>
+          <Grouped items={cards} summary={items => <SubmissionLine cards={items} group={group} />} label="Po kolegiju" scope="teacher-works" by={card=>card.courseName}
             identity={card=>card.courseId??card.courseName}
             search={card => {
               const title = [card.title, card.courseName].join(" ");
@@ -107,7 +116,7 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
             const shown = (rows: readonly N17Row[]) => filteredRows(rows, stateFilter, group)
               .filter(row => !term || match([card.title, card.courseName, row.name].join(" ")));
             return (
-            <section key={card.assignmentId} className="card" aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
+            <section key={card.assignmentId} className={styles.assignment} aria-labelledby={`n17-${card.assignmentId}`} data-testid="n17-card">
               <h2 id={`n17-${card.assignmentId}`}>{text.cardTitle(card.courseName, card.title)}</h2>
               {cardDeadline(card, Date.now()) === null ? null : <p className="meta">{cardDeadline(card, Date.now())}</p>}
               <div className={`acts ${styles.taskActions}`} role="group" aria-label={`${text.taskActions}: ${card.title}`}>
@@ -121,7 +130,11 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
                   <p className="note" role="alert">{text.cardUnavailable}</p>
                   <div className="acts"><button type="button" className="btn secondary" onClick={retry}>{text.retry}</button></div>
                 </>
-              ) : card.rows.length === 0 ? <p className="note">{text.noStudents}</p> : (
+              ) : card.rows.length === 0 ? (
+                <p className="note">{text.noStudents} {card.courseId && (
+                  <a href={appHref(base, rosterPath(card.courseId))}>{courseStudentsMessages.link}</a>
+                )}</p>
+              ) : (
                 <>
                   <p className="meta">{summaryLine(card.rows)}</p>
                   <MarkedRows table={view === "table"} card={card} rows={shown(card.rows)} active={expanded} base={base} />
@@ -132,6 +145,27 @@ export default function N17Overview({ port = unavailablePort, initialView = "lis
           </Grouped>
         </>
       )} />
+  );
+}
+
+/** Count assignment/student pairs, not distinct people. A missing read must not look like zero submissions.
+ * The state selector filters the detail list, but the ratio always needs all states in its denominator. */
+function SubmissionLine({ cards, group }: { cards: readonly N17Card[]; group: string }) {
+  if (cards.some(card => card.rows === null)) return <small className={styles.total}>{text.missing}</small>;
+  const rows = filteredRows(allRows(cards), "", group);
+  if (!rows.length) return <small className={styles.total}>{text.noneInGroup}</small>;
+  const submitted = rows.filter(row => row.submitted).length;
+  const writing = rows.filter(row => !row.submitted && row.phase === "writing").length;
+  const other = rows.length - submitted - writing;
+  return (
+    <small className={styles.total} data-testid="n17-submission-count">
+      <b className={styles.bar} aria-hidden="true">
+        {submitted > 0 && <i style={{ flex: submitted }} data-kind="submitted" />}
+        {writing > 0 && <i style={{ flex: writing }} data-kind="writing" />}
+        {other > 0 && <i style={{ flex: other }} data-kind="other" />}
+      </b>
+      <b>{text.ratio(submitted, rows.length)}</b>
+    </small>
   );
 }
 

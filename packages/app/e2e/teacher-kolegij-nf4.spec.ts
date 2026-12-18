@@ -220,8 +220,8 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
   await state.selectOption("revision");
   await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toBeVisible();
   await state.selectOption("");
-  await page.getByRole("button", { name: /^Poredak:/ }).click();
-  await page.getByRole("button", { name: /^Po stanju/ }).click();
+  await page.getByRole("button", { name: /^Poredak: / }).click();
+  await page.getByRole("group", { name: "Poredak", exact: true }).getByRole("button", { name: /^Po stanju/ }).click();
   await expect(shown(page)).toHaveText(["Luka Zorić, Grupa 2", "Iva Horvat, Grupa 2", "Ana Babić, Grupa 2"]);
   await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
 });

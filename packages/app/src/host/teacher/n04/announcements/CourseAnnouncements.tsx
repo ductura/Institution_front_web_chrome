@@ -17,6 +17,7 @@ type Note = { readonly tone: "status" | "alert"; readonly bold: string; readonly
 
 export type CourseAnnouncementsProps = {
   readonly courseId: string;
+  readonly closeComposer?: () => void;
   /** The group's page: the announcement is for this group, found by name among the course's groups. */
   readonly groupName?: string;
   readonly port?: AnnouncementsPort;
@@ -25,9 +26,9 @@ export type CourseAnnouncementsProps = {
   readonly signIn?: () => void;
 };
 
-export default function CourseAnnouncements({ courseId, groupName, port = serverPort, read, signIn }: CourseAnnouncementsProps) {
+export default function CourseAnnouncements({ closeComposer, courseId, groupName, port = serverPort, read, signIn }: CourseAnnouncementsProps) {
   const [groups, setGroups] = useState<readonly Group[] | null | undefined>(undefined);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(closeComposer));
   const [previewing, setPreviewing] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -38,6 +39,29 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
   const live = useRef(true);
   const opener = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const surface = useRef<HTMLElement>(null);
+  const lastView = useRef("closed");
+  // A dashboard shortcut opens this course's composer, never the group-specific one.
+  useEffect(() => {
+    if (groupName !== undefined) return;
+    const enter = () => {
+      if (window.location.hash !== "#nova-objava") return;
+      setOpen(true);
+      surface.current?.scrollIntoView?.({ block: "start" });
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    };
+    enter();
+    window.addEventListener("hashchange", enter);
+    return () => window.removeEventListener("hashchange", enter);
+  }, [courseId, groupName]);
+  useEffect(() => {
+    if (groupName !== undefined) return;
+    const view = !open ? "closed" : previewing ? "preview" : "edit";
+    if (lastView.current === view) return;
+    lastView.current = view;
+    if (view === "closed") opener.current?.focus();
+    else surface.current?.querySelector<HTMLElement>(previewing ? "h3" : "form input")?.focus();
+  }, [groupName, open, previewing]);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
   useEffect(() => {
@@ -84,8 +108,12 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
   const options = [{ value: "", label: t.wholeCourse }, ...(groups ?? []).map((g) => ({ value: g.id, label: t.groupOption(g.name) }))];
 
   return (
-    <section aria-label={t.heading} data-testid="nova-objava">
-      {!open && <Button ref={opener} tone="secondary" disabled={groupPageBlocked} onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>}
+    <section ref={surface} aria-label={t.heading} data-testid="nova-objava">
+      <div>
+        {!closeComposer && groupName === undefined && <h2>{open ? t.open : "Komunikacija"}</h2>}
+        {!open && <Button ref={opener} tone={groupName === undefined ? "primary" : "secondary"} disabled={groupPageBlocked}
+          onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>}
+      </div>
       {groupPageBlocked && <p className="note" role="status">{t.groupsUnavailable}</p>}
       {note !== null && (
         <p className="note" role={note.tone === "alert" ? "alert" : "status"} data-testid="objava-poruka"><b>{note.bold}</b>{note.rest === null ? null : <> {note.rest}</>}</p>
@@ -93,7 +121,7 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
       {signedOut && <Button tone="secondary" onClick={goSignIn}>{t.signIn}</Button>}
       {open && !previewing && (
         <form noValidate aria-label={t.heading} data-testid="objava-obrazac" onSubmit={(e) => { e.preventDefault(); toPreview(); }}>
-          <p className="meta">{t.lead}</p>
+          {!closeComposer && <p className="meta">{t.lead}</p>}
           {groupName === undefined && (
             <>
               {groups === undefined && <p className="note" role="status">{t.groupsLoading}</p>}
@@ -110,13 +138,13 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
           {problem !== null && <p className="note" role="alert" id={`${id}-problem`}>{t.problem[problem]}</p>}
           <div className="sb-acts">
             <Button type="submit">{t.preview}</Button>
-            <Button type="button" tone="secondary" onClick={() => { setOpen(false); setProblem(null); opener.current?.focus(); }}>{t.cancel}</Button>
+            <Button type="button" tone="secondary" onClick={() => { closeComposer?.(); setOpen(false); setProblem(null); opener.current?.focus(); }}>{t.cancel}</Button>
           </div>
         </form>
       )}
       {open && previewing && (
         <section aria-label={t.previewHeading} data-testid="objava-pregled">
-          <h3>{t.previewHeading}</h3>
+          <h3 tabIndex={-1}>{t.previewHeading}</h3>
           <p className="meta">{t.previewTarget(targetName)}</p>
           <h4 data-testid="objava-pregled-naslov">{effective.title.trim()}</h4>
           <p style={{ whiteSpace: "pre-line" }} data-testid="objava-pregled-tekst">{effective.body.trim()}</p>
@@ -126,8 +154,8 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
           </div>
         </section>
       )}
-      <AnnouncementList role="teacher" courseId={courseId} groupNames={groupNames} onlyGroupId={fixed?.id ?? null}
-        version={version} {...(read === undefined ? {} : { read })} onSignedOut={() => setSignedOut(true)} />
+      {!closeComposer && <AnnouncementList role="teacher" courseId={courseId} groupNames={groupNames} onlyGroupId={fixed?.id ?? null}
+        version={version} {...(read === undefined ? {} : { read })} onSignedOut={() => setSignedOut(true)} />}
     </section>
   );
 }
