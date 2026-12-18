@@ -5,6 +5,7 @@ import type {
   CanonicalDocumentV4, DocumentNodeV4, DocumentSource, InlineNodeV4, MarkV4, TextNodeV4,
 } from "../../../../../editor-core/src/document/document/index.ts";
 
+import { normalizeUnits, isMultiline } from "../formula/units.ts";
 import { stemHr as m } from "./messages.hr";
 
 /**
@@ -63,7 +64,7 @@ function inline(children: readonly InlineNodeV4[], ctx: Ctx): string {
   return children.map((c) => {
     switch (c.type) {
       case "text": return markText(c.text, c.marks);
-      case "inlineFormula": return `$${c.tex}$`;
+      case "inlineFormula": return `$${normalizeUnits(c.tex)}$`;
       case "footnote": return `\\footnote{${texEscape(c.text)}}`;
       case "crossReference": {
         const kind = ctx.targets.get(c.targetId);
@@ -96,6 +97,16 @@ function table(node: Extract<DocumentNodeV4, { type: "table" }>): string {
   return `\\begin{table}[htbp]\n\\centering\n${caption}\\begin{tabular}{|${"l|".repeat(cols)}}\n\\hline\n${rows.join("\n")}\n\\hline\n\\end{tabular}${source}\n\\end{table}`;
 }
 
+/** A display formula. A multi-line calculation (`align*` with step tags) cannot sit in `equation`, so it stands alone and the label goes on its last step. */
+function formulaBlock(id: string, tex: string): string {
+  const body = normalizeUnits(tex);
+  const label = `\\label{${labelOf("formula", id)}}`;
+  if (!isMultiline(body)) return `\\begin{equation}${label}\n${body}\n\\end{equation}`;
+  const lastTag = body.lastIndexOf("\\tag{");
+  const close = lastTag === -1 ? -1 : body.indexOf("}", lastTag);
+  return close === -1 ? body : `${body.slice(0, close + 1)}${label}${body.slice(close + 1)}`;
+}
+
 const ALIGN = { left: "\\raggedright", center: "\\centering", right: "\\raggedleft" } as const;
 const fraction = (percent: number): string => String(Number((percent / 100).toFixed(2))).replace(/^0\./, ".");
 
@@ -125,7 +136,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
     case "quote": return `\\begin{quote}\n${inline(node.children, ctx)}\n\\end{quote}`;
     case "bulletItem":
     case "orderedItem": return `\\item ${inline(node.children, ctx)}`;
-    case "formula": return `\\begin{equation}\\label{${labelOf("formula", node.id)}}\n${node.tex}\n\\end{equation}`;
+    case "formula": return formulaBlock(node.id, node.tex);
     case "codeBlock": {
       const caption = node.caption ? `,caption={${texEscape(node.caption)}}` : "";
       const lang = node.language ? `,language=${LISTING[node.language]}` : "";

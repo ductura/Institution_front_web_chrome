@@ -147,4 +147,14 @@ describe("style and address", () => {
     expect(entries[0]).toContain("Beta");
     expect(entries[1]).toMatch(/^\[2\]/);
   });
+  it("lists IEEE sources in the IEEE form and Vancouver in the shared form", () => {
+    const a = src(9, "Primjer", "Alfa");
+    const ieee = texCitationsOf(citationStyleOf("ieee")!, [a]);
+    ieee.inText(a);
+    expect(ieee.entry(a)).toMatch(/^\[1\] [A-ZČĆŽŠĐ]\. Primjer, Alfa\./);
+    expect(ieee.entry(a)).not.toContain("(2");
+    const vancouver = texCitationsOf(citationStyleOf("vancouver")!, [a]);
+    vancouver.inText(a);
+    expect(vancouver.entry(a)).toMatch(/^1\. Primjer, \w+ \(\d{4}\) Alfa/);
+  });
 });
