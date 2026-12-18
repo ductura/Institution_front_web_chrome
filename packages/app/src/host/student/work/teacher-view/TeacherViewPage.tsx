@@ -23,6 +23,7 @@ import { DeniedState } from "../../../states/States";
 import { ReadOnlySheetText } from "../../../editor/readonly/ReadOnlySheetText";
 import { momentHr } from "../frame";
 import heading from "./heading.module.css";
+import { TeacherViewMentor } from "./TeacherViewMentor";
 import { teacherViewText as t } from "./messages.hr";
 import { publishedDocumentIdOf, rowsOf } from "./model";
 import StudentFacts, { StudentTimeline, useStudentSummary } from "./StudentFacts";
@@ -134,7 +135,7 @@ export default function TeacherViewPage({ assignmentId: raw }: { assignmentId: s
         <a className={heading.back} href={writeHref}><span aria-hidden="true">←</span>{t.back}</a>
         <h1>{rows?.title ?? t.title}</h1>
         <span className={heading.view}>{t.title}</span>
-      </header><StudentTimeline documentId={reader.documentId} summary={summary} replayHref={replayHref} /></>} workspace={{ header: topBar, details: facts }}
+      </header><StudentTimeline documentId={reader.documentId} summary={summary} replayHref={replayHref} /></>} workspace={{ header: topBar, details: facts, comments: (data) => <TeacherViewMentor {...data} /> }}
       renderText={(document, marks) => <ReadOnlySheetText document={document} marks={marks} />} />;
   }
   const retry = <SheetRetry label={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;
