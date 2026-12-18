@@ -3,7 +3,9 @@
 import type { Command } from "@ductura/ui";
 
 import { requestPanel } from "../layout-prefs/open-panel";
+import { panelSettingsOffered, requestPanelSettings } from "../layout-prefs/panel-settings-request";
 import { requestRevealSection } from "../layout-prefs/reveal-section";
+import { openImportSources } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
 import { requestToolbarAction, toolbarActionOffered } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { dialogOffered, requestDialog } from "./dialog-request";
 import { requestOglView, type OglView } from "./ogl-view-request";
@@ -30,5 +32,10 @@ export function sampleDoorsB(later: Later): Record<string, Door | undefined> {
   // The toolbar owns these two dialogs (the one since the last submission, the citation style and Lektin profile).
   if (toolbarActionOffered("diff")) doors.changes = { run: later(() => { requestToolbarAction("diff"); }) };
   if (toolbarActionOffered("citation")) doors.citationStyle = { run: later(() => { requestToolbarAction("citation"); }) };
+  // "Sadržaj i komentari": the row and subchapter choices of the left panel's settings. "Uvoz izvora": the Literatura list's
+  // own BibTeX/RIS import. "Uskladi literaturu": the Literatura panel, where the list, its gaps and doubles are checked.
+  if (panelSettingsOffered("left")) doors.rowParts = { run: later(() => { requestPanelSettings("left"); }) };
+  doors.importBib = { run: later(() => { openImportSources(); }) };
+  doors.bibliography = { run: later(() => { requestPanel("sources"); }) };
   return doors;
 }

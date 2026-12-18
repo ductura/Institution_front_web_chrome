@@ -8,6 +8,8 @@ import { createEditorExtensionsV2 } from "@/editor";
 import { offerToolbarAction } from "../../../../packages/app/src/host/editor/toolbar/palette-request";
 import { OPEN_PANEL_EVENT } from "../layout-prefs/open-panel";
 import { REVEAL_SECTION_EVENT } from "../layout-prefs/reveal-section";
+import { IMPORT_SOURCES_REQUEST } from "../../../../packages/app/src/host/editor/sources-mention/new-source-request";
+import { panelSettingsOffered, requestPanelSettings } from "../layout-prefs/panel-settings-request";
 
 import { toolSections } from "./all-tools-logic";
 import { commandGlyph, sampleTitle } from "./command-glyphs";
@@ -112,5 +114,33 @@ describe("Svi alati as the sample lists it (ED-OGL-3)", () => {
       expect(find("changes")?.disabled).toBeFalsy();
       expect(find("citationStyle")?.disabled).toBeFalsy();
     } finally { offDiff(); offCite(); }
+  });
+  it("opens the literature import and check through the Literatura panel and its list (ED-OGL-3b)", () => {
+    vi.useFakeTimers();
+    const find = (id: string) => paletteActions(writable(), () => {}).find((a) => a.id === `sample:${id}`);
+    const heard: string[] = [];
+    const panel = (e: Event) => heard.push(`panel:${String((e as CustomEvent<unknown>).detail)}`);
+    const imp = (e: Event) => { e.preventDefault(); heard.push("import"); };
+    document.addEventListener(OPEN_PANEL_EVENT, panel);
+    document.addEventListener(IMPORT_SOURCES_REQUEST, imp);
+    try {
+      expect(find("importBib")?.disabled).toBeFalsy();
+      expect(find("bibliography")?.disabled).toBeFalsy();
+      find("importBib")?.run?.();
+      find("bibliography")?.run?.();
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+      document.removeEventListener(OPEN_PANEL_EVENT, panel);
+      document.removeEventListener(IMPORT_SOURCES_REQUEST, imp);
+    }
+    expect(heard).toEqual(["import", "panel:sources"]);
+  });
+
+  it("offers Sadržaj i komentari only while the left panel settings are on the page", () => {
+    const find = () => paletteActions(writable(), () => {}).find((a) => a.id === "sample:rowParts");
+    expect(panelSettingsOffered("left")).toBe(false);
+    expect(find()?.disabled).toBe(true);
+    expect(requestPanelSettings("left")).toBe(false);
   });
 });
