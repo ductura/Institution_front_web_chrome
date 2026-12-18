@@ -61,9 +61,15 @@ Middleware pušta samo skripte s nonceom iz istog odgovora. Sve što Cloudflare 
 
 Auto Minify je Cloudflare ugasio. Ako postoji, neka ostane isključen, jer bi mijenjao datoteke iza hashiranih imena.
 
-## 5. Adresa klijenta (otvoreno)
+## 5. Adresa klijenta
 
-`src/client/edge-ip.ts` potpisuje stvarnu adresu klijenta za SRV samo kad je `VERCEL=1` (iz `x-vercel-forwarded-for`). Na Renderu iza Cloudflarea to zaglavlje ne postoji, pa sučelje SRV-u ne šalje adresu klijenta. To je isto ponašanje kao prije WEB-IP-LANAC. Pouzdan izvor iza Cloudflarea je `CF-Connecting-IP`, ali samo ako je Render servis dostupan **isključivo** preko Cloudflarea; inače ga klijent može sam napisati. To je zaseban, kritičan zadatak (prijedlog WEB-IP-CLOUDFLARE) i nije dio ovog popisa.
+`src/client/edge-ip.ts` potpisuje stvarnu adresu klijenta za SRV (zajedno s `DUCTURA_EDGE_IP_KEY`). Odakle je uzima:
+
+- na Vercelu (`VERCEL=1`) samo iz `x-vercel-forwarded-for`;
+- na Renderu iza Cloudflarea iz `CF-Connecting-IP`, ali **samo** kad je `DUCTURA_ORIGIN_ONLY_CLOUDFLARE=1` (točno `1`; zadano isključeno, WEB-IP-CLOUDFLARE);
+- inače nigdje, i SRV-u se adresa ne šalje.
+
+`DUCTURA_ORIGIN_ONLY_CLOUDFLARE=1` postavi tek kad je Render servis dostupan **isključivo** preko Cloudflarea (npr. Cloudflare Tunnel ili vatrozid koji pušta samo Cloudflare adrese). Dok se `<servis>.onrender.com` može otvoriti izravno, klijent može sam napisati `CF-Connecting-IP`, pa prekidač ostaje isključen.
 
 ## 6. Provjera nakon prebacivanja
 
