@@ -259,11 +259,15 @@ function OrderMenu({ order, onOrder }: { order: Order; onOrder: (order: Order) =
         <span aria-hidden="true">{t.orders[order]}</span>
         <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
       </button>
-      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} hidden={!open}>
-        {ORDERS.map((value) => (
-          <button key={value} type="button" aria-pressed={order === value}
-            onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
-        ))}
+      {/* Daniel 17. 12.: the orders open in the page and push the list down, as the notifications make room;
+          closed, the row is folded to nothing and inert, so it is neither seen nor reached. */}
+      <div className={styles.pop} id="po-poredak" role="group" aria-label={t.orderLabel} data-open={open} inert={!open}>
+        <div className={styles.popInner}>
+          {ORDERS.map((value) => (
+            <button key={value} type="button" aria-pressed={order === value}
+              onClick={() => { onOrder(value); setOpen(false); toggle.current?.focus(); }}>{t.orders[value]}</button>
+          ))}
+        </div>
       </div>
     </div>
   );

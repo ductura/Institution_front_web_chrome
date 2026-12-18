@@ -164,12 +164,20 @@
   color: var(--ink-2);
 }
 
+/* The time note keeps its state cue as text colour and a clock, no frame and no side bar. */
 .window {
-  padding: 12px 16px;
-  border: 1px solid var(--warn);
-  border-radius: var(--radius);
-  color: var(--ink);
-  text-align: center;
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin: 0;
+  padding: 4px 0 16px;
+  border-bottom: 1px solid var(--rule-2);
+  color: var(--warn);
+  font-weight: 500;
+}
+.window::before {
+  content: "◷" / "";
+  flex: none;
 }
 
 .ack,
@@ -181,12 +189,36 @@
   text-align: center;
 }
 
+/* Daniel 18. 12.: the confirmed assignment is the "Sljedeće" strip of Moji zadaci (Home.module.css .next). */
 .done {
-  padding: 18px 20px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius);
-  background: var(--accent-soft);
+  flex-flow: row wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 4px 0 20px;
+  border-bottom: 1px solid var(--rule-2);
+  text-align: start;
+  color: var(--ink);
 }
+.doneText { flex: 1 1 280px; display: grid; gap: 4px; min-width: 0; }
+.doneText h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
+.doneText p { margin: 0; color: var(--ink-2); }
+.done :global(.btn) { flex: none; min-width: 200px; }
+@media (max-width: 640px) { .done :global(.btn) { flex: 1 1 100%; } }
+
+/* "Ukratko" (Daniel 18. 12.): no dashes; each line a row under a rule, the label in a quiet column. */
+ul.facts { margin: 0; padding: 0; list-style: none; display: block; gap: 0; }
+ul.facts li { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 4px 16px; padding-block: 10px; border-bottom: 1px solid var(--rule-2); }
+ul.facts li:last-child { border-bottom: 0; }
+ul.facts li::before, ul.facts li::marker { content: none; }
+.factLabel { color: var(--ink-2); }
+ul.facts li.factWhole { grid-template-columns: minmax(0, 1fr); padding-inline-start: calc(9rem + 16px); }
+@media (max-width: 640px) { ul.facts li { grid-template-columns: minmax(0, 1fr); } ul.facts li.factWhole { padding-inline-start: 0; } }
+
+/* The ways into the team, Word and peer review: rows under a rule, as the lists of Moji zadaci. */
+.ways { margin: 0; padding: 0; list-style: none; }
+.ways li { border-bottom: 1px solid var(--rule-2); }
+.ways a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding-block: 10px; color: var(--ink); text-decoration: none; }
+.ways a:hover { color: var(--accent); }
 
 .check {
   display: flex;
@@ -262,3 +294,11 @@
 }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card { background: var(--card); } }
+
+/* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule. The glass
+   above stays for the Glass look only. */
+:global(html:not([data-look="Glass"]) [data-page="true"]) .card {
+  padding-inline: 0; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; box-shadow: none;
+}
+:global(html:not([data-look="Glass"]) [data-page="true"]) .card::before,
+:global(html:not([data-look="Glass"]) [data-page="true"]) .card::after { display: none; }

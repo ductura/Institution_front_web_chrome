@@ -20,6 +20,7 @@ export const mentorCardHr = {
     mustOpen: { one: "{n} obvezni komentar otvoren", few: "{n} obvezna komentara otvorena", many: "{n} obveznih komentara otvoreno" },
     mustDone: "svi obvezni komentari su riješeni",
     notSent: "Još nije slan mentoru.",
+    midDeadline: "Prošla je polovica roka (rok {date}, {days}). Pošaljite nacrt mentoru na pregled.",
   },
   actions: {
     giveConsent: "Odobravam predaju",
