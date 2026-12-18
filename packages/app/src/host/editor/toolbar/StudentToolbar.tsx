@@ -686,7 +686,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { kind: "heading", label: "Traka" },
     { id: "customise", label: toolbarBehaviourHr.customise },
     { id: "viewShortcuts", label: toolbarBehaviourHr.viewShortcuts, hint: "Ctrl+/" },
-    { id: "guide", label: "Prvi koraci", hint: "kratak uvod" },
+    { id: "guide", label: "Vodič", hint: "obilazak editora" },
     // The app's own items, not in the prototype's Prikaz.
     { kind: "separator" },
     { id: "first-sentence-help", label: "Prva rečenica" },

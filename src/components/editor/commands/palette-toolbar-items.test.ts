@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// ED-CIJELI: the palette's Posebni znak, Pomoć u tekstu, Prvi koraci and Prilagodi (prototype toolbar2.js CMD).
+// ED-CIJELI: the palette's Posebni znak, Pomoć u tekstu, Vodič and Prilagodi (prototype toolbar2.js CMD).
 // Prilagodi asks the toolbar through its own event; the grey Pomoć u tekstu says why. Invented text.
 import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it, vi } from "vitest";

@@ -152,6 +152,25 @@ describe("tour memory", () => {
     expect(tourSeen(tourKey("student-2"), store)).toBe(false);
   });
 
+  it("keeps the earlier guide's key per account, and showing or Esc writes nothing", () => {
+    const saved = new Map<string, string>();
+    const store = () => ({ getItem: (k: string) => saved.get(k) ?? null, setItem: (k: string, v: string) => void saved.set(k, v) });
+    const a = "a".repeat(64);
+    const b = "b".repeat(64);
+    expect(tourKey(a)).toBe(`ductura:editor-onboarding:v1:${a}`);
+    expect(tourSeen(tourKey(a), store)).toBe(false);
+    expect([...saved.values()]).toEqual([]);
+    const done = vi.fn();
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    act(() => root.render(<SpotlightTour steps={[{ section: "S", title: "T", text: "x", target: "body" }]} onClose={done} />));
+    expect([...saved.values()]).toEqual([]);
+    act(() => root.unmount());
+    markTourSeen(tourKey(a), store);
+    expect(tourSeen(tourKey(a), store)).toBe(true);
+    expect(tourSeen(tourKey(b), store)).toBe(false);
+    expect([...saved.values()]).toEqual(["1"]);
+  });
+
   it("still remembers for this page when storage throws", () => {
     const broken = () => { throw new Error("blocked"); };
     const key = tourKey("student-3");

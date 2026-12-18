@@ -58,6 +58,12 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
     if (el) watch!.observe(el);
     return () => { window.removeEventListener("resize", place); watch?.disconnect(); };
   }, [place, step.target]);
+  // Closing hands the focus back to where it was (the Pomoć button when started from there). Declared before the
+  // effect that moves focus onto the card, so it reads the opener first.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    return () => { if (before && before !== document.body && before.isConnected) before.focus(); };
+  }, []);
   useEffect(() => { card.current?.querySelector<HTMLButtonElement>("[data-next]")?.focus(); }, [index]);
 
   const last = index === steps.length - 1;

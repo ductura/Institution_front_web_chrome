@@ -680,18 +680,6 @@
 /* Prototype `#pop:has(.rsheet)` (editor.css 376): the chapter sheet may take the whole height, not the popover's 60vh. */
 :root[data-editor-look] [role="dialog"]:has(> [data-chapter-sheet]) { max-height: calc(calc(100vh / var(--editor-scale, 1)) - 16px); }
 
-/* Prototype onboarding (.dialog, .muted, .btn; editor.css 150-152, 165, 204-205): line spacing and the 32px buttons. */
-:root[data-editor-look] [data-editor-onboarding="guide"] p:first-child { margin: 12px 0; }
-:root[data-editor-look] [data-editor-onboarding="guide"] p:not(:first-child) { margin: 13.5px 0; }
-:root[data-editor-look] [data-editor-onboarding="guide"] h3 { line-height: 1.5; }
-:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] {
-  box-shadow: none;
-  block-size: 32px; min-block-size: 0; padding: 0 12px; border-radius: 5px !important; font-size: 12.5px; font-weight: 500;
-}
-:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"] { background: transparent; border-color: var(--rule); }
-:root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone="secondary"]:hover { background: var(--hover); }
-@media (max-width: 640px) { :root[data-editor-look] [data-editor-onboarding="guide"] button[data-tone] { block-size: 40px; } }
-
 /* Editor dorada, part 2 (light theme): the paper, the canvas and the edges were nearly one colour (sheet on canvas 1.08:1,
    lines 1.25 to 1.5:1). Only the editor: the canvas is darker and the bars' and cards' lines reach 3:1 on the chrome. The
    sheet itself has no edge (Daniel 7. 12.: like Word, the pages stand apart by colour alone). The selector repeats the global

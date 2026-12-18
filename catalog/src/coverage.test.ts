@@ -77,6 +77,7 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/rich/table-image/CropDialog.tsx", // WEB-10A: awaits the Tiptap node views of table and image.
   "editor/rich/table-image/ImageBar.tsx", // WEB-10A
   "editor/rich/table-image/TableBar.tsx", // WEB-10A
+  "editor/tour/SpotlightTour.tsx", // ED-VODIC: the editor's tour; it lights parts of the real editor, so it is covered by its own DOM test and e2e.
   "editor/triggers/TriggerPopover.tsx",
   "editor/triggers/browser/fixture.tsx",
   "how-it-works/HowItWorks.tsx",
