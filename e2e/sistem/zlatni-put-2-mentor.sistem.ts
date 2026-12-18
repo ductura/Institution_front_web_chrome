@@ -305,6 +305,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
     await test.step('Drugi nastavnik iz iste ustanove ne vidi predaju ni kroz popis ni izravnim otvaranjem', async () => {
       const otherPage = await other.newPage();
       await signInTeacher(otherPage, false);
+      await otherPage.getByText('Upravljanje kolegijima', { exact: true }).click();
       await otherPage.getByRole('button', { name: 'Proširi sve', exact: true }).click();
       await expect(otherPage.getByRole('heading', { name: otherCourse, exact: true })).toBeVisible();
       await expect(otherPage.getByText(title, { exact: true })).toHaveCount(0);
