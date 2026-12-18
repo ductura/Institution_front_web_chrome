@@ -203,7 +203,7 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="meta"] > small[data-card-chapter] {
   display: inline; flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 .8rem/1.28 var(--ff-ui);
 }
-.mentor-tab [data-card-chapter]::before { content: "· "; }
+/* ED-OGL-5: the package's dot before the chapter is left out (no dots); the 8 px gap of the card head separates it. */
 .mentor-tab__ask { display: inline-flex; align-items: center; gap: 8px; }
 .mentor-tab__ask svg { flex: none; }
 /* Odgovori and Doradi stand side by side without a frame; the jump row only shows in the card's "⋯" menu. */
@@ -253,4 +253,16 @@
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__foot { padding-block: 7px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__step { inline-size: 44px; block-size: 44px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__ask { min-block-size: 44px; }
+}
+
+/* ED-OGL-5 (sample mobile.css, max-width 1200 px): the tighter gaps of the tabs, filters, card foot and person row. */
+@media (max-width: 1200px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 10px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { column-gap: 13px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { gap: 9px; }
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] { gap: 10px; }
+}
+/* ED-OGL-5 (sample mobile.css, max-width 760 px): the tab bar is 58 px. */
+@media (max-width: 760px) {
+  :root[data-editor-look] [data-panel-scroll] .right-tabs__list { block-size: 58px; }
 }

@@ -236,4 +236,9 @@ export const leftHr = {
     wholeWork: "Cjelina rada",
     wholeWorkHint: "Zapažanja o radu kao cjelini dolaze s pregledom.",
   },
+  /** ED-OGL-5 (sample `entry resume`): the first row of the Rad panel. */
+  resumeEntry: {
+    title: "Nastavi gdje si stao/la",
+    hint: (number: string, title: string) => `Poglavlje ${number} ${title}`.trim(),
+  },
 } as const;

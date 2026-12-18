@@ -12,6 +12,7 @@ import { SearchField } from "@ductura/ui";
 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { QuietButton } from "../../panels/parts";
 import { SourceExtrasContext } from "./source-extras";
 import styles from "./SourceList.module.css";
 import { filterSources, splitByCitation, summarize, type ListedSource } from "./source-list";
@@ -48,31 +49,32 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
   // The prototype's `.rps` (right.js vSrc): the label in bold, the title under it, "n×" and "Citiraj" in one row; the row's
   // own actions ("Uredi", "Ukloni", the tag) are in what opens under it, as the prototype's `.rps-x`.
   const rowsOf = (rows: readonly T[]) => (
-    <div className={styles.rows}>
+    <div className={styles.sources}>
       {rows.map((item) => {
         const cut = item.entry.indexOf(". ");
         const head = cut > 0 ? item.entry.slice(0, cut) : item.entry;
         const rest = cut > 0 ? item.entry.slice(cut + 2) : "";
         const on = openRow === item.entry;
+        const kind = item.tag ? t.tags[item.tag] : t.kindFallback;
         return (
           // ED-132: "Pokaži u literaturi" finds the row of a citation's source by its entry.
-          <div key={item.entry} className={styles.rps} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
-            <div className={styles.rpsRow}>
-              <button type="button" data-bare="" className={styles.rpsMain} aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>
-                <b>{head}</b>
-                {rest ? <span>{rest}</span> : null}
-              </button>
-              {item.uses ? <span className={styles.rpsN}>{item.uses}×</span> : null}
-              <button
-                type="button"
-                className={styles.cite}
-                aria-label={`${messagesHr.workspace.sources.cite}: ${item.entry}`}
+          // ED-OGL-5 (sample `sourcesPane`): a `section.source` card with the kind and the citation count, the name,
+          // the rest of the entry, "Umetni navod" and "Detalji"; the row's own actions open under "Detalji".
+          <section key={item.entry} className={styles.source} data-literature-entry={item.entry} data-open={on ? "" : undefined}>
+            <small>{item.uses === undefined ? kind : `${kind}, ${t.uses(item.uses)}`}</small>
+            <h4>{head}</h4>
+            {rest ? <p>{rest}</p> : null}
+            <div className={styles.sourceActions}>
+              <QuietButton
+                icon="AtSign"
+                aria-label={`${t.insertCite}: ${item.entry}`}
                 aria-disabled={editable ? undefined : "true"}
                 // A script's click writes nothing (contract on #866).
                 onClick={(event) => { if (event.isTrusted) onCite(item); }}
               >
-                {messagesHr.workspace.sources.cite}
-              </button>
+                {t.insertCite}
+              </QuietButton>
+              <QuietButton icon="ChevronRight" aria-expanded={on} onClick={() => setOpenRow(on ? null : item.entry)}>{t.details}</QuietButton>
             </div>
             {on ? (
               <div className={styles.rpsX}>
@@ -81,7 +83,7 @@ export default function SourceList<T extends ListedSource>({ items, editable, on
                 {item.id !== undefined ? extras.row?.(item.id) : null}
               </div>
             ) : null}
-          </div>
+          </section>
         );
       })}
     </div>

@@ -45,6 +45,8 @@ import { ShellView } from "../editor/shell/ShellView";
 import { RulesHost } from "../editor/rules/RulesHost";
 import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/AssistantRules";
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
+import { AssistantGuidance } from "../editor/assistant-chat/AssistantGuidance";
+import { AssistantHead } from "../editor/assistant-chat/AssistantHead";
 import PdfExport from "../editor/export/PdfExport";
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
@@ -82,7 +84,7 @@ import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
-import { leftSectionsFor, RailFooter, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
 import { startWorkText } from "./start-work/messages.hr";
@@ -265,7 +267,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
-            literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
+            literature={({ documentId }) => <><LiteratureList assignmentId={assignmentId} /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
@@ -275,6 +277,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
+                {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
+                <ResumeEntry workId={assignmentId} editor={editor} />
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
                   replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "mentor")}
                   onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
@@ -304,7 +308,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   documentId={documentId} here={here} session={session} />}
               </>,
               // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
-              assistant: ({ submitted, signedOut, scope }) => <>
+              assistant: ({ editor: assistEditor, submitted, signedOut, scope }) => <>
+                <AssistantHead />
+                <AssistantGuidance editor={assistEditor} assignmentId={assignmentId} />
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
