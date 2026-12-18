@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/react";
 import { requestRevisionAction } from "../review/revision-action";
 import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
 import { requestSampleA, sampleAOffered } from "./sample-a-request";
+import { dialogOffered, requestDialog } from "./dialog-request";
 import { sampleAHr as text } from "./sample-a.messages.hr";
 
 export type SampleDoor = { run?: () => void; hint?: string; disabled?: boolean };
@@ -58,7 +59,8 @@ export function sampleDoorsA(editor: Editor, later: (fn?: () => void) => (() => 
     editWork: { hint: text.hint.needsServer, disabled: true },
     // The shell's reading view and the panel layout belong to the steps ED-OGL-1 (ljuska) and ED-OGL-7 (alati).
     "mode:read": { hint: text.hint.modeRead, disabled: true },
-    panels: { hint: text.hint.panels, disabled: true },
+    // "Prilagodi panele" (ed/ogl-alati PanelsDialog) is opened from the reading dialog, which has no id of its own: go there.
+    panels: dialogOffered("reading") ? { run: later(() => { requestDialog("reading"); }), hint: text.hint.panels } : { hint: text.hint.panels, disabled: true },
     role: teacher ? { run: later(() => { teacher.click(); }) } : { hint: text.hint.noLink, disabled: true },
   };
 }
