@@ -180,7 +180,9 @@ describe("restore through the editor's save path (PIL-D7-OBNOVA)", () => {
     expect(other.net.calls).toHaveLength(1);
   });
 
-  it("ORIG-VRSTA-WEB: the restored text keeps no kind of origin; a plain insert with no key is unknown_input", async () => {
+  // ORIG-VRACANJE-WEB: the restore is the application's own change, never input without a key; the kinds of the
+  // restored text come from the restored revision's ranges (origin/restore.test.ts), with none unknown_input.
+  it("ORIG-VRACANJE-WEB: a restore is the application's change, not input without a key; a plain insert with no key is unknown_input", async () => {
     const { session } = setup();
     await session.load();
     const sheet = sheetFor(session);

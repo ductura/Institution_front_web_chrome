@@ -31,6 +31,10 @@ function serving(heads: number[], { status = 200, record }: {
       return Response.json(listed(...Array.from({ length: head }, (_, i) => i + 1)));
     }
     if (path === "/api/v1/works/rad-1/versions/1") return Response.json({ revision: 1, document: VERSION_1 });
+    // ORIG-VRACANJE-WEB: the ranges of origin of the restored revision (none stored for version 1 here).
+    if (path === "/api/v1/works/rad-1/origin-segments" && new URL(String(url)).searchParams.get("revision") === "1") {
+      return Response.json({ revision: 1, segments: [] });
+    }
     if (path === "/api/v1/works/rad-1/restores" && init?.method === "POST") {
       const body = JSON.parse(String(init.body)) as { fromRevision: number; revision: number };
       return record ? record(body) : Response.json({ outcome: "recorded", revision: body.revision });
@@ -87,7 +91,7 @@ describe("restore real port (PIL-D7-OBNOVA)", () => {
     }));
     const outcome = await clientRestorePort(fakeEditor({ isolate }), createApi({ baseUrl, fetchImpl })).restore("rad-1", 1, 3);
     expect(outcome).toEqual({ kind: "saved" });
-    expect(isolate).toHaveBeenCalledWith(restorableDocument(VERSION_1), 3, 0, 1);
+    expect(isolate).toHaveBeenCalledWith(restorableDocument(VERSION_1), 3, 0, 1, []);
     expect(recordRestore).toHaveBeenCalledOnce();
     expect(records(fetchImpl)).toEqual([]);
   });
@@ -387,16 +391,18 @@ describe("restore real port (PIL-D7-OBNOVA)", () => {
   it("the port reaches only the version reads and the exact restore label route; document writing stays in the saver", async () => {
     const fetchImpl = serving([3]);
     await clientRestorePort(fakeEditor(), createApi({ baseUrl, fetchImpl })).restore("rad-1", 1, 3);
-    expect(paths(fetchImpl)).toEqual(["GET /api/v1/works/rad-1/versions", "GET /api/v1/works/rad-1/versions/1", "POST /api/v1/works/rad-1/restores"]);
+    expect(paths(fetchImpl)).toEqual(["GET /api/v1/works/rad-1/versions", "GET /api/v1/works/rad-1/versions/1", "GET /api/v1/works/rad-1/origin-segments", "POST /api/v1/works/rad-1/restores"]);
     const imports = (file: string) => [...readFileSync(join(import.meta.dirname, file), "utf8").matchAll(/from\s+"([^"]+)"/g)].map((m) => m[1]).sort();
     expect(imports("client-port.ts")).toEqual([
-      "../../../../../../../src/client/api.ts", "../../../../../../../src/client/time-machine.ts", "../../../../../../../src/client/revision-restore.ts",
+      "../../../../../../../src/client/api.ts", "../../../../../../../src/client/origin-segments.ts", "../../../../../../../src/client/time-machine.ts", "../../../../../../../src/client/revision-restore.ts",
       "./model", "@/domain/document", "@/components/editor/evidence-session", "@/components/editor/isolated-edit", "@/domain/forensics/jcs", "@/editor",
     ].sort());
-    // The editor bridge sends nothing itself: no src/client module, only the editor's own provider, and the origin
+    // The editor bridge sends nothing itself: no src/client call, only the editor's own provider, and the origin
     // registry that marks a restored version as no one's typing (ORIG-VRSTA-WEB). It calls no route itself.
+    // Its one src/client import is a type (the shape of a stored range), never a call.
+    expect(readFileSync(join(import.meta.dirname, "restore-editor.ts"), "utf8")).toContain('import type { OriginSegment } from "@/client/origin-segments";');
     expect(imports("restore-editor.ts")).toEqual([
-      "./client-port", "@/components/editor/LocalDocument", "@/components/editor/origin/origin-tracker", "@/components/editor/evidence-session",
+      "./client-port", "@/client/origin-segments", "@/components/editor/LocalDocument", "@/components/editor/origin/origin-tracker", "@/components/editor/evidence-session",
       "@/components/editor/isolated-edit", "@/domain/forensics/jcs", "@/editor", "@tiptap/core", "@tiptap/pm/state", "react",
     ].sort());
   });
