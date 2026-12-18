@@ -87,8 +87,21 @@
 :global([data-editor-look]) .commands .entry span { font-size: 14.4px; }
 :global([data-editor-look]) .search { margin-bottom: 4px; }
 
-/* mobile.css: the sheet at 760 px and below (the frame itself belongs to Dialog), 382 px and the short landscape case */
+/* Keyboard focus: a gold ring on the X and every control of the sample dialogs (Daniel 18. 12.); the mouse look stays the sample's. */
+:global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) :is(header > button, .primary, .quiet, .field :is(input, textarea, select)):focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+
+/* mobile.css: the sheet at 760 px and below, 382 px and the short landscape case */
 @media (max-width: 760px) {
+  /* #modal[open]: a bottom sheet over the full width, rounded on top only; it overrides Dialog's centred card, only in the sample dialogs */
+  /* :root:root outweighs Dialog's .dialog.sheet.wide width rule */
+  :global(:root:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) {
+    width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); margin: auto 0 0; inset: auto 0 0 0; border-radius: 20px 20px 0 0;
+  }
+  :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header { padding: 11px 15px 11px 18px; }
+  :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header > h2 { font-size: 17.6px; }
+  :global(:root[data-editor-look] dialog[aria-modal="true"][open]):has(.scope) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
   :global([data-editor-look]) .field :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), textarea, select) { font-size: 16px; }
   :global([data-editor-look]) :is(.primary, .soft, .quiet, .entry) { min-height: 40px; }
   :global([data-editor-look]) .foot { gap: 6px; }
