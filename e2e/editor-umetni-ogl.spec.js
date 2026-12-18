@@ -39,7 +39,7 @@ if (process.env.DUCTURA_STOG === '1') {
     });
 
     test('Uredi tablicu mijenja broj redaka i stupaca tablice u kojoj je kursor', async ({ page }) => {
-      await typeParagraph(page, 'Izmišljeni odlomak prije tablice');
+      await typeParagraph(page, 'Ogledni odlomak prije tablice');
       await chooseInsert(page, /^Tablica/);
       const insert = page.getByRole('dialog', { name: 'Tablica', exact: true });
       await insert.getByLabel(/^Broj redaka/).fill('2');
@@ -61,15 +61,15 @@ if (process.env.DUCTURA_STOG === '1') {
     });
 
     test('Poveznica: polje Tekst i Ukloni poveznicu zadržava tekst', async ({ page }) => {
-      await typeParagraph(page, 'Izmišljeni odlomak s poveznicom');
+      await typeParagraph(page, 'Ogledni odlomak s poveznicom');
       // Nothing is selected, so the dialog asks for the text of the link as well.
       await chooseInsert(page, /^Poveznica/);
       const dialog = page.getByRole('dialog', { name: 'Poveznica', exact: true });
-      await dialog.getByLabel('Tekst', { exact: true }).fill('izmišljena stranica');
+      await dialog.getByLabel('Tekst', { exact: true }).fill('ogledna stranica');
       await dialog.getByLabel('Poveznica', { exact: true }).fill('https://primjer.hr/stranica');
       await dialog.getByRole('button', { name: 'Umetni', exact: true }).click();
       await expect(dialog).toBeHidden();
-      const link = editorOf(page).locator('a', { hasText: 'izmišljena stranica' });
+      const link = editorOf(page).locator('a', { hasText: 'ogledna stranica' });
       await expect(link).toHaveAttribute('href', 'https://primjer.hr/stranica');
 
       // With the caret in the link the dialog offers to take it off and keep the text.
@@ -77,12 +77,12 @@ if (process.env.DUCTURA_STOG === '1') {
       await chooseInsert(page, /^Poveznica/);
       await dialog.getByRole('button', { name: 'Ukloni poveznicu', exact: true }).click();
       await expect(dialog).toBeHidden();
-      await expect(editorOf(page).locator('a', { hasText: 'izmišljena stranica' })).toHaveCount(0);
-      await expect(editorOf(page).getByText('izmišljena stranica')).toBeVisible();
+      await expect(editorOf(page).locator('a', { hasText: 'ogledna stranica' })).toHaveCount(0);
+      await expect(editorOf(page).getByText('ogledna stranica')).toBeVisible();
     });
 
     test('Dopuni strukturu rada dodaje samo naslove koji nedostaju i ne dira tekst', async ({ page }) => {
-      const text = 'Izmišljeni odlomak koji ostaje na mjestu';
+      const text = 'Ogledni odlomak koji ostaje na mjestu';
       await typeParagraph(page, text);
       await chooseInsert(page, /^Dopuni strukturu rada/);
       const dialog = page.getByRole('dialog', { name: 'Struktura rada', exact: true });
@@ -103,17 +103,17 @@ if (process.env.DUCTURA_STOG === '1') {
     });
 
     test('Dopuni mjesto zamjenjuje oznaku [?] upisanim tekstom', async ({ page }) => {
-      await typeParagraph(page, 'Izmišljena tvrdnja treba izvor');
+      await typeParagraph(page, 'Ogledna tvrdnja treba izvor');
       await chooseInsert(page, 'Za provjeru');
       await expect(editorOf(page)).toContainText('[?]');
 
       await chooseInsert(page, 'Dopuni mjesto');
       const dialog = page.getByRole('dialog', { name: 'Dopuni mjesto', exact: true });
       await expect(dialog.getByRole('button', { name: 'Potvrdi', exact: true })).toBeDisabled();
-      await dialog.getByLabel('Što dolazi na označeno mjesto?').fill('(Izmišljeni autor, 2020)');
+      await dialog.getByLabel('Što dolazi na označeno mjesto?').fill('(Ogledni autor, 2020)');
       await dialog.getByRole('button', { name: 'Potvrdi', exact: true }).click();
       await expect(dialog).toBeHidden();
-      await expect(editorOf(page)).toContainText('(Izmišljeni autor, 2020)');
+      await expect(editorOf(page)).toContainText('(Ogledni autor, 2020)');
       await expect(editorOf(page)).not.toContainText('[?]');
     });
   });

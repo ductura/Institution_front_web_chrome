@@ -280,6 +280,10 @@ function sameIds(editor: { state: Pick<Editor["state"], "doc"> }, doc: SheetDocu
  * interop; the v1 sheet exactly as before). KR-V4-WEB: a v4 sheet the same
  * way with the v4 interop.
  */
+export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
+  if (sheet === 4 || sheet === 5) {
+    // ED-OGL-POPISI: a v5 sheet projects with the v5 interop, everything else as v4.
+    const candidate = sheet === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
     return { doc: candidate.doc, words: documentWordCountV4(candidate.doc) };
   }

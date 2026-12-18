@@ -138,7 +138,7 @@ describe("addMissingStructure (ED-OGL-4)", () => {
   const titles = (e: Editor) => { const out: string[] = []; e.state.doc.forEach((n) => { if (n.type.name === "heading") out.push(n.textContent); }); return out; };
 
   it("adds only the headings a work lacks, in the skeleton's order, and leaves its paragraphs alone", () => {
-    const e = v4([head("Moj naslov", 1), head("Uvod"), para("Izmišljeni uvodni tekst."), head("Zaključak"), para("Izmišljeni kraj.")]);
+    const e = v4([head("Moj naslov", 1), head("Uvod"), para("Ogledni uvodni tekst."), head("Zaključak"), para("Ogledni kraj.")]);
     const added = addMissingStructure(e, base);
     expect(added).toBeGreaterThan(0);
     const heads = titles(e);
@@ -147,8 +147,8 @@ describe("addMissingStructure (ED-OGL-4)", () => {
     expect(heads.indexOf("Razrada")).toBeGreaterThan(heads.indexOf("Uvod"));
     expect(heads.indexOf("Razrada")).toBeLessThan(heads.indexOf("Zaključak"));
     expect(heads.at(-1)).toBe("Literatura");
-    expect(e.getText()).toContain("Izmišljeni uvodni tekst.");
-    expect(e.getText()).toContain("Izmišljeni kraj.");
+    expect(e.getText()).toContain("Ogledni uvodni tekst.");
+    expect(e.getText()).toContain("Ogledni kraj.");
   });
   it("adds nothing the second time", () => {
     const e = v4([head("Moj naslov", 1), para("Tekst.")]);

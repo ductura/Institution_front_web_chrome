@@ -109,10 +109,10 @@ describe("TextMenu", () => {
     await mount();
     select(1, 11);
     await act(async () => { requestSelectionAction("caseUp"); });
-    expect(editor!.state.doc.textContent).toBe("IZMIŠLJENA rečenica o vrtu.");
+    expect(editor!.state.doc.textContent).toBe("SINTETIČNA rečenica o vrtu.");
     select(1, 11);
     await act(async () => { requestSelectionAction("caseLow"); });
-    expect(editor!.state.doc.textContent).toBe("izmišljena rečenica o vrtu.");
+    expect(editor!.state.doc.textContent).toBe("sintetična rečenica o vrtu.");
     const before = editor!.state.doc.toJSON();
     await act(async () => { requestSelectionAction("moveParagraphUp"); });
     expect(editor!.state.doc.toJSON()).toEqual(before);

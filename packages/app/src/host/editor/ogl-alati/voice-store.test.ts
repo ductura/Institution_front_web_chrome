@@ -11,7 +11,7 @@ import { VOICE_KEY, chosenVoice, forgetVoice, getVoiceURI, loadVoice, saveVoice,
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const hr: SpeechVoice = { lang: "hr-HR", name: "Izmišljeni glas", voiceURI: "hr-1" };
+const hr: SpeechVoice = { lang: "hr-HR", name: "Ogledni glas", voiceURI: "hr-1" };
 const hr2: SpeechVoice = { lang: "hr_HR", name: "Drugi glas", voiceURI: "hr-2" };
 const en: SpeechVoice = { lang: "en-GB", name: "Another voice", voiceURI: "en-1" };
 
@@ -57,7 +57,7 @@ describe("the chosen voice reaches the utterance", () => {
       speechSynthesis: { speak: (u: never) => void spoken.push(u), cancel: () => undefined, pause: () => undefined, resume: () => undefined, getVoices: () => [hr, hr2] },
     };
     const reader = createReadAloud({}, host, undefined, () => "hr-2");
-    reader.start("Izmišljena rečenica.");
+    reader.start("Ogledna rečenica.");
     expect(spoken[0]?.voice).toBe(hr2);
   });
 });

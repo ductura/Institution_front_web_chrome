@@ -59,7 +59,7 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
   it("ED-OGL-4: the typed text replaces the selection and carries the link", () => {
     const e = make();
     expect(applyLink(e, "primjer.invalid", { from: 12, to: 17 }, "novi izvor")).toBe("done");
-    expect(e.getText()).toBe("Izmišljeni novi izvor na mreži.");
+    expect(e.getText()).toBe("Ogledni novi izvor na mreži.");
     expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
   });
   it("ED-OGL-4: with nothing selected the typed text is written at the caret as a link", () => {
@@ -71,6 +71,6 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
   it("ED-OGL-4: a refused address leaves the text untouched", () => {
     const e = make();
     expect(applyLink(e, "javascript:alert(1)", { from: 12, to: 17 }, "novi izvor")).toBe("invalid");
-    expect(e.getText()).toBe("Izmišljeni izvor na mreži.");
+    expect(e.getText()).toBe("Ogledni izvor na mreži.");
   });
 });

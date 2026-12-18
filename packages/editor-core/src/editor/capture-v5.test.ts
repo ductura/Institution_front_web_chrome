@@ -103,7 +103,7 @@ describe("document v5 capture and replay", () => {
 
   it("replays alignment, indent and strike", async () => {
     const { built, replayed } = await run((_editor, state, record) => {
-      record(state().tr.insertText("Izmišljeni tekst", 1));
+      record(state().tr.insertText("Ogledni tekst", 1));
       record(state().tr.setNodeMarkup(0, undefined, { ...state().doc.child(0).attrs, align: "center", indent: 2 }));
       record(state().tr.addMark(1, 6, state().schema.marks.strike!.create()));
       record(state().tr.addMark(1, 6, state().schema.marks.underline!.create()));
@@ -169,7 +169,7 @@ describe("document v5 capture and replay", () => {
       schemaVersion: 5 as const, sources: [], nodes: [
         { type: "paragraph", id: "11111111-1111-4111-8111-111111111111", align: "justify", indent: 1, children: [{ type: "text", text: "a", marks: ["strike"] }] },
         { type: "bulletItem", id: "22222222-2222-4222-8222-222222222222", level: 2, children: [{ type: "text", text: "b", marks: [] }] },
-        { type: "image", id: "33333333-3333-4333-8333-333333333333", widthPercent: 50, align: "center", landscape: false, alt: "Izmišljeni opis" },
+        { type: "image", id: "33333333-3333-4333-8333-333333333333", widthPercent: 50, align: "center", landscape: false, alt: "Ogledni opis" },
         { type: "table", id: "44444444-4444-4444-8444-444444444444", rows: [["a"]], header: true, stripes: false, landscape: false },
       ],
     };

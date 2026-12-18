@@ -11,7 +11,7 @@ import { COMMAND_GROUP, PALETTE_GROUPS } from "./palette-groups";
 
 function editorWith(editable: boolean) {
   return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
-    type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1" }, content: [{ type: "text", text: "Izmišljen tekst." }] }] } });
+    type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-ccccccccccc1" }, content: [{ type: "text", text: "Ogledan tekst." }] }] } });
 }
 
 describe("palette groups and search (ED-OGL-3)", () => {
