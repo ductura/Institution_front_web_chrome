@@ -72,7 +72,7 @@ import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
 import { TypewriterHost } from "../editor/ogl-alati/TypewriterHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
-import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
+import { QuietWritingSession } from "../editor/writing-session/WritingSessionHost";
 import { WritingPaceCard } from "../editor/writing-pace/WritingPaceCard";
 import { studentFeed } from "../editor/comments/student-feed";
 import { CommentCardHost } from "../editor/comments/CommentCard";
@@ -323,9 +323,6 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
-              // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
-              footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
-                : <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} />,
               // ED-71: "Prikaz › Sadržaj na listu" puts the table of contents on the sheet above the text.
               // ED-79: "Dijelovi rada › Popis kratica" puts the list of abbreviations under it.
               sheetTop: ({ editor, scope, documentId }) => <>
@@ -348,6 +345,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
+              {/* ED-77, ED-OGL: "Sesija pisanja" has no row in the right panel (the sample has none); "Pronađi alat" asks it,
+                  the rail's "Današnji cilj" shows it. Kept on this device under the person's scope. */}
+              <QuietWritingSession scope={scope} workId={assignmentId} />
               {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
               <PasteSourceHost documentId={documentId} />
               {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
