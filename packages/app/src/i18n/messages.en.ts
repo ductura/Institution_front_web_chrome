@@ -53,6 +53,17 @@ export const profileEn: ProfileMessages = {
     calendars: { tjedan: "Week", mjesec: "Month", popis: "List" },
     showCompleted: "Show completed works and tasks",
   },
+  shortcuts: {
+    heading: "Shortcuts",
+    hint: "Keyboard shortcuts for the whole app. The settings are kept on your account. The editor's shortcuts are set in the editor.",
+    enabled: "Keyboard shortcuts on",
+    singleKey: "Single-key shortcuts (?)",
+    singleKeyNone: "The alternative layout has no single-key shortcuts.",
+    preset: "Shortcut layout",
+    presets: { standardni: "Standard", zamjenski: "Alternative, with the Alt key" },
+    presetHint: "The alternative layout is for keyboards on which \"/\" and \"?\" need Shift or AltGr.",
+    now: "Current shortcuts",
+  },
   display: {
     heading: "Appearance",
     hint: "The appearance is remembered in this browser only. Set it again on another device.",

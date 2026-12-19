@@ -44,6 +44,17 @@ export const profileHr = {
     calendars: { tjedan: "Tjedan", mjesec: "Mjesec", popis: "Popis" },
     showCompleted: "Prikaži završene radove i zadatke",
   },
+  shortcuts: {
+    heading: "Prečaci",
+    hint: "Prečaci tipkovnice za cijelu aplikaciju. Postavke se spremaju na Vašem računu. Prečace editora mijenja editor.",
+    enabled: "Prečaci tipkovnice uključeni",
+    singleKey: "Prečaci jednom tipkom (?)",
+    singleKeyNone: "Zamjenski raspored nema prečaca jednom tipkom.",
+    preset: "Raspored prečaca",
+    presets: { standardni: "Standardni", zamjenski: "Zamjenski, s tipkom Alt" },
+    presetHint: "Zamjenski raspored je za hrvatsku tipkovnicu, na kojoj „/” i „?” traže Shift ili AltGr.",
+    now: "Trenutni prečaci",
+  },
   display: {
     heading: "Izgled",
     hint: "Izgled se pamti samo u ovom pregledniku. Na drugom uređaju postavite ga ponovno.",
