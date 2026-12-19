@@ -88,6 +88,7 @@ export const pageLabelsHr = {
   systemHealth: "Stanje sustava",
   infrastructure: "Infrastruktura",
   systemEvents: "Događaji sustava",
+  consoleLog: "Dnevnik radnji konzole",
   operatorLog: "Dnevnik radnji operatera",
   systemAlarms: "Alarmi i incidenti",
   securityKey: "Sigurnosni ključ",
