@@ -104,8 +104,8 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
           </>
         ) : null}
         {/* ED-86: both choices stay visible, and cannot be made, until the server's version is read. */}
-        <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} aria-label={t.takeServer} onClick={() => void choose("server")} disabled={working || !ready} />
-        <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} aria-label={t.keepLocal} onClick={() => void choose("mine")} disabled={working || !ready} />
+        <OglEntry icon="CloudCheck" title={t.takeServer} small={t.takeServerHelp} onClick={() => void choose("server")} disabled={working || !ready} />
+        <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} onClick={() => void choose("mine")} disabled={working || !ready} />
         {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
         {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
         <div className={oglStyles.foot}>
