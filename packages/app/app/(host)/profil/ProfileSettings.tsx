@@ -14,6 +14,7 @@ import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileF
 import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
 import { RegionSettings } from "../../../src/host/settings/region/RegionSettings";
 import { ViewDefaultsSettings } from "../../../src/host/settings/views/ViewDefaultsSettings";
+import { ShortcutsSettings } from "../../../src/host/settings/shortcuts/ShortcutsSettings";
 import { shellRole } from "../../../src/routes";
 import type { ShellRole } from "../../../../../src/components/shell/nav.ts";
 import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSettings";
@@ -51,6 +52,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
 
         {/* POST-WEB-ZADANI-PRIKAZI-IZGLED: the page after sign-in and the default views of the lists. */}
         <ViewDefaultsSettings role={role} />
+
+        {/* POST-WEB-PRECACI-IZGLED: the shell's keyboard shortcuts, on or off, single key and layout. */}
+        <ShortcutsSettings />
 
         {/* STU-POSTAVKE-PRIKAZA: text size, theme, motion, contrast and spacing, kept in this browser. */}
         <DisplaySettings />
