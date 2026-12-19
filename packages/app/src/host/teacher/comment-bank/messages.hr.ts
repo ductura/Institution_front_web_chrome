@@ -26,6 +26,8 @@ export const commentBankMessages = {
   removed: "Komentar je uklonjen iz banke.",
   kinds: { must: "Obavezno", sugg: "Prijedlog", q: "Pitanje", praise: "Pohvala" },
   retry: "Pokušaj ponovno",
+  categories: { structure: "Struktura", citation: "Citiranje", language: "Jezik", content: "Sadržaj" },
+  noCategory: "Bez kategorije",
   kindFilter: "Vrsta komentara",
   allKinds: "Sve vrste",
   insert: "Umetni u komentar",
@@ -52,5 +54,6 @@ export const commentBankMessages = {
     textTooLong: "Tekst unosa može imati najviše 2000 znakova.",
     labelTooLong: "Oznaka može imati najviše 40 znakova.",
     labelInvalid: "Oznaka ne smije sadržavati upravljačke znakove.",
+    categoryInvalid: "Odaberite jednu od ponuđenih kategorija.",
   },
 } as const;

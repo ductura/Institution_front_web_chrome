@@ -18,13 +18,29 @@ export type WorkComment = {
 export type BankKind = "must" | "sugg" | "q" | "praise";
 export const BANK_KINDS: readonly BankKind[] = ["must", "sugg", "q", "praise"];
 
-/** `title` is the kind's Croatian name; `label` is the teacher's own short label, or null. */
+/** What a bank entry is about (NTE-BAN-1); null is an entry without a category, as every entry saved before it was. */
+export type BankCategory = "structure" | "citation" | "language" | "content";
+export const BANK_CATEGORIES: readonly BankCategory[] = ["structure", "citation", "language", "content"];
+
+export const isBankCategory = (value: unknown): value is BankCategory =>
+  typeof value === "string" && (BANK_CATEGORIES as readonly string[]).includes(value);
+
+/** A category filter: one category, only entries without one ("none"), or any (null). */
+export type BankCategoryFilter = BankCategory | "none" | null;
+
+/** `title` is the kind's Croatian name; `label` is the teacher's own short label, or null; `category` is null when it has none. */
 export type BankEntry = {
-  readonly id: string; readonly kind: BankKind; readonly title: string; readonly label: string | null; readonly body: string;
+  readonly id: string; readonly kind: BankKind; readonly title: string; readonly label: string | null;
+  readonly category: BankCategory | null; readonly body: string;
 };
 
-/** What the teacher writes into the bank: the text, its kind and an optional label (1 to 40 characters). */
-export type BankInput = { readonly text: string; readonly kind: BankKind; readonly label: string | null };
+/**
+ * What the teacher writes into the bank: the text, its kind, an optional label (1 to 40 characters)
+ * and an optional category. A change replaces the whole entry, so an edit carries the category it keeps.
+ */
+export type BankInput = {
+  readonly text: string; readonly kind: BankKind; readonly label: string | null; readonly category: BankCategory | null;
+};
 
 export const BANK_TEXT_MAX = 2000;
 export const BANK_LABEL_MAX = 40;
@@ -104,13 +120,23 @@ export function visibleToStudent(comments: readonly WorkComment[]): readonly Wor
 const fold = (value: string): string =>
   value.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().replace(/đ/g, "d");
 
-/** Bank entries that match the kind (null = any) and hold every word of the query in the text, kind name or label; accents and case do not matter. */
-export function searchBank(entries: readonly BankEntry[], query: string, kind: BankKind | null = null): readonly BankEntry[] {
+const categoryMatches = (entry: BankEntry, category: BankCategoryFilter): boolean =>
+  category === null || (category === "none" ? entry.category === null : entry.category === category);
+
+/**
+ * Bank entries that match the kind (null = any) and the category (null = any, "none" = without one)
+ * and hold every word of the query in the text, kind name, category name or label; accents and case do not matter.
+ */
+export function searchBank(
+  entries: readonly BankEntry[], query: string, kind: BankKind | null = null, category: BankCategoryFilter = null,
+): readonly BankEntry[] {
   const words = fold(query).split(/\s+/).filter((word) => word !== "");
   return entries.filter((entry) => {
     if (kind !== null && entry.kind !== kind) return false;
+    if (!categoryMatches(entry, category)) return false;
     if (words.length === 0) return true;
-    const haystack = fold(`${entry.title} ${entry.label ?? ""} ${entry.body}`);
+    const categoryName = entry.category === null ? "" : text.categories[entry.category];
+    const haystack = fold(`${entry.title} ${categoryName} ${entry.label ?? ""} ${entry.body}`);
     return words.every((word) => haystack.includes(word));
   });
 }
@@ -119,21 +145,25 @@ const codePoints = (value: string): number => [...value].length;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
-export type BankInputError = "emptyText" | "textTooLong" | "labelTooLong" | "labelInvalid";
+export type BankInputError = "emptyText" | "textTooLong" | "labelTooLong" | "labelInvalid" | "categoryInvalid";
 
 /**
- * The input as it is sent (NFC, empty label = none), or the reason it is not sent. The server holds
- * the same limits (text 1 to 2000 characters with a visible one, label 1 to 40 without control characters).
+ * The input as it is sent (NFC, empty label = none, no category = null), or the reason it is not sent.
+ * The server holds the same limits (text 1 to 2000 characters with a visible one, label 1 to 40 without
+ * control characters, category one of the four or null).
  */
-export function normalizeBankInput(text: string, kind: BankKind, label: string): { ok: true; input: BankInput } | { ok: false; error: BankInputError } {
+export function normalizeBankInput(
+  text: string, kind: BankKind, label: string, category: BankCategory | null = null,
+): { ok: true; input: BankInput } | { ok: false; error: BankInputError } {
   const body = text.normalize("NFC");
   if (body.trim() === "") return { ok: false, error: "emptyText" };
   if (codePoints(body) > BANK_TEXT_MAX) return { ok: false, error: "textTooLong" };
+  if (category !== null && !isBankCategory(category)) return { ok: false, error: "categoryInvalid" };
   const shortLabel = label.normalize("NFC").trim();
-  if (shortLabel === "") return { ok: true, input: { text: body, kind, label: null } };
+  if (shortLabel === "") return { ok: true, input: { text: body, kind, label: null, category } };
   if (CONTROL.test(shortLabel)) return { ok: false, error: "labelInvalid" };
   if (codePoints(shortLabel) > BANK_LABEL_MAX) return { ok: false, error: "labelTooLong" };
-  return { ok: true, input: { text: body, kind, label: shortLabel } };
+  return { ok: true, input: { text: body, kind, label: shortLabel, category } };
 }
 
 /** Adds a bank entry text to the comment being written; a blank line separates it from what is there, and the limit is kept. */
@@ -206,7 +236,7 @@ export async function removeBankEntry(port: CommentBankPort, entryId: string): P
 
 /** Saves a new bank entry; an invalid input is never sent. */
 export async function saveBankEntry(port: CommentBankPort, input: BankInput): Promise<BankSave> {
-  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "");
+  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "", input.category ?? null);
   if (!checked.ok) return { kind: "rejected" };
   try {
     return await port.save(checked.input);
@@ -217,7 +247,7 @@ export async function saveBankEntry(port: CommentBankPort, input: BankInput): Pr
 
 /** Changes a bank entry; an invalid input is never sent, and the list changes only on "updated". */
 export async function updateBankEntry(port: CommentBankPort, entryId: string, input: BankInput): Promise<BankUpdate> {
-  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "");
+  const checked = normalizeBankInput(input.text, input.kind, input.label ?? "", input.category ?? null);
   if (!checked.ok) return { kind: "rejected" };
   try {
     return await port.update(entryId, checked.input);

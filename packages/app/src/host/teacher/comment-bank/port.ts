@@ -69,7 +69,7 @@ export function draftCommentsPortFor(call: () => Call = () => createApi()): Draf
 }
 
 const entryOf = (id: string, input: BankInput): BankEntry =>
-  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, body: input.text });
+  ({ id, kind: input.kind, title: text.kinds[input.kind], label: input.label, category: input.category, body: input.text });
 
 export function commentBankPortFor(call: () => Call = () => createApi()): CommentBankPort {
   return {
@@ -78,7 +78,8 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         const answer = await call()("teacher.comment-bank.get", { params: undefined, query: undefined, body: undefined });
         if (!answer.ok) return { kind: "unavailable" };
         const entries: BankEntry[] = answer.body.entries.map((entry) => ({
-          id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, body: entry.text,
+          // The contract extract has no category yet (NTE-BAN-1-SRV, SRV#1797): every entry reads as without one.
+          id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, category: null, body: entry.text,
         }));
         return { kind: "ready", entries };
       } catch {

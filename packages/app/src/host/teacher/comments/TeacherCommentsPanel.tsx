@@ -279,7 +279,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
   const saveToBank = async () => {
     if (bankBusy || busy || body.trim() === "") return;
     setBankBusy(true);
-    const result = await saveBankEntry(bank, { text: body, kind: kind || "sugg", label: null });
+    const result = await saveBankEntry(bank, { text: body, kind: kind || "sugg", label: null, category: null });
     setBankBusy(false);
     if (!current()) return;
     setBankNote({ text: saveEntryMessage(result), saved: result.kind === "saved" });

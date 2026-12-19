@@ -108,7 +108,7 @@ describe("BankPage", () => {
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
   it("offers no new entry at 200 and says the bank is full", async () => {
-    const full: BankEntry[] = Array.from({ length: 200 }, (_, i) => ({ id: `e${i}`, kind: "sugg", title: "Prijedlog", label: null, body: `Ogledni unos ${i}` }));
+    const full: BankEntry[] = Array.from({ length: 200 }, (_, i) => ({ id: `e${i}`, kind: "sugg", title: "Prijedlog", label: null, category: null, body: `Ogledni unos ${i}` }));
     const host = await mount(fakeCommentBankPort(full));
     expect(host.querySelector('[data-testid="banka-puna"]')).not.toBeNull();
     expect(button(host, t.add)).toBeUndefined();

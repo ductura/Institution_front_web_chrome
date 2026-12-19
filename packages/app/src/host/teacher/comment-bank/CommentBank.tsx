@@ -8,7 +8,7 @@ import { LoadAlert } from "../../states/States";
 import {
   BANK_KINDS, BANK_LABEL_MAX, draftMessage, draftsAfterPublish, normalizeBankInput, publishDraftGroup, publishMessage, removeBankEntry,
   removeMessage, saveBankEntry, saveDraftComment, saveEntryMessage, searchBank, updateBankEntry, updateMessage,
-  type BankEntry, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
+  type BankEntry, type BankInput, type BankKind, type CommentBankPort, type DraftAnchor, type DraftCommentsPort, type WorkComment,
 } from "./model";
 import { commentBankMessages as text } from "./messages.hr";
 import row from "./bank.module.css";
@@ -19,14 +19,15 @@ const SUCCESS: ReadonlySet<string> = new Set([text.draftSaved, text.published, t
 /** The form of one bank entry (new or edited); it sends nothing the server would refuse and shows why. */
 function EntryForm({ initial, busy, onSubmit, onCancel }: {
   initial: BankEntry | null; busy: boolean;
-  onSubmit: (input: { text: string; kind: BankKind; label: string | null }) => void; onCancel: () => void;
+  onSubmit: (input: BankInput) => void; onCancel: () => void;
 }) {
   const [textValue, setTextValue] = useState(initial?.body ?? "");
   const [kind, setKind] = useState<BankKind>(initial?.kind ?? "sugg");
   const [label, setLabel] = useState(initial?.label ?? "");
   const [error, setError] = useState<string | undefined>();
   const submit = () => {
-    const checked = normalizeBankInput(textValue, kind, label);
+    // The form has no category field yet (NTE-BAN-1 is logic only): an edit keeps the entry's category.
+    const checked = normalizeBankInput(textValue, kind, label, initial?.category ?? null);
     if (!checked.ok) return setError(text.inputErrors[checked.error]);
     setError(undefined);
     onSubmit(checked.input);
@@ -101,7 +102,7 @@ export default function CommentBank(
     if (result.kind === "removed") setEntries((current) => (current === null ? current : current.filter((entry) => entry.id !== entryId)));
   };
 
-  const saveEntry = async (input: { text: string; kind: BankKind; label: string | null }) => {
+  const saveEntry = async (input: BankInput) => {
     setBusy(true);
     const result = await saveBankEntry(bankPort, input);
     setBusy(false);
@@ -109,7 +110,7 @@ export default function CommentBank(
     if (result.kind === "saved") { setEntries((current) => [...(current ?? []), result.entry]); setEditing(null); }
   };
 
-  const changeEntry = async (entryId: string, input: { text: string; kind: BankKind; label: string | null }) => {
+  const changeEntry = async (entryId: string, input: BankInput) => {
     setBusy(true);
     const result = await updateBankEntry(bankPort, entryId, input);
     setBusy(false);

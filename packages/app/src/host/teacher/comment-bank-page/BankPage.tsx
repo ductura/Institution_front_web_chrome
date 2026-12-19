@@ -33,7 +33,8 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
   const [label, setLabel] = useState(initial?.label ?? "");
   const [error, setError] = useState<string | undefined>();
   const submit = () => {
-    const checked = normalizeBankInput(body, kind, label);
+    // The form has no category field yet (NTE-BAN-1 is logic only): an edit keeps the entry's category.
+    const checked = normalizeBankInput(body, kind, label, initial?.category ?? null);
     if (!checked.ok) return setError(kinds.inputErrors[checked.error]);
     setError(undefined);
     onSubmit(checked.input);
