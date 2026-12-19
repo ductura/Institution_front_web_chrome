@@ -56,6 +56,9 @@ async function openRules(page: Page, notice: { status?: number; json?: unknown }
   await tab.focus();
   await page.keyboard.press("Enter");
   await expect(tab).toHaveAttribute("aria-selected", "true");
+  // ED-OGL-5 (sample `assistPane`): the panel keeps one row; the rules open in their window.
+  await page.locator('[data-entry="assistant-rules"]').click();
+  await expect(page.getByRole("dialog", { name: "Pravila za ovaj zadatak" })).toBeVisible();
   const rules = page.locator("[data-assistant-rules]");
   await expect(rules).toBeVisible({ timeout: 15_000 });
   return rules;
