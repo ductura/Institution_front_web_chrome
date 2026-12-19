@@ -31,7 +31,7 @@ const zastaviceModela = (model: string) => DIC_TEKST.match(new RegExp(`^${model}
 
 describe("struktura datoteke dopuna", () => {
   it("svaki unos je NFC, jedna rijec, s brojem zastavica, bez duplikata, abecedno", () => {
-    expect(UNOSI.length).toBeGreaterThanOrEqual(15);
+    expect(UNOSI.length).toBeGreaterThanOrEqual(14);
     for (const u of UNOSI) {
       expect(u, u).toBe(u.normalize("NFC"));
       expect(u, u).toMatch(/^[\p{L}-]+\/\d+$/u);
@@ -85,7 +85,7 @@ describe("dopune ne mijenjaju presude rjecnika", () => {
     const s = sDopunama();
     const oblici = new Set<string>();
     for (const u of UNOSI) {
-      const zast = createSpellEngine(AFF, DIC).aff.parseFlags(u.split("/")[1]!);
+      const zast = s.aff.parseFlags(u.split("/")[1]!);
       for (const o of s.expand(korijen(u), zast)) oblici.add(o.toLowerCase());
     }
     const redovi = readFileSync(join(import.meta.dirname, "pravopis", "hunspell-verdicts.tsv"), "utf8")
@@ -99,10 +99,24 @@ describe("dopune ne mijenjaju presude rjecnika", () => {
     }
   });
 
+  it("s dopunama prvi prijedlog Hunspella ostaje medju nasih prvih 5 kao bez njih (pravopis.test.ts)", () => {
+    const s = sDopunama();
+    const redovi = readFileSync(join(import.meta.dirname, "pravopis", "hunspell-suggestions.tsv"), "utf8")
+      .split("\n")
+      .filter((l) => l && !l.startsWith("# "))
+      .map((l) => l.split("\t") as [string, string]);
+    expect(redovi.length).toBe(200);
+    const promasaj = (sp: Speller) => redovi.filter(([t, prvi]) => !sp.suggest(t).slice(0, 5).includes(prvi)).map(([t]) => t);
+    expect(promasaj(s)).toEqual(promasaj(samoRjecnik));
+  }, 240_000);
+
   it("dopuna ne moze promijeniti rjecnik: postojeca rijec, nepoznata ili kontrolna zastavica i ne-NFC se odbijaju", () => {
     const s = createSpellEngine(AFF, DIC);
     expect(s.addRoot("kuća/360")).toBe("riječ već postoji");
     expect(s.addRoot("Kuća")).toBe("riječ već postoji");
+    expect(s.addRoot("kuće/360")).toBe("rječnik već prihvaća riječ"); // oblik, ne korijen
+    expect(s.addRoot("Kuće")).toBe("rječnik već prihvaća riječ");
+    expect(s.addRoot("validacijom")).toBeNull(); // nepoznata rijec bez zastavica smije
     expect(s.addRoot("dvije riječi")).toBe("nije jedna riječ");
     expect(s.addRoot("validacija/9999")).toBe("neispravne zastavice");
     expect(s.addRoot("validacija/1")).toMatch(/^zastavica ZZ nema pravilo nastavka$/u); // AF 1 = NEEDAFFIX
@@ -128,12 +142,23 @@ describe("dopune se sklanjaju i sprezu kao njihov model", () => {
     prijediplomski: { da: ["prijediplomskog", "prijediplomska", "prijediplomskom", "prijediplomskih"], ne: ["prijediplomskiju", "prijediplomskoo"] },
     prvostupnica: { da: ["prvostupnice", "prvostupnici", "prvostupnicu", "prvostupnicom", "prvostupnicama"], ne: ["prvostupnicaa", "prvostupnicah"] },
     prvostupnik: { da: ["prvostupnika", "prvostupniku", "prvostupnikom", "prvostupnici", "prvostupnicima"], ne: ["prvostupnikah", "prvostupniki"] },
-    pseudonimizacija: { da: ["pseudonimizacije", "pseudonimizaciju", "pseudonimizacijom"], ne: ["pseudonimizacijeh", "pseudonimizacijaa"] },
     reakreditacija: { da: ["reakreditacije", "reakreditaciji", "reakreditaciju", "reakreditacijom"], ne: ["reakreditacijeh", "reakreditacijaa"] },
     validacija: { da: ["validacije", "validaciji", "validaciju", "validacijom", "validacijama"], ne: ["validacijeh", "validacijaa"] },
     validnost: { da: ["validnosti", "validnošću", "validnostima"], ne: ["validnosta", "validnostom"] },
     varijanca: { da: ["varijance", "varijanci", "varijancu", "varijancom", "varijancama"], ne: ["varijancah", "varijancaa"] },
   };
+
+  it("svaki oblik koji pravila izvode iz dopune prolazi s dopunama", () => {
+    const s = sDopunama();
+    let n = 0;
+    for (const u of UNOSI) {
+      for (const o of s.expand(korijen(u), s.aff.parseFlags(u.split("/")[1]!))) {
+        expect(s.spell(o), `${korijen(u)} -> ${o}`).toBe(true);
+        n++;
+      }
+    }
+    expect(n).toBeGreaterThan(UNOSI.length * 3);
+  });
 
   it("svaka dopuna ima rucno zapisane oblike", () => {
     expect(Object.keys(OBLICI).sort()).toEqual(UNOSI.map(korijen).sort());

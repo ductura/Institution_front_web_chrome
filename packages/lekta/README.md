@@ -128,7 +128,7 @@ vlastita JS provjera iz `dict/spell` (LEKTA-PRAVOPIS-PREBACI); `hunspell-asm` vi
 Naše riječi kojih nema u hr-dictu (stručni i akademski nazivi) su u `dict/hr-dopune.ts`, pod licencom
 repozitorija. hr-dict se ne mijenja. Provjera (`createSpeller` u editoru, `stvoriHrDictPogon` u Lekti) učitava
 rječnik pa dopune (`dodajDopune`). Dopuna samo dodaje riječ i nikad ne mijenja presudu za riječ iz hr-dicta:
-`Speller.addRoot` odbija postojeću riječ (u bilo kojoj veličini slova), zastavicu bez pravila nastavka i
+`Speller.addRoot` odbija postojeću riječ i svaki oblik koji rječnik već prihvaća, zastavicu bez pravila nastavka i
 unos koji nije NFC.
 
 Kako dodati riječ:

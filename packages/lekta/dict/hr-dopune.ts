@@ -19,7 +19,6 @@ preddiplomski/353
 prijediplomski/353
 prvostupnica/360
 prvostupnik/227
-pseudonimizacija/365
 reakreditacija/365
 validacija/365
 validnost/392

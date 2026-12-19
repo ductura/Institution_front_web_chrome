@@ -105,8 +105,9 @@ export class Speller implements SpellEngine {
    * Adds a root from our own supplement, written as in the .dic: `word` or `word/FLAGS`, with the
    * flags of this .aff (FLAG and AF aliases included), so the word inflects like its dictionary model.
    * A supplement only adds words: it never changes a verdict of the dictionary. So a root the
-   * dictionary already has (in any letter case), a repeated root and any flag without an affix rule
-   * (KEEPCASE, FORBIDDENWORD, NEEDAFFIX, compounding...) are refused. Returns null when the root was
+   * dictionary already has (in any letter case), a word it already accepts (an inflected form), a
+   * repeated root and any flag without an affix rule (KEEPCASE, FORBIDDENWORD, NEEDAFFIX,
+   * compounding...) are refused. Returns null when the root was
    * added, otherwise the reason it was not. Never throws.
    */
   addRoot(entry: string): string | null {
@@ -120,6 +121,7 @@ export class Speller implements SpellEngine {
     if (this.roots.has(word) || this.dictionaryRoots.has(word.toLowerCase()) || this.folded.has(word.toLowerCase())) {
       return "riječ već postoji";
     }
+    if (this.spell(word)) return "rječnik već prihvaća riječ";
     let flags: Flags;
     try {
       flags = this.aff.parseFlags(field);
