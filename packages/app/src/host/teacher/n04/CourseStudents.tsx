@@ -22,6 +22,7 @@ import { newAnnouncementText } from "./announcements/messages.hr";
 import { aggregatePath } from "../course-aggregate/model";
 import { issueCodePath } from "../assignment-card/model";
 import { signInWhenSignedOut } from "./port";
+import { downloadRosterCsv, submittedCount } from "./export";
 import { groupPath } from "../group-overview/model";
 import { groupOverviewMessages as groupText } from "../group-overview/messages.hr";
 import CourseAssistantCard from "../course-assistant/CourseAssistantCard";
@@ -212,6 +213,11 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
               {(state || group) && (
                 <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>
               )}
+              {shown.length > 0 && (
+                <Button tone="secondary" size="small" data-testid="n04-izvoz" aria-describedby="n04-izvoz-napomena"
+                  onClick={() => downloadRosterCsv(shown, data?.courseName)}>{text.exportCsv}</Button>
+              )}
+              {shown.length > 0 && <p className="note" id="n04-izvoz-napomena">{text.exportNote}</p>}
             </div>
             {done !== null && (done.outcome === "done" || done.outcome === "nothing"
               ? <p className="note" role="status" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>
@@ -234,6 +240,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                 const name = display ?? text.noName;
                 const expanded = managing === studentId;
                 const title = <span id={`n04-name-${studentId}`} className="title">{name}{studentGroup && <span className={layout.group}>, {studentGroup}</span>}</span>;
+                const count = submittedCount({ studentId, name: display, works, group: studentGroup });
                 return (
                   <li key={studentId} data-testid="n04-student">
                     <div className={layout.person}>
@@ -259,6 +266,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                         </div>}
                       </div>
                     )}
+                    {works.length > 0 && <p data-testid="n04-predano">{text.submittedOf(count.submitted, count.total)}</p>}
                     <div className={layout.works}>
                     {works.length === 0 ? <span>{text.noWorks}</span> : works.map((work) => {
                       const waits = revisionLine(work);
