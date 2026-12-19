@@ -14,6 +14,9 @@ describe("highlightRanges", () => {
       c: "int main(void) { return 0; } // kraj", html: '<p class="a">Tekst</p>', java: "class A { int x = 1; }",
       javascript: "const x = 'a'; function f() { return x; }", python: "def f(x):\n    return 'a' + x  # bilješka",
       r: "x <- c(1, 2, 3)\nmean(x)", sql: "SELECT a FROM t WHERE b = 1;",
+      cpp: "#include <vector>\nstd::vector<int> v; // kraj", matlab: "function y = f(x)\n  y = x.^2; % bilješka\nend",
+      verilog: "module m(input wire a, output reg b);\nalways @(posedge a) b <= 1'b1;\nendmodule",
+      vhdl: "entity e is\n  port (a : in std_logic);\nend entity; -- kraj",
     };
     for (const language of CODE_LANGUAGES) {
       const code = samples[language]!;
@@ -22,6 +25,18 @@ describe("highlightRanges", () => {
       expect(ranges!.length, language).toBeGreaterThan(0);
       for (const r of ranges!) { expect(r.from).toBeGreaterThanOrEqual(0); expect(r.to).toBeLessThanOrEqual(code.length); expect(r.to).toBeGreaterThan(r.from); }
     }
+  });
+  it("KOD-JEZICI-WEB: offers C++, MATLAB, Verilog and VHDL with their own grammar", () => {
+    expect(CODE_LANGUAGES).toEqual(expect.arrayContaining(["cpp", "matlab", "verilog", "vhdl"]));
+    const word = (code: string, language: string, className: string) =>
+      (highlightRanges(code, language) ?? []).filter((r) => r.className === className).map((r) => code.slice(r.from, r.to));
+    expect(word("std::vector<int> v; constexpr int n = 1;", "cpp", "hljs-keyword")).toContain("constexpr");
+    expect(word("function y = f(x)\nend", "matlab", "hljs-keyword")).toContain("function");
+    expect(word("module m; endmodule", "verilog", "hljs-keyword")).toContain("module");
+    expect(word("entity e is end entity;", "vhdl", "hljs-keyword")).toContain("entity");
+    // The list is closed and written exactly: another spelling is not coloured.
+    expect(highlightRanges("int x;", "C++")).toBeNull();
+    expect(highlightRanges("module m; endmodule", "systemverilog")).toBeNull();
   });
   it("maps a keyword to the right characters", () => {
     const code = "const x = 1;";
