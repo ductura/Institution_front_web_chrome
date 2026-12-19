@@ -5,7 +5,6 @@
 // A request outside the contract has no default and fails loudly.
 // Invented data only: the vectors are the contract's own invented examples.
 import { readFileSync } from "node:fs";
-import { NOTICE_TEMPLATE_VERSION } from "../../../../src/components/student/obavijest/notice-fingerprint";
 
 type Contract = Record<string, { path: string; method: string; responses?: Record<string, unknown> }>;
 type Vector = { route: string; name: string; response?: { status: number; body?: unknown; contentType?: string } };
@@ -65,10 +64,7 @@ const read = <T>(path: string) => JSON.parse(readFileSync(new URL(path, import.m
 
 export const generatedDefaults = () => contractDefaults(
   read<Contract>("../../../../src/client/migration-contracts.generated.json"),
-  // The pinned contract includes historical notice examples. Their schema is
-  // unchanged; a current-server fake must use the bundle's coordinated template.
-  read<Vector[]>("../../../../src/client/migration-contract-vectors.generated.json").map((vector) =>
-    vector.route === "student.notice.get" && vector.response?.status === 200
-      ? { ...vector, response: { ...vector.response, body: { ...vector.response.body as object, templateVersion: NOTICE_TEMPLATE_VERSION } } }
-      : vector),
+  // Vectors are served exactly as the pinned contract has them, so a server
+  // template change shows up as a notice error instead of being masked here.
+  read<Vector[]>("../../../../src/client/migration-contract-vectors.generated.json"),
 );

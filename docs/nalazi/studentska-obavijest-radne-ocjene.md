@@ -38,7 +38,7 @@ Svih pet kataloga razdvaja privatne radne zapise, rubriku i radnu ocjenu. Dvije 
 
 Poruka za HTTP 409 govori da se obavijest promijenila. Više ne tvrdi da je nastavnik nužno objavio novu verziju zadatka, jer isti odgovor pokriva i promjenu predloška.
 
-Copy test provjerava stvarnu dostupnost i ograničenja, podudarnost kataloga i prototipa te otiske triju novih odlomaka u oba jezika uz predložak 2. Broj tekstualnih vrijednosti u postojećem skeneru povećan je za dva nova ključa; skeniranje nije izuzeto ni oslabljeno. Povijesni generirani klijentski primjeri nisu ručno promijenjeni: testovi aktivnog poslužitelja navode predložak 2, a izričiti negativni testovi i dalje šalju 1 i nepoznatu buduću verziju.
+Copy test provjerava stvarnu dostupnost i ograničenja, podudarnost kataloga i prototipa te otiske triju novih odlomaka u oba jezika uz predložak 2. Broj tekstualnih vrijednosti u postojećem skeneru povećan je za dva nova ključa; skeniranje nije izuzeto ni oslabljeno. Generirani klijentski primjeri (`migration-contract-vectors.generated.json`) ponovno su generirani iz poslužitelja nakon #1680 i navode predložak 2; ručno nisu mijenjani. Testovi i lažni poslužitelj koriste ih bez nadjačavanja verzije, a izričiti negativni testovi i dalje šalju 1 i nepoznatu buduću verziju.
 
 ## Dosadašnje provjere
 

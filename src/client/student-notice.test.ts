@@ -6,9 +6,9 @@ import { NOTICE_TEMPLATE_VERSION } from "../components/student/obavijest/notice-
 
 const ORIGIN = "https://ductura.example.invalid";
 const vector = vectors.find(({ route, name }) => route === "student.notice.get" && name === "unread")!;
-// The pinned contract still carries a historical template-1 example. Its
-// schema is unchanged; current server responses use the coordinated version.
-const body = { ...vector.response.body, templateVersion: NOTICE_TEMPLATE_VERSION };
+// The contract example is used as is: if the server template and the client
+// template differ, this test must fail.
+const body = vector.response.body;
 const assignmentId = vector.request.params!.assignmentId!;
 
 function client(body: unknown, status = 200) {
