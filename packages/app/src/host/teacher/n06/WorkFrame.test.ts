@@ -102,7 +102,7 @@ describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
     frame.facts = { ...(frame.facts as Facts), revisionDue: { round: 1, dueAt: "2026-11-20T22:59:00.000Z" } };
     await act(async () => { frame.onChanged!(); });
     expect(frame.reads).toBe(2);
-    expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+    expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20.11.2026. u 23:59");
   });
 });
 

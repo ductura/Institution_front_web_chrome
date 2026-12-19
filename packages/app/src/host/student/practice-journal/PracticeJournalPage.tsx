@@ -5,8 +5,8 @@ import { Button, Card, PageFrame, PageState, RouteLoading, Select, Tag, TaskCard
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
 import { hostText } from "../../../text";
 import { practiceJournalText as t } from "./messages.hr";
@@ -32,6 +32,7 @@ const EMPTY_DRAFT = (date: string): Draft => ({ date, hours: "1", text: "" });
  */
 export default function PracticeJournalPage({ call = defaultCall, now = () => new Date() }: { call?: () => Api; now?: () => Date }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const here = appHref(base, "/student/dnevnik-prakse");
   const today = todayOf(now());
   const [placements, setPlacements] = useState<PlacementsRead | null>(null);
@@ -87,9 +88,9 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
                   <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
                   <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
                   <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
-                    {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}
+                    {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}
                   </Tag>{" "}
-                  <span>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</span>
+                  <span>{t.period.replace("{from}", region.date(p.startsOn)).replace("{to}", region.date(p.endsOn))}</span>
                 </>
               )}
               action={p.placementId === current.placementId ? <span>{t.currentPlacement}</span> : (
@@ -104,6 +105,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
 }
 
 function Journal({ placement, today, call, here, onChanged }: { placement: Placement; today: string; call: () => Api; here: string; onChanged: () => void }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<EntriesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT(lastEntryDate(placement, today)));
@@ -182,8 +184,8 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
           {!open && noteEl}
           {read.kind === "ok" && placementState(placement, today) === "ended" && <p role="status">{t.endedNote}</p>}
           {read.entries.length === 0 ? <p>{t.noEntries}</p> : groupByDate(read.entries).map((day) => (
-            <section key={day.date} aria-label={formatDateHr(day.date)}>
-              <h3>{formatDateHr(day.date)}</h3>
+            <section key={day.date} aria-label={region.date(day.date)}>
+              <h3>{region.date(day.date)}</h3>
               <TaskCardList>
                 {day.entries.map((entry) => (
                   <TaskCard key={entry.entryId} as="li" marks={{ "data-testid": "entry" }}
@@ -193,19 +195,19 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
                         <Tag tone={isSigned(entry, read.signoffs) ? "accent" : "neutral"}>{isSigned(entry, read.signoffs) ? t.signedMark : t.unsignedMark}</Tag>{" "}
                         {corrected.has(entry.entryId) && <Tag tone="warn">{t.corrected}</Tag>}
                         {entry.correctsEntryId !== null && (
-                          <>{" "}<em>{t.correction.replace("{date}", formatDateHr(read.entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
+                          <>{" "}<em>{t.correction.replace("{date}", region.date(read.entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</em></>
                         )}
                       </>
                     )}
                     action={open ? (
-                      <Button tone="quiet" disabled={busy} aria-label={t.correctAria.replace("{date}", formatDateHr(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</Button>
+                      <Button tone="quiet" disabled={busy} aria-label={t.correctAria.replace("{date}", region.date(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</Button>
                     ) : undefined}
                     foot={<p>{entry.text}</p>} />
                 ))}
               </TaskCardList>
             </section>
           ))}
-          {through !== null && <p>{t.signedThrough.replace("{date}", formatDateHr(through))}</p>}
+          {through !== null && <p>{t.signedThrough.replace("{date}", region.date(through))}</p>}
         </Card>
         <Card level={2} title={t.signoffsTitle}>
           {signoffs.length === 0 ? <p>{t.noSignoffs}</p> : (
@@ -214,7 +216,7 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
                 <TaskCard key={s.signoffId} as="li" marks={{ "data-testid": "signoff" }}
                   title={t.signoffLine
                     .replace("{mentor}", `${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed)
-                    .replace("{date}", formatDateHr(s.throughDate)).replace("{signedAt}", formatDateTimeHr(s.signedAt))}
+                    .replace("{date}", region.date(s.throughDate)).replace("{signedAt}", region.dateTime(s.signedAt))}
                   meta={t.signoffCount.replace("{n}", String(s.entryCount))}
                   foot={s.comment !== null ? <p>{t.signoffComment.replace("{comment}", s.comment)}</p> : undefined} />
               ))}
@@ -228,7 +230,7 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
   return (
     <>
       {open && (
-        <Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", formatDateHr(correcting.date))}>
+        <Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}>
           {noteEl}
           <form ref={formRef} onSubmit={(event) => void send(event)} noValidate>
             {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}

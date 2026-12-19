@@ -8,7 +8,7 @@ import { Button, Card, PageFrame, PageState, RouteLoading, TextArea, TextField }
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { readMentoredWorks, type MentoredWork, type MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
-import { formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
 import { countText, groupByDate, correctedIds, placementState, signoffsNewestFirst, signedThroughOf, todayOf } from "../../student/practice-journal/model";
@@ -63,6 +63,7 @@ export default function MentorJournalPage({ works = worksCall, call = defaultCal
 }
 
 function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; call: () => Api; now: () => Date; base: string }) {
+  const region = useRegion("hr");
   const here = appHref(base, HREF);
   const today = todayOf(now());
   const students = useMemo(() => studentIndex(works), [works]);
@@ -136,14 +137,14 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
                 <div>
                   <h3>{student ?? t.unnamedStudent}</h3>
                   <p>{p.organisationName}</p>
-                  <p className={placementStyles.period}>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</p>
+                  <p className={placementStyles.period}>{t.period.replace("{from}", region.date(p.startsOn)).replace("{to}", region.date(p.endsOn))}</p>
                 </div>
                 <div className={placementStyles.summary}>
                   <span className={placementStyles.status}>
                     <span>{t.state[placementState(p, today)]}</span>
                     <span className={placementStyles.count}>{countText(p.entryCount, t.entryCount)}</span>
                   </span>
-                  <span>{p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}</span>
+                  <span>{p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}</span>
                 </div>
                 {p.placementId === selected ? <span className={styles.current}>{t.current}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{student}", student ?? t.unnamedStudent).replace("{organisation}", p.organisationName)}
@@ -172,6 +173,7 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
 }
 
 function PlacementJournal({ placement, call, here, onChanged }: { placement: Placement; call: () => Api; here: string; onChanged: () => void }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<EntriesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [through, setThrough] = useState<string | null>(null);
@@ -248,16 +250,16 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
               <details key={entry.entryId} className={placementStyles.entry}
                 open={dayIndex === 0 && index === 0} data-testid="entry">
                 <summary>
-                  <span>{formatDateHr(day.date)}</span>
+                  <span>{region.date(day.date)}</span>
                   <strong>{t.hours.replace("{h}", String(entry.hours).replace(".", ","))}</strong>
                   <span className={waitingIds.has(entry.entryId) ? styles.current : undefined}>{waitingIds.has(entry.entryId) ? t.unsignedMark : t.signedMark}</span>
                 </summary>
                 {corrected.has(entry.entryId) && <p>{t.corrected}</p>}
-                {entry.correctsEntryId !== null && <p>{t.correction.replace("{date}", formatDateHr(entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</p>}
+                {entry.correctsEntryId !== null && <p>{t.correction.replace("{date}", region.date(entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</p>}
                 <p>{entry.text}</p>
               </details>
             )))}
-            {signedThroughOf(signoffs) !== null && <p>{t.signedThrough.replace("{date}", formatDateHr(signedThroughOf(signoffs)!))}</p>}
+            {signedThroughOf(signoffs) !== null && <p>{t.signedThrough.replace("{date}", region.date(signedThroughOf(signoffs)!))}</p>}
           </>
         )}
       </Card>
@@ -281,7 +283,7 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
               <li key={s.signoffId} data-testid="signoff">
                 <strong>{t.signoffLine
                   .replace("{mentor}", `${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed)
-                  .replace("{date}", formatDateHr(s.throughDate)).replace("{signedAt}", formatDateTimeHr(s.signedAt))}</strong>
+                  .replace("{date}", region.date(s.throughDate)).replace("{signedAt}", region.dateTime(s.signedAt))}</strong>
                 <p>{t.signoffCount.replace("{n}", String(s.entryCount))}</p>
                 {s.comment !== null && <p>{t.signoffComment.replace("{comment}", s.comment)}</p>}
               </li>

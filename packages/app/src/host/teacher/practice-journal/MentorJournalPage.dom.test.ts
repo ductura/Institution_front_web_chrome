@@ -92,7 +92,7 @@ describe("MentorJournalPage in the browser", () => {
     expect(text()).toContain("Ogledni komentar.");
     expect(text()).not.toContain("ab".repeat(32));
     expect(text()).not.toContain("Sažetak zapisa");
-    expect(text()).toContain("potpisano 4. travnja 2026. u 10:00");
+    expect(text()).toContain("potpisano 04.04.2026. u 10:00");
     expect(text()).toContain("Potpisanih zapisa: 2");
     expect(text()).toContain("Komentar mentora: Ogledni komentar.");
     expect(text()).toContain(t.signedMark);

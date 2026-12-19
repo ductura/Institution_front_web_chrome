@@ -19,9 +19,9 @@ const topic = (over: Partial<TopicValue> = {}): TopicValue => ({
 describe("topic, mentor", () => {
   const html = renderToStaticMarkup(h(TopicMentorView, { documentId: "d", role: "mentor", value: topic(), reload: vi.fn(), call: vi.fn() as never }));
   it("joins the version and the date with a comma and writes the month in full", () => {
-    expect(html).toContain("Verzija 2, predloženo 17. studenoga 2026.");
-    expect(html).toContain("Verzija 2, 17. studenoga 2026.: Ogledna tema");
-    expect(html).toContain("Odobreno (Verzija 2) dana 19. studenoga 2026.");
+    expect(html).toContain("Verzija 2, predloženo 17.11.2026.");
+    expect(html).toContain("Verzija 2, 17.11.2026.: Ogledna tema");
+    expect(html).toContain("Odobreno (Verzija 2) dana 19.11.2026.");
   });
   it("has no middle dot", () => expect(html).not.toContain("·"));
 });
@@ -29,7 +29,7 @@ describe("topic, mentor", () => {
 describe("topic, student", () => {
   it("writes the proposal date with the full month", () => {
     const html = renderToStaticMarkup(h(TopicStudentView, { documentId: "d", role: "student", value: topic(), reload: vi.fn(), call: vi.fn() as never } as never));
-    expect(html).toContain("Verzija 2, 17. studenoga 2026.");
+    expect(html).toContain("Verzija 2, 17.11.2026.");
     expect(html).not.toMatch(/17\. 11\./);
   });
 });
@@ -44,7 +44,7 @@ describe("forms", () => {
       },
     };
     const html = renderToStaticMarkup(h(FormsView as never, { documentId: "d", role: "student", value, reload: vi.fn(), call: vi.fn() } as never));
-    expect(html).toContain("Promijenio fakultet 12. studenoga 2026.");
-    expect(html).toContain("Povučena 22. studenoga 2026.");
+    expect(html).toContain("Promijenio fakultet 12.11.2026.");
+    expect(html).toContain("Povučena 22.11.2026.");
   });
 });

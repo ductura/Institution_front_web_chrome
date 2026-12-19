@@ -9,15 +9,17 @@ import { Button } from "@ductura/ui";
 import { maySubmit, readStudentMilestones, submitMilestone, type StudentMilestone } from "../../../../../../src/client/milestone-submit";
 import type { SectionViewProps, ThesisSectionDef } from "../model";
 import { stagesStudentHr as t } from "./messages.hr";
+import { useRegion } from "../../settings/region/use-region";
 import { showDate, stagesRead, type StageList } from "./model";
 
 type Notice = "saved" | "changed" | "unknown" | "sessionExpired";
 
 function Stage({ item, busy, onSubmit }: { item: StudentMilestone; busy: boolean; onSubmit: (id: string) => void }) {
-  const due = showDate(item.dueAt);
-  const revisionDue = showDate(item.revisionDueAt);
-  const submitted = showDate(item.submittedAt);
-  const approved = showDate(item.approvedAt);
+  const region = useRegion("hr");
+  const due = showDate(item.dueAt, region);
+  const revisionDue = showDate(item.revisionDueAt, region);
+  const submitted = showDate(item.submittedAt, region);
+  const approved = showDate(item.approvedAt, region);
   return (
     <li data-testid={`stage-${item.id}`}>
       <strong>{item.title}</strong> <span>{t.states[item.state]}</span>
