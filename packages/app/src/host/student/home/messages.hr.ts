@@ -144,7 +144,7 @@ export const homeText = {
   plan: {
     heading: "Moj plan",
     note: "Koraci su samo Vaši i spremaju se uz Vaš račun.",
-    temporary: "Promjene plana nisu spremljene i vrijede samo dok je stranica otvorena.",
+    temporary: "Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena.",
     listLabel: "Koraci plana",
     inputLabel: "Novi korak",
     inputPlaceholder: "Što je sljedeće?",

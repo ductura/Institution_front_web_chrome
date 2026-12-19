@@ -168,7 +168,7 @@ it("warns about an unsaved change on the card and in the plan until the next suc
   const host = await mount(row("rad"));
   server.fail("put", 503);
   await click(button(host, "Označi kao dovršeno: Lektura"));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene i vrijede samo dok je stranica otvorena");
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena");
   expect(saved()[0]?.done).toBe(false);
   await click(button(host, "Moj plan:"));
   expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);

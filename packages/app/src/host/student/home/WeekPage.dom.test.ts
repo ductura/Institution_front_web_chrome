@@ -253,7 +253,7 @@ it("warns when a weekly checkmark was not saved, until the next saved change", a
   const box = day(host, "Utorak").querySelector<HTMLInputElement>("input[type=checkbox]")!;
   await click(box);
   expect(box.checked).toBe(true);
-  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene i vrijede samo dok je stranica otvorena");
+  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena");
   await click(box);
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
