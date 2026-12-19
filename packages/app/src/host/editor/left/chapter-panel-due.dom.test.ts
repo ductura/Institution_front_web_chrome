@@ -13,6 +13,7 @@ const KEY = "k-metode";
 const fake = vi.hoisted(() => ({
   hook: { state: "ready" as string, dues: {} as Record<string, string>, set: null as unknown as (n: string, d: string | null) => Promise<string>, busy: false },
   set: null as unknown as (nodeId: string, day: string | null) => Promise<string>,
+  editable: false,
 }));
 const setSpy = () => vi.fn(async (_nodeId: string, _day: string | null) => "saved");
 
@@ -48,7 +49,9 @@ vi.mock("../../../../../editor-core/src/outline/index.ts", async (original) => (
 vi.mock("./use-left", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useWorkSnapshot: () => ({ headings: [{}], words: [120] }),
-  useEditorRead: (_editor: unknown, _select: unknown, fallback: unknown) => fallback,
+  // Only the "can the text be edited" read follows `fake.editable`; every other read keeps its fallback.
+  useEditorRead: (_editor: unknown, select: (i: { isEditable: boolean }) => unknown, fallback: unknown) =>
+    (fake.editable && String(select).includes("isEditable") ? true : fallback),
 }));
 vi.mock("./only-chapter", () => ({ ONLY_CHAPTER_KEY: {}, onlyChapterKey: () => null, onlyChapterPlugin: () => ({}), showOnlyChapter: () => {} }));
 vi.mock("../assist/ChapterHelp", () => ({ ChapterHelp: () => null }));
@@ -62,7 +65,7 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { th
 describe("ChapterPanel deadline", () => {
   let root: Root | undefined;
   let host: HTMLElement;
-  beforeEach(() => { fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
+  beforeEach(() => { fake.editable = false; fake.hook.state = "ready"; fake.hook.dues = {}; fake.set = setSpy(); localStorage.clear(); });
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
 
   const mount = async () => {
@@ -157,8 +160,22 @@ describe("ChapterPanel deadline", () => {
     await openMenu();
     expect(document.body.querySelector("[data-chapter-due]")).toBeNull();
   });
+  it("asks before deleting the chapter in a dialog of the sample's look and keeps it on Odustani", async () => {
+    fake.editable = true;
+    await mount();
+    await openMenu();
+    const item = button(t.chapter.remove);
+    expect(item.getAttribute("aria-haspopup")).toBe("dialog");
+    await click(item);
+    const dialog = document.body.querySelector("dialog")!;
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.querySelector("h2")?.textContent).toBe(t.chapter.remove);
+    expect(dialog.querySelector("[role=alertdialog]")?.textContent).toBe(t.chapter.removeConfirm);
+    expect(button(t.chapter.removeYes)).toBeTruthy();
+    await click(button(t.chapter.removeNo));
+    expect(document.body.querySelector("dialog")).toBeNull();
+  });
 });
-
 describe("the unsaved deadline (review thread)", () => {
   it("belongs to the chapter it was typed for", () => {
     const draft = { key: "k-uvod", day: "2027-03-01" };
