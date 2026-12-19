@@ -93,7 +93,7 @@ export async function readObjections(call: Api, documentId: string): Promise<Obj
     if (o === null) return { kind: "unavailable" };
     objections.push(o);
   }
-  return { kind: "ready", window: period, objections };
+  return { window: period, kind: "ready", objections };
 }
 
 /** student.assessment-objection.post; "filed" only when the answer repeats the publication, the criterion and the text that were sent. */
