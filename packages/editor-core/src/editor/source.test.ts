@@ -560,6 +560,43 @@ describe("3d-1c QA t. 8: the rest of the table", () => {
     expect((await check(t)).sources).toEqual(["keyless-input"]);
   });
 
+  it("ED-KEYLESS-FRAZA-WEB: dictated phrases that land shifted before a no-break space are keyless-input", async () => {
+    // Chromium lands a dictated phrase's last space as U+00A0 before the caret; the next phrase reads to the DOM
+    // diff as " phrase" before that space, not "phrase " after it (S05 run 50393356536).
+    const t = setup(["Prva fraza\u00a0"]);
+    t.select(11);
+    t.beforeinput("insertText", "druga fraza ");
+    t.view.dispatch(t.editor.state.tr.insertText(" druga fraza", 11, 11));
+    await endTask();
+    t.select(23);
+    t.beforeinput("insertText", "„Gradski vrtovi” – susjedstvo ");
+    t.view.dispatch(t.editor.state.tr.insertText(" „Gradski vrtovi” – susjedstvo", 23, 23));
+    await endTask();
+    t.select(53);
+    t.beforeinput("insertText", "kraj.");
+    t.view.dispatch(t.editor.state.tr.insertText(" kraj.", 53, 54));
+    expect(t.sources).toEqual(["keyless-input", "keyless-input", "keyless-input"]);
+    expect(t.editor.state.doc.firstChild!.textContent).toBe("Prva fraza druga fraza „Gradski vrtovi” – susjedstvo kraj.");
+    // The recorder joins consecutive keyless edits into one evidence event.
+    const replayed = (await check(t)).sources;
+    expect(replayed.length).toBeGreaterThan(0);
+    expect(new Set(replayed)).toEqual(new Set(["keyless-input"]));
+  });
+
+  it.each([
+    ["text beyond the phrase", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga frazax", 11, 11))],
+    ["a removed letter", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga fraz", 10, 11))],
+    ["another phrase", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga riječ", 11, 11))],
+    ["a second replace", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga fraza", 11, 11).insertText("z", 1))],
+    ["a change in two blocks", (t: Setup) => t.view.dispatch(t.editor.state.tr.replaceWith(11, 15, t.editor.schema.text(" druga fraza")))],
+  ])("ED-KEYLESS-FRAZA-WEB: a dictated phrase whose change also brings %s is unattributed", async (_name, act) => {
+    const t = setup(["Prva fraza\u00a0", "Drugi odlomak"]);
+    t.select(11);
+    t.beforeinput("insertText", "druga fraza ");
+    act(t);
+    expect(t.sources).toEqual(["unattributed"]);
+  });
+
   it("insertText after an untrusted keydown, or of another character than the key, is keyless-input", async () => {
     const t = setup();
     t.select(9);

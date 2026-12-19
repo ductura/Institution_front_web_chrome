@@ -207,6 +207,59 @@ function typesWithSpaces(transactions: readonly Transaction[], data: string): bo
 }
 
 /**
+ * Whether the change leaves its block as if `data` had been put in at one
+ * place, read with either kind of space (ED-KEYLESS-FRAZA-WEB). Dictation puts
+ * a whole phrase in at once and Chromium lands its last space as a no-break
+ * space before the caret, so the next phrase reads to ProseMirror's DOM diff
+ * as " phrase" before that space instead of "phrase " after it: the same
+ * result, shifted. So the change is one replace inside one textblock, and the
+ * block after it is the block before it with `data` added at one place and
+ * nothing else changed but the kind of a space. Anything else is false.
+ */
+function insertsAtOnePlace(transactions: readonly Transaction[], data: string): boolean {
+  if (data === "") return false;
+  let found: { tr: Transaction; step: number; from: number; to: number } | null = null;
+  for (const tr of transactions) {
+    for (const [j, step] of tr.steps.entries()) {
+      if (found !== null || !(step instanceof ReplaceStep)) return false;
+      found = { tr, step: j, from: step.from, to: step.from + step.slice.size };
+    }
+  }
+  // One step in the whole change, so the document of its transaction is the document after the change.
+  if (found === null) return false;
+  const before = found.tr.docs[found.step]!;
+  const step = found.tr.steps[found.step] as ReplaceStep;
+  if (step.to > before.content.size) return false;
+  const $old = before.resolve(step.from);
+  if (!$old.parent.isTextblock || !$old.sameParent(before.resolve(step.to))) return false;
+  const after = found.tr.doc;
+  if (found.to > after.content.size) return false;
+  const $new = after.resolve(found.from);
+  if (!$new.parent.isTextblock || !$new.sameParent(after.resolve(found.to))) return false;
+  // Every child of both blocks must be text, so the text offsets are the positions.
+  const textOnly = (block: typeof $old.parent) => {
+    let ok = true;
+    block.forEach((child) => { if (!child.isText) ok = false; });
+    return ok;
+  };
+  if (!textOnly($old.parent) || !textOnly($new.parent)) return false;
+  const old = plainSpaces($old.parent.textContent);
+  const now = plainSpaces($new.parent.textContent);
+  const typed = plainSpaces(data);
+  if (now.length !== old.length + typed.length) return false;
+  let prefix = 0;
+  while (prefix < old.length && old[prefix] === now[prefix]) prefix += 1;
+  let suffix = 0;
+  while (suffix < old.length - prefix && old[old.length - 1 - suffix] === now[now.length - 1 - suffix]) suffix += 1;
+  if (prefix + suffix !== old.length) return false;
+  // `data` went in at some k between where the blocks stop agreeing from each end.
+  for (let k = old.length - suffix; k <= prefix; k += 1) {
+    if (now.startsWith(typed, k)) return true;
+  }
+  return false;
+}
+
+/**
  * Whether the change inserts one run of text that, with the text around it in
  * its block, reads as `whole` (F-131). Anything else is false.
  */
@@ -340,6 +393,8 @@ export class SourceObserver {
     const seen = this.seen;
     const text = insertedText(transactions);
     const sameText = this.inputData !== null && (text === this.inputData || typesWithSpaces(transactions, this.inputData));
+    // Input without a key may also land shifted (a dictated phrase, ED-KEYLESS-FRAZA-WEB); a typed key may not.
+    const keylessText = sameText || (this.inputData !== null && insertsAtOnePlace(transactions, this.inputData));
     const partOf = (whole: string | null) => whole !== null && text !== "" && completes(transactions, whole);
     const replaced = partOf(this.replacementText);
     const composed = this.compositionText && partOf(this.composedText);
@@ -349,7 +404,7 @@ export class SourceObserver {
       ...seen,
       keyedInput: seen.keyedInput && sameText,
       keymapKey: seen.keymapKey && text === "",
-      keylessInput: seen.keylessInput && (sameText || composed),
+      keylessInput: seen.keylessInput && (keylessText || composed),
       composing: seen.composing && composing,
       replacement: seen.replacement && replaced,
     };
