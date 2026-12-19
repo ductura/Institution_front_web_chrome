@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LinkArrow } from "@ductura/ui";
 
 
@@ -8,6 +8,7 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import type { MyCourse } from "../read/assignments.ts";
 import { readMyWorks, type WorksRead } from "../read/works.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
+import { useOnline } from "../../../../../../src/client/online-status.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 
 import { LoadAlert } from "../../states/States";
@@ -17,6 +18,7 @@ import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
 import { todayLine } from "./format";
 import { useStoredChoice } from "./stored";
+import { OfflineDesk } from "./OfflineDesk";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import { SemesterLoad } from "./SemesterLoad";
 import styles from "./Home.module.css";
@@ -110,6 +112,17 @@ export function HomePage() {
   const [attempt, setAttempt] = useState(0);
   // Daniel 4. 12. (4): the chosen order is remembered in this browser.
   const [order, setOrder] = useStoredChoice<Order>("order", "rok", ORDERS);
+  // NF-S-OFFLINE-WEB-2: without a network the desk offers the works opened on this device; when it returns, read again.
+  // Only the change from offline to online reads again, so a server that fails while online is never asked in a loop.
+  const online = useOnline();
+  const wasOnline = useRef(online);
+  const failed = useRef(false);
+  failed.current = read?.kind === "unavailable";
+  useEffect(() => {
+    const back = online && !wasOnline.current;
+    wasOnline.current = online;
+    if (back && failed.current) setAttempt((n) => n + 1);
+  }, [online]);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -170,6 +183,7 @@ export function HomePage() {
       </div>
     );
   } else if (read.kind === "denied") body = <StudentDenied base={base} />;
+  else if (read.kind === "unavailable" && !online) body = <OfflineDesk onRetry={() => setAttempt((n) => n + 1)} />;
   else if (read.kind === "unavailable") {
     // DIZ S-02 (Z4, K3): the alert frame with "Pokušaj ponovno" as the link under it.
     body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;

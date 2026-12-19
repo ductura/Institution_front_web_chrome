@@ -225,4 +225,18 @@ export const homeText = {
   wordsRange: "Opseg: {min} do {max} riječi",
   wordsMin: "Opseg: najmanje {min} riječi",
   wordsMax: "Opseg: najviše {max} riječi",
+  // NF-S-OFFLINE-WEB-2: the desk without a network, only works already opened on this device.
+  offline: {
+    heading: "Bez mreže",
+    body: "Možete nastaviti pisati radove koje ste već otvarali na ovom uređaju. Tekst se sprema na uređaju i šalje se kad se veza vrati.",
+    listLabel: "Radovi otvoreni na ovom uređaju",
+    continue: "Nastavi pisati",
+    continueName: (title: string) => `Nastavi pisati: ${title}`,
+    none: "Na ovom uređaju nema radova koje ste ranije otvarali.",
+    unreadable: "Radove spremljene na ovom uređaju trenutačno nije moguće pročitati.",
+    nobody: "Bez mreže nije moguće provjeriti prijavu, pa radovi s ovog uređaja nisu prikazani.",
+    notHere: "Rad koji niste otvarali na ovom uređaju dostupan je tek kad se veza vrati.",
+    noSubmit: "Predaja nije moguća bez mreže.",
+    retry: "Pokušaj ponovno",
+  },
 } as const;

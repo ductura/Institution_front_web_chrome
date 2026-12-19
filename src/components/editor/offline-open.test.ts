@@ -7,7 +7,7 @@ import { endAfterLogout, observeSession } from "@/client/session-marks";
 import type { ScopeRead } from "./EditorPage.scope";
 import { readWork, type WorkReaders } from "./EditorPageWork";
 import {
-  FRAME_KEY_PREFIX, frameOf, OPEN_KEY_PREFIX, offlineFrame, offlineOpen, rememberFrame, type OfflineOpenDeps, type OpenStore,
+  FRAME_KEY_PREFIX, frameOf, OPEN_KEY_PREFIX, offlineDevicePerson, offlineFrame, offlineOpen, rememberFrame, type OfflineOpenDeps, type OpenStore,
 } from "./offline-open";
 
 // ED-OFFLINE-OTVORI: a work already opened here opens offline for the same person, never for
@@ -243,5 +243,62 @@ describe("ED-OFFLINE-OTVORI: the host frame opens offline only with the work, fo
     observeSession(store, BOR_SESSION.tag, BOR_SESSION.at);
     await readWork("zadatak-b", online(BOR, BOR_SESSION), { store, person: () => BOR, jar: null });
     expect(store.getItem(FRAME_KEY)).toBeNull();
+  });
+});
+
+// NF-S-OFFLINE-WEB-2: a cold start without a network confirms nobody (the session read cannot answer). The work
+// then opens for the person this browser's owner mark names, only offline and only while that session has not ended.
+describe("NF-S-OFFLINE-WEB-2: the person of a page started without a network", () => {
+  const coldStart = (store: OpenStore, isOnline = false): OfflineOpenDeps =>
+    ({ store, person: () => offlineDevicePerson(store, null, isOnline), jar: null });
+
+  it("offline, the browser's owner opens the work she opened here; online the page must confirm her", async () => {
+    const store = memory();
+    await anaOpensOnline(store);
+    expect(offlineDevicePerson(store, null, false)).toBe(ANA);
+    expect(await readWork(WORK, offline(), coldStart(store))).toMatchObject({ kind: "ready", documentId: DOC, scope: ANA });
+    expect(offlineDevicePerson(store, null, true)).toBeNull();
+    expect(offlineOpen(WORK, coldStart(store, true))).toBeNull();
+  });
+
+  it("after a sign-out nobody is named and nothing opens", async () => {
+    const store = memory();
+    await anaOpensOnline(store);
+    endAfterLogout(store, ANA_SESSION.tag);
+    forgetPersonOnDevice(store, null);
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+    expect(await readWork(WORK, offline(), coldStart(store))).toEqual({ kind: "failed", failure: "offline" });
+  });
+
+  it("an ended session names nobody even while the owner mark stays", async () => {
+    const store = memory();
+    await anaOpensOnline(store);
+    endAfterLogout(store, ANA_SESSION.tag);
+    expect(store.getItem(DEVICE_OWNER_KEY)).toBe(ANA);
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+  });
+
+  it("after Bor signs in here, a cold start names Bor and Ana's work stays closed", async () => {
+    const store = memory();
+    await anaOpensOnline(store);
+    claimDevice(BOR, store);
+    observeSession(store, BOR_SESSION.tag, BOR_SESSION.at);
+    await readWork("zadatak-b", online(BOR, BOR_SESSION), { store, person: () => BOR, jar: null });
+    expect(offlineDevicePerson(store, null, false)).toBe(BOR);
+    expect(await readWork(WORK, offline(), coldStart(store))).toEqual({ kind: "failed", failure: "offline" });
+    expect(await readWork("zadatak-b", offline(), coldStart(store))).toMatchObject({ kind: "ready", scope: BOR });
+  });
+
+  it("a mark that is not a scope, no mark, no recorded session and no storage name nobody", () => {
+    const store = memory();
+    claimDevice(ANA, store);
+    // Ana signed in, but no work was ever opened here: no session was recorded.
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+    store.removeItem(DEVICE_OWNER_KEY);
+    observeSession(store, ANA_SESSION.tag, ANA_SESSION.at);
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+    store.setItem(DEVICE_OWNER_KEY, "ana");
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+    expect(offlineDevicePerson(null, null, false)).toBeNull();
   });
 });

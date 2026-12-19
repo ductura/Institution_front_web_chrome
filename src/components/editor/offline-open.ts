@@ -14,7 +14,8 @@
 
 import { DEVICE_OWNER_KEY } from "@/client/device-forget";
 import { pagePerson } from "@/client/page-person";
-import { browserCookieJar, browserMarkStore, hasEnded, type CookieJar, type MarkStore, type SessionMark } from "@/client/session-marks";
+import { readOnline } from "@/client/online-status";
+import { browserCookieJar, browserMarkStore, currentSession, hasEnded, type CookieJar, type MarkStore, type SessionMark } from "@/client/session-marks";
 
 export const OPEN_KEY_PREFIX = "ductura.editor.open:";
 /** The workspace frame of one work (course, title, deadlines, state), so the host page can mount the editor offline. */
@@ -36,10 +37,34 @@ export type OfflineOpenDeps = {
 };
 
 export function browserOfflineDeps(): OfflineOpenDeps {
-  return { store: browserMarkStore() as OpenStore | null, person: pagePerson, jar: browserCookieJar() };
+  const store = browserMarkStore() as OpenStore | null;
+  const jar = browserCookieJar();
+  const online = () => typeof window === "undefined" || readOnline(globalThis.window);
+  return { store, person: () => pagePerson() ?? offlineDevicePerson(store, jar, online()), jar };
 }
 
 const SCOPE = /^[0-9a-f]{64}$/;
+
+/**
+ * NF-S-OFFLINE-WEB-2: the person of a page that confirmed nobody because the browser started without a network
+ * (the session read cannot answer): the person this browser's owner mark names, only while the browser reports no
+ * network and the session the editor recorded last is still current. A sign-out removes the mark and ends the session
+ * (device-forget.ts, session-marks.ts); another person's sign-in moves the mark and forgets the earlier person's
+ * works (`rememberOpen`), so it never names anyone but the last person signed in here. Online it names nobody: a
+ * page with a network confirms its person from the server.
+ */
+export function offlineDevicePerson(store: OpenStore | null, jar: CookieJar | null, online: boolean): string | null {
+  if (online || store === null) return null;
+  try {
+    const owner = store.getItem(DEVICE_OWNER_KEY);
+    if (owner === null || !SCOPE.test(owner)) return null;
+    const current = currentSession(store as MarkStore);
+    // The editor records the session of every work it opens (SessionObserver); a sign-out removes that mark.
+    return current === null || hasEnded(store as MarkStore, current, jar) ? null : owner;
+  } catch {
+    return null;
+  }
+}
 
 function entryOf(raw: string | null): RememberedOpen | null {
   try {
