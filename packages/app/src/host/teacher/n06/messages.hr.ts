@@ -137,6 +137,7 @@ export const liveShellMessages = {
   review: "Pregled",
   replay: "Reprodukcija",
   student: "Student",
+  studio: "Studio",
   studentOff: "Prikaži rad kako ga student vidi",
   studentOn: "Vrati nastavničke alate",
   studentNote: "Rad kako ga student vidi, bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.",

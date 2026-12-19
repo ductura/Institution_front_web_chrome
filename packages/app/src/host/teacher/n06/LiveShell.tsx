@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
+import type { TextAnchor } from "@/domain/collaboration";
+import { useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import type { PanelGroup } from "@/components/editor/layout-prefs/RightPanel";
 import bar from "@/components/editor/WorkspaceTopBar.module.css";
@@ -19,9 +21,14 @@ import { BrandMark, Icon } from "./StudioIcons";
 import type { Facts } from "./model";
 import type { OutlineEntry } from "./outline-model";
 import WorkOutline from "./WorkOutline";
+import StudioWorkspace from "./StudioWorkspace";
+import StudioDialog, { type StudioTool } from "./StudioDialog";
+import { studioReturn } from "./StudioReplay";
+import type { StudioSource } from "./studio-sources";
+import type { N11Version } from "../n11/model";
 import { ShellView } from "../../editor/shell/ShellView";
 import live from "./live.module.css";
-import { liveShellMessages as t } from "./messages.hr";
+import { liveShellMessages as t, workFrameMessages as wf } from "./messages.hr";
 
 /**
  * ED-NASTAVNIK-ISTA-LJUSKA: while the student writes, the teacher works in the student's own frame, the same view the
@@ -30,16 +37,37 @@ import { liveShellMessages as t } from "./messages.hr";
  * Nothing here writes to the document or opens a writing session: the student editor stack is not mounted.
  */
 export default function LiveShell({ documentId, facts, context, outline, workHref, details, banners, aside, below, status, timeline,
-  children, reviewDocument, comments, changes, connection, placed = [], prepareRevision }: {
+  children, reviewDocument, comments, changes, connection, placed = [], prepareRevision, versions = [], sources, selection = null, onStudioComment }: {
   documentId: string; facts: Facts; context: Context | null; outline: readonly OutlineEntry[];
   workHref: string; details: ReactNode; banners: ReactNode; aside: ReactNode; below: ReactNode; status: ReactNode; timeline: ReactNode;
   children: ReactNode; reviewDocument?: LiveTextDocument | null; comments?: ReactNode; changes?: ReactNode; connection?: ReactNode;
   placed?: readonly PlacedThread[]; prepareRevision?: (draft: RevisionDraft) => void;
+  versions?: readonly N11Version[]; sources?: readonly StudioSource[]; selection?: TextAnchor | null;
+  onStudioComment?: (id: string, quote: string, body: string, start?: number) => boolean;
 }) {
   const { base } = useHost();
   const manuscript = useRef<HTMLDivElement>(null);
   const [student, setStudent] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  // The mentor's private Studio stays with the live draft, as in the reading frame (StudioFrame).
+  const [studio, setStudio] = useState<"studio" | "native" | null>(null);
+  const [replayParagraph, setReplayParagraph] = useState("");
+  const paper = useSheetTheme();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const id = studioReturn(window.location.search, workHref);
+    if (id !== null) { setReplayParagraph(id); setStudio("studio"); }
+  }, [workHref]);
+  const closeStudio = () => { setReplayParagraph(""); setStudio(null); };
+  const reveal = (tool: StudioTool) => {
+    closeStudio();
+    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-tool="${tool}"]`)?.scrollIntoView({ block: "start" }));
+  };
+  const openComment = (id: string, quote: string, body: string, start?: number) => {
+    if (!onStudioComment?.(id, quote, body, start)) return false;
+    closeStudio();
+    return true;
+  };
   const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
   const title = context?.title ?? t.untitled;
   const kind = context ? WORK_TYPES[context.workType] : null;
@@ -51,7 +79,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         </a>
         <span className={bar.named}>
           <span className={bar.titleRow}><span className={bar.title} title={title}>{title}</span></span>
-          <span className={bar.meta}>{[facts.studentName ?? t.noName, kind, context?.course].filter(Boolean).join(", ")}</span>
+          <span className={bar.meta}>{[facts.studentName ?? t.noName, kind ?? wf.workKind, context?.course].filter(Boolean).join(", ")}</span>
         </span>
       </span>
       <div className={bar.center} />
@@ -61,7 +89,10 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       </nav>
       <div className={bar.group}>
         <span className={bar.acts}>
+          {/* The student's save chip, here the live state of the draft (as the reading frame's stamp). */}
+          <span className={bar.savedChip}><Icon name="pulse" /><span>{wf.stampLive}</span></span>
           <i className={bar.rule} aria-hidden="true" />
+          <button type="button" className={`${bar.btn} ${bar.opt}`} aria-haspopup="dialog" onClick={() => setStudio("studio")}><Icon name="studio" />{t.studio}</button>
           <button type="button" className={`${bar.btn} ${bar.opt} ${bar.roleBtn}`} aria-pressed={student} data-student-switch=""
             title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)}><Icon name="eye" />{t.student}</button>
           <button type="button" className={`${bar.btn} ${bar.pri}`} aria-haspopup="dialog" onClick={() => setPlanOpen(true)}>
@@ -81,11 +112,11 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   return (
     <ReviewTextProvider documentId={documentId} doc={reviewDocument} edition="live">
       <PlanContext.Provider value={{ included, toggle, omitCreated }}>
-        <div className={live.live} data-teacher-live="">
+        <div ref={root} className={live.live} data-teacher-live="">
         <StudentWorkFrame base={base} title={title} readOnly toolbarIntro="locked"
           byline={{ kind, author: facts.studentName, course: context?.course ?? null }}
           header={<ShellView editable={false} historyAvailable={false}>{header}</ShellView>} headerNote={student ? <p role="status">{t.studentNote}</p> : undefined} status={status}
-          leftSections={{ faculty: null, top: <WorkOutline entries={outline} />, history: timeline }}
+          leftSections={{ top: <WorkOutline entries={outline} />, faculty: null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
           rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
           <div ref={manuscript}>{children}</div>
@@ -95,6 +126,12 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <PlanDialog placed={placed} visible={planOpen} close={() => setPlanOpen(false)} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={() => setPlanOpen(false)} facts={() => setPlanOpen(false)} submitted={false} prepare={prepareRevision} />
+      <StudioWorkspace key={"studio:" + workHref} workHref={workHref} replayParagraph={replayParagraph} documentId={documentId}
+        assignmentId={facts.assignmentId} visible={studio === "studio"} wheelEnabled={!student && !selection && !planOpen && studio === null}
+        onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} sources={sources} versions={versions}
+        selection={selection} outline={outline} paper={paper} onClose={closeStudio} onComment={openComment}
+        onTools={() => { setReplayParagraph(""); setStudio("native"); }} />
+      {studio === "native" && <StudioDialog workHref={workHref} submitted={false} title={context?.title} onClose={closeStudio} onTool={reveal} />}
     </ReviewTextProvider>
   );
 }

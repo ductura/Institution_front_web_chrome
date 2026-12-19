@@ -150,12 +150,15 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
         );
         const status = <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />;
         // ED-NASTAVNIK-ISTA-LJUSKA: a draft the student is still writing opens in the student's own frame.
-        if (slots.readable && submitted === null && !isSubmitted(facts) && (slots.studioEdition ?? "live") === "live") return (
+        // An empty draft opens here too, so its first paragraph arrives without remounting Studio.
+        if ((slots.readable || (slots.emptyDraft && facts.state === "nije_predano" && !facts.receipt)) && submitted === null &&
+          !isSubmitted(facts) && (slots.studioEdition ?? "live") === "live") return (
           <PlanWork.Provider value={{ documentId, revision: planRevision }}>
             <LiveShell documentId={documentId} facts={facts} context={context} outline={outline} workHref={appHref(base, workPath)}
               details={details} banners={banners} aside={<div className={styles.aside}>{aside}</div>} below={below} status={status}
               timeline={timeline} reviewDocument={slots.reviewDocument} comments={slots.comments} changes={slots.changes}
-              connection={slots.connection} placed={slots.placed} prepareRevision={rev.prepare}>
+              connection={slots.connection} placed={slots.placed} prepareRevision={rev.prepare} versions={slots.versions}
+              sources={slots.sources} selection={slots.selection} onStudioComment={slots.onStudioComment}>
               {body}
             </LiveShell>
             {rev.dialog}
