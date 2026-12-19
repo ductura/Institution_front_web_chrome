@@ -140,11 +140,11 @@ export const homeText = {
   // Daniel 4. 12. (9): the card opens in place on the task's instructions, read once when first opened.
   details: "Upute i plan",
   detailsFor: "Upute i plan zadatka: {title}",
-  // FUN-MOJ-PLAN: the student's own steps for a task, kept in this browser only.
+  // FUN-MOJ-PLAN, STU-PLAN-WEB: the student's own steps for a task, kept with the student's account.
   plan: {
     heading: "Moj plan",
-    note: "Koraci su samo Vaši i spremaju se u ovom pregledniku.",
-    temporary: "Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice.",
+    note: "Koraci su samo Vaši i spremaju se uz Vaš račun.",
+    temporary: "Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena.",
     listLabel: "Koraci plana",
     inputLabel: "Novi korak",
     inputPlaceholder: "Što je sljedeće?",
@@ -168,6 +168,16 @@ export const homeText = {
     addStepsFor: "Dodaj korake u plan: {title}",
     // The day the student plans to work on a step; the deadline of the task does not change.
     dayFor: "Dan rada za korak: {text}",
+    // STU-PLAN-WEB: the automatic plan worked backwards from the deadline and the word goal.
+    suggest: "Predloži korake do roka",
+    suggestedStep: "Doći do {words} riječi",
+    suggestion: {
+      added: "Predloženi koraci dodani su na kraj plana. Plan ne mijenja rok.",
+      none_added: "Predloženi koraci već su u planu.",
+      deadline_passed: "Rok je prošao, pa nema prijedloga koraka.",
+      no_goal: "Zadatak nema zadan broj riječi, pa nema prijedloga koraka.",
+      unavailable: "Prijedlog koraka trenutačno nije dostupan.",
+    },
   },
   // FUN-MOJ-TJEDAN: the weekly overview of deadlines and the student's own planned steps.
   week: {
