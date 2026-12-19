@@ -148,9 +148,10 @@ test("the byline follows the student profile without putting the name in the sav
   await serve(page, server);
   const editor = await open(page);
   const sheet = page.locator("main > .sheet");
-  // ED-PAPIR-WORD: on the A4 page the title page (Naslovnica) names the author too, so the name shows on both.
+  // ED-PAPIR-WORD: on the A4 page the title page (Naslovnica) names the author; the masthead byline above the text
+  // stays hidden there (StudentManuscript ".paper:not([data-paged]) .byline"), so the name shows exactly once.
   await expect(sheet.getByRole("region", { name: "Naslovnica" }).getByText(author, { exact: true })).toBeVisible();
-  await expect(sheet.getByText(author, { exact: true }).last()).toBeVisible();
+  await expect(sheet.getByText(author, { exact: true }).filter({ visible: true })).toHaveCount(1);
   await expect(editor).not.toContainText(author);
   await typeAtEnd(page, sentence);
   await expect.poll(received(server, sentence), { timeout: 30_000 }).toBe(true);

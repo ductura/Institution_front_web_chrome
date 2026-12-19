@@ -157,13 +157,14 @@ function linesOf(view: EditorView, dom: HTMLElement, marginTop: number, zoom: nu
   const doc = view.state.doc;
   const out: Line[] = [];
   for (const line of tops) {
-    const hit = view.posAtCoords({ left: line.left + 1, top: (line.top + line.bottom) / 2 });
+    const middle = { top: (line.top + line.bottom) / 2, left: line.left + 1 };
+    const hit = view.posAtCoords(middle);
     if (!hit) continue;
     let pos = hit.pos;
     while (pos > 0 && LETTER.test(doc.textBetween(pos - 1, pos)) && LETTER.test(doc.textBetween(pos, Math.min(pos + 1, doc.content.size)))) pos--;
     const above = gaps.reduce((sum, gap) => gap.top < line.top ? sum + gap.height : sum, 0);
-    const top = (line.top - box.top - above) / zoom + marginTop;
-    if (!out.length || (pos > out.at(-1)!.pos && top > out.at(-1)!.top)) out.push({ top, pos });
+    const lineTop = (line.top - box.top - above) / zoom + marginTop;
+    if (!out.length || (pos > out.at(-1)!.pos && lineTop > out.at(-1)!.top)) out.push({ top: lineTop, pos });
   }
   return out;
 }
