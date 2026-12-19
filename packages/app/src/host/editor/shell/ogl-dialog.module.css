@@ -105,6 +105,11 @@
 :global([data-editor-look]) .entry:disabled { cursor: default; opacity: 0.62; }
 :global([data-editor-look]) .entry:focus-visible, :global([data-editor-look]) .soft:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 :global([data-editor-look]) .flex > .entry { flex: 1; }
+/* An entry that goes somewhere is a link; `.entry.on` (the open work) is `aria-current`. */
+:global([data-editor-look]) a.entry { box-sizing: border-box; text-decoration: none; }
+:global([data-editor-look]) a.entry:hover :is(b, svg), :global([data-editor-look]) .entry[aria-current] :is(b, svg) { color: var(--gold); }
+:global([data-editor-look]) .stack { display: grid; gap: 8px; margin-bottom: 6px; }
+:global([data-editor-look]) .stack > .primary { justify-self: start; }
 :global([data-editor-look]) .commands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr)); gap: 8px; margin: 12px 0 22px; }
 :global([data-editor-look]) .commands .entry { border: 1px solid var(--line); padding: 13px; border-radius: 8px; height: 100%; }
 :global([data-editor-look]) .commands .entry svg:last-child { display: none; }

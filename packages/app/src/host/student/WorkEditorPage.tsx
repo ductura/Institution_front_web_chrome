@@ -26,6 +26,7 @@ import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
+import { WorksDialog } from "./works-dialog/WorksDialog";
 import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
@@ -344,7 +345,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               workKind: workKindLabel(read.workType),
               footer: <RailFooter range={frame.range} dueAt={read.dueAt} workId={assignmentId} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
-              faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
+              faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi"),
+                works: (close) => <WorksDialog currentId={assignmentId} onClose={close} newHref={appHref(base, "/student/upis-u-kolegij")}
+                  hrefOf={(id) => appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`)} /> } : null,
               chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
