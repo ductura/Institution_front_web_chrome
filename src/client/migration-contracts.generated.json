@@ -14631,6 +14631,10 @@
                     {
                       "const": 4,
                       "type": "number"
+                    },
+                    {
+                      "const": 5,
+                      "type": "number"
                     }
                   ]
                 },
@@ -27162,6 +27166,33 @@
                           }
                         ]
                       },
+                      "category": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "const": "structure",
+                                "type": "string"
+                              },
+                              {
+                                "const": "citation",
+                                "type": "string"
+                              },
+                              {
+                                "const": "language",
+                                "type": "string"
+                              },
+                              {
+                                "const": "content",
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
                       "createdAt": {
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?![\\s\\S])",
                         "type": "string"
@@ -27225,6 +27256,33 @@
               "description": "A short label of the teacher's, 1 to 40 characters, NFC; null or missing is none.",
               "pattern": "^(?=[^\\u0000-\\u001f\\u007f-\\u009f]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,40}(?![\\s\\S])",
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "category": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "const": "structure",
+                  "type": "string"
+                },
+                {
+                  "const": "citation",
+                  "type": "string"
+                },
+                {
+                  "const": "language",
+                  "type": "string"
+                },
+                {
+                  "const": "content",
+                  "type": "string"
+                }
+              ]
             },
             {
               "type": "null"
@@ -27445,6 +27503,20 @@
                                       "type": "string"
                                     }
                                   ]
+                                },
+                                "lastActivityAt": {
+                                  "anyOf": [
+                                    {
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "graded": {
+                                  "type": "boolean"
                                 }
                               }
                             }
@@ -27560,6 +27632,20 @@
                                       "type": "string"
                                     }
                                   ]
+                                },
+                                "lastActivityAt": {
+                                  "anyOf": [
+                                    {
+                                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "graded": {
+                                  "type": "boolean"
                                 }
                               }
                             }
@@ -56698,6 +56784,33 @@
               "description": "A short label of the teacher's, 1 to 40 characters, NFC; null or missing is none.",
               "pattern": "^(?=[^\\u0000-\\u001f\\u007f-\\u009f]*\\S)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,40}(?![\\s\\S])",
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "category": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "const": "structure",
+                  "type": "string"
+                },
+                {
+                  "const": "citation",
+                  "type": "string"
+                },
+                {
+                  "const": "language",
+                  "type": "string"
+                },
+                {
+                  "const": "content",
+                  "type": "string"
+                }
+              ]
             },
             {
               "type": "null"
@@ -115405,6 +115518,44 @@
                       "type": "null"
                     }
                   ]
+                },
+                "awayNotices": {
+                  "maxItems": 4950,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "messageId",
+                      "userId",
+                      "note",
+                      "endsAt",
+                      "createdAt"
+                    ],
+                    "properties": {
+                      "messageId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "userId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "note": {
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "type": "string"
+                      },
+                      "endsAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "createdAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -115691,6 +115842,31 @@
                       "unreadCount": {
                         "minimum": 0,
                         "type": "integer"
+                      },
+                      "muted": {
+                        "type": "boolean"
+                      },
+                      "mutedUntil": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "archived": {
+                        "type": "boolean"
+                      },
+                      "awayMemberIds": {
+                        "maxItems": 99,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
                       }
                     }
                   }
@@ -115887,6 +116063,31 @@
                     "unreadCount": {
                       "minimum": 0,
                       "type": "integer"
+                    },
+                    "muted": {
+                      "type": "boolean"
+                    },
+                    "mutedUntil": {
+                      "anyOf": [
+                        {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "archived": {
+                      "type": "boolean"
+                    },
+                    "awayMemberIds": {
+                      "maxItems": 99,
+                      "type": "array",
+                      "items": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
                     }
                   }
                 },
@@ -135041,6 +135242,845 @@
       ],
       "404": [
         "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "messages.archive.post": {
+    "path": "/api/v1/conversations/{conversationId}/archive",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "conversationId"
+      ],
+      "properties": {
+        "conversationId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "archived"
+      ],
+      "properties": {
+        "archived": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the member's state",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "conversationId",
+                "muted",
+                "mutedUntil",
+                "archived"
+              ],
+              "properties": {
+                "conversationId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "muted": {
+                  "type": "boolean"
+                },
+                "mutedUntil": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "archived": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "messages.mute.post": {
+    "path": "/api/v1/conversations/{conversationId}/mute",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "conversationId"
+      ],
+      "properties": {
+        "conversationId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "duration"
+      ],
+      "properties": {
+        "duration": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "const": "eight_hours",
+                  "type": "string"
+                },
+                {
+                  "const": "week",
+                  "type": "string"
+                },
+                {
+                  "const": "always",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the member's state",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "conversationId",
+                "muted",
+                "mutedUntil",
+                "archived"
+              ],
+              "properties": {
+                "conversationId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "muted": {
+                  "type": "boolean"
+                },
+                "mutedUntil": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "archived": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "profile.away.get": {
+    "path": "/api/v1/profile/away",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the period, or null",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "away",
+                "active"
+              ],
+              "properties": {
+                "away": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "startsAt",
+                        "endsAt",
+                        "note"
+                      ],
+                      "properties": {
+                        "startsAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "endsAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "note": {
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "profile.away.put": {
+    "path": "/api/v1/profile/away",
+    "method": "PUT",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "away"
+      ],
+      "properties": {
+        "away": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "startsAt",
+                "endsAt",
+                "note"
+              ],
+              "properties": {
+                "startsAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "endsAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "note": {
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000\\uD800-\\uDFFF])+(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the period as kept",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "away",
+                "active"
+              ],
+              "properties": {
+                "away": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "startsAt",
+                        "endsAt",
+                        "note"
+                      ],
+                      "properties": {
+                        "startsAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "endsAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "note": {
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "submission.submit-fourth.post": {
+    "path": "/api/v1/submission/v4",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "documentId",
+        "revision"
+      ],
+      "properties": {
+        "documentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "revision": {
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "type": "integer"
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "submitted",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "status",
+                "receipt",
+                "message"
+              ],
+              "properties": {
+                "status": {
+                  "const": "submitted",
+                  "type": "string"
+                },
+                "receipt": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "payload",
+                    "payloadDigestSha256",
+                    "signature"
+                  ],
+                  "properties": {
+                    "payload": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "receiptSchema",
+                        "submissionId",
+                        "evidenceDomainId",
+                        "principalId",
+                        "assignmentId",
+                        "assignmentVersion",
+                        "documentId",
+                        "evidencePackageId",
+                        "revision",
+                        "artifactSha256",
+                        "evidenceHeadSegmentHash",
+                        "evidenceRecord",
+                        "requestedAt",
+                        "dueAt",
+                        "afterDeadline",
+                        "signedAt"
+                      ],
+                      "properties": {
+                        "receiptSchema": {
+                          "const": "ductus-submission-receipt-v2",
+                          "type": "string"
+                        },
+                        "submissionId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "evidenceDomainId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "principalId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "assignmentId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "assignmentVersion": {
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "documentId": {
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF])+(?<!\\s)$",
+                          "type": "string"
+                        },
+                        "evidencePackageId": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,127}$",
+                          "type": "string"
+                        },
+                        "revision": {
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "artifactSha256": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "evidenceHeadSegmentHash": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "evidenceRecord": {
+                          "anyOf": [
+                            {
+                              "const": "continuous",
+                              "type": "string"
+                            },
+                            {
+                              "const": "with_gaps",
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "requestedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$",
+                          "type": "string"
+                        },
+                        "dueAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$",
+                          "type": "string"
+                        },
+                        "afterDeadline": {
+                          "type": "boolean"
+                        },
+                        "signedAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{6}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "payloadDigestSha256": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "signature": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "algorithm",
+                        "keyId",
+                        "keyVersion",
+                        "signatureEncoding",
+                        "signatureBase64Url"
+                      ],
+                      "properties": {
+                        "algorithm": {
+                          "const": "Ed25519",
+                          "type": "string"
+                        },
+                        "keyId": {
+                          "minLength": 1,
+                          "maxLength": 2048,
+                          "pattern": "\\S",
+                          "type": "string"
+                        },
+                        "keyVersion": {
+                          "minLength": 1,
+                          "maxLength": 256,
+                          "pattern": "\\S",
+                          "type": "string"
+                        },
+                        "signatureEncoding": {
+                          "const": "raw",
+                          "type": "string"
+                        },
+                        "signatureBase64Url": {
+                          "pattern": "^[A-Za-z0-9_-]{86}$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "hybridSignature": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "hybridSchema",
+                        "algorithm",
+                        "components"
+                      ],
+                      "properties": {
+                        "hybridSchema": {
+                          "const": "ductura-hybrid-signature-v1",
+                          "type": "string"
+                        },
+                        "algorithm": {
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "uniqueItems": true,
+                          "description": "Exactly [\"Ed25519\", \"ML-DSA-65\"], in this order.",
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "const": "Ed25519",
+                                "type": "string"
+                              },
+                              {
+                                "const": "ML-DSA-65",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        },
+                        "components": {
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "One envelope per entry of algorithm, in the same order: Ed25519, then ML-DSA-65.",
+                          "type": "array",
+                          "items": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "algorithm",
+                                  "keyId",
+                                  "keyVersion",
+                                  "signatureEncoding",
+                                  "signatureBase64Url"
+                                ],
+                                "properties": {
+                                  "algorithm": {
+                                    "const": "Ed25519",
+                                    "type": "string"
+                                  },
+                                  "keyId": {
+                                    "minLength": 1,
+                                    "maxLength": 2048,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "keyVersion": {
+                                    "minLength": 1,
+                                    "maxLength": 256,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "signatureEncoding": {
+                                    "const": "raw",
+                                    "type": "string"
+                                  },
+                                  "signatureBase64Url": {
+                                    "pattern": "^[A-Za-z0-9_-]{86}$",
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "algorithm",
+                                  "keyId",
+                                  "keyVersion",
+                                  "signatureEncoding",
+                                  "signatureBase64Url"
+                                ],
+                                "properties": {
+                                  "algorithm": {
+                                    "const": "ML-DSA-65",
+                                    "type": "string"
+                                  },
+                                  "keyId": {
+                                    "minLength": 1,
+                                    "maxLength": 2048,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "keyVersion": {
+                                    "minLength": 1,
+                                    "maxLength": 256,
+                                    "pattern": "\\S",
+                                    "type": "string"
+                                  },
+                                  "signatureEncoding": {
+                                    "const": "raw",
+                                    "type": "string"
+                                  },
+                                  "signatureBase64Url": {
+                                    "pattern": "^[A-Za-z0-9_-]{4412}$",
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "warnings": {
+                  "minItems": 1,
+                  "maxItems": 2,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "rule",
+                      "required",
+                      "actual"
+                    ],
+                    "properties": {
+                      "rule": {
+                        "anyOf": [
+                          {
+                            "const": "word_min",
+                            "type": "string"
+                          },
+                          {
+                            "const": "word_max",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "required": {
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      },
+                      "actual": {
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "message": {
+                  "anyOf": [
+                    {
+                      "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,2000}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "bad_request"
+      ],
+      "401": [
+        "unauthenticated"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "timeout"
+      ],
+      "409": [
+        "blocked",
+        "stale_revision",
+        "already_requested",
+        "not_acknowledged",
+        "not_open",
+        "declaration_required"
+      ],
+      "413": [
+        "too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid"
+      ],
+      "426": [
+        "upgrade_required"
       ],
       "503": [
         "unavailable"

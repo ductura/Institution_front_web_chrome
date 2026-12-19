@@ -81,6 +81,7 @@ export const pageLabelsEn = {
   studentCourse: "Course",
   teacherCourse: "Course",
   groupOverview: "Group overview",
+  rubricAnalytics: "Rubric analytics",
   commentBankPage: "Comment bank",
   courseCopy: "Transfer assignments",
   courseRules: "How the course is passed",

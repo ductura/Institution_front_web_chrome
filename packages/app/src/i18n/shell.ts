@@ -32,6 +32,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/nastavnik/moji-kolegiji/[courseId]": (c) => c.app.pages.teacherCourse,
   "/nastavnik/moji-kolegiji/[courseId]/popis-studenata": (c) => c.app.pages.courseStudents,
   "/nastavnik/moji-kolegiji/[courseId]/grupe/[grupa]": (c) => c.app.pages.groupOverview,
+  "/nastavnik/moji-kolegiji/[courseId]/rubrika/[assignmentId]": (c) => c.app.pages.rubricAnalytics,
   "/nastavnik/banka-komentara": (c) => c.app.pages.commentBankPage,
   "/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled": (c) => c.app.pages.courseAggregate,
   "/nastavnik/moji-kolegiji/[courseId]/prijenos-zadataka": (c) => c.app.pages.courseCopy,

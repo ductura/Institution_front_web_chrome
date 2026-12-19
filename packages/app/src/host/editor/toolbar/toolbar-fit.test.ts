@@ -29,6 +29,16 @@ describe("nextToFold", () => {
     expect(order.indexOf("redo")).toBeGreaterThan(order.indexOf("marker"));
   });
 
+  it("ED-OGL-17: folds Ukloni oblikovanje, Indeks, Eksponent and Precrtano before every tool of the sample's default bar", () => {
+    // model.js prefs.toolbar has none of the four; editor.css 587px hides .t-strike with the others.
+    for (const inBar of [false, true]) {
+      const tools = ["undo", "redo", "bold", "italic", "underline", "strike", "sub", "sup", "clean", "bulletList", "quote"];
+      const order: string[] = [];
+      for (let next = nextToFold(tools, [], inBar); next !== null; next = nextToFold(tools, order, inBar)) order.push(next);
+      expect(order.slice(0, 4)).toEqual(["clean", "sub", "sup", "strike"]);
+    }
+  });
+
   it("has nothing left once every tool is folded", () => {
     expect(nextToFold(bar, bar)).toBeNull();
     expect(nextToFold([], [])).toBeNull();

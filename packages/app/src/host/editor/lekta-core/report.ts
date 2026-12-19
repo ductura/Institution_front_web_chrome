@@ -3,6 +3,7 @@ import { checkContents } from "./contents";
 import { checkConsistency } from "./consistency";
 import { checkElements } from "./elements";
 import { checkHeadings } from "./headings";
+import { checkReferences } from "./references";
 import { checkScope } from "./scope";
 import { checkSections } from "./sections";
 import type { CoreDoc, CoreReport, CoreRules } from "./types";
@@ -15,6 +16,7 @@ export function runCore(doc: CoreDoc, rules: CoreRules): CoreReport {
     ...checkContents(doc),
     ...checkElements(doc),
     ...checkConsistency(doc),
+    ...checkReferences(doc),
   ];
   return { findings, deviations: findings.filter((f) => f.status === "deviation").length };
 }

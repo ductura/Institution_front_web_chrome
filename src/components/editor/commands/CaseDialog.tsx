@@ -20,9 +20,9 @@ const Glyph = ({ markup, size = 18 }: { markup: string; size?: number }) => (
 export function CaseDialog({ onPick, onClose }: { onPick: (entry: CaseEntry) => void; onClose: () => void }) {
   return (
     <Dialog open sheet title={t.caseTitle} onClose={onClose}>
-      <div className={styles.commands}>
+      <div data-case-list="">
         {CASE_ENTRIES.map((entry) => (
-          <button key={entry} type="button" data-bare="" data-case={entry} className={styles.entry} onClick={() => onPick(entry)}>
+          <button key={entry} type="button" data-bare="" data-case={entry} className={`${styles.entry} ${styles.row}`} onClick={() => onPick(entry)}>
             <Glyph markup={TYPE_GLYPH} />
             <span><b>{t[entry]}</b></span>
             <Glyph markup={CHEVRON_GLYPH} size={15} />

@@ -15,7 +15,8 @@ import { useHomeClock } from "./clock";
 import { rowClock } from "./format";
 import { flatRows, rowRoute, type TaskRow } from "./model";
 import { homeText as t } from "./messages.hr";
-import { isTemporaryPlan, loadSteps, PLAN_KEY_PREFIX, saveSteps, setDone, type Step } from "./plan";
+import { setDone, type Step } from "./plan";
+import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
 import { TasksSkeleton } from "./TasksDesk";
 import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
 import { SegmentedControl } from "@ductura/ui";
@@ -44,28 +45,31 @@ export function itemsByDay(days: readonly string[], rows: readonly TaskRow[], pl
   return [...buckets.values()];
 }
 
-/** The steps saved for each task of the list. Read after mount, so the server's markup and the first render agree. */
+/**
+ * STU-PLAN-WEB: the steps of each task with a plan (a task or a work), as the server keeps them (plan-store), shared
+ * with the cards of the same page. Read after mount, so the server's markup and the first render agree.
+ */
 function usePlans(rows: readonly TaskRow[]) {
-  const [plans, setPlans] = useState<ReadonlyMap<string, readonly Step[]>>(new Map());
-  const reload = useCallback(() => setPlans(new Map(rows.map((row) => [row.id, loadSteps(row.id)] as const))), [rows]);
+  const ids = useMemo(() => rows.filter((row) => row.kind === "zadatak" || row.kind === "rad").map((row) => row.id), [rows]);
+  const collect = useCallback(() => new Map(ids.map((id) => [id, planSnapshot(id)] as const)), [ids]);
+  const [snaps, setSnaps] = useState<ReadonlyMap<string, PlanSnapshot>>(new Map());
   useEffect(() => {
-    reload();
-    // Another tab of this browser changed a plan (or cleared the store).
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key.startsWith(PLAN_KEY_PREFIX)) reload();
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [reload]);
-  // Each change is made to the plan as saved now, never to this tab's older copy.
-  const toggle = (taskId: string, stepId: string, done: boolean) => {
-    saveSteps(taskId, setDone(loadSteps(taskId), stepId, done));
-    reload();
-  };
-  return { plans, toggle };
+    const update = () => setSnaps(collect());
+    const stops = ids.map((id) => subscribePlan(id, update));
+    update();
+    // Another tab or device may have changed a plan while this window was away.
+    const onFocus = () => { for (const id of ids) void refreshPlan(id); };
+    window.addEventListener("focus", onFocus);
+    return () => { for (const stop of stops) stop(); window.removeEventListener("focus", onFocus); };
+  }, [ids, collect]);
+  const plans = useMemo(() => new Map([...snaps].map(([id, snap]) => [id, snap.steps] as const)), [snaps]);
+  const unsaved = useMemo(() => new Set([...snaps].filter(([, snap]) => snap.status === "unsaved").map(([id]) => id)), [snaps]);
+  // Each change is made to the plan as the server keeps it, never to this page's older copy.
+  const toggle = (taskId: string, stepId: string, done: boolean) => { void changePlan(taskId, (saved) => setDone(saved, stepId, done)); };
+  return { plans, unsaved, toggle };
 }
 
-function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: boolean; now: number; base: Base; toggle: (taskId: string, stepId: string, done: boolean) => void }) {
+function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems; today: boolean; now: number; base: Base; toggle: (taskId: string, stepId: string, done: boolean) => void; unsaved: ReadonlySet<string> }) {
   const { day, deadlines, steps } = items;
   const headingId = `mt-${day}`;
   const empty = deadlines.length === 0 && steps.length === 0;
@@ -99,7 +103,7 @@ function DayCard({ items, today, now, base, toggle }: { items: DayItems; today: 
           })}
         </ul>
       )}
-      {steps.some(({ row }) => isTemporaryPlan(row.id)) ? <p role="alert" className={styles.meta}>{t.plan.temporary}</p> : null}
+      {steps.some(({ row }) => unsaved.has(row.id)) ? <p role="alert" className={styles.meta}>{t.plan.temporary}</p> : null}
       {steps.length === 0 ? null : (
         <ul className={styles.items} aria-label={`${w.steps}, ${longDay(day)}`}>
           {steps.map(({ row, step }) => (
@@ -132,7 +136,7 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   useReturnScroll();
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
-  const { plans, toggle } = usePlans(rows);
+  const { plans, unsaved, toggle } = usePlans(rows);
   const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
   const heading = useRef<HTMLHeadingElement>(null);
   const nextDay = useMemo(() => {
@@ -161,7 +165,7 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
         }} />
       {monthly ? (
         <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
-          now={now} base={base} toggle={toggle} />
+          now={now} base={base} toggle={toggle} unsaved={unsaved} />
       ) : <>
       <div className={styles.bar}>
         <h2 ref={heading} tabIndex={-1} className={styles.weekTitle} aria-live="polite">{title}</h2>
@@ -179,7 +183,7 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
         }}>Preskoči na {longDay(nextDay)}</button>
       )}
       <ol className={styles.days} aria-label={w.daysLabel}>
-        {items.map((entry) => <DayCard key={entry.day} items={entry} today={entry.day === todayDay} now={now} base={base} toggle={toggle} />)}
+        {items.map((entry) => <DayCard key={entry.day} items={entry} today={entry.day === todayDay} now={now} base={base} toggle={toggle} unsaved={unsaved} />)}
       </ol>
       </>}
     </section>
@@ -188,10 +192,10 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
 
 const arrowStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
 
-function Month({ rows, plans, selected, select, today, now, base, toggle }: {
+function Month({ rows, plans, selected, select, today, now, base, toggle, unsaved }: {
   rows: readonly TaskRow[]; plans: ReadonlyMap<string, readonly Step[]>; selected: string;
   select: (day: string) => void; today: string; now: number; base: Base;
-  toggle: (taskId: string, stepId: string, done: boolean) => void;
+  toggle: (taskId: string, stepId: string, done: boolean) => void; unsaved: ReadonlySet<string>;
 }) {
   const [preview, setPreview] = useState<string | null>(null);
   // Navigation keys may preview another month without changing the saved selection.
@@ -282,7 +286,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle }: {
         })}
       </div>
       <ol id="month-agenda" className={styles.days} aria-live="polite">
-        {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} />}
+        {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} unsaved={unsaved} />}
       </ol>
     </>
   );

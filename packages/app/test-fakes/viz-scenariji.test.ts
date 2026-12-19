@@ -19,8 +19,10 @@ describe("VIZ scenarios of the fake server", () => {
 
   it("OPER-PREKIDAC: every scenario's app runs, so the entry screen leaves every screen", () => {
     for (const scenarij of SCENARIJI) {
+      // One server per scenario: the role is only an argument of answer(), and each build parses the whole contract.
+      const server = generatedServer(scenarij);
       for (const role of [null, "student", "network_engineer"] as const) {
-        const r = generatedServer(scenarij).answer(role, "GET", "/api/v1/app-state");
+        const r = server.answer(role, "GET", "/api/v1/app-state");
         expect(r, `${scenarij} ${role}`).not.toBe("hang");
         expect((r as Answer).status, `${scenarij} ${role}`).toBe(200);
         expect(body(r), `${scenarij} ${role}`).toMatchObject({ state: "running" });

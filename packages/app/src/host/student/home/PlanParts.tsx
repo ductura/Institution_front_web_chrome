@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
 import { homeText as t } from "./messages.hr";
-import { addStep, isPlanDay, isTemporaryPlan, loadSteps, MAX_STEP_LENGTH, MAX_STEPS, nextStep, planKey, progress, removeStep, saveSteps, setDay, setDone, type Step } from "./plan";
+import { addStep, isPlanDay, MAX_STEP_LENGTH, MAX_STEPS, nextStep, progress, removeStep, setDay, setDone, type Step } from "./plan";
+import { changePlan, planSnapshot, readSuggestion, refreshPlan, serverPlanSnapshot, subscribePlan, withSuggestion } from "./plan-store";
 import styles from "./TasksDesk.module.css";
 
 export type PlanState = {
+  /** The page holds changes the server did not take (or could not read the plan): they last only while it is open. */
   readonly temporary: boolean;
   readonly steps: readonly Step[];
   /** The step just marked from the card, offered once for undo. */
   readonly last: Step | null;
+  /** What the last request for an automatic plan came to, until the next edit. */
+  readonly suggestion: SuggestOutcome | null;
   add: (text: string) => void;
   remove: (id: string) => void;
   toggle: (id: string, done: boolean) => void;
@@ -19,43 +23,41 @@ export type PlanState = {
   /** Marks the next step done from the card and remembers it for undo. */
   complete: () => void;
   undo: () => void;
+  /** Adds the automatic plan worked backwards from the deadline and the word goal (the assignment's, unless given). */
+  suggest: (wordGoal?: number) => Promise<SuggestOutcome>;
 };
 
+export type SuggestOutcome = "added" | "none_added" | "deadline_passed" | "no_goal" | "unavailable";
+
+const suggestedText = (words: number) => t.plan.suggestedStep.replace("{words}", String(words));
+
 /**
- * FUN-MOJ-PLAN: the student's own steps of one task. The first render (and the server's) has none; the saved ones
- * are read after mount, so the markup never differs between the two.
+ * FUN-MOJ-PLAN, STU-PLAN-WEB: the student's own steps of one task, as the server keeps them (plan-store). The first
+ * render (and the server's) has none; the plan is read after mount, so the markup never differs between the two.
  */
 export function usePlan(taskId: string): PlanState {
-  const [steps, setSteps] = useState<readonly Step[]>([]);
-  const [temporary, setTemporary] = useState(false);
+  const subscribe = useCallback((listener: () => void) => subscribePlan(taskId, listener), [taskId]);
+  const snap = useSyncExternalStore(subscribe, () => planSnapshot(taskId), serverPlanSnapshot);
   const [last, setLast] = useState<Step | null>(null);
+  const [suggestion, setSuggestion] = useState<SuggestOutcome | null>(null);
   useEffect(() => {
-    setSteps(loadSteps(taskId));
-    setTemporary(isTemporaryPlan(taskId));
-    // Another tab of this browser changed the same plan (or cleared the store): show what is saved now.
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === planKey(taskId)) setSteps(loadSteps(taskId));
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    // Another tab or device may have changed the plan while this window was away.
+    const onFocus = () => { void refreshPlan(taskId); };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [taskId]);
-  // Each change is made to the plan as saved now, never to this tab's older copy, so a step added in another tab stays.
-  const change = useCallback((edit: (saved: Step[]) => Step[]) => {
-    const next = edit(loadSteps(taskId));
-    setSteps(next);
-    saveSteps(taskId, next);
-    setTemporary(isTemporaryPlan(taskId));
-  }, [taskId]);
+  const change = (edit: (saved: Step[]) => Step[]) => { setSuggestion(null); void changePlan(taskId, edit); };
   return {
-    steps,
-    temporary,
+    steps: snap.steps,
+    temporary: snap.status === "unsaved",
     last,
+    suggestion,
     add: (text) => { setLast(null); change((saved) => addStep(saved, text)); },
     remove: (id) => { setLast(null); change((saved) => removeStep(saved, id)); },
     toggle: (id, done) => { setLast(null); change((saved) => setDone(saved, id, done)); },
     schedule: (id, day) => { setLast(null); change((saved) => setDay(saved, id, day)); },
     complete: () => {
-      const step = nextStep(loadSteps(taskId));
+      const step = nextStep(planSnapshot(taskId).steps);
       if (step === null) return;
       setLast(step);
       change((saved) => setDone(saved, step.id, true));
@@ -64,6 +66,20 @@ export function usePlan(taskId: string): PlanState {
       if (last === null) return;
       change((saved) => setDone(saved, last.id, false));
       setLast(null);
+    },
+    suggest: async (wordGoal) => {
+      setLast(null);
+      const read = await readSuggestion(taskId, wordGoal);
+      let outcome: SuggestOutcome;
+      if (read.kind !== "planned") outcome = read.kind;
+      else {
+        const before = planSnapshot(taskId).steps;
+        const after = withSuggestion(before, read.steps, suggestedText);
+        outcome = after.length > before.length ? "added" : "none_added";
+        if (outcome === "added") void changePlan(taskId, (saved) => withSuggestion(saved, read.steps, suggestedText));
+      }
+      setSuggestion(outcome);
+      return outcome;
     },
   };
 }
@@ -178,6 +194,9 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
         <button type="submit" className={styles.planAct} disabled={full || text.trim() === ""}>{t.plan.add}</button>
       </form>
       {full ? <p className={styles.dnote}>{t.plan.full}</p> : null}
+      {/* STU-PLAN-WEB: the automatic plan back from the deadline; its look is Design Studio's (-IZGLED). */}
+      <button type="button" className={styles.planAct} disabled={full} onClick={() => { void plan.suggest(); }}>{t.plan.suggest}</button>
+      {plan.suggestion === null ? null : <p className={styles.dnote} role="status">{t.plan.suggestion[plan.suggestion]}</p>}
     </section>
   );
 }
