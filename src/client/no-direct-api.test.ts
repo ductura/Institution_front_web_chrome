@@ -426,7 +426,10 @@ const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   "perfect-freehand", "roughjs", "rough-notation",
   // WEB-LEKTA-PAKET (PR #1941): Lekta's XML parser for .docx (packages/lekta/src/docx/xml-dom-install.ts);
   // parsing only, no fetch, XMLHttpRequest or WebSocket in the package.
-  "@xmldom/xmldom"]);
+  "@xmldom/xmldom",
+  // IDE-2FA-WEB-LOGIKA: the QR encoder of the TOTP enrolment (packages/app/src/host/account/qr.ts); a pure matrix
+  // encoder, no fetch, XMLHttpRequest or WebSocket in the package.
+  "uqr"]);
 const CONFIG_IMPORTS = new Set(["vite", "vitest/config", "@playwright/test", "@vitejs/plugin-react"]);
 
 const RULES: readonly (readonly [string, RegExp])[] = [
