@@ -5,7 +5,7 @@ import { headingNumberPrefix } from "./text";
 
 const DEFAULT_MAX_LEVEL = 3;
 
-/** Lekta's `warningsFor`: a heading that skips a level, or a sub-heading with no parent above it. */
+/** Lekta's `warningsFor`: a heading that skips a level, or a sub-heading with no heading above it to belong to. */
 export function levelWarnings(levels: readonly { readonly index: number; readonly level: number }[]): { kind: "skipped-level" | "orphan-level"; index: number }[] {
   const out: { kind: "skipped-level" | "orphan-level"; index: number }[] = [];
   let previous: { index: number; level: number } | null = null;
@@ -17,18 +17,18 @@ export function levelWarnings(levels: readonly { readonly index: number; readonl
   return out;
 }
 
-/** Numbers typed at the start of top-level headings must run 1, 2, 3 …; sub-levels 1.1, 1.2 … under their parent. */
+/** Numbers typed at the start of top-level headings must run 1, 2, 3 …; sub-levels 1.1, 1.2 … under their own chapter. */
 function numberingGaps(headings: readonly { index: number; level: number; prefix: string | null }[]): CoreFinding[] {
   const out: CoreFinding[] = [];
   const last = new Map<string, number>();
   for (const h of headings) {
     if (!h.prefix || !/^\d/.test(h.prefix)) continue;
     const parts = h.prefix.replace(/[.)]$/, "").split(".").map(Number);
-    const parent = parts.slice(0, -1).join(".");
+    const up = parts.slice(0, -1).join(".");
     const own = parts[parts.length - 1] as number;
-    const before = last.get(parent) ?? 0;
+    const before = last.get(up) ?? 0;
     if (own !== before + 1) out.push({ area: "headings", id: "numbering-gap", status: "deviation", values: { number: h.prefix.replace(/[.)]$/, ""), expected: [...parts.slice(0, -1), before + 1].join(".") }, block: h.index });
-    last.set(parent, own);
+    last.set(up, own);
     last.set(parts.join("."), 0);
   }
   return out;
