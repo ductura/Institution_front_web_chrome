@@ -29,7 +29,7 @@ import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
 import { onPregledView, onPregledWholeWork, takePregledView, takePregledWholeWork, type PregledView } from "./pregled-view";
-import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
+import { WorkDigestButton } from "./WorkDigest";
 
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
@@ -501,9 +501,10 @@ function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: Preg
         <dt>{c.characters}</dt><dd>{thousands(counts.characters)}</dd>
         <dt>{c.citations}</dt><dd>{thousands(counts.citations)}</dd>
       </dl>
-      <p className="meta" data-range-standing={standing ?? "unknown"}>
-        {target === null ? c.noRange : `${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
-      </p>
+      {/* WEB-PREGLED-PRAZNA-STANJA: without a range from the assignment there is nothing to say about it. */}
+      {target !== null && <p className="meta" data-range-standing={standing ?? "unknown"}>
+        {`${c.range(target)} ${standing === "under" ? c.under(limit) : standing === "over" ? c.over(limit) : c.within}`}
+      </p>}
       {scope.kind !== "work" && target !== null && <p className="meta">{c.rangeScope}</p>}
     </div>
   );
@@ -520,7 +521,6 @@ function Pocetak({ doc, from, wholeWork, documentId, onOpen, wordRange }: { doc:
       <HomeTools doc={doc} from={from} wholeWork={wholeWork} documentId={documentId} restMs={ANALYSIS_REST_MS} onOpen={onOpen} />
       <h3>{t.homeRead}</h3>
       <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => <HomeRow key={id} id={id} n={null} note={t.homeReadNote[id]} onOpen={onOpen} />)}</ul>
-      <ChangesSinceSend />
       <WorkDigestButton doc={doc} wordRange={wordRange} />
     </div>
   );

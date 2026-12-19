@@ -1,0 +1,32 @@
+/** LM-P1-WEB: the text of "Nastavi pisati u Ducturi" under a Lekta report. */
+export const nastaviMessages = {
+  open: "Nastavi pisati u Ducturi",
+  lead: "Isti rad možete nastaviti pisati u Ducturi, uz zadatak koji još nemate započet. Datoteka se šalje na poslužitelj tek kad potvrdite, a tekst ulazi u rad kao uvezeni tekst. Lektine provjere na radu pokreće urednik, istim pogonom kao ovdje.",
+  assignment: "Zadatak",
+  assignmentHint: "Nude se zadaci bez započetog rada, najprije oni s ranijim rokom.",
+  option: "{title} ({course}, rok {due})",
+  more: "Prikazano prvih {shown} od {total} zadataka.",
+  loading: "Učitavam vaše zadatke…",
+  empty: "Nemate zadatak bez započetog rada. Uvezeni tekst ne dodaje se u rad koji već postoji.",
+  start: "Uvezi i nastavi pisati",
+  working: "Započinjem rad i uvozim tekst…",
+  cancel: "Odustani",
+  states: {
+    signedOut: "Prijava je istekla. Prijavite se ponovno i pokušajte opet.",
+    unavailable: "Trenutačno nije moguće. Ništa nije promijenjeno u vašem radu; pokušajte ponovno za nekoliko trenutaka.",
+    notAllowed: "Uvoz u ovaj zadatak nije dopušten.",
+    denied: "Ovaj zadatak nije dostupan.",
+    noticeFirst: "Prije početka rada otvorite zadatak i potvrdite obavijest.",
+    expired: "Pregled uvoza je istekao. Pokušajte ponovno.",
+    changed: "Rad se u međuvremenu promijenio. Pokušajte ponovno.",
+    noAssignment: "Odaberite zadatak.",
+  },
+  refused: {
+    type: "Datoteka nije u obliku .docx.",
+    tooLarge: "Datoteka je prevelika za uvoz u Ductur (najviše 2 MB).",
+    empty: "U datoteci nema teksta za uvoz.",
+    unreadable: "Datoteka se nije mogla pročitati.",
+    noTextLayer: "U datoteci nema tekstnog sloja.",
+  },
+  done: (words: number) => `Rad je započet, uvezeno je ${words} riječi. Otvaram urednik…`,
+} as const;

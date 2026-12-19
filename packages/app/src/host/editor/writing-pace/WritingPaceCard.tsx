@@ -56,7 +56,7 @@ export function WritingPaceView({ read, retry, liveWords }: { read: PaceRead | n
   const now = liveWords ?? body.wordsNow;
   return (
     <Card level={2} title={t.title}>
-      <p role="status" data-testid="pace-line" data-pace-state={view.state}>{view.line}</p>
+      {view.line !== "" && <p role="status" data-testid="pace-line" data-pace-state={view.state}>{view.line}</p>}
       {goal !== "" && <p data-testid="pace-goal">{goal}</p>}
       {now !== null && <p data-testid="pace-now">{t.wordsNow(now)}</p>}
       <p data-testid="pace-due">{t.due(dayHr(body.deadlineDay))}</p>
