@@ -1913,7 +1913,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -2069,6 +2070,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -2156,7 +2160,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -2337,6 +2342,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -2543,7 +2551,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -2695,6 +2704,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -3279,6 +3291,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -3503,6 +3518,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -3597,7 +3615,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -4104,6 +4123,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -4905,7 +4927,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -6594,7 +6617,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -8654,7 +8678,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -9437,6 +9462,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -9526,7 +9554,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -9709,6 +9738,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -10198,6 +10230,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -10365,7 +10400,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -10923,6 +10959,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -18128,6 +18167,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -18299,7 +18341,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -18388,7 +18431,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -18480,7 +18524,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -19403,7 +19448,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -19640,7 +19686,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -27031,7 +27078,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "408": [
         "body_timeout"
@@ -27083,7 +27131,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -27210,6 +27259,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "503": [
         "unavailable"
       ]
@@ -27331,7 +27383,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -29045,7 +29098,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "408": [
         "body_timeout"
@@ -30099,6 +30153,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -30528,6 +30585,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -30569,7 +30629,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -30716,6 +30777,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -30869,7 +30933,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -30945,7 +31010,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -31099,6 +31165,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -31318,6 +31387,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -31500,6 +31572,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -33573,6 +33648,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -34660,6 +34738,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -34774,6 +34855,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -34838,7 +34922,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -35455,6 +35540,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -36143,7 +36231,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -36721,7 +36810,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -37278,6 +37368,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -37343,7 +37436,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -37975,6 +38069,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -38033,6 +38130,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -38079,7 +38179,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -38201,7 +38302,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -38305,6 +38407,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -38351,7 +38456,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -38958,7 +39064,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -39721,6 +39828,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -39861,7 +39971,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -39989,6 +40100,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -40225,6 +40339,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -40370,6 +40487,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -40840,6 +40960,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -41397,7 +41520,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -41681,6 +41805,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -41821,7 +41948,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -41962,7 +42090,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -42037,6 +42166,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -42127,7 +42259,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -44887,7 +45020,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -45114,6 +45248,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "503": [
         "unavailable"
@@ -46357,6 +46494,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -46466,7 +46606,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -46891,7 +47032,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -47049,6 +47191,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -47247,7 +47392,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -47408,6 +47554,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -47779,6 +47928,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -48215,6 +48367,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -48361,7 +48516,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -49221,6 +49377,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -49345,6 +49504,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -50184,6 +50346,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -50486,6 +50651,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "503": [
         "unavailable"
       ]
@@ -50564,7 +50732,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -50705,6 +50874,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -50799,7 +50971,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -50967,7 +51140,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -51076,6 +51250,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -51682,6 +51859,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -51747,7 +51927,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -51855,7 +52036,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -52262,6 +52444,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -52846,6 +53031,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -53026,7 +53214,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -53133,7 +53322,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -53295,7 +53485,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -53418,6 +53609,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -54734,7 +54928,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -54900,7 +55095,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -54997,7 +55193,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -55187,6 +55384,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -55391,7 +55591,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -55575,6 +55776,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -56837,7 +57041,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -57005,7 +57210,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -57132,6 +57338,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -57222,6 +57431,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -57671,6 +57883,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -58285,6 +58500,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -58561,7 +58779,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -58775,6 +58994,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -59052,7 +59274,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -59169,7 +59392,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -60881,6 +61105,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -60951,7 +61178,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -61276,7 +61504,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -61351,6 +61580,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -61487,6 +61719,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -62335,6 +62570,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -62693,7 +62931,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -63293,6 +63532,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -63673,6 +63915,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -64036,7 +64281,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -64209,6 +64455,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -64677,6 +64926,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -64824,6 +65076,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -64985,6 +65240,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -72499,6 +72757,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -72634,7 +72895,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -72759,7 +73021,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -72824,6 +73087,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -72898,7 +73164,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -72981,6 +73248,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -74619,6 +74889,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -74971,7 +75244,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -75278,6 +75552,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -78920,6 +79197,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -79043,7 +79323,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -80424,7 +80705,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -80582,6 +80864,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -80729,7 +81014,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -84165,6 +84451,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -86533,7 +86822,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -86719,6 +87009,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -86788,7 +87081,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -86962,6 +87256,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -87187,6 +87484,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -90383,6 +90683,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -93904,7 +94207,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -94497,7 +94801,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -94705,7 +95010,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -94843,6 +95149,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -98513,6 +98822,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -99124,6 +99436,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -105508,7 +105823,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -105704,6 +106020,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -106219,6 +106538,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -106777,7 +107099,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -106872,6 +107195,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -107136,6 +107462,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -109521,7 +109850,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -109858,6 +110188,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -109954,7 +110287,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -110078,7 +110412,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -110245,6 +110580,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -110725,6 +111063,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -111181,7 +111522,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -111399,6 +111741,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -111642,7 +111987,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -111839,7 +112185,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -111930,6 +112277,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -112649,7 +112999,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -116362,6 +116713,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -116692,6 +117046,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -124296,7 +124653,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -124552,7 +124910,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -124752,6 +125111,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -124819,6 +125181,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "503": [
         "unavailable"
@@ -124893,7 +125258,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -125144,6 +125510,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -125219,7 +125588,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -125312,6 +125682,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -125441,6 +125814,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -125566,7 +125942,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -125822,7 +126199,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -125880,7 +126258,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -126002,7 +126381,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -126319,6 +126699,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -126438,7 +126821,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -126943,7 +127327,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127032,6 +127417,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127141,7 +127529,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127360,7 +127749,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127444,6 +127834,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127539,7 +127932,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127745,7 +128139,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -127897,6 +128292,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -127943,7 +128341,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -128168,7 +128567,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -128354,6 +128754,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -128612,7 +129015,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -128830,6 +129234,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129060,7 +129467,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129149,6 +129557,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129252,7 +129663,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129386,6 +129798,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129551,7 +129966,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129661,6 +130077,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129828,7 +130247,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -129952,7 +130372,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -130061,6 +130482,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -130191,7 +130615,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -130431,6 +130856,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -130631,6 +131059,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -130760,6 +131191,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -130937,7 +131371,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -131092,7 +131527,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -131252,6 +131688,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -131324,6 +131763,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -131515,6 +131957,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -131620,6 +132065,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -131985,6 +132433,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -132048,6 +132499,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -133045,7 +133499,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -133391,6 +133846,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -133510,6 +133968,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -133675,6 +134136,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -133828,6 +134292,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -134213,6 +134680,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -134363,6 +134833,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -134663,6 +135136,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -134825,7 +135301,8 @@
       "403": [
         "origin_missing",
         "origin_mismatch",
-        "cross_site"
+        "cross_site",
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -135041,6 +135518,9 @@
       "401": [
         "unauthorized"
       ],
+      "403": [
+        "forbidden"
+      ],
       "404": [
         "not_found"
       ],
@@ -135239,6 +135719,9 @@
     "errors": {
       "401": [
         "unauthorized"
+      ],
+      "403": [
+        "forbidden"
       ],
       "404": [
         "not_found"
@@ -136081,6 +136564,284 @@
       ],
       "426": [
         "upgrade_required"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.teacher-second-factor.get": {
+    "path": "/api/v1/institution/teacher-two-step",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the setting",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "required"
+              ],
+              "properties": {
+                "required": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.teacher-second-factor.put": {
+    "path": "/api/v1/institution/teacher-two-step",
+    "method": "PUT",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "required"
+      ],
+      "properties": {
+        "required": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the setting is stored",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "changed"
+              ],
+              "properties": {
+                "changed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.assignment-title-page.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/title-page",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the title page of the own work",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "titlePageValues",
+                "titlePageRequired"
+              ],
+              "properties": {
+                "titlePageValues": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "university",
+                    "faculty",
+                    "workType",
+                    "mentor",
+                    "author",
+                    "place",
+                    "year"
+                  ],
+                  "properties": {
+                    "university": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "faculty": {
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "workType": {
+                      "anyOf": [
+                        {
+                          "const": "short_paper",
+                          "type": "string"
+                        },
+                        {
+                          "const": "essay",
+                          "type": "string"
+                        },
+                        {
+                          "const": "seminar_paper",
+                          "type": "string"
+                        },
+                        {
+                          "const": "bachelor_thesis",
+                          "type": "string"
+                        },
+                        {
+                          "const": "master_thesis",
+                          "type": "string"
+                        },
+                        {
+                          "const": "specialist_thesis",
+                          "type": "string"
+                        },
+                        {
+                          "const": "doctoral_thesis",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "mentor": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "author": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 512,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "place": {
+                      "type": "null"
+                    },
+                    "year": {
+                      "minimum": 1,
+                      "maximum": 9999,
+                      "type": "integer"
+                    }
+                  }
+                },
+                "titlePageRequired": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
       ],
       "503": [
         "unavailable"
