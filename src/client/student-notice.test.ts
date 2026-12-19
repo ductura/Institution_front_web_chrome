@@ -2,10 +2,13 @@ import { expect, it, vi } from "vitest";
 import { createApi } from "./api";
 import vectors from "./migration-contract-vectors.generated.json" with { type: "json" };
 import { readStudentNotice } from "./student-notice";
+import { NOTICE_TEMPLATE_VERSION } from "../components/student/obavijest/notice-fingerprint";
 
 const ORIGIN = "https://ductura.example.invalid";
 const vector = vectors.find(({ route, name }) => route === "student.notice.get" && name === "unread")!;
-const { body } = vector.response;
+// The pinned contract still carries a historical template-1 example. Its
+// schema is unchanged; current server responses use the coordinated version.
+const body = { ...vector.response.body, templateVersion: NOTICE_TEMPLATE_VERSION };
 const assignmentId = vector.request.params!.assignmentId!;
 
 function client(body: unknown, status = 200) {
@@ -67,7 +70,8 @@ it("treats an invalid assignment id as not found before issuing the request", as
 
 it.each([
   { assignmentId: "00000000-0000-4000-8000-000000000002" },
-  { templateVersion: 2 },
+  { templateVersion: 1 },
+  { templateVersion: NOTICE_TEMPLATE_VERSION + 1 },
   { opensAt: "2026-02-31T08:00:00.000Z" },
   { aiPolicy: "prohibited" },
   { unexpected: true },
