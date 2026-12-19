@@ -6,7 +6,7 @@ import { AI_PURPOSES } from "@/components/teacher/assignment-create";
 import type { WorkLanguage } from "@/domain/assignment/work-language";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
-import { Entry, State } from "./panels/parts";
+import { Empty, Entry, InfoBox, InnerTitle, Note, State, TitleRow } from "./panels/parts";
 import styles from "./SidePanels.module.css";
 
 export { EditorPanelLayout, type EditorPanelLayoutProps } from "./layout-prefs/EditorPanelLayout";
@@ -57,13 +57,9 @@ function notReady(load: Exclude<PanelLoad<unknown>, { kind: "ready" }>, empty: s
 
 const soon = () => h("span", { className: "soon" }, t.soon);
 
-function part(id: string, title: ReactNode, ...children: ReactNode[]): ReactNode {
-  return h(
-    "section",
-    { className: styles.part, "aria-labelledby": id },
-    h("h2", { id, className: styles.label }, title),
-    ...children,
-  );
+// ED-OGL-16 (sample `titleRow`): each part opens with the title row, `more` stands at its end.
+function part(title: string, more: ReactNode, ...children: ReactNode[]): ReactNode {
+  return h("section", { className: styles.part, "aria-label": title }, h(TitleRow, { title }, more), ...children);
 }
 
 function dueText(iso: string): string | null {
@@ -91,26 +87,26 @@ export function InstructionsPanel({
     "div",
     { className: styles.panel },
     part(
-      "upute-task",
       t.upute.task,
-      h("p", { className: styles.title }, view.title),
+      null,
+      h(InnerTitle, null, view.title),
       due ? h("p", { className: styles.meta }, due) : null,
       workLanguage
         ? h("p", { className: styles.meta }, t.upute.workLanguage.replace("{language}", t.upute.workLanguages[workLanguage]))
         : null,
-      h("p", { className: styles.text }, view.instructions),
+      h(InfoBox, null, h("span", { className: styles.text }, view.instructions)),
     ),
     part(
-      "upute-tools",
       t.upute.toolsAllowed,
+      null,
       allowed.length > 0
-        ? h("ul", { className: styles.list }, ...allowed.map((purpose) => h("li", { key: purpose }, tools.purposes[purpose])))
-        : h("p", { className: styles.text }, t.upute.toolsNone),
+        ? h("ul", { className: styles.list }, ...allowed.map((purpose) => h("li", { key: purpose }, h(Entry, { title: tools.purposes[purpose], end: h("span") }))))
+        : h(Note, null, t.upute.toolsNone),
     ),
     part(
-      "upute-checks",
-      [t.upute.checks, " ", h("span", { key: "soon", className: "soon" }, t.soon)],
-      h("p", { className: styles.meta }, t.upute.checksNote),
+      t.upute.checks,
+      h("span", { className: "soon" }, t.soon),
+      h(Note, null, t.upute.checksNote),
     ),
   );
 }
@@ -135,15 +131,15 @@ export function WorkPanel({ load }: { load: PanelLoad<WorkOverview> }): ReactNod
     "div",
     { className: styles.panel },
     part(
-      "rad-stages",
       t.rad.stages,
+      null,
       stages.length > 0
         ? h("ol", { className: styles.stages }, ...stages.map(stageItem))
-        : h("p", { className: "rail-empty" }, t.rad.stagesEmpty),
+        : h(Empty, null, t.rad.stagesEmpty),
     ),
     part(
-      "rad-attachments",
       t.rad.attachments,
+      null,
       h(
         "ul",
         { className: styles.actions },

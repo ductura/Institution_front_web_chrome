@@ -14,7 +14,12 @@ import { useLocalEditorIfAny } from "../../../../../../src/components/editor/Loc
 import { useSampleARequest, type SampleADialog } from "../../../../../../src/components/editor/commands/sample-a-request.ts";
 import { sampleAHr as t } from "../../../../../../src/components/editor/commands/sample-a.messages.hr.ts";
 import styles from "../dialogs-b/DialogsB.module.css";
+import oglStyles from "../shell/ogl-dialog.module.css";
+import { Entry, Note } from "../shell/sample-parts";
+import type { GlyphName } from "../shell/sample-icons";
 import { CHEVRON, FILE, Glyph, INFO } from "../dialogs-b/Glyph";
+import { requestToolbarAction, toolbarActionOffered, type ToolbarPaletteRequest } from "../toolbar/palette-request";
+import { ORDERED_ITEM } from "../../../../../editor-core/src/lists/ordered-item";
 
 export type WorkFacts = {
   readonly title: string | null;
@@ -25,7 +30,9 @@ export type WorkFacts = {
   readonly dueAt: string | null;
 };
 
-const STYLE_LABEL: Record<string, string> = { paragraph: t.style.text, heading1: t.style.chapter, heading2: t.style.subheading, heading3: t.style.heading3 };
+// The levels as this editor's schema has them (heading 1 the work's title, 2 the chapter, 3 the subchapter, ED-31),
+// with the toolbar button's names, so the card chosen here is the name the button then shows.
+const STYLE_LABEL: Record<string, string> = { paragraph: t.style.text, heading1: t.style.workTitle, heading2: t.style.chapter, heading3: t.style.subchapter };
 
 /** The one deadline line: "Rok 12. 1. 2027." from the ISO moment the server gave; nothing when there is none. */
 export function dueLine(dueAt: string | null): string | null {
@@ -34,35 +41,45 @@ export function dueLine(dueAt: string | null): string | null {
   return Number.isNaN(date.getTime()) ? null : `${t.facts.due} ${date.toLocaleDateString("hr-HR")}`;
 }
 
+const BLOCK_ICON: Record<string, GlyphName> = { paragraph: "Pilcrow", heading1: "Heading1", heading2: "Heading2", heading3: "Heading3" };
+
+/** The sample's "Stil odlomka": the block formats as a card grid, then the text group, in a wide sheet. */
 export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
   const run = (go: (e: Editor) => void) => { if (editor && !editor.isDestroyed) go(editor); onClose(); };
+  const live = !!editor && !editor.isDestroyed;
+  const hasCode = live && !!editor.schema.nodes.codeBlock;
+  const mark = (name: string) => live && !!editor.schema.marks[name];
+  // Marker, Poveznica and Velika i mala slova open the toolbar's own dialogs; listed only while the toolbar answers.
+  const ask = (name: ToolbarPaletteRequest) => { onClose(); requestToolbarAction(name); };
   return (
-    <Dialog open sheet title={t.style.title} onClose={onClose} actions={<Button tone="primary" onClick={onClose}>{t.style.close}</Button>}>
-      <p className={styles.note}><Glyph d={INFO} />{t.style.note}</p>
-      <h3 className={styles.fieldTitle}>{t.style.blocks}</h3>
-      <ul className={styles.list}>
+    <Dialog open sheet wide title={t.style.title} onClose={onClose}>
+      <div className={oglStyles.commands}>
         {BLOCK_STYLES.map((style) => (
-          <li key={style.key}><button type="button" className={styles.row} onClick={() => run(style.run)}>
-            <Glyph d={FILE} /><span className={styles.rowText}><strong>{STYLE_LABEL[style.key] ?? style.label}</strong></span>
-          </button></li>
+          <Entry key={style.key} icon={BLOCK_ICON[style.key] ?? "Pilcrow"} title={STYLE_LABEL[style.key] ?? style.label} onClick={() => run(style.run)} />
         ))}
-        <li><button type="button" className={styles.row} onClick={() => run((e) => { e.chain().focus().toggleNode("quote", "paragraph").run(); })}>
-          <Glyph d={FILE} /><span className={styles.rowText}><strong>{t.style.quote}</strong></span>
-        </button></li>
-      </ul>
-      <h3 className={styles.fieldTitle}>{t.style.marks}</h3>
-      <ul className={styles.list}>
-        <li><button type="button" className={styles.row} onClick={() => run((e) => { e.chain().focus().toggleBold().run(); })}>
-          <Glyph d={FILE} /><span className={styles.rowText}><strong>{t.style.bold}</strong></span></button></li>
-        <li><button type="button" className={styles.row} onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })}>
-          <Glyph d={FILE} /><span className={styles.rowText}><strong>{t.style.italic}</strong></span></button></li>
-        <li><button type="button" className={styles.row} onClick={() => run((e) => { e.chain().focus().toggleNode("bulletItem", "paragraph").run(); })}>
-          <Glyph d={FILE} /><span className={styles.rowText}><strong>{t.style.list}</strong></span></button></li>
-      </ul>
+        <Entry icon="Quote" title={t.style.quote} onClick={() => run((e) => { e.chain().focus().toggleNode("quote", "paragraph").run(); })} />
+        {hasCode ? <Entry icon="CodeXml" title={t.style.code} onClick={() => run((e) => { e.chain().focus().toggleNode("codeBlock", "paragraph").run(); })} /> : null}
+      </div>
+      <h3 className={oglStyles.group}>{t.style.marks}</h3>
+      {/* The sample's group('Tekst', 'bold italic underline strike highlight clean list number sub sup link transform'),
+          the same card grid; a tool this work's schema or toolbar does not have is left out. */}
+      <div className={oglStyles.commands}>
+        <Entry icon="Bold" title={t.style.bold} onClick={() => run((e) => { e.chain().focus().toggleBold().run(); })} />
+        <Entry icon="Italic" title={t.style.italic} onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })} />
+        {mark("underline") ? <Entry icon="Underline" title={t.style.underline} onClick={() => run((e) => { e.chain().focus().toggleMark("underline").run(); })} /> : null}
+        {mark("strike") ? <Entry icon="Strikethrough" title={t.style.strike} onClick={() => run((e) => { e.chain().focus().toggleMark("strike").run(); })} /> : null}
+        {toolbarActionOffered("marker") ? <Entry icon="Highlighter" title={t.style.marker} onClick={() => ask("marker")} /> : null}
+        <Entry icon="RemoveFormatting" title={t.style.clean} onClick={() => run((e) => { e.chain().focus().unsetAllMarks().run(); })} />
+        <Entry icon="List" title={t.style.list} onClick={() => run((e) => { e.chain().focus().toggleNode("bulletItem", "paragraph").run(); })} />
+        {live && editor.schema.nodes[ORDERED_ITEM] ? <Entry icon="ListOrdered" title={t.style.number} onClick={() => run((e) => { e.chain().focus().toggleNode(ORDERED_ITEM, "paragraph").run(); })} /> : null}
+        {mark("subscript") ? <Entry icon="Subscript" title={t.style.sub} onClick={() => run((e) => { e.chain().focus().toggleMark("subscript").run(); })} /> : null}
+        {mark("superscript") ? <Entry icon="Superscript" title={t.style.sup} onClick={() => run((e) => { e.chain().focus().toggleMark("superscript").run(); })} /> : null}
+        {toolbarActionOffered("link") ? <Entry icon="Link" title={t.style.link} onClick={() => ask("link")} /> : null}
+        {toolbarActionOffered("caseMenu") ? <Entry icon="CaseSensitive" title={t.style.transform} onClick={() => ask("caseMenu")} /> : null}
+      </div>
     </Dialog>
   );
 }
-
 export function OrderDialog({ editor, onClose }: { editor: Editor | null; onClose: () => void }) {
   const store = createTocStoreOnce(editor);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);

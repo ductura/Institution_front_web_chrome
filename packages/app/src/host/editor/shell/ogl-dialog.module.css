@@ -13,6 +13,32 @@
   --exercise-danger: #f1a794; --exercise-ink: #f3efe6; --paper: #2d2e2c; --etched: #d4b270;
 }
 
+/* ED-OGL-11 frame: #modal of editor.css 169-172 and mobile.css 40-43. The sheet itself is packages/ui Dialog (not ours to edit),
+   so its differences are overridden here with a higher specificity (a sheet is the only dialog with a header child). */
+:global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) {
+  max-height: calc(90dvh / var(--shell-zoom, 1));
+  width: min(528px, 94vw);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header)[open] { animation: oglOpen 0.15s ease-out; }
+}
+@keyframes oglOpen { from { opacity: 0.4; transform: translateY(7px); } }
+@media (max-width: 760px) {
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) {
+    inset: 0; margin: auto 0 0; width: 100%; max-width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); border-radius: 20px 20px 0 0; bottom: var(--modalBottom, 0px);
+  }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header { padding: 11px 15px 11px 18px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header h2 { font-size: 17.6px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) button { min-height: 40px; }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div:not(:last-child) { padding-bottom: 8px; }
+  /* actions passed to the frame stay one wrapping row like the sample's .foot, not the stacked column of the other sheets */
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div {
+    flex-flow: row wrap; align-items: center; gap: 6px; padding: 0 17px calc(20px + env(safe-area-inset-bottom));
+  }
+  :global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby]:has(> header) > header + div + div > * { width: auto; font-size: 13.6px; padding-inline: 11px; }
+}
+
 /* .primary, .soft, .quiet and .icon (editor.css) */
 :global([data-editor-look]) .primary, :global([data-editor-look]) .soft, :global([data-editor-look]) .quiet {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 8px 14px; flex-shrink: 0; cursor: pointer;
