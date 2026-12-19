@@ -43,7 +43,7 @@ for (const width of [1440, 400]) {
     await expect(page).toHaveURL(new RegExp(`${PATH}$`));
     await expect(text).toHaveAttribute("contenteditable", "false");
     const before = await text.innerText();
-    await text.click({ position: { x: 20, y: 20 } }).catch(() => undefined);
+    await text.click({ position: { x: 20, y: 20 }, timeout: 2000 }).catch(() => undefined);
     await page.keyboard.type("x");
     expect(await text.innerText()).toBe(before);
     expect(writes).toEqual([]);
