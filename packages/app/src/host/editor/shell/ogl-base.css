@@ -55,3 +55,11 @@
   background: var(--well); color: var(--ink); font: 400 .95rem/1.45 var(--ff-ui);
 }
 :where(:root[data-editor-look]) :where(input) { accent-color: var(--accent); }
+
+/* ED-OGL-14: the sample's dialog scrim (editor.css:172 `#modal::backdrop`), one value for both themes and all
+ * widths, for the shared Dialog and Drawer too. Design Studio 19. 12.: set here, packages/ui keeps its global
+ * --scrim. The blur stays off under reduced transparency, more contrast and data-surface="off". */
+:root[data-editor-look] { --scrim: #080b0c85; }
+@media not (prefers-reduced-transparency: reduce) {
+  :root[data-editor-look]:not([data-display-contrast="more"]) { --glass-scrim-blur: blur(4px); }
+}
