@@ -139,6 +139,8 @@ import { requestStructureRail } from "@/components/editor/layout-prefs/structure
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { askComment } from "../comments/ask-comment";
 import { readSheetToc, setSheetToc, sheetTocKeyOf, subscribeSheetToc } from "../toc/sheet-toc";
+import { ExportTocDialog } from "../toc/ExportTocDialog";
+import { requestTocExport } from "../toc/toc-export-request";
 import { requestPregledView } from "../right/pregled-view";
 import { useSelectionActions } from "../selection-bubble/selection-actions";
 import { requestSelfNote } from "../status/SelfNoteStatus";
@@ -567,7 +569,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-71: "Sadržaj na listu", kept for this person and work (sheet-toc); off on the server's markup.
   const tocKey = sheetTocKeyOf(workPartsKey);
   const sheetToc = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(tocKey), () => false);
-  useToolbarActionRequest("sheetToc", () => setSheetToc(tocKey, !sheetToc));
+  // ED-OGL-24: the sample's "Sadržaj" turns the box on and tells what the export will carry ("Sadržaj pri izvozu"); it
+  // never hides it (that stays in Prikaz), so a second ask shows the same list.
+  useToolbarActionRequest("sheetToc", () => { if (!sheetToc) setSheetToc(tocKey, true); requestTocExport(); });
   // toolbar2.js CMD: the next and the previous change since the last send, from Uredi and from the palette.
   const stepChange = useCallback((direction: 1 | -1) => {
     if (!documentId || !editor || editor.isDestroyed || changePending.current) return;
@@ -1025,6 +1029,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {dialog === "lekta" && editor && assignmentId && <LektaDialog key={assignmentId} editor={editor} writable={writeOk}
         schemaVersion={confirmedWorkSchemaVersion} format={pageFormat} read={formatRules} onClose={() => setDialog(null)} />}
       {dialog === "pageFormat" && <PageFormatDialog format={pageFormat} onClose={() => setDialog(null)} />}
+      <ExportTocDialog editor={editor as unknown as TocEditor | null} />
       <PagedSheet editor={editor} format={pageFormat} mode={pageView} toc={sheetToc} zoom={zoomPercent(zoom)} assignmentId={assignmentId} />
       {/* Always mounted: it creates the reading store, which puts the saved data-reading-* on <html> after a refresh. */}
       <ReadingSettingsDialog open={dialog === "reading"} onClose={() => setDialog(null)} view={{
