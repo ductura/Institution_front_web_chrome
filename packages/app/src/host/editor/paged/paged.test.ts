@@ -50,7 +50,17 @@ describe("geometryOf", () => {
     expect(g.textHeight).toBeCloseTo((29.7 - 5) * 40);
     expect(g.fontSize).toBeCloseTo(12 * 0.03528 * 40);
     expect(g.lineHeight).toBe(1.725);
-    expect(g.font.startsWith('"Times New Roman"')).toBe(true);
+    expect(g.font.startsWith('"Times New Roman", "Liberation Serif"')).toBe(true);
+  });
+
+  it("takes Word's single line and a metric-compatible fallback from the faculty's font", () => {
+    const g = (font: string) => geometryOf(derivePageFormat({ font, size: 11, spacing: 1, manualChecks: [] }), 640);
+    expect(g("Calibri").lineHeight).toBe(1.22);
+    expect(g("Calibri").font).toBe('"Calibri", "Carlito", sans-serif');
+    expect(g("Arial").font).toContain('"Liberation Sans"');
+    expect(g("Verdana").font).toContain("sans-serif");
+    expect(g("Garamond").font).toContain("serif");
+    expect(g("Garamond").lineHeight).toBe(1.15);
   });
 });
 
