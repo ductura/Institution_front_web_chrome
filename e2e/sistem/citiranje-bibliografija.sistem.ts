@@ -94,11 +94,11 @@ async function expectLookupOutcome(dialog: Locator, lookup: Response) {
   }
 }
 
-/** "+ Izvor": the DOI first; the lookup answers by the catalogue mode and the form is then filled by hand. */
+/** "Novi izvor" (the sample's own name for the old "+ Izvor"): the DOI first; the lookup answers by the catalogue mode and the form is then filled by hand. */
 async function addSource(page: Page, title: string) {
   await dismissGuide(page);
   await openPart(page, 'Izvori');
-  await page.getByRole('button', { name: '+ Izvor' }).first().click();
+  await page.getByRole('button', { name: 'Novi izvor', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('DOI, ISBN ili naslov').fill('10.5555/izmisljeni.2021.17');
   const [lookup] = await Promise.all([
@@ -172,8 +172,8 @@ test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (
   // Import: a BibTeX record of another invented book joins the sources once; a second import skips it.
   await openPart(page, 'Izvori');
   const importOnce = async (expected: string) => {
-    await page.getByRole('button', { name: 'Uvezi', exact: true }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Uvezi' });
+    await page.getByRole('button', { name: 'Uvezi BibTeX ili RIS', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Uvezi BibTeX ili RIS' });
     await dialog.getByLabel('BibTeX ili RIS zapis').fill(BIBTEX('kovacic2019'));
     await dialog.getByRole('button', { name: 'Uvezi', exact: true }).click();
     await expect(dialog.getByText(expected)).toBeVisible();
