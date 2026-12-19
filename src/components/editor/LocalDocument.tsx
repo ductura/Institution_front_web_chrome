@@ -912,6 +912,7 @@ export function LocalDocumentProvider({
         };
         // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
+        if (evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
         logoutRef.current = locked;
         await new Promise<void>((resolve) => {
           release = resolve;
