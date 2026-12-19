@@ -1,0 +1,120 @@
+/* The rail continues to use the user's original appearance, scale and width. */
+:global(main[data-page="true"]):has(> .desk) {
+  max-inline-size: none;
+  padding: 0 clamp(26px, 5vw, 95px) 60px;
+  min-block-size: calc(100dvh / var(--shell-zoom, 1));
+  grid-template-columns: minmax(0,1fr);
+  background: var(--ground);
+}
+:global(html:not([data-theme="light"],[data-display-contrast="more"]) main[data-page="true"]):has(> .desk) {
+  --ground: #141513;
+  --ink: #f4f3ee;
+  --ink-2: #b1b2aa;
+  --ink-3: #a4a69e;
+}
+:global(html[data-look="Focus"] main[data-page="true"]) > .desk { max-width: 860px; }
+.desk {
+  inline-size: 100%;
+  max-inline-size: 1220px;
+  margin-inline: auto;
+  padding-top: 0;
+  min-inline-size: 0;
+  font: 400 var(--fs-md)/1.5 var(--ff-ui);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.date > span {display:flex;align-items:center;gap:20px}
+.date strong {font-weight:400;color:var(--ink)}
+.date button {display:grid;place-items:center;min-height:36px;width:36px;background:none;border:0;color:var(--ink);cursor:pointer}
+.date button:hover {color:var(--accent)}
+@media(prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .date + div {animation:enter .38s ease-out}
+}
+@keyframes enter {from{opacity:0;transform:translateY(5px)}}
+.date {
+  display: flex;
+  align-items: center;
+  justify-content:space-between;
+  min-height: 83px;
+  margin-bottom: 44px;
+  border-bottom: 1px solid color-mix(in srgb,var(--ink) 13%,transparent);
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+  font-variant-numeric: tabular-nums;
+}
+:global(html[data-look] main[data-page]) .desk > div:has(> header > h1) {
+  max-inline-size: none;
+  gap: clamp(20px, 2.2vw, 34px);
+}
+:global(main[data-page]) .desk > div > header:has(h1) {
+  justify-items: start;
+  text-align: start;
+  min-width: 0;
+  gap: 8px;
+}
+:global(html[data-look] main[data-page]) .desk > div > header h1 {
+  font: 430 calc(clamp(2.875rem,4.6vw,4.75rem) * var(--appearance-zoom,1))/1.08 var(--ff-display);
+  letter-spacing: -.043em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+:global(main[data-page]) .desk > div > header > p {
+  margin: 0;
+  color: var(--ink-2);
+  font: 400 var(--fs-md)/1.5 var(--ff-ui);
+}
+.desk[data-teaching="courses"] > div > header + div[data-align] {
+  align-self: center;
+  display: flex;
+  gap: 10px;
+}
+.desk :global(.acts) { margin: 0; }
+.desk[data-teaching="courses"] > div > header + div[data-align] :is(button,a) {
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: var(--fs-ui);
+  white-space: normal;
+  text-align: center;
+}
+@media(min-width:1050px) {
+  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div:has(> header + div[data-align]) {
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+  }
+  .desk[data-teaching="courses"] > div > header + div[data-align] { justify-content: end; max-width: 420px; }
+  .desk[data-teaching="courses"] > div > :nth-child(n+3) { grid-column: 1/-1; }
+}
+@media(max-width:680px) {
+  .desk .date {display:none}
+  .desk {padding-top:30px}
+  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div > header h1 {font-size:calc(2.6875rem * var(--appearance-zoom,1))}
+}
+@media(max-width:640px) {
+  :global(main[data-page="true"]):has(> .desk) { padding-inline: 18px; }
+  .date { min-height: 48px; margin-bottom: 24px; }
+  .desk[data-teaching="courses"] > div > header + div[data-align] {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .desk[data-teaching="courses"] > div > header + div[data-align] :is(button,a) {
+    padding: 10px 20px;
+    width: auto;
+    height: 100%;
+    line-height: 1.25;
+  }
+}
+
+@media(min-width:681px) and (max-width:1110px) {
+  .date {margin-bottom:35px;min-height:65px}
+  .date > span {gap:8px}
+}
+@media(min-width:681px) and (max-width:900px) {
+  .date > span:last-child {font-size:0}
+}
+
+/* Reserve the top right for the keyboard skip link only while it has focus. */
+@media (min-width:681px) {
+  :global(body:has(.skip-link:focus)) .date {justify-content:flex-start;gap:16px;flex-wrap:wrap;padding-inline-end:clamp(210px,20vw,300px)}
+}
+.desk a[data-testid="poveznica-banka"] {display:inline-flex;align-items:center;min-height:44px}

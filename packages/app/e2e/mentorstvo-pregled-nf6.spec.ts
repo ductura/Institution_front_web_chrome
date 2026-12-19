@@ -66,6 +66,7 @@ test("the mentor sees 'čeka Vas' first, then the student's turn, then submitted
   await card.getByLabel(o.filter).selectOption("doctoral_thesis");
   await expect(card.getByText(o.emptyFilter)).toBeVisible();
   // MK-13: the mentor's timeline of each mentorship, split at today.
+  await page.getByText("Rokovi i termini", { exact: true }).click();
   const line = page.getByTestId("key-dates").first();
   await expect(line.getByRole("heading", { name: k.past })).toBeVisible();
   await expect(line.getByText("Danas je 1. 12. 2026.")).toBeVisible();

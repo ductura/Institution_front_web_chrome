@@ -22,12 +22,15 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
 
 test("Back restores the teacher's filtered list and expanded course", async ({ page }) => {
   await otvori(page, SCREENS.find(screen => screen.path === "/nastavnik/moji-kolegiji")!, "puno");
+  await page.getByText("Upravljanje kolegijima", { exact: true }).click();
   const search = page.getByRole("searchbox", { name: "Pretraži popis" });
   const first = page.locator("section[data-appearance-card] > button[aria-expanded]").first();
   await search.fill("Kolegij A");
   await expect(first).toHaveAttribute("aria-expanded", "true");
   const soon = page.getByRole("button", { name: /^S rokom/ });
   await soon.click();
+  const tasks = page.locator("section[data-appearance-card] summary").filter({ hasText: "Zadaci" }).first();
+  await tasks.click();
   const submissions = page.getByRole("link", { name: /^Predaje za/ }).first();
   await expect(submissions).toBeVisible();
   const link = page.locator("section[data-appearance-card] a[href]:visible").first();

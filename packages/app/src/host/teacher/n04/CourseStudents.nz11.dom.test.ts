@@ -56,7 +56,12 @@ describe("CourseStudents filters (NZ-11)", () => {
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId: "c1", port }))); });
     expect(host.querySelector('[data-testid="n04-not-started"]')?.textContent).toBe(t.notStartedCount(1));
     expect(shown(host)).toEqual(["Ivan Babić", "Marta Čović", "Ana Šarić"]);
+    const quick = host.querySelectorAll<HTMLButtonElement>('[aria-label="Brzi odabir studenata"] button');
+    act(() => quick[1]!.click());
+    expect(shown(host)).toEqual(["Ana Šarić"]);
+    expect(quick[1]!.getAttribute("aria-pressed")).toBe("true");
     await choose(host, t.stateLabel, "late");
+    expect(quick[1]!.getAttribute("aria-pressed")).toBe("false");
     expect(shown(host)).toEqual(["Ana Šarić"]);
     await choose(host, t.stateLabel, "revision");
     expect(shown(host)).toEqual([]);

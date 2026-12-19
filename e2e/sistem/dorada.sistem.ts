@@ -49,7 +49,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
 }
 
 // The return of a whole submission and a decision on its plan item are separate server operations.
-test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanje stavke plana', async ({ browser, page: student }) => {
+test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
   test.setTimeout(150_000);
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   try {
@@ -189,6 +189,59 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
       expect.objectContaining({ kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId }),
       expect.objectContaining({ kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId }),
     ]));
+
+    // A completed plan leaves the latest submission undecided for both readers.
+    const receipt = app('/student/radni-prostor/' + assignmentId + '/predaja/potvrda');
+    const submissions = app('/nastavnik/zadatak/' + assignmentId + '/predaje');
+    const decision = (page: Page) => page.getByRole('region', { name: 'Odluka o radu' });
+    const openHistory = async () => {
+      await teacher.goto(submissions);
+      await teacher.getByRole('button', { name: /^Povijest predaja:/ }).click();
+    };
+    await student.setViewportSize({ width: 390, height: 844 });
+    await Promise.all([student.goto(receipt), openHistory()]);
+    for (const page of [teacher, student]) {
+      const area = decision(page);
+      await expect(area).toContainText('Predaja 2 · V' + second.revision);
+      await expect(area.getByRole('status')).toHaveText('Rad čeka odluku nastavnika.');
+      await page.getByText('Usporedi predaje', { exact: true }).click();
+      await page.getByRole('button', { name: 'Usporedi tekst' }).click();
+      await expect(page.locator('details').filter({ hasText: 'Usporedi predaje' }))
+        .toContainText('Voda dotječe s krova.');
+    }
+    const start = decision(teacher).getByRole('button', { name: 'Prihvati cijeli rad' });
+    await expect(decision(student).getByRole('button', { name: 'Prihvati cijeli rad' })).toHaveCount(0);
+    const endpoint = webOrigin + work + '/submission-acceptance';
+    const writes: string[] = [];
+    teacher.on('request', req => {
+      if (req.url() === endpoint && req.method() === 'PUT') writes.push(req.postDataJSON().submissionId);
+    });
+    await start.click();
+    await decision(teacher).getByRole('button', { name: 'Odustani' }).click();
+    await expect(start).toBeVisible();
+    expect(writes).toEqual([]);
+    await start.click();
+    const [saved] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),
+      decision(teacher).getByRole('button', { name: 'Potvrdi prihvaćanje predaje 2' }).click(),
+    ]);
+    expect(saved.status()).toBe(200);
+    const result = await saved.json();
+    expect(result).toMatchObject({ submissionId: secondId, revision: second.revision, acceptedAt: expect.any(String) });
+    await decision(student).getByRole('button', { name: 'Provjeri odluku' }).click();
+    const check = async (page: Page) => {
+      const area = decision(page);
+      await expect(area.getByRole('status')).toContainText('Rad prihvaćen');
+      await expect(area.locator('time')).toHaveAttribute('datetime', result.acceptedAt);
+      expect(await area.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    };
+    await Promise.all([check(teacher), check(student)]);
+    await teacher.setViewportSize({ width: 390, height: 844 });
+    await student.setViewportSize({ width: 1440, height: 900 });
+    await Promise.all([student.reload(), openHistory()]);
+    await Promise.all([check(teacher), check(student)]);
+    await expect(start).toHaveCount(0);
+    expect(writes).toEqual([secondId]);
   } finally {
     await teacherContext.close();
   }

@@ -4,6 +4,7 @@ import { readTeacherCourses, type TeacherCoursesCall } from "@/components/teache
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { readAcademicYears, readAdminCourses, readTeacherRoles } from "../../institution/reads";
 import { displayName, yearLabel } from "../../institution/views";
+import { taskPaths } from "../../teacher/assignment-card/model";
 import { rosterPath } from "../../teacher/n04/model";
 import type { SearchIndex } from "./search-model";
 
@@ -40,21 +41,26 @@ async function teacher(add: Add) {
     add("course:" + course.id, course.name, "Kolegiji", yearLabel(course.academicYear),
       "/nastavnik/moji-kolegiji/" + encodeURIComponent(course.id));
   }
+  const tasks = new Map<string, { courseId: string; title: string }>();
   for (const course of result.courses) {
     for (const a of course.assignments) {
+      tasks.set(a.id, { courseId: course.id, title: a.title });
       const due = Number.isFinite(Date.parse(a.dueAt)) ? ", rok " + formatDate(a.dueAt, "hr") : "";
       const path = "/nastavnik/zadatak/" + encodeURIComponent(a.id);
       add("assignment:" + a.id, a.title, "Zadaci", course.name + due, path);
-      add("submissions:" + a.id, "Predaje za " + a.title, "Predaje", course.name, path + "/predaje", true);
+      const links = taskPaths(a.id);
+      add("submissions:" + a.id, "Predaje za " + a.title, "Predaje", course.name, links.submissions, true);
+      add("fast:" + a.id, "Brz put: " + a.title, "Pregled radova", course.name, links.fastPath, true);
     }
   }
+  return tasks;
 }
 
 async function students(add: Add, existing: SearchIndex, live: () => boolean) {
   const call = createApi();
   // One roster read per course, never one per student or assignment.
   const courses = existing.commands.filter(c => c.id.startsWith("course:"))
-    .map(c => ({ id: c.id.slice("course:".length), name: c.label }));
+    .map(c => ({ id: c.id.slice("course:".length), name: [c.label, c.hint].filter(Boolean).join(", ") }));
   let missing = 0;
   for (let i = 0; i < courses.length && live(); i += 3) {
     const rows = await Promise.all(courses.slice(i, i + 3).map(async (course) => {
@@ -70,7 +76,19 @@ async function students(add: Add, existing: SearchIndex, live: () => boolean) {
       }
       for (const s of response.body.students) {
         const name = [s.givenName, s.familyName].filter(Boolean).join(" ");
-        if (name) add("student:" + course.id + ":" + s.studentId, name, "Studenti", course.name, rosterPath(course.id), true);
+        if (!name) continue;
+        add("student:" + course.id + ":" + s.studentId, name, "Studenti", course.name, rosterPath(course.id), true);
+        // Match the overview's live-work links. Join only to a task in this
+        // teacher's course. No separate requests, document text or saved names.
+        for (const work of s.assignments ?? []) {
+          const task = existing.teacherTasks?.get(work.assignmentId);
+          if (!task || task.courseId !== course.id || work.workState === "not_started") continue;
+          const doc = work.documentId;
+          if (!doc || !/^[\w-]+$/.test(doc)) continue;
+          const state = work.workState === "submitted" ? "Predano" : "U pisanju";
+          add("work:" + course.id + ":" + work.assignmentId + ":" + s.studentId,
+            task.title, "Radovi", [name, course.name, state].join(", "), "/nastavnik/rad/" + encodeURIComponent(doc), true);
+        }
       }
     }
   }
@@ -91,8 +109,8 @@ function index(existing?: SearchIndex) {
 
 export async function readRoleItems(role: "teacher" | "admin"): Promise<SearchIndex> {
   const { commands, routes, add } = index();
-  if (role === "teacher") await teacher(add);
-  else if (role === "admin") await administrator(add);
+  if (role === "teacher") return { commands, routes, teacherTasks: await teacher(add) };
+  await administrator(add);
   return { commands, routes };
 }
 

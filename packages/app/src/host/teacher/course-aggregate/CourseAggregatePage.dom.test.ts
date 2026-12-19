@@ -55,6 +55,12 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     });
     return { host, left };
   };
+  it("returns to the same course when there are no assignments instead of showing an empty chart", async () => {
+    const { host } = await mount([], { status: 200, body: { courses: [{ ...COURSES.courses[0], assignments: [] }] } });
+    expect(host.textContent).toContain(text.firstAssignment);
+    expect(host.querySelector(`a[href="/aplikacija/nastavnik/moji-kolegiji/${COURSE}"]`)?.textContent).toBe(text.openCourse);
+    expect(host.querySelector("[data-chart]")).toBeNull();
+  });
   const section = (host: HTMLElement) => host.querySelector(`section[aria-label="${text.title}"]`)!;
   /** The measure cards in the list as [title, share, students]: what the table's rows said, card by card. */
   const rows = (host: HTMLElement) => [...section(host).querySelectorAll(`ul[aria-label="${text.chartTitle}"] > li[data-measure]`)]
@@ -79,6 +85,7 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
       [text.measureNotStarted, text.measureHidden, text.measureSuppressedNote],
     ]);
     expect(section(host).querySelector("progress")).toBeNull();
+    expect(section(host).querySelector("[data-stage]")).toBeNull();
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).not.toMatch(/\d/);
     expect(section(host).textContent).not.toMatch(/\d/);
   });
@@ -86,6 +93,8 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
   it("shows every share with its text alternative when every group reaches the threshold", async () => {
     const { host } = await mount([available(5, 5, 10)]);
     expect(rows(host)[0]).toEqual([text.measureSubmitted, "50 %", text.countOf(10, 20)]);
+    expect([...section(host).querySelectorAll("[data-stage]")].map(r => [r.getAttribute("x"), r.getAttribute("width")]))
+      .toEqual([["0", "10"], ["10", "5"], ["15", "5"]]);
     const bar = section(host).querySelector("progress");
     expect(bar?.getAttribute("value")).toBe("50");
     expect(bar?.getAttribute("aria-label")).toBe(text.chartPart(text.measureSubmitted, 50));

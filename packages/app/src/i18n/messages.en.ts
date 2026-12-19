@@ -103,6 +103,8 @@ export const pageLabelsEn = {
   operatorTools: "Diagnostic and repair tools",
   operatorSettings: "Settings",
   operatorGuide: "Guide",
+  teacherGuide: "Teacher's guide",
+  adminGuide: "Administrator's guide",
   appSwitch: "Application switch",
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",

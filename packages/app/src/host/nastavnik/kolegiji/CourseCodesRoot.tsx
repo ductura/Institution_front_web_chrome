@@ -22,6 +22,6 @@ export default function CourseCodesRoot() {
     const result = await readTeacherCourses(createApi() as unknown as TeacherCoursesCall);
     return result.kind === "ready" ? { kind: "ready", value: result.courses } : result;
   });
-  return <TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={read} retry={retry}
+  return <TeacherPage align="start" title={t.title} lead={t.lead} loading={t.loading} read={read} retry={retry}
     unavailable={t.unavailable} retryLabel={t.retry} ready={(courses) => <CourseCodesPage courses={courses} ports={PORTS} />} />;
 }

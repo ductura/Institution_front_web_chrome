@@ -91,6 +91,7 @@
 // Studio: teacher.studio.*, work.studio-exchange.*, peer review, collaboration.comments.post and profile.me.get from Institution_server API 1.355.0.
 // Replay restore: work.restore.post from Institution_server API 1.356.0.
 // Faza 3: work.origin-segments.get, work.origin-segments.post from Institution_server 2411cdcb5 (API 1.374.0).
+// Faza 3: student.notice.get from Institution_server e5c3c8bb2 (API 1.374.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;

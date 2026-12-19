@@ -36,6 +36,7 @@ const BASE: NoticeFingerprintInput = {
 };
 // Also the output of printf 'ductus-notice-fingerprint-v1\n%s' '<canonical>' | sha256sum.
 const GOLDEN_BASE = "46887c60a041c0c4d9b03a87bc255037fd18a8d15eaf276aefd7c3e4877baf2d";
+const GOLDEN_TEMPLATE_V2 = "5679692eabf6343babc36a6a26ac6639ee28034a02535f21ebbcb189f4366a77";
 const BASE_CANONICAL =
   '{"aiPolicy":"partially_allowed","aiPurposes":["formatting","proofreading"],"dueAt":"2026-11-24T22:59:00.000Z",' +
   '"evidenceProfile":"basic","instructions":"Napišite osvrt na zadani ulomak.","opensAt":"2026-11-10T08:00:00.000Z",' +
@@ -121,6 +122,13 @@ describe("notice fingerprint with purpose reasons (ED-D-SVRHE, SRV#1317)", () =>
 });
 
 describe("notice fingerprint (DAN-306)", () => {
+  it("binds new acknowledgments to template 2 while preserving the original template 1 vector", async () => {
+    expect(NOTICE_TEMPLATE_VERSION).toBe(2);
+    expect(await noticeFingerprint({ ...BASE, templateVersion: NOTICE_TEMPLATE_VERSION })).toBe(GOLDEN_TEMPLATE_V2);
+    expect(await noticeFingerprint(BASE)).toBe(GOLDEN_BASE);
+    expect(GOLDEN_TEMPLATE_V2).not.toBe(GOLDEN_BASE);
+  });
+
   it("A2: matches the golden vectors of the SQL test", async () => {
     expect(canonicalizeJcs(noticeFingerprintPayload(BASE))).toBe(BASE_CANONICAL);
     expect(await noticeFingerprint(BASE)).toBe(GOLDEN_BASE);
@@ -201,7 +209,7 @@ describe("notice fingerprint (DAN-306)", () => {
     const optional = [...body.matchAll(/^\s+(\w+)\?:/gm)].map((match) => match[1] ?? "").filter((key) => key !== "aiSummaryOnly");
     expect(optional).toEqual([...NOTICE_FINGERPRINT_OPTIONAL_FIELDS]);
     expect(Object.keys(noticeFingerprintPayload(BASE))).toEqual([...NOTICE_FINGERPRINT_FIELDS]);
-    expect(NOTICE_TEMPLATE_VERSION).toBe(1);
+    expect(NOTICE_TEMPLATE_VERSION).toBe(2);
   });
 
   it("A11, A12: the privacy notice, the course name and the course AI rule do not enter the fingerprint", async () => {

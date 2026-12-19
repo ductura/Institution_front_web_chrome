@@ -114,6 +114,8 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/operater/alati": (c) => c.app.pages.operatorTools,
   "/operater/postavke": (c) => c.app.pages.operatorSettings,
   "/operater/upute": (c) => c.app.pages.operatorGuide,
+  "/nastavnik/upute": (c) => c.app.pages.teacherGuide,
+  "/ustanova/upute": (c) => c.app.pages.adminGuide,
   "/operater/prekidac-aplikacije": (c) => c.app.pages.appSwitch,
   "/operater/dopustenje-infrastruktura": (c) => c.app.pages.infrastructurePermission,
 };

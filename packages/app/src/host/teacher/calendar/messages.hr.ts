@@ -1,12 +1,16 @@
 /** Teacher: "Kalendar" (NF-N-KAL-WEB). No colour or count of time carries a meaning here (PRODUCT §5.2, §6.4). */
 export const calendarText = {
   title: "Kalendar",
-  lead: "Rokovi, etape, konzultacije i produljenja vaših kolegija i mentorstava na jednom mjestu.",
+  schedule: "Raspored",
+  chooseDay: "Odaberi dan",
+  wholeWeek: "Cijeli tjedan",
+  summary: "Po danima",
+  emptyDay: "Za ovaj dan nema stavki.",
   loading: "Učitavam kalendar…",
   unavailable: "Kalendar trenutačno nije dostupan. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
   views: { label: "Prikaz", week: "Po tjednima", list: "Popis" },
-  nav: { label: "Razdoblje", previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", today: "Ovaj tjedan" },
+  nav: { previousShort: "Prethodno", nextShort: "Sljedeće", suffix: " razdoblje", label: "Razdoblje", previous: "Prethodno razdoblje", next: "Sljedeće razdoblje", today: "Ovaj tjedan" },
   filters: {
     label: "Filtri", course: "Kolegij", allCourses: "Svi kolegiji", noCourse: "Bez kolegija",
     missingCourse: "Odabrani kolegij", reset: "Poništi filtre",

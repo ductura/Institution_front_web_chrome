@@ -9,7 +9,7 @@ export const assignmentCardMessages = {
   retry: "Pokušaj ponovno",
   newCourse: "Novi kolegij i zadatak",
   empty: "Još nemate kolegija",
-  emptyLead: "Napravite prvi kolegij, a studenti će se upisati kodom koji dobijete.",
+  emptyLead: "Dodajte prvi kolegij i zadatak. Zatim podijelite kod za upis sa studentima.",
   role: "Uloga",
   enrolled: "Upisano",
   codeField: "Kod za upis",
