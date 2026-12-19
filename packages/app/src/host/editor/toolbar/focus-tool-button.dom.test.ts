@@ -29,6 +29,7 @@ describe("FocusToolButton (ED-OGL-15)", () => {
   it("outside focus mode it offers focus with Ctrl+.", () => {
     const button = draw(false);
     expect(button.getAttribute("aria-label")).toBe("Fokus");
+    expect(button.title).toBe("Pisanje bez ometanja (Ctrl+.)");
     expect(button.hasAttribute("data-focus-on")).toBe(false);
     expect(button.getAttribute("aria-keyshortcuts")).toBe("Control+Period Meta+Period");
   });

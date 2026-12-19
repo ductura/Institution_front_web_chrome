@@ -9,7 +9,7 @@ import { EditorPanelLayout } from "./EditorPanelLayout";
 // The outline is independent of panel visibility. Keep the real right panel so
 // these checks also catch a hidden group's contents being unmounted.
 vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Ogledna struktura</nav> }));
-import { FocusModeState, requestFocusMode } from "./focus-mode";
+import { FocusModeState, requestFocusMode, toggleFocusMode } from "./focus-mode";
 import { requestPanel } from "./open-panel";
 import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
@@ -144,23 +144,23 @@ describe("EditorPanelLayout: focus mode (ED-OGL-15)", () => {
   const probe = () => document.querySelector("[data-probe]")?.getAttribute("data-probe");
   const exitButton = () => Array.from(document.querySelectorAll("button")).find((button) => button.textContent === "Izađi iz načina fokusa");
 
-  it("the work layout keeps its tool row, with no separate exit, and one request turns focus on and the next off", () => {
+  it("the work layout keeps its tool row, with no separate exit, and one switch turns focus on and the next off", () => {
     width = 1440;
     mountWithProbe(true);
-    act(() => requestFocusMode());
+    act(() => toggleFocusMode());
     expect(document.querySelector('[data-work-experience][data-focus="true"] > [data-editor-tools]')).not.toBeNull();
     expect(probe()).toBe("on");
     expect(exitButton()).toBeUndefined();
-    act(() => requestFocusMode());
+    act(() => toggleFocusMode());
     expect(document.querySelector('[data-focus="true"]')).toBeNull();
     expect(probe()).toBe("off");
   });
 
-  it("a request that names the state sets it, and the layouts that hide the row keep their exit", () => {
+  it("a plain request only turns it on, a named one sets it, and the layouts that hide the row keep their exit", () => {
     width = 1440;
     mountWithProbe(false);
-    act(() => requestFocusMode(document, true));
-    act(() => requestFocusMode(document, true));
+    act(() => requestFocusMode());
+    act(() => requestFocusMode());
     expect(document.querySelector('[data-focus="true"]')).not.toBeNull();
     expect(exitButton()).toBeDefined();
     act(() => requestFocusMode(document, false));

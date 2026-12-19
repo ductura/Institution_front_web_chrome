@@ -131,6 +131,7 @@ import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
 import { activeSpelling, spellingVersion, subscribeSpelling } from "../spelling/active-spelling";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
+import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { FocusToolButton } from "./FocusToolButton";
 import { requestStructureRail } from "@/components/editor/layout-prefs/structure-rail";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
@@ -849,7 +850,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "writing-help") openHelp?.("writing");
         else if (id === "first-sentence-help") openHelp?.("firstSentence");
         else if (id === "recorded-help") openHelp?.("recorded");
-        else if (id === "viewFocus") requestFocusMode();
+        else if (id === "viewFocus") toggleFocusMode();
         else if (id === "customise") document.querySelector("[data-student-tools]")?.dispatchEvent(new Event("ductura:customise-toolbar"));
         else if (id === "guide") requestEditorGuide();
         else if (id === "readingSettings") setDialog("reading");

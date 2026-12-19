@@ -7,7 +7,7 @@ import { createEditorExtensionsV2 } from "@/editor";
 
 import { paletteActions } from "../commands/palette";
 import { shortcutGroups } from "../commands/shortcuts";
-import { FOCUS_MODE_EVENT, requestedFocus, requestFocusMode, togglesFocus } from "./focus-mode";
+import { FOCUS_MODE_EVENT, requestedFocus, requestFocusMode, toggleFocusMode, togglesFocus } from "./focus-mode";
 
 /** WEB-1605 part 3: focus mode on with Ctrl+. or the palette, off with Ctrl+. or Esc (criterion 3). */
 
@@ -48,18 +48,36 @@ describe("focus mode from the palette", () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
-  it("toggles without a state, as the sample's toolbar button, palette and Alt+F do, and sets a named one (ED-OGL-15)", () => {
+  it("the toolbar button, palette and Alt+F switch it; a plain request turns it on, a named one sets it (ED-OGL-15)", () => {
     const target = new EventTarget();
     const heard: Event[] = [];
     target.addEventListener(FOCUS_MODE_EVENT, (event) => heard.push(event));
+    toggleFocusMode(target);
     requestFocusMode(target);
-    requestFocusMode(target, true);
     requestFocusMode(target, false);
     expect(requestedFocus(heard[0], false)).toBe(true);
     expect(requestedFocus(heard[0], true)).toBe(false);
     expect(requestedFocus(heard[1], true)).toBe(true);
-    expect(requestedFocus(heard[2], false)).toBe(false);
+    expect(requestedFocus(heard[1], false)).toBe(true);
+    expect(requestedFocus(heard[2], true)).toBe(false);
     expect(requestedFocus(new Event(FOCUS_MODE_EVENT), false)).toBe(true);
+  });
+
+  it("the palette's Način fokusa switches it, so the same command also leaves focus mode", () => {
+    const page = new EventTarget();
+    const heard: Event[] = [];
+    page.addEventListener(FOCUS_MODE_EVENT, (event) => heard.push(event));
+    const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(),
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni tekst." }] }] } });
+    const focus = paletteActions(editor as never, () => {}).find((action) => action.id === "focus")!;
+    vi.stubGlobal("document", page);
+    try {
+      focus.run!();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(heard).toHaveLength(1);
+    expect(requestedFocus(heard[0], true)).toBe(false);
   });
 
   it("is enabled in the palette and listed with its keys, also for a locked work", () => {

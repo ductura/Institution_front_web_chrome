@@ -177,7 +177,7 @@ export const toolbarBehaviourHr = {
   barHoleTip: "Za provjeru: nastavite pisati, vratite se poslije",
   barFocus: "Fokus",
   readingView: "Čitanje",
-  barFocusTip: "Fokus (Ctrl+.)",
+  barFocusTip: "Pisanje bez ometanja (Ctrl+.)",
   barFocusExit: "Izađi iz fokusa",
   barFocusExitTip: "Izađi iz fokusa (Esc)",
   sendTitle: "Prije slanja mentoru",

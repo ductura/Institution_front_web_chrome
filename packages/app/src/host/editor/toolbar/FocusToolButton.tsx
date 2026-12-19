@@ -3,7 +3,7 @@
 import { useContext } from "react";
 import { Button } from "@ductura/ui";
 
-import { FocusModeState, requestFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { FocusModeState, toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 
 /**
@@ -14,5 +14,5 @@ export function FocusToolButton() {
   const on = useContext(FocusModeState);
   return <Button tone="quiet" data-tool="focus" data-focus-on={on ? "" : undefined} title={on ? t.barFocusExitTip : t.barFocusTip}
     aria-keyshortcuts={on ? "Escape Control+Period Meta+Period" : "Control+Period Meta+Period"}
-    aria-label={on ? t.barFocusExit : t.barFocus} onClick={() => requestFocusMode()}>{on ? t.barFocusExit : t.barFocus}</Button>;
+    aria-label={on ? t.barFocusExit : t.barFocus} onClick={() => toggleFocusMode()}>{on ? t.barFocusExit : t.barFocus}</Button>;
 }
