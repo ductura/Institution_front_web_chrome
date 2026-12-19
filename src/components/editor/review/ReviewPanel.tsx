@@ -11,18 +11,20 @@
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, CheckActionList, Dialog, Select } from "@ductura/ui";
+import { Button, Dialog } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { blockPosition } from "@/editor";
 
 import { withAdvice, type Finding } from "./checks";
+import { FindingList } from "./FindingList";
+import { OglNote, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { reviewMessagesHr as t } from "./messages.hr";
 import { readReviewDoc } from "./model";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
 import { useChecksOf } from "./use-checks";
-import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, rowsOf, scopeLine, summaryLine, type DigestExtras } from "./view";
+import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
 
 export type ReviewPanelProps = DigestExtras & {
   editor: Editor | null;
@@ -82,25 +84,31 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
 
   return (
     <section aria-label={t.title}>
-      <p>{t.intro}</p>
       {loading && <p role="status">{t.loading}</p>}
       {!loading && enabledCheckIds === null && <p role="status">{t.configUnavailable}</p>}
       {!loading && enabledCheckIds !== null && enabledCheckIds.length === 0 && <p role="status">{t.noChecks}</p>}
-      <Select label={t.scopeLabel} value={current.kind === "all" ? "" : current.id} placeholder={t.scopeAll}
-        options={model.chapters.filter((c) => c.id !== null).map((c) => ({ value: c.id as string, label: t.scopeChapter.replace("{number}", c.number).replace("{title}", c.title) }))}
-        onChange={(event) => setScope(event.target.value === "" ? WHOLE_WORK : { kind: "chapter", id: event.target.value })} />
-      <p role="status">{summaryLine(shown.length, current.kind === "chapter")}</p>
-      <p data-review-waiting="">{t.waiting}</p>
-      <CheckActionList findings={rowsOf(shown)} labels={{ list: t.list, empty: t.empty, required: t.required, advisory: t.advisory }}
+      <label className={oglStyles.field}>
+        <span>{t.scopeLabel}</span>
+        <select value={current.kind === "all" ? "" : current.id}
+          onChange={(event) => setScope(event.target.value === "" ? WHOLE_WORK : { kind: "chapter", id: event.target.value })}>
+          <option value="">{t.scopeAll}</option>
+          {model.chapters.filter((c) => c.id !== null).map((c) => (
+            <option key={c.id} value={c.id as string}>{t.scopeChapter.replace("{number}", c.number).replace("{title}", c.title)}</option>
+          ))}
+        </select>
+      </label>
+      <div className={oglStyles.infoBox}><b role="status">{summaryLine(shown.length, current.kind === "chapter")}</b><p>{t.intro}</p></div>
+      <FindingList findings={shown}
         onAction={({ findingId, actionId }) => {
           const finding = shown.find((item) => item.id === findingId);
           if (!finding) return;
           if (actionId === ACTION_GO) jumpTo(editor, finding);
           if (actionId === ACTION_IGNORE) mark(ignore(marked, finding.key));
         }} />
+      <OglNote data-review-waiting="">{t.waiting}</OglNote>
       {/* ED-CIJELI D62 (review2.js "U komentar"): turning a finding into a comment needs the comments write route
           with a place and a kind, which this panel does not have; shown disabled with the reason. */}
-      {shown.length > 0 && <p><Button tone="quiet" disabled title={t.toCommentWaiting}>{t.toComment}</Button> <span>{t.toCommentWaiting}</span></p>}
+      {shown.length > 0 && <p><button type="button" className={oglStyles.quiet} disabled title={t.toCommentWaiting}>{t.toComment}</button> <span>{t.toCommentWaiting}</span></p>}
       {shownIgnored.length > 0 && (
         <details>
           <summary>{t.ignoredTitle.replace("{n}", String(shownIgnored.length))}</summary>
@@ -108,11 +116,11 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
             {shownIgnored.map((finding) => (
               <li key={finding.id}>
                 {finding.excerpt} — {detailOf(finding)}{" "}
-                <Button tone="quiet" onClick={() => mark(restore(marked, finding.key))}>{t.restore}</Button>
+                <button type="button" className={oglStyles.quiet} onClick={() => mark(restore(marked, finding.key))}>{t.restore}</button>
               </li>
             ))}
           </ul>
-          <Button tone="quiet" onClick={() => mark(marked.filter((key) => !shownIgnored.some((finding) => finding.key === key)))}>{t.restoreAll}</Button>
+          <button type="button" className={oglStyles.quiet} onClick={() => mark(marked.filter((key) => !shownIgnored.some((finding) => finding.key === key)))}>{t.restoreAll}</button>
         </details>
       )}
       {kinds.length > 0 && (
@@ -122,7 +130,7 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
             {kinds.map(({ kind, n }) => (
               <li key={kind}>
                 {t.kindRow.replace("{kind}", t.kind[kind]).replace("{n}", String(n))}{" "}
-                <Button tone="quiet" aria-label={t.kindOffLabel.replace("{kind}", t.kind[kind])} onClick={() => flipKind(kind)}>{t.kindOff}</Button>
+                <button type="button" className={oglStyles.quiet} aria-label={t.kindOffLabel.replace("{kind}", t.kind[kind])} onClick={() => flipKind(kind)}>{t.kindOff}</button>
               </li>
             ))}
           </ul>
@@ -132,12 +140,12 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
         <p data-review-kinds-off="">
           {t.kindsOff}{" "}
           {off.map((kind) => (
-            <Button key={kind} tone="quiet" aria-label={t.kindOnLabel.replace("{kind}", t.kind[kind])} onClick={() => flipKind(kind)}>{t.kind[kind]}</Button>
+            <button type="button" key={kind} className={oglStyles.quiet} aria-label={t.kindOnLabel.replace("{kind}", t.kind[kind])} onClick={() => flipKind(kind)}>{t.kind[kind]}</button>
           ))}
         </p>
       )}
       {kindNote && <p role="status">{kindNote}</p>}
-      <Button tone="quiet" onClick={() => setDigestOpen(true)} aria-haspopup="dialog">{t.digestOpen}</Button>
+      <button type="button" className={oglStyles.quiet} onClick={() => setDigestOpen(true)} aria-haspopup="dialog">{t.digestOpen}</button>
       <Dialog open={digestOpen} title={t.digest.title} onClose={() => { setDigestOpen(false); setCopyNote(null); }}
         actions={<><Button tone="quiet" onClick={copy}>{t.digest.copy}</Button><Button onClick={() => { setDigestOpen(false); setCopyNote(null); }}>{t.digest.close}</Button></>}>
         <h3>{digest.title ?? t.digest.untitled}</h3>
