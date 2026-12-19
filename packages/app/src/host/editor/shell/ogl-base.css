@@ -56,10 +56,7 @@
 }
 :where(:root[data-editor-look]) :where(input) { accent-color: var(--accent); }
 
-/* ED-OGL-13, sample editor.css line 170 and 171: a dialog opens in .15s ease-out, from .4 opacity and 7 px lower.
-   Side drawers (data-drawer-side) are panels with their own motion, so they are left out. */
-@keyframes ogl-open { from { opacity: .4; transform: translateY(7px); } }
-:where(:root[data-editor-look]) dialog[open]:where(:not([data-drawer-side])) { animation: ogl-open .15s ease-out; }
+/* The dialog opening motion (sample editor.css lines 170-171) is in ogl-dialog.module.css (ED-OGL-11, 9a980eaa). */
 
 /* Sample editor.css line 95: the meter fill grows in .2s. */
 :root[data-editor-look] [data-rail-foot] [data-foot-meter] > i { transition: width .2s; }
