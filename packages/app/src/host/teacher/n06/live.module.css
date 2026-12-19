@@ -15,3 +15,13 @@
 .live :global(article.sheet) :global([data-teacher-work-links]) {
   margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); font-size: 13px;
 }
+/* The student's bar drops its save chip below 1050 px; the teacher keeps the draft's live state in view, text only on a phone. */
+@media (max-width: 1050px) {
+  .live .stamp.stamp.stamp { display: inline-flex; }
+}
+@media (max-width: 640px) {
+  .live .stamp :global(svg) { display: none; }
+  .live .stamp { padding-inline: 2px; font-size: 12px; }
+  /* The teacher's bar carries the live stamp and Plan dorade too: the mark alone stands for Ductura, so all fits in 400 px. */
+  .live .wordmark.wordmark.wordmark { display: none; }
+}

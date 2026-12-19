@@ -75,7 +75,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     <header className={`${bar.bar} ${bar.one}`} aria-label={t.barLabel} data-one-bar="" data-teacher-live="">
       <span className={bar.lead}>
         <a className={`${bar.mark} ${bar.brand}`} href={appHref(base, "/nastavnik/moji-kolegiji")} aria-label={t.back}>
-          <BrandMark /><span className={bar.wordmark} aria-hidden="true">Ductura</span>
+          <BrandMark /><span className={`${bar.wordmark} ${live.wordmark}`} aria-hidden="true">Ductura</span>
         </a>
         <span className={bar.named}>
           <span className={bar.titleRow}><span className={bar.title} title={title}>{title}</span></span>
@@ -90,7 +90,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <div className={bar.group}>
         <span className={bar.acts}>
           {/* The student's save chip, here the live state of the draft (as the reading frame's stamp). */}
-          <span className={bar.savedChip}><Icon name="pulse" /><span>{wf.stampLive}</span></span>
+          <span className={`${bar.savedChip} ${live.stamp}`}><Icon name="pulse" /><span>{wf.stampLive}</span></span>
           <i className={bar.rule} aria-hidden="true" />
           <button type="button" className={`${bar.btn} ${bar.opt}`} aria-haspopup="dialog" onClick={() => setStudio("studio")}><Icon name="studio" />{t.studio}</button>
           <button type="button" className={`${bar.btn} ${bar.opt} ${bar.roleBtn}`} aria-pressed={student} data-student-switch=""
