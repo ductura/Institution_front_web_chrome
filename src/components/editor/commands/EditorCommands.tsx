@@ -107,7 +107,9 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   return (
     <>
       <div className={styles.row} ref={toolbar} onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
+        // ED-OGL-15: Esc on the lit focus button leaves focus mode and keeps the focus on that button (EditorPanelLayout).
+        const onLitFocus = event.target instanceof Element && event.target.closest('[data-tool="focus"][data-focus-on]') !== null;
+        if (event.key === "Escape" && !event.defaultPrevented && !onLitFocus) editor?.view.focus();
       }}>
         <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>
           {typeof children === "function" ? children(commandTrigger, openPalette) : children}
