@@ -19,16 +19,16 @@ export function coreDocOf(doc: Node): CoreDoc {
     const kind = KIND[node.type.name] ?? (node.isTextblock ? "paragraph" : null);
     if (kind === null) return;
     // Adjacent text under the same link is one link, however many marks split it.
-    let open: { href: string; text: string } | null = null;
-    const close = () => { if (open) links.push({ block: index, href: open.href, text: open.text.trim() }); open = null; };
+    let open: { address: string; text: string } | null = null;
+    const close = () => { if (open) links.push({ block: index, href: open.address, text: open.text.trim() }); open = null; };
     node.descendants((child) => {
       if (child.type.name === "citation" && typeof child.attrs.sourceId === "string") citations.push({ block: index, sourceId: child.attrs.sourceId });
       if (!child.isInline) return true;
       const link = child.marks.find((m) => m.type.name === "link");
       const href = link ? String(link.attrs.href ?? "") : null;
       if (href === null) { close(); return false; }
-      if (open && open.href === href) open.text += child.text ?? "";
-      else { close(); open = { href, text: child.text ?? "" }; }
+      if (open && open.address === href) open.text += child.text ?? "";
+      else { close(); open = { address: href, text: child.text ?? "" }; }
       return false;
     });
     close();
