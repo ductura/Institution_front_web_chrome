@@ -197,6 +197,9 @@ export const homeText = {
     heading: "Moj tjedan",
     lead: "Rokovi i koraci Vašeg plana po danima. Plan ne mijenja rok.",
     weekOf: "Tjedan {title}",
+    // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.
+    listControls: "Prikaz rokova i koraka",
+    showCompleted: "Prikaži dovršeno",
     nav: "Odabir tjedna",
     previous: "Prethodni tjedan",
     previousShort: "Prethodni",

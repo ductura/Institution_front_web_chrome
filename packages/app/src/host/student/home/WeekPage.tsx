@@ -19,7 +19,7 @@ import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
 import { TasksSkeleton } from "./TasksDesk";
 import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
-import { SegmentedControl } from "@ductura/ui";
+import { ListControls, SegmentedControl } from "@ductura/ui";
 import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
 
@@ -43,6 +43,15 @@ export function itemsByDay(days: readonly string[], rows: readonly TaskRow[], pl
     deadlines.sort((a, b) => Date.parse(a.row.dueAt) - Date.parse(b.row.dueAt));
   }
   return [...buckets.values()];
+}
+
+/** DIZ-POPISI-KONTROLE: without submitted works and finished steps, unless what is done is shown. */
+export function withoutDone(rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>, completed: boolean) {
+  if (completed) return { rows, plans };
+  return {
+    rows: rows.filter((row) => row.kind !== "predano"),
+    plans: new Map([...plans].map(([id, steps]) => [id, steps.filter((step) => !step.done)] as const)),
+  };
 }
 
 /**
@@ -128,7 +137,7 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
  * FUN-MOJ-TJEDAN: the week by day, Monday to Sunday: the deadlines due on each day and the steps of Moj plan the
  * student set for it. The plan never moves a deadline; finished steps say nothing of the submission.
  */
-export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
+export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
   const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
   const [monthly, setMonthly] = useReturnState("week:monthly", false);
@@ -136,7 +145,10 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   useReturnScroll();
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
-  const { plans, unsaved, toggle } = usePlans(rows);
+  const { plans: allPlans, unsaved, toggle } = usePlans(allRows);
+  // DIZ-POPISI-KONTROLE: hiding what is done leaves out submitted works and finished steps, in both views.
+  const [completed, setCompleted] = useReturnState("week:completed", true);
+  const { rows, plans } = useMemo(() => withoutDone(allRows, allPlans, completed), [allRows, allPlans, completed]);
   const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
   const heading = useRef<HTMLHeadingElement>(null);
   const nextDay = useMemo(() => {
@@ -156,13 +168,16 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   const title = w.weekOf.replace("{title}", weekTitle(start));
   return (
     <section className={styles.desk} aria-label={w.heading}>
-      <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
-        options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
-        onChange={(mode) => {
-          if (mode === "month") select(weekStart(selected) === start ? selected : start);
-          else setStart(weekStart(selected));
-          setMonthly(mode === "month");
-        }} />
+      <ListControls label={w.listControls} className={styles.controls}
+        completed={{ label: w.showCompleted, checked: completed, onChange: setCompleted }}>
+        <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
+          options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
+          onChange={(mode) => {
+            if (mode === "month") select(weekStart(selected) === start ? selected : start);
+            else setStart(weekStart(selected));
+            setMonthly(mode === "month");
+          }} />
+      </ListControls>
       {monthly ? (
         <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
           now={now} base={base} toggle={toggle} unsaved={unsaved} />
