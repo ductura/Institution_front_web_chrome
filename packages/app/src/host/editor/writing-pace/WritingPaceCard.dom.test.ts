@@ -14,7 +14,6 @@ vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
 const signedOut = vi.hoisted(() => vi.fn<() => boolean>(() => false));
 vi.mock("@/components/editor/LocalDocument", () => ({ useLocalWordsIfAny: () => liveWords(), useLocalSignedOutIfAny: () => signedOut() }));
 const { WritingPaceCard } = await import("./WritingPaceCard");
-const { WritingPaceLine } = await import("./WritingPaceLine");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const A = "11111111-1111-4111-8111-111111111111";
@@ -73,24 +72,25 @@ describe("WritingPaceCard", () => {
     expect(api).toHaveBeenCalledTimes(2);
     expect(host.querySelector("[data-testid=pace-line]")).not.toBeNull();
   });
-  it("a retry in the card reads again in the footer line too, which then shows the pace", async () => {
+  it("two cards share one read, and a retry in one reads again for both, which then show the pace", async () => {
     api.mockResolvedValue({ ok: false, status: 503, code: "unavailable" });
-    await act(async () => { root.render(h(Fragment, null, h(WritingPaceCard, { assignmentId: A, here: "/x" }), h(WritingPaceLine, { assignmentId: A, here: "/x" }))); });
+    await act(async () => { root.render(h(Fragment, null, h(WritingPaceCard, { assignmentId: A, here: "/x" }), h(WritingPaceCard, { assignmentId: A, here: "/x" }))); });
     expect(api).toHaveBeenCalledTimes(2);
-    expect(host.querySelector("[data-testid=pace-footer]")).toBeNull();
+    expect(host.querySelector("[data-testid=pace-line]")).toBeNull();
     api.mockResolvedValue({ ok: true, status: 200, body: BODY });
     await act(async () => { (host.querySelector("[data-testid=pace-state] button, [data-testid=pace-state] a") as HTMLElement).click(); });
     expect(api).toHaveBeenCalledTimes(4);
-    expect(host.querySelector("[data-testid=pace-footer]")?.textContent).toContain("Na putu za rok");
+    expect(host.querySelectorAll("[data-testid=pace-line]")).toHaveLength(2);
+    for (const line of host.querySelectorAll("[data-testid=pace-line]")) expect(line.textContent).toContain("Na putu za rok");
   });
-  it("the footer line counts with the editor's own word count, not its own", async () => {
+  it("the pace state follows the editor's own word count, not the stored one", async () => {
     api.mockResolvedValue({ ok: true, status: 200, body: BODY });
     liveWords.mockReturnValue(1200);
-    await act(async () => { root.render(h(WritingPaceLine, { assignmentId: A, here: "/x" })); });
-    expect(host.querySelector("[data-testid=pace-footer]")?.getAttribute("data-pace-state")).toBe("reached");
+    await mount();
+    expect(host.querySelector("[data-testid=pace-line]")?.getAttribute("data-pace-state")).toBe("reached");
     liveWords.mockReturnValue(400);
-    await act(async () => { root.render(h(WritingPaceLine, { assignmentId: A, here: "/x" })); });
-    expect(host.querySelector("[data-testid=pace-footer]")?.getAttribute("data-pace-state")).toBe("planned");
+    await mount();
+    expect(host.querySelector("[data-testid=pace-line]")?.getAttribute("data-pace-state")).toBe("planned");
   });
   it.each([[404, "not_found", t.gone], [403, "forbidden", t.forbidden]])("%i shows its own sentence", async (status, code, text) => {
     api.mockResolvedValue({ ok: false, status, code });

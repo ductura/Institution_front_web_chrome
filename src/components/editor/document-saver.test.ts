@@ -32,7 +32,7 @@ afterEach(async () => {
 const TEXT: CanonicalDocument = (() => {
   const canonical = tiptapToCanonical({
     type: "doc",
-    content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-0000-4000-8000-00000000000b" }, content: [{ type: "text", text: "Izmišljeni uvod" }] }],
+    content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-0000-4000-8000-00000000000b" }, content: [{ type: "text", text: "Ogledni uvod" }] }],
   });
   if (!canonical.ok) throw new Error("test document is not canonical");
   return canonical.doc;

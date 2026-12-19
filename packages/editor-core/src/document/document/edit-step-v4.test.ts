@@ -165,7 +165,7 @@ describe("ductus-edit-steps-v4 · replaceAround, coverSet", () => {
   it("is a closed format: a time field or a prototype key has nowhere to sit", () => {
     expect(code([{ stepType: "coverSet", cover: { place: "Zagreb" }, at: 1 }])).toBe("unknown_field");
     expect(code([{ stepType: "attr", pos: 1, attr: "nodeId", value: ID, ["__proto__"]: 1 }])).toBe("forbidden_key");
-    expect(parseEditSteps("ductus-edit-steps-v5", [])).toEqual({ ok: false, code: "unsupported_format", path: "$" });
+    expect(parseEditSteps("ductus-edit-steps-v6", [])).toEqual({ ok: false, code: "unsupported_format", path: "$" });
   });
 
   it("keeps the other steps of v3 working under v4", () => {

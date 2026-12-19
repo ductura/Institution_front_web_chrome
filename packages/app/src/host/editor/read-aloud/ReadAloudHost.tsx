@@ -11,6 +11,7 @@ import { docRangeOf, readAloudPlugin, READ_ALOUD_KEY, setReadHighlight, sourceOf
 import type { ReadAloudHost as SpeechHost } from "./support";
 import { readAloudHr as t } from "./messages.hr";
 import { readAloudRate } from "../reading-settings/rate-store";
+import { getVoiceURI } from "../ogl-alati/voice-store";
 
 type EditorLike = Parameters<typeof sourceOfScope>[0] extends infer S
   ? { state: S; view: { dispatch(tr: never): void }; isDestroyed: boolean }
@@ -54,7 +55,7 @@ export function createEditorReading(editor: EditorLike, speech: SpeechHost = glo
       notice = reason === "completed" ? "finished" : reason === "stopped" ? "stopped" : "failed";
       emit();
     },
-  }, speech);
+  }, speech, undefined, getVoiceURI);
   notice = controller.state === "unsupported" ? "unsupported" : null;
   snap = { state: controller.state, notice, voiceFallback: false };
 

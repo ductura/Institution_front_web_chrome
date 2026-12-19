@@ -304,7 +304,7 @@ describe("edit step format: the D-96 size limit, to the byte", () => {
 });
 
 describe("parseEditSteps", () => {
-  it.each(["ductus-edit-steps-v5", "DUCTUS-EDIT-STEPS-V2", "ductus-test-insert-text-v0", "", null, undefined, 1, ["x"]])(
+  it.each(["ductus-edit-steps-v6", "DUCTUS-EDIT-STEPS-V5", "DUCTUS-EDIT-STEPS-V2", "ductus-test-insert-text-v0", "", null, undefined, 1, ["x"]])(
     "refuses the unknown format %j before reading a step",
     (format) => {
       const trap = new Proxy([], {
@@ -366,7 +366,7 @@ describe("edit step format: steps ProseMirror really produces", () => {
   const start: PmNode = schema.nodeFromJSON({
     type: "doc",
     content: [
-      { type: "paragraph", attrs: { nodeId: A }, content: [{ type: "text", text: "Prvi izmišljeni odlomak." }] },
+      { type: "paragraph", attrs: { nodeId: A }, content: [{ type: "text", text: "Prvi sintetični odlomak." }] },
       { type: "heading", attrs: { nodeId: B, level: 2 }, content: [{ type: "text", text: "Naslov" }] },
     ],
   });
@@ -491,7 +491,7 @@ describe("edit step format: steps ProseMirror really produces", () => {
     if (!result.ok) throw new Error(`${result.code} at ${result.path}`);
     const applied = Step.fromJSON(schema, result.step).apply(start);
     expect(applied.doc?.child(1).type.name).toBe("heading");
-    expect(applied.doc?.child(1).textContent).toBe("ZPrvi izmišljeni odlomak.");
+    expect(applied.doc?.child(1).textContent).toBe("ZPrvi sintetični odlomak.");
   });
 
   // What ProseMirror writes when the editor has not cleared the id of a new

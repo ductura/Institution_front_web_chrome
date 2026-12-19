@@ -1,5 +1,5 @@
 import type { Editor } from "@tiptap/core";
-import { validateDocumentV4, validateVersionedDocument } from "@/domain/document";
+import { validateDocumentV4, validateDocumentV5, validateVersionedDocument } from "@/domain/document";
 import { readTimeMachineVersion, readTimeMachineVersions } from "@/client/time-machine";
 import { readReviewDoc } from "@/components/editor/review/model";
 import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop";
@@ -27,8 +27,9 @@ export async function readSubmittedChanges(editor: Editor, documentId: string): 
     const raw: unknown = JSON.parse(saved.document);
     const previous = validateVersionedDocument(raw);
     const v4 = validateDocumentV4(raw);
+    const v5 = validateDocumentV5(raw);
     const doc = previous.ok ? previous.doc : null;
-    const json = v4.ok ? canonicalToTiptapV4(v4.doc)
+    const json = v5.ok ? canonicalToTiptapV4(v5.doc) : v4.ok ? canonicalToTiptapV4(v4.doc)
       : doc?.schemaVersion === 3 ? canonicalToTiptapV3(doc)
       : doc?.schemaVersion === 2 ? canonicalToTiptapV2(doc) : doc ? canonicalToTiptap(doc) : null;
     if (!json) return { kind: "notice", message: unavailable };

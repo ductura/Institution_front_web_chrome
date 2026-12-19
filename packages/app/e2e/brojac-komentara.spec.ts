@@ -10,7 +10,7 @@ type Paragraph = { nodeId: string; text: string };
 
 const thread = (n: number, state: "open" | "resolved", at: Paragraph) => ({
   threadId: `00000000-0000-4000-8000-0000000000e${n}`, commentId: `00000000-0000-4000-8000-0000000000f${n}`, position: 1,
-  authorRole: "teacher", isOwn: false, body: `Izmišljeni komentar ${n}.`, state,
+  authorRole: "teacher", isOwn: false, body: `Ogledni komentar ${n}.`, state,
   createdWindow: "2026-11-04T10:00:00.000Z", deletedWindow: null,
   anchor: { nodeId: at.nodeId, quote: at.text.slice(0, 10), prefix: "", suffix: at.text.slice(10, 20), startHint: 0, endHint: 10 },
 });

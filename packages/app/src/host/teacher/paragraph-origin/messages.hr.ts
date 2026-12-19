@@ -29,6 +29,7 @@ export const paragraphOriginMessages = {
     `${countHr(n, "zabilježeni odsječak", "zabilježena odsječka", "zabilježenih odsječaka")} nije moguće smjestiti u tekst; ${pluralHr(n, "nije uračunat", "nisu uračunata", "nisu uračunati")}.`,
   loading: "Učitavanje nastanka po odlomcima…",
   noRanges: "Za ovaj rad još nema zabilježenih odsječaka podrijetla, pa nema ni udjela po odlomcima.",
+  notSubmitted: "Oznake podrijetla nisu dostupne za predanu verziju rada, pa nema ni udjela po odlomcima.",
   unavailable: "Nastanak po odlomcima trenutačno nije moguće učitati. Pokušajte ponovno; zapis time nije zahvaćen.",
   notFound: "Rad nije pronađen.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",

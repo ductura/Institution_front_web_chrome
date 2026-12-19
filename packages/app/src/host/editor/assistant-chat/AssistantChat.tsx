@@ -3,9 +3,11 @@
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card, as in the prototype's nf2.js aiCard. The notice of
 // the assignment decides whether and for what the Asistent may be asked; every question and answer
 // is recorded by the server and read back from it (student.assistant-conversation.get).
+import { Dialog } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { OglEntry, OglScope } from "@/components/editor/ogl-dialog/parts";
 import { useAssignmentNotice } from "../assistant-rules/assistant-rules";
 import { assistantRulesHr } from "../assistant-rules/messages.hr";
 import {
@@ -498,5 +500,15 @@ export function AssistantChat({ assignmentId, scope, readOnly, editor = null, do
   const port = useMemo(() => createAssistantPort(), []);
   const attachPort = useMemo(() => createAttachPort(), []);
   const recordTransfer = useMemo(() => (documentId === null ? null : transferRecorder(documentId)), [documentId]);
-  return <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} editor={editor} recordTransfer={recordTransfer} />;
+  const [open, setOpen] = useState(false);
+  // ED-OGL-5: the panel keeps only the sample's row; the chat itself opens as a window in the sample's modal style.
+  return (
+    <div data-ogl="">
+      <OglEntry icon="PenLine" title={t.entry.title} small={t.entry.small} aria-haspopup="dialog" data-entry="assistant-chat" onClick={() => setOpen(true)} />
+      <Dialog open={open} sheet title={t.entry.title} onClose={() => setOpen(false)}>
+        <OglScope />
+        <AssistantChatView assignmentId={assignmentId} scope={scope} readOnly={readOnly} port={port} attachPort={attachPort} editor={editor} recordTransfer={recordTransfer} />
+      </Dialog>
+    </div>
+  );
 }

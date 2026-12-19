@@ -36,7 +36,7 @@ afterEach(async () => {
 const stillClock: Clock = { now: () => 0, later: () => () => undefined };
 
 async function mount(options: { language?: string; pairAnswer?: Answer; office?: OfficeStart } = {}) {
-  const fake = fakeWord({ text: "Izmišljeni uvod.", language: options.language });
+  const fake = fakeWord({ text: "Ogledni uvod.", language: options.language });
   const pairAnswer = options.pairAnswer ?? { ok: true, status: 200, body: { token: "tok", linkId: "l1", assignmentId: "a1", source: "addin_word" } };
   const sent: unknown[] = [];
   const connect = (doc: LinkedDocument) => new Pane({

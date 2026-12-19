@@ -1,11 +1,11 @@
 .panel,
 .editor {
   display: grid;
-  gap: 1rem;
+  gap: 10px;
 }
 
 .panel {
-  padding-block-start: 1rem;
+  padding-block-start: 8px;
 }
 
 .editor > p {

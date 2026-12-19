@@ -13,6 +13,7 @@ import type { WorkMilestone } from "../../../../../../src/client/work-milestones
 
 import styles from "./Mentor.module.css";
 import { absStatus, badgeCount, consentLine, type ConsentLine, badgeText, nextStageLine, prepText, stateView, type ActionId, type PrepInput, type Role, type WorkState } from "./mentor-model";
+import type { WorkPeriod } from "./draft-review";
 import { mentorCardHr as t } from "./messages.hr";
 
 /** `undefined` = still reading; `null` = the server does not give it. */
@@ -22,6 +23,8 @@ export type MentorCardProps = {
   role: Role;
   now?: Date;
   state: Read<WorkState>;
+  /** The assignment's period from its notice; absent or null = unknown, and the draft is not prompted. */
+  period?: WorkPeriod | null;
   milestones: Read<readonly WorkMilestone[]>;
   messages: Read<readonly WorkMessage[]>;
   slots: Read<readonly ConsultationSlot[]>;
@@ -55,7 +58,7 @@ export function MentorCard(p: MentorCardProps) {
   const now = p.now ?? new Date();
   const [copied, setCopied] = useState(false);
   const badge = p.messages && p.slots ? badgeText(badgeCount(p.role, p.messages, p.seenAt, p.slots)) : null;
-  const view = p.state ? stateView(p.role, p.state, now) : null;
+  const view = p.state ? stateView(p.role, p.state, now, p.period ?? null) : null;
   const next = p.milestones && p.state?.kind !== "submitted" ? nextStageLine(p.milestones, now) : null;
   const canAct = p.role !== "collaborator" && p.onAction !== undefined;
   const text = p.prep ? prepText(p.prep) : null;

@@ -13,7 +13,9 @@ import type { Editor } from "@tiptap/core";
 
 import { validateCover, type CoverV4, type ValidationError } from "@/domain/document";
 
-import { DEFAULT_COVER_FIELDS, type CoverFields } from "./cover";
+import type { CoverFields } from "./cover";
+import { readCover, sheetHasCover } from "./read-cover";
+export { readCover, sheetHasCover } from "./read-cover";
 
 export type CoverDraft = Pick<CoverFields, "study" | "place" | "date">;
 
@@ -36,26 +38,11 @@ export function coverV4Of(draft: CoverDraft): { ok: true; cover: CoverV4 | null 
   return cover && errors.length === 0 ? { ok: true, cover } : { ok: false };
 }
 
-/** True when the sheet's document node carries a cover, which only the v4 schema has. */
-export function sheetHasCover(editor: Pick<Editor, "schema">): boolean {
-  const attrs = editor.schema.topNodeType.spec.attrs;
-  return attrs !== undefined && Object.hasOwn(attrs, "cover");
-}
-
-/** The cover on the sheet, or null: none set, or a sheet without a cover. */
-export function readCover(editor: Pick<Editor, "schema" | "state">): CoverV4 | null {
-  if (!sheetHasCover(editor)) return null;
-  const cover = editor.state.doc.attrs.cover as CoverV4 | null | undefined;
-  return cover ?? null;
-}
-
-/** The dialog's fields for a kept cover; what it does not keep starts from the general values. */
+/** Opening and saving an incomplete cover must never add a city from the sample template. */
 export function coverDraftOf(cover: CoverV4 | null): CoverFields {
   return {
-    ...DEFAULT_COVER_FIELDS,
-    ...(cover?.study !== undefined ? { study: cover.study } : {}),
-    ...(cover?.place !== undefined ? { place: cover.place } : {}),
-    ...(cover?.date !== undefined ? { date: cover.date } : {}),
+    student: "", mentor: "",
+    study: cover?.study ?? "", place: cover?.place ?? "", date: cover?.date ?? "",
   };
 }
 

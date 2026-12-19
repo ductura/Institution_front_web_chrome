@@ -7,9 +7,9 @@ import { deriveBibliography, formatCitation } from "../../../../../editor-core/s
 import { validateVersionedDocument } from "../../../../../editor-core/src/document/document/validate.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../../editor/citation-styles/catalog";
 import {
-  isMark, marksAreCanonical, type CanonicalDocumentV2, type CanonicalDocumentV3, type CanonicalDocumentV4, type InlineNode,
+  isMark, marksAreCanonical, type CanonicalDocumentV2, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV5, type InlineNode,
 } from "../../../../../editor-core/src/document/document/schema.ts";
-import { validateDocumentV4 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
+import { validateDocumentV4, validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
 import { submissionsMessages as text } from "./messages.hr";
 import { v4ViewMessages } from "./v4-view/messages.hr";
 
@@ -17,7 +17,8 @@ export type DocumentBlock = { readonly kind: "heading" | "paragraph" | "bulletIt
 export type DocumentView =
   | { readonly kind: "ready"; readonly blocks: readonly DocumentBlock[]; readonly literature?: readonly string[] }
   | { readonly kind: "v3"; readonly document: CanonicalDocumentV3 }
-  | { readonly kind: "v4"; readonly document: CanonicalDocumentV4 }
+  // A v5 document (ED-OGL-POPISI) is read by the same rich view, which shows its list levels.
+  | { readonly kind: "v4"; readonly document: CanonicalDocumentV4 | CanonicalDocumentV5 }
   | { readonly kind: "unreadable" };
 
 const KINDS: ReadonlySet<string> = new Set(["heading", "paragraph", "bulletItem", "quote"]);
@@ -43,6 +44,10 @@ export function documentBlocks(document: string): DocumentView {
   }
   if (isObject(parsed) && parsed.schemaVersion === 4) {
     const outcome = validateDocumentV4(parsed);
+    return outcome.ok ? { kind: "v4", document: outcome.doc } : { kind: "unreadable" };
+  }
+  if (isObject(parsed) && parsed.schemaVersion === 5) {
+    const outcome = validateDocumentV5(parsed);
     return outcome.ok ? { kind: "v4", document: outcome.doc } : { kind: "unreadable" };
   }
   if (!isObject(parsed) || (parsed.schemaVersion !== 1 && parsed.schemaVersion !== 2) || !Array.isArray(parsed.nodes)) {

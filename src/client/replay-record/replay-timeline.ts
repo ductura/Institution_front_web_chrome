@@ -4,12 +4,13 @@ import {
   EDIT_STEP_FORMAT_V1,
   EDIT_STEP_FORMAT_V3,
   EDIT_STEP_FORMAT_V4,
+  EDIT_STEP_FORMAT_V5,
   parseEditSteps,
   type EditStepV1,
   type EditStepV3,
   type EditStepV4,
 } from "@/domain/document/edit-step";
-import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "@/domain/document/revision-zero";
+import { REVISION_ZERO_SHA256, REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "@/domain/document/revision-zero";
 import { sha256WebCrypto } from "@/domain/forensics/crypto";
 import {
   verifyEvidenceChainV2,
@@ -164,6 +165,7 @@ export function revisionZeroHashOf(transactionFormat: string): string | null {
   if (transactionFormat === EDIT_STEP_FORMAT_V1) return REVISION_ZERO_SHA256;
   if (transactionFormat === EDIT_STEP_FORMAT_V3) return REVISION_ZERO_V3_SHA256;
   if (transactionFormat === EDIT_STEP_FORMAT_V4) return REVISION_ZERO_V4_SHA256;
+  if (transactionFormat === EDIT_STEP_FORMAT_V5) return REVISION_ZERO_V5_SHA256;
   return null;
 }
 

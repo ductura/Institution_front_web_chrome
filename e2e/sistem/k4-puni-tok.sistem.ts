@@ -15,9 +15,9 @@ describePageOnFailure();
 
 test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba vide isti sažetak procesa', async ({ browser }) => {
   const runId = randomUUID();
-  const courseName = `Izmišljeni kolegij K-4 ${runId.slice(0, 8)}`;
-  const assignmentTitle = `Izmišljeni zadatak K-4 ${runId.slice(0, 8)}`;
-  const paragraph = `U izmišljenom vrtu mjerimo vlagu tla (${runId}).`;
+  const courseName = `Ogledni kolegij K-4 ${runId.slice(0, 8)}`;
+  const assignmentTitle = `Ogledni zadatak K-4 ${runId.slice(0, 8)}`;
+  const paragraph = `U oglednom vrtu mjerimo vlagu tla (${runId}).`;
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   const studentContext = await browser.newContext({ baseURL: webOrigin });
 
@@ -33,6 +33,8 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
       const { assignmentId, code } = await createFreshAssignment(teacher, { courseName, title: assignmentTitle });
 
       await teacher.reload();
+      // N-01 keeps the course groups under 'Upravljanje kolegijima'.
+      await teacher.getByText('Upravljanje kolegijima', { exact: true }).click();
       const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
       await expect(group).toHaveAttribute('aria-expanded', 'false');
       await group.click();
@@ -41,7 +43,7 @@ test('PM2-R10: nastavnik stvara zadatak i kod, student se upisuje i piše, oba v
     });
 
     await test.step('Student se upisuje kodom na stranici Upis, potvrđuje obavijest i započinje rad', async () => {
-      await signInDemoStudent(student, 'demo-student-2');
+      await signInDemoStudent(student, 'demo-student-12');
       await enrolAndStartWork(student, code, assignmentId);
     });
 

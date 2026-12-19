@@ -3,8 +3,10 @@
 import { Button, Dialog } from "@ductura/ui";
 import { useRef, useState, type ReactNode } from "react";
 
+import { OglScope, oglStyles } from "../ogl-dialog/parts";
 import { VersionComparison, type VersionComparisonProps } from "./VersionComparison";
 import { comparisonHr as t } from "./messages.hr";
+import styles from "./SubmissionComparisonDialogs.module.css";
 
 /** ED-CIJELI D34 (mentor3.js:111-129 m3in): the counts the caller reads; `null` = the page cannot give them yet. */
 export type RoundSummary = {
@@ -42,16 +44,15 @@ export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, .
   const isRound = mode === "round" && round !== undefined;
   if (mode === null || (mode === "round" && !round)) return null;
   const title = isRound ? t.roundNumber(round.number) : t.submissions;
-  return <Dialog open title={title} onClose={onClose}
-    actions={<>
-      {isRound && round.sendBack && <Button tone="secondary" onClick={() => { onClose(); round.sendBack?.(); }}>{t.sendBack}</Button>}
-      <Button ref={close} tone={isRound ? "primary" : "quiet"} onClick={onClose}>{isRound ? t.roundOk : t.close}</Button>
-    </>}>
+  // ED-OGL-6: the sample editor's sheet (#modal, `compare`): the same reads and actions in its frame.
+  return <Dialog open sheet wide title={title} onClose={onClose} closeLabel={t.close}>
+    <OglScope />
+    <div className={styles.sheet}>
     {isRound && <h3>{t.whatsNew}</h3>}
     <VersionComparison {...props} mode={isRound ? "round" : "submissions"} />
     {isRound && <>
       <RoundSection title={t.roundComments} read={round.summary?.comments}
-        action={round.openComments && <Button tone="quiet" onClick={() => { onClose(); round.openComments?.(); }}>{t.openComments}</Button>}>
+        action={round.openComments && <button type="button" className={oglStyles.quiet} onClick={() => { onClose(); round.openComments?.(); }}>{t.openComments}</button>}>
         {round.summary?.comments && <>
           <Count n={round.summary.comments.done} text={t.cDone} />
           <Count n={round.summary.comments.open} text={t.cOpen} />
@@ -60,19 +61,37 @@ export function SubmissionComparisonDialogs({ mode, onClose, onCompare, round, .
         </>}
       </RoundSection>
       <RoundSection title={t.roundFlags} read={round.summary?.flags}
-        action={round.openReview && <Button tone="quiet" onClick={() => { onClose(); round.openReview?.(); }}>{t.openReview}</Button>}>
+        action={round.openReview && <button type="button" className={oglStyles.quiet} onClick={() => { onClose(); round.openReview?.(); }}>{t.openReview}</button>}>
         {round.summary?.flags && (round.summary.flags.length === 0 ? <p>{t.noFlags}</p>
           : round.summary.flags.map((f) => <Count key={f.text} n={f.count} text={f.text} />))}
       </RoundSection>
       <RoundSection title={t.roundOrigin} read={round.summary?.origin}
-        action={round.openOrigin && <Button tone="quiet" onClick={() => { onClose(); round.openOrigin?.(); }}>{t.openOrigin}</Button>}>
+        action={round.openOrigin && <button type="button" className={oglStyles.quiet} onClick={() => { onClose(); round.openOrigin?.(); }}>{t.openOrigin}</button>}>
         {round.summary?.origin && <>
           <p><strong>{round.summary.origin.unknownPct} %</strong> {t.oUnknown}</p>
           <p><strong>{round.summary.origin.aiPct} %</strong> {t.oAi}</p>
         </>}
       </RoundSection>
-      <Button onClick={() => { close.current?.focus(); onCompare(); }}>{t.submissions}</Button>
+      <button type="button" className={oglStyles.soft} onClick={() => { close.current?.focus(); onCompare(); }}>{t.submissions}</button>
     </>}
+    <div className={oglStyles.foot}>
+      {isRound && round.sendBack && <button type="button" className={oglStyles.soft} onClick={() => { onClose(); round.sendBack?.(); }}>{t.sendBack}</button>}
+      <button ref={close} type="button" className={isRound ? oglStyles.primary : oglStyles.quiet} onClick={onClose}>{isRound ? t.roundOk : t.close}</button>
+    </div>
+    </div>
+  </Dialog>;
+}
+
+/** "Usporedi s …" (mode "with") in the same sample sheet as the round and submissions dialogs. */
+export function CompareWithDialog({ title, onClose, ...props }: Omit<Props, "mode" | "onClose" | "onCompare" | "round"> & { title: string; onClose: () => void }) {
+  return <Dialog open sheet wide title={title} onClose={onClose} closeLabel={t.close}>
+    <OglScope />
+    <div className={styles.sheet}>
+      <VersionComparison {...props} mode="with" />
+      <div className={oglStyles.foot}>
+        <button type="button" className={oglStyles.quiet} onClick={onClose}>{t.close}</button>
+      </div>
+    </div>
   </Dialog>;
 }
 

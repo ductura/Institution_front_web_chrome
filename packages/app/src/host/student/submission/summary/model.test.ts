@@ -40,7 +40,7 @@ describe("readStepSummary", () => {
   });
 });
 
-const NOTE = { id: "n-1", text: "Izmišljena bilješka", createdAt: "2026-11-01T10:00:00.000Z" };
+const NOTE = { id: "n-1", text: "Ogledna bilješka", createdAt: "2026-11-01T10:00:00.000Z" };
 const notes = (list: ClientAnswer, add: ClientAnswer) => {
   const sent: unknown[] = [];
   const client: NotesClient = {
@@ -58,8 +58,8 @@ describe("notesCall", () => {
   });
   it("reads the server's new note as the note src/client expects", async () => {
     const { local, sent } = notes({ ok: false, status: 500 }, { ok: true, status: 201, body: NOTE });
-    expect(await addNote(local, "a-1", "Izmišljena bilješka")).toEqual({ kind: "added", note: NOTE });
-    expect(sent).toEqual([["add", "a-1", "Izmišljena bilješka"]]);
+    expect(await addNote(local, "a-1", "Ogledna bilješka")).toEqual({ kind: "added", note: NOTE });
+    expect(sent).toEqual([["add", "a-1", "Ogledna bilješka"]]);
   });
   it("passes failures on with a code and rejects any other route", async () => {
     const { local } = notes({ ok: false, status: 503 }, { ok: false, status: 422, code: "invalid" });

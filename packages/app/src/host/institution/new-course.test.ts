@@ -6,14 +6,14 @@ import { academicYears, checkNewCourse, createCourse, formYears, nextYear, nextY
 import type { InstitutionCourse } from "./reads";
 
 const HOLDER = "33333333-3333-4333-8333-333333333333";
-const OK: NewCourseFields = { name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "encouraged", holderId: HOLDER, groups: "Grupa A\n Grupa B \n\n" };
+const OK: NewCourseFields = { name: "Ogledni seminar", academicYear: "2027/2028", aiPolicy: "encouraged", holderId: HOLDER, groups: "Grupa A\n Grupa B \n\n" };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("checkNewCourse", () => {
   it("trims the name and the groups and drops empty lines", () => {
-    expect(checkNewCourse(OK)).toEqual({ ok: true, input: { name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "encouraged", holderId: HOLDER, groups: ["Grupa A", "Grupa B"] } });
+    expect(checkNewCourse(OK)).toEqual({ ok: true, input: { name: "Ogledni seminar", academicYear: "2027/2028", aiPolicy: "encouraged", holderId: HOLDER, groups: ["Grupa A", "Grupa B"] } });
   });
   it("accepts no groups", () => {
     expect(checkNewCourse({ ...OK, groups: "" })).toMatchObject({ ok: true, input: { groups: [] } });
@@ -50,12 +50,12 @@ describe("years", () => {
 
 describe("nextYearFields", () => {
   const course = {
-    courseId: "11111111-1111-4111-8111-111111111111", name: "Izmišljeni seminar", students: 4, team: [],
+    courseId: "11111111-1111-4111-8111-111111111111", name: "Ogledni seminar", students: 4, team: [],
     holder: { personId: HOLDER, name: null },
     groups: [{ groupId: "22222222-2222-4222-8222-222222222222", name: "Grupa A", students: 1, teachers: [] }, { groupId: "55555555-5555-4555-8555-555555555555", name: "Grupa B", students: 0, teachers: [] }],
   } as InstitutionCourse;
   it("copies name, holder and group names one year on, and no students", () => {
-    expect(nextYearFields(course, "2026/2027")).toEqual({ name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: HOLDER, groups: "Grupa A\nGrupa B" });
+    expect(nextYearFields(course, "2026/2027")).toEqual({ name: "Ogledni seminar", academicYear: "2027/2028", aiPolicy: "prohibited", holderId: HOLDER, groups: "Grupa A\nGrupa B" });
   });
   it("leaves the holder empty for a course without one, and refuses a malformed year", () => {
     expect(nextYearFields({ ...course, holder: null }, "2026/2027")?.holderId).toBe("");
@@ -71,10 +71,10 @@ describe("createCourse", () => {
   };
   it("sends the checked body to the contract route and says it was created", async () => {
     const fetch = stub(200, { id: "66666666-6666-4666-8666-666666666666", groups: [] });
-    expect(await createCourse(OK)).toEqual({ kind: "created", academicYear: "2027/2028", name: "Izmišljeni seminar" });
+    expect(await createCourse(OK)).toEqual({ kind: "created", academicYear: "2027/2028", name: "Ogledni seminar" });
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(new URL(url, "https://x.invalid").pathname).toBe("/api/v1/institution/admin/courses");
-    expect(JSON.parse(String(init.body))).toEqual({ name: "Izmišljeni seminar", academicYear: "2027/2028", aiPolicy: "encouraged", holderId: HOLDER, groups: ["Grupa A", "Grupa B"] });
+    expect(JSON.parse(String(init.body))).toEqual({ name: "Ogledni seminar", academicYear: "2027/2028", aiPolicy: "encouraged", holderId: HOLDER, groups: ["Grupa A", "Grupa B"] });
   });
   it("sends nothing for an input the contract would refuse", async () => {
     const fetch = stub(200);

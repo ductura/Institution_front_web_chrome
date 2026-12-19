@@ -1,13 +1,14 @@
 "use client";
 
 import { Button, Drawer, ToastRegion, useToasts } from "@ductura/ui";
-import { useContext, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { useSheetTheme } from "../../shell/useSheetTheme";
 import sheet from "../EditorPage.module.css";
 import { useLocalSignedOutIfAny } from "../LocalDocument";
+import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import { availableWorkPanels, writingPanel, WORK_PANEL_ORDER, WORK_EXPERIENCE_BREAKPOINTS } from "../experience/work-experience";
 import manuscript from "./StudentManuscript.module.css";
 import { atMost, EditorShellFrame } from "../layout/EditorShell";
@@ -23,6 +24,7 @@ import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
 import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
+import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
 import { RightPanel, type PanelGroup, type RightSections } from "./RightPanel";
 import { REVEAL_SECTION_EVENT, requestRevealSection } from "./reveal-section";
@@ -68,7 +70,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   const narrowPanel = useSyncExternalStore(panelQuery.subscribe, panelQuery.snapshot, serverSnapshot);
   const phone = useSyncExternalStore(phoneQuery.subscribe, phoneQuery.snapshot, serverSnapshot);
   const docked = useSyncExternalStore(dockQuery.subscribe, dockQuery.snapshot, serverSnapshot);
-  const [prefs, setPrefs] = useState(DEFAULT_PREFERENCES);
+  const [stored, setPrefs] = useState(DEFAULT_PREFERENCES);
+  // ED-OGL-7: the "Prilagodi panele" choice overrides what the side panels show and the order.
+  const [panelsTick, setPanelsTick] = useState(0);
+  const prefs = useMemo(() => applyPanelsChoice(stored, readPanelsChoice(phone)), [stored, phone, panelsTick]);
   const [sizes, setSizes] = useState(DEFAULT_SETTINGS);
   const [drawer, setDrawer] = useState<Side | null>(null);
   // ED-PANEL-PREKIDAC: the wide-window columns, kept by the browser (side-visibility.ts).
@@ -102,7 +107,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setSizes(loadSettings());
     setSides(readVisibility());
     // ED-39: a width chosen in the shell's "Raspored" menu shows at once, and in the dialog.
-    return onSettingsChange(setSizes);
+    const onPanels = () => setPanelsTick((n) => n + 1);
+    window.addEventListener(PANELS_CHANGED, onPanels);
+    const stopSizes = onSettingsChange(setSizes);
+    return () => { window.removeEventListener(PANELS_CHANGED, onPanels); stopSizes(); };
   }, []);
 
   useEffect(() => {
@@ -224,7 +232,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   }, [revealAfterShow]);
 
   const setSide = (side: Side, value: LayoutPreferences[Side]) => {
-    const next = { ...prefs, [side]: value };
+    const next = { ...stored, [side]: value };
     writePreferences(next);
     setPrefs(next);
     if (side === "right") {
@@ -261,6 +269,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // close the open dialog, the open tab and the comments with it.
   const withDensity = (side: Side, node: ReactNode) => <div className={styles.density} data-density={prefs[side].dense ? "dense" : "airy"}>{node}</div>;
   const left = withDensity("left", <LeftPanel layout={leftLayout} sections={leftSections} onJump={close} row={rowShows(prefs.left)} parts={prefs.left}
+    onLayout={(layout) => setSide("left", { ...prefs.left, layout })}
     settings={<PanelSettings side="left" value={prefs.left} onChange={(value) => setSide("left", value)}
       width={sizes.rail} onWidth={pickWidth("rail")} />} />);
   const sections = renderWork ? { ...rightSections, work: renderWork(close) } : rightSections;
@@ -321,12 +330,14 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // narrow one it opens the drawer; the filled pane shows the side is open. STUD-3 (Ductura_Student package): with the
   // one top bar the pair stands at the ends of the tool row (moved, not doubled); otherwise at the header's ends.
   const faculty = leftSections?.faculty;
-  const author = useLocalSignedOutIfAny() ? null : leftSections?.workAuthor?.trim();
+  const signedOut = useLocalSignedOutIfAny();
+  const author = signedOut ? null : leftSections?.workAuthor?.trim();
+  const editor = useWorkspaceEditor();
   const leftToggle = <Button tone="quiet" aria-label={w.structureLabel} aria-expanded={leftOpen}
     aria-keyshortcuts="Control+\ Meta+\" title={`${w.structureLabel} (Ctrl+\\)`} data-shell-icon="rail" data-side-toggle="left"
     onClick={() => narrowRail ? setDrawer("left") : setRailVisible(!railVisible)}>
     <SideIcon side="left" open={leftOpen} />
-    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+    <svg className={shell.menuGlyph} width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg>
   </Button>;
   const rightToggle = <Button tone="quiet" aria-label={w.panelTabs} aria-expanded={rightOpen}
     aria-keyshortcuts="Control+Shift+\ Meta+Shift+\" title={`${w.panelTabs} (Ctrl+Shift+\\)`} data-side-toggle="right"
@@ -362,7 +373,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     {focus && <div className={styles.focusControls}>
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
-    <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+    <div className={manuscript.sampleToast}>
+      <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.notices} closeLabel={t.close} />
+    </div>
     {narrowRail && <div className={docked ? styles.leftSheet : undefined}>
       <Drawer side="left" open={drawer === "left" && !focus} title={w.structureLabel} closeLabel={t.closePanel} onClose={close}>
         {left}
@@ -381,7 +394,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
           stays outside the editable document and print/export, including its session-only author. */}
       {student ? <>
         <StudentMasthead title={title} kind={leftSections?.workKind?.trim() || faculty?.kind} author={author}
-          institution={faculty?.title} course={faculty?.program} />
+          institution={faculty?.title} course={faculty?.program} editor={signedOut ? null : editor} />
         {aboveTitle}
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}
@@ -394,10 +407,11 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
  * prototype shell (the /rad route); the prototype look masks the same drawing from tool-icons/panel-*.svg.
  */
 function SideIcon({ side, open }: { side: Side; open: boolean }) {
-  const x = side === "left" ? 7.25 : 10.75;
-  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
-    {open && <rect x={side === "left" ? 2.25 : 10.75} y="3.25" width="5" height="11.5" rx="2.25" fill="currentColor" fillOpacity="0.4" stroke="none" />}
-    <rect x="2.25" y="3.25" width="13.5" height="11.5" rx="2.25" />
-    <path d={`M${x} 3.25v11.5`} />
+  return <svg className={side === "left" ? shell.sideGlyph : undefined} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+    {open && <rect x={side === "left" ? 3 : 15} y="3" width="6" height="18" fill="currentColor" fillOpacity="0.4" stroke="none" />}
+    <rect width="18" height="18" x="3" y="3" rx="2" />
+    <path d={side === "left" ? "M9 3v18" : "M15 3v18"} />
   </svg>;
 }
+
+

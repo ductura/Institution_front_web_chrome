@@ -259,6 +259,12 @@
   min-height: var(--work-status-height);
   padding-inline: var(--work-stage-padding);
 }
+/* Sample editor.css `#stage`: the tools, the sheet's scroller and `#bottom` are one surface on the stage's ground,
+   with no rule above the bottom row, no bar of its own and no drawn scrollbar (`#scroller{scrollbar-width:none}`). */
+.app.framed[data-work-experience] > .status { background: transparent; border-top: 0; }
+.app.framed[data-work-experience] > .status::before { content: none; }
+.app.framed[data-work-experience] > .body > .stage { scrollbar-width: none; }
+.app.framed[data-work-experience] > .body > .stage::-webkit-scrollbar { display: none; }
 @media (max-width: 760px) {
   .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
 }

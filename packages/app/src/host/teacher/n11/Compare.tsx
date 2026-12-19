@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, PageFrame, PageState } from "@ductura/ui";
+import { Card, LinkArrow, PageFrame, PageState } from "@ductura/ui";
 
 import { comparisonFrom, pinReplay } from "../n09/entry";
 import { ComparisonReader } from "./ComparisonReader";
@@ -56,7 +56,7 @@ function Picker({ port, documentId, submitted, replayHref, signInHref }: {
   });
   const newest = submitted[0];
   if (newest === undefined || from === null) {
-    return <PageState kind="empty" text={text.empty} action={<a href={pinReplay(replayHref, newest?.revision)}>{text.emptyAction}</a>} />;
+    return <PageState kind="empty" text={text.empty} action={<a href={pinReplay(replayHref, newest?.revision)}>{text.emptyAction}<LinkArrow /></a>} />;
   }
   return (
     <>

@@ -59,6 +59,13 @@ describe("N-05 fast path body", () => {
     expect(html).toContain('href="/demo/');
   });
 
+  it("uses the current app theme while reading the student's work", () => {
+    const html = render([started]);
+    expect(html).toContain("<article");
+    expect(html).not.toContain('data-sheet-theme="light"');
+    expect(html).not.toContain("ed-sheet");
+  });
+
   it("says a work not yet started has no text and no summary", () => {
     const html = render(DEMO_FAST_PATH.filter((s) => s.record === null));
     expect(html).toContain(t.notStarted);

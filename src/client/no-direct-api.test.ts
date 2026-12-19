@@ -14,6 +14,7 @@
 // SHA-256 (WAIVED_RULES); any other byte makes the waiver stale.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join, posix, relative, resolve, sep, win32 } from "node:path";
 import { describe, expect, it } from "vitest";
 import baselineJson from "./no-direct-api.baseline.json" with { type: "json" };
@@ -426,7 +427,10 @@ const BARE_PACKAGES = new Set(["next", "dexie", "react-dom", "katex",
   "perfect-freehand", "roughjs", "rough-notation",
   // WEB-LEKTA-PAKET (PR #1941): Lekta's XML parser for .docx (packages/lekta/src/docx/xml-dom-install.ts);
   // parsing only, no fetch, XMLHttpRequest or WebSocket in the package.
-  "@xmldom/xmldom"]);
+  "@xmldom/xmldom",
+  // IDE-2FA-WEB-LOGIKA: the QR encoder of the TOTP enrolment (packages/app/src/host/account/qr.ts); a pure matrix
+  // encoder, no fetch, XMLHttpRequest or WebSocket in the package.
+  "uqr"]);
 const CONFIG_IMPORTS = new Set(["vite", "vitest/config", "@playwright/test", "@vitejs/plugin-react"]);
 
 const RULES: readonly (readonly [string, RegExp])[] = [
@@ -1076,6 +1080,18 @@ describe("the scan catches the ways around it", () => {
   it("lets plain code through", () => {
     expect(directCalls('import { createApi } from "../client/api";\nconst api = createApi();\nawait api("platform.health.get", input);')).toEqual([]);
     expect(directCalls('import { useState } from "react";\nconst prefetched = true; // nothing is fetched here')).toEqual([]);
+  });
+
+  it("allows the uqr QR encoder only by its exact name, and the package holds no network primitive (IDE-2FA-WEB-LOGIKA)", () => {
+    expect(directCalls('import { encode } from "uqr";', "packages/app/src/host/account/qr.ts")).toEqual([]);
+    for (const spec of ["uqr/net", "uqr-net", "@x/uqr"]) {
+      expect(directCalls(`import { encode } from "${spec}";`, "packages/app/src/host/account/qr.ts"), spec).toEqual([`import ${spec}`]);
+    }
+    // The installed package itself (the version the lockfile pins): a pure matrix encoder.
+    const entry = createRequire(join(ROOT, "packages/app/package.json")).resolve("uqr");
+    const source = readFileSync(entry, "utf8");
+    expect(source.length).toBeGreaterThan(1000);
+    expect(source).not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket|WebTransport|sendBeacon|EventSource|importScripts|RTCPeerConnection)\b/);
   });
 
   it("allows tool imports only in the config files of the catalogue and packages", () => {

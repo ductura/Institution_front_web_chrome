@@ -11,19 +11,19 @@ const t = mentorCardHr.defense;
 describe("ED-113 Kostur za obranu", () => {
   it("numbers the title, the question, each chapter's first sentence and the parts left to the student", () => {
     const text = defenseText({
-      title: "Kišni vrtovi u izmišljenom gradu",
+      title: "Kišni vrtovi u oglednom gradu",
       question: "Smanjuju li kišni vrtovi otjecanje?",
       chapters: [
-        { title: "Uvod", firstParagraph: "Grad je izmišljen. Vrtovi su mali." },
+        { title: "Uvod", firstParagraph: "Grad je ogledni. Vrtovi su mali." },
         { title: "Metoda", firstParagraph: null },
         { title: "Zaključak", firstParagraph: "Vrtovi zadržavaju vodu. Trošak je nizak. Treća rečenica ne ulazi." },
       ],
       hypotheses: ["H1", "H2"],
     });
     expect(text).toBe([
-      `1. ${t.titleRow}\n   Kišni vrtovi u izmišljenom gradu`,
+      `1. ${t.titleRow}\n   Kišni vrtovi u oglednom gradu`,
       `2. ${t.question}\n   Smanjuju li kišni vrtovi otjecanje?`,
-      "3. Uvod\n   Grad je izmišljen.",
+      "3. Uvod\n   Grad je ogledni.",
       `4. Metoda\n   ${t.noText}`,
       "5. Zaključak\n   Vrtovi zadržavaju vodu. Trošak je nizak.",
       `6. ${t.hypotheses}\n   H1, H2: ${t.hypothesesAsk}`,

@@ -56,7 +56,7 @@ describe("offlineOwnFrame", () => {
   it("is false for the workspace, which has the editor's own note, and for other pages", () => {
     for (const route of [
       "/student/radni-prostor/a1",
-      "/student/radni-prostor/a1/kako-vidi-nastavnik",
+      "/student/radni-prostor/a1/podrijetlo-teksta",
       "/student/moji-zadaci",
       "/student/nastavi-pisati",
       "/nastavnik/rad/a1/predaja",

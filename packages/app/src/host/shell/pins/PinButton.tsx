@@ -5,6 +5,7 @@ import { useId } from "react";
 import { RailArt } from "@ductura/ui";
 
 import { useLocale } from "../../../i18n";
+import { cancelPinFlight, flyPin } from "./pin-flight";
 import { MAX_PINS } from "./pins";
 import { usePins } from "./PinsContext";
 import styles from "./PinButton.module.css";
@@ -32,7 +33,13 @@ export function PinButton({ href, label, className }: { href: string; label: str
         aria-disabled={blocked || undefined}
         aria-describedby={blocked ? note : undefined}
         title={blocked ? text.full : pinned ? text.unpin : text.pin}
-        onClick={() => { if (!blocked) pins.toggle({ href, label }); }}
+        onClick={(event) => {
+          if (blocked) return;
+          // DIZ-POKRET-PRIBADACA: only a real new pin flies; unpinning, or a quick second click, stops any flight.
+          if (pinned) cancelPinFlight();
+          else flyPin(event.currentTarget, href);
+          pins.toggle({ href, label });
+        }}
       >
         <RailArt name="pin" className={styles.icon} />
       </button>

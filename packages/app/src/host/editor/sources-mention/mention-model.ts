@@ -5,6 +5,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import { citationRange, insertCitation } from "@/components/editor/citations/citation-document";
 import { documentCitations, documentSources, sourceLabel } from "@/components/editor/sources/proofs/proof-sources";
 import type { Source } from "@/components/editor/triggers/items";
+import { asAppChange } from "@/components/editor/origin/origin-tracker";
 import { MAX_DOCUMENT_SOURCES } from "@/domain/document/schema";
 import { plainCitePlaces } from "../marks/marks-model";
 
@@ -61,6 +62,15 @@ export function addSourceTransaction(state: EditorState, draft: SourceDraft, id:
   return state.tr.setDocAttribute("sources", [...list, { id, ...draft }]);
 }
 
+/** The quick form can save a book from a heading, but must not offer to cite it there. */
+export function canCiteAfterSelection(state: EditorState): boolean {
+  const { selection, schema } = state;
+  const type = schema.nodes.citation;
+  const end = selection.$to;
+  return !!type && selection instanceof TextSelection && end.parent.isTextblock &&
+    end.parent.canReplaceWith(end.index(), end.index(), type);
+}
+
 /**
  * Adds the source to the work; with `cite` the citation goes at the cursor in a second step,
  * once the source is in the document. False when nothing could be written.
@@ -69,12 +79,19 @@ export function addSourceAt(
   view: { state: EditorState; dispatch: (tr: Transaction) => void },
   draft: SourceDraft, id: string, cite: boolean,
 ): "ok" | "limit" | "failed" {
+  if (cite && !canCiteAfterSelection(view.state)) return "failed";
   const added = addSourceTransaction(view.state, draft, id);
   if (added === "limit") return "limit";
+  // A quick citation belongs after the selected passage. Adding only to the list keeps the selection.
+  const selection = added.selection;
+  const afterSelection = cite && selection instanceof TextSelection && !selection.empty;
+  if (afterSelection) {
+    added.setSelection(TextSelection.create(added.doc, selection.to));
+  }
   view.dispatch(added);
   if (!cite) return "ok";
   const range = citationRange(view.state);
-  const tr = range && insertCitation(view.state, range, id, "");
+  const tr = range && insertCitation(view.state, range, id, "", "", afterSelection);
   if (!tr) return "failed";
   view.dispatch(tr);
   return "ok";
@@ -145,7 +162,8 @@ export function removeSourceTransaction(state: EditorState, sourceId: string): T
   const tr = state.tr;
   // From the end, so the earlier positions stay valid.
   for (const pos of places.reverse()) tr.replaceWith(pos, pos + 1, state.schema.text(PLAIN));
-  return tr.setDocAttribute("sources", sources.filter((s) => (s as { id?: unknown } | null)?.id !== sourceId));
+  // "[izvor]" is the application's placeholder, as the trigger's: it keeps no kind of origin (ORIG-PREMJESTI-WEB).
+  return asAppChange(tr.setDocAttribute("sources", sources.filter((s) => (s as { id?: unknown } | null)?.id !== sourceId)));
 }
 
 /** The stored source as a draft for the form "Uredi izvor"; null for a record the form cannot show. */

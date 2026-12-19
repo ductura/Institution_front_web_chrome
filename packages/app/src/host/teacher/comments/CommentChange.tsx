@@ -5,12 +5,14 @@ import { blockText, commentBlocks, type LiveBlock, type LiveTextDocument } from 
 import type { TextAnchor } from "@/domain/collaboration";
 import { readEarlierPlace, type EarlierPlace } from "../../editor/comments/earlier-place";
 import { wordDiff } from "../n11/model";
+import { previousPassage, type PendingComparisons } from "./previous-passage";
 import s from "./change.module.css";
 
 type ReviewText = {
   documentId: string;
   edition: number | "live";
   pending: NonNullable<Parameters<typeof readEarlierPlace>[4]>;
+  comparisons: PendingComparisons;
   blocks: ReadonlyMap<string, LiveBlock>;
 };
 const TextContext = createContext<ReviewText | null>(null);
@@ -19,7 +21,7 @@ export function ReviewTextProvider({ documentId, doc, edition, children }: {
   documentId: string; doc?: LiveTextDocument | null; edition: number | "live" | null; children: ReactNode;
 }) {
   const value = useMemo<ReviewText | null>(() => doc && edition !== null ? {
-    documentId, edition, pending: new Map(), blocks: new Map(commentBlocks(doc).map(block => [block.id, block])),
+    documentId, edition, pending: new Map(), comparisons: new Map(), blocks: new Map(commentBlocks(doc).map(block => [block.id, block])),
   } : null, [doc, documentId, edition]);
   return <TextContext.Provider value={value}>{children}</TextContext.Provider>;
 }
@@ -49,7 +51,10 @@ function Disclosure({ review, revision, anchor, expand }: { expand?: boolean; re
     if (pending.current || !block) return;
     pending.current = true;
     setLoading(true);
-    setResult(await readEarlierPlace(review.documentId, anchor, revision, undefined, review.pending));
+    const original = await readEarlierPlace(review.documentId, anchor, revision, undefined, review.pending);
+    setResult((original.kind === "noVersion" || original.kind === "unavailable") && review.edition !== "live"
+      ? await previousPassage(review.documentId, revision, review.edition, anchor, blockText(block), review.comparisons)
+      : original);
     pending.current = false;
     setLoading(false);
   }

@@ -22,11 +22,11 @@ for (const width of [1440, 390]) {
     const dialog = page.getByRole("dialog", { name: "Dodaj poglavlje" });
     const add = dialog.getByRole("button", { name: "Dodaj", exact: true });
     const title = dialog.getByRole("textbox", { name: "Naslov" });
-    const chapter = "Izmišljena analiza vrtova";
-    const subheading = "Izmišljeni uvjeti mjerenja";
-    const intro = "Izmišljeni uvodni pregled";
-    await clickBarTool(page, "insert", /^Umetni ›/u);
-    await page.getByRole("menuitem", { name: "Dodaj poglavlje" }).click();
+    const chapter = "Ogledna analiza vrtova";
+    const subheading = "Ogledni uvjeti mjerenja";
+    const intro = "Ogledni uvodni pregled";
+    await clickBarTool(page, "insert", /^Umetni\b/u);
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Novo poglavlje/u }).click();
     await add.click();
     await expect(dialog.getByText("Upišite naslov.")).toBeVisible();
     await title.fill(chapter);
@@ -42,7 +42,7 @@ for (const width of [1440, 390]) {
     await expect(editor).toBeFocused();
 
     await page.keyboard.press("Control+k");
-    await page.getByRole("dialog").getByRole("combobox").fill("Dodaj poglavlje");
+    await page.getByRole("dialog").getByRole("combobox").fill("Novo poglavlje");
     await page.keyboard.press("Enter");
     await title.fill(intro);
     await dialog.getByRole("combobox", { name: "Položaj" }).selectOption({ index: 1 });

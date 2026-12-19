@@ -5,6 +5,8 @@ import { countHr } from "../../../../../../src/lib/i18n/hr";
 
 export const assistantChatHr = {
   title: "Asistent",
+  /** The row of the Pomoćnik panel that opens the chat window (sample `.entry`: title and one small line). */
+  entry: { title: "Pitaj asistenta", small: "Pitanja i odgovori za ovaj rad", close: "Zatvori" },
   tag: {
     on: "uključen u pilotu",
     prohibited: "nedostupan za ovaj zadatak",

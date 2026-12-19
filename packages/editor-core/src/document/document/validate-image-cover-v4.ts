@@ -7,6 +7,7 @@
 
 import { isPlainObject } from "../json";
 import {
+  MAX_IMAGE_ALT_CODE_POINTS,
   isSourceId,
   type CoverV4,
   type ImageCrop,
@@ -29,7 +30,9 @@ export const IMAGE_FIELDS = new Set([
   "title",
   "source",
 ]);
-export const COVER_FIELDS = new Set(["study", "place", "date"]);
+/** The image of document v5: v4 and the alternative text `alt`. */
+export const IMAGE_FIELDS_V5 = new Set([...IMAGE_FIELDS, "alt"]);
+export const COVER_FIELDS =new Set(["study", "place", "date"]);
 const CROP_FIELDS = new Set(["left", "right", "top", "bottom"]);
 const SHA256 = /^[0-9a-f]{64}$/;
 const ALIGNMENTS = ["left", "center", "right"] as const;
@@ -63,6 +66,10 @@ export function validateImage(
   }
   const landscape = flag(raw, "landscape", path, errors);
   const texts = figureTexts(raw, path, errors);
+  // `alt` reaches here only from v5: the caller refuses the key in v4.
+  const alt = Object.hasOwn(raw, "alt")
+    ? tidy(raw, "alt", path, MAX_IMAGE_ALT_CODE_POINTS, "IMAGE_ALT_INVALID", errors)
+    : {};
   if (id === null || errors.length > before) return null;
   return {
     type: "image",
@@ -73,6 +80,7 @@ export function validateImage(
     ...(hasId ? { attachmentId: raw.attachmentId as string, attachmentSha256: raw.attachmentSha256 as string } : {}),
     ...(crop ? { crop } : {}),
     ...texts,
+    ...alt,
   };
 }
 

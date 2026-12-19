@@ -1,9 +1,9 @@
-import { Button, Dialog } from "@ductura/ui";
+import { Dialog } from "@ductura/ui";
+import { OglEmpty, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { useEffect, useRef, useState } from "react";
 import { readExchange, writeExchange, type AudioItem, type ExchangeCommand } from "@/client/studio-exchange";
 import { isClip } from "@/client/audio-check";
 import { Player } from "./Player";
-import styles from "./audio.module.css";
 
 type Draft = Pick<AudioItem, "nodeId" | "quote" | "note" | "audio">;
 export type TeacherOptions = {
@@ -150,33 +150,31 @@ export function VoiceDialog({ teacher, documentId, current, onClose, onSessionEn
     void commit({ lane: "audio", op: "create", audio, nodeId, quote, note: include ? note : "" });
   }
 
-  return <Dialog open title={preview ? "Podijeli snimku" : "Glasovne bilješke"} onClose={onClose}
-    dismissible={!pending} error={error || issue || undefined} actions={<>
-      <Button tone="quiet" disabled={pending} onClick={onClose}>{teacher ? "Natrag u Studio" : "Zatvori"}</Button>
-      {preview && <Button disabled={!items || checking || !!issue} busy={pending} onClick={publish}>Podijeli sa studentom</Button>}
-    </>}>
-    {preview && <section className={styles.card}>
+  // Daniel 18. 12.: the window is the sample editor's #modal (sheet + ogl parts).
+  return <Dialog open sheet title={preview ? "Podijeli snimku" : "Glasovne bilješke"} onClose={onClose} dismissible={!pending}>
+    <OglScope />
+    {preview && <div className={o.infoBox}>
       <p>Student će moći preslušati ovu snimku uz navedeni dio rada. Pristup možeš opozvati u popisu podijeljenih snimki.</p>
-      <blockquote>{preview.quote}</blockquote>
+      <blockquote className={o.excerpt}>{preview.quote}</blockquote>
       <Player clip={preview.audio} />
       {preview.note && <>
-        <label><input type="checkbox" checked={include} disabled={pending}
-          onChange={event => setInclude(event.currentTarget.checked)} /> Podijeli i tekst bilješke</label>
+        <label className={o.check}><input type="checkbox" checked={include} disabled={pending}
+          onChange={event => setInclude(event.currentTarget.checked)} /><span>Podijeli i tekst bilješke</span></label>
         <p>{preview.note}</p>
       </>}
-    </section>}
-    {notice && <p role="status">{notice}</p>}
-    {!published && duplicate && <p role="status">Ova snimka već je podijeljena uz odlomak.</p>}
-    <div className={styles.row}>
-      <strong>Podijeljene snimke</strong>
-      <Button tone="quiet" size="dense" disabled={checking || pending} onClick={() => {
+    </div>}
+    {notice && <p role="status" className={o.note}>{notice}</p>}
+    {!published && duplicate && <p role="status" className={o.note}>Ova snimka već je podijeljena uz odlomak.</p>}
+    <div className={`${o.flex} ${o.between}`}>
+      <h3 className={o.group}>Podijeljene snimke</h3>
+      <button type="button" className={o.quiet} disabled={checking || pending} onClick={() => {
         setRemove(undefined); setNotice(""); void load();
-      }}>Osvježi popis</Button>
+      }}>Osvježi popis</button>
     </div>
-    {checking && <p role="status">Provjeravam snimke…</p>}
-    {items?.length === 0 && <p>Nema podijeljenih snimki.</p>}
-    {items?.map(item => <section key={item.id + ":" + item.revision} className={styles.card}>
-      <blockquote>{item.quote}</blockquote>
+    {checking && <p role="status" className={o.note}>Provjeravam snimke…</p>}
+    {items?.length === 0 && <OglEmpty>Nema podijeljenih snimki.</OglEmpty>}
+    {items?.map(item => <div key={item.id + ":" + item.revision} className={o.infoBox}>
+      <blockquote className={o.excerpt}>{item.quote}</blockquote>
       {item.note && <p>{item.note}</p>}
       <Player clip={item.audio} allowed={teacher ? undefined : async () => {
         const updated = await load();
@@ -184,14 +182,19 @@ export function VoiceDialog({ teacher, documentId, current, onClose, onSessionEn
       }} />
       {teacher && item.own && (remove === item.id ? <>
         <p>Student gubi pristup ovoj snimci i podijeljenom tekstu.</p>
-        <div className={styles.row}>
-          <Button size="dense" disabled={pending || checking} onClick={() => void commit({
+        <div className={`${o.flex} ${o.wrap}`}>
+          <button type="button" className={o.soft} disabled={pending || checking} onClick={() => void commit({
             lane: "audio", op: "revoke", id: item.id, revision: item.revision,
-          })}>Potvrdi opoziv</Button>
-          <Button size="dense" tone="quiet" onClick={() => setRemove(undefined)}>Odustani</Button>
+          })}>Potvrdi opoziv</button>
+          <button type="button" className={o.quiet} onClick={() => setRemove(undefined)}>Odustani</button>
         </div>
-      </> : <Button size="dense" tone="quiet" disabled={pending || checking}
-        onClick={() => setRemove(item.id)}>Opozovi pristup</Button>)}
-    </section>)}
+      </> : <button type="button" className={o.quiet} disabled={pending || checking}
+        onClick={() => setRemove(item.id)}>Opozovi pristup</button>)}
+    </div>)}
+    {(error || issue) && <p role="alert" className={o.error}>{error || issue}</p>}
+    <div className={o.foot}>
+      <button type="button" className={o.soft} disabled={pending} onClick={onClose}>{teacher ? "Natrag u Studio" : "Zatvori"}</button>
+      {preview && <button type="button" className={o.primary} disabled={!items || checking || !!issue || pending} aria-busy={pending || undefined} onClick={publish}>Podijeli sa studentom</button>}
+    </div>
   </Dialog>;
 }

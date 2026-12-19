@@ -48,6 +48,7 @@ export {
   reducedMotion, saveDisplay, SPACINGS, TEXT_SIZES, textScale, type DisplayPrefs,
 } from "./theme/display";
 export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons/icons";
+export { LinkArrow, type LinkArrowProps } from "./components/link-arrow";
 export { ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, type EntryData, type OptionChoice, type OptionGroupProps, type SummaryRowData } from "./components/form-parts";
 export { Fingerprint, type FingerprintProps } from "./fingerprint";
 export { KeyValueList, type KeyValueItem, type KeyValueListProps } from "./key-value";

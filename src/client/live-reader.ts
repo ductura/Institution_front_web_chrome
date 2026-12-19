@@ -25,9 +25,9 @@
  * unavailable here, as before (the host's text elements read it).
  */
 
-import type { CanonicalDocumentV4 } from "../../packages/editor-core/src/document/document/schema";
+import type { CanonicalDocumentV4, CanonicalDocumentV5 } from "../../packages/editor-core/src/document/document/schema";
 import type { LiveDocument } from "./live-publisher";
-import { verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../../packages/editor-core/src/document/document/snapshot";
+import { verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../../packages/editor-core/src/document/document/snapshot";
 
 import { browserTransport, createApi, type ApiResult, type ProtocolVersion } from "./api";
 
@@ -36,7 +36,7 @@ const LIVE_PROTOCOL = "1" satisfies ProtocolVersion;
 /** The transport createApi is handed: the browser's by default, a test's own. */
 type Transport = typeof browserTransport;
 
-export type LiveReadDocument = LiveDocument | CanonicalDocumentV4;
+export type LiveReadDocument = LiveDocument | CanonicalDocumentV4 | CanonicalDocumentV5;
 
 export type LiveRead =
   | { kind: "state"; hash: string; document: LiveReadDocument; submitted: boolean }
@@ -112,11 +112,13 @@ export async function readLiveState(
       if (etag === null || answer.bytes === null) return { kind: "unavailable" };
       // The decoded body chooses the validator. Only the exact response bytes are verified and displayed.
       const body: unknown = "body" in result ? result.body : undefined;
-      const isV4 = !!body && typeof body === "object" && "schemaVersion" in body && body.schemaVersion === 4;
-      const snapshot = await (isV4 ? verifyDocumentSnapshotV4(answer.bytes) : verifyVersionedDocumentSnapshot(answer.bytes));
+      const stated = !!body && typeof body === "object" && "schemaVersion" in body ? body.schemaVersion : undefined;
+      // ED-OGL-POPISI: a v5 body is verified by the v5 reader only; the bytes still decide (a v4 text never reads as v5).
+      const snapshot = await (stated === 5 ? verifyDocumentSnapshotV5(answer.bytes)
+        : stated === 4 ? verifyDocumentSnapshotV4(answer.bytes) : verifyVersionedDocumentSnapshot(answer.bytes));
       if (!snapshot.ok || snapshot.sha256 !== etag) return { kind: "unavailable" };
       const document = snapshot.document;
-      if (document.schemaVersion !== 1 && document.schemaVersion !== 3 && document.schemaVersion !== 4) return { kind: "unavailable" };
+      if (document.schemaVersion !== 1 && document.schemaVersion !== 3 && document.schemaVersion !== 4 && document.schemaVersion !== 5) return { kind: "unavailable" };
       return { kind: "state", hash: snapshot.sha256, document, submitted };
     }
     // A 304 means "the document you hold": only true when one was named and it is that one.

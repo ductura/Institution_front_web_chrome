@@ -3,7 +3,7 @@ import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createEditorExtensions } from "./schema";
+import { createEditorExtensions, createEditorExtensionsV4 } from "./schema";
 import { LONG_CHAPTER_MIN_BLOCKS, LONG_CHAPTER_PLACEHOLDER_CLASS, LongChapterWindow, longChapterKey } from "./long-chapter-window";
 
 /** ED-DJELOMICNO-CRTANJE: a far paragraph is a placeholder (no text), a realized one is real; the document never changes. Invented text. */
@@ -36,7 +36,7 @@ function editorOf(blocks: number, attached = true): Editor {
     content: {
       type: "doc",
       content: Array.from({ length: blocks }, (_, i) => ({
-        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Izmišljeni odlomak broj ${i}.` }],
+        type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: `Ogledni odlomak broj ${i}.` }],
       })),
     },
   });
@@ -75,6 +75,42 @@ describe("long chapter placeholders", () => {
     }
   });
 
+  it("collapses 500 paragraphs without resolving the path to each placeholder", () => {
+    const editor = editorOf(500);
+    const resolve = vi.spyOn(editor.state.doc, "resolve");
+    try {
+      viewportIs(editor, { lo: 0, hi: 3 });
+      expect(placeholders(editor)).toHaveLength(495);
+      expect(resolve.mock.calls.length).toBeLessThan(20);
+    } finally {
+      resolve.mockRestore();
+    }
+  });
+
+  it("keeps a nested paragraph real when block positions change", () => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    const paragraph = (i: number) => ({
+      type: "paragraph", attrs: { nodeId: ID(i + 1) }, content: [{ type: "text", text: "Stavak" }],
+    });
+    const editor = new Editor({
+      element,
+      extensions: [...createEditorExtensionsV4(), LongChapterWindow],
+      content: { type: "doc", content: Array.from({ length: 250 }, (_, i) => i === 100
+        ? { type: "box", attrs: { nodeId: ID(300), kind: "theorem" }, content: [paragraph(i)] }
+        : paragraph(i)) },
+    });
+    editors.push(editor);
+    viewportIs(editor, { lo: 0, hi: 3 });
+    expect(topBlock(editor, 100).querySelector("p")?.textContent).toBe("Stavak");
+    editor.view.dispatch(editor.state.tr.insertText("A", 1));
+    viewportIs(editor, { lo: 101, hi: 103 });
+    expect(topBlock(editor, 101).tagName).toBe("P");
+    viewportIs(editor, { lo: 0, hi: 3 });
+    expect(topBlock(editor, 101).classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS)).toBe(true);
+    expect(topBlock(editor, 100).querySelector("p")?.textContent).toBe("Stavak");
+  });
+
   it("draws a short document with real paragraphs only", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
     viewportIs(editor, { lo: 0, hi: 0 });
@@ -91,10 +127,10 @@ describe("long chapter placeholders", () => {
     expect(placeholders(editor)).toHaveLength(count - (1 + 3 + 6 + 1));
     expect(topBlock(editor, 50).className).toContain(LONG_CHAPTER_PLACEHOLDER_CLASS);
     expect(topBlock(editor, 50).textContent).toBe("");
-    expect(topBlock(editor, 50).getAttribute("aria-label")).toBe(`${LABEL}: Izmišljeni odlomak broj 50.`);
+    expect(topBlock(editor, 50).getAttribute("aria-label")).toBe(`${LABEL}: Ogledni odlomak broj 50.`);
     expect(topBlock(editor, 50).getAttribute("contenteditable")).toBe("false");
     expect(topBlock(editor, 102).tagName).toBe("P");
-    expect(topBlock(editor, 102).textContent).toBe("Izmišljeni odlomak broj 102.");
+    expect(topBlock(editor, 102).textContent).toBe("Ogledni odlomak broj 102.");
   });
 
   it("turns the placeholder real in the transaction that moves the caret into it, and back when it leaves", () => {
@@ -119,7 +155,7 @@ describe("long chapter placeholders", () => {
     expect(topBlock(editor, 150)).toBe(far);
     expect(editor.state.doc.child(30).textContent).toContain("xyz");
     expect(JSON.stringify(editor.getJSON())).not.toBe(json);
-    expect(editor.state.doc.textContent).toContain("Izmišljeni odlomak broj 150.");
+    expect(editor.state.doc.textContent).toContain("Ogledni odlomak broj 150.");
   });
 
   it("copies the text of placeholders in a selection (the clipboard is built from the document)", () => {
@@ -128,7 +164,7 @@ describe("long chapter placeholders", () => {
     editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1, editor.state.doc.content.size - 1)));
     const slice = editor.state.selection.content();
     expect(slice.content.childCount).toBe(editor.state.doc.childCount);
-    expect(slice.content.textBetween(0, slice.content.size, "\n")).toContain("Izmišljeni odlomak broj 150.");
+    expect(slice.content.textBetween(0, slice.content.size, "\n")).toContain("Ogledni odlomak broj 150.");
   });
 
   it("draws everything again when the viewport is cleared (width change) and keeps no placeholder without an observer", () => {
@@ -186,7 +222,7 @@ it("preserves rendered content across the 199→200→199 threshold", () => {
   expect(editor.state.doc.eq(original)).toBe(true);
   expect(placeholders(editor)).toHaveLength(0);
   expect(editor.view.dom.querySelectorAll("p")).toHaveLength(199);
-  expect(topBlock(editor, 100).textContent).toBe("Izmišljeni odlomak broj 100.");
+  expect(topBlock(editor, 100).textContent).toBe("Ogledni odlomak broj 100.");
   editor.view.dispatch(editor.state.tr.insert(end, last));
   editor.view.dispatch(editor.state.tr.delete(end, editor.state.doc.content.size));
   expect(placeholders(editor)).toHaveLength(0);

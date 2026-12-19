@@ -41,7 +41,7 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
 
   const now = Date.now();
   const assignment = await postFromPage(teacher, `/api/v1/institution/courses/${courseId}/assignments`, {
-    requestKey: randomUUID(), title: input.title, instructions: 'Izmišljeni opis zadatka.',
+    requestKey: randomUUID(), title: input.title, instructions: 'Ogledni opis zadatka.',
     workType: input.workType ?? 'short_paper',
     opensAt: new Date(now - 3_600_000).toISOString(),
     dueAt: new Date(now + 30 * 86_400_000).toISOString(),
@@ -87,8 +87,8 @@ export async function enrolAndStartWork(student: Page, code: string, assignmentI
  * INT-03's own course: its name starts with this prefix and goes on with the run's time, so the
  * newest one sorts last and INT-04 finds the submission of the latest INT-03 on the same database.
  */
-export const INT03_COURSE_PREFIX = 'Izmišljeni seminar INT-03 ';
+export const INT03_COURSE_PREFIX = 'Ogledni seminar INT-03 ';
 export const int03Names = (startedAt: Date, runId: string) => {
   const stamp = `${startedAt.toISOString()} ${runId.slice(0, 8)}`;
-  return { courseName: `${INT03_COURSE_PREFIX}${stamp}`, title: `Izmišljeni seminarski rad INT-03 ${stamp}` };
+  return { courseName: `${INT03_COURSE_PREFIX}${stamp}`, title: `Ogledni seminarski rad INT-03 ${stamp}` };
 };

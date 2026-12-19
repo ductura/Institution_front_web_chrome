@@ -86,7 +86,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "shell/RoleShell.tsx",
   "shell/SessionObserver.tsx",
   "shell/SheetFrame.tsx",
-  "shell/ShellLogout.tsx",
   "shell/ShellRail.tsx",
   "shell/ShellSignOut.tsx",
   "shell/ThemeRestore.tsx",
@@ -94,7 +93,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "status/StatusBoard.tsx",
   "student/AccessLogView.tsx",
   "student/AssignmentNotice.tsx",
-  "student/EnrollForm.tsx",
   "student/NoticeCourse.tsx",
   "student/StudentWorkspace.tsx",
   "student/Submission.tsx",
@@ -125,7 +123,6 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/revision/SendRevisionDialog.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/spelling/SpellingPopover.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "editor/suggestions/SuggestionCard.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
-  "teacher/compare/TeacherVersionComparison.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "teacher/consultation-records/ConsultationDetail.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "teacher/consultation-records/ConsultationRecords.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
   "teacher/consultation-records/NewConsultation.tsx", // ZEL-W13: landed without a catalogue entry; awaits its lane.
@@ -153,6 +150,9 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/ConflictDialog.tsx", // F4-EDI-R05: opens only for a work in CONFLICT, which needs a live evidence session; its Dialog and DiffView are catalogued in @ductura/ui.
   "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.
   "editor/student-milestones/StudentMilestones.tsx", // WEB-1521: not mounted yet (needs the mentor work context); awaits its entry with the mount.
+  "editor/ogl-dialog/parts.tsx", // ED-OGL: helper module, not a screen. Its lowercase file name can never match an exported component name, so the scan cannot take it; its pieces show inside the OglModal entry.
+  "editor/panels/icons.tsx", // ED-OGL: helper module (icon set), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its icons show inside the WorkHead entry.
+  "editor/panels/parts.tsx", // ED-OGL: helper module (panel pieces), not a screen. Lowercase file name, see ogl-dialog/parts.tsx; its pieces show inside the SaveStateDialog and WorkHead entries.
 ]);
 
 describe("every component has a catalogue entry with all five states (web.md §6 B5)", () => {

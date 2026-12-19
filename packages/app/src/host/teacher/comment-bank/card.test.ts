@@ -87,16 +87,16 @@ describe("CommentBank card (WEB-1704)", () => {
     await click(text.edit);
     const textarea = host!.querySelector("[role=group] textarea") as HTMLTextAreaElement;
     const setText = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-    await act(async () => { setText.call(textarea, "Izmijenjeni izmišljeni tekst"); textarea.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => { setText.call(textarea, "Izmijenjeni ogledni tekst"); textarea.dispatchEvent(new Event("input", { bubbles: true })); });
     await click(text.saveEntry);
     expect(host!.textContent).toContain(text.unknown);
     // Not confirmed: the form stays open and the entry is not changed.
     expect(host!.querySelector("[role=group]")).not.toBeNull();
     const shown = [...host!.querySelectorAll("li")].filter((li) => !li.querySelector("[role=group]")).map((li) => li.textContent ?? "");
-    expect(shown.some((t) => t.includes("Izmijenjeni izmišljeni tekst"))).toBe(false);
+    expect(shown.some((t) => t.includes("Izmijenjeni ogledni tekst"))).toBe(false);
     answer = "ok";
     await click(text.saveEntry);
-    expect(items().some((t) => t.includes("Izmijenjeni izmišljeni tekst"))).toBe(true);
+    expect(items().some((t) => t.includes("Izmijenjeni ogledni tekst"))).toBe(true);
     expect(items().some((t) => t.includes("Navedite izvor"))).toBe(false);
     expect(host!.textContent).toContain(text.entryUpdated);
     expect(host!.querySelector("[role=group]")).toBeNull();

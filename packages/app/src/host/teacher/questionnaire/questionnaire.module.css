@@ -1,40 +1,31 @@
-.lead { margin: 0 0 12px; text-align: center; max-width: 60ch; margin-inline: auto; }
+/* Daniel 18. 12.: inside the teacher's course everything sits on the left edge and close together, as on the student's course page. */
+.lead { margin: 0 0 8px; max-width: 60ch; color: var(--ink-2); font-size: var(--fs-sm); }
 .list { width: 100%; }
-.close { display: grid; justify-items: center; gap: 8px; text-align: center; padding-top: 12px; }
+.close { display: grid; justify-items: start; gap: 8px; padding-top: 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Daniel 9. 12.: the confirm, the draft form and the manual entry are as compact and centred as the cards. */
-.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .confirm {
   display: grid;
-  gap: 10px;
-  margin: 0 auto 12px;
+  gap: 8px;
+  margin: 0 0 8px;
   max-width: 60ch;
-  padding: 14px 16px;
-  border: 1px solid var(--rule-2);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--ink) 4%, transparent);
-  text-align: center;
+  padding: 10px 0;
+  border-block: 1px solid var(--rule-2);
 }
 .confirm p { margin: 0; }
 
-.form { display: grid; gap: 14px; width: 100%; }
-.heading { margin: 0; text-align: center; }
-.fields { display: grid; gap: 12px; }
-.note { margin: 0; text-align: center; max-width: 60ch; justify-self: center; }
+.form { display: grid; gap: 10px; width: 100%; }
+.heading { margin: 0; }
+.fields { display: grid; gap: 10px; }
+.note { margin: 0; max-width: 60ch; }
 /* The question keeps the glass group of a classless fieldset; only its spacing is set here. */
-.fields > fieldset[data-question] { display: grid; gap: 10px; }
-.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fields > fieldset[data-question] { display: grid; gap: 8px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .remove { justify-self: end; }
-.add { justify-self: center; }
+.add { justify-self: start; }
 
 @media (max-width: 640px) {
-  .lead { text-align: left; }
-  .list li a[data-tone], .list li button:not([aria-expanded]) { justify-self: stretch; }
-  .close > button { justify-self: stretch; }
-  .more > * { flex: 1 1 auto; }
-  .row > * { flex: 1 1 auto; }
-  .confirm, .note { text-align: left; }
-  .add { justify-self: stretch; }
+  .pair { grid-template-columns: minmax(0, 1fr); }
 }

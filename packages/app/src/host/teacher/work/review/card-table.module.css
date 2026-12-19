@@ -31,3 +31,8 @@
   overflow-wrap: anywhere;
 }
 
+/* On the shaded card the light theme's gold falls under 4.5:1; a deeper gold keeps links readable (WCAG 1.4.3). */
+:global(html[data-theme="light"]) .field dd a {
+  color: #6f5722;
+}
+

@@ -1,8 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@ductura/ui";
 import { goToSignIn } from "@/client/api";
+
+import { WorkRow } from "../../editor/work/review/WorkRow";
+import rowStyles from "../../editor/work/review/Review.module.css";
 
 import {
   afterChange, changeDirectEdit, changeMessage, directEditBadge, type DirectEditPort, type DirectEditState, type SettingShown,
@@ -19,17 +22,15 @@ export function DirectEditView(
   { state: DirectEditState; busy: boolean; note: string | null; submitted: boolean; onChange: (enabled: boolean) => void },
 ) {
   const { enabled } = state;
-  const heading = useId();
+  const mark = <span data-direct-edit-badge={enabled ? "on" : "off"}>{directEditBadge(enabled)}</span>;
+  // ED-RAD-POPIS: one row of the "Rad" tab; its title is the action (the switch), the meta is the mark the teacher sees too.
   return (
-    <section aria-labelledby={heading}>
-      <h2 id={heading}>{text.title}</h2>
-      <p>{text.description}</p>
-      <p data-direct-edit-badge={enabled ? "on" : "off"}>{directEditBadge(enabled)}</p>
+    <div role="group" aria-label={text.title}>
       {submitted
-        ? <p>{text.submittedLocked}</p>
-        : <Button disabled={busy} onClick={() => onChange(!enabled)}>{enabled ? text.revoke : text.enable}</Button>}
-      <p role="status" aria-live="polite">{note}</p>
-    </section>
+        ? <WorkRow icon="PenLine" title={text.title} meta={<>{mark} {text.submittedLocked}</>} disabled />
+        : <WorkRow icon="PenLine" title={enabled ? text.revoke : text.enable} meta={mark} disabled={busy} onClick={() => onChange(!enabled)} />}
+      <p role="status" aria-live="polite" className={rowStyles.status}>{note}</p>
+    </div>
   );
 }
 

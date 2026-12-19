@@ -19,7 +19,7 @@ const ok = (body: unknown, status = 200) => ({ ok: true, status, body });
 const status = (enabled: boolean, connected: boolean) => ok({ enabled, connected });
 const PREVIEW = ok({
   importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", importKind: "cloud-version", fileFormat: "docx",
-  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Izmišljeni tekst iz Googlea.", marks: [] }] }] },
+  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Ogledni tekst iz Googlea.", marks: [] }] }] },
   traces: [], rawByteLength: 10, fileName: null, savedAt: "2026-12-01T10:05:00.000Z", baseRevision: 1, expiresAt: "2026-12-20T12:00:00.000Z",
 }, 201);
 const VERSIONS = ok({ provider: "google", fileRef: REF, complete: false, versions: [{ versionId: "v1", savedAt: "2026-12-01T10:05:00.000Z", byteLength: 10 }] });
@@ -67,6 +67,11 @@ describe("GdocsHost", () => {
     await mount({ "gdocs.status.get": status(true, true) });
     expect(button("Uvezi iz Google Docsa")).toBeDefined();
     expect(button("Izvezi u Google Docs")).toBeDefined();
+    // ED-RAD-POPIS: each is a row of the Rad tab (icon, title, chevron) that can be focused.
+    expect(button("Uvezi iz Google Docsa")!.querySelectorAll("svg")).toHaveLength(2);
+    expect(button("Izvezi u Google Docs")!.querySelector("b")?.textContent).toBe("Izvezi u Google Docs");
+    button("Izvezi u Google Docs")!.focus();
+    expect(document.activeElement).toBe(button("Izvezi u Google Docs"));
     act(() => root.unmount()); root = createRoot(host);
     editor.value = { isDestroyed: false, isEditable: false };
     await mount({ "gdocs.status.get": status(true, true) });
@@ -121,7 +126,7 @@ describe("GdocsHost", () => {
     await click("Prikaži verzije");
     expect(calls.find((c) => c.id === "work.cloud-imports.versions.get")?.input).toMatchObject({ params: { documentId: D, provider: "google" } });
     await click("Pregledaj");
-    expect(document.body.textContent).toContain("Izmišljeni tekst iz Googlea.");
+    expect(document.body.textContent).toContain("Ogledni tekst iz Googlea.");
     expect(insert).not.toHaveBeenCalled();
     expect(calls.map((c) => c.id)).not.toContain("work.imports.confirm.post");
     await click("Potvrdi uvoz");
@@ -165,7 +170,7 @@ describe("GdocsHost", () => {
     const dialog = document.body.querySelector("dialog")!;
     await act(async () => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); dialog.dispatchEvent(new Event("close")); });
     await settle();
-    expect(document.body.textContent).toContain("Izmišljeni tekst iz Googlea.");
+    expect(document.body.textContent).toContain("Ogledni tekst iz Googlea.");
     await act(async () => { release(ok({ importId: I, eventId: "e1" })); });
     await settle();
     expect(insert).toHaveBeenCalledOnce();
@@ -187,12 +192,12 @@ describe("GdocsHost", () => {
     await type(REF);
     await click("Prikaži verzije");
     await click("Pregledaj");
-    expect(document.body.textContent).toContain("Izmišljeni tekst iz Googlea.");
+    expect(document.body.textContent).toContain("Ogledni tekst iz Googlea.");
     await act(async () => button("Potvrdi uvoz")!.click());
     editor.signedOut = true;
     render();
     await settle();
-    expect(document.body.textContent).not.toContain("Izmišljeni tekst iz Googlea.");
+    expect(document.body.textContent).not.toContain("Ogledni tekst iz Googlea.");
     expect(all()).toHaveLength(0);
     await act(async () => { release(ok({ importId: I, eventId: "e1" })); });
     await settle();
@@ -200,7 +205,7 @@ describe("GdocsHost", () => {
     editor.signedOut = false;
     render();
     await settle();
-    expect(document.body.textContent).not.toContain("Izmišljeni tekst iz Googlea.");
+    expect(document.body.textContent).not.toContain("Ogledni tekst iz Googlea.");
     expect(button("Potvrdi uvoz")).toBeUndefined();
   });
 

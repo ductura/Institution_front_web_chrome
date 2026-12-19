@@ -20,7 +20,7 @@ const documentId = workBody.documentId;
 const profileBody = { ...vector<object>("profile.me.get", "teacher-without-name"), roles: ["teacher"] };
 const listed = vector<{ requests: Record<string, unknown>[] }>("collaboration.revision-requests.post", "listed");
 const REQUEST_ID = "8b7a6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c01";
-const INSTRUCTION = "Izmišljena uputa za doradu.";
+const INSTRUCTION = "Uputa za doradu.";
 const openRow = listed.requests.find((r) => r.request_id === REQUEST_ID)!;
 const withdrawnRow = {
   ...openRow, request_state: "withdrawn", request_row_seq: 2,

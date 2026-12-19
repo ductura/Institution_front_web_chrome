@@ -10,6 +10,26 @@ import { findLiteral, isSearchableText, MAX_SEARCH_TEXT_LENGTH } from "./find-li
 const at = (text: string, query: string, matchCase = true) =>
   findLiteral(text, { text: query, matchCase }).map(({ from, to }) => [from, to]);
 
+describe("findLiteral, whole word", () => {
+  const whole = (text: string, query: string, matchCase = true) =>
+    findLiteral(text, { text: query, matchCase, wholeWord: true }).map(({ from, to }) => [from, to]);
+  it("skips matches inside a longer word", () => {
+    expect(whole("rad radi rad.", "rad")).toEqual([[0, 3], [9, 12]]);
+    expect(whole("zarad rad", "rad")).toEqual([[6, 9]]);
+  });
+  it("treats Croatian letters, digits and underscore as word characters", () => {
+    expect(whole("čas časovi", "čas")).toEqual([[0, 3]]);
+    expect(whole("rad2 rad_ rad", "rad")).toEqual([[10, 13]]);
+    expect(whole("šrad rad", "rad")).toEqual([[5, 8]]);
+  });
+  it("finds a later whole word after a rejected one", () => {
+    expect(whole("radrad rad", "rad")).toEqual([[7, 10]]);
+  });
+  it("does not change a search without the option", () => {
+    expect(at("radi", "rad")).toEqual([[0, 3]]);
+  });
+});
+
 describe("findLiteral", () => {
   it.each([
     // K1 empty query: never a match, never a loop.

@@ -146,7 +146,7 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
     const loaded = await ready(session);
     expect(canonicalizeJcs(loaded)).toBe(canonicalizeJcs(revisionZeroDocumentV4()));
     const sheet = sheetV4(session, loaded);
-    sheet.type("Izmišljeni uvod");
+    sheet.type("Ogledni uvod");
     const saved = await sheet.save();
     expect(saved.schemaVersion).toBe(4);
     expect(session.snapshot()).toMatchObject({ state: "LOCAL_DURABLE", stopped: false, failure: null });
@@ -225,7 +225,7 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
       }),
     }).session;
     const first = open(firstJournal, [opened(revisionZeroV4())]);
-    const initial = await typedV4(first, "Izmišljena rečenica.");
+    const initial = await typedV4(first, "Ogledna rečenica.");
     expect(net.calls).toHaveLength(1);
     const queued = await firstJournal.readEvidence(DOC, await verifiedZero());
     expect(queued.pending).toHaveLength(1);
@@ -310,12 +310,77 @@ describe("KR-V4-WEB: a confirmed v4 work opens, records v4 steps and replays", (
 
     const stored = openJournal();
     const v4 = sessionFor(stored, 4, [opened(revisionZeroV4())]).session;
-    await typedV4(v4, "Izmišljeni tekst");
+    await typedV4(v4, "Ogledni tekst");
     v4.close();
     const before = await everything(stored);
     const offlineV3 = sessionFor(stored, 3, [{ status: "unavailable" }]).session;
     expect(await offlineV3.load()).toEqual({ kind: "unavailable" });
     expect(await everything(stored)).toEqual(before);
+  });
+
+  it.each(["initial load", "online load with a brief outage", "retry"] as const)("drains the restored v4 edit if the network returns during %s", async (phase) => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt prije prekida");
+    first.close();
+
+    let online = phase === "online load with a brief outage";
+    let reconnect: () => void = () => {};
+    let calls = 0;
+    const heldCall = phase === "retry" ? 2 : 1;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    const { session } = sessionFor(journal, 4, [], {
+      network: {
+        online: () => online,
+        onOnline: (listen) => { reconnect = listen; return () => { reconnect = () => {}; }; },
+      },
+      open: async () => {
+        const call = ++calls;
+        if (call === heldCall) await held;
+        return call <= heldCall ? { status: "unavailable" } : opened(revisionZeroV4());
+      },
+    });
+    const loading = ready(session);
+    if (phase === "online load with a brief outage") online = false;
+    if (phase === "retry") {
+      await loading;
+      online = true;
+      reconnect();
+      online = false;
+    }
+    online = true;
+    reconnect();
+    reconnect();
+    expect(calls).toBe(heldCall);
+    release();
+    expect(await loading).toEqual(saved);
+    await session.settled();
+    expect(calls).toBe(heldCall + 1);
+    expect(session.snapshot().state).toBe("SYNCED");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(0);
+    expect(final.snapshot?.revision).toBe(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
+  });
+
+  it("makes only one catch-up attempt when online but the server stays unavailable", async () => {
+    const journal = openJournal();
+    const first = sessionFor(journal, 4, [opened(revisionZeroV4())]).session;
+    const saved = await typedV4(first, "Nacrt ostaje na uređaju");
+    first.close();
+    const { session, opens } = sessionFor(journal, 4, [
+      { status: "unavailable" }, { status: "unavailable" }, opened(revisionZeroV4()),
+    ], { network: { online: () => true, onOnline: () => () => {} } });
+    expect(await ready(session)).toEqual(saved);
+    await session.settled();
+    expect(opens).toHaveLength(2);
+    expect(session.snapshot().state).toBe("LOCAL_DURABLE");
+    const final = await journal.readEvidence(DOC, await verifiedZero());
+    expect(final.pending).toHaveLength(1);
+    expect(final.snapshot?.document).toEqual(saved);
+    session.close();
   });
 });
 
@@ -354,7 +419,7 @@ async function inConflictV4() {
 
   const journal = openJournal();
   const first = sessionFor(journal, 4, [opened(zero)]).session;
-  const local = await typedV4(first, "Moj izmišljeni uvod");
+  const local = await typedV4(first, "Moj ogledni uvod");
   first.close();
   const runner = createDrainRunner<QueuedTransaction>({
     journal: drainJournalFor(journal, verified0),
@@ -378,7 +443,7 @@ describe("KR-V4-WEB: a v4 work leaves CONFLICT (serverVersion, adoptServer)", ()
     const theirs = await session.serverVersion();
     expect(theirs?.schemaVersion).toBe(4);
     expect(documentText(theirs!)).toBe("Uvod s drugog uređaja");
-    expect(documentText(local)).toBe("Moj izmišljeni uvod");
+    expect(documentText(local)).toBe("Moj ogledni uvod");
     for (let i = 0; i < 3; i += 1) expect(await session.serverVersion()).toBeNull();
     expect(await everything(journal)).toEqual(before);
     expect(session.snapshot().state).toBe("CONFLICT");
@@ -405,7 +470,7 @@ describe("KR-V4-WEB: a v4 work leaves CONFLICT (serverVersion, adoptServer)", ()
     const sheet = sheetV4(next, loaded);
     expect(applyKeptDocument(sheet.editor, local, 4)).toBe(true);
     const sent = await sheet.save();
-    expect(documentText(sent)).toBe("Moj izmišljeni uvod");
+    expect(documentText(sent)).toBe("Moj ogledni uvod");
     const { pending } = await journal.readEvidence(DOC, verified);
     expect(next.snapshot()).toMatchObject({ stopped: false, failure: null });
     expect(pending).toHaveLength(1);

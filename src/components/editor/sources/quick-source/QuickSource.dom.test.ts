@@ -22,8 +22,8 @@ it("starts with the author and year of a citation typed as text (r.524)", async 
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(createElement(QuickSource, { onClose: () => {}, onSubmit: () => {}, prefill: { author: "Izmišljenić", year: 2020 } })); });
+  await act(async () => { root?.render(createElement(QuickSource, { onClose: () => {}, onSubmit: () => {}, prefill: { author: "Oglednić", year: 2020 } })); });
   const values = [...host.querySelectorAll("input")].map((i) => i.value);
-  expect(values).toContain("Izmišljenić");
+  expect(values).toContain("Oglednić");
   expect(values).toContain("2020");
 });

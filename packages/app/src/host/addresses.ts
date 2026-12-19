@@ -6,8 +6,6 @@
 
 /** The role spaces of the app: each role's pages live under its own prefix (the operator's under /operater). */
 export const STUDENT_SPACE = "/student";
-export const TEACHER_SPACE = "/nastavnik";
-export const ADMIN_SPACE = "/ustanova";
 
 /** Each role's home: the first page of its bar. */
 export const STUDENT_HOME = "/student/moji-zadaci";
@@ -50,7 +48,7 @@ export const ADDRESS_MOVES: readonly AddressMove[] = [
   { from: "/rad/[assignmentId]/predaja/potvrda", to: "/student/radni-prostor/[assignmentId]/predaja/potvrda" },
   { from: "/rad/[assignmentId]/dnevnik-pristupa", to: "/student/radni-prostor/[assignmentId]/dnevnik-pristupa" },
   { from: "/rad/[assignmentId]/reprodukcija", to: "/student/radni-prostor/[assignmentId]/reprodukcija" },
-  { from: "/rad/[assignmentId]/nastavnik", to: "/student/radni-prostor/[assignmentId]/kako-vidi-nastavnik" },
+  { from: "/rad/[assignmentId]/nastavnik", to: "/student/radni-prostor/[assignmentId]" },
   { from: "/rad/[assignmentId]/podrijetlo", to: "/student/radni-prostor/[assignmentId]/podrijetlo-teksta" },
   { from: "/rad/[assignmentId]/razgovor", to: "/student/radni-prostor/[assignmentId]/razgovor-o-radu" },
   // The teacher: already under /nastavnik; the pages whose address did not say their name.

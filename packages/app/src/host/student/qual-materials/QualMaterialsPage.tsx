@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Dialog, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, Dialog, LinkArrow, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -140,7 +140,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
                 {openId === m.id ? <span>{t.opened}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{title}", m.title)} onClick={() => setOpenId(m.id)}>{t.open}</Button>
                 )}{" "}
-                <a href={appHref(base, `/student/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}</a>{" "}
+                <a href={appHref(base, `/student/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}<LinkArrow /></a>{" "}
                 <Button tone="quiet" disabled={busy} aria-label={t.removeAria.replace("{title}", m.title)} onClick={() => setAsking(m)}>{t.remove}</Button>
               </li>
             ))}

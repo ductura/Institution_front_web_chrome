@@ -103,6 +103,23 @@ describe("Moj plan on the next-deadline card", () => {
     await click(button(host, "Dodaj korake"));
     expect(document.activeElement).toBe(host.querySelector('input[type="text"]'));
   });
+  it("reopens instructions from the title without refocusing the plan input", async () => {
+    seed([{ id: "s1", text: "Lektura", done: false }]);
+    const host = await mount(row("zadatak"), false);
+    const toggle = button(host, "Upute i plan zadatka: Probni esej")!;
+    const input = () => host.querySelector('input[aria-label="Novi korak"]');
+    await click(button(host, "Moj plan:"));
+    expect(document.activeElement).toBe(input());
+    toggle.focus();
+    await click(toggle);
+    expect(input()).toBeNull();
+    await click(host.querySelector("label")!);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(toggle);
+    expect(host.querySelector('[role="region"]')?.getAttribute("aria-labelledby")).toBe(toggle.id);
+    await click(button(host, "Moj plan:"));
+    expect(document.activeElement).toBe(input());
+  });
   it("shows nothing of the plan on a submitted work or a notice", async () => {
     seed([{ id: "s1", text: "Korak", done: false }]);
     for (const kind of ["predano", "obavijest"] as const) {

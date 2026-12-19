@@ -44,7 +44,7 @@ import {
 } from "react";
 
 import type { WorkLanguage } from "@/domain/assignment/work-language";
-import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4 } from "@/domain/document";
+import { documentWordCount, documentWordCountV4, type CanonicalDocument, type CanonicalDocumentV3, type CanonicalDocumentV4, type CanonicalDocumentV4Plus } from "@/domain/document";
 import {
   browserMarkStore, currentSession, endAfterLogout, hasEnded, SESSION_END_CHANNEL, type SessionMark,
 } from "@/client/session-marks";
@@ -55,6 +55,7 @@ import {
   createEditorExtensions, ArrowCollapse, ChapterNumbers, LongChapterWindow, StorableInput, storableDocument, SourceObserver,
   createEditorExtensionsV3, replaceWithStoredDocumentV3, sheetSchemaVersion, storableDocumentV3, tiptapToCanonicalV3,
   createEditorExtensionsV4, replaceWithStoredDocumentV4, storableDocumentV4, tiptapToCanonicalV4,
+  createEditorExtensionsV5, tiptapToCanonicalV5,
   type SheetSchemaVersion,
 } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -80,7 +81,9 @@ import {
 import { ConflictDialog } from "./ConflictDialog";
 import { applyKeptDocument, type ConflictChoice, type ConflictOffer, type ConflictOutcome } from "./conflict-resolution";
 import type { EvidenceSession, SheetDocument } from "./evidence-session";
+import { createIsolatedEdit, type IsolatedEdit } from "./isolated-edit";
 import { CompositionWatch } from "./origin/composition-watch";
+import { KeyPaceWatch } from "./origin/key-pace-watch";
 import { OriginReporter } from "./origin/origin-reporter";
 import { appChange } from "./origin/origin-tracker";
 import LogoutDialog from "./LogoutDialog";
@@ -127,6 +130,7 @@ type LocalDocumentValue = {
   /** The document this provider holds (the work's id on the server). */
   documentId: string;
   editor: Editor | null;
+  isolatedEdit: IsolatedEdit;
   phase: Phase;
   snapshot: DocumentSnapshot | null;
   words: number;
@@ -199,6 +203,11 @@ export function useLocalEditorIfAny(): Editor | null {
   return useContext(LocalDocumentContext)?.editor ?? null;
 }
 
+/** Special edits use the same held editor and verified save path; unavailable outside its provider. */
+export function useLocalIsolatedEditIfAny(): IsolatedEdit | null {
+  return useContext(LocalDocumentContext)?.isolatedEdit ?? null;
+}
+
 /** The status bar's word count, for the panels that repeat it; null outside a provider or while the journal is read. */
 export function useLocalWordsIfAny(): number | null {
   const value = useContext(LocalDocumentContext);
@@ -256,7 +265,7 @@ export function useLocalUnconfirmed(): { unconfirmed: boolean; now: () => boolea
  * did, the journal would hold ids the editor lacks and a reload would not
  * give the same blocks back, so such a candidate is refused, not written back.
  */
-function sameIds(editor: Editor, doc: SheetDocument): boolean {
+function sameIds(editor: { state: Pick<Editor["state"], "doc"> }, doc: SheetDocument): boolean {
   const { doc: shownDoc } = editor.state;
   if (shownDoc.childCount !== doc.nodes.length) return false;
   let same = true;
@@ -272,9 +281,10 @@ function sameIds(editor: Editor, doc: SheetDocument): boolean {
  * interop; the v1 sheet exactly as before). KR-V4-WEB: a v4 sheet the same
  * way with the v4 interop.
  */
-export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
-  if (sheet === 4) {
-    const candidate = tiptapToCanonicalV4(editor.getJSON());
+export function sheetCandidate(editor: Pick<Editor, "getJSON"> & { state: Pick<Editor["state"], "doc"> }, sheet: SheetSchemaVersion): { doc: SheetDocument; words: number } | null {
+  if (sheet === 4 || sheet === 5) {
+    // ED-OGL-POPISI: a v5 sheet projects with the v5 interop, everything else as v4.
+    const candidate = sheet === 5 ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
     if (!candidate.ok || !sameIds(editor, candidate.doc) || storableDocumentV4(candidate.doc) !== candidate.doc) return null;
     return { doc: candidate.doc, words: documentWordCountV4(candidate.doc) };
   }
@@ -292,9 +302,9 @@ export function sheetCandidate(editor: Editor, sheet: SheetSchemaVersion): { doc
 
 /** Loads the stored document into the sheet; false when it is refused, never repaired. */
 export function loadStored(editor: Editor, doc: SheetDocument, sheet: SheetSchemaVersion): boolean {
-  if (sheet === 4) {
-    const v4 = doc as CanonicalDocumentV4;
-    return v4.schemaVersion === 4 && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
+  if (sheet === 4 || sheet === 5) {
+    const v4 = doc as CanonicalDocumentV4Plus;
+    return v4.schemaVersion === sheet && storableDocumentV4(v4) === v4 && replaceWithStoredDocumentV4(editor.view, v4).ok;
   }
   if (sheet === 3) {
     const v3 = doc as CanonicalDocumentV3;
@@ -325,7 +335,7 @@ export function sameSnapshot<T extends object>(a: T | null, b: T | null): boolea
 }
 
 function wordsOf(doc: SheetDocument, sheet: SheetSchemaVersion): number {
-  if (sheet === 4) return documentWordCountV4(doc as CanonicalDocumentV4);
+  if (sheet === 4 || sheet === 5) return documentWordCountV4(doc as CanonicalDocumentV4Plus);
   return sheet === 3 ? documentWordCount(doc as CanonicalDocumentV3) : countWords(doc as CanonicalDocument);
 }
 
@@ -425,8 +435,12 @@ export function LocalDocumentProvider({
   const [observer] = useState(() => new SourceObserver());
   // WEB-PODRIJETLO-UNOSA: keeps a trusted IME composition open across its tasks, so its completed text is typed.
   const [composition] = useState(() => new CompositionWatch());
+  // ED-NEMOGUC-UNOS-WEB: keys whose timing completed a run of the watch are not typed.
+  const [pace] = useState(() => new KeyPaceWatch());
   const editorRef = useRef<Editor | null>(null);
   const readyRef = useRef(false);
+  // A renewed writer (including "Ostani" after quiesce) cannot inherit an old remote decision.
+  const writerGeneration = useRef(0);
   const dirtyRef = useRef(false);
   // Only grows: every change the editor reports, confirmed or not (DAN-314).
   const editsRef = useRef(0);
@@ -446,7 +460,7 @@ export function LocalDocumentProvider({
     logoutRef.current ? logoutRef.current.held().catch(() => null) : Promise.resolve(null));
 
   // Builds and proposes the candidate for what the editor holds now.
-  const flushRef = useRef(() => {
+  const flushRef = useRef(async () => {
     if (timerRef.current !== null) clearTimeout(timerRef.current);
     timerRef.current = null;
     const editor = editorRef.current;
@@ -460,15 +474,35 @@ export function LocalDocumentProvider({
     }
     setInvalid(false);
     setWords(candidate.words);
-    void saver.propose(candidate.doc);
+    const saved = saver.propose(candidate.doc);
     // The same candidate the journal takes, v1, v3 or v4 (INT-26, KR-V4-WEB).
     const live = liveOf(candidate.doc);
     if (live) publisherRef.current?.offer(live);
+    await saved;
   });
+
+  const [isolatedEdit] = useState(() => createIsolatedEdit({
+    read: () => {
+      const currentEditor = editorRef.current;
+      const evidence = evidenceRef.current;
+      const generation = writerGeneration.current;
+      if (!currentEditor || !evidence || !readyRef.current) return null;
+      const available = () => generation === writerGeneration.current && readyRef.current && editorRef.current === currentEditor &&
+        evidenceRef.current === evidence && saverRef.current === evidence && !currentEditor.isDestroyed;
+      return {
+        editor: currentEditor, evidence, publisher: publisherRef.current,
+        current: () => available() && !heldRef.current,
+        canResumeEditing: available,
+        signedOut: () => phaseRef.current === "signed-out",
+      };
+    },
+    flush: () => flushRef.current(),
+    project: (transaction) => sheetCandidate({ state: { doc: transaction.doc }, getJSON: () => transaction.doc.toJSON() }, sheetRef.current)?.doc ?? null,
+  }));
 
   // The schema and observers belong to the sheet. Saving and recounting words
   // should not rebuild every extension on each render of the provider.
-  const extensions = useMemo(() => [...(sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension], [sheet, observer, composition]);
+  const extensions = useMemo(() => [...(sheet === 5 ? createEditorExtensionsV5(t.editor.placeholder) : sheet === 4 ? createEditorExtensionsV4(t.editor.placeholder) : sheet === 3 ? createEditorExtensionsV3(t.editor.placeholder) : createEditorExtensions(t.editor.placeholder)), StorableInput, ArrowCollapse, LongChapterWindow.configure({ placeholderLabel: t.editor.longChapterBlock }), ChapterNumbers, ChapterMove, SentenceMove, CroatianQuotes, DashEllipsis, observer.extension, composition.extension, pace.extension], [sheet, observer, composition, pace]);
   const editor = useEditor({
     // ArrowCollapse: a plain arrow on a selection across blocks moves the
     // caret in the editor state at once, never after the next letter (DAN-247).
@@ -487,7 +521,7 @@ export function LocalDocumentProvider({
         role: "textbox",
         "aria-multiline": "true",
         "aria-label": t.workspace.documentLabel,
-        "aria-readonly": readyRef.current ? "false" : "true",
+        "aria-readonly": readyRef.current && editorRef.current?.isEditable ? "false" : "true",
         // A read-only text (the work open in another tab) stays reachable from the keyboard, so its
         // sheet can be read and scrolled without a mouse (axe scrollable-region-focusable).
         tabindex: "0",
@@ -508,22 +542,43 @@ export function LocalDocumentProvider({
   // Set after each commit, before any timer, listener or effect of it can flush.
   useLayoutEffect(() => { editorRef.current = editor; });
 
-  // Daniel 12. 12.: writing shows no frame around the text. The focus ring stays while the text was only reached by
-  // Tab (keyboard users must see where focus went); the first click or key other than Tab marks the text as being
-  // written in, and the ring goes until focus leaves it (`data-writing`, editor/shell/prototype-look.css).
+  // A click and a programmatic return from a dialog also match :focus-visible.
+  // Reserve the margin cue for Tab and the keyboard skip link. Keep pointer handling
+  // on the text itself so focus changes elsewhere never disturb a selection.
   useEffect(() => {
     if (!editor) return;
-    const dom = editor.view.dom as HTMLElement;
-    const writing = () => { dom.dataset.writing = ""; };
-    const key = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
-    const left = () => { delete dom.dataset.writing; };
+    const dom = editor.view.dom;
+    const owner = dom.ownerDocument;
+    let tabbing = false;
+    const key = (event: KeyboardEvent) => { tabbing = event.key === "Tab"; };
+    const reset = () => { tabbing = false; };
+    const writing = () => { dom.dataset.manuscriptEntry = "writing"; };
+    const typing = (event: KeyboardEvent) => { if (event.key !== "Tab" && event.key !== "Shift") writing(); };
+    const enter = (event: FocusEvent) => {
+      if (tabbing || (event.relatedTarget instanceof Element && event.relatedTarget.matches('a[href="#tekst-rada"]'))) {
+        dom.dataset.manuscriptEntry = "keyboard";
+      }
+      reset();
+    };
+    const left = () => { delete dom.dataset.manuscriptEntry; };
+    owner.addEventListener("keydown", key, true);
+    owner.addEventListener("keyup", reset, true);
+    owner.addEventListener("pointerdown", reset, true);
+    dom.addEventListener("focus", enter);
     dom.addEventListener("pointerdown", writing);
-    dom.addEventListener("keydown", key);
+    dom.addEventListener("keydown", typing);
+    dom.addEventListener("beforeinput", writing);
     dom.addEventListener("focusout", left);
     return () => {
+      owner.removeEventListener("keydown", key, true);
+      owner.removeEventListener("keyup", reset, true);
+      owner.removeEventListener("pointerdown", reset, true);
+      dom.removeEventListener("focus", enter);
       dom.removeEventListener("pointerdown", writing);
-      dom.removeEventListener("keydown", key);
+      dom.removeEventListener("keydown", typing);
+      dom.removeEventListener("beforeinput", writing);
       dom.removeEventListener("focusout", left);
+      left();
     };
   }, [editor]);
 
@@ -564,11 +619,11 @@ export function LocalDocumentProvider({
       const seen = observer.take(all);
       if (!readyRef.current) return;
       const source = evidence.record(all, seen, Date.now());
-      originsRef.current?.note(all, source, composition.composed(seen));
+      originsRef.current?.note(all, source, composition.composed(seen), pace.impossible);
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); };
-  }, [editor, observer, composition]);
+  }, [editor, observer, composition, pace]);
 
   useEffect(() => {
     const flush = () => flushRef.current();
@@ -681,7 +736,7 @@ export function LocalDocumentProvider({
       // Only the tab holding the lock opens the work (3d-2c2 §4, one writer).
       // No evidence request leaves a tab whose sign-in has ended (F-154).
       const { saver, evidence } = createDocumentSaver({
-        journal, documentId, assignmentId, current: () => !ended(), ...(sheet === 3 || sheet === 4 ? { schemaVersion: sheet } : {}),
+        journal, documentId, assignmentId, current: () => !ended(), ...(sheet !== 1 ? { schemaVersion: sheet } : {}),
       });
       let publisher: LivePublisher | null = null;
       // The cleanup's flush may still emit after `setSnapshot(null)`; what the
@@ -757,6 +812,7 @@ export function LocalDocumentProvider({
           return;
         }
         if (!writingClosed(saver.snapshot())) {
+          writerGeneration.current += 1;
           readyRef.current = true;
           editor.setEditable(true, false);
         }
@@ -824,6 +880,7 @@ export function LocalDocumentProvider({
             if (disposed) return;
             evidence?.resume();
             if (!writingClosed(saver.snapshot())) {
+              writerGeneration.current += 1;
               readyRef.current = true;
               editor.setEditable(true, false);
             }
@@ -855,7 +912,7 @@ export function LocalDocumentProvider({
         };
         // A v3 (or v4) work's journal is read under its verified opening, which only
         // the session holds (PIL-K-SPREMANJE-V3); the v1 read above is unchanged.
-        if ((sheet === 3 || sheet === 4) && evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
+        if (evidence) locked.held = () => withinHoldLimit<number | null>(() => evidence.heldRows(), null);
         logoutRef.current = locked;
         await new Promise<void>((resolve) => {
           release = resolve;
@@ -1005,7 +1062,7 @@ export function LocalDocumentProvider({
     },
   } : null;
   const value: LocalDocumentValue = {
-    documentId, editor, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
+    documentId, editor, isolatedEdit, phase, snapshot, words, invalid, liveRejected, stickyLoad, conflict, prepareSignOut, staySignedIn, signOut, discardAfterSubmission,
     unconfirmedNow, editsNow, pendingNow,
   };
   return <LocalDocumentContext.Provider value={value}>{children}</LocalDocumentContext.Provider>;
@@ -1374,3 +1431,4 @@ export function LocalLogout({
     </>
   );
 }
+

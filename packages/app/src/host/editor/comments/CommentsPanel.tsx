@@ -12,13 +12,18 @@ import { evidenceOnly, firstQuestion, withEvidence } from "../../defence";
 import { useReportOpenComments } from "@/components/editor/layout-prefs/panel-counts";
 import { speechSupport, startDictation } from "@/components/editor/addons/speech";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
+import { useMentorView } from "@/components/editor/experience/mentor-view";
 
 import { commentReturn } from "../../teacher/n09/entry";
 import { CommentReplay } from "./CommentReplay";
 import { stepTarget } from "./step-target";
 import { ASK_COMMENT_EVENT, askedComment, takeAskedComment } from "./ask-comment";
 import { COMMENT_STEP_EVENT, stepOf, takeCommentStep } from "./comment-step";
+import { COMMENT_MORE_EVENT, takeCommentMore } from "./comment-more";
+import { MoreWindow } from "./MoreWindow";
+import { OglEmpty, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { COMMENT_FOCUS_EVENT, cardPosition, commentAt, takeCommentFocus } from "./comment-card";
+import { ThreadCard } from "../right/thread/ThreadCard";
 import styles from "./comments.module.css";
 import { cssZoomOf } from "@ductura/ui";
 import { commentTop, type AnchorView } from "../marks/comment-anchors";
@@ -36,7 +41,7 @@ import {
 export { requestCommentStep } from "./comment-step";
 
 type Load = { kind: "loading" } | Read;
-type Dlg = "rounds" | "print" | "templates" | "new" | "changes" | null;
+type Dlg = "more" | "rounds" | "print" | "templates" | "new" | "changes" | null;
 
 /**
  * "Prije i poslije" of a comment: the text it was written on and the text in that place now, shown only when
@@ -96,6 +101,9 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   }, [load, projectPlace]);
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the list opens.
   const [wholeWork, setWholeWork] = useState(listsStartWholeWork);
+  // ED-MENTOR-POGLED (tools.js:359): the mentor's view lists the topics of the whole work, not one chapter.
+  const mentor = useMentorView();
+  useEffect(() => { if (mentor) setWholeWork(true); }, [mentor]);
   const [turn, setTurn] = useState<TurnFilter>(null);
   const [kindFilter, setKindFilter] = useState<Kind | null>(null);
   // SessionComments remounts on a document or session change. Every thread keeps
@@ -273,6 +281,19 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
     document.addEventListener(COMMENT_STEP_EVENT, onStep);
     return () => document.removeEventListener(COMMENT_STEP_EVENT, onStep);
   }, []);
+  // Daniel 18. 12.: the Mentor tab's "⋯" opens the card's "more" window (MoreWindow); a request made before the card is ready waits.
+  const [moreAsk, setMoreAsk] = useState(false);
+  useEffect(() => {
+    if (takeCommentMore()) setMoreAsk(true);
+    const onMore = () => { if (takeCommentMore()) setMoreAsk(true); };
+    document.addEventListener(COMMENT_MORE_EVENT, onMore);
+    return () => document.removeEventListener(COMMENT_MORE_EVENT, onMore);
+  }, []);
+  useEffect(() => {
+    if (!moreAsk || load.kind !== "ready") return;
+    setMoreAsk(false);
+    setDlg("more");
+  }, [moreAsk, load.kind]);
   useEffect(() => {
     if (stepAsk === null || load.kind !== "ready") return;
     setStepAsk(null);
@@ -434,17 +455,14 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   const copyPrint = async () => {
     try { await navigator.clipboard.writeText(printText(comments)); setMessage(t.copied); } catch { setMessage(t.copyFailed); }
   };
-  const chip = (label: string, on: boolean, click: () => void, key?: Kind) => (
-    <Chip key={key} pressed={on} onClick={click}>{label}</Chip>
-  );
   const open = openForPrint(comments);
   const groups = repeated(comments);
   const kindTone = (k: Kind) => (k === "must" ? "warn" : k === "praise" ? "ok" : "neutral") as "warn" | "ok" | "neutral";
 
   return (
     <section className={styles.root} aria-label={t.title} data-comments-root="">
-      {/* The prototype's order (right.js, comments2.js): the state of the work, "Riješi redom", "Više", "Uz tekst", the scope, the cards.
-          What the prototype has no place for (new and general comment, the explanation of the card) is in the closed "Više". */}
+      {/* Daniel 18. 12.: the state of the work, "Riješi redom", "Uz tekst", the scope, the filters and the old "Više" are in
+          one window (MoreWindow), opened by the Mentor tab's "⋯"; the panel keeps only the cards. */}
       <h3 className="visually-hidden">{t.title} ({live.length})</h3>
       {role === "student" && !submitted && matchesSelection && (
         <StudentPlan key={workId} comments={live} stale={stale} busy={busy || stale} onJump={onJump} matches={matchesSelection}
@@ -456,53 +474,20 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
             return answer?.kind === "ok" ? null : messageFor(answer?.kind ?? "unknown", t.saved);
           }} />
       )}
-      <p className={styles.muted} data-work-line="">{t.workLine(submitted, round, live.filter((c) => !c.resolved).length)}</p>
       {stale && <p role="status" className={styles.muted}>{t.stale}</p>}
-      {walk === null && toWalk.length > 0 && (
-        <Button tone="secondary" size="dense" onClick={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}>{t.walk.start(toWalk.length)}</Button>
-      )}
-      <div className={styles.bar}>
-        <details className={styles.more}>
-          <summary>{t.more}</summary>
-          <div className={styles.menu}>
-            {!submitted && <button type="button" onClick={() => openNew()}>{t.newTitle}</button>}
-            {!submitted && port?.createGeneral && <button type="button" onClick={openGeneral}>{t.generalTitle}</button>}
-            <button type="button" onClick={() => void read()}>{t.refresh}</button>
-            <button type="button" onClick={() => setDlg("rounds")}>{t.rounds}</button>
-            <button type="button" onClick={() => setDlg("print")}>{t.print}</button>
-            {role === "student" && changes && <button type="button" onClick={() => setDlg("changes")}>{t.myChangesMenu}</button>}
-            {role === "teacher" && <button type="button" onClick={() => setDlg("templates")}>{t.templatesTitle}</button>}
-            {/* ED-CIJELI D51: "Dnevnik" of the rework has no route yet, so it is shown disabled with the reason. */}
-            {role === "student" && <button type="button" disabled title={t.journalWaiting}>{t.journal}</button>}
-            {role === "student" && <p className={styles.muted}>{t.journalWaiting}</p>}
-            <p className={styles.muted}>{t.noteScope}</p>
-          </div>
-        </details>
-      </div>
-      <div className={styles.row} data-alongside-row="">
-        <Button tone="secondary" size="dense" disabled={!anchorView} aria-pressed={alongside} title={anchorView ? undefined : t.alongsideOff}
-          onClick={() => setAlongside((on) => !on)}>{t.alongside}</Button>
-        <span className={styles.muted}>{t.alongsideHint}</span>
-      </div>
-      {chapter !== undefined && (
-        <div className={styles.scope}>
-          <div role="group" aria-label={t.scope}>
-            <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
-            <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
-          </div>
-          {!wholeWork && <p className={styles.muted} data-scope-where="">{chapter ? chapter.title : t.noChapter}</p>}
-        </div>
-      )}
+      <MoreWindow open={dlg === "more"} onClose={() => setDlg((d) => (d === "more" ? null : d))} role={role} submitted={submitted}
+        workLine={t.workLine(submitted, round, live.filter((c) => !c.resolved).length)} stale={stale}
+        scope={chapter === undefined ? undefined : { wholeWork, where: chapter ? chapter.title : t.noChapter, onWhole: setWholeWork }}
+        filters={showFilters(live.length, turn, kindFilter, counts.fresh)
+          ? { turn, onTurn: setTurn, kind: kindFilter, onKind: setKindFilter, mine: counts.mine, other: counts.other, fresh: counts.fresh, mentorWord }
+          : undefined}
+        alongside={{ on: alongside, available: anchorView !== undefined, onChange: setAlongside }}
+        walk={walk === null ? toWalk.length : 0} onWalk={() => setWalk({ ids: toWalk, i: 0, fixes: {} })}
+        onNew={() => openNew()} onGeneral={port?.createGeneral ? openGeneral : undefined} onRefresh={() => void read()}
+        onRounds={() => setDlg("rounds")} onPrint={() => setDlg("print")}
+        onChanges={changes ? () => setDlg("changes") : undefined} onTemplates={() => setDlg("templates")} />
       {role === "collaborator" && <p className={styles.muted}>{t.readOnly}</p>}
       {message && <p role="status" className={styles.muted}>{message}</p>}
-      {showFilters(live.length, turn, kindFilter, counts.fresh) && (
-        <div className={styles.tools} role="group" aria-label={t.title}>
-          {chip(t.filters.mine(counts.mine), turn === "mine", () => setTurn(turn === "mine" ? null : "mine"))}
-          {chip(t.filters.waitingFor(mentorWord, counts.other), turn === "other", () => setTurn(turn === "other" ? null : "other"))}
-          {counts.fresh > 0 && chip(t.filters.fresh(counts.fresh), turn === "new", () => setTurn(turn === "new" ? null : "new"))}
-          {KINDS.map((k) => chip(t.kinds[k], kindFilter === k, () => setKindFilter(kindFilter === k ? null : k), k))}
-        </div>
-      )}
       {/* ED-CIJELI D43 (comments2.js kinds): the route names the kind; only records without one (older ones) leave the kind filter empty, and the note says so. */}
       {kindFilter !== null && live.length > 0 && live.every((c) => c.kind === null) && <p role="status" className={styles.muted}>{t.kindsNote}</p>}
       {groups.map((g) => (
@@ -539,17 +524,31 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
           const tn = turnOf(c);
           const label = turnLabel(tn, role);
           return (
-            <li key={c.id} className={`${styles.card} ${c.id === focusId ? styles.active : ""} ${c.kind === "praise" ? styles.praise : ""}`} data-cid={c.id} data-comment-kind={c.kind} data-resolved={c.resolved ? "" : undefined}>
-              <div className={styles.meta}>
-                {c.kind && <PillTag tone={kindTone(c.kind)}>{t.kinds[c.kind]}</PillTag>}
-                {/* STUD-4: only the Mentor tab shows it (right/right-panel.css); a <small>, so the pill rules do not catch it. */}
-                {!c.general && !c.place.lost && chapterOf?.(c.place) ? <small className={styles.muted} data-card-chapter="">{chapterOf(c.place)}</small> : null}
-                <PillTag tone={c.resolved ? "ok" : "neutral"}>{statusOf(c)}</PillTag>
-                {label && <PillTag tone={isMine(tn, role) ? "me" : "neutral"}>{label}</PillTag>}
-                {/* STUD-4: the Mentor tab's card menu ("⋯"); toggled there (right/MentorTab), hidden everywhere else. */}
-                <button type="button" className={styles.dots} data-card-dots="" aria-haspopup="true" aria-expanded="false" aria-label={t.cardMore}>⋯</button>
-              </div>
-              {c.general ? <p className={styles.muted}>{t.generalNote}</p> : <p className={styles.quote}>„{c.place.quote}”</p>}
+            <ThreadCard key={c.id} id={c.id} kind={c.kind} label={c.kind ? t.kinds[c.kind] : statusOf(c)} tone={c.kind === "must" ? "warn" : "neutral"}
+              state={[c.kind ? statusOf(c) : null, label].filter(Boolean).join(", ")}
+              chapter={!c.general && !c.place.lost ? chapterOf?.(c.place) : null} active={c.id === focusId} resolved={c.resolved} moreLabel={t.cardMore}
+              quote={c.general ? null : `„${c.place.quote}”`} onShowQuote={c.general || c.place.lost ? undefined : () => onJump(c.place)}
+              foot={replyFor === c.id && can.reply ? null : (
+                <>
+                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
+                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" onClick={() => onJump(c.place)}>{t.rework}</Button>}
+                </>
+              )}
+              menu={replyFor === c.id && can.reply ? null : (
+                <>
+                  {can.quick && (["clarify", "disagree"] as const).map((q) => (
+                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
+                  ))}
+                  {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
+                  {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
+                  {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
+                  {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
+                  {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
+                  {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
+                  {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
+                </>
+              )}>
+              {c.general ? <p className={styles.muted}>{t.generalNote}</p> : null}
               {!c.general && <BeforeAfter quote={c.place.quote} now={c.place.lost || !currentText ? null : currentText(c.place)} />}
               <p className={styles.body}>{c.text}</p>
               {/* ED-D-PRIJEDLOG (prototype app.js): the teacher's proposed text, decided by the student while the work is open. */}
@@ -568,10 +567,6 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                 </div>
               )}
               {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
-              <div className={styles.actions} data-jump-row="">
-                {replayParagraph && replayHref && <CommentReplay href={replayHref} paragraph={replayParagraph} thread={c.id} />}
-                {c.general ? null : c.place.lost ? <span className={styles.muted}>{t.textGone}</span> : <Button tone="ghost" size="dense" data-act="show" onClick={() => onJump(c.place)}>{t.show}</Button>}
-              </div>
               {c.also.length > 0 && (
                 <div className={styles.also}>
                   <p className={styles.sub}>{t.alsoTitle(c.also.length)}</p>
@@ -620,20 +615,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                     <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>
                 </div>
-              ) : (
-                <div className={styles.actions}>
-                  {can.reply && <Button tone="ghost" size="dense" data-act="reply" onClick={() => setReply({ id: c.id })}>{t.reply}</Button>}
-                  {c.general || c.place.lost ? null : <Button tone="ghost" size="dense" data-act="rework" className={styles.rework} onClick={() => onJump(c.place)}>{t.rework}</Button>}
-                  {can.quick && (["clarify", "disagree"] as const).map((q) => (
-                    <Chip key={q} data-act={q} onClick={() => setReply({ id: c.id, mode: q })}>{t.quick[q]}</Chip>
-                  ))}
-                  {can.resolve && <Button tone="ghost" size="dense" data-act="resolve" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, true), t.saved, (x) => x.resolved)}>{t.resolve}</Button>}
-                  {can.reopen && <Button tone="ghost" size="dense" busy={busy} onClick={() => void run(() => port!.setResolved(workId, c.id, false), t.saved, (x) => !x.resolved)}>{t.reopen}</Button>}
-                  {can.confirm && <Button size="dense" busy={busy} onClick={() => void run(() => port!.confirm(workId, c.id), t.saved, (x) => x.confirmed === true)}>{t.confirm}</Button>}
-                  {can.confirm && <Button tone="secondary" size="dense" onClick={() => { setBackFor(c.id); setNote(""); }}>{t.sendBack}</Button>}
-                  {can.addPlace && <Button tone="ghost" size="dense" onClick={() => void addHere(c)}>{t.alsoAdd}</Button>}
-                </div>
-              )}
+              ) : null}
               {backFor === c.id && (
                 <div>
                   <label className={styles.label}>{t.sendBackLabel}
@@ -645,7 +627,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                   </div>
                 </div>
               )}
-            </li>
+            </ThreadCard>
           );
         })}
       </ul>
@@ -653,80 +635,91 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
         <button type="button" className={styles.moreLink} onClick={() => setWholeWork(true)}>{t.moreElsewhere(elsewhere)}</button>
       )}
 
-      <Dialog open={dlg === "rounds"} title={t.rounds} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
-        <p className={styles.muted}>{t.roundsNote}</p>
+      {/* Daniel 18. 12.: every window of the card is the sample editor's #modal (sheet + ogl parts), no inline panel look. */}
+      <Dialog open={dlg === "rounds"} sheet title={t.rounds} onClose={() => setDlg(null)}>
+        <OglScope />
+        <OglNote>{t.roundsNote}</OglNote>
         {byRound(comments, round).map((row) => (
-          <div key={row.round}>
-            <h4 className={styles.ptitle}>{t.round(row.round, row.current)}</h4>
-            <ul className={styles.list}>{row.comments.map((c) => <li key={c.id} className={styles.printItem}>{c.kind ? `${t.kinds[c.kind]}: ` : ""}{c.text} ({statusOf(c)})</li>)}</ul>
-          </div>
+          <OglInfoBox key={row.round} title={t.round(row.round, row.current)}>
+            {row.comments.map((c) => <p key={c.id}>{c.kind ? `${t.kinds[c.kind]}: ` : ""}{c.text} ({statusOf(c)})</p>)}
+          </OglInfoBox>
         ))}
-        {byRound(comments, round).length === 0 && <p className={styles.muted}>{t.noRounds}</p>}
+        {byRound(comments, round).length === 0 && <OglEmpty>{t.noRounds}</OglEmpty>}
       </Dialog>
 
-      <Dialog open={dlg === "print"} title={t.print} onClose={() => setDlg(null)}
-        actions={<><Button onClick={() => void copyPrint()}>{t.printCopy}</Button><Button tone="quiet" onClick={() => window.print()}>{t.printDo}</Button></>}>
-        <p className={styles.muted}>{open.length === 0 ? t.printEmpty : t.printCount(open.length)}</p>
+      <Dialog open={dlg === "print"} sheet title={t.print} onClose={() => setDlg(null)}>
+        <OglScope />
+        <OglNote>{open.length === 0 ? t.printEmpty : t.printCount(open.length)}</OglNote>
         <div className={styles.print}>
           {open.map((c) => (
             <div key={c.id} className={styles.printItem}>
-              <blockquote>„{c.place.quote}”</blockquote>
+              <blockquote className={o.excerpt}>„{c.place.quote}”</blockquote>
               <p>{c.text}</p>
             </div>
           ))}
         </div>
+        <div className={o.foot}>
+          <button type="button" className={o.soft} onClick={() => window.print()}>{t.printDo}</button>
+          <button type="button" className={o.primary} onClick={() => void copyPrint()}>{t.printCopy}</button>
+        </div>
       </Dialog>
 
       {changes && (
-        <Dialog open={dlg === "changes"} title={t.myChanges} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
-          <p className={styles.muted}>{t.myChangesNote}</p>
+        <Dialog open={dlg === "changes"} sheet title={t.myChanges} onClose={() => setDlg(null)}>
+          <OglScope />
+          <OglNote>{t.myChangesNote}</OglNote>
           {dlg === "changes" && <MyChanges workId={workId} read={changes} />}
         </Dialog>
       )}
 
-      <Dialog open={dlg === "templates"} title={t.templatesTitle} onClose={() => setDlg(null)} actions={<Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button>}>
-        <p className={styles.muted}>{t.templatesNote}</p>
-        {templates.length === 0 && <p className={styles.muted}>{t.templatesEmpty}</p>}
-        <ul className={styles.list}>
-          {templates.map((x) => (
-            <li key={x.id} className={styles.card}>
-              <p className={styles.body}>{x.text} <PillTag tone={kindTone(x.kind)}>{t.kinds[x.kind]}</PillTag></p>
-              <div className={styles.actions}>
-                <Button tone="ghost" size="dense" onClick={() => { setDlg(null); openNew({ text: x.text, kind: x.kind }); }}>{t.templateUse}</Button>
-                <Button tone="ghost" size="dense" busy={busy} onClick={() => void templateWrite(() => port!.deleteTemplate(x.id))}>{t.templateDelete}</Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+      <Dialog open={dlg === "templates"} sheet title={t.templatesTitle} onClose={() => setDlg(null)}>
+        <OglScope />
+        <OglNote>{t.templatesNote}</OglNote>
+        {templates.length === 0 && <OglEmpty>{t.templatesEmpty}</OglEmpty>}
+        {templates.map((x) => (
+          <OglInfoBox key={x.id} title={t.kinds[x.kind]}>
+            <p>{x.text}</p>
+            <div className={`${o.flex} ${o.wrap}`}>
+              <button type="button" className={o.soft} onClick={() => { setDlg(null); openNew({ text: x.text, kind: x.kind }); }}>{t.templateUse}</button>
+              <button type="button" className={o.quiet} disabled={busy} onClick={() => void templateWrite(() => port!.deleteTemplate(x.id))}>{t.templateDelete}</button>
+            </div>
+          </OglInfoBox>
+        ))}
       </Dialog>
 
-      <Dialog open={dlg === "new"} title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)} error={message && message !== t.published ? message : undefined}
-        actions={<><Button busy={busy} onClick={() => void publish()}>{t.publish}</Button><Button tone="quiet" onClick={() => setDlg(null)}>{t.cancel}</Button></>}>
+      <Dialog open={dlg === "new"} sheet title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
+        <OglScope />
         {form.place ? (
           <>
-            <p className={styles.muted}>{t.newQuote}</p>
-            <p className={styles.quote}>„{form.place.quote}”</p>
+            <OglNote>{t.newQuote}</OglNote>
+            <blockquote className={o.excerpt}>„{form.place.quote}”</blockquote>
           </>
-        ) : <p className={styles.muted}>{t.generalHint}</p>}
+        ) : <OglNote>{t.generalHint}</OglNote>}
         {role === "teacher" && form.place && (
-          <div className={styles.kind} role="group" aria-label={t.newKind}>
+          <div className={o.palette} role="group" aria-label={t.newKind}>
             {KINDS.map((k) => (
-              <button key={k} type="button" aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{t.kinds[k]}</button>
+              <button key={k} type="button" className={o.soft} aria-pressed={form.kind === k} onClick={() => setForm((f) => ({ ...f, kind: k }))}>{t.kinds[k]}</button>
             ))}
           </div>
         )}
-        <label className={styles.label}>{t.newText}
-          <textarea className={styles.field} value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
+        <label className={o.field}><span>{t.newText}</span>
+          <textarea value={form.text} placeholder={t.newPlaceholder} onChange={(e) => setForm((f) => ({ ...f, text: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void publish(); }} />
         </label>
         {/* ED-CIJELI D55 (comments2.js): "Diktiraj" fills the comment; the browser does the recognition. */}
-        <div className={styles.actions}>
-          <Button tone="ghost" size="dense" aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</Button>
-          {!speechSupport().dictation && <span className={styles.muted}>{t.dictateOff}</span>}
-          {dictating && <span role="status" className={styles.muted}>{t.dictateOn}</span>}
-          {dictateNote && <span role="status" className={styles.muted}>{dictateNote}</span>}
+        <div className={`${o.flex} ${o.wrap}`}>
+          <button type="button" className={o.quiet} aria-pressed={dictating} disabled={!speechSupport().dictation} onClick={toggleDictation}>{dictating ? t.dictateStop : t.dictate}</button>
+          {!speechSupport().dictation && <OglNote>{t.dictateOff}</OglNote>}
+          {dictating && <span role="status" className={o.note}>{t.dictateOn}</span>}
+          {dictateNote && <span role="status" className={o.note}>{dictateNote}</span>}
         </div>
-        {role === "teacher" && form.place && <label className={styles.label}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /> {t.saveAsTemplate}</label>}
+        {role === "teacher" && form.place && (
+          <label className={o.check}><input type="checkbox" checked={form.save} onChange={(e) => setForm((f) => ({ ...f, save: e.target.checked }))} /><span>{t.saveAsTemplate}</span></label>
+        )}
+        {message && message !== t.published && <p role="alert" className={o.error}>{message}</p>}
+        <div className={o.foot}>
+          <button type="button" className={o.primary} disabled={busy} aria-busy={busy || undefined} onClick={() => void publish()}>{t.publish}</button>
+        </div>
       </Dialog>
     </section>
   );

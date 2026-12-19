@@ -15,7 +15,8 @@ describe("dialogs B helpers", () => {
     expect(readingMinutes(2100)).toBe(10);
     expect(readingMinutes(2101)).toBe(11);
     expect(pageEstimate(0)).toBe(1);
-    expect(pageEstimate(3501)).toBe(11);
+    expect(pageEstimate(3001)).toBe(11);
+    expect(pageEstimate(3001, 250)).toBe(13);
   });
   it("keeps the interface text free of middle dots", () => {
     expect(JSON.stringify(dialogsBHr)).not.toContain("·");

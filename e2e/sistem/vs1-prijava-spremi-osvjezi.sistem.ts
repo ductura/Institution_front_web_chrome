@@ -117,7 +117,7 @@ function replayHeaders(headers: Record<string, string>) {
 
 test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje je potvrđeno, a rad preživi ponovno pokretanje servera', async ({ browser, context, page }, testInfo) => {
   test.setTimeout(240_000);
-  const sentence = `U izmišljenom vrtu nastaje kompost (VS-1 ${randomUUID()}).`;
+  const sentence = `U oglednom vrtu nastaje kompost (VS-1 ${randomUUID()}).`;
   const shas = repoRevisions();
   await recordSaveChip(context);
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
@@ -163,7 +163,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
     const history = await chipHistory(page);
     expect(history.map(({ text }) => text), 'prije potvrde oznaka kaže „na uređaju”').toContain(ON_DEVICE);
     expect(history.map(({ text }) => text)).not.toContain(ON_SERVER);
-    claims['VS-1.5'] = 'jedinstvena izmišljena rečenica upisana u editor';
+    claims['VS-1.5'] = 'jedinstvena ogledna rečenica upisana u editor';
     claims['VS-1.6'] = `„${ON_DEVICE}” i zapis u IndexedDB prije odgovora poslužitelja`;
     return request;
   });
@@ -264,7 +264,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
     const otherContext = await browser.newContext({ baseURL: webOrigin });
     try {
       const other = await otherContext.newPage();
-      await signInDemoStudent(other, 'demo-student-2');
+      await signInDemoStudent(other, 'demo-student-12');
       const open = await other.request.post('/api/v1/evidence/open', {
         headers: { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1' },
         data: { assignmentId },
@@ -273,7 +273,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
       else expect(open.status()).toBeGreaterThanOrEqual(400);
       const write = await other.request.post('/api/v1/evidence/commit', { headers: before.request.headers, data: before.request.body });
       expect(write.status(), 'tuđi commit je odbijen').toBeGreaterThanOrEqual(400);
-      claims['VS-1.11'] = `demo-student-2: evidence/open HTTP ${open.status()}, commit HTTP ${write.status()}`;
+      claims['VS-1.11'] = `demo-student-12: evidence/open HTTP ${open.status()}, commit HTTP ${write.status()}`;
     } finally {
       await otherContext.close();
     }

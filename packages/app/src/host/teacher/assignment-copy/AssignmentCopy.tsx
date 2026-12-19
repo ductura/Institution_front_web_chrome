@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog, Select } from "@ductura/ui";
+import { Button, Dialog, LinkArrow, Select } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { signInHref, type ApiResult } from "@/client/api";
@@ -120,7 +120,7 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
         </>}>
         {copy?.kind === "copied" ? <>
           <p role="status">{t.success}</p>
-          <p><a href={href(editPath(copy.id))}>{t.openCopy}</a></p>
+          <p><a href={href(editPath(copy.id))}>{t.openCopy}<LinkArrow /></a></p>
         </> : <>
           {read === null && <p role="status">{t.loading}</p>}
           {read?.kind === "ready" && (courses.length === 0 ? <p role="status">{t.empty}</p> :
@@ -131,7 +131,7 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
                 requestKey.current = null;
               }}
               options={courses.map(({ id, name, academicYear }) => ({ value: id, label: `${name}, ${academicYear}` }))} />)}
-          {signedOut && <p><a href={signInHref(href(editPath(current.assignmentId)))}>{t.signIn}</a></p>}
+          {signedOut && <p><a href={signInHref(href(editPath(current.assignmentId)))}>{t.signIn}<LinkArrow /></a></p>}
           <CopyPreview current={current} />
         </>}
       </Dialog>

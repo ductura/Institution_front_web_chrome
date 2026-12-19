@@ -12,7 +12,7 @@ const transport = (status: number, body: unknown = {}, seen: Seen[] = []) => ({
     return Response.json(body, { status });
   },
 });
-const CSV = "identifier,givenName,familyName\na@aai-test.hr,Ana,Izmišljena\n";
+const CSV = "identifier,givenName,familyName\na@aai-test.hr,Ana,Ogledna\n";
 
 describe("F4-OPE-R05 previewCsvImport", () => {
   it("posts the source and the text to the CSV route", async () => {

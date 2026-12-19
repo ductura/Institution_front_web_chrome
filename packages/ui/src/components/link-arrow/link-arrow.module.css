@@ -1,0 +1,9 @@
+/* Sits on the text's baseline, a little apart from the last word; never alone on a line. */
+.arrow {
+  display: inline-block;
+  flex: none;
+  inline-size: 0.95em;
+  block-size: 0.95em;
+  margin-inline-start: 0.3em;
+  vertical-align: -0.12em;
+}

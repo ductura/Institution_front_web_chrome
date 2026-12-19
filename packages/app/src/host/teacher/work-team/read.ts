@@ -4,7 +4,7 @@
 // unknown and malformed ids read the same), "signed out" and "unavailable" are states of their own, and a
 // write whose answer was lost is "unknown", never "saved".
 import type { ApiResult, createApi, Input } from "@/client/api";
-import { attempt, isNotFound, isSignedOut, type ContributionRead, type Formation } from "../../student/work-team/read";
+import { attempt, isNotFound, isSignedOut } from "../../student/work-team/read";
 
 export { readContribution as readTeamContribution } from "./contribution";
 export type { ContributionRead, Formation } from "../../student/work-team/read";

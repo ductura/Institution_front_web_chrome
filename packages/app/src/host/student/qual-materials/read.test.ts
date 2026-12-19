@@ -6,8 +6,8 @@ type Answer = { ok: true; status: number; body: unknown } | { ok: false; status:
 // The test double stands where createApi() stands; it answers by operation.
 const api = (answer: Answer) => vi.fn(async () => answer) as never;
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
-const NEW = { title: "Intervju A", kind: "interview", text: "Izmišljeni tekst." } as const;
-const MATERIAL = { id: "m1", title: "Intervju A", kind: "interview", text: "Izmišljeni tekst.", createdOn: "2026-04-01", segmentCount: 0, locked: false };
+const NEW = { title: "Intervju A", kind: "interview", text: "Ogledni tekst." } as const;
+const MATERIAL = { id: "m1", title: "Intervju A", kind: "interview", text: "Ogledni tekst.", createdOn: "2026-04-01", segmentCount: 0, locked: false };
 
 describe("readMaterials", () => {
   it("returns the rows of the answer", async () => {

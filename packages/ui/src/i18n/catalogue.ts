@@ -1,4 +1,5 @@
 import { diffMessages } from "../components/diff-view/messages.hr";
+import { linkArrowHr } from "../components/link-arrow/messages.hr";
 import { objectToolbarHr } from "../components/object-toolbar/messages.hr";
 import { previewDialogHr } from "../components/preview-dialog/messages.hr";
 import { searchableListHr } from "../components/searchable-list/messages.hr";
@@ -20,6 +21,7 @@ import type { UiLocale } from "./locale";
  */
 export const uiMessagesHr = {
   diff: diffMessages,
+  linkArrow: linkArrowHr,
   objectToolbar: objectToolbarHr,
   previewDialog: previewDialogHr,
   searchableList: searchableListHr,

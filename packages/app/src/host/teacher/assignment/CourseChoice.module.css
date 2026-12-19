@@ -17,6 +17,13 @@
 .text { min-width: 0; overflow-wrap: anywhere; }
 .option:has(.input:checked) { border-color: var(--accent); background: color-mix(in oklch, var(--accent) 12%, var(--raised)); }
 .input:checked ~ .mark { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--raised); }
+/* On a page the options are rows under a 1 px rule, not cards (DIZAJN-PRAVILA §5/3, Daniel 18. 12.); Glass keeps the cards. */
+:global(html:not([data-look="Glass"])) .group { gap: 0; }
+:global(html:not([data-look="Glass"])) .option {
+  padding-inline: 0; background: transparent; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0;
+}
+:global(html:not([data-look="Glass"])) .option:has(.input:checked) { background: transparent; font-weight: 600; }
+:global(html:not([data-look="Glass"])) .option:hover { border-color: var(--rule-2); }
 .option:has(.input:focus-visible) { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
 .actions { display: flex; margin-top: var(--space-4); }
 @media (prefers-reduced-motion: reduce) { .option, .mark { transition: none; } }

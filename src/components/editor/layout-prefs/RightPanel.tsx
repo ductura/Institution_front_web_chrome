@@ -14,7 +14,6 @@ import { useContextAlerts } from "./context-alerts";
 import { GroupCountReport, OpenCommentsReport, blockingLabel, freshAlertLabel, freshLabel, type CountedGroup, openCommentsLabel } from "./panel-counts";
 import { RIGHT_GROUPS, type PanelGroup, type PanelLayout } from "./preferences";
 
-import { PANEL_ICONS } from "./panel-icons";
 import { PlanTarget } from "../../../../packages/app/src/host/editor/comments/PlanTarget";
 import { StudentPanelIcon } from "../../../../packages/app/src/host/editor/right/StudentPanelIcon";
 import { MentorTab } from "../../../../packages/app/src/host/editor/right/MentorTab";
@@ -128,7 +127,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const tabbed = (layout === "a" || (layout === "c" && sheet)) && groups.includes("work") && sections.work != null;
   const content = (group: PanelGroup) => {
     const node = sections[group] ?? <p className="rail-empty">{t.emptyGroup}</p>;
-    if (group === "work" && tabbed) return <><div ref={setTarget} />{node}</>;
+    if (group === "work" && tabbed) return <>{node}<div ref={setTarget} /></>;
     if (group === "comments") return <PlanTarget.Provider value={tabbed ? target : "inline"}>{node}</PlanTarget.Provider>;
     return node;
   };
@@ -141,6 +140,8 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   const openPlan = tabOrder.includes("work") && sections.work != null ? () => {
     chooseTab("work");
     document.getElementById("right-tab-work")?.focus();
+    // The plan stands after the work's head: bring it into view once the tab shows.
+    requestAnimationFrame(() => target?.scrollIntoView({ block: "start" }));
   } : undefined;
   const moveTab = (event: KeyboardEvent<HTMLDivElement>) => {
     const at = tabOrder.indexOf(openTab);
@@ -153,11 +154,14 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     document.getElementById(`right-tab-${id}`)?.focus();
   };
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
-  const view = (group: PanelGroup) => <PanelView title={label(group)}>{content(group)}</PanelView>;
+  // The comments always stand in the Mentor container, in every layout, so the cards look and behave the same.
+  const view = (group: PanelGroup) => <PanelView title={label(group)}>{group === "comments"
+    ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>
+    : content(group)}</PanelView>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout} data-drawer={drawer}>
     <div className={styles.rightScroll} data-panel-scroll="">
     {/* STUD-4 round 5: in the tabs layout the settings button has no place at the end of the tab row (the package has none); it stands in the Mentor tab's "⋯" menu. */}
-    {((layout !== "a" && !sheet) || !groups.includes("comments")) && <div className={styles.rightSettings}>{settings}</div>}
+    {(!groups.includes("comments") || (layout === "b" && selection !== "comments") || (layout === "c" && !sheet && shown !== "comments")) &&<div className={styles.rightSettings}>{settings}</div>}
     {layout === "a" && <div className="panel-tabs right-tabs" data-right-tabs="">
       <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
@@ -206,8 +210,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       <div className={styles.iconStrip} role="group" aria-label={messagesHr.workspace.panelTabs}>
         {groups.map((group) => <Button key={group} tone="quiet" aria-pressed={shown === group} title={label(group)}
           onClick={() => onSelect(!drawer && shown === group ? null : group)}>
-          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-            strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={PANEL_ICONS[group]} /></svg>
+          <StudentPanelIcon name={group} size={20} />
           <span>{t.groups[group]}{badge(group)}</span>
         </Button>)}
       </div>
@@ -217,3 +220,4 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     {layout !== "c" && sections.footer ? <div className={styles.rightFooter} data-panel-footer="">{sections.footer}</div> : null}
   </div></GroupCountReport.Provider></OpenCommentsReport.Provider>;
 }
+

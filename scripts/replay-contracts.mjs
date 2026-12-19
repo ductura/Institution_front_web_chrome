@@ -1,0 +1,53 @@
+// Refresh the exact-revision restore route from the canonical server's generated contract.
+// node scripts/replay-contracts.mjs ../Institution_server
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+if (!process.argv[2]) throw Error("Pass the Institution_server checkout path");
+const server = (path) => readFileSync(join(process.argv[2], path), "utf8");
+const local = (path) => new URL("../src/client/" + path, import.meta.url);
+const read = (path) => readFileSync(local(path), "utf8");
+const write = (path, value) => writeFileSync(local(path), value);
+const { paths, info } = JSON.parse(server("openapi/v1.json"));
+const id = "work.restore.post";
+const [path, methods] = Object.entries(paths).find(([, methods]) => methods.post?.operationId === id);
+const { parameters = [], requestBody, responses } = methods.post;
+if (parameters.some((p) => p.in !== "path" || !p.required)) throw Error("Unexpected restore parameters");
+const errors = {};
+for (const [status, response] of Object.entries(responses)) {
+  if (status.startsWith("2")) continue;
+  const schema = response.content["application/json"].schema;
+  errors[status] = (schema.oneOf ?? [schema]).map((item) => item.properties.error.const);
+}
+const routes = JSON.parse(read("migration-contracts.generated.json"));
+routes[id] = {
+  path, method: "POST",
+  params: { type: "object", required: parameters.map((p) => p.name),
+    properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false },
+  body: requestBody.content["application/json"].schema,
+  responses: Object.fromEntries(Object.entries(responses).filter(([status]) => status.startsWith("2"))), errors,
+};
+write("migration-contracts.generated.json", JSON.stringify(routes, null, 2) + "\n");
+const vectors = JSON.parse(read("migration-contract-vectors.generated.json"));
+const fresh = JSON.parse(server("server/contracts/generated/fake-server/vectors.json")).filter((v) => v.route === id);
+const remaining = new Map(fresh.map((v) => [v.name, v]));
+const updated = vectors.map((vector) => {
+  if (vector.route !== id) return vector;
+  const replacement = remaining.get(vector.name);
+  if (!replacement) throw Error("Missing restore vector " + vector.name);
+  remaining.delete(vector.name);
+  return replacement;
+});
+updated.splice(updated.findLastIndex((v) => v.route === id) + 1, 0, ...remaining.values());
+write("migration-contract-vectors.generated.json", JSON.stringify(updated, null, 2) + "\n");
+const source = server("server/contracts/generated/types.ts");
+const start = source.indexOf('  "' + id + '": {');
+const end = source.indexOf("\n  };", start);
+if (start < 0 || end < 0) throw Error("Missing generated restore type");
+let declarations = read("migration-contract-types.generated.ts");
+const offset = declarations.indexOf('  "' + id + '": {');
+if (offset < 0) throw Error("Missing migration restore type");
+declarations = declarations.slice(0, offset) + source.slice(start, end + 5) + declarations.slice(declarations.indexOf("\n  };", offset) + 5);
+declarations = declarations.replace(/^\/\/ Replay restore: .*\n/m, "")
+  .replace("export type MigrationOperations", "// Replay restore: work.restore.post from Institution_server API " + info.version + ".\nexport type MigrationOperations");
+write("migration-contract-types.generated.ts", declarations);

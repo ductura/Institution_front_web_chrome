@@ -23,6 +23,7 @@ export const editorSuggestionsHr = {
   toast: {
     withdrawn: "Prijedlog je povučen. Tekst rada nije promijenjen.",
     accepted: "Prijedlog je unesen u tekst.",
+    pending: "Prijedlog je unesen u tekst, ali spremanje još nije potvrđeno. Provjerite status spremanja.",
     rejected: "Prijedlog je odbijen.",
   },
   notPlaced: "Mjesto u tekstu nije moguće pouzdano pronaći. Tekst rada nije promijenjen.",

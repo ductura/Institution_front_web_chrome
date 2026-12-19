@@ -64,7 +64,7 @@ async function writeProfile(page: Page, value: string | null, locked: boolean) {
 }
 
 test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja profil provjera, a nositelj vidi kolegij', async ({ page, browser }) => {
-  const courseName = `Izmišljeni seminar o vrtovima na Mjesecu (${randomUUID()})`;
+  const courseName = `Ogledni seminar o vrtovima na Mjesecu (${randomUUID()})`;
   const student = await browser.newPage({ baseURL: webOrigin });
   try {
     const { courseId: demoCourseId, assignmentId } = await test.step('Pronađi demo kolegij i zadatak iz redovnog seeda', async () => {
@@ -74,7 +74,7 @@ test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja p
       const { courses } = await response.json() as {
         courses: { id: string; name: string; assignments: { id: string; title: string }[] }[];
       };
-      const course = courses.find(({ name }) => name === 'Izmišljeni seminar iz ekologije grada');
+      const course = courses.find(({ name }) => name === 'Seminar iz ekologije grada');
       const assignment = course?.assignments.find(({ title }) => title === 'Seminarski rad: kućno kompostiranje');
       if (!course || !assignment) throw new Error('U redovnom seedu nedostaje kolegij ili zadatak o kompostiranju.');
       return { courseId: course.id, assignmentId: assignment.id };
@@ -145,6 +145,8 @@ test('ZLATNI PUT ustanova (INT-05): administrator izrađuje kolegij, postavlja p
         const teacher = await browser.newPage({ baseURL: webOrigin });
         try {
           await signIn(teacher, 'demo-teacher-2', teacherCourses, 'teacher');
+          // N-01 keeps the course groups under 'Upravljanje kolegijima'.
+          await teacher.getByText('Upravljanje kolegijima', { exact: true }).click();
           const group = teacher.getByRole('main').getByRole('button').filter({ hasText: courseName });
           await expect(group).toHaveAttribute('aria-expanded', 'false');
           await group.click();

@@ -12,7 +12,8 @@ export const leftHr = {
     subheading: "Podnaslov",
     position: "Položaj",
     end: "Na kraju rada",
-    before: (heading: string) => `Prije · ${heading}`,
+    before: (heading: string) => `Prije: ${heading}`,
+    endOfWork: "Kraj rada",
     add: "Dodaj",
     cancel: "Odustani",
     required: "Upišite naslov.",
@@ -174,12 +175,20 @@ export const leftHr = {
     view: "Prikaz",
     /** The work's start, from the "Sadržaj rada" head (the work's name stands in the title). */
     toTop: (title: string) => (title === "" ? "Na početak rada" : `Na početak rada: ${title}`),
+    /** ED-RASPORED (layout c): the row over a group's page that leads back to the chapters. */
+    back: "Sadržaj rada",
   },
   /** STUD-2 (package `.leftRows`): the three rows under the chapters that hold every lower part of the column. */
   groups: {
     structure: "Struktura rada",
     notes: "Moje bilješke",
     history: "Povijest rada",
+  },
+  /** ED-RASPORED (layout b, sample `.filters`): the same three groups as tabs on one line. */
+  groupTabs: {
+    structure: "Struktura",
+    notes: "Bilješke",
+    history: "Povijest",
   },
   /** STUD-2: the faculty card; it opens the student's works. */
   faculty: (title: string) => `${title}, moji radovi`,
@@ -228,4 +237,10 @@ export const leftHr = {
     wholeWork: "Cjelina rada",
     wholeWorkHint: "Zapažanja o radu kao cjelini dolaze s pregledom.",
   },
+  /** ED-OGL-5 (sample `entry resume`): the first row of the Rad panel. */
+  resumeEntry: {
+    title: "Nastavi gdje si stao/la",
+    hint: (number: string, title: string) => `Poglavlje ${number} ${title}`.trim(),
+  },
 } as const;
+

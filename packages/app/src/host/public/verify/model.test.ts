@@ -59,7 +59,7 @@ describe("runCheck", () => {
     expect(asked).toBe(false);
   });
   it("passes on each answer of the server", async () => {
-    const matched = { kind: "matched", submittedAt: "2026-11-12T20:15:00.000000Z", signedAt: "2026-11-12T20:15:01.000000Z", keyId: "kljuc-izmisljen-1" } as const;
+    const matched = { kind: "matched", submittedAt: "2026-11-12T20:15:00.000000Z", signedAt: "2026-11-12T20:15:01.000000Z", keyId: "06e3fd8fda29bb60" } as const;
     for (const answer of [matched, { kind: "notMatched" }, { kind: "rateLimited" }, { kind: "unavailable" }] as const) {
       expect(await runCheck(CODE, async (code) => {
         expect(code).toEqual(CODE);

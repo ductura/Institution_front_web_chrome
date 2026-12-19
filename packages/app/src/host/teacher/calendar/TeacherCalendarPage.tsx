@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button, PageState, Select } from "@ductura/ui";
+import { Button, PageState, SegmentedControl, Select } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -10,9 +10,10 @@ import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { TeacherFrame } from "../shell/TeacherPage";
 import { hostText } from "../../../text";
 import { messagesHr as hr } from "../../../../../../locales/hr";
+import styles from "./Calendar.module.css";
 import { calendarText as t } from "./messages.hr";
 import {
-  applyFilters, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
+  addDays, applyFilters, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
   timeText, weekdayText, weekStart, type CalendarItem, type Filters, type ViewMode,
 } from "./model";
 import { readCalendar, type CalendarCall, type CalendarRead } from "./port";
@@ -25,15 +26,16 @@ function zagrebToday(): string {
 function Days({ items }: { items: readonly CalendarItem[] }) {
   const { base } = useHost();
   return (
-    <div>
+    <div className={styles.agenda}>
       {groupByDay(items).map((group) => (
         <section key={group.day} aria-labelledby={`kal-${group.day}`}>
-          <h3 id={`kal-${group.day}`}>{`${weekdayText(group.day)}, ${dayText(group.day)}`}</h3>
-          <ul aria-label={`${weekdayText(group.day)}, ${dayText(group.day)}`} className="list">
+          <h3 id={`kal-${group.day}`}>{weekdayText(group.day)} <time dateTime={group.day}>{dayText(group.day)}</time></h3>
+          <ul aria-label={`${weekdayText(group.day)}, ${dayText(group.day)}`}>
             {group.items.map((item, i) => (
               <li key={`${item.kind}-${item.assignmentId}-${item.at}-${i}`}>
                 <a href={appHref(base, itemHref(item))} aria-label={t.open(item.title)}>{item.title}</a>
-                <p className="meta">{`${t.at(timeText(item.at))}, ${metaText(item)}`}</p>
+                <time dateTime={item.at}>{timeText(item.at)}</time>
+                <p>{metaText(item)}</p>
               </li>
             ))}
           </ul>
@@ -43,16 +45,68 @@ function Days({ items }: { items: readonly CalendarItem[] }) {
   );
 }
 
+/** Selecting a day narrows the existing week in memory. Selecting it again returns to the full week. */
+function Week({ items, anchor, today, selected, onSelect }: {
+  items: readonly CalendarItem[]; anchor: string; today: string;
+  selected: string; onSelect: (date: string) => void;
+}) {
+  const counts = new Map(groupByDay(items).map(group => [group.day, group.items.length]));
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const day = addDays(anchor, index);
+    const count = counts.get(day) ?? 0;
+    const label = weekdayText(day);
+    return { day, count, label, props: {
+      "aria-label": `${label.slice(0, 2)} ${Number(day.slice(-2))} ${count || "–"}, ${label}, ${dayText(day)} ${t.resultCount(count)}`,
+      "aria-pressed": selected === day,
+      onClick: () => onSelect(day === selected ? "" : day),
+    } };
+  });
+  const visible = selected ? items.filter(item => item.day === selected) : items;
+  return (
+    <div className={styles.week}>
+      <section aria-labelledby="calendar-schedule">
+        <div className={styles.head}>
+          <h2 id="calendar-schedule">{t.schedule}</h2>
+          <button type="button" aria-pressed={!selected} onClick={() => onSelect("")}>{t.wholeWeek}</button>
+        </div>
+        <div role="group" aria-label={t.chooseDay} className={styles.dates}>
+          {days.map(({ day, count, label, props }) => (
+            <button type="button" key={day} {...props} aria-current={day === today ? "date" : undefined}>
+              <span>{label.slice(0, 2)}</span>{" "}
+              <time dateTime={day}>{Number(day.slice(-2))}</time>{" "}
+              <small aria-hidden="true">{count || "–"}</small>
+            </button>
+          ))}
+        </div>
+        <div aria-live="polite">
+          {visible.length > 0 && <p className={styles.count}>{selected ? weekdayText(selected) + ", " : ""}{t.resultCount(visible.length)}</p>}
+          {visible.length ? <Days items={visible} key={selected} /> : <p className={styles.empty}>{items.length ? t.emptyDay : t.empty}</p>}
+        </div>
+      </section>
+      {items.length > 0 && <section className={styles.summary} aria-labelledby="calendar-summary">
+        <div className={styles.head}><h2 id="calendar-summary">{t.summary}</h2></div>
+        {days.map(({ day, count, label, props }) => (
+          <button type="button" key={day} {...props}
+            aria-label={`${label} ${count}, ${dayText(day)} ${t.resultCount(count)}`}>
+            {label}{" "}<span>{count}</span>
+          </button>
+        ))}
+      </section>}
+    </div>
+  );
+}
+
 /**
  * Teacher: "Kalendar" (NF-N-KAL-WEB). By weeks or as a list, filtered by course and kind; each item links to its
  * assignment or to the mentored works. Loading, signed out, not a teacher and unavailable are different states;
  * the unavailable one reads again. Nothing is ranked or coloured by lateness (PRODUCT §5.2, §6.4).
  */
-export default function TeacherCalendarPage({ client, today, leave }: { client?: () => CalendarCall; today?: string; leave?: (href: string) => void }) {
+export default function TeacherCalendarPage({ client, today, leave, initialDay = "" }: { initialDay?: string; client?: () => CalendarCall; today?: string; leave?: (href: string) => void }) {
   const { base } = useHost();
   const filterGroup = useRef<HTMLDivElement>(null);
+  const [day, selectDay] = useReturnState("teacher-calendar:day", initialDay);
   const [mode, setMode] = useReturnState<ViewMode>("teacher-calendar:mode", "week");
-  const [anchor, setAnchor] = useReturnState("teacher-calendar:anchor", () => weekStart(today ?? zagrebToday()));
+  const [anchor, setAnchor] = useReturnState("teacher-calendar:anchor", () => weekStart(initialDay || today || zagrebToday()));
   const [filters, setFilters] = useReturnState<Filters>("teacher-calendar:filters", NO_FILTERS);
   const [read, setRead] = useState<CalendarRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -78,12 +132,17 @@ export default function TeacherCalendarPage({ client, today, leave }: { client?:
     if (!filters.course || options.some(option => option.value === filters.course)) return options;
     return [{ value: filters.course, label: filters.course === NO_COURSE ? t.filters.noCourse : t.filters.missingCourse }, ...options];
   }, [items, filters.course]);
+  const date = today ?? zagrebToday();
+  const current = weekStart(date);
   const heading = mode === "week" ? t.weekOf(dayText(range.from), dayText(range.to)) : t.listOf(dayText(range.from), dayText(range.to));
 
   let body;
   if (read === null || read.kind === "signedOut") body = <PageState kind="loading" label={read === null ? t.loading : hostText.signingIn} />;
   else if (read.kind === "notTeacher") body = <PageState kind="empty" text={hr.teacher.signedOut} />;
   else if (read.kind === "unavailable") body = <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((n) => n + 1)} />;
+  else if (mode === "week" && (shown.length > 0 || items.length === 0)) body = (
+    <Week items={shown} anchor={anchor} today={date} selected={day} onSelect={selectDay} />
+  );
   else if (items.length === 0) body = <PageState kind="empty" text={t.empty} />;
   else if (shown.length === 0) body = (
     <PageState kind="empty" text={t.emptyFiltered} action={
@@ -93,27 +152,36 @@ export default function TeacherCalendarPage({ client, today, leave }: { client?:
       }}>{t.filters.reset}</Button>
     } />
   );
-  else body = <><p role="status">{t.resultCount(shown.length)}</p><Days items={shown} /></>;
+  else body = <><p className={styles.count} role="status">{t.resultCount(shown.length)}</p><Days items={shown} /></>;
 
   return (
-    <TeacherFrame title={t.title} lead={t.lead}>
-      <div role="group" aria-label={t.views.label} className="segmented">
-        <Button tone="segment" aria-pressed={mode === "week"} onClick={() => setMode("week")}>{t.views.week}</Button>
-        <Button tone="segment" aria-pressed={mode === "list"} onClick={() => setMode("list")}>{t.views.list}</Button>
+    <TeacherFrame title={t.title} lead={heading} align="start">
+      <div className={styles.calendar}>
+        <div className={styles.controls}>
+          <SegmentedControl slide label={t.views.label} className={styles.mode} value={mode}
+            options={[{ value: "week", label: t.views.week }, { value: "list", label: t.views.list }]}
+            onChange={(value) => { selectDay(""); setMode(value === "week" ? "week" : "list"); }} />
+          <SegmentedControl slide label={t.nav.label} className={styles.period}
+            value={anchor === current ? "today" : anchor < current ? "previous" : "next"}
+            options={[
+              { value: "previous", label: <span>{t.nav.previousShort}<span className={styles.suffix}>{t.nav.suffix}</span></span>, ariaLabel: t.nav.previous },
+              { value: "today", label: t.nav.today },
+              { value: "next", label: <span>{t.nav.nextShort}<span className={styles.suffix}>{t.nav.suffix}</span></span>, ariaLabel: t.nav.next },
+            ]}
+            onChange={(dir) => {
+              selectDay("");
+              setAnchor((a) => dir === "today" ? current : stepAnchor(a, mode, dir === "previous" ? -1 : 1));
+            }} />
+        </div>
+
+        <div className={styles.filters} ref={filterGroup} role="group" aria-label={t.filters.label}>
+          <Select label={t.filters.course} value={filters.course} onChange={(e) => { selectDay(""); setFilters({ ...filters, course: e.target.value }); }}
+            placeholder={t.filters.allCourses} options={courses} />
+          <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
+            placeholder={t.filters.allKinds} options={kindOptions()} />
+        </div>
+        <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>
       </div>
-      <div role="group" aria-label={t.nav.label}>
-        <Button tone="secondary" onClick={() => setAnchor((a) => stepAnchor(a, mode, -1))}>{t.nav.previous}</Button>
-        <Button tone="secondary" onClick={() => setAnchor(weekStart(today ?? zagrebToday()))}>{t.nav.today}</Button>
-        <Button tone="secondary" onClick={() => setAnchor((a) => stepAnchor(a, mode, 1))}>{t.nav.next}</Button>
-      </div>
-      <h2>{heading}</h2>
-      <div ref={filterGroup} role="group" aria-label={t.filters.label}>
-        <Select label={t.filters.course} value={filters.course} onChange={(e) => setFilters((f) => ({ ...f, course: e.target.value }))}
-          placeholder={t.filters.allCourses} options={courses} />
-        <Select label={t.filters.kind} value={filters.kind} onChange={(e) => setFilters((f) => ({ ...f, kind: e.target.value }))}
-          placeholder={t.filters.allKinds} options={kindOptions()} />
-      </div>
-      <div aria-live="polite">{body}</div>
     </TeacherFrame>
   );
 }

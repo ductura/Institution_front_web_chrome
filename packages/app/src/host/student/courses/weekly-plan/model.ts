@@ -83,7 +83,6 @@ export type MaterialDraft = {
   kind: MaterialKind; title: string; url: string;
   file: { name: string; size: number; type: string } | null;
 };
-export type MaterialBody = { kind: MaterialKind; title: string; fileName: string | null; fileBase64: string | null; url: string | null };
 
 /** What is sent for a material before the file's bytes are read: the file is judged by name, type and size alone. */
 export function materialFrom(draft: MaterialDraft, count: number): { ok: true; kind: MaterialKind; title: string; url: string | null; file: MaterialDraft["file"] } | { ok: false; problem: Problem } {
@@ -103,5 +102,3 @@ export function materialFrom(draft: MaterialDraft, count: number): { ok: true; k
   if (f.size < 1 || f.size > FILE_MAX_BYTES) return { ok: false, problem: "materialSize" };
   return { ok: true, kind: draft.kind, title, url: null, file: f };
 }
-
-export const mediaTypeOfName = (name: string): string | undefined => FILE_TYPES[name.slice(name.lastIndexOf(".") + 1).toLowerCase()];

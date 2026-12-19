@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
-import { webOrigin } from './stog';
+import { app, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, expectDemoSession, signInDemoStudent, signInThroughPreloader } from './student';
-import { createFreshAssignment, enrolAndStartWork, postFromPage } from './svjez-zadatak';
+import { createFreshAssignment, enrolAndStartWork } from './svjez-zadatak';
 
 describePageOnFailure();
 
@@ -49,7 +49,7 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
 }
 
 // The return of a whole submission and a decision on its plan item are separate server operations.
-test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanje stavke plana', async ({ browser, page: student }) => {
+test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
   test.setTimeout(150_000);
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   try {
@@ -58,9 +58,9 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     await expectDemoSession(teacher, 'teacher');
     const suffix = randomUUID().slice(0, 8);
     const { assignmentId, code } = await createFreshAssignment(teacher, {
-      courseName: 'Izmišljeni seminar o vrtovima ' + suffix, title: 'Izmišljeni kišni vrt ' + suffix,
+      courseName: 'Ogledni seminar o vrtovima ' + suffix, title: 'Ogledni kišni vrt ' + suffix,
     });
-    await signInDemoStudent(student, 'demo-student-2');
+    await signInDemoStudent(student, 'demo-student-12');
     const path = await enrolAndStartWork(student, code, assignmentId);
     const original = 'Kišni vrt kratko zadržava vodu.';
     const first = await save(student, original);
@@ -68,15 +68,51 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
     const plans = work + '/revision-plans';
     const comment = 'Odakle dolazi voda u vrt?';
-    const plan = await postFromPage(teacher, plans, { revision: first.revision, items: [{ text: comment }] });
-    expect(plan.status).toBe(201);
-    expect(plan.body.items).toMatchObject([{ text: comment, steps: [] }]);
-    const steps = plans + '/' + plan.body.id + '/items/' + plan.body.items[0].id + '/steps';
-    const returned = await postFromPage(teacher, work + '/return-for-revision', {
-      comment, revisionDueAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
+    const teacherPath = app('/nastavnik/rad/' + encodeURIComponent(first.documentId));
+    await teacher.goto(teacherPath);
+    const paragraph = teacher.locator('p[data-node-id]').filter({ hasText: original }).first();
+    await expect(paragraph).toBeVisible();
+    await paragraph.evaluate(element => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      element.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     });
-    expect(returned.status).toBe(200);
-    expect(returned.body).toMatchObject({ state: 'returned_for_revision', comment });
+    const form = teacher.getByRole('form', { name: 'Novi komentar', exact: true });
+    await form.getByRole('textbox', { name: 'Novi komentar', exact: true }).fill(comment);
+    const [created] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === webOrigin + '/api/v1/comments/create' && r.request().method() === 'POST'),
+      form.getByRole('button', { name: 'Dodaj komentar', exact: true }).click(),
+    ]);
+    expect(created.status()).toBe(200);
+    const { id: threadId } = await created.json();
+    expect(threadId).toEqual(expect.any(String));
+    const openPlan = teacher.getByRole('button', { name: /^Plan.*1/ }).first();
+    await openPlan.click();
+    const dialog = teacher.getByRole('dialog', { name: 'Plan dorade' });
+    await expect(dialog.getByLabel('Uputa 1')).toHaveValue(comment);
+    await dialog.getByLabel('Rok za doradu').fill(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+    await dialog.getByRole('button', { name: 'Pregled za studenta' }).click();
+    const preview = teacher.getByRole('dialog', { name: 'Pregled za studenta' });
+    await preview.getByText('Provjeri plan prije objave').click();
+    const [published] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === webOrigin + plans && r.request().method() === 'POST'),
+      preview.getByText('Objavi plan studentu').click(),
+    ]);
+    expect(published.status()).toBe(201);
+    const plan = await published.json();
+    expect(plan).toMatchObject({ revision: first.revision, items: [{ text: comment, steps: [] }] });
+    const steps = plans + '/' + plan.id + '/items/' + plan.items[0].id + '/steps';
+    await expect(preview.getByText('Ove su stavke već objavljene.')).toBeVisible();
+    await preview.getByRole('button', { name: 'Pripremi zahtjev' }).click();
+    const [returned] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === webOrigin + work + '/return-for-revision' && r.request().method() === 'POST'),
+      teacher.getByRole('dialog', { name: 'Zatražiti doradu?' }).getByRole('button', { name: 'Pošalji zahtjev' }).click(),
+    ]);
+    expect(returned.status()).toBe(200);
+    expect(await returned.json()).toMatchObject({ state: 'returned_for_revision', comment: expect.stringContaining(comment) });
 
     await student.goto(path);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText(original, { timeout: 30_000 });
@@ -89,6 +125,8 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     const sheet = student.locator('dialog[data-drawer-side="right"]');
     await sheet.locator('.mentor-tab__plan').click();
+    // The plan row opens a short window first; the shared plan itself opens from its button (sample-work flow).
+    await student.getByRole('dialog', { name: 'Plan dorade' }).getByRole('button', { name: /Otvori zajednički plan/ }).click();
     const shared = sheet.getByRole('region', { name: 'Zajednički plan' });
     await shared.getByText('Zajednički plan dorade').click();
     await shared.locator('summary').filter({ hasText: comment }).click();
@@ -108,9 +146,30 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
     const secondId = await submit(student, assignmentId, second);
     expect(secondId).not.toBe(firstId);
 
-    const accepted = await postFromPage(teacher, steps, { kind: 'decision', state: 'accepted' });
-    expect(accepted.status).toBe(201);
-    expect(accepted.body).toMatchObject({ seq: 2, state: 'accepted' });
+    await teacher.goto(teacherPath);
+    await openPlan.click();
+    await dialog.getByText('Zajednički plan dorade').click();
+    await dialog.getByRole('button', { name: 'Pregledaj odgovore (1)' }).click();
+    const item = dialog.getByRole('region', { name: 'Zajednički plan' }).locator('details[open]:visible');
+    await expect(item.locator('p').filter({ hasText: 'Odgovor studenta' })).toContainText(text);
+    // The pinned server predates persisted sources. Choose the exact thread in the UI for such plans.
+    if (!plan.items[0].threadId) {
+      await item.getByLabel('Komentari uz isti odlomak').selectOption(threadId);
+      await expect(item.getByRole('button', { name: /Odabrani komentar/ })).toBeVisible();
+    } else {
+      expect(plan.items[0].threadId).toBe(threadId);
+      await expect(item.getByRole('button', { name: /Izvorni komentar/ })).toBeVisible();
+    }
+    const change = item.locator('[data-comment-change]');
+    await expect(change).toContainText('Voda dotječe s krova.');
+    await expect(change.locator('ins').first()).toBeVisible();
+    const [accepted] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === webOrigin + steps && r.request().method() === 'POST'),
+      dialog.getByRole('button', { name: 'Prihvati stavku' }).click(),
+    ]);
+    expect(accepted.status()).toBe(201);
+    expect(await accepted.json()).toMatchObject({ seq: 2, state: 'accepted' });
+    await expect(dialog.getByText('Stavka 1 je prihvaćena.')).toBeVisible();
     const readPlan = async (page: Page) => {
       const result = await page.request.get(plans);
       await expect(result).toBeOK();
@@ -132,6 +191,59 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i prihvaćanj
       expect.objectContaining({ kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId }),
       expect.objectContaining({ kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId }),
     ]));
+
+    // A completed plan leaves the latest submission undecided for both readers.
+    const receipt = app('/student/radni-prostor/' + assignmentId + '/predaja/potvrda');
+    const submissions = app('/nastavnik/zadatak/' + assignmentId + '/predaje');
+    const decision = (page: Page) => page.getByRole('region', { name: 'Odluka o radu' });
+    const openHistory = async () => {
+      await teacher.goto(submissions);
+      await teacher.getByRole('button', { name: /^Povijest predaja:/ }).click();
+    };
+    await student.setViewportSize({ width: 390, height: 844 });
+    await Promise.all([student.goto(receipt), openHistory()]);
+    for (const page of [teacher, student]) {
+      const area = decision(page);
+      await expect(area).toContainText('Predaja 2 · V' + second.revision);
+      await expect(area.getByRole('status')).toHaveText('Rad čeka odluku nastavnika.');
+      await page.getByText('Usporedi predaje', { exact: true }).click();
+      await page.getByRole('button', { name: 'Usporedi tekst' }).click();
+      await expect(page.locator('details').filter({ hasText: 'Usporedi predaje' }))
+        .toContainText('Voda dotječe s krova.');
+    }
+    const start = decision(teacher).getByRole('button', { name: 'Prihvati cijeli rad' });
+    await expect(decision(student).getByRole('button', { name: 'Prihvati cijeli rad' })).toHaveCount(0);
+    const endpoint = webOrigin + work + '/submission-acceptance';
+    const writes: string[] = [];
+    teacher.on('request', req => {
+      if (req.url() === endpoint && req.method() === 'PUT') writes.push(req.postDataJSON().submissionId);
+    });
+    await start.click();
+    await decision(teacher).getByRole('button', { name: 'Odustani' }).click();
+    await expect(start).toBeVisible();
+    expect(writes).toEqual([]);
+    await start.click();
+    const [saved] = await Promise.all([
+      teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),
+      decision(teacher).getByRole('button', { name: 'Potvrdi prihvaćanje predaje 2' }).click(),
+    ]);
+    expect(saved.status()).toBe(200);
+    const result = await saved.json();
+    expect(result).toMatchObject({ submissionId: secondId, revision: second.revision, acceptedAt: expect.any(String) });
+    await decision(student).getByRole('button', { name: 'Provjeri odluku' }).click();
+    const check = async (page: Page) => {
+      const area = decision(page);
+      await expect(area.getByRole('status')).toContainText('Rad prihvaćen');
+      await expect(area.locator('time')).toHaveAttribute('datetime', result.acceptedAt);
+      expect(await area.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    };
+    await Promise.all([check(teacher), check(student)]);
+    await teacher.setViewportSize({ width: 390, height: 844 });
+    await student.setViewportSize({ width: 1440, height: 900 });
+    await Promise.all([student.reload(), openHistory()]);
+    await Promise.all([check(teacher), check(student)]);
+    await expect(start).toHaveCount(0);
+    expect(writes).toEqual([secondId]);
   } finally {
     await teacherContext.close();
   }

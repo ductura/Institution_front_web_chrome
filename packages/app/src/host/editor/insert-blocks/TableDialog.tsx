@@ -3,9 +3,10 @@
 // ED-CIJELI (features.js insPrikaz, editPrikaz): the table's dialog. A new table starts as the prototype's 2 by 2 with the
 // source "izrada autora"; a selected table is edited here. Rows and columns are added and removed by the shared
 // table-ops (so merges and fills follow); the dialog never touches the document, `onApply` does.
-import { Button, Dialog, TextField } from "@ductura/ui";
-import { useState } from "react";
+import { Button, Dialog } from "@ductura/ui";
+import { useRef, useState } from "react";
 
+import styles from "../shell/ogl-dialog.module.css";
 import { TableBar, type TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { addColumnAfter, addRowAfter, deleteColumn, deleteRow, mergeCells, setCellFill, setCellText, setHeader, setHeaderFill, setLandscape, setStripes, unmergeCell, canMergeText, type Rect, type TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { insertBlocksHr as t } from "./messages.hr.ts";
@@ -24,6 +25,7 @@ type Props = {
 };
 
 export function TableDialog({ initial, editing, onApply, onClose }: Props) {
+  const first = useRef<HTMLInputElement>(null);
   const [table, setTable] = useState<TableState>(initial);
   const [title, setTitle] = useState(initial.title ?? "");
   const [source, setSource] = useState(initial.source ?? "");
@@ -51,12 +53,14 @@ export function TableDialog({ initial, editing, onApply, onClose }: Props) {
     if (onApply(value) === false) setRefused(true);
   };
   return (
-    <Dialog open title={editing ? t.dialogEditTitle : t.dialogTitle} onClose={onClose} error={refused ? t.refused : undefined} actions={<>
+    <Dialog open sheet initialFocus={first} title={editing ? t.dialogEditTitle : t.dialogTitle} onClose={onClose} error={refused ? t.refused : undefined} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button onClick={apply}>{t.apply}</Button>
     </>}>
-      <TextField label={t.titleLabel} value={title} onChange={(e) => { setRefused(false); setTitle(e.target.value); }} />
-      <TextField label={t.sourceLabel} placeholder={t.sourcePlaceholder} value={source} onChange={(e) => { setRefused(false); setSource(e.target.value); }} />
+      <label className={styles.field}><span>{t.titleLabel}</span>
+        <input ref={first} type="text" value={title} onChange={(e) => { setRefused(false); setTitle(e.target.value); }} /></label>
+      <label className={styles.field}><span>{t.sourceLabel}</span>
+        <input type="text" placeholder={t.sourcePlaceholder} value={source} onChange={(e) => { setRefused(false); setSource(e.target.value); }} /></label>
       <div role="group" aria-label={t.gridLabel} data-table-grid="">
         {table.rows.map((row, r) => (
           <div key={r} style={{ display: "flex", gap: 4, marginBlock: 4 }}>

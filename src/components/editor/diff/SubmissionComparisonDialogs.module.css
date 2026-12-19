@@ -1,0 +1,271 @@
+/* ED-OGL-6: the sample editor's #modal for `compare` and the round review (public/ogledni-rad editor.css:
+   #modal h3, .entry, .note, .preview), drawn with the sample colours the dialog scope sets (ogl-dialog.module.css).
+   VersionComparison and DiffView keep their own markup; here only their surface is brought to the sample. */
+.sheet {
+  font-size: 15.04px;
+  line-height: 1.5;
+  color: var(--sub);
+}
+
+.sheet h3 {
+  margin: 15px 0 8px;
+  font-size: 16.48px;
+  font-weight: 540;
+  color: var(--text);
+}
+
+.sheet > h3:first-child {
+  margin-top: 0;
+}
+
+/* The sample's .preview (measured: paper #fdfcf8, ink #282824 in both themes, serif 17.28 px, 15 px padding, 10 px radius;
+   .modalBody .preview margin-block 12). DiffView's own legend is dropped; its screen-reader text stays. */
+.preview {
+  margin-block: 12px;
+}
+
+.preview [role="group"] > p[aria-hidden] {
+  display: none;
+}
+
+.preview.preview.preview [role="group"] > p:not([aria-hidden]),
+.preview > p {
+  margin: 0;
+  padding: 15px;
+  border-radius: 10px;
+  background: #fdfcf8;
+  color: #282824;
+  font: 1.08rem/1.5 var(--serif, Newsreader, Georgia, serif);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.preview [role="group"] ins,
+.preview [role="group"] del {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.preview [role="group"] ins {
+  background: #66bd844d;
+  text-decoration: none;
+}
+
+.preview [role="group"] del {
+  background: #da806b4d;
+  text-decoration: line-through;
+}
+
+/* The sample's .grid2 fields (editor.css input rule, #modal overrides): 15.2 px, 10 px 12 px, 9 px radius, the sample's field colours. */
+.versions label {
+  font-size: 13.92px;
+  font-weight: 550;
+  color: var(--pk-note, #63645b);
+}
+
+.versions select {
+  min-height: 43px;
+  padding: 10px 12px;
+  border: 1px solid var(--pk-edge, #d4d2c9);
+  border-radius: 9px;
+  background-color: var(--pk-field, #f4f3ef);
+  font-size: 15.2px;
+  line-height: 1.45;
+}
+
+.versions > [role="status"] {
+  font-size: 13.68px;
+  color: var(--pk-note, #63645b);
+}
+.unchangedText {
+  margin: 8px 0;
+  color: var(--sub);
+}
+
+.unchangedCount {
+  margin: 8px 0;
+  font-size: 13.68px;
+  color: var(--muted);
+}
+
+/* "Otvori reprodukciju" under the empty message: a sample .soft button with its icon, centred, with air above and below. */
+.replayRow {
+  display: flex;
+  justify-content: center;
+  margin: 6px 0 14px;
+}
+
+.replayRow a {
+  text-decoration: none;
+}
+
+.sideOpen {
+  margin: 0 0 12px;
+}
+
+/* The two-sheet view: a full-screen native dialog over the editor, blurred behind; the sheets are the sample's .preview paper. */
+.side {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 18px clamp(12px, 3vw, 40px) 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+
+.side:not([open]) {
+  display: none;
+}
+
+.side::backdrop {
+  background: rgb(10 10 9 / 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.sideHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 1500px;
+  width: 100%;
+  margin: 0 auto 12px;
+}
+
+.sideHead h2 {
+  margin: 0;
+  font-size: 18.4px;
+  font-weight: 600;
+  color: var(--text, #f1efe8);
+}
+
+.sideLabels,
+.sideRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: clamp(10px, 2vw, 28px);
+  max-width: 1500px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.sideLabels {
+  margin-bottom: 8px;
+  font-size: 13.68px;
+  color: var(--sub, #c9c6bb);
+}
+
+.sideLabels b {
+  color: var(--text, #f1efe8);
+  font-weight: 600;
+  margin-right: 4px;
+}
+
+.sideSheets {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  padding-bottom: 24px;
+}
+
+.sideCell {
+  background: #fdfcf8;
+  color: #282824;
+  padding: 0 clamp(14px, 3vw, 48px);
+  font: 1.08rem/1.6 var(--serif, Newsreader, Georgia, serif);
+  overflow-wrap: anywhere;
+}
+
+.sideCell p {
+  margin: 0;
+  padding-block: 8px;
+  white-space: pre-wrap;
+}
+
+.sideCell[data-kind="heading"] p {
+  font-weight: 600;
+  font-size: 1.2em;
+}
+
+.sideRow:first-child .sideCell {
+  padding-top: clamp(14px, 3vw, 40px);
+  border-radius: 10px 10px 0 0;
+}
+
+.sideRow:last-child .sideCell {
+  padding-bottom: clamp(14px, 3vw, 40px);
+  border-radius: 0 0 10px 10px;
+}
+
+.sideRow:last-child {
+  flex: 1 0 auto;
+}
+
+.sideRow:only-child .sideCell {
+  border-radius: 10px;
+}
+
+.sideCell ins {
+  background: #66bd844d;
+  text-decoration: none;
+  color: inherit;
+}
+
+.sideCell del {
+  background: #da806b4d;
+  text-decoration: line-through;
+  color: inherit;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .side {
+    padding-top: 12px;
+  }
+
+  .sideCell {
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+}
+
+/* Each counted part of the round stands as a sample .entry, a hairline under it. */
+.sheet > section {
+  padding: 13px 6px;
+  border-block-end: 1px solid var(--line);
+}
+
+.sheet > section:last-of-type {
+  border-block-end: 0;
+}
+
+.sheet > section > h3 {
+  margin: 0 0 4px;
+  font-size: 15.04px;
+}
+
+.sheet > section > p {
+  margin: 0;
+  font-size: 13.68px;
+  line-height: 1.35;
+  color: var(--muted);
+}

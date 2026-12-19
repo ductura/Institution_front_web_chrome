@@ -123,6 +123,17 @@ export const commentsHr = {
     `${submitted ? "Rad je kod mentora" : "Rad još nije poslan mentoru"}, runda ${round}, ${open === 0 ? "nema otvorenih komentara" : `otvorenih komentara: ${open}`}`,
   repeated: (n: number) => `Ista primjedba ponavlja se ${n} puta`,
   more: "Više",
+  // Daniel 18. 12.: the Mentor tab's "⋯" window (comment-more.ts).
+  moreWindow: {
+    title: "Komentari i mentor",
+    show: "Prikaz",
+    turn: "Čiji je red",
+    kind: "Vrsta komentara",
+    all: "Svi komentari",
+    actions: "Radnje",
+    panel: "Prilagodi desni panel",
+    panelHint: "Kartice, redoslijed i širina desnog panela.",
+  },
   // ED-CIJELI D51 / D55 / D38 (comments2.js): journal, dictation and the alongside-text view.
   myChangesMenu: "Što sam promijenio/la",
   journal: "Dnevnik",

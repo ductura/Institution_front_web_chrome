@@ -27,8 +27,8 @@ async function openEditor(page: Page) {
     if (req.method() === "GET" && url.pathname.endsWith("/compare")) {
       compares.push(url.search);
       return route.fulfill({ json: { from: Number(url.searchParams.get("from")), to: Number(url.searchParams.get("to")), blocks: [
-        { kind: "paragraph", change: "unchanged", text: "Izmišljeni uvod ostaje." },
-        { kind: "paragraph", change: "added", text: "Izmišljeni odlomak dodan poslije." },
+        { kind: "paragraph", change: "unchanged", text: "Ogledni uvod ostaje." },
+        { kind: "paragraph", change: "added", text: "Ogledni odlomak dodan poslije." },
       ] } });
     }
     if (url.pathname.endsWith("/restore")) restores.push(url.pathname);

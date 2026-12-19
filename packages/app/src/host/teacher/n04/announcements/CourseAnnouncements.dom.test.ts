@@ -55,6 +55,15 @@ async function fill(host: HTMLElement, title = "Promjena termina", body = "Preda
 }
 
 describe("Nova objava", () => {
+  it("opens and focuses the course composer from the dashboard without sending", async () => {
+    history.replaceState(null, "", "#nova-objava");
+    const { props, post } = setup();
+    const host = await mount(props);
+    expect(document.activeElement).toBe(field(host, "Naslov"));
+    expect(window.location.hash).toBe("");
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("is closed at first, lists the earlier announcements, and has no axe findings open", async () => {
     const s = setup({ pages: [{ kind: "ready", page: { announcements: [row(1), row(2, { groupId: G1 })], nextBefore: null } }] });
     const host = await mount(s.props);
@@ -62,7 +71,7 @@ describe("Nova objava", () => {
     const titles = [...host.querySelectorAll('[data-testid="objava"] h3')].map((e) => e.textContent);
     expect(titles).toEqual(["Raniji naslov 1", "Raniji naslov 2"]);
     expect(host.textContent).toContain("Cijeli kolegij");
-    expect(host.textContent).toContain("Grupa Grupa A");
+    expect(host.textContent).toContain("Grupa A");
     expect(await violations(host)).toEqual([]);
     await act(async () => button(host, "Nova objava").click());
     expect(await violations(host)).toEqual([]);
@@ -72,7 +81,7 @@ describe("Nova objava", () => {
     const s = setup();
     const host = await mount(s.props);
     await act(async () => button(host, "Nova objava").click());
-    expect([...field(host, "Kome se šalje").options].map((o) => o.textContent)).toEqual(["Cijeli kolegij", "Grupa Grupa A", "Grupa Grupa B"]);
+    expect([...field(host, "Kome se šalje").options].map((o) => o.textContent)).toEqual(["Cijeli kolegij", "Grupa A", "Grupa B"]);
     await type(field(host, "Naslov"), "Promjena termina");
     await type(field(host, "Tekst objave"), "Predavanje je u srijedu.");
     await act(async () => button(host, "Pregled").click());
@@ -107,7 +116,7 @@ describe("Nova objava", () => {
     await type(field(host, "Naslov"), "Promjena termina");
     await type(field(host, "Tekst objave"), "Predavanje je u srijedu.");
     await act(async () => button(host, "Pregled").click());
-    expect(host.textContent).toContain("Šalje se: Grupa Grupa A");
+    expect(host.textContent).toContain("Šalje se: Grupa A");
     expect(host.textContent).not.toContain("Objava je poslana.");
     await act(async () => button(host, "Objavi").click());
     expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 });
@@ -195,7 +204,7 @@ describe("Nova objava on a group's page", () => {
     const host = await mount(s.props);
     expect([...host.querySelectorAll('[data-testid="objava"] h3')].map((e) => e.textContent)).toEqual(["Raniji naslov 1", "Raniji naslov 2"]);
     await fill(host);
-    expect(host.querySelector('[data-testid="objava-cilj"]')?.textContent).toBe("Grupa Grupa A");
+    expect(host.querySelector('[data-testid="objava-cilj"]')?.textContent).toBe("Grupa A");
     expect(host.querySelector("select")).toBeNull();
     await act(async () => button(host, "Pregled").click());
     await act(async () => button(host, "Objavi").click());

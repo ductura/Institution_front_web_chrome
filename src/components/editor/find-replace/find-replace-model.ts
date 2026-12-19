@@ -32,8 +32,21 @@ export function inSourceQuote(doc: ProseMirrorNode, match: SearchMatch): boolean
 
 /** The literal matches of `text`, or null for a query that cannot be stored. */
 export function findMatches(doc: ProseMirrorNode, text: string, matchCase: boolean,
-  include?: (match: SearchMatch) => boolean): SearchResult | null {
-  return searchDocument(doc, { text, matchCase }, include);
+  include?: (match: SearchMatch) => boolean, wholeWord = false): SearchResult | null {
+  return searchDocument(doc, wholeWord ? { text, matchCase, wholeWord } : { text, matchCase }, include);
+}
+
+/** A line of the document around a match, for a hit list: up to `radius` characters each side of it, on one line. */
+export function snippet(doc: ProseMirrorNode, match: SearchMatch, radius = 30): string {
+  const block = doc.resolve(match.from);
+  if (!block.parent.isTextblock) return "";
+  const text = block.parent.textBetween(0, block.parent.content.size, " ", " ");
+  const at = Math.max(0, block.parentOffset);
+  const length = match.field ? 0 : match.to - match.from;
+  const before = text.slice(Math.max(0, at - radius), at);
+  const after = text.slice(at + length, at + length + radius);
+  const hit = match.field ? "" : text.slice(at, at + length);
+  return `${at > radius ? "…" : ""}${before}${hit}${after}${at + length + radius < text.length ? "…" : ""}`.replace(/\s+/gu, " ").trim();
 }
 
 /** The same result without the matches inside source quotes. */

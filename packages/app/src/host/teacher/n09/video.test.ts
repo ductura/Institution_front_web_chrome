@@ -10,7 +10,7 @@ type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
   ({ entry: "change", index, kind: removed !== "" && inserted === "" ? "delete" : "insert", source, before, after, removed, inserted });
 
-const LONG = "Izmišljena rečenica koja je dulja od praga.";
+const LONG = "Sintetična rečenica koja je dulja od praga.";
 
 describe("sessionPieces", () => {
   const short = (p: ReturnType<typeof sessionPieces>) => p.map((x) => (x.kind === "gap" ? [x.kind, x.gap, x.first] : [x.kind, x.text, x.first, x.last, x.apart]));
@@ -232,7 +232,7 @@ describe("railMarksOf: the three kinds of mark on the rail", () => {
     change(3, "editor", "x", "novo", "star", "novo"),
     change(4, "editor", "novo", "novoa", "", "a"),
     change(5, "editor", "novoa", "novza", "o", "z"),
-    change(6, "paste", "no", "Izmišljeno", "no", "Izmišljeno"),
+    change(6, "paste", "no", "Sintetično", "no", "Sintetično"),
   ]]]);
 
   it("keeps paste and deletion as marksOf has them and derives a replacement from a typed change that removes and inserts", () => {

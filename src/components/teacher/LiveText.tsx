@@ -27,7 +27,7 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import type { CanonicalDocumentV4, DocumentNode, DocumentSource } from "@/domain/document";
+import type { CanonicalDocumentV4Plus, DocumentNode, DocumentSource } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { ageWords, liveAge, withWhen } from "./live-age";
@@ -175,7 +175,7 @@ export type LiveTextProps = {
   /** The teacher's selection, to comment on it (B-10). Handlers never enter the markup. */
   onSelect?: () => void;
   /** The app host supplies its rich v4 renderer inside the verified live sheet. */
-  renderV4?: (document: CanonicalDocumentV4, marks: readonly TextRange[]) => ReactNode;
+  renderV4?: (document: CanonicalDocumentV4Plus, marks: readonly TextRange[]) => ReactNode;
   /** The app host's read-only editor sheet for a text of any version (dio 0); before `renderV4` and the blocks here. */
   renderText?: (document: LiveTextDocument, marks: readonly TextRange[]) => ReactNode;
   /** The workspace shell already contains the status and the shared sheet theme switch. */
@@ -200,7 +200,7 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
       h(Block, { key: node.id, node, ranges: marks.filter((r) => r.nodeId === node.id), doc });
     // Consecutive bullet items are one list, quote paragraphs one block quote (E1).
     // A v3 block has the same four types; only its children differ, which Block reads.
-    text = renderText ? renderText(doc, marks) : doc.schemaVersion === 4
+    text = renderText ? renderText(doc, marks) : doc.schemaVersion === 4 || doc.schemaVersion === 5
       ? (renderV4 ? renderV4(doc, marks) : commentBlocks(doc).map(block))
       : blockRuns(doc.nodes as readonly DocumentNode[]).map((run) =>
         run.kind === "list" ? h("ul", { key: run.items[0]!.id }, ...run.items.map(block))

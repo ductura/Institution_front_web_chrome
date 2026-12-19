@@ -1,3 +1,4 @@
+import { isUnnumberedSection } from "./section-key";
 import type { HeadingLevel, NodeId, VersionedDocument } from "./schema";
 
 /**
@@ -18,10 +19,23 @@ import type { HeadingLevel, NodeId, VersionedDocument } from "./schema";
 export type ChapterProfile = {
   /** The label of a chapter from its path, e.g. `[1, 2]`. */
   readonly label: (path: readonly number[]) => string;
+  /**
+   * True for a heading that takes no number and does not raise a counter (declaration, contents,
+   * abstract, references and the like). Absent: every heading is numbered, the old behaviour that
+   * the table of contents, cross references and export rely on. Such a chapter has an empty path
+   * and the number "".
+   */
+  readonly unnumbered?: (title: string) => boolean;
 };
 
 /** "1", "1.1", "1.1.1": an editor setting, no claim about the FPZG form (D-229). */
 export const NEUTRAL_CHAPTER_PROFILE: ChapterProfile = { label: (path) => path.join(".") };
+
+/** The sample work's numbering: front and back matter is not numbered (ED-OGL-2). */
+export const SKIP_FRONT_BACK_CHAPTER_PROFILE: ChapterProfile = {
+  label: NEUTRAL_CHAPTER_PROFILE.label,
+  unnumbered: isUnnumberedSection,
+};
 
 export type Chapter = {
   /** The heading's block id. */
@@ -64,11 +78,33 @@ export function deriveChapters(
   // its highest level, "1", "2", not "0.1", "0.2". The path keeps the levels; only the label drops the
   // levels no heading of the work uses.
   let shallowest = 3;
-  for (const node of document.nodes) if (node.type === "heading") shallowest = Math.min(shallowest, node.level);
+  const skips = (node: { children: readonly { text: string }[] }): boolean =>
+    profile.unnumbered?.(node.children.map((child) => child.text).join("").trim()) === true;
+  for (const node of document.nodes) {
+    if (node.type === "heading" && !skips(node)) shallowest = Math.min(shallowest, node.level);
+  }
 
   for (const node of document.nodes) {
     if (node.type !== "heading") {
       own.push(node.id);
+      continue;
+    }
+    const title = node.children
+      .map((child) => child.text)
+      .join("")
+      .trim();
+    if (skips(node)) {
+      // Front and back matter: no number, no counter raised or reset, no parent for the next heading.
+      own = [];
+      chapters.push({
+        blockId: node.id,
+        level: node.level,
+        path: [],
+        number: "",
+        title,
+        parentId: nearest(latest, node.level - 1),
+        ownBlockIds: own,
+      });
       continue;
     }
     const depth = node.level - 1;
@@ -85,10 +121,7 @@ export function deriveChapters(
       level: node.level,
       path,
       number: profile.label(path.slice(shallowest - 1)),
-      title: node.children
-        .map((child) => child.text)
-        .join("")
-        .trim(),
+      title,
       parentId: nearest(latest, depth),
       ownBlockIds: own,
     });
@@ -104,3 +137,4 @@ function nearest(latest: readonly (NodeId | null)[], depth: number): NodeId | nu
   }
   return null;
 }
+

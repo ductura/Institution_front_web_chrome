@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-10 (NF2-P10, ASIST-1..9): the Asistent card asks, records and shows the conversation.
 // Invented assignment, invented server: the request route answers as the contract says and the
 // conversation route returns what was recorded.
@@ -12,11 +13,11 @@ const CONV = "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f";
 const SCOPE = "d".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0010";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
-const ANSWER = "Izmišljeni odgovor: rečenica je jasna, zarez nakon uvoda nije potreban.";
+const ANSWER = "Ogledni odgovor: rečenica je jasna, zarez nakon uvoda nije potreban.";
 
 const noticeBody = (over: Record<string, unknown> = {}) => ({
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni esej o gradskim vrtovima",
-  instructions: "Opišite izmišljeni vrt.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni esej o gradskim vrtovima",
+  instructions: "Opišite ogledni vrt.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["formatting", "proofreading", "transcription"], evidenceProfile: "basic",
   wordMin: 500, wordMax: 1500, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z", ...over,
@@ -36,11 +37,11 @@ async function server(page: Page, notice: unknown, replies: Reply[]): Promise<Se
   const state: Server = { requests: [], replies };
   const recorded: { seq: number; role: string; content: string }[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni esej o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni esej o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -85,12 +86,19 @@ async function selectAssistant(page: Page) {
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
+// ED-OGL-5 (sample `assistPane`): the Pomoćnik panel keeps one row, "Pitaj asistenta"; the chat opens in its window.
+async function openEntry(page: Page) {
+  await page.locator('[data-entry="assistant-chat"]').click();
+  await expect(page.getByRole("dialog", { name: "Pitaj asistenta" })).toBeVisible();
+}
+
 async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = [], pick: string | null = "formatting") {
   const state = await server(page, notice, replies);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await selectAssistant(page);
+  await openEntry(page);
   const chat = page.locator("[data-assistant-chat]");
   await expect(chat).toBeVisible({ timeout: 15_000 });
   // ED-D-SVRHE-PREKIDACI: nothing is picked for the student; the tests pick a purpose on the grid.
@@ -110,7 +118,7 @@ test.describe("ED-10 Asistent", () => {
     await expect(chat.getByLabel("Upit Asistentu")).toHaveCount(0);
     await grid.getByRole("button", { name: /^Lektura/ }).click();
     const field = chat.getByLabel("Upit Asistentu");
-    await field.fill("Je li ova izmišljena rečenica jasna?");
+    await field.fill("Je li ova ogledna rečenica jasna?");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByRole("status").filter({ hasText: "Asistent je odgovorio." })).toBeAttached();
     await expect(chat.getByText(ANSWER)).toBeVisible();
@@ -120,7 +128,7 @@ test.describe("ED-10 Asistent", () => {
     expect(state.requests).toHaveLength(1);
     expect(state.requests[0]!.body).toEqual({
       assignmentId: ID, conversationId: null, purposeCatalogVersion: 1, purposeKey: "proofreading",
-      paragraph: "Je li ova izmišljena rečenica jasna?",
+      paragraph: "Je li ova ogledna rečenica jasna?",
     });
     expect(state.requests[0]!.key).toMatch(/^[0-9a-f-]{36}$/);
   });
@@ -128,10 +136,10 @@ test.describe("ED-10 Asistent", () => {
   test("the next question continues the conversation; Novi razgovor starts a new one", async ({ page }) => {
     const { chat, state } = await openChat(page);
     const field = chat.getByLabel("Upit Asistentu");
-    await field.fill("Prvo izmišljeno pitanje");
+    await field.fill("Prvo ogledno pitanje");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText(ANSWER)).toBeVisible();
-    await field.fill("Drugo izmišljeno pitanje");
+    await field.fill("Drugo ogledno pitanje");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText("2 upita")).toBeVisible();
     expect(state.requests[1]!.body.conversationId).toBe(CONV);
@@ -166,11 +174,11 @@ test.describe("ED-10 Asistent", () => {
 
   test("a failed answer keeps the question; Pokušaj ponovno repeats it with the same key", async ({ page }) => {
     const { chat, state } = await openChat(page, noticeBody(), [{ status: 503, json: { error: "unavailable" } }]);
-    await chat.getByLabel("Upit Asistentu").fill("Izmišljeno pitanje koje ne stigne");
+    await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje koje ne stigne");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     const alert = chat.getByRole("alert");
     await expect(alert).toContainText("Asistent trenutačno ne odgovara.");
-    await expect(chat.getByLabel("Upit Asistentu")).toHaveValue("Izmišljeno pitanje koje ne stigne");
+    await expect(chat.getByLabel("Upit Asistentu")).toHaveValue("Ogledno pitanje koje ne stigne");
     await alert.getByRole("button", { name: "Pokušaj ponovno" }).click();
     await expect(chat.getByText(ANSWER)).toBeVisible();
     expect(state.requests).toHaveLength(2);
@@ -179,7 +187,7 @@ test.describe("ED-10 Asistent", () => {
 
   test("another purpose after a failed answer is a new question with a new key", async ({ page }) => {
     const { chat, state } = await openChat(page, noticeBody(), [{ status: 503, json: { error: "unavailable" } }]);
-    await chat.getByLabel("Upit Asistentu").fill("Izmišljeno pitanje koje ne stigne");
+    await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje koje ne stigne");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByRole("alert")).toContainText("Asistent trenutačno ne odgovara.");
     await chat.getByRole("button", { name: "Svrhe", exact: true }).click();
@@ -198,7 +206,7 @@ test.describe("ED-10 Asistent", () => {
     // Registered last, so it wins over the conversation route of server(): the read waits for the gate.
     await page.route(`**/api/v1/student/assistant/conversations/${CONV}`, async (route) => { await gate; await route.fallback(); });
     const field = chat.getByLabel("Upit Asistentu");
-    await field.fill("Izmišljeno pitanje sa sporim čitanjem");
+    await field.fill("Ogledno pitanje sa sporim čitanjem");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect.poll(() => state.requests.length).toBe(1);
     await expect(field).toBeDisabled();
@@ -213,9 +221,9 @@ test.describe("ED-10 Asistent", () => {
   test("an in-progress answer keeps the request: asking again repeats the same key", async ({ page }) => {
     const { chat, state } = await openChat(page, noticeBody(), [settled("in_progress")]);
     const field = chat.getByLabel("Upit Asistentu");
-    await field.fill("Izmišljeno pitanje koje još traje");
+    await field.fill("Ogledno pitanje koje još traje");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
-    await expect(field).toHaveValue("Izmišljeno pitanje koje još traje");
+    await expect(field).toHaveValue("Ogledno pitanje koje još traje");
     await expect(field).toBeEnabled();
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText(ANSWER)).toBeVisible();
@@ -228,17 +236,19 @@ test.describe("ED-10 Asistent", () => {
     await page.setViewportSize({ width: 390, height: 900 });
     const { chat, state } = await openChat(page, noticeBody(), [completed(), { status: 503, json: { error: "unavailable" } }]);
     const field = chat.getByLabel("Upit Asistentu");
-    await field.fill("Prvo izmišljeno pitanje");
+    await field.fill("Prvo ogledno pitanje");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText(ANSWER)).toBeVisible();
-    await field.fill("Drugo izmišljeno pitanje koje ne stigne");
+    await field.fill("Drugo ogledno pitanje koje ne stigne");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByRole("alert")).toContainText("Asistent trenutačno ne odgovara.");
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-assistant-chat]")).toHaveCount(0);
-    await selectAssistant(page);
+    // Escape closes only the chat window; the side drawer stays under it, with the Pomoćnik tab selected.
+    if (!(await page.locator('[data-entry="assistant-chat"]').isVisible())) await selectAssistant(page);
+    await openEntry(page);
     const again = page.locator("[data-assistant-chat]");
-    await expect(again.getByLabel("Upit Asistentu")).toHaveValue("Drugo izmišljeno pitanje koje ne stigne");
+    await expect(again.getByLabel("Upit Asistentu")).toHaveValue("Drugo ogledno pitanje koje ne stigne");
     await again.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(again.getByText("2 upita")).toBeVisible();
     expect(state.requests).toHaveLength(3);
@@ -257,7 +267,7 @@ test.describe("ED-10 Asistent", () => {
 
   test("the usage limit stops new questions, without a number", async ({ page }) => {
     const { chat } = await openChat(page, noticeBody(), [settled("budget_exceeded")]);
-    await chat.getByLabel("Upit Asistentu").fill("Izmišljeno pitanje");
+    await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText("Dosegnuto je ograničenje uporabe.")).toBeVisible();
     await expect(chat.getByRole("button", { name: "Pošalji Asistentu" })).toHaveCount(0);
@@ -266,7 +276,7 @@ test.describe("ED-10 Asistent", () => {
 
   test("a switched-off Asistent says so", async ({ page }) => {
     const { chat } = await openChat(page, noticeBody(), [settled("ai_disabled")]);
-    await chat.getByLabel("Upit Asistentu").fill("Izmišljeno pitanje");
+    await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje");
     await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
     await expect(chat.getByText("Asistent trenutačno nije uključen.")).toBeVisible();
     await expect(chat.getByRole("button", { name: "Pošalji Asistentu" })).toHaveCount(0);
@@ -293,7 +303,7 @@ test.describe("ED-10 Asistent", () => {
     await chat.locator('[data-purpose="proofreading"]').focus();
     await page.keyboard.press("Enter");
     await expect(chat.getByLabel("Upit Asistentu")).toBeFocused();
-    await page.keyboard.type("Izmišljeno pitanje s tipkovnice");
+    await page.keyboard.type("Ogledno pitanje s tipkovnice");
     await page.keyboard.press("Tab");
     await expect(chat.getByRole("button", { name: "Pošalji Asistentu" })).toBeFocused();
     await page.keyboard.press("Enter");
@@ -305,9 +315,11 @@ test.describe("ED-10 Asistent", () => {
   for (const width of [390, 1280]) {
     for (const theme of ["dark", "light"] as const) {
       test(`axe ${width} ${theme}`, async ({ page }) => {
+        // The window's scan alone takes about 10 s; the full run's parallel workers slow it, so it gets twice the default.
+        test.setTimeout(60_000);
         await page.setViewportSize({ width, height: 900 });
         const { chat } = await openChat(page, noticeBody(), [settled("provider_failed", CONV)]);
-        await chat.getByLabel("Upit Asistentu").fill("Izmišljeno pitanje");
+        await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje");
         await chat.getByRole("button", { name: "Pošalji Asistentu" }).click();
         await expect(chat.getByRole("alert")).toBeVisible();
         await expect(chat.getByText("Razgovori (1)")).toBeVisible();
