@@ -15,6 +15,7 @@ import { useDetails } from "./details";
 import { heroDay, leafDate, protoDateTime, relativeDateTime, rowClock, shortDate, shortDateTime } from "./format";
 import { useAppearance } from "../../settings/display/Appearance";
 import { Guide } from "./Guide";
+import { SemesterLoad } from "./SemesterLoad";
 import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
 import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
@@ -433,6 +434,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
           </>
         )}
       </div>
+      {/* STU-OPTERECENJE-WEB: after the list, from every row (not the search or the filter). */}
+      <SemesterLoad rows={rows} now={now} />
     </section>
   );
 }
