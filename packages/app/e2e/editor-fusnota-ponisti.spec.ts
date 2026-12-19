@@ -67,7 +67,7 @@ const tableRows = (page: Page) => page.locator('[data-atom="table"]').first().lo
 /** Umetni, Fusnota in the empty last paragraph of the work. */
 async function insertNote(page: Page, text: string) {
   await lastParagraph(page).click();
-  await clickBarTool(page, "insert", /^Umetni ›/u);
+  await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
   await dialog.getByLabel("Tekst fusnote").fill(text);
