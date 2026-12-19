@@ -1,8 +1,8 @@
 "use client";
 
-// ED-CIJELI plan step 7 (prototype review2.js r2digest): "Sažetak rada na jednoj stranici" and the item
-// "Promjene od zadnjeg slanja" of the Pregled start screen. The summary is composed from the text as it is
-// now; the changes need a draft compare route, so they are shown disabled with the reason.
+// ED-CIJELI plan step 7 (prototype review2.js r2digest): "Sažetak rada na jednoj stranici" of the Pregled start
+// screen, composed from the text as it is now. WEB-PREGLED-PRAZNA-STANJA: it says only what it reads, with no line
+// about what it does not; the prototype's disabled "Promjene od zadnjeg slanja" row waits for a draft compare route.
 import { useMemo, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 
@@ -27,8 +27,6 @@ export function digestPlain(doc: ReviewDoc, range: Range): string {
     "",
     `${t.hypotheses}: ${d.hypotheses.join(", ") || t.hypothesesNone}`,
     `${t.conclusion}: ${d.conclusionStart || t.conclusionNone}`,
-    "",
-    `${t.unreadLabel}: ${t.unread}`,
   ].join("\n");
 }
 
@@ -64,7 +62,6 @@ export function WorkDigestButton({ doc, wordRange }: { doc: ReviewDoc; wordRange
                 <tbody>{d.rows.map((r) => <tr key={r.title}><th scope="row">{r.title}</th><td>{thousands(r.words)}</td><td>{r.citations}</td></tr>)}</tbody>
               </table>
             )}
-            <p role="note"><strong>{t.unreadLabel}</strong> {t.unread}</p>
             <p>{t.note}</p>
             {note !== "" && <p role="status">{note}</p>}
           </div>
@@ -74,16 +71,3 @@ export function WorkDigestButton({ doc, wordRange }: { doc: ReviewDoc; wordRange
   );
 }
 
-/** "Promjene od zadnjeg slanja": disabled until the server can compare the draft with the last sent text. */
-export function ChangesSinceSend() {
-  return (
-    <div data-changes-since-send="">
-      {/* The prototype's `.r2tool` row: a dot, the title with its note, nothing to open while the compare is missing. */}
-      <div className="r2tool" aria-disabled="true">
-        <span className="s dot" aria-hidden="true" />
-        <span className="r2tl"><b>{t.changes}</b><small id="changes-since-send-note">{t.changesNote}</small></span>
-      </div>
-      <details><summary>{t.changesMore}</summary><p>{t.changesHint}</p></details>
-    </div>
-  );
-}
