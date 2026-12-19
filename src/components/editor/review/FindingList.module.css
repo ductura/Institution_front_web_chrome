@@ -1,0 +1,10 @@
+/* WEB-LEKTA-SAVJETI: the rows of Pregled's findings, after the sample paper (ogledni-rad editor.css: .entry rows divided by
+   var(--line), .amber = var(--gold), .muted, .infoBox p for the reason). The colours fall back to the editor tokens where the
+   sample's names are not set (outside a dialog). */
+.list { list-style: none; margin: 10px 0 14px; padding: 0; }
+.item { padding: 13px 6px; border-bottom: 1px solid var(--line, var(--rule)); overflow-wrap: anywhere; min-width: 0; }
+.item:first-child { border-top: 1px solid var(--line, var(--rule)); }
+.title { color: var(--text, var(--ink)); font-size: 15.04px; font-weight: 540; }
+.advice { color: var(--gold, var(--accent)); font-size: 12.88px; }
+.required { color: var(--exercise-danger, var(--error)); font-size: 12.88px; }
+.reason { font-size: 14.4px; line-height: 1.5; color: var(--sub, var(--ink-2)); margin: 4px 0 6px; }

@@ -21,6 +21,7 @@ import type { SessionRole } from "../../../src/client/api.ts";
 import { BASE, type Base } from "./bases";
 import { studentDataExportMessages } from "./host/institution/student-data-export/messages.hr";
 import { studentDataDownloadMessages } from "./host/public/student-data-download/messages.hr";
+import { archiveText } from "./host/student/portfolio/archive-messages.hr";
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
@@ -48,7 +49,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, CONSOLE_LOG, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 import { topologyPageMessages } from "./host/operator/topology/pageMessages.hr";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
@@ -62,6 +63,7 @@ import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr"
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { alarmsMessages } from "./host/operator/alarms/messages.hr";
 import { eventsMessages } from "./host/operator/events/messages.hr";
+import { consoleLogMessages } from "./host/operator/console-log/messages.hr";
 import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
@@ -77,6 +79,7 @@ import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
 import { SECURITY_CONTACT_PATH, securityContactPage } from "./host/legal/security-contact";
 import { INFO_PAGES } from "./host/public/pages/content.hr";
+import { rubricAnalyticsMessages } from "./host/teacher/rubric-analytics/messages.hr";
 import { isOldAddress, movedAddress, sharedMovedAddress } from "./host/addresses";
 
 export {  type Base } from "./bases";
@@ -152,7 +155,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, ALARMS, APP_SWITCH, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, ALARMS, APP_SWITCH, CONSOLE_LOG, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -211,6 +214,8 @@ export const PAGES: readonly Page[] = [
   { path: "/student/moji-kolegiji/[courseId]", label: coursePageText.title, kind: "pending", roles: ["student"], current: "/student/moji-kolegiji" },
   // WEB-1404: the student's request for a mentor; in the rail only for final-year students (nav.ts, Daniel 3. 12.).
   { path: "/student/zahtjev-za-mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // NF-S-ARHIVA-WEB: "Moja arhiva", the student's own works also of closed courses; reached from the bell's retention_warning.
+  { path: "/student/moji-zadaci/arhiva", label: archiveText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V19-DNEVNIK-MENTOR: the mentor's side of the journal, entered from N-16 by a link.
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
@@ -255,6 +260,8 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/moji-kolegiji/[courseId]/popis-studenata", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).
   { path: "/nastavnik/moji-kolegiji/[courseId]/grupe/[grupa]", label: groupOverviewMessages.titleFallback, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
+  // NTE-NOV-3: "Analitika rubrike" of one assignment, reached from the group overview.
+  { path: "/nastavnik/moji-kolegiji/[courseId]/rubrika/[assignmentId]", label: rubricAnalyticsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // FUN-BANKA-WEB-STRANICA: the teacher's own comment bank, without opening a work.
   { path: "/nastavnik/banka-komentara", label: bankPageMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
@@ -341,6 +348,8 @@ export const PAGES: readonly Page[] = [
   { path: INFRASTRUCTURE, label: infrastructureMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INFRASTRUCTURE },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
   { path: OPERATOR_LOG, label: operatorLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_LOG },
+  // KONZ-PRIKAZ-WEB: the console's log of actions; the server decides who may read it.
+  { path: CONSOLE_LOG, label: consoleLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSOLE_LOG },
   // NF-O-ALARMI-WEB: the alarms and incidents, reached from the state of the system.
   { path: ALARMS, label: alarmsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: ALARMS },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },

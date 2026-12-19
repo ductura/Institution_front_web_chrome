@@ -41,15 +41,23 @@ async function fakeServer(page: Page, me: Me) {
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/muted-kinds/all", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
+  await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ notifications: [], nextBefore: null }) }));
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
   await page.route("**/api/v1/profile/interface-locale", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locale: null }) }));
+  // POST-WEB-PRECACI-LOGIKA: the shell's shortcuts read the person's own settings; none is saved here (the defaults hold).
+  await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [] } }));
   // WEB-POSTAVKE-PROFIL: the shell's avatar reads the person's state and picture; none is set here.
   await page.route("**/api/v1/profile/presence", (route) => route.fulfill({ json: { status: null } }));
   await page.route("**/api/v1/me/profile-photo", (route) => route.fulfill({ json: { photo: null } }));
+  // IDE-2FA-WEB-LOGIKA: the shell reads the second factor once signed in; these accounts need none and have none.
+  await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: {
+    required: false, totp: "none", webauthn: false, confirmed: false, recoveryCodesLeft: 0, locked: false,
+  } }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ready) }));
   // WEB-2102/WEB-2103/WEB-2105: the student's pages also read the state of each work; none is started here.

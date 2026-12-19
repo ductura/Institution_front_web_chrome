@@ -35,6 +35,9 @@ import { AppearanceButton } from "./settings/display/Appearance";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
+import { startRedirect } from "./shell/start-page";
+import { useStartPage } from "./shell/use-start-page";
+import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -91,15 +94,23 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const frameRole = role === "student" || role === "teacher" ? role : null;
   const standalone = withoutShell(screenRoute, frameRole);
   const face = useOwnFace(signedIn !== null && !standalone);
+  // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
+  const secondFactor = useSecondFactorGate(signedIn !== null);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
     if (signedIn !== null) syncFromServer();
   }, [signedIn, syncFromServer]);
 
+  // POST-WEB-ZADANI-PRIKAZI-IZGLED: the plain entry ("/") leads to the person's own page after sign-in once the
+  // personal settings answered; a direct link is never replaced (startRedirect).
+  const atEntry = signedIn !== null && route === "/" && role !== null;
+  const start = useStartPage(atEntry);
+  const holdEntry = atEntry && !start.settled;
+  const entryTo = atEntry && start.settled ? startRedirect({ route, role, institutionSlug, value: start.value }) : null;
   useEffect(() => {
-    if (resolved?.kind === "redirect") navigate(resolved.to, true);
-  }, [resolved, navigate]);
+    if (resolved?.kind === "redirect" && !holdEntry) navigate(entryTo ?? resolved.to, true);
+  }, [resolved, navigate, holdEntry, entryTo]);
 
   // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
   useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
@@ -119,6 +130,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     if (context !== null) return <InstitutionLoading context={context} locale={catalogues.locale} />;
   }
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
+  if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
+  if (secondFactor.gate !== "pass") return <SecondFactorScreen gate={secondFactor.gate} recheck={secondFactor.recheck} />;
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side

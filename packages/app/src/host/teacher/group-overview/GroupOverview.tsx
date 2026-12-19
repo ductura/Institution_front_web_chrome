@@ -11,6 +11,7 @@ import { goToSignIn } from "../../../../../../src/client/api";
 import { groupOverview, groupPath, stateWords, type GroupOverview as Overview } from "./model";
 import { groupOverviewMessages as text } from "./messages.hr";
 import { courseSlot } from "../../student/home/desk";
+import { rubricAnalyticsPath } from "../rubric-analytics/model";
 
 /**
  * "Pregled grupe" (FUN-GRUPA-WEB): one page per group over the roster the teacher of the group already reads (N-04).
@@ -59,7 +60,7 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
             <TaskCardList>
               {overview.assignments.map((a) => (
                 <TaskCard key={a.assignmentId} as="li" slot={slot} marks={{ "data-testid": "grupa-zadatak" }}
-                  title={<span className="title">{a.label}</span>}
+                  title={<a className="title" data-testid="grupa-rubrika" href={appHref(base, rubricAnalyticsPath(courseId, a.assignmentId, group))}>{a.label}</a>}
                   meta={`${text.submittedCount(a.submitted)}. ${text.notSubmittedCount(a.notSubmitted)}.${a.unknown > 0 ? ` ${text.unknownCount(a.unknown)}.` : ""}`} />
               ))}
             </TaskCardList>

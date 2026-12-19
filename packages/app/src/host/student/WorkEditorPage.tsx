@@ -10,6 +10,7 @@
 // (B-8); no save state is claimed while no journal is open.
 import { notFound, useRouter } from "next/navigation";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { trackVisualViewport } from "../editor/shell/visual-viewport";
 
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
@@ -89,7 +90,6 @@ import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
 import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
-import { startWorkText } from "./start-work/messages.hr";
 import { readTemplate } from "./start-work/template-port";
 import { startContentFor } from "./start-work/template";
 import { workKindOf } from "../slides/editor/work-kind";
@@ -104,6 +104,7 @@ import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
 import { SentenceLengthDialog } from "../editor/ogl-alati/SentenceLengthDialog";
 import { SampleADialogsHost } from "../editor/ogl-naredbe-a/SampleADialogs";
+import { requestSampleA } from "../../../../../src/components/editor/commands/sample-a-request.ts";
 import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
@@ -116,6 +117,8 @@ import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
+// ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
+const openStyleDialog = () => { requestSampleA("style"); };
 const UNREACHED = { ok: false, status: 0 } as const;
 
 /** What the sheet holds when no editor is mounted. */
@@ -188,6 +191,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   // WEB-NASLOVI-SVE: the tab reads "<naziv rada> — Pisanje" once the work is read.
   const [name, setName] = useState<string | null>(null);
   usePageTitle(workTitle(name, useLocale().app.host.titleWriting));
+  useEffect(() => trackVisualViewport(), []);
   useEffect(() => {
     let live = true;
     if (attempt > 0) setShown({ kind: "loading" });
@@ -268,9 +272,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           kind: "page",
           node: <ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
             <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
-            startContent={startContentFor(readTemplate, startWorkText.titleFields)}
+            startContent={startContentFor(readTemplate)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
-            toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
+            toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}

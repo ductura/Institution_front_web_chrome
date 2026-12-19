@@ -128,11 +128,12 @@ describe("navFor", () => {
   });
 
   // Figma 7. 12.: the operator has a bar of its own; the faculty's pages are not on it. MI-ALATI-WEB adds the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board of the servers' load.
-  it("gives the operator its own flat bar of nine places, none of them a faculty page", () => {
+  it("gives the operator its own flat bar of ten places, none of them a faculty page", () => {
     expect(navFor("operator")).toEqual([
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota" },
       { href: "/operater/dogadaji", label: "Događaji sustava" },
       { href: "/operater/dnevnik-operatera", label: "Dnevnik radnji operatera" },
+      { href: "/operater/dnevnik-konzole", label: "Dnevnik radnji konzole" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava" },
       { href: "/operater/infrastruktura", label: "Infrastruktura" },
@@ -170,6 +171,7 @@ describe("navFor", () => {
       { href: "/operater/mjerila-pilota", label: "Mjerila pilota", group: "more" },
       { href: "/operater/dogadaji", label: "Događaji sustava", group: "more" },
       { href: "/operater/dnevnik-operatera", label: "Dnevnik radnji operatera", group: "more" },
+      { href: "/operater/dnevnik-konzole", label: "Dnevnik radnji konzole", group: "more" },
       { href: "/operater/sigurnosni-kljuc", label: "Sigurnosni ključ", group: "more" },
       { href: "/operater/stanje-sustava", label: "Stanje sustava", group: "more" },
       { href: "/operater/infrastruktura", label: "Infrastruktura", group: "more" },

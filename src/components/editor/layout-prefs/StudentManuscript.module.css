@@ -187,7 +187,13 @@
 }
 
 /* ED-OGL-2: the sample work's #toast (editor.css L168) around the shared ToastRegion, without touching packages/ui:
-   60 px above the foot, a raised surface on --line2, 12 px corners, 12 px by 16 px inside. */
+   60 px above the foot, a raised surface on --line2, 12 px corners, 12 px by 16 px inside.
+   The wrapper is the shell's last child, and the framed shell puts every child in the stage cell (Layout.module.css
+   ".app.framed > *"), so a box of its own would lie over the sheet and take its clicks; it keeps no box. */
+.sampleToast {
+  display: contents;
+}
+
 .sampleToast > section {
   bottom: 60px;
 }

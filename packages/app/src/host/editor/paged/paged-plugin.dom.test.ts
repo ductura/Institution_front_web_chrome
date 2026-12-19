@@ -108,8 +108,13 @@ describe("page gaps", () => {
 });
 
 describe("the choice", () => {
-  it("opens separated sheets by default and respects explicit A4 and continuous choices", () => {
+  it("opens the Word A4 page by default and respects explicit sheet and continuous choices", () => {
     window.localStorage.removeItem("ductura:editor:paged");
+    expect(readPageView()).toBe("a4");
+    // The former default was stored as "paper"; it was never a deliberate choice, so it opens A4 as well.
+    window.localStorage.setItem("ductura:editor:paged", "paper");
+    expect(readPageView()).toBe("a4");
+    keepPageView("paper");
     expect(readPageView()).toBe("paper");
     window.localStorage.setItem("ductura:editor:paged", "1");
     expect(readPageView()).toBe("a4");

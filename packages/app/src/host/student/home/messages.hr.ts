@@ -140,11 +140,11 @@ export const homeText = {
   // Daniel 4. 12. (9): the card opens in place on the task's instructions, read once when first opened.
   details: "Upute i plan",
   detailsFor: "Upute i plan zadatka: {title}",
-  // FUN-MOJ-PLAN: the student's own steps for a task, kept in this browser only.
+  // FUN-MOJ-PLAN, STU-PLAN-WEB: the student's own steps for a task, kept with the student's account.
   plan: {
     heading: "Moj plan",
-    note: "Koraci su samo Vaši i spremaju se u ovom pregledniku.",
-    temporary: "Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice.",
+    note: "Koraci su samo Vaši i spremaju se uz Vaš račun.",
+    temporary: "Promjene plana nisu spremljene na poslužitelju i vrijede samo dok je stranica otvorena.",
     listLabel: "Koraci plana",
     inputLabel: "Novi korak",
     inputPlaceholder: "Što je sljedeće?",
@@ -168,6 +168,29 @@ export const homeText = {
     addStepsFor: "Dodaj korake u plan: {title}",
     // The day the student plans to work on a step; the deadline of the task does not change.
     dayFor: "Dan rada za korak: {text}",
+    // STU-PLAN-WEB: the automatic plan worked backwards from the deadline and the word goal.
+    suggest: "Predloži korake do roka",
+    suggestedStep: "Doći do {words} riječi",
+    suggestion: {
+      added: "Predloženi koraci dodani su na kraj plana. Plan ne mijenja rok.",
+      none_added: "Predloženi koraci već su u planu.",
+      deadline_passed: "Rok je prošao, pa nema prijedloga koraka.",
+      no_goal: "Zadatak nema zadan broj riječi, pa nema prijedloga koraka.",
+      unavailable: "Prijedlog koraka trenutačno nije dostupan.",
+    },
+  },
+  // STU-OPTERECENJE-WEB: the semester's load by week and the clashes of deadlines; the deadlines never move.
+  load: {
+    heading: "Opterećenje semestra",
+    note: "Rokovi po tjednima, od ovog tjedna do posljednjeg roka. Prikaz ne mijenja nijedan rok.",
+    weeksLabel: "Rokovi po tjednima",
+    week: "{week}: {deadlines}, za predaju {open}.",
+    noDeadline: "bez rokova",
+    crowded: "Gust tjedan.",
+    clashLabel: "Rokovi koji se preklapaju",
+    clashWeek: "U tjednu {week} imate {count}: {titles}.",
+    clashClose: "Rokovi zadataka „{first}” i „{second}” razmaknuti su manje od {hours} sati.",
+    noClash: "Nijedan rok se ne preklapa s drugim.",
   },
   // FUN-MOJ-TJEDAN: the weekly overview of deadlines and the student's own planned steps.
   week: {

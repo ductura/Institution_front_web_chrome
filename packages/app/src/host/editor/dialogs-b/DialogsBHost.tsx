@@ -127,7 +127,7 @@ export function DialogsBHost({ workId }: { workId: string }) {
     const tick = () => {
       const s = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setLeft(s);
-      if (s === 0) { setDeadline(null); setDone(true); if (focused) { requestFocusMode(); setFocused(false); } }
+      if (s === 0) { setDeadline(null); setDone(true); if (focused) { requestFocusMode(document, false); setFocused(false); } }
     };
     tick();
     const id = window.setInterval(tick, 1000);
@@ -140,7 +140,7 @@ export function DialogsBHost({ workId }: { workId: string }) {
     document.title = `${clock(left)} ${before}`;
     return () => { document.title = before; };
   }, [deadline, left]);
-  const stop = () => { setDeadline(null); if (focused) { requestFocusMode(); setFocused(false); } };
+  const stop = () => { setDeadline(null); if (focused) { requestFocusMode(document, false); setFocused(false); } };
   return (
     <>
       <StatsDialog open={stats} onClose={() => setStats(false)} />

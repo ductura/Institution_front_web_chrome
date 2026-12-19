@@ -153,6 +153,8 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="comment"], [data-tool="comment"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/comment.svg"); mask-image: url("./tool-icons/comment.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="hole"], [data-tool="hole"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/hole.svg"); mask-image: url("./tool-icons/hole.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="focus"], [data-tool="focus"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/focus.svg"); mask-image: url("./tool-icons/focus.svg"); }
+/* ED-OGL-15: in focus mode the same button leaves it, with the sample's Minimize (workspace.js:99). */
+:root[data-editor-look] [data-editor-chrome] [data-tool="focus"][data-focus-on]::before { -webkit-mask-image: url("./tool-icons/focus-exit.svg"); mask-image: url("./tool-icons/focus-exit.svg"); }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);
@@ -413,6 +415,8 @@
 /* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
 [data-editor-look] .sheet[data-paged] > #fnlist { order: 3; }
 [data-editor-look] .sheet[data-paged] > #bib { order: 3; }
+/* ED-PAPIR-WORD: "Dodaj poglavlje" is the sample's #tail, at the end of the work, never above the title. */
+[data-editor-look] .sheet[data-paged] > [data-chapter-tail] { order: 4; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
@@ -422,6 +426,10 @@
 }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h2 { font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.17); font-weight: 700; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h3 { font-family: var(--pg-font); font-size: var(--pg-fs); font-weight: 700; line-height: inherit; }
+/* ED-PAPIR-WORD: Word's heading styles keep 12 pt before and 6 pt after (--pg-after is 6 pt on this page); the pagination
+   measures the margins with the block, so a heading moved to the next page takes its space with it. */
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror :is(h1, h2, h3) { margin: calc(var(--pg-after) * 2) 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror > :is(h1, h2, h3):first-child { margin-top: 0; }
 [data-editor-look] .sheet[data-paged] #bib, [data-editor-look] .sheet[data-paged] #fnlist { font-family: var(--pg-font); }
 
 /* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens. The title stays

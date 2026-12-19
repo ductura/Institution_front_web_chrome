@@ -27,8 +27,12 @@ const columns: DataTableColumn<BackupRow>[] = [
   },
 ];
 
-/** NF-O-KOPIJE-WEB: the last copy and the last restore test, with a warning when the copy is older than expected. */
-export default function BackupsCard() {
+/**
+ * NF-O-KOPIJE-WEB: the last copy and the last restore test, with a warning when the copy is older than expected.
+ * DIZ-STANJE-ISKRENO: on Stanje sustava the page's one "Osvježi stanje" mounts the card again, which reads the copies
+ * again, so there (`ownRetry={false}`) the card shows no second "Pokušajte ponovno" of its own.
+ */
+export default function BackupsCard({ ownRetry = true }: { ownRetry?: boolean } = {}) {
   const [state, setState] = useState<BackupsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -44,7 +48,7 @@ export default function BackupsCard() {
     return (
       <>
         <Card title={t.title} level={2} error={t.unavailable} />
-        <Button onClick={retry}>{t.retry}</Button>
+        {ownRetry && <Button onClick={retry}>{t.retry}</Button>}
       </>
     );
   }

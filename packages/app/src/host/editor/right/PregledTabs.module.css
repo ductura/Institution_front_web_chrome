@@ -1,0 +1,34 @@
+/* WEB-LEKTA-SAVJETI: the views of "Svi alati pregleda" as the sample paper's tab row (ogledni-rad editor.css .tabs:
+   text tabs in var(--sub), the current one in var(--text) with a 2px gold line under it). One row that scrolls sideways
+   instead of three wrapped rows of boxed buttons. */
+.tabs {
+  display: flex; flex-wrap: nowrap; gap: 26px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin;
+  margin: 0 0 18px; padding: 0 2px; border-bottom: 1px solid var(--line, var(--rule));
+  /* The right edge fades out so a cut tab reads as "more to the side", not as a broken label. */
+  mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+}
+.tabs:has(.tab:last-child[aria-pressed="true"]) { mask-image: none; }
+.tab {
+  position: relative; flex: none; padding: 10px 0 12px; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  color: var(--sub, var(--ink-2)); font: inherit; font-size: 14.96px; font-weight: 520;
+}
+.tab:hover { color: var(--text, var(--ink)); }
+.tab[aria-pressed="true"] { color: var(--text, var(--ink)); font-weight: 600; }
+.tab[aria-pressed="true"]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px; background: var(--gold, var(--accent));
+}
+.tab:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; border-radius: 4px; }
+.window > * + * { margin-top: 14px; }
+@media (max-width: 760px) { .tabs { gap: 20px; margin-inline: -4px; } }
+/* Motion from the sample only: its button transition (editor.css `button`, .16s) for the tab colour, the gold line
+   growing in, and the movement of its modal `open` keyframe (.15s, from 7px lower) for the view that a tab brings in. The sample turns
+   all of it off under prefers-reduced-motion (mobile.css), and so does this. */
+@media (prefers-reduced-motion: no-preference) {
+  .tab { transition: color 0.16s; }
+  .tab::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 4px;
+    background: var(--gold, var(--accent)); transform: scaleX(0); transition: transform 0.16s ease-out; }
+  .tab[aria-pressed="true"]::after { transform: scaleX(1); }
+  .window > :not(.tabs) { animation: viewIn 0.15s ease-out; }
+}
+/* Movement only: a fading view would be read at reduced contrast by anything that looks at it mid-way (axe in e2e). */
+@keyframes viewIn { from { transform: translateY(7px); } }

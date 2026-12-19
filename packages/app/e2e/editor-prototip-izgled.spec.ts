@@ -45,6 +45,15 @@ async function open(page: Page, workState: "not_started" | "in_progress" = "in_p
   return editor;
 }
 
+// ED-OGL-12: the style control is the sample's button named by the current style; it opens "Stil odlomka".
+const styleButton = (page: Page) => page.locator('[data-editor-chrome] button[data-toolbar-action="block"]:visible').first();
+async function setStyle(page: Page, name: "Tekst" | "Poglavlje") {
+  await styleButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Stil odlomka" });
+  await dialog.getByRole("button", { name: new RegExp(`^${name}`, "u") }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
 const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
 
 test.describe("ED-OGL-OSNOVA the editor look is in the first HTML", () => {
@@ -155,7 +164,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       if (width >= 1440) {
         const group = [
           chrome.locator('[data-toolbar-action="undo"]'), chrome.locator('[data-toolbar-action="redo"]'),
-          chrome.getByRole("combobox", { name: "Stil odlomka" }), chrome.locator('[data-toolbar-action="bold"]'),
+          chrome.locator('button[data-toolbar-action="block"]'), chrome.locator('[data-toolbar-action="bold"]'),
           chrome.locator('[data-toolbar-action="italic"]'),
           chrome.locator('[data-toolbar-action="bulletList"]'), chrome.locator('[data-toolbar-action="quote"]'), chrome.locator('button[data-tool="cite"]'),
           chrome.locator('button[data-tool="insert"]'), chrome.locator('button[data-tool="focus"]'),
@@ -169,7 +178,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       }
       if (width <= 640) {
         // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
-        await expect(chrome.getByRole("combobox", { name: "Stil odlomka" }).locator("option:checked")).toHaveText("Tekst");
+        // ED-OGL-12: the style control is the sample's button named by the current style, opening Stil odlomka.
+        await expect(chrome.locator('button[data-toolbar-action="block"]:visible').first()).toHaveText(/^Tekst/u);
         const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
         const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
         expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);
@@ -229,23 +239,24 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(heading).toHaveCount(0);
     await expect(entry).toHaveCount(0);
   });
-  test("1440: block style is one select, as the prototype", async ({ page }) => {
+  test("1440: block style is one control, the sample's button opening Stil odlomka", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
-    const style = page.getByRole("combobox", { name: "Stil odlomka" });
+    const style = styleButton(page);
     await expect(style).toBeVisible();
     // One control, not four buttons: no paragraph or heading button is left on the bar.
     await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
     // A new paragraph at the end of the text (the click may land in the work's title).
     await editor.click();
+    await expect(editor).toBeFocused();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Ogledni naslov poglavlja");
-    await expect(style).toHaveValue("paragraph");
-    await style.selectOption({ label: "Poglavlje" });
+    await expect(style).toHaveText(/^Tekst/u);
+    await setStyle(page, "Poglavlje");
     await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toBeVisible();
-    await expect(style).toHaveValue("heading2");
-    await style.selectOption({ label: "Tekst" });
+    await expect(style).toHaveText(/^Poglavlje/u);
+    await setStyle(page, "Tekst");
     // The template (L7) opens with its own chapters; only the one turned back here must be gone.
     await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toHaveCount(0);
   });
@@ -257,7 +268,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Ogledni naslov poglavlja");
-    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+    await setStyle(page, "Poglavlje");
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
     // STUD-2 (package `.leftRows`): "Sljedeći korak" is the row "Što sada" under the chapters, once, and opens to the card.
@@ -646,7 +657,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     // Daniel 7. 12. still holds above a phone: a narrow window keeps the pages, smaller, with the faculty's margins.
-    await page.setViewportSize({ width: 700, height: 900 });
+    // The sample's phone breakpoint is 760 px (BREAKPOINTS.phone), so "just above" is 800.
+    await page.setViewportSize({ width: 800, height: 900 });
     const paged = page.locator("main > .sheet[data-paged]");
     await expect(paged).toHaveCount(1);
     // After the stage fits the page, the A4 observer remeasures on the next layout pass.
@@ -694,7 +706,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Ogledni naslov poglavlja");
-    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+    await setStyle(page, "Poglavlje");
     const rail = page.locator('aside[aria-label="Struktura rada"]');
 
     const variant = rail.locator("[data-rail-variant]");
