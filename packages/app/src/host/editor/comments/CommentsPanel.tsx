@@ -120,7 +120,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   const [backFor, setBackFor] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const [dlg, setDlg] = useState<Dlg>(null);
-  const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null }>({ text: "", kind: "must", save: false, place: null });
+  const [form, setForm] = useState<{ text: string; kind: Kind; save: boolean; place: Place | null; sel: Place | null }>({ text: "", kind: "must", save: false, place: null, sel: null });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setWriting] = useState(false);
   const writing = useRef(false);
@@ -231,7 +231,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
     setAsked(null);
     const place = usableSelection(selection(), now(), docSize());
     if (!place) { setMessage(t.needSelection); return; }
-    setForm({ text: asked, kind: "must", save: false, place });
+    setForm({ text: asked, kind: "must", save: false, place, sel: place });
     setDlg("new");
   }, [asked, load.kind, selection, now, docSize]);
   // ED-119 (prototype app.js `.cmt` click): a click on a comment in the text brings it into focus here,
@@ -404,12 +404,13 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   };
   const openNew = (preset?: { text: string; kind: Kind }) => {
     const place = usableSelection(selection(), now(), docSize());
-    if (!place) { setMessage(t.needSelection); return; }
-    setForm({ text: preset?.text ?? "", kind: preset?.kind ?? "must", save: false, place });
+    // ED-OGL-22: the sample's "Mjesto" select; without a selection the comment can still go to the whole work.
+    if (!place && !port?.createGeneral) { setMessage(t.needSelection); return; }
+    setForm({ text: preset?.text ?? "", kind: preset?.kind ?? "must", save: false, place, sel: place });
     setDlg("new");
   };
   const openGeneral = () => {
-    setForm({ text: "", kind: "must", save: false, place: null });
+    setForm({ text: "", kind: "must", save: false, place: null, sel: null });
     setDlg("new");
   };
   const publish = async () => {
@@ -687,8 +688,16 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
         ))}
       </Dialog>
 
-      <Dialog open={dlg === "new"} sheet title={form.place ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
+      <Dialog open={dlg === "new"} sheet title={form.place || form.sel ? t.newTitle : t.generalTitle} onClose={() => setDlg(null)}>
         <OglScope />
+        {form.sel && (
+          <label className={o.field}><span>{t.whereLabel}</span>
+            <select value={form.place ? "selection" : "general"} onChange={(e) => setForm((f) => ({ ...f, place: e.target.value === "selection" ? f.sel : null }))}>
+              {form.sel && <option value="selection">{t.whereSelection}</option>}
+              {port?.createGeneral && <option value="general">{t.whereWork}</option>}
+            </select>
+          </label>
+        )}
         {form.place ? (
           <>
             <OglNote>{t.newQuote}</OglNote>
