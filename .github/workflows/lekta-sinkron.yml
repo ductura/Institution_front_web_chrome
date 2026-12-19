@@ -1,0 +1,98 @@
+# LEKTA-D1-SINKRON-PIN (DAN-1626): keeps packages/lekta on Lekta's newest release.
+#
+# Lekta (danielrisavi77-create/Lekta) is public and tags each release vX.Y.Z from its package.json
+# (Lekta L4, DAN-1627). A tag in another repository cannot start this workflow without a token
+# there, so the workflow looks for a new tag itself: every day, and by hand with a tag of choice.
+# A new tag is applied with scripts/lekta-sinkron.mjs, the package's own guards run on the result
+# (pin.test.ts, uvozi.test.ts, jednakost.test.ts and src/client's no-direct-api), and only a green
+# result is pushed to lekta/sinkron-<tag>. A push with GITHUB_TOKEN starts no workflow and this
+# repository does not let Actions open pull requests, so the orchestrator opens the pull request from
+# that branch; its pull_request event runs ci.yml and ci-ok. Lekta is only read; no secret is used.
+name: lekta-sinkron
+
+on:
+  schedule: [{ cron: "41 4 * * *" }]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Lekta tag (vX.Y.Z); empty takes the newest"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lekta-sinkron
+  cancel-in-progress: false
+
+jobs:
+  sinkron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      # The token stays out of .git/config while installs and Lekta's code run; only the push gets it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Read Lekta (public, read only)
+        run: git clone --quiet --filter=blob:none https://github.com/danielrisavi77-create/Lekta.git "$RUNNER_TEMP/lekta"
+      - name: Pick the tag
+        id: tag
+        env:
+          WANTED: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/lekta"
+          tag="${WANTED:-$(git -C "$L" tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)}"
+          if [ -z "$tag" ]; then echo "Lekta has no release tag yet; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$tag is not vX.Y.Z"; exit 1; }
+          version="$(git -C "$L" show "$tag:package.json" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')"
+          [ "v$version" = "$tag" ] || { echo "::error::$tag does not match Lekta's package.json ($version)"; exit 1; }
+          sha="$(git -C "$L" rev-parse --verify "$tag^{commit}")"
+          pinned="$(node -p 'require("./packages/lekta/LEKTA-PIN.json").sha')"
+          branch="lekta/sinkron-$tag"
+          if [ "$sha" = "$pinned" ]; then echo "The pin is already $tag ($sha)."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then echo "$branch exists; nothing to do."; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          { echo "go=true"; echo "tag=$tag"; echo "sha=$sha"; echo "branch=$branch"; } >> "$GITHUB_OUTPUT"
+      - if: steps.tag.outputs.go == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { version: 10.33.0 }
+      - if: steps.tag.outputs.go == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: pnpm }
+      - if: steps.tag.outputs.go == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.tag.outputs.go == 'true'
+        name: Install src/client
+        working-directory: src/client
+        run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      - if: steps.tag.outputs.go == 'true'
+        name: Apply the tag
+        env:
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: node scripts/lekta-sinkron.mjs --lekta "$RUNNER_TEMP/lekta" --sha "$SHA" --primijeni
+      - if: steps.tag.outputs.go == 'true'
+        name: The package's guards
+        run: |
+          set -euo pipefail
+          (cd packages/lekta && pnpm exec vitest run ductura/pin.test.ts ductura/uvozi.test.ts ductura/jednakost.test.ts)
+          (cd src/client && pnpm exec vitest run no-direct-api.test.ts)
+      - if: steps.tag.outputs.go == 'true'
+        name: Push lekta/sinkron-<tag>
+        env:
+          PUSH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          SHA: ${{ steps.tag.outputs.sha }}
+          BRANCH: ${{ steps.tag.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add packages/lekta
+          git commit -m "chore(lekta): sync the pin to Lekta $TAG" -m "Lekta commit $SHA, applied with scripts/lekta-sinkron.mjs by the lekta-sinkron workflow."
+          auth="$(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:refs/heads/$BRANCH"
+          echo "Pushed $BRANCH; the orchestrator opens the pull request from it." >> "$GITHUB_STEP_SUMMARY"
