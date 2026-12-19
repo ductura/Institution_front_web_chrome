@@ -56,7 +56,12 @@ export type Deadlines = ReadonlyMap<string, { readonly title: string; readonly d
 export type WithdrawnAssignments = ReadonlySet<string>;
 
 const day = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric" });
-const zagrebDay = (iso: string) => day.format(new Date(iso));
+/** The Zagreb day as the archive writes it ("18. 1. 2027."): no leading zero, whatever the engine pads. */
+const zagrebDay = (iso: string) => {
+  const p: Record<string, string> = {};
+  for (const part of day.formatToParts(new Date(iso))) p[part.type] = part.value;
+  return `${Number(p.day)}. ${Number(p.month)}. ${p.year}.`;
+};
 
 const clock = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", hour: "2-digit", minute: "2-digit" });
 
