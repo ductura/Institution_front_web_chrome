@@ -1,0 +1,37 @@
+import { getSchema } from "@tiptap/core";
+import { expect, it } from "vitest";
+
+import { createEditorExtensionsV2 } from "@/editor";
+import { coreDocOf } from "./from-editor";
+import { runCore } from "./report";
+
+const schema = getSchema(createEditorExtensionsV2());
+const id = "00000000-0000-4000-8000-000000000001";
+const text = (t: string) => ({ type: "text", text: t });
+const documentOf = (content: unknown[]) => schema.nodeFromJSON({ type: "doc", attrs: { sources: [] }, content });
+
+it("reads headings with their level, paragraphs, lists and quotes from the editor's document, in order", () => {
+  const doc = documentOf([
+    { type: "heading", attrs: { level: 1 }, content: [text("1. Uvod")] },
+    { type: "paragraph", content: [text("Prvi odlomak "), { type: "citation", attrs: { sourceId: id } }, text(" nastavlja.")] },
+    { type: "heading", attrs: { level: 3 }, content: [text("Duboko")] },
+    { type: "bulletItem", content: [text("stavka")] },
+    { type: "quote", content: [text("navod")] },
+    { type: "paragraph" },
+  ]);
+  const core = coreDocOf(doc);
+  expect(core.blocks.map((b) => [b.index, b.kind, b.level ?? null])).toEqual([[0, "heading", 1], [1, "paragraph", null], [2, "heading", 3], [3, "list", null], [4, "quote", null], [5, "paragraph", null]]);
+  expect(core.blocks[1]?.text).toBe("Prvi odlomak nastavlja.");
+  expect(core.blocks[5]?.text).toBe("");
+});
+
+it("checks the live document: a skipped level, a missing part and a short body are deviations", () => {
+  const doc = documentOf([
+    { type: "heading", attrs: { level: 1 }, content: [text("Uvod")] },
+    { type: "heading", attrs: { level: 3 }, content: [text("Preskočeno")] },
+    { type: "paragraph", content: [text("Kratak tekst.")] },
+  ]);
+  const report = runCore(coreDocOf(doc), { wordMin: 50, wordMax: null, requiredSections: ["Uvod", "Zaključak"] });
+  expect(report.findings.filter((f) => f.status === "deviation").map((f) => f.id)).toEqual(expect.arrayContaining(["skipped-level", "sections-missing", "scope-short"]));
+  expect(report.findings.find((f) => f.id === "skipped-level")?.block).toBe(1);
+});

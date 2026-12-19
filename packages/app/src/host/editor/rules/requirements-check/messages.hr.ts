@@ -1,0 +1,56 @@
+// WEB-LEKTA-JEZGRA: "Provjera prema pravilima fakulteta" (Croatian interface text). The checks are Lekta's, run over
+// the live text; they inform and never block a submission (D-222). No word here claims what the work is or is worth.
+export const requirementsHr = {
+  title: "Provjera prema pravilima fakulteta",
+  intro: "Provjera trenutačnog teksta prema pravilima zadatka. Samo obavještava, ništa ne blokira predaju.",
+  run: "Provjeri ponovno",
+  waiting: "Pravila zadatka se učitavaju.",
+  noRules: "Pravila zadatka trenutačno nisu dostupna, pa provjera nije moguća.",
+  noEditor: "Provjera se otvara iz uređivača rada.",
+  summary: { none: "Nema odstupanja od pravila koja provjeravamo.", some: (n: number) => `Odstupanja: ${n}.` },
+  state: { ok: "u redu", deviation: "odstupa", info: "napomena", none: "nije propisano" },
+  area: {
+    headings: "Naslovi i numeracija",
+    sections: "Obvezni dijelovi",
+    scope: "Opseg",
+    contents: "Sadržaj",
+    elements: "Slike i tablice",
+    consistency: "Dosljednost",
+  },
+  kind: { table: "Tablica", figure: "Slika", chart: "Grafikon" },
+  finding: {
+    "no-headings": "Rad još nema naslova.",
+    "headings-ok": (v: V) => `Naslovi (${v.n}) slijede razine bez preskakanja.`,
+    "skipped-level": (v: V) => `Naslov „${v.text}” preskače razinu: ide na razinu ${v.level} bez razine iznad.`,
+    "orphan-level": (v: V) => `Naslov „${v.text}” je na razini ${v.level}, a nema naslova iznad kojem pripada.`,
+    "empty-heading": "Naslov je prazan.",
+    "too-deep": (v: V) => `Naslov „${v.text}” je na razini ${v.level}, a pravila dopuštaju do razine ${v.max}.`,
+    "mixed-numbering": (v: V) => `Brojevi su upisani uz ${v.numbered} od ${v.total} naslova. Brojite sve naslove ili nijedan.`,
+    "numbering-gap": (v: V) => `Naslov broj ${v.number}: očekuje se ${v.expected}.`,
+    "sections-none": "Pravila ne navode obvezne dijelove.",
+    "sections-ok": (v: V) => `Pronađeni su svi obvezni dijelovi (${v.n}).`,
+    "sections-missing": (v: V) => `Nedostaje: ${v.names}.`,
+    "section-doubt": (v: V) => `„${v.name}”: pronađeno je ${v.n} mogućih naslova, provjerite koji vrijedi.`,
+    "scope-none": (v: V) => `Pravila ne određuju opseg. Tekst ima ${v.n} riječi.`,
+    "scope-ok": (v: V) => `Opseg je u rasponu: ${v.n} riječi.`,
+    "scope-short": (v: V) => `Tekst ima ${v.n} riječi, a traži se najmanje ${v.min} (nedostaje ${v.missing}).`,
+    "scope-long": (v: V) => `Tekst ima ${v.n} riječi, a dopušteno je najviše ${v.max} (višak ${v.over}).`,
+    "contents-manual": (v: V) => `Sadržaj je utipkan ručno (${v.n} stavki) i neće pratiti promjene. Umetnite automatski sadržaj.`,
+    "contents-auto": (v: V) => `Rad ima ${v.n} naslova. Automatski sadržaj nastaje iz naslova.`,
+    "contents-short": "Rad je kratak, sadržaj nije potreban.",
+    "elements-none": "U radu nema natpisa slika ni tablica.",
+    "elements-ok": (v: V) => `Natpisi (${v.n}) su redom numerirani.`,
+    "caption-duplicate": (v: V) => `${KIND(v)} ${v.number}: broj se ponavlja.`,
+    "caption-number": (v: V) => `${KIND(v)} ${v.number}: očekuje se broj ${v.expected}.`,
+    "caption-unreferenced": (v: V) => `${KIND(v)} ${v.number}: u tekstu nema upućivanja.`,
+    "consistency-ok": "Nema istog pojma pisanog na više načina.",
+    "variants-abbreviation": (v: V) => `Kratica je pisana na više načina: ${v.variants}.`,
+    "variants-institution": (v: V) => `Naziv ustanove je pisan na više načina: ${v.variants}.`,
+    "variants-element-label": (v: V) => `Oznaka slike ili tablice pisana je na više načina: ${v.variants}.`,
+    "heading-language": (v: V) => `Naslovi su na dva jezika (hrvatski ${v.hr}, engleski ${v.en}).`,
+  },
+} as const;
+
+type V = Readonly<Record<string, string | number>>;
+const LABEL: Record<string, string> = { table: "Tablica", figure: "Slika", chart: "Grafikon" };
+function KIND(v: V): string { return LABEL[String(v.kind)] ?? ""; }
