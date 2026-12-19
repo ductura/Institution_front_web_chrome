@@ -4,8 +4,9 @@
 // news list in time order, not a roster, so it is not alphabetical). Used on the student's course page and on the
 // teacher's course and group pages. A failed read says "unavailable" with a button, never "no announcements".
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Card, formatDateTime } from "@ductura/ui";
+import { Button, Card } from "@ductura/ui";
 
+import { useRegion } from "../../settings/region/use-region";
 import { announcementsText as t } from "./announcements.messages.hr";
 import { appendPage, readAnnouncements, type Announcement, type AnnouncementsRead } from "./announcements";
 
@@ -25,6 +26,7 @@ export type AnnouncementListProps = {
 };
 
 export function AnnouncementList({ role, courseId, groupNames = null, onlyGroupId = null, version = 0, read = readAnnouncements, onSignedOut }: AnnouncementListProps) {
+  const region = useRegion("hr");
   const [first, setFirst] = useState<AnnouncementsRead | null>(null);
   const [older, setOlder] = useState<readonly Announcement[]>([]);
   const [next, setNext] = useState<string | null>(null);
@@ -82,7 +84,7 @@ export function AnnouncementList({ role, courseId, groupNames = null, onlyGroupI
           <article key={a.announcementId} data-testid="objava" aria-labelledby={`objava-${a.announcementId}`}>
             <h3 id={`objava-${a.announcementId}`}>{a.title}</h3>
             <p className="meta">
-              {target(a)}. {t.postedAt(formatDateTime(a.createdAt, "hr"))}.{a.correctsId === null ? "" : ` ${t.corrects}.`}
+              {target(a)}. {t.postedAt(region.dateTime(a.createdAt))}.{a.correctsId === null ? "" : ` ${t.corrects}.`}
             </p>
             <p style={{ whiteSpace: "pre-line" }}>{a.body}</p>
           </article>

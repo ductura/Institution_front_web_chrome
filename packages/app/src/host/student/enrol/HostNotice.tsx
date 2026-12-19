@@ -8,7 +8,7 @@ import { useEffect, useReducer, useRef, useSyncExternalStore, type FormEvent, ty
 import { AI_PURPOSES } from "../../../../../../src/components/teacher/assignment-create.ts";
 import type { StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "../../../../../../src/components/student/notice-gate.ts";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr.ts";
+import { useRegion } from "../../settings/region/use-region";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line.ts";
 import { LinkArrow, PageFrame } from "@ductura/ui";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
@@ -160,8 +160,9 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
   const [state, dispatch] = useReducer(reduce, view.acknowledgedAt, initialNotice);
   const sending = useRef(false);
   const fresh = useRef(false);
+  const region = useRegion("hr");
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  const time = (iso: string) => (inBrowser ? formatDateTimeHr(iso) : "…");
+  const time = (iso: string) => (inBrowser ? region.dateTime(iso) || iso : "…");
 
   const confirmedNow = state.phase === "acknowledged" && fresh.current;
   useEffect(() => {

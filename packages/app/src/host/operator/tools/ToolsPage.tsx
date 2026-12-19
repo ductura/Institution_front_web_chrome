@@ -4,6 +4,7 @@ import { ActionRow, Button, Card, DataTable, Dialog, KeyValueList, Notice, PageF
 import { useCallback, useEffect, useState } from "react";
 
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import pageStyles from "../operator-page.module.css";
 import type { RunData, ToolEntry, ToolId } from "./contract";
 import { toolsMessages as t } from "./messages.hr";
@@ -52,6 +53,7 @@ function ToolCard({ tool, result, onAsk }: { tool: ToolEntry; result: RunData | 
  */
 export default function ToolsPage({ source = serverToolsSource }: { source?: ToolsSource }) {
   const { role } = useHost();
+  const region = useRegion("hr");
   const [view, setView] = useState<ToolsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [pending, setPending] = useState<ToolEntry | null>(null);
@@ -106,7 +108,7 @@ export default function ToolsPage({ source = serverToolsSource }: { source?: Too
               <ToolCard key={tool.tool} tool={tool} result={results[tool.tool]} onAsk={(next) => { setRunError(undefined); setPending(next); }} />
             ))}
             <Card title={t.trailTitle} level={2}>
-              <DataTable caption={t.trailTable} columns={trailColumns} rows={view.data.runs.map(trailRow)} rowKey={(row) => row.id} empty={t.trailEmpty} />
+              <DataTable caption={t.trailTable} columns={trailColumns} rows={view.data.runs.map((run) => trailRow(run, region))} rowKey={(row) => row.id} empty={t.trailEmpty} />
               {view.data.truncated && <p>{t.trailTruncated}</p>}
             </Card>
           </>

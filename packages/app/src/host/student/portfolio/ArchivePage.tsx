@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, PageFrame, PageState, formatDateTime } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { browserTransport, signInHref } from "../../../../../../src/client/api.ts";
@@ -10,6 +10,7 @@ import { listStudentDataExports, type ListOutcome } from "../../../../../../src/
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read";
 
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import PdfExport from "../../editor/export/PdfExport";
 import { StudentDenied } from "../read/denied";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
@@ -124,6 +125,7 @@ type Notice = "open" | "limit" | "unavailable" | null;
 /** "Izvezi sve": the newest export of the student and its state; the one-time link only on the page that asked. */
 function ExportAll({ deps }: { deps: ArchiveDeps }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const [list, setList] = useState<ListOutcome | null>(null);
   const [held, setHeld] = useState<HeldToken | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,7 +157,7 @@ function ExportAll({ deps }: { deps: ArchiveDeps }) {
       {view?.kind === "preparing" ? <p role="status">{t.all.preparing}</p> : null}
       {view?.kind === "ready" ? (
         <>
-          <p role="status">{view.expiresAt === null ? t.all.ready : t.all.readyUntil(formatDateTime(view.expiresAt, "hr"))}</p>
+          <p role="status">{view.expiresAt === null ? t.all.ready : t.all.readyUntil(region.dateTime(view.expiresAt))}</p>
           {view.token !== null
             ? <p><a className="btn" href={appHref(base, `/izvoz-podataka/${encodeURIComponent(view.token)}`)}>{t.all.download}</a></p>
             : <p>{t.all.noToken}</p>}
