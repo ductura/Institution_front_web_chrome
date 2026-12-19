@@ -547,7 +547,8 @@ html[data-look="Minimal"] [data-page="true"] input[type="search"] {
 
 /* Interactive surfaces respond without changing the box under the pointer. */
 @media (hover: hover) and (pointer: fine) {
-  :where([data-page="true"], .appearancePanel) :where(button:enabled, a[href], summary, label[for], select:enabled):not(:where([aria-disabled="true"], .editor-surface *, [contenteditable] *)):hover {
+  /* Daniel 19. 12.: a label is text, so it never gets the grey band; text-like buttons opt out with data-quiet. */
+  :where([data-page="true"], .appearancePanel) :where(button:enabled, a[href], summary, select:enabled):not(:where([aria-disabled="true"], [data-quiet], .editor-surface *, [contenteditable] *)):hover {
     background-color: color-mix(in srgb, var(--ink) 7%, transparent);
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -557,6 +558,10 @@ html[data-look="Minimal"] [data-page="true"] input[type="search"] {
     }
   }
 }
+
+/* Daniel 19. 12.: a heading focused by the app after navigation (tabindex="-1") never draws a frame.
+   It is not a control, so no focus ring is owed to it (WCAG 2.4.7 covers operable components). */
+:where([data-page="true"], main) :where(h1, h2, h3, [role="heading"])[tabindex="-1"]:focus { outline: none; }
 
 /* Move the small icon, never the label or the pointer target. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
