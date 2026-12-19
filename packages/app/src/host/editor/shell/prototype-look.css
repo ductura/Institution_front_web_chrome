@@ -422,6 +422,10 @@
 }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h2 { font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.17); font-weight: 700; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror h3 { font-family: var(--pg-font); font-size: var(--pg-fs); font-weight: 700; line-height: inherit; }
+/* ED-PAPIR-WORD: Word's heading styles keep 12 pt before and 6 pt after (--pg-after is 6 pt on this page); the pagination
+   measures the margins with the block, so a heading moved to the next page takes its space with it. */
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror :is(h1, h2, h3) { margin: calc(var(--pg-after) * 2) 0 var(--pg-after); }
+:root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror > :is(h1, h2, h3):first-child { margin-top: 0; }
 [data-editor-look] .sheet[data-paged] #bib, [data-editor-look] .sheet[data-paged] #fnlist { font-family: var(--pg-font); }
 
 /* The phone: the sheet fills the stage, square and flat, 26 / 20 / 34 px; paragraphs flush left, no hyphens. The title stays
