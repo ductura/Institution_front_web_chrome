@@ -54,14 +54,15 @@ async function setStyle(page: Page, name: "Tekst" | "Poglavlje") {
   await expect(dialog).toHaveCount(0);
 }
 
-// The faculty template (L7) seeds an empty sheet only after the text has loaded (LocalDocument seedStartContent).
-// A line typed before that lands in a seeded chapter heading, so the tests that write at the end wait for its chapters.
+// The faculty template (L7) seeds an empty sheet after the text has loaded (LocalDocument seedStartContent).
+// On the CI runner Control+End did not always reach the end: the caret stayed at the start of the last chapter
+// heading and the typed line became part of it. So the new line goes after the last heading, from the end of its line.
 async function newLineAtEnd(page: Page, editor: Awaited<ReturnType<typeof open>>, text: string) {
-  await expect(editor.locator("h2").first()).toBeVisible();
-  // The click may land in the work's title.
-  await editor.click();
+  const last = editor.locator("h2").last();
+  await expect(last).toBeVisible();
+  await last.click();
   await expect(editor).toBeFocused();
-  await page.keyboard.press("Control+End");
+  await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.keyboard.type(text);
 }
