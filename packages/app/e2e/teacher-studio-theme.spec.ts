@@ -13,7 +13,7 @@ test("an open Studio follows a theme change from the app", async ({ page }) => {
     window.addEventListener("message", event => {
       if (event.source !== frame.contentWindow || event.data?.type !== "studio-ready") return;
       const port = event.ports[0]!;
-      window.addEventListener("app-theme", ({ detail }) => port.postMessage({ type: "studio-theme", theme: (detail as string) }));
+      window.addEventListener("app-theme", event => port.postMessage({ type: "studio-theme", theme: (event as CustomEvent<string>).detail }));
       port.postMessage({
         type: "studio-init", title: "Test", status: "ready", theme: "dark",
         blocks: [{ id: "a", text: "Biljke rastu na svjetlu." }], sources: [], notes: {},
