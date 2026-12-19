@@ -38,6 +38,7 @@ import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/teacher/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
+import { announcementMessages } from "./host/institution/announcements/messages.hr";
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
@@ -310,6 +311,8 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.
   { path: "/ustanova/koristenje-sustava", label: usageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-OBAVIJEST-WEB: the administrator's notice to teachers, students, a year of study or a course (notifications.institution-announcements.post).
+  { path: "/ustanova/obavijesti", label: announcementMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-TRAG-PRISTUPA-WEB: who opened which work and when (institution.work-access.get); reached from the overview's settings links.
   { path: "/ustanova/trag-pristupa", label: workAccessMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.

@@ -151,6 +151,7 @@ export const pageLabelsHr = {
   courseOpenings: "Otvoreni kolegiji",
   newYear: "Nova akademska godina",
   usageMetrics: "Korištenje sustava",
+  announcements: "Obavijesti",
   profileCoverage: "Pokrivenost profila Lekte",
   mentorWorkload: "Opterećenje mentora",
   thesisReport: "Izvješće za dekanat",
