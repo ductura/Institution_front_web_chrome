@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-09 (NF2-P9): "Pravila za ovaj zadatak" under the Asistent card and the assignment's instructions in
 // "Prije prve rečenice". Invented assignment, invented server: the notice route answers with the policy.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
@@ -14,7 +15,7 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const INSTRUCTIONS = "Opišite ogledni gradski vrt i navedite tri izvora.";
 
 const noticeBody = (over: Record<string, unknown> = {}) => ({
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Ogledni seminar o gradskim vrtovima",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni seminar o gradskim vrtovima",
   instructions: INSTRUCTIONS, workType: "seminar_paper", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["formatting", "proofreading", "literature_search", "translation"], evidenceProfile: "basic",

@@ -1,7 +1,14 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { findForbiddenTerms } from "../../../scripts/forbidden-terms/terms";
 import { messagesHr } from "@/lib/i18n/messages.hr";
+import { messagesEn } from "@/lib/i18n/messages.en";
+import { hr } from "../../../locales/hr";
+import { messagesEn as localeEn } from "../../../locales/en";
+import { studentHostHr } from "../../../packages/app/src/host/student/i18n/messages.hr";
+import { NOTICE_TEMPLATE_VERSION } from "./obavijest/notice-fingerprint";
 
 // DAN-227, #476 row 1: the S3 notice text follows D-142 and D-143 and the
 // contract on #476 (6264090492, amended by 6264107382 and 6264128457).
@@ -91,13 +98,13 @@ describe("S3 notice text (D-142, D-143)", () => {
   it("keeps the on-screen order of the lists", () => {
     expect(Object.keys(s.recorded)).toEqual(["steps", "live", "chain", "versions"]);
     expect(Object.keys(s.notRecorded)).toEqual(["inputs", "outside", "device"]);
-    expect(Object.keys(s.teacher)).toEqual(["state", "replay", "purpose", "history", "workingNotes", "noVerdict"]);
+    expect(Object.keys(s.teacher)).toEqual(["state", "replay", "purpose", "history", "workingNotes", "rubric", "workingGrade", "noVerdict"]);
   });
 
   it("names the mentor's working records by kind and the student's right of access (D-130, DAN-235)", () => {
     const w = s.teacher.workingNotes;
     expect(w.startsWith("Mentor (nastavnik zadatka) moći će voditi")).toBe(true);
-    for (const kind of ["oznaku zadnjeg pregleda s vremenom", "privatne bilješke", "predloške komentara", "Rubrika i nacrt izvješća"]) {
+    for (const kind of ["oznaku zadnjeg pregleda s vremenom", "privatne bilješke", "predloške komentara"]) {
       expect(w).toContain(kind);
     }
     expect(w).toContain("nisu prikaz rada");
@@ -105,16 +112,14 @@ describe("S3 notice text (D-142, D-143)", () => {
     expect(w).toContain("zatražiti pravom pristupa");
   });
 
-  it("states every D-130 limit and promises nothing D-135 leaves conditional", () => {
+  it("keeps every D-130 limit for private working records and does not promise report drafts", () => {
     const w = s.teacher.workingNotes;
     expect(w).toContain("nema mjera ni zaključaka koje je izračunala Ductura");
     expect(w).toContain("Ne ulaze u sažetak, izvoz ni predaju");
     expect(w).toContain("brišu se kad i rad");
     expect(w).toContain("ne smiju utjecati na kašnjenje ni ocjenu");
-    expect(w).toContain("u Ducturi zasad ne vode");
-    // DAN-235 acceptance: grade publication is named as not available yet (D-135, D-136).
-    expect(w).toContain("Ni objava ocjene u Ducturi zasad nije dostupna");
-    // No access log (rule 17) is built, and nothing promises a future grade publication.
+    expect(w).toContain("Nacrt izvješća u Ducturi se zasad ne vodi");
+    // Neither an access log nor publication of private working records is promised.
     expect(w).not.toMatch(/dnevnik pristupa|objavit će|bit će objavljen/);
   });
 
@@ -133,5 +138,61 @@ describe("S3 notice text (D-142, D-143)", () => {
 
   it("passes the forbidden-terms check in every student string", () => {
     for (const text of strings(s)) expect({ text, found: findForbiddenTerms(text) }).toEqual({ text, found: [] });
+  });
+});
+
+const gradingCopy = (teacher: typeof messagesEn.student.teacher) => ({
+  workingNotes: teacher.workingNotes, rubric: teacher.rubric, workingGrade: teacher.workingGrade,
+});
+
+// Updating the text requires a new template version on both client and server.
+// These hashes bind all three paragraphs, in both languages, to template 2.
+const GRADING_COPY_PINS = {
+  2: { hr: "2c40f483bff0f2b7a8c87429112ee3e905fe43d4ab2b2ea23e18373e875922c0", en: "22ba5768a870adc277ae4d3c9026a3eaac24c83a74a170ddfc13cf283f405cb1" },
+};
+
+describe("current rubric and working-grade notice", () => {
+  it.each([
+    ["shared HR", messagesHr.student.teacher, "hr"], ["locale HR", hr.student.teacher, "hr"],
+    ["host HR", studentHostHr.student.teacher, "hr"], ["shared EN", messagesEn.student.teacher, "en"],
+    ["locale EN", localeEn.student.teacher, "en"],
+  ] as const)("keeps %s on the same versioned copy", (_, teacher, locale) => {
+    const copy = gradingCopy(teacher);
+    const hash = createHash("sha256").update(JSON.stringify(copy)).digest("hex");
+    expect(hash).toBe(GRADING_COPY_PINS[NOTICE_TEMPLATE_VERSION][locale]);
+    for (const text of Object.values(copy)) {
+      expect(findForbiddenTerms(text)).toEqual([]);
+      expect(text).not.toMatch(/Ni objava ocjene u Ducturi zasad nije dostupna|Publishing grades in Ductura is not available|Rubrika i nacrt izvješća također bi bili|A rubric and a report draft would/);
+    }
+  });
+
+  it("distinguishes visible criteria, published assessment and private notes in both languages", () => {
+    expect(s.teacher.rubric).toContain("vidite kriterije i opise razina");
+    expect(s.teacher.rubric).toContain("Odabrane razine za Vaš rad i obrazloženje vidite tek kada ih nastavnik objavi");
+    expect(s.teacher.rubric).toContain("Privatne bilješke uz kriterije ne objavljuju se");
+    expect(messagesEn.student.teacher.rubric).toContain("view its criteria and level descriptions");
+    expect(messagesEn.student.teacher.rubric).toContain("only after the teacher publishes them");
+    expect(messagesEn.student.teacher.rubric).toContain("Private notes attached to the criteria are not published");
+  });
+
+  it("keeps the latest published working grade through a new draft and distinguishes ISVU", () => {
+    const { workingGrade } = s.teacher;
+    expect(workingGrade).toContain("Za predani rad koji se ocjenjuje");
+    expect(workingGrade).toContain("posljednju objavljenu radnu ocjenu");
+    expect(workingGrade).toContain("nova neobjavljena izmjena ne mijenja taj prikaz");
+    expect(workingGrade).toContain("Radna ocjena nije konačna. Službena ocjena vodi se u ISVU-u");
+    const en = messagesEn.student.teacher.workingGrade;
+    expect(en).toContain("For submitted work that is graded");
+    expect(en).toContain("latest published working grade");
+    expect(en).toContain("a new unpublished change does not change what is shown");
+    expect(en).toContain("The working grade is not final. The official grade is recorded in ISVU");
+  });
+
+  it("keeps the active prototype's three paragraphs equal to the Croatian notice", () => {
+    const html = readFileSync(new URL("../../../docs/prototip/Ductura_student.html", import.meta.url), "utf8");
+    for (const text of Object.values(gradingCopy(s.teacher))) expect(html).toContain(`<li>${text}</li>`);
+    expect(html).toContain("Potvrda nije privola.");
+    expect(html).toContain('id="up-ack"');
+    expect(html).toContain('id="up-potvrdi"');
   });
 });
