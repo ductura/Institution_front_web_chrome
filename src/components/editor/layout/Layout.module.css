@@ -241,11 +241,10 @@
   .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 45px; }
 }
 
-/* The package uses the dark canvas behind the tools. Keep light mode on its contrast-tested bar. */
-@media (max-width: 760px) {
-  :global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
-    background: var(--ground) !important;
-  }
+/* The package uses the dark canvas behind the tools at every width (ED-TRAKA-OGLEDNI: the sample's `#tools`
+   sits inside `#stage`, on the manuscript's ground). Keep light mode on its contrast-tested bar. */
+:global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
+  background: var(--ground) !important;
 }
 
 /* Shared continuous-work geometry; saved side widths still come from --rail-w
