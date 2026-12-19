@@ -24,6 +24,7 @@ import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
+import { OfflineStudentHost, useOfflineStudentRoute } from "./student/home/offline-host";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
@@ -68,6 +69,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   useEffect(() => {
     load();
   }, [load]);
+  // NF-S-OFFLINE-WEB-2: a host started without a network may still open the student's desk and a work opened here.
+  const offlineRoute = useOfflineStudentRoute(session, route, setSession);
   // Moving between a shelled public page and a signed-in route keeps the session already read; only a route that needs it sends to sign-in.
   useEffect(() => {
     // An ended session takes the pins kept in this browser with it, as a sign-out does.
@@ -123,6 +126,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (signedOutPage !== null && session.kind !== "signedIn") return <>{signedOutPage}</>;
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
+  if (session.kind === "unavailable" && offlineRoute !== null) return <OfflineStudentHost base={base} route={offlineRoute}>{children}</OfflineStudentHost>;
   if (session.kind === "unavailable") {
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }
