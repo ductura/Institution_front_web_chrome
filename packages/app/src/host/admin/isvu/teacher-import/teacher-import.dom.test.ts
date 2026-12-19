@@ -9,7 +9,6 @@ import { HostContext } from "../../../context";
 import TeacherImportRoute from "./routes";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-vi.mock("@/client/api", async (original) => ({ ...(await original<typeof import("@/client/api")>()), goToSignIn: vi.fn() }));
 
 const IMPORT = "5b1f2c3d-0000-4000-8000-000000000003";
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };

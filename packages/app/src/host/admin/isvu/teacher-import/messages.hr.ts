@@ -1,4 +1,4 @@
-// NF-A-UVOZ-NASTAVNIKA-WEB: interface text of the administrator's teacher import (CSV of staff, preview, confirmation).
+// NF-A-UVOZ-NASTAVNIKA-WEB: interface text of the administrator's teacher import: CSV of staff, preview, confirmation.
 // Invented data only. The import creates no teacher role: the roles are confirmed afterwards on "Korisnici".
 export const teacherImportMessages = {
   title: "Uvoz nastavnika",
