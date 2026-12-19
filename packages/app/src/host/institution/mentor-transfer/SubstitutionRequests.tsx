@@ -1,0 +1,84 @@
+"use client";
+
+import { Button, Card, TaskCard, TaskCardList, formatDateTime } from "@ductura/ui";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { goToSignIn } from "@/client/api";
+
+import { displayName } from "../views";
+import { mentorTransferMessages } from "./messages.hr";
+import { decideSubstitution, readRequests, type DecisionOutcome, type Read, type SubstitutionRequest } from "./transfer";
+
+const t = mentorTransferMessages.requests;
+const w = mentorTransferMessages.transfer.workTypes;
+const fill = (text: string, values: Record<string, string>): string =>
+  Object.entries(values).reduce((out, [key, value]) => out.replace(`{${key}}`, value), text);
+
+const lineOf = (o: DecisionOutcome): { text: string; ok: boolean } => {
+  switch (o.kind) {
+    case "confirmed": return { text: t.outcome.confirmed, ok: true };
+    case "declined": return { text: t.outcome.declined, ok: true };
+    default: return { text: t.outcome[o.kind], ok: false };
+  }
+};
+
+/** The temporary substitutions the administrator decides on (mentorship.substitution-decision.post). No work content is shown (§3). */
+export function SubstitutionRequests() {
+  const [state, setState] = useState<{ kind: "loading" } | Read<readonly SubstitutionRequest[]>>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [result, setResult] = useState<{ text: string; ok: boolean } | null>(null);
+  const inFlight = useRef(false);
+  const ticket = useRef(0);
+
+  useEffect(() => {
+    const mine = ++ticket.current;
+    void readRequests().then((read) => { if (mine === ticket.current) setState(read); });
+  }, [attempt]);
+  useEffect(() => { if (state.kind === "signedOut") goToSignIn(window.location.pathname); }, [state.kind]);
+
+  const decide = useCallback(async (row: SubstitutionRequest, decision: "confirm" | "decline") => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(row.substitutionId);
+    const outcome = await decideSubstitution(row.substitutionId, decision);
+    inFlight.current = false;
+    setBusy(null);
+    setResult(lineOf(outcome));
+    // Whatever the answer, the list is read again: what the server holds settles an unknown outcome.
+    if (outcome.kind !== "signedOut" && outcome.kind !== "forbidden") setAttempt((n) => n + 1);
+  }, []);
+
+  const name = (n: SubstitutionRequest["mentorName"]) => displayName(n, t.unnamed);
+  let body;
+  if (state.kind === "loading") body = <p role="status">{t.loading}</p>;
+  else if (state.kind === "signedOut") body = null;
+  else if (state.kind === "denied") body = <p role="alert">{t.denied}</p>;
+  else if (state.kind === "unavailable") {
+    body = <div role="alert"><p>{t.unavailable}</p><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></div>;
+  } else if (state.kind === "ok" && state.value.length === 0) body = <p>{t.empty}</p>;
+  else if (state.kind === "ok") {
+    body = (
+      <TaskCardList label={t.title}>
+        {state.value.map((row) => (
+          <TaskCard key={row.substitutionId} as="li" title={fill(t.row, {
+            type: w[row.workType], mentor: name(row.mentorName), substitute: name(row.substituteName),
+            from: formatDateTime(row.startsAt, "hr"), to: formatDateTime(row.endsAt, "hr") })}
+            action={<>
+              <Button size="small" busy={busy === row.substitutionId} disabled={busy !== null}
+                aria-label={fill(t.confirmFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "confirm")}>{t.confirm}</Button>
+              <Button size="small" tone="secondary" disabled={busy !== null}
+                aria-label={fill(t.declineFor, { mentor: name(row.mentorName) })} onClick={() => void decide(row, "decline")}>{t.decline}</Button>
+            </>} />
+        ))}
+      </TaskCardList>
+    );
+  }
+  return (
+    <Card level={2} title={t.title}>
+      <p>{t.lead}</p>
+      {result !== null && <div role={result.ok ? "status" : "alert"}>{result.text}</div>}
+      {body}
+    </Card>
+  );
+}
