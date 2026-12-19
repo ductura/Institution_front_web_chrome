@@ -409,9 +409,7 @@
   padding: var(--pg-mt) var(--pg-mr) var(--pg-mb) var(--pg-ml); border-radius: 2px;
 }
 :root[data-editor-look] .sheet[data-paged] > h1 {
-  /* ED-PAPIR-WORD: 12 pt after the title, as Word's Title style, so the first chapter does not touch it; PagedSheet
-     measures the first page's used space from the title's top, so the gap is counted. */
-  order: 1; margin: 0 0 calc(var(--pg-after) * 2); font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-align: center;
+  order: 1; margin: 0; font-family: var(--pg-font); font-size: calc(var(--pg-fs) * 1.5); font-weight: 700; line-height: 1.15; letter-spacing: 0; text-align: center;
 }
 [data-editor-look] .sheet[data-paged] > .editor-surface { order: 2; }
 /* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
