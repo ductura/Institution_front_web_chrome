@@ -47,6 +47,30 @@ export function applyLink(editor: Editor, typed: string, range?: { from: number;
   if (!write(editor.can().chain()).run()) return "invalid";
   return write(editor.chain().focus()).run() ? "done" : "invalid";
 }
+export type LinkSpan = { from: number; to: number; text: string };
+
+/** ED-OGL-12: every link of the work as one span (adjacent text nodes with the same address join), for the sample's "Ukloni poveznicu" list. */
+export function listLinks(editor: Editor | null): LinkSpan[] {
+  if (!linkAvailable(editor) || !editor) return [];
+  const spans: Array<LinkSpan & { href: unknown }> = [];
+  editor.state.doc.descendants((node, pos) => {
+    if (!node.isText) return;
+    const mark = node.marks.find((m) => m.type.name === "link");
+    if (!mark) return;
+    const last = spans[spans.length - 1];
+    const href = (mark.attrs as { href?: unknown }).href;
+    if (last && last.to === pos && last.href === href) { last.to = pos + node.nodeSize; last.text += node.text ?? ""; }
+    else spans.push({ from: pos, to: pos + node.nodeSize, text: node.text ?? "", href });
+  });
+  return spans.map(({ from, to, text }) => ({ from, to, text }));
+}
+
+/** The link on one span of `listLinks` taken off; the text stays. */
+export function removeLinkAt(editor: Editor, span: { from: number; to: number }): boolean {
+  if (!linkAvailable(editor)) return false;
+  return editor.chain().focus().setTextSelection({ from: span.from, to: span.to }).unsetLink().run();
+}
+
 /** The whole link the caret is in, or the links in the selection, taken off; the text stays. */
 export function removeLink(editor: Editor): boolean {
   if (!linkActive(editor)) return false;
