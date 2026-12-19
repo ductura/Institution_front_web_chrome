@@ -32,3 +32,11 @@ Zaključak: **shemu ne treba mijenjati** za četiri alata iz §7. Precrtano, ind
 3. Tek po odgovoru: provjera izvoza u Word na primjeru (snimka u Wordu uz tablicu provjere).
 
 Rizik: kritično (shema i evidencija), pa pregled na točnom headu prije spajanja.
+
+## 4. Stanje dijela (b)
+
+- Korak 1 napravljen: `packages/editor-core/src/editor/old-works-format.test.ts`. v4 rad s `sup`/`sub` (`FIXTURE_V4`) i v3 rad otvaraju se i spremaju u iste kanonske bajtove (JCS), v4 ostaje v4, `strike` postoji samo u shemi v5, a eksponent pa indeks na v4 radu daju valjan v4 dokument samo s indeksom. Kod motora i shema nisu mijenjani. Bajtove v1–v4 zlatnih vektora već drži `golden-pin-v1-v4.test.ts`.
+- Korak 2, tekst BLOK-a za Poslužitelja (šalje ga lab-editor, ne ovaj podagent):
+
+  > EDITOR · BLOK ED-OGL-17 (b): (1) Izvozi li `format=docx` iz dokumenta v5 oznake `strike` (`<w:strike/>`), `sup`/`sub` (`<w:vertAlign w:val="superscript|subscript"/>`), poravnanje odlomka (`w:jc` za `center`/`right`/`justify` iz `PARAGRAPH_ALIGNMENTS`), uvlaku (`w:ind`, 0–`MAX_PARAGRAPH_INDENT`) i razinu popisa (`w:numPr`/`w:ilvl` iz `LIST_LEVELS`)? (2) Treba li `strike`, `sup` i `sub` zaglavlje sposobnosti kao `ductura-underline: v4`? (3) Hoće li i kada poslužitelj postojeći v4 rad podići na v5? Do odgovora traka nudi precrtano samo na potvrđenom v5 radu.
+- Korak 3 čeka odgovor na BLOK.
