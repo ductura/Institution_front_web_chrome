@@ -29,6 +29,3 @@ export const countWords = (text: string): number => text.split(/\s+/u).filter((w
 
 /** The heading that opens the list of sources; the word count and the body checks leave what follows out. */
 export const LITERATURE = /^(?:\d+(?:\.\d+)*\.?\s*)?(?:literatura|popis literature|bibliografija|izvori|popis izvora|reference)\s*$/iu;
-
-/** A citation typed as text: "(Autor, 2020)", "(Ogledni i Drugi, 2019a)". Shared with the marks in the text. */
-export const PLAIN_CITE = /\(\p{Lu}[^()\d￼]{1,40},\s*\d{4}[a-z]?\)/gu;

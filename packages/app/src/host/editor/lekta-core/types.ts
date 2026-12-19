@@ -16,15 +16,12 @@ export type CoreBlock = {
 export type CoreCitation = { readonly block: number; readonly sourceId: string };
 /** One source of the work's list ("Literatura"), with the label the interface shows. */
 export type CoreSource = { readonly id: string; readonly label: string };
-/** One run of linked text: its address as written and the words it covers. */
-export type CoreLink = { readonly block: number; readonly href: string; readonly text: string };
 
-/** `citations`, `sources` and `links` are absent when the reader did not collect them; they then read as none. */
+/** `citations` and `sources` are absent when the reader did not collect them; they then read as none. */
 export type CoreDoc = {
   readonly blocks: readonly CoreBlock[];
   readonly citations?: readonly CoreCitation[];
   readonly sources?: readonly CoreSource[];
-  readonly links?: readonly CoreLink[];
 };
 
 /** What the faculty asks for. `null` or empty means "not asked", never "fine". */

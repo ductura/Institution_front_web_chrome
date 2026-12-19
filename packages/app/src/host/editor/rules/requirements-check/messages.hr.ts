@@ -16,7 +16,7 @@ export const requirementsHr = {
     contents: "Sadržaj",
     elements: "Slike i tablice",
     consistency: "Dosljednost",
-    references: "Navodi i poveznice",
+    references: "Navodi i literatura",
   },
   kind: { table: "Tablica", figure: "Slika", chart: "Grafikon" },
   finding: {
@@ -50,10 +50,11 @@ export const requirementsHr = {
     "variants-element-label": (v: V) => `Oznaka slike ili tablice pisana je na više načina: ${v.variants}.`,
     "references-none": "U radu još nema navoda ni izvora u popisu literature.",
     "references-ok": (v: V) => `Navodi (${v.cited}) upućuju na izvore iz popisa literature (${v.sources}).`,
+    "references-typed-ok": "Navodi u tekstu imaju zapise u popisu literature, a svaki zapis ima navod.",
     "cite-unknown": (v: V) => `Navod upućuje na izvor kojeg više nema u popisu literature (${v.n} ${v.n === 1 ? "mjesto" : "mjesta"}).`,
-    "cite-plain": (v: V) => `Navod ${v.text} upisan je kao tekst i nije povezan s izvorom iz popisa.`,
+    "cite-unlisted": (v: V) => `Navod ${v.text} nema zapis u popisu literature.`,
     "source-uncited": (v: V) => `Izvor „${v.label}” je u popisu literature, a u tekstu se ne navodi.`,
-    "link-empty": (v: V) => `Poveznica „${v.text}” nema ispravnu adresu.`,
+    "entry-uncited": (v: V) => `Zapis „${v.text}” iz popisa literature nema navod u tekstu.`,
     "heading-language": (v: V) => `Naslovi su na dva jezika (hrvatski ${v.hr}, engleski ${v.en}).`,
   },
 } as const;

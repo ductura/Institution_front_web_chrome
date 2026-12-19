@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkReferences, isEmptyHref } from "./references";
+import { checkReferences } from "./references";
 import type { CoreBlock, CoreDoc } from "./types";
 
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -27,20 +27,20 @@ describe("citations against the list of sources", () => {
     const f = checkReferences(doc([p("a")], { sources: [{ id: A, label: "Ogledni (2020)" }, { id: B, label: "Drugi (2019)" }], citations: [{ block: 0, sourceId: A }] }));
     expect(f).toEqual([{ area: "references", id: "source-uncited", status: "info", values: { label: "Drugi (2019)" } }]);
   });
-  it("finds a citation typed as text in the body, but not in a typed list of sources", () => {
-    const f = checkReferences(doc([p("Kako piše (Ogledni, 2020a), tako je."), h("Literatura"), p("(Ogledni, 2020) nešto")]));
-    expect(f).toEqual([{ area: "references", id: "cite-plain", status: "deviation", values: { text: "(Ogledni, 2020a)" }, block: 0 }]);
-  });
 });
 
-describe("links", () => {
-  it("flags a link without an address and leaves a real one alone", () => {
-    const f = checkReferences(doc([p("a")], { links: [{ block: 0, href: "https://primjer.invalid/a", text: "dobra" }, { block: 0, href: " ", text: "prazna" }, { block: 0, href: "https://", text: "samo shema" }] }));
-    expect(f.map((x) => [x.id, x.values.text])).toEqual([["link-empty", "prazna"], ["link-empty", "samo shema"]]);
-    expect(ids(checkReferences(doc([p("a")], { links: [{ block: 0, href: "mailto:ured@primjer.invalid", text: "pošta" }] })))).toEqual(["references-none"]);
+describe("typed citations against a typed list of sources, read by Lekta", () => {
+  const listed = [p("Kako piše Ogledni (2020), tako je, a dodaje i (Nepoznati, 2018)."), h("Literatura"), p("Ogledni, A. (2020). Ogledni naslov. Zagreb: Primjer."), p("Drugi, B. (2019). Drugi naslov. Zagreb: Primjer.")];
+  it("carries over a citation with no entry and an entry with no citation, at their blocks", () => {
+    const f = checkReferences(doc(listed));
+    expect(f.map((x) => [x.id, x.status, x.block])).toEqual([["cite-unlisted", "deviation", 0], ["entry-uncited", "info", 3]]);
+    expect(f[0]?.values.text).toContain("Nepoznati");
+    expect(String(f[1]?.values.text)).toContain("Drugi");
   });
-  it("reads an empty, bare-hash or scheme-only address as empty", () => {
-    expect(["", "  ", "#", "https://", "http:", "mailto:"].map(isEmptyHref)).toEqual([true, true, true, true, true, true]);
-    expect(["https://primjer.invalid", "#odjeljak", "/put", "mailto:a@primjer.invalid"].map(isEmptyHref)).toEqual([false, false, false, false]);
+  it("is in order when every typed citation has an entry and every entry is cited", () => {
+    expect(ids(checkReferences(doc([p("Kako piše Ogledni (2020), tako je."), h("Literatura"), p("Ogledni, A. (2020). Ogledni naslov. Zagreb: Primjer.")])))).toEqual(["references-typed-ok"]);
+  });
+  it("checks nothing typed without a typed list of sources", () => {
+    expect(ids(checkReferences(doc([p("Kako piše (Ogledni, 2020a), tako je.")])))).toEqual(["references-none"]);
   });
 });
