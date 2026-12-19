@@ -59,8 +59,10 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
   const row = page.locator("[data-student-tools]");
   const bar = await sizes(row.locator("button, select"));
-  // The format selector, Više and Fokus remain available even when history moves into Više.
-  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
+  // The style button, Više and Fokus remain available even when history moves into Više. ED-OGL-12: the style control
+  // is the sample's button named by the current style ("Tekst" here), opening Stil odlomka.
+  expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Tekst", "Više"]));
+  await expect(row.locator('button[data-tool="block"]')).toBeVisible();
   await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
@@ -248,7 +250,8 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
       overlap: tools.some(({ box }, i) => i > 0 && tools[i - 1]!.box.right > box.left + 1),
     };
   });
-  expect(extent.ids).toEqual(["undo", "redo", "style", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  // ED-OGL-12: the style control is the "block" button; ED-OGL-17: a v4 work offers subscript, superscript and clear formatting.
+  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "sub", "sup", "clean", "bulletList", "quote", "cite", "insert", "more", "focus"]);
   expect(extent.heightDifference).toBeLessThanOrEqual(1);
   expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
