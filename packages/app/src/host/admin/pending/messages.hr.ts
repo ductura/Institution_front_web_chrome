@@ -10,7 +10,7 @@ export const pendingMessages = {
     problem: "Prijava problema",
   },
   action: {
-    candidate: "Pregledaj korisnike",
+    candidate: "Pregledaj nastavnike",
     courseRequest: "Otvori kolegije",
     export: "Otvori izvoz",
     problem: "Otvori prijave",

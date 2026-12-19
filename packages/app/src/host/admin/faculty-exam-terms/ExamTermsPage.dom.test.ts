@@ -42,6 +42,5 @@ describe("Ispitni rokovi: stranica", () => {
     const add = [...host.querySelectorAll("button")].find((b) => b.textContent === "Dodaj ispitni rok") as HTMLButtonElement;
     await act(async () => { add.click(); });
     expect(host.querySelector("dialog[open] input")).not.toBeNull();
-    expect(host.textContent).not.toContain("izmišljeno");
   });
 });

@@ -173,6 +173,8 @@ async function institutionReads(page: Page) {
   await page.route("**/api/v1/institution/admin/courses?*", (route) => route.fulfill({ json: { academicYear: "2026/2027", courses: [
     { courseId: A, name: "Ogledni seminar", students: 7, holder: null, team: [], groups: [] },
   ] } }));
+  // ADM-PRG-1: "Što čeka mene" on the overview also reads the opened courses.
+  await page.route("**/api/v1/institution/admin/course-openings", (route) => route.fulfill({ json: { courses: [], truncated: false } }));
 }
 
 test("a teacher lands on /nastavnik and an administrator on /ustanova", async ({ page }) => {
