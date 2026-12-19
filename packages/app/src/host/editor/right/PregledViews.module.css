@@ -1,0 +1,82 @@
+/* WEB-PREGLED-KARTICE-OGLEDNI: the views behind the tabs of "Svi alati pregleda" in the sample paper's modal markup
+   (ogledni-rad editor.css: `.modalBody p`, `.muted`, `#modal h3`, `.entry` rows divided by var(--line), `.chip`, `.infoBox`,
+   `.excerpt`). The sample has no such tools; these are its building blocks, the same ones Provjere uses. The colours fall
+   back to the editor tokens where the sample's names are not set. */
+.view { color: var(--sub, var(--ink-2)); font-size: 14.4px; min-width: 0; overflow-wrap: anywhere; }
+.view p { line-height: 1.55; margin: 0 0 12px; }
+.view :is(h3, h4) { font-family: var(--ui, inherit); }
+.view h3 { color: var(--text, var(--ink)); font-size: 16.48px; font-weight: 600; letter-spacing: -0.01em; margin: 20px 0 9px; }
+.view h4 { color: var(--text, var(--ink)); font-size: 15.04px; font-weight: 540; margin: 0 0 6px; }
+
+/* The lead line of a view: the sample's `.muted` in a modal body. */
+.intro { display: block; color: var(--muted, var(--ink-3)); font-size: 13.68px; line-height: 1.52; margin: 2px 0 15px; }
+.empty { color: var(--muted, var(--ink-3)); font-size: 13.68px; line-height: 1.52; padding: 13px 6px; margin: 0 0 12px;
+  border-top: 1px solid var(--line, var(--rule)); border-bottom: 1px solid var(--line, var(--rule)); }
+
+/* Lists: the sample's `.entry` rows, one rule between them. */
+.list { list-style: none; margin: 4px 0 14px; padding: 0; }
+.list > li { border-bottom: 1px solid var(--line, var(--rule)); }
+.list > li:first-child { border-top: 1px solid var(--line, var(--rule)); }
+.list .row {
+  display: flex; justify-content: flex-start; gap: 10px; align-items: baseline; inline-size: 100%; padding: 12px 6px; margin: 0; border: 0; border-radius: 0;
+  background: none; text-align: start; font: inherit; font-size: 14.4px; line-height: 1.42; color: var(--sub, var(--ink-2)); cursor: pointer;
+}
+.list .row b, .list .row strong { color: var(--text, var(--ink)); font-weight: 540; flex-shrink: 0; }
+.list .row > span { flex: 1; min-width: 0; }
+.list .row:hover b, .list .row:hover strong { color: var(--gold, var(--accent)); }
+.list .row:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: -2px; }
+.item { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 12px 6px; line-height: 1.42; }
+.item > strong { color: var(--text, var(--ink)); font-weight: 540; }
+
+/* The count at the end of a row: the sample's `.chip`. */
+.chip { margin-inline-start: auto; flex-shrink: 0; min-width: 20px; padding: 3px 5px; border-radius: 5px; text-align: center;
+  font: 500 12.48px var(--ui, inherit); font-variant-numeric: tabular-nums; background: color-mix(in srgb, currentColor 8%, transparent); }
+
+/* A group of findings (one seam, one name written in several ways): the sample's `.infoBox`. */
+.box { padding: 15px 16px; margin: 10px 0 14px; background: var(--exercise-card, var(--paper)); border: 1px solid var(--line2, var(--rule));
+  border-radius: 13px; min-width: 0; overflow-wrap: anywhere; }
+.box h4 { font-size: 13.68px; font-weight: 550; color: var(--muted, var(--ink-3)); margin: 0 0 6px; }
+.box * + h4 { margin-top: 12px; }
+.box .list { margin-bottom: 0; }
+
+/* A quoted sentence of the work: the sample's `.excerpt`, a button that goes to its place. */
+.box .quote {
+  display: block; inline-size: 100%; text-align: start; cursor: pointer; padding: 10px 14px; margin: 0;
+  color: var(--exercise-ink, var(--ink)); background: var(--paper, transparent); font: 400 16.5px/1.5 var(--serif, Georgia, serif);
+  border: 1px solid color-mix(in srgb, var(--etched, var(--rule)) 45%, transparent); border-radius: 8px;
+}
+.quote:hover { border-color: var(--gold, var(--accent)); }
+.quote:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; }
+
+/* A wrapping row of quiet buttons or chips. */
+.wrap { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 14px; }
+.scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* "Brojači": a folded `.entry` at the foot of every view. */
+.fold { margin-top: 18px; border-top: 1px solid var(--line, var(--rule)); }
+.fold > summary { padding: 13px 6px; cursor: pointer; color: var(--text, var(--ink)); font-size: 15.04px; font-weight: 540; }
+.fold > summary:hover { color: var(--gold, var(--accent)); }
+.fold > summary:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: -2px; }
+.fold dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; margin: 0 6px 10px; }
+.fold dt { color: var(--sub, var(--ink-2)); }
+.fold dd { margin: 0; color: var(--text, var(--ink)); font-variant-numeric: tabular-nums; text-align: end; }
+
+/* Oblik rečenica: one bar per sentence. */
+.bars { list-style: none; margin: 4px 0 14px; padding: 0; }
+.bars > li { display: grid; grid-template-columns: minmax(0, 1fr) 3ch; align-items: center; gap: 8px; margin: 5px 0; font-size: 12.48px; color: var(--muted, var(--ink-3)); }
+.bars > li > span { text-align: end; }
+.bar { display: block; height: 8px; min-width: 4px; border-radius: 999px; background: var(--gold, var(--accent)); }
+.bars > li[data-long] .bar { background: var(--exercise-danger, var(--warn)); }
+
+/* Nacrt's reading controls: the buttons and the rate on one wrapping line, a short select as in the sample's `#modal select`. */
+.wrap { align-items: center; }
+.rate { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 6px; font-size: 13.68px; color: var(--sub, var(--ink-2)); }
+.rate select { inline-size: auto; min-height: 34px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line2, var(--rule));
+  background: var(--panel, transparent); color: var(--text, var(--ink)); font: inherit; }
+.note { color: var(--muted, var(--ink-3)); font-size: 13.68px; line-height: 1.52; margin: 0 0 15px; }
+
+/* Pojmovnik's form: the sample's `.infoBox` around the two fields, the button under them with room to breathe. */
+.form { display: grid; gap: 10px; justify-items: start; padding: 15px 16px; margin: 0 0 14px;
+  background: var(--exercise-card, var(--paper)); border: 1px solid var(--line2, var(--rule)); border-radius: 13px; }
+.form > * { inline-size: 100%; }
+.form > button { inline-size: auto; margin-top: 2px; }
