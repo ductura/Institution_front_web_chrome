@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { TOOL_DESCRIPTIONS, TOOL_GROUPS } from "./tool-tip";
 import { currentHeadingId, outlineEntries, progressWords, toolbarGroups, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 
 const state: ToolbarState = { canUndo: true, canRedo: false, block: "heading2", bold: true, italic: false, bulletList: false, numberedList: false, quote: false, editable: true };
@@ -60,6 +61,11 @@ describe("toolbarGroups", () => {
     expect(v4.map((a) => a.id)).toEqual(["bold", "italic", "sub", "sup"]);
     const locked = toolbarGroups({ ...state, editable: false }, commands).find((g) => g.id === "text")!.actions;
     expect(locked.filter((a) => ["strike", "sub", "sup", "clean"].includes(a.id)).every((a) => a.disabled)).toBe(true);
+    // The tool tip and Prilagodi alate have a sentence and a group for each.
+    for (const id of ["strike", "sub", "sup", "clean"]) {
+      expect(TOOL_DESCRIPTIONS[id], id).toBeTruthy();
+      expect(TOOL_GROUPS[id], id).toBe("Pisanje");
+    }
   });
   it("is fully disabled while the work is not editable", () => {
     const groups = toolbarGroups({ ...state, editable: false }, run());
