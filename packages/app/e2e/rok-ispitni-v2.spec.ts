@@ -30,10 +30,12 @@ const axe = async (page: Page, within: string) => {
 };
 
 async function openDeadlines(page: Page, width: number) {
-  // The phone opens deadlines as a subpage. On desktop they are a nested disclosure.
+  // The phone opens the rail as a drawer, and its row "Struktura rada" opens the structure window with the sections. On desktop they sit in the rail.
   if (width === 400) {
     await page.getByRole("button", { name: "Struktura rada" }).click();
-    await page.getByRole("button", { name: "Rokovi", exact: true }).click();
+    await page.getByRole("dialog", { name: "Struktura rada" }).getByRole("button", { name: "Struktura rada", exact: true }).click();
+    // The sample work's structure window holds the sections as disclosures; Rokovi is one of them.
+    await page.locator('details[data-rail-section="deadlines"] > summary', { hasText: /^Rokovi/ }).click();
     return;
   }
   const structure = page.locator('details[data-rail-group="structure"]');
