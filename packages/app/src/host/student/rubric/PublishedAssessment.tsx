@@ -33,7 +33,7 @@ export function AssessmentView({ read, retry }: { read: AssessmentRead | null; r
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
       {read.selections.map((s) => <li key={s.id} data-testid="assessment-level">
         <strong>{s.title}</strong>
-        <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{" "}{s.descriptor === "" ? t.noDescriptor : s.descriptor}</p>
+        <p>{t.levelOf.replace("{n}", String(s.level + 1))}: <b>{s.label}</b>{s.descriptor === "" ? null : ` ${s.descriptor}`}</p>
       </li>)}
     </ul>}
     {read.feedback !== null && <section aria-label={t.feedbackHeading}>
