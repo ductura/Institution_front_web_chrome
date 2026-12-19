@@ -45,7 +45,7 @@ test("KONZ-PRIKAZ-WEB: the operator reads the console log, filters it by person,
   await expect(table.getByRole("row").nth(3)).toContainText("Sustav (sigurnosna kopija)");
   expect(await serious(page)).toEqual([]);
 
-  await page.getByLabel("Osoba", { exact: true }).fill("duro izmis");
+  await page.getByLabel("Osoba", { exact: true }).fill("duro horv");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("row").nth(1)).toContainText("Ocjena upisana");
   await page.getByRole("button", { name: "Očisti filtre" }).click();
