@@ -18,7 +18,7 @@ const A = "00000000-0000-4000-8000-0000000000a1";
 const S = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
 
 const row = (n: number, over: Partial<OverviewRow> = {}): OverviewRow => ({
-  studentId: S(n), name: `Izmišljena Osoba ${n}`, group: "A",
+  studentId: S(n), name: `Ogledna Osoba ${n}`, group: "A",
   submitted: false, requestedMinute: null, afterDeadline: false, evidenceRecord: null, ...over,
 });
 const ROWS: OverviewRow[] = [
@@ -29,7 +29,7 @@ const ROWS: OverviewRow[] = [
 ];
 
 const render = (rows: readonly OverviewRow[] | null, extra: { loading?: boolean; retryHref?: string } = {}) =>
-  renderToStaticMarkup(h(AssignmentOverview, { assignmentTitle: "Izmišljeni zadatak", rows, ...extra }));
+  renderToStaticMarkup(h(AssignmentOverview, { assignmentTitle: "Ogledni zadatak", rows, ...extra }));
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 /** The cells of the row whose header holds `marker`. */
 const cells = (html: string, marker: string) => {
@@ -41,7 +41,7 @@ describe("AssignmentOverview (N-17)", () => {
   it("has a caption and five columns, the student as row header, the revision column hidden until wave 8", () => {
     const html = render(ROWS);
     expect(html).toContain("<caption");
-    expect(text(html)).toContain("Predaje zadatka Izmišljeni zadatak");
+    expect(text(html)).toContain("Predaje zadatka Ogledni zadatak");
     const { revision, ...shown } = t.columns;
     for (const header of Object.values(shown)) expect(html).toContain(header);
     expect(html).not.toContain(revision);
@@ -51,9 +51,9 @@ describe("AssignmentOverview (N-17)", () => {
 
   it("shows submitted, after the deadline and not submitted", () => {
     const html = render(ROWS);
-    expect(cells(html, "Osoba 1")).toEqual(["Izmišljena Osoba 1 grupa A", "○ Nije predano", "–", "–", "–"]);
-    expect(cells(html, "Osoba 2")).toEqual(["Izmišljena Osoba 2 grupa B", "✓ Predano", "2. studenoga 2026. u 14:32", "Ne", "Zapis je cjelovit"]);
-    expect(cells(html, "Osoba 3")).toEqual(["Izmišljena Osoba 3 grupa A", "✓ Predano", "20. studenoga 2026. u 10:05", "! Nakon roka", "◌ Praznina u zapisu"]);
+    expect(cells(html, "Osoba 1")).toEqual(["Ogledna Osoba 1 grupa A", "○ Nije predano", "–", "–", "–"]);
+    expect(cells(html, "Osoba 2")).toEqual(["Ogledna Osoba 2 grupa B", "✓ Predano", "2. studenoga 2026. u 14:32", "Ne", "Zapis je cjelovit"]);
+    expect(cells(html, "Osoba 3")).toEqual(["Ogledna Osoba 3 grupa A", "✓ Predano", "20. studenoga 2026. u 10:05", "! Nakon roka", "◌ Praznina u zapisu"]);
   });
 
   it("shows a missing name as missing, never a stand-in, and a receipt not yet bound as waiting", () => {

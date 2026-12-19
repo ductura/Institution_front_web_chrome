@@ -82,7 +82,10 @@ export function readPins(key: string, store: Store | null = storage()): Pin[] {
   try {
     const raw = store?.getItem(key);
     const parsed: unknown = raw == null ? [] : JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter(isPin).slice(0, MAX_PINS) : [];
+    if (!Array.isArray(parsed)) return [];
+    // POKRET-M05: each place at most once, the first kept, even if a stored list holds one twice.
+    const seen = new Set<string>();
+    return parsed.filter(isPin).filter((pin) => !seen.has(pin.href) && seen.add(pin.href) !== undefined).slice(0, MAX_PINS);
   } catch {
     return [];
   }

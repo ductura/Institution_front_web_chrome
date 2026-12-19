@@ -64,5 +64,7 @@ const read = <T>(path: string) => JSON.parse(readFileSync(new URL(path, import.m
 
 export const generatedDefaults = () => contractDefaults(
   read<Contract>("../../../../src/client/migration-contracts.generated.json"),
+  // Vectors are served exactly as the pinned contract has them, so a server
+  // template change shows up as a notice error instead of being masked here.
   read<Vector[]>("../../../../src/client/migration-contract-vectors.generated.json"),
 );

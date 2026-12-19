@@ -7,7 +7,7 @@ const P = (id: string, unitId: string, status: string, programs: string[] = [id]
 const PROFILES = [P("b-1", "b", "partial", ["Zeta"]), P("a-1", "a", "research"), P("b-2", "b", "verified", ["Alfa"]), P("b-3", "b", "verified", ["Beta"])];
 
 const report = (over: Partial<LektaReport> = {}): LektaReport => ({
-  profile: "Izmišljeni profil", score: 82, file: { name: "rad.docx", size: 10 },
+  profile: "Ogledni profil", score: 82, file: { name: "rad.docx", size: 10 },
   checks: [
     { category: "structure", title: "Uvod", status: "pass", earned: 5, max: 5, scored: true, detail: "ima" },
     { category: "citations", title: "Literatura", status: "informational", earned: 0, max: 0, scored: false, detail: "Informativno" },

@@ -20,4 +20,5 @@ export const provenanceText = {
   notFound: "Rad nije pronađen.",
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   textUnavailable: "Tekst rada s označenim mjestima još nije dostupan.",
+  textNotSubmitted: "Oznake podrijetla nisu dostupne za predanu verziju rada: zabilježene oznake odnose se na drugu verziju, pa se ovdje ne prikazuju.",
 } as const;

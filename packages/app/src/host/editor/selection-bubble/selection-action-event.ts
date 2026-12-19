@@ -4,7 +4,7 @@
 export const SELECTION_ACTION_EVENT = "ductura:selection-action";
 
 /** The actions the event may ask for: what the bubble offers and nothing that writes outside the selection. */
-export const REQUESTABLE_ACTIONS = ["stash", "toFootnote", "toQuote"] as const;
+export const REQUESTABLE_ACTIONS = ["stash", "toFootnote", "toQuote", "caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"] as const;
 export type RequestableAction = (typeof REQUESTABLE_ACTIONS)[number];
 
 /** Asks the text's actions to run `id` on the current selection; false when no host took the request. */

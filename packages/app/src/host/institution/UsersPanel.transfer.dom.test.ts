@@ -16,9 +16,9 @@ it("keeps the successful revocation and tells the administrator which obligation
   vi.stubGlobal("fetch", vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => Response.json(init?.method === "POST"
     ? { revoked: true, pendingTransfer: {
       mentorships: [{ mentorshipId: PERSON, workType: "master_thesis", startedAt: "2026-12-01T10:00:00.000Z" }],
-      committees: [], courses: [{ courseId: PERSON, name: "Izmišljeni kolegij", academicYear: "2026/2027", holder: true }],
+      committees: [], courses: [{ courseId: PERSON, name: "Ogledni kolegij", academicYear: "2026/2027", holder: true }],
     } }
-    : { pending: [], confirmed: [{ personId: PERSON, name: { givenName: "Ana", familyName: "Izmišljena" }, confirmedAt: "2026-12-01T10:00:00.000Z", forReview: false }] })));
+    : { pending: [], confirmed: [{ personId: PERSON, name: { givenName: "Ana", familyName: "Ogledna" }, confirmedAt: "2026-12-01T10:00:00.000Z", forReview: false }] })));
   const host = document.createElement("div"); document.body.append(host); root = createRoot(host);
   await act(async () => { root?.render(createElement(UsersPanel)); });
   const t = messagesHr.teacherRoles;
@@ -35,7 +35,7 @@ it("reports progress, then keeps a known success even when refreshing the list f
   let refresh!: (response: Response) => void;
   const request = vi.fn()
     .mockResolvedValueOnce(Response.json({ pending: [], confirmed: [{
-      personId: PERSON, name: { givenName: "Ana", familyName: "Izmišljena" },
+      personId: PERSON, name: { givenName: "Ana", familyName: "Ogledna" },
       confirmedAt: "2026-12-01T10:00:00.000Z", forReview: false,
     }] }))
     .mockReturnValueOnce(new Promise<Response>(resolve => { change = resolve; }))
@@ -52,7 +52,7 @@ it("reports progress, then keeps a known success even when refreshing the list f
   expect(host.querySelector("dialog [role=status]")?.textContent).toContain("Opoziv uloge");
   await act(async () => change(Response.json({ revoked: true })));
   expect(document.activeElement).toBe(host.querySelector("[role=status]")?.parentElement);
-  expect(host.querySelector("[role=status]")?.textContent).toContain("Ana Izmišljena");
+  expect(host.querySelector("[role=status]")?.textContent).toContain("Ana Ogledna");
   expect(host.textContent).toContain(t.outcome.revoked);
   await act(async () => refresh(new Response(null, { status: 503 })));
   expect(host.textContent).toContain(t.outcome.revoked);

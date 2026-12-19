@@ -1,4 +1,4 @@
-// Editor dorada, part 2: in the light theme the editor's lines reach 3:1 on the chrome and the sheet, and the pages
+// Editor dorada, part 2: in the light theme the editor's lines are the sample paper's, field edges reach 3:1, and the pages
 // stand on a darker canvas with nothing drawn along their sides. jsdom has no cascade, so the check reads the values from prototype-look.css and
 // globals.css and computes the WCAG 2.1 ratio.
 import { readFileSync } from "node:fs";
@@ -33,6 +33,7 @@ function contrast(a: string, b: string): number {
 
 const EDITOR = block(LOOK, ':root[data-theme="light"][data-editor-look]:not(:has(#prijava-kartica, #pocetna-naslov))');
 const LIGHT = block(GLOBALS, ':root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov))');
+const SAMPLE = readFileSync(new URL("../../../../public/ogledni-rad/theme.css", import.meta.url), "utf8").replaceAll(":root[data-theme=light]{", ":root[data-theme=light] {");
 const PAGED = readFileSync(new URL("../paged/Paged.module.css", import.meta.url), "utf8");
 const PAGED_SHEET = /main > \.sheet\[data-paged\]:not\(:focus-visible\) \{ box-shadow: (\w+); \}/.exec(LOOK)?.[1];
 const GAP_BAND = block(PAGED, ":global(.ductura-page-gap__g)");
@@ -47,11 +48,18 @@ describe("editor light theme: canvas, sheet and lines are told apart", () => {
     expect(contrast(sheet, ground)).toBeGreaterThan(contrast(sheet, token(LIGHT, "--ground")));
   });
 
-  it("lines of bars, panels and cards reach 3:1 on the chrome and the sheet", () => {
-    for (const name of ["--rule", "--rule-2"]) {
-      expect(contrast(token(EDITOR, name), chrome)).toBeGreaterThanOrEqual(3);
-      expect(contrast(token(EDITOR, name), sheet)).toBeGreaterThanOrEqual(3);
-    }
+  // Daniel 19. 12. (replaces "lines reach 3:1"): dividers are the sample paper's light lines, which are decorative
+  // (WCAG 1.4.11 does not cover them); the edge of a text field is a control boundary and keeps 3:1.
+  it("lines are the sample paper's light lines, and field edges keep 3:1 on the chrome and the sheet", () => {
+    const sample = block(SAMPLE, ":root[data-theme=light]");
+    expect(token(EDITOR, "--line")).toBe(token(sample, "--line"));
+    expect(token(EDITOR, "--line2")).toBe(token(sample, "--line2"));
+    expect(EDITOR).toMatch(/--rule:\s*var\(--line2\)/);
+    expect(EDITOR).toMatch(/--rule-2:\s*var\(--line\)/);
+    expect(EDITOR).not.toMatch(/--field-rule:/);
+    const field = token(LIGHT, "--field-rule");
+    expect(contrast(field, chrome)).toBeGreaterThanOrEqual(3);
+    expect(contrast(field, sheet)).toBeGreaterThanOrEqual(3);
   });
 
   // Daniel 7. 12. (replaces the check of a 1 px edge): pages like Word's, told apart from the canvas by colour alone,

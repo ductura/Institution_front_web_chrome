@@ -34,6 +34,14 @@ describe("the real Croatian dictionary (local files)", () => {
     expect(real.correct("kompostiranjee")).toBe(false);
     expect(real.suggest("kompostiranjee")).toContain("kompostiranje");
   });
+  it("knows our own additions (LEKTA-PRAVOPIS-DOPUNE) and their forms, without changing the dictionary's verdicts", () => {
+    for (const w of ["validacija", "validacijom", "prijediplomskog", "prvostupnika", "metapodaci", "kurikulu", "varijance"]) {
+      expect(real.correct(w), w).toBe(true);
+    }
+    expect(real.correct("validacijaa")).toBe(false);
+    expect(real.correct("prijediplomskiju")).toBe(false);
+    expect(real.suggest("validacjia")).toContain("validacija");
+  });
   it("loads through two requests for local static files only", async () => {
     const urls: string[] = [];
     const s = await loadHrSpeller(async (u) => { urls.push(u); return { ok: true, arrayBuffer: async () => { const b = readFileSync(new URL(u.split("/").pop()!, dir)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; } }; });

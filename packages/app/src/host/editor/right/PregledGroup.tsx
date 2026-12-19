@@ -6,12 +6,15 @@
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
 // "nije greška" marks). Nothing here edits the work or sends text anywhere.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Chip, TextField } from "@ductura/ui";
+import { createPortal, flushSync } from "react-dom";
+import { Button, Chip, Dialog, TextField } from "@ductura/ui";
+import { OglScope } from "@/components/editor/ogl-dialog/parts";
+import { Row } from "@/components/editor/panels/parts";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
-import { jumpToBlock } from "./jump";
+import { jumpToBlock as jumpInEditor } from "./jump";
 import { ReviewPanel } from "../../../../../../src/components/editor/review/ReviewPanel";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { TextFixesPanel } from "../../../../../../src/components/editor/text-fixes/TextFixesPanel";
@@ -20,7 +23,8 @@ import { readAloudSupported } from "../read-aloud/support";
 import { readAloudRate } from "../reading-settings/rate-store";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { listProofs } from "../../../../../../src/client/source-proofs";
-import { tiptapToCanonicalV4 } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../editor-core/src/editor/interop-v4.ts";
+import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5.ts";
 import QuoteReviewCard from "../stem/QuoteReviewCard";
 import type { EvidenceBySource } from "../stem/quote-check";
 import { loadQuoteEvidence, quotedSources } from "./quote-evidence";
@@ -47,6 +51,15 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
 const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
+// As in the sample work, going to a place closes the window the list is in, then the cursor goes there: a modal window keeps
+// the page behind it inert, and closing it hands the focus back to its opener, so the jump has to come after the close.
+let closeWindow: (() => void) | null = null;
+function jumpToBlock(editor: Editor, pos: number): boolean {
+  const close = closeWindow;
+  if (close) flushSync(close);
+  return jumpInEditor(editor, pos);
+}
+
 const openGroup = (id: ProvjeraGroup): void => {
   if (id === "work") requestPanel("comments"); // the Mentor tab is the "comments" group (StudentDock maps mentor to comments)
   else if (id === "pageFormat") requestDialog("pageFormat");
@@ -70,15 +83,33 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   /** Check ids the institution enabled; null when none were read (every check of this build runs). */
   enabledCheckIds?: readonly string[] | null;
 }) {
-  const [view, setView] = useState<View>(() => takePregledView() ?? "pocetak");
-  useEffect(() => onPregledView(setView), []);
+  // The panel is the sample's "Provjera" pane; every other view (the tools, the lists, Upute) opens as a window of the sample's style.
+  const [requested] = useState<View | null>(() => takePregledView());
+  const [view, setViewState] = useState<View>(requested ?? "pocetak");
+  const [more, setMore] = useState(requested !== null);
+  const setView = (next: View) => { setViewState(next); setMore(true); };
+  const closeMore = () => { setMore(false); setViewState("pocetak"); };
+  const closeMoreRef = useRef(closeMore);
+  closeMoreRef.current = closeMore;
+  useEffect(() => {
+    const close = () => closeMoreRef.current();
+    closeWindow = close;
+    return () => { if (closeWindow === close) closeWindow = null; };
+  }, []);
+  useEffect(() => onPregledView((next) => { setViewState(next); setMore(true); }), []);
+  // Upute stays mounted whether or not the window shows it (the tab count reads it): one container moves between the hidden holder and the window.
+  const uputeBox = useMemo(() => (typeof document === "undefined" ? null : document.createElement("div")), []);
+  const attachUpute = (el: HTMLElement | null) => { if (el && uputeBox && uputeBox.parentNode !== el) el.appendChild(uputeBox); };
   // ED-116: "Popisi prvo pokazuju" in the right panel's settings chooses where the lists open.
   const [wholeWork, setWholeWork] = useState(() => takePregledWholeWork() || listsStartWholeWork());
   useEffect(() => onPregledWholeWork(() => setWholeWork(true)), []);
   const snapshot = useEditorSnapshot(editor);
   const doc = useMemo(() => (snapshot ? readReviewDoc(snapshot.doc) : null), [snapshot?.doc]); // eslint-disable-line react-hooks/exhaustive-deps
-  const uputeCard = upute === undefined ? null : <div data-upute-view="" hidden={view !== "upute"}><ViewShownContext.Provider value={view === "upute"}>{upute}</ViewShownContext.Provider></div>;
-  if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}</>;
+  const uputeShown = more && view === "upute";
+  const uputeCard = upute === undefined || !uputeBox ? null : createPortal(
+    <div data-upute-view="" hidden={!uputeShown}><ViewShownContext.Provider value={view === "upute"}>{upute}</ViewShownContext.Provider></div>, uputeBox);
+  const uputeHolder = uputeShown ? null : <div hidden ref={attachUpute} />;
+  if (!editor || !snapshot || !doc) return <><p role="status">{t.unavailable}</p>{uputeCard}{uputeHolder}</>;
 
   const here = chapterAt(doc, snapshot.from);
   const scope: PregledScope = wholeWork || here < 0 ? WHOLE : chapterScope(here);
@@ -91,9 +122,17 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   );
   return (
     <section aria-label={t.title} data-pregled="">
-      {/* The prototype has no row of tools; on its first screen the row is folded away, in a view it is the way to another one. */}
-      {view !== "pocetak" && chooser}
-      {view === "pocetak" && <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} />}
+      {/* The sample's "Provjera" pane (faculties.js checkPane); everything else is in the window below. */}
+      <div data-ogl="">
+        <ProvjeraHome doc={doc} pmDoc={snapshot.doc} wordRange={wordRange} restMs={ANALYSIS_REST_MS} onOpen={setView} onOpenGroup={openGroup} />
+        <Row icon="ListChecks" title={t.allTools} small={t.allToolsHint} onClick={() => setView("pocetak")} />
+      </div>
+      {uputeHolder}
+      {uputeCard}
+      <Dialog open={more} sheet title={t.allTools} onClose={closeMore} actions={<Button tone="quiet" onClick={closeMore}>{t.close}</Button>}>
+        <OglScope />
+        {more && <div data-pregled-window="">
+      {chooser}
       {!own && <>
         <div role="group" aria-label={t.scope}>
           <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
@@ -103,7 +142,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {here < 0 && !wholeWork && <p role="status" className="rpwhere">{t.noChapter}</p>}
         {here >= 0 && !wholeWork && <p className="rpwhere" data-scope-where="">{doc.chapters[here]!.number} {doc.chapters[here]!.title}</p>}
       </>}
-      {uputeCard}
+      {uputeShown && <div ref={attachUpute} />}
       {view === "pocetak" && <Pocetak doc={doc} from={snapshot.from} wholeWork={wholeWork} documentId={documentId} onOpen={setView} wordRange={wordRange} />}
       {view === "nacrt" && <Nacrt editor={editor} doc={doc} scope={scope} />}
       {view === "pojmovnik" && <Pojmovnik editor={editor} doc={doc} scope={scope} workId={documentId} />}
@@ -118,8 +157,9 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
       </>}
-      {view === "pocetak" && <details><summary>{t.allTools}</summary>{chooser}</details>}
       {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
+        </div>}
+      </Dialog>
     </section>
   );
 }
@@ -130,7 +170,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
  */
 function QuoteCheck({ editor, pmDoc, assignmentId }: { editor: Editor; pmDoc: Editor["state"]["doc"]; assignmentId: string }) {
   const doc = useMemo(() => {
-    const read = tiptapToCanonicalV4(editor.getJSON());
+    const read = isEditorV5(editor) ? tiptapToCanonicalV5(editor.getJSON()) : tiptapToCanonicalV4(editor.getJSON());
+    // A v5 text has the v4 blocks the check reads; its list level, alignment and strike do not change a quote.
     return read.ok ? read.doc : null;
   }, [editor, pmDoc]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = doc === null ? "" : quotedSources(doc).join(",");

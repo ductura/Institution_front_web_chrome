@@ -40,7 +40,7 @@ const EARLIER_ID = "00000000-0000-4000-8000-0000000000c0";
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const STATE = {
   state: "none", submitted: false, currentRevision: 1, version: 0, formText: null,
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, draft: null, payload: null, declarationSha256: null,
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, draft: null, payload: null, declarationSha256: null,
   uploads: [{ externalAttachmentId: UPLOAD_ID, format: "application/pdf", byteLength: 10, contentSha256: "d".repeat(64) }],
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -63,7 +63,7 @@ describe("statement adapter (PIL-K-IZJAVA-PORT)", () => {
   it("reads the form, the contract's limits and the latest printout", async () => {
     const read = await server(() => json(200, STATE)).port.read(ASSIGNMENT);
     expect(read).toMatchObject({
-      kind: "ready", statementText: "Izmišljeni obrazac.", humanHelp: null, submitted: false,
+      kind: "ready", statementText: "Ogledni obrazac.", humanHelp: null, submitted: false,
       attachment: { name: `${UPLOAD_ID}.pdf`, bytes: 10 }, limits: { maxBytes: 2 * 1024 * 1024 },
     });
   });
@@ -71,12 +71,12 @@ describe("statement adapter (PIL-K-IZJAVA-PORT)", () => {
   it("saves the help as the same PUT, with baseVersion and a body the contract accepts", async () => {
     const s = server((method) => (method === "GET" ? json(200, STATE) : json(200, { ...STATE, state: "draft", version: 1 })));
     await s.port.read(ASSIGNMENT);
-    expect(await s.port.saveHumanHelp(ASSIGNMENT, { kind: "proofreading", text: " Izmišljena lektura " })).toEqual({ kind: "saved" });
+    expect(await s.port.saveHumanHelp(ASSIGNMENT, { kind: "proofreading", text: " Ogledna lektura " })).toEqual({ kind: "saved" });
     const put = s.sent.find((r) => r.method === "PUT");
     expect(matchesSchema(contracts["student.declaration-second.put"].body as Schema, put?.body)).toBe(true);
     expect(put?.body).toMatchObject({
       baseVersion: 0, revision: 1, form: FORM, confirm: false,
-      humanHelp: { received: true, entries: [{ kind: "language", text: "Izmišljena lektura" }] },
+      humanHelp: { received: true, entries: [{ kind: "language", text: "Ogledna lektura" }] },
       ai: { attachments: [], externalAttachmentIds: [UPLOAD_ID] },
     });
   });

@@ -38,7 +38,7 @@ describe("work opening schema verification", () => {
   });
 
   it("requires the same work's revision zero proof when reopening a later v3 revision", async () => {
-    const text = REVISION_ZERO_V3_JCS.replace('"children":[]', '"children":[{"marks":[],"text":"Izmišljeni tekst","type":"text"}]');
+    const text = REVISION_ZERO_V3_JCS.replace('"children":[]', '"children":[{"marks":[],"text":"Ogledni tekst","type":"text"}]');
     const latest = { ...opening(text, await sha256WebCrypto(text)), currentRevision: 1 };
     expect(await verifyWorkOpening(documentId, { ...latest, currentRevision: 0 }, proof)).toBeNull();
     expect(await verifyWorkOpening(documentId, latest)).toBeNull();
@@ -50,7 +50,7 @@ describe("work opening schema verification", () => {
     const schema = getSchema(createEditorExtensionsV3());
     const doc = schema.nodeFromJSON(canonicalToTiptapV3(revisionZeroDocumentV3()));
     const recorder = new EvidenceRecorder(undefined, 3);
-    recorder.record(changeOf([EditorState.create({ doc }).tr.insertText("Izmišljeni tekst", 1)], "editor", 0));
+    recorder.record(changeOf([EditorState.create({ doc }).tr.insertText("Ogledni tekst", 1)], "editor", 0));
     recorder.close();
     const segment = (await recorder.takeSegment({
       documentId, evidenceProfileId: profile, sessionId: "sesija-izmisljena", segmentId: "segment-izmisljeni",

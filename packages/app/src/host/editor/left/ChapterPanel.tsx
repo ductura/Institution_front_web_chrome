@@ -34,7 +34,10 @@ import { leftHr as t } from "./messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
 import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { onMenuKeyDown } from "./chapter-menu-keys";
 import styles from "./Left.module.css";
+import chm from "./ChapterMenu.module.css";
+import "./outline-rows.css";
 
 function noteStorage(): NoteStorage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
@@ -240,8 +243,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
         {wordsRow}
       </div>
       <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}>
-        <div ref={menuBox} className={styles.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
-          <p className={styles.menuTitle}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
+        <div ref={menuBox} className={chm.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
+          <p className={chm.title}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}
           {info}
           {help}
@@ -257,27 +260,31 @@ export function ChapterPanel({ workId }: { workId: string }) {
           </div>
           {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. Opened from the "rok" chip. */}
           {dueOpen && documentId !== "" && duesApi.state === "ready" ? (
-            <div data-chapter-due="" className={styles.dueBox}>
+            <div data-chapter-due="" className={chm.dueBox}>
               <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} title={t.chapter.dueTitle} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
                 min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; }} />
-              <button type="button" className={styles.mi} disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}><span>{t.chapter.dueSave}</span></button>
-              <button type="button" className={styles.mi} disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}><span>{t.chapter.dueClear}</span></button>
+              <button type="button" className={chm.mi} disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}><span>{t.chapter.dueSave}</span></button>
+              <button type="button" className={chm.mi} disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}><span>{t.chapter.dueClear}</span></button>
             </div>
           ) : null}
-          {entry.level === 2 && <button type="button" className={styles.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
-          <button type="button" className={styles.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
-          {entry.level >= 3
-            ? <button type="button" className={styles.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
-            : <button type="button" className={styles.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
-          <button type="button" className={styles.mi} disabled={!live} onClick={askMentor}><span>{t.chapter.askMentor}</span></button>
-          <button type="button" className={styles.mi} onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}><span>{t.chapter.onlyThis}</span></button>
-          {confirm ? (
-            <div role="alertdialog" aria-label={t.chapter.remove} className={styles.pad}>
+          <div className={chm.actions} role="menu" aria-label={moreLabel} onKeyDown={onMenuKeyDown}>
+            {entry.level === 2 && <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
+            <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
+            {entry.level >= 3
+              ? <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
+              : <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
+            <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={askMentor}><span>{t.chapter.askMentor}</span></button>
+            <button type="button" role="menuitem" className={chm.mi} onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}><span>{t.chapter.onlyThis}</span></button>
+            <hr className={chm.sep} />
+            {!confirm && <button type="button" role="menuitem" className={`${chm.mi} ${chm.danger}`} disabled={!live} onClick={() => setConfirm(true)}><span>{t.chapter.remove}</span></button>}
+          </div>
+          {confirm && (
+            <div role="alertdialog" aria-label={t.chapter.remove} className={chm.pad}>
               <p>{t.chapter.removeConfirm}</p>
               <Button tone="danger" onClick={remove}>{t.chapter.removeYes}</Button>
               <Button tone="quiet" onClick={() => setConfirm(false)}>{t.chapter.removeNo}</Button>
             </div>
-          ) : <button type="button" className={styles.mi} disabled={!live} onClick={() => setConfirm(true)}><span>{t.chapter.remove}</span></button>}
+          )}
         </div>
       </Popover>
       {help}

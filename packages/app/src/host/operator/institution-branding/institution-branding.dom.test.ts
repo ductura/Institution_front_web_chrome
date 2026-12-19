@@ -17,9 +17,9 @@ import { institutionBrandingMessages as t } from "./messages.hr";
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const HASH = "1913547d874960333601292df4fd16f70b82fa6067764e6cacaa823c4beb3817";
 const withLogo = {
-  shortLabel: "DEMO", universityNameHr: "Izmišljeno sveučilište", universityNameEn: "Invented University",
+  shortLabel: "DEMO", universityNameHr: "Ogledno sveučilište", universityNameEn: "Invented University",
   logo: { url: `/api/v1/institution/branding/logo/${HASH}`, mediaType: "image/png", width: 1, height: 1, sha256: HASH, bytes: 70 },
-  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Izmišljena napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
+  sourceUrl: "https://primjer.invalid/znak.png", permissionNote: "Ogledna napomena o dopuštenju.", updatedAt: "2026-12-03T09:30:00.000Z",
 };
 const none = { shortLabel: null, universityNameHr: null, universityNameEn: null, logo: null, sourceUrl: null, permissionNote: null, updatedAt: null };
 
@@ -171,11 +171,11 @@ describe("Znak ustanove", () => {
     // The picture is without a note of permission: refused before any request, and said so.
     expect(status().textContent).toBe(t.problems.permissionNeeded);
     expect(calls.filter((c) => c.method === "PUT")).toEqual([]);
-    await type(t.permission, "Izmišljena napomena o dopuštenju.");
+    await type(t.permission, "Ogledna napomena o dopuštenju.");
     await submit();
     const put = calls.filter((c) => c.method === "PUT");
     expect(put).toHaveLength(1);
-    expect(put[0]!.body).toMatchObject({ shortLabel: "DEMO", logoMediaType: "image/png", permissionNote: "Izmišljena napomena o dopuštenju.", universityNameHr: null });
+    expect(put[0]!.body).toMatchObject({ shortLabel: "DEMO", logoMediaType: "image/png", permissionNote: "Ogledna napomena o dopuštenju.", universityNameHr: null });
     expect(Buffer.from((put[0]!.body as { logoBase64: string }).logoBase64, "base64").equals(Buffer.from(pngBytes))).toBe(true);
     expect(status().textContent).toBe(t.outcome.saved);
     expect(host!.querySelector("img")?.getAttribute("src")).toBe(withLogo.logo.url);

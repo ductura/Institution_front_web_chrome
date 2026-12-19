@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Details } from "@ductura/ui";
 
 import type { RhythmAnswer, RhythmState, RhythmSwitchPort } from "../../../../../../src/client/input-rhythm-teacher";
+import cardStyles from "../assignment-card/AssignmentCards.module.css";
 import { rhythmSwitchHr as text } from "./messages.hr";
 import { canReset, changeNote, sourceText, type RhythmLevel, type RhythmNote } from "./model";
 
@@ -90,5 +91,5 @@ export function RhythmSwitch({ level, port, name, refresh = 0, fold = false, onS
   );
   // One setting per course: a task that follows it keeps its own switch behind a closed disclosure, open only
   // once the task has a setting of its own (the same tree either way, so focus survives the first change).
-  return folded ? <Details summary={text.overrideSummary} open={state.source === "assignment"}>{body}</Details> : body;
+  return folded ? <Details className={cardStyles.fold} summary={text.overrideSummary} open={state.source === "assignment"}>{body}</Details> : body;
 }

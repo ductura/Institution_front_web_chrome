@@ -1434,6 +1434,11 @@ const en = {
         summary: "{total} in the list, cited {cited}, not cited {uncited}",
         origin: "Course reading list: {mandatory}, recommended: {recommended}",
         tags: { mandatory: "required reading", recommended: "recommended" },
+        // ED-OGL-5 (sample `sourcesPane`): the card of a source.
+        kindFallback: "Source",
+        insertCite: "Insert citation",
+        details: "Details",
+        uses: (n: number) => `${n} ${n === 1 ? "citation" : "citations"}`,
       },
     },
     instructionsEmpty: "The assignment instructions are shown here.",
@@ -2070,8 +2075,10 @@ const en = {
       purpose: "The live view and replay will serve to follow how the work is written and to comment on it, never for grading or ranking.",
       history: "Version history and the process summary, the same one you see.",
       // DAN-235 (D-130, PRODUCT §5 rules 5 and 17): the mentor's working records by kind.
-      // Rubric, report draft and grade publication are conditional (D-135, D-136): stated as unavailable, never promised.
-      workingNotes: `The mentor (the assignment's teacher) will also be able to keep working records about your work: a last-reviewed mark with its time, private notes and comment templates. They are not a view of the work: you will not see them in the app, but you can request them under your right of access. They contain no measures or conclusions calculated by ${APP_NAME}. They are not part of the summary, the export or the submission, they are deleted together with the work, and they must not affect lateness or the grade. A rubric and a report draft would also be working records, but Ductura does not keep them for now. Publishing grades in Ductura is not available for now either.`,
+      // Private working records stay separate from the published assessment and working grade.
+      workingNotes: `The mentor (the assignment's teacher) will also be able to keep working records about your work: a last-reviewed mark with its time, private notes and comment templates. They are not a view of the work: you will not see them in the app, but you can request them under your right of access. They contain no measures or conclusions calculated by ${APP_NAME}. They are not part of the summary, the export or the submission, they are deleted together with the work, and they must not affect lateness or the grade. Ductura does not currently keep report drafts.`,
+      rubric: "If the teacher sets a rubric, you can view its criteria and level descriptions in the app. You can see the selected levels for your work and the explanation only after the teacher publishes them. Private notes attached to the criteria are not published.",
+      workingGrade: "For submitted work that is graded, the teacher can publish a working grade. You see the latest published working grade; a new unpublished change does not change what is shown. The working grade is not final. The official grade is recorded in ISVU.",
       noVerdict: `${APP_NAME} does not assess authorship or the use of AI.`,
     },
     // D-05, PRODUCT §6 "Profili evidencije": only for the extended profile.
@@ -2085,7 +2092,7 @@ const en = {
     confirmed: "Confirmed {time}. The record starts with the first edit.",
     openEditor: "Open the editor",
     errors: {
-      stale: "The teacher has published a new version of the assignment in the meantime. Reload the page and read it.",
+      stale: "The notice has changed in the meantime. Reload the page and read it.",
       unauthorized: "Your sign-in is not valid. Sign in again.",
       forbidden: "This account cannot confirm the notice for this assignment.",
       invalid: "The confirmation was not accepted. Reload the page.",

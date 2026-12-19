@@ -29,7 +29,7 @@ describe("infrastruktura: čitanje mjerenja", () => {
     await expect(readInfrastructure("15m", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "denied" });
   });
 
-  it.each([400, 500, 503])("uz odgovor %s ne izmišlja brojke", async (status) => {
+  it.each([400, 500, 503])("uz odgovor %s ne pretpostavlja brojke", async (status) => {
     const fetchImpl = async () => Response.json({ error: { code: "unavailable" } }, { status });
     await expect(readInfrastructure("1h", { baseUrl, fetchImpl })).resolves.toEqual({ kind: "unavailable" });
   });

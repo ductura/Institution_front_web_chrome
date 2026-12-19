@@ -4,6 +4,8 @@
 import type { Editor } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 
+import { asCarry } from "@/components/editor/origin/origin-tracker";
+
 import { insertBlocksHr as t } from "./messages.hr.ts";
 
 export type BlocksAvailability = { enabled: true } | { enabled: false; reason: string };
@@ -11,7 +13,7 @@ export type BlocksAvailability = { enabled: true } | { enabled: false; reason: s
 /** The blocks exist only in a v4 work whose schema holds them. */
 export function supportsBlocks(editor: Editor, schemaVersion: number | undefined): boolean {
   const n = editor.schema.nodes;
-  return schemaVersion === 4 && !!n.table && !!n.pageBreak;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!n.table && !!n.pageBreak;
 }
 export function blocksAvailability(editor: Editor | null, schemaVersion: number | undefined): BlocksAvailability {
   if (!editor || editor.isDestroyed || !supportsBlocks(editor, schemaVersion)) return { enabled: false, reason: t.disabledSchema };
@@ -19,7 +21,7 @@ export function blocksAvailability(editor: Editor | null, schemaVersion: number 
   return { enabled: true };
 }
 export function markerAvailable(editor: Editor | null, schemaVersion: number | undefined): boolean {
-  return !!editor && !editor.isDestroyed && schemaVersion === 4 && editor.schema.marks["highlight"] !== undefined && editor.isEditable;
+  return !!editor && !editor.isDestroyed && (schemaVersion === 4 || schemaVersion === 5) && editor.schema.marks["highlight"] !== undefined && editor.isEditable;
 }
 
 /** The position after the top level block the caret is in (the prototype puts new blocks there). */
@@ -64,6 +66,8 @@ export function insertVariant(editor: Editor, makeGroup: () => string = () => cr
     tr.setNodeMarkup(pos, null, { ...node.attrs, variantGroup: group });
     // The copy has no node id: the identity step mints one, a duplicated id is never kept.
     tr.insert(pos + node.nodeSize, node.type.create({ ...node.attrs, nodeId: null, variantGroup: group }, node.content));
+    // A copy of the paragraph: its text keeps the kinds of the original (ORIG-PREMJESTI-WEB).
+    asCarry(tr, [{ from: pos + 1, to: pos + 1 + node.content.size, at: pos + node.nodeSize + 1 }]);
     return true;
   }).run();
 }

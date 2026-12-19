@@ -22,7 +22,7 @@ const paragraph = (id: string, text: string) => ({ type: "paragraph", id, childr
 const DOC = {
   schemaVersion: 3,
   nodes: [
-    { type: "heading", id: H, level: 1, children: [{ type: "text", text: "Izmišljeni uvod", marks: [] }] },
+    { type: "heading", id: H, level: 1, children: [{ type: "text", text: "Ogledni uvod", marks: [] }] },
     paragraph(P1, "Vlastita rečenica napisana ovdje."),
     paragraph(P2, "Zalijepljeni dio. Tipkani dio teksta."),
     paragraph(P3, "Uneseno bez tipkanja."),
@@ -109,6 +109,11 @@ describe("NAST-POVIJEST-NASTANKA: Nastanak po odlomcima, mounted", () => {
     const none = await mount(async () => ({ kind: "noRanges" }));
     expect(none.textContent).toContain(t.noRanges);
     expect(none.querySelector("table")).toBeNull();
+    act(() => root?.unmount());
+    const other = await mount(async () => ({ kind: "notSubmitted" }));
+    expect(other.textContent).toContain(t.notSubmitted);
+    expect(other.textContent).not.toContain(t.noRanges);
+    expect(other.querySelector("table")).toBeNull();
     act(() => root?.unmount());
     document.body.innerHTML = "";
 

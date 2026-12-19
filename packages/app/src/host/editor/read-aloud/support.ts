@@ -31,8 +31,13 @@ export const readAloudSupported = (host: ReadAloudHost = globalThis as ReadAloud
 
 const isCroatian = (voice: SpeechVoice) => /^hr([-_]|$)/i.test(voice.lang);
 
-/** Picks an hr-HR voice when the browser has one; `fallback` tells the UI the default voice is used instead. */
-export function pickVoice(voices: readonly SpeechVoice[]): { voice: SpeechVoice | null; fallback: boolean } {
+/**
+ * Picks an hr-HR voice when the browser has one; `fallback` tells the UI the default voice is used instead.
+ * A voice the user chose (`preferredURI`) wins while the browser still offers it.
+ */
+export function pickVoice(voices: readonly SpeechVoice[], preferredURI: string | null = null): { voice: SpeechVoice | null; fallback: boolean } {
+  const chosen = preferredURI ? voices.find((voice) => voice.voiceURI === preferredURI) : undefined;
+  if (chosen) return { voice: chosen, fallback: !isCroatian(chosen) };
   const exact = voices.find((voice) => voice.lang.replace("_", "-").toLowerCase() === "hr-hr");
   const voice = exact ?? voices.find(isCroatian) ?? null;
   return { voice, fallback: voice === null };

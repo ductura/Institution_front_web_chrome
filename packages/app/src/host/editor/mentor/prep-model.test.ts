@@ -46,20 +46,20 @@ describe("prep model", () => {
   it("takes the agreed tasks of the last record only, in the mentor's order (#631 review 2, point 2)", () => {
     const record = { id: "zapis-2", heldOn: "2026-11-09", revision: 5 };
     const tasks = [
-      { recordId: "zapis-2", position: 2, text: "Izmišljeno: dopuniti zaključak", done: false },
-      { recordId: "zapis-1", position: 1, text: "Izmišljeno: stari zadatak", done: true },
-      { recordId: "zapis-2", position: 1, text: "Izmišljeno: nova literatura", done: true },
+      { recordId: "zapis-2", position: 2, text: "Ogledno: dopuniti zaključak", done: false },
+      { recordId: "zapis-1", position: 1, text: "Ogledno: stari zadatak", done: true },
+      { recordId: "zapis-2", position: 1, text: "Ogledno: nova literatura", done: true },
     ];
-    expect(agreedOf(record, tasks)).toEqual([{ text: "Izmišljeno: nova literatura", done: true }, { text: "Izmišljeno: dopuniti zaključak", done: false }]);
+    expect(agreedOf(record, tasks)).toEqual([{ text: "Ogledno: nova literatura", done: true }, { text: "Ogledno: dopuniti zaključak", done: false }]);
     expect(agreedOf(record, null)).toEqual([]);
     expect(agreedOf(null, tasks)).toEqual([]);
     const lines = prepText(prepFrom({ record, blocks: null, requests: null, words: null, tasks })).split("\n");
-    expect(lines).toContain("✓ Izmišljeno: nova literatura");
-    expect(lines).toContain("○ Izmišljeno: dopuniti zaključak");
-    expect(lines).not.toContain("✓ Izmišljeno: stari zadatak");
+    expect(lines).toContain("✓ Ogledno: nova literatura");
+    expect(lines).toContain("○ Ogledno: dopuniti zaključak");
+    expect(lines).not.toContain("✓ Ogledno: stari zadatak");
   });
   it("counts words", () => {
-    expect(textWords("  Izmišljeni   tekst rada \n")).toBe(3);
+    expect(textWords("  Ogledni   tekst rada \n")).toBe(3);
   });
   it("counts the words of a document block by block (#631 review, point 1)", () => {
     const schema = new Schema({ nodes: { doc: { content: "block+" }, paragraph: { group: "block", content: "text*" },

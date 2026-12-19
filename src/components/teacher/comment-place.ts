@@ -10,14 +10,14 @@ import {
   ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, resolveTextAnchor, type TextAnchor,
 } from "@/domain/collaboration";
 import type {
-  CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4, DocumentNode, DocumentNodeV3,
+  CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNode, DocumentNodeV3,
   DocumentNodeV4, InlineNodeV3, InlineNodeV4, Mark, MarkV4, NodeId,
 } from "@/domain/document";
 
 export type TextRange = { readonly nodeId: NodeId; readonly start: number; readonly end: number };
 
 /** The verified read-only snapshots, including the rich v4 document. */
-export type LiveTextDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4;
+export type LiveTextDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
 type V4TextBlock = Extract<DocumentNodeV4, { type: "paragraph" | "heading" | "quote" | "bulletItem" | "orderedItem" | "codeBlock" }>;
 export type LiveBlock = DocumentNode | DocumentNodeV3 | V4TextBlock;
 /** An inline node of v3 that is not text: a footnote, a citation or a cross reference. */
@@ -27,7 +27,7 @@ type LiveInlineAtom = Exclude<InlineNodeV4, { type: "text" }>;
 
 /** Commentable text in reading order. A box contributes its paragraphs, never its label. */
 export function commentBlocks(doc: LiveTextDocument): readonly LiveBlock[] {
-  if (doc.schemaVersion !== 4) return doc.nodes;
+  if (doc.schemaVersion !== 4 && doc.schemaVersion !== 5) return doc.nodes;
   const blocks: LiveBlock[] = [];
   for (const node of doc.nodes) {
     if (node.type === "box") blocks.push(...node.children);

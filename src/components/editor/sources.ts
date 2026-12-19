@@ -2,7 +2,7 @@ import type { Editor } from "@tiptap/core";
 import type { Node as PMNode, NodeType } from "@tiptap/pm/model";
 import { AllSelection, Selection, type Transaction } from "@tiptap/pm/state";
 
-import { CITATION_FORM_META, storableText } from "@/editor";
+import { asCitationForm, storableText } from "@/editor";
 
 import {
   formatBibliographyEntry, formatInText,
@@ -215,7 +215,7 @@ export function writeSource(editor: Editor | null, citation: string | null, entr
   // No focus(): a keyboard user stays in the panel they clicked in.
   return editor.chain().command(({ tr, state }) => {
     // Evidence: this change is `citation-form`, an event of its own (src/editor/source.ts).
-    tr.setMeta(CITATION_FORM_META, true);
+    asCitationForm(tr);
     // Everything selected (Ctrl+A) becomes a cursor at the end of the last text
     // block before the bibliography first. An `AllSelection` maps to the whole
     // new document, the added bibliography too, so the next citation would land

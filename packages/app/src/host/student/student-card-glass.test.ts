@@ -10,7 +10,7 @@ const CARD = parseCss(readFileSync(new URL("../../../../ui/src/components/Card.m
 const css = (path: string) => parseCss(readFileSync(new URL(path, import.meta.url), "utf8"));
 
 const TARGETS: { name: string; rules: Rule[]; selector: string }[] = [
-  ...[".card", ".course", ".continue"].map((selector) => ({ name: `Home ${selector}`, rules: css("./home/Home.module.css"), selector })),
+  ...[".card", ".course"].map((selector) => ({ name: `Home ${selector}`, rules: css("./home/Home.module.css"), selector })),
   ...[".card", ".course"].map((selector) => ({ name: `courses ${selector}`, rules: css("./courses/courses.module.css"), selector })),
   { name: "Notice .card", rules: css("./notice/Notice.module.css"), selector: ".card" },
 ];

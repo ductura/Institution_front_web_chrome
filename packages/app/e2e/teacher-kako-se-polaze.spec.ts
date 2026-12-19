@@ -12,7 +12,7 @@ const error = (code: string, status: number) => ({ error: code, code, messageKey
 async function signIn(page: import("@playwright/test").Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
     roles: ["teacher"], journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
-    displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   } }));
 }
 

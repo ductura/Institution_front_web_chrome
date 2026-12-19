@@ -6,7 +6,7 @@ import { publishDraftGroup, publishMessage, removeBankEntry, saveBankEntry, save
 const WORK = "d1";
 const C1 = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 const T1 = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a61";
-const ANCHOR = { nodeId: "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a62", quote: "izmišljeni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
+const ANCHOR = { nodeId: "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a62", quote: "ogledni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number };
 const stub = (routes: Record<string, (input: { body?: unknown }) => Answer>, log: string[] = []) =>

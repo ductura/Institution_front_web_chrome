@@ -9,7 +9,7 @@ import { publishHr } from "../src/host/teacher/publish/messages.hr";
 const { courses: [course, otherCourse] } = JSON.parse(
   readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8"),
 )["teacher.courses.get"];
-const title = "Izmišljena prekinuta objava";
+const title = "Ogledna prekinuta objava";
 const otherKey = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c10";
 const savedId = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
 const coursesPath = "/api/v1/teacher/courses";
@@ -18,7 +18,7 @@ const post = "POST " + postPath;
 
 const teacherSession = {
   roles: ["teacher"],
-  institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+  institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
   displayName: null,
   journalScope: "a".repeat(64),
   sessionTag: "b".repeat(64),
@@ -42,6 +42,12 @@ function writesOf(page: Page) {
   const writes: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
+    // This batch lookup is read-only. Count any other payload or method as a write.
+    if (path === "/api/v1/teacher/assignment-submissions" && request.method() === "POST") {
+      const query = request.postDataJSON();
+      if (query && Object.keys(query).length === 1 && Array.isArray(query.assignmentIds) &&
+          query.assignmentIds.length > 0 && query.assignmentIds.every((id: unknown) => typeof id === "string")) return;
+    }
     if (path.startsWith("/api/v1/") && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method())) {
       writes.push(request.method() + " " + path);
     }
@@ -185,6 +191,7 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
     });
     const recoveryPath = listPath + "?" + recoveryQuery + "#staro";
     await page.goto(recoveryPath);
+    await page.getByText("Upravljanje kolegijima", { exact: true }).click();
     await page.getByRole("button", { name: "Proširi sve" }).click();
     // The home lists compact course cards (Daniel 9. 12.): the task shows as its course's next deadline.
     await expect(page.getByText("Sljedeći rok: " + assignment.title, { exact: true })).toBeVisible();

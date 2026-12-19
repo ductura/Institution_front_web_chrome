@@ -12,7 +12,7 @@ import HostNotice from "./HostNotice";
 
 type View = Extract<StudentNoticeRead, { kind: "available" }>["view"];
 const view: View = {
-  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 2, title: "Izmišljeni esej", instructions: "Upute.",
+  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 2, title: "Ogledni esej", instructions: "Upute.",
   workType: "essay", evidenceProfile: "basic", opensAt: "2026-01-01T08:00:00.000Z", dueAt: "2099-01-15T22:59:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading", "literature_search"], wordMin: 1500, wordMax: 2000, acknowledgedAt: null,
 };

@@ -32,7 +32,7 @@ for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
       await sheet.click();
       await page.keyboard.press("Control+End");
-      await page.keyboard.insertText(" Izmišljena tvrdnja [izvor] i izmišljeni navod (Horvat, 2021).");
+      await page.keyboard.insertText(" Ogledna tvrdnja [izvor] i ogledni navod (Horvat, 2021).");
       const sources = page.getByRole("tab", { name: "Izvori", exact: true });
       await sources.focus();
       await page.keyboard.press("Enter");

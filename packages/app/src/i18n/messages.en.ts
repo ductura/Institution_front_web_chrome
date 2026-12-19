@@ -67,7 +67,6 @@ export const profileEn: ProfileMessages = {
 
 export const pageLabelsEn = {
   originComposition: "Origin of the text",
-  studentTeacherView: "How the teacher sees it",
   studentInterview: "Conversation about the work",
   consultations: "Consultations",
   versionComparison: "Version comparison",
@@ -104,6 +103,8 @@ export const pageLabelsEn = {
   operatorTools: "Diagnostic and repair tools",
   operatorSettings: "Settings",
   operatorGuide: "Guide",
+  teacherGuide: "Teacher's guide",
+  adminGuide: "Administrator's guide",
   appSwitch: "Application switch",
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
@@ -114,6 +115,8 @@ export const pageLabelsEn = {
   profileCoverage: "Lekta profile coverage",
   mentorWorkload: "Mentor workload",
   thesisReport: "Report for the dean's office",
+  examTerms: "Exam periods",
+  systemTopology: "System topology",
   workAccess: "Access trail",
   lektaTools: "Lekta tools",
   lektaSources: "Check against your own sources",
@@ -133,6 +136,7 @@ export const pageLabelsEn = {
   infoTerms: "Terms of use",
   infoPrivacy: "Privacy",
   infoImprint: "Legal notice",
+  infoSecurityContact: "Security contact",
   studomatEntry: "Entry from Studomat",
   myCourse: "My course",
   enrolChosenCourse: "Enrol in the chosen course",

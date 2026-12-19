@@ -10,7 +10,7 @@ import type { ListOutcome, SendOutcome } from "./requests";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const rows = buildCoverage(
-  [{ id: "u", name: "Izmišljeno sveučilište", units: [
+  [{ id: "u", name: "Ogledno sveučilište", units: [
     { id: "a", name: "Fakultet A", programs: ["Studij Jedan"] },
     { id: "c", name: "Fakultet C", programs: [] },
   ] }],

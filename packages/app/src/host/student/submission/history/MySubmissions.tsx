@@ -4,7 +4,7 @@ import Rounds from "../../../shared/rounds/Rounds";
 
 // NF-3 PR-15 (E-11c, G-23): "Moje predaje", read only. Each submission with its attempt and time,
 // the one in force with its receipt, a withdrawn one with its signed confirmation of withdrawal.
-import { Button, Card } from "@ductura/ui";
+import { Button, Card, LinkArrow } from "@ductura/ui";
 
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
 import StepLink from "../steps/StepLink";
@@ -49,7 +49,7 @@ export default function MySubmissions({ read, receiptHref, onRetry }: { read: Hi
             {row.state.kind === "current" && (
               <>
                 <p>{t.current}</p>
-                <StepLink href={receiptHref}>{t.openReceipt}</StepLink>
+                <StepLink href={receiptHref}>{t.openReceipt}<LinkArrow /></StepLink>
               </>
             )}
             {row.state.kind === "earlier" && <p>{t.earlier}</p>}

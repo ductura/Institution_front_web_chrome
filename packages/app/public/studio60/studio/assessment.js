@@ -600,7 +600,7 @@
       ${small('Odlomci, procjene i imena ostat će u radu.')}${finish('Izradi skup')}</section>`;
     if(mode==='criterion')return `<section class="d-card d-stack"><h2>Dodaj kriterij u skup</h2>${field('as-std-name','Naziv','','Npr. Definicija pojmova','text','maxlength="90"')}
       ${field('as-std-description','Što treba provjeriti?','','Opiši uvjet svojim riječima.','area','maxlength="750"')}${finish()}</section>`;
-    if(mode==='example')return `<section class="d-card d-stack"><h2>Novi primjer</h2>${small('Koristi izmišljeni tekst bez osobnih podataka. Primjer će se prikazati tek kad primijeniš skup na rad.')}
+    if(mode==='example')return `<section class="d-card d-stack"><h2>Novi primjer</h2>${small('Koristi ogledni tekst bez osobnih podataka. Primjer će se prikazati tek kad primijeniš skup na rad.')}
       <div class="d-grid">${select('as-example-kind','Vrsta primjera',reviewTypes,'good')}${select('as-example-criterion','Kriterij',Object.fromEntries(s.items.map((x,i)=>[i,x.title])),'0')}</div>
       ${field('as-example-title','Naslov','','Kratak naziv primjera','text','maxlength="100"')}
       ${field('as-example-text','Ogledni odlomak','','Upiši vlastiti primjer.','area','maxlength="1600"')}
@@ -702,7 +702,7 @@
       ${ex.parts.map((x,i)=>`<div class="as-peer-p" data-part="${i+1}" data-current="${current===String(i+1)}"><span class="as-number">${String(i+1).padStart(2,'0')}</span><span>${h(x)}</span></div>`).join('')}</article>
       <section class="d-card d-stack"><div class="d-between"><span class="d-kicker">Zadatak za čitanje</span>${badge(phaseNames[p.phase])}</div>
       ${c.teacher&&p.phase==='open'?`${field('as-task','Uputa recenzentu',draft.task??p.task,'','area','maxlength="600"')}<div>${button('as-task-save','Spremi uputu','Save','soft')}</div>`:escLines(p.task)}
-      ${small('Ovo je lokalna vježba s izmišljenim odlomcima i pseudonimima. Tvoj rad ostaje u editoru.')}
+      ${small('Ovo je lokalna vježba s oglednim odlomcima i pseudonimima. Tvoj rad ostaje u editoru.')}
       </section></div>`;
     const review=p.review?`<div class="as-entry"><span class="d-kicker">Odlomak ${h(p.review.passage)} · ${ex.reviewer}</span>
       ${Object.entries(reviewFields).map(([field,label])=>`<h3>${h(label)}</h3>${escLines(mask(c,p.review[field]))}`).join('')}</div>`:'';

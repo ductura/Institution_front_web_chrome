@@ -2,7 +2,7 @@ import { isTab, reviewPath, TAB_PARAM, type TabId } from "../work/review/tabs";
 
 // A replay may open from several surfaces. Rebuild the return path from the
 // current authorised work and fixed routes, never from a supplied URL.
-export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "teacherView" | "history" | "mentor" | "submission" | "receipt" | "submitted";
+export type ReplayOrigin = "work" | "summary" | "review" | "comparison" | "studio" | "history" | "mentor" | "submission" | "receipt" | "submitted";
 export type ReplayTarget =
   | { kind: "session"; at: string }
   | { kind: "place"; at: string }
@@ -96,7 +96,6 @@ export function replayEntry(search: string, workHref: string, role: "student" | 
       return { from, target, backHref: `${workHref}?studio=1${anchor}` };
     }
   } else {
-    if (from === "teacherView") return { from, target, backHref: `${workHref}/kako-vidi-nastavnik${session}` };
     if (from === "receipt") return { from, target, backHref: `${workHref}/predaja/potvrda${session}` };
     if (from === "submission") return { from, target, backHref: `${workHref}/predaja/pregled` };
     if (from === "history") return { from, target, backHref: `${workHref}?povijest=1` };

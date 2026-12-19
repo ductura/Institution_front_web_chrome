@@ -16,7 +16,7 @@ Range.prototype.getBoundingClientRect = (() => ({ top: 0, bottom: 0, left: 0, ri
 Element.prototype.getClientRects = rects as never;
 
 const NODE = "11111111-1111-4111-8111-111111111111" as TextRange["nodeId"];
-const TEXT = "Na kraju, izmišljeni odlomak teksta rada.";
+const TEXT = "Na kraju, sintetični odlomak teksta rada.";
 const DOCUMENT = {
   schemaVersion: 1,
   nodes: [{ type: "paragraph", id: NODE, children: [{ type: "text", text: TEXT, marks: [] }] }],
@@ -45,7 +45,7 @@ describe("ReadOnlySheetText", () => {
     expect(editor.getAttribute("aria-readonly")).toBe("true");
     expect(editor.textContent).toBe(TEXT);
     expect(host.querySelector(`[data-node-id="${NODE}"]`)).not.toBeNull();
-    expect(Array.from(host.querySelectorAll("mark"), (m) => m.textContent)).toEqual(["izmišljeni odlomak"]);
+    expect(Array.from(host.querySelectorAll("mark"), (m) => m.textContent)).toEqual(["sintetični odlomak"]);
   });
 
   it("lays the marks again when they change", () => {

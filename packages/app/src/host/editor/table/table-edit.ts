@@ -124,3 +124,25 @@ export function writeTable(editor: Editor | null, table: TableState): boolean {
     headerFill: table.headerFill ?? null, cellFills: table.cellFills ?? null, merges: table.merges ?? null,
   });
 }
+
+/**
+ * ED-OGL-4 "Uredi tablicu": the table made `rows` x `columns` by adding or taking off the last rows and columns
+ * through the shared table-ops (merges and fills follow them). Null when an operation is refused on the way
+ * (fewer than one row or column, or past the cell limit).
+ */
+export function resizeTable(table: TableState, rows: number, columns: number): TableState | null {
+  if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || columns < 1) return null;
+  let next = table;
+  const width = (t: TableState) => t.rows[0]?.length ?? 0;
+  while (next.rows.length !== rows) {
+    const step = next.rows.length > rows ? deleteRow(next, next.rows.length - 1) : addRowAfter(next, next.rows.length - 1);
+    if (step === next) return null;
+    next = step;
+  }
+  while (width(next) !== columns) {
+    const step = width(next) > columns ? deleteColumn(next, width(next) - 1) : addColumnAfter(next, width(next) - 1);
+    if (step === next) return null;
+    next = step;
+  }
+  return next;
+}

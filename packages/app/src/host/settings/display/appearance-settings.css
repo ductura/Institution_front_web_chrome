@@ -404,10 +404,18 @@ html[data-animation="off"] *::after {
   animation: none !important;
   scroll-behavior: auto !important;
 }
-html[data-look="Glass"] [data-shell-role] {
-  background-image:
-    radial-gradient(ellipse at 86% 37%, #285d925e, transparent 58%),
-    radial-gradient(ellipse at 30% 90%, #5f4c8f44, transparent 60%);
+/* Keep the first paint, sign-in and the mounted workspace on the same plain ground. */
+html:root:not([data-theme="light"]) {
+  --ground: #202020;
+}
+html:root, html:root body, html:root [data-shell-role] {
+  --ambient: none;
+}
+html:root [data-shell-role] {
+  background-image: none;
+}
+html:root:not([data-theme="light"]) [data-shell-role][data-ready]::before {
+  content: none;
 }
 html[data-look="Glass"] [data-page="true"] :is(.card, [data-appearance-card]) {
   background: var(--mist);
@@ -464,9 +472,6 @@ html[data-text-size] [data-page="true"]:not(:has(.editor-surface)) {
 html[data-look="Glass"] [data-appearance-card] {
   padding: 8px 14px;
 }
-html[data-look="Focus"][data-appearance-open] [data-page="true"] {
-  max-width: none;
-}
 html[data-appearance-open] {
   scroll-padding-bottom: 48dvh;
 }
@@ -494,8 +499,8 @@ html[data-look="Minimal"] [data-page="true"] {
   --glass-blur: none;
 }
 html[data-look="Focus"] [data-page="true"] {
-  --dens-gap: 24px;
-  --dens-text: calc(17px * var(--appearance-zoom));
+  --dens-gap: 12px;
+  --dens-text: calc(15px * var(--appearance-zoom));
 }
 html[data-look="Glass"] [data-page="true"] {
   --glass-panel: var(--mist);
@@ -539,3 +544,33 @@ html[data-look="Minimal"] [data-page="true"] input[type="search"] {
 .profileAppearance option { background: Canvas; color: CanvasText; }
 @container(max-width: 440px) { .profileAppearance .modes { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @container(max-width: 300px) { .profileAppearance .modes { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+/* Interactive surfaces respond without changing the box under the pointer. */
+@media (hover: hover) and (pointer: fine) {
+  /* Daniel 19. 12.: labels and disclosure rows (summary) are text, so they never get the grey band;
+     text-like buttons opt out with data-quiet. */
+  :where([data-page="true"], .appearancePanel) :where(button:enabled, a[href], select:enabled):not(:where([aria-disabled="true"], [data-quiet], .editor-surface *, [contenteditable] *)):hover {
+    background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"]))
+      :where([data-page="true"], .appearancePanel) :where(button, a[href], summary, label[for], select) {
+      transition: background-color 180ms ease-out, border-color 180ms ease-out, color 180ms ease-out;
+    }
+  }
+}
+
+/* Daniel 19. 12.: a heading focused by the app after navigation (tabindex="-1") never draws a frame.
+   It is not a control, so no focus ring is owed to it (WCAG 2.4.7 covers operable components). */
+:where([data-page="true"], main) :where(h1, h2, h3, [role="heading"])[tabindex="-1"]:focus { outline: none; }
+
+/* Move the small icon, never the label or the pointer target. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])
+  [data-page="true"] :where(button:enabled, a[href]):not(:where(.editor-surface *, [contenteditable] *, [aria-disabled="true"])):hover > svg[aria-hidden="true"] {
+    animation: ductura-icon-response 360ms cubic-bezier(.22,.75,.22,1);
+  }
+}
+@keyframes ductura-icon-response {
+  40% { translate: 0 -1px; }
+}

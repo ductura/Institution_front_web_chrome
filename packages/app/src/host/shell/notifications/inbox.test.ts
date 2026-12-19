@@ -252,9 +252,9 @@ describe("NF-N-OBAV-WEB: the teacher's inbox over notifications.work-events.list
     );
   });
   it("takes a student's name only when the server returns one", async () => {
-    const read = await readWorkEventInbox(page({ notifications: [work({ studentName: "  Izmišljena Studentica " })], nextBefore: null }));
-    expect(read.kind === "available" && read.items[0]?.studentName).toBe("Izmišljena Studentica");
-    expect(teacherLine("submission_received", "Izmišljena Studentica")).toBe("Student je predao rad: Izmišljena Studentica");
+    const read = await readWorkEventInbox(page({ notifications: [work({ studentName: "  Ogledna Studentica " })], nextBefore: null }));
+    expect(read.kind === "available" && read.items[0]?.studentName).toBe("Ogledna Studentica");
+    expect(teacherLine("submission_received", "Ogledna Studentica")).toBe("Student je predao rad: Ogledna Studentica");
     expect(teacherLine("submission_received", null)).toBe("Student je predao rad");
   });
   it("skips a kind it does not know without an error (the rest stays)", async () => {

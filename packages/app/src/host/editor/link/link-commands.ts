@@ -21,16 +21,32 @@ export function normalizeHref(typed: string): string {
   return `https://${value}`;
 }
 
-/** The link on the selected text; the schema's own check refuses an address it would not keep. */
-export function applyLink(editor: Editor, typed: string, range?: { from: number; to: number }): LinkOutcome {
+/** The text a link on `range` would carry now (what the dialog's "Tekst" starts from). */
+export function linkTextOf(editor: Editor, range: { from: number; to: number }): string {
+  return editor.state.doc.textBetween(range.from, range.to, " ");
+}
+
+/**
+ * The link on the selected text; the schema's own check refuses an address it would not keep. ED-OGL-4: with `text`
+ * (the sample's "Tekst") the link carries that text: it replaces the selection, or is written at the caret when
+ * nothing is selected. Without `text` the selected text stays as it is.
+ */
+export function applyLink(editor: Editor, typed: string, range?: { from: number; to: number }, text?: string): LinkOutcome {
   if (!linkAvailable(editor)) return "unavailable";
   const from = range?.from ?? editor.state.selection.from;
   const to = range?.to ?? editor.state.selection.to;
-  if (from === to) return "noSelection";
+  const current = from === to ? "" : linkTextOf(editor, { from, to });
+  const wanted = text === undefined ? current : text.trim();
+  if (wanted === "") return "noSelection";
   const href = normalizeHref(typed);
-  return editor.chain().focus().setTextSelection({ from, to }).setLink(href).run() ? "done" : "invalid";
+  if (wanted === current) return editor.chain().focus().setTextSelection({ from, to }).setLink(href).run() ? "done" : "invalid";
+  const write = (chain: ReturnType<Editor["chain"]>) => chain.insertContentAt({ from, to }, wanted)
+    .setTextSelection({ from, to: from + wanted.length }).setLink(href);
+  // Dry run first: a chain dispatches what it did even when its last step is refused, so an address the schema
+  // would not keep must be found out before the text is touched.
+  if (!write(editor.can().chain()).run()) return "invalid";
+  return write(editor.chain().focus()).run() ? "done" : "invalid";
 }
-
 /** The whole link the caret is in, or the links in the selection, taken off; the text stays. */
 export function removeLink(editor: Editor): boolean {
   if (!linkActive(editor)) return false;

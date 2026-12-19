@@ -24,11 +24,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim parkovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim parkovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -94,16 +94,16 @@ type Probe = (page: Page) => Promise<void>;
 /** One probe per row: it presses the row's keys and checks what they do. */
 const PROBES: Record<string, Probe> = {
   undo: async (page) => {
-    await page.keyboard.type("Izmišljenaponišti");
+    await page.keyboard.type("Sintetičnaponišti");
     await page.keyboard.press("Control+Z");
-    await expect(page.locator(".ProseMirror")).not.toContainText("Izmišljenaponišti");
+    await expect(page.locator(".ProseMirror")).not.toContainText("Sintetičnaponišti");
   },
   redo: async (page) => {
-    await page.keyboard.type("Izmišljenaponovi");
+    await page.keyboard.type("Sintetičnaponovi");
     await page.keyboard.press("Control+Z");
-    await expect(page.locator(".ProseMirror")).not.toContainText("Izmišljenaponovi");
+    await expect(page.locator(".ProseMirror")).not.toContainText("Sintetičnaponovi");
     await page.keyboard.press("Control+Y");
-    await expect(page.locator(".ProseMirror")).toContainText("Izmišljenaponovi");
+    await expect(page.locator(".ProseMirror")).toContainText("Sintetičnaponovi");
   },
   bold: async (page) => {
     await page.keyboard.press("Control+B");
@@ -127,17 +127,17 @@ const PROBES: Record<string, Probe> = {
   heading2: async (page) => heading(page, 2),
   heading3: async (page) => heading(page, 3),
   bulletList: async (page) => {
-    await page.keyboard.type("Izmišljena stavka");
+    await page.keyboard.type("Ogledna stavka");
     await page.keyboard.press("Control+Shift+8");
-    await expect(page.locator('.ProseMirror [data-block="bullet-item"]', { hasText: "Izmišljena stavka" })).toBeVisible();
+    await expect(page.locator('.ProseMirror [data-block="bullet-item"]', { hasText: "Ogledna stavka" })).toBeVisible();
   },
   numberedList: async (page) => {
-    await page.keyboard.type("Izmišljeni korak");
+    await page.keyboard.type("Sintetični korak");
     await page.keyboard.press("Control+Shift+7");
-    await expect(page.locator('.ProseMirror [data-block="ordered-item"]', { hasText: "Izmišljeni korak" })).toBeVisible();
+    await expect(page.locator('.ProseMirror [data-block="ordered-item"]', { hasText: "Sintetični korak" })).toBeVisible();
   },
   link: async (page) => {
-    await page.keyboard.type("Izmišljena poveznica");
+    await page.keyboard.type("Sintetična poveznica");
     await page.keyboard.press("Shift+Home");
     await page.keyboard.press("Control+Shift+K");
     await expect(page.getByRole("dialog", { name: "Poveznica" })).toBeVisible();
@@ -193,16 +193,16 @@ const PROBES: Record<string, Probe> = {
   },
   // ED-33 (P2-2): Alt+↑/↓ swaps the sentence with its neighbour, Alt+Shift+↑/↓ the chapter.
   moveSentence: async (page) => {
-    const paragraph = page.locator(".ProseMirror p", { hasText: "Izmišljena prva." });
-    await page.keyboard.type("Izmišljena prva. Izmišljena druga.");
+    const paragraph = page.locator(".ProseMirror p", { hasText: "Sintetična prva." });
+    await page.keyboard.type("Sintetična prva. Sintetična druga.");
     await page.keyboard.press("Alt+ArrowUp");
-    await expect(paragraph).toHaveText("Izmišljena druga. Izmišljena prva.");
+    await expect(paragraph).toHaveText("Sintetična druga. Sintetična prva.");
     await page.keyboard.press("Alt+ArrowDown");
-    await expect(paragraph).toHaveText("Izmišljena prva. Izmišljena druga.");
+    await expect(paragraph).toHaveText("Sintetična prva. Sintetična druga.");
   },
   moveChapter: async (page) => {
-    const order = () => page.locator(".ProseMirror h2").filter({ hasText: /Izmišljeno (prvo|drugo) poglavlje/ }).allInnerTexts();
-    for (const name of ["Izmišljeno prvo poglavlje", "Izmišljeno drugo poglavlje"]) {
+    const order = () => page.locator(".ProseMirror h2").filter({ hasText: /Sintetično (prvo|drugo) poglavlje/ }).allInnerTexts();
+    for (const name of ["Sintetično prvo poglavlje", "Sintetično drugo poglavlje"]) {
       await page.keyboard.type(name);
       await page.keyboard.press("Control+Alt+2");
       await page.keyboard.press("End");
@@ -213,11 +213,11 @@ const PROBES: Record<string, Probe> = {
     // The cursor is in the second chapter; Alt+Shift+↑ puts that chapter before the first.
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Alt+Shift+ArrowUp");
-    await expect.poll(async () => (await order()).map((t) => t.replace(/^[\d.\s]+/, ""))).toEqual(["Izmišljeno drugo poglavlje", "Izmišljeno prvo poglavlje"]);
+    await expect.poll(async () => (await order()).map((t) => t.replace(/^[\d.\s]+/, ""))).toEqual(["Sintetično drugo poglavlje", "Sintetično prvo poglavlje"]);
   },
   // ED-CIJELI (more2.js ctxMenu): Shift+F10 opens the right-click menu at the caret, from the keyboard.
   contextMenu: async (page) => {
-    await page.keyboard.type("Izmišljeni izbornik");
+    await page.keyboard.type("Sintetični izbornik");
     await page.keyboard.press("Shift+F10");
     await expect(page.getByRole("menu")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -235,7 +235,7 @@ const PROBES: Record<string, Probe> = {
   // ED-93: Ctrl+Alt+M on a selection opens the Komentari panel's "Novi komentar" dialog (toolbar/comment-key.ts,
   // comments/CommentsPanel.tsx: title t.newTitle, field t.newText).
   comment: async (page) => {
-    await page.keyboard.type("Izmišljeni komentirani tekst");
+    await page.keyboard.type("Sintetični komentirani tekst");
     await page.keyboard.press("Shift+Home");
     await page.keyboard.press("Control+Alt+m");
     const dialog = page.getByRole("dialog", { name: "Novi komentar" });
@@ -266,7 +266,7 @@ const PROBES: Record<string, Probe> = {
   },
   // ED-CIJELI (TextMenu): a right click on selected text opens the same menu as Shift+F10, with the comment item.
   rightClick: async (page) => {
-    await page.keyboard.type("Izmišljeni označeni tekst");
+    await page.keyboard.type("Sintetični označeni tekst");
     await page.keyboard.press("Shift+Home");
     await page.locator(".ProseMirror p").last().click({ button: "right" });
     await expect(page.getByRole("menu")).toBeVisible();

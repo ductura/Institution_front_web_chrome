@@ -44,11 +44,11 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F" },
   { id: "moveSentence", group: "moving", label: "Premjesti rečenicu", keys: "Alt+↑ ili ↓", writes: true },
   { id: "moveChapter", group: "moving", label: "Premjesti poglavlje", keys: "Alt+Shift+↑ ili ↓", writes: true },
-  { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M", writes: true },
+  { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true },
   { id: "rightClick", group: "moving", label: "Komentar uz označeni tekst", keys: "desni klik", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
   { id: "contextMenu", group: "moving", label: "Izbornik za mjesto na kojem je pokazivač", keys: "Shift+F10", writes: true },
-  { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+." },
+  { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+. ili Alt+F", macKeys: "Cmd+." },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).
   { id: "outline", group: "view", label: "Struktura rada", keys: "Mod+\\" },
   // ED-PANEL-PREKIDAC: the side panel answers Ctrl+Shift+\ (EditorPanelLayout, side-visibility.ts).

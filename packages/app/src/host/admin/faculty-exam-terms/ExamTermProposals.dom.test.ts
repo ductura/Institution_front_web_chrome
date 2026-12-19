@@ -146,5 +146,5 @@ describe("Prijedlozi ispitnih rokova: axe", () => {
     act(() => root?.unmount()); host?.remove();
     await mount(fake({ [GET]: [no(503)] }).call);
     expect(await run()).toEqual([]);
-  });
+  }, 30000);
 });

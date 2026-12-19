@@ -3,7 +3,7 @@
   margin-top: 2.4em;
   padding-top: 1.2em;
   border-top: 1px solid var(--rule);
-  font-family: var(--ff-display);
+  font-family: var(--ff-manuscript);
   font-size: 15.5px;
   line-height: 1.6;
 }
@@ -34,7 +34,7 @@
   margin-top: 2em;
   padding-top: 0.8em;
   border-top: 1px solid var(--rule);
-  font-family: var(--ff-display);
+  font-family: var(--ff-manuscript);
   font-size: 14px;
   line-height: 1.5;
 }

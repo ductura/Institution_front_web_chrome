@@ -183,3 +183,11 @@ describe("useTableHost", () => {
     expect(document.querySelector("[data-table-cells]")).toBeNull();
   });
 });
+
+import { gridSizeOf, resizeGrid } from "./table-commands";
+describe("grid size (ED-OGL-4)", () => {
+  it("reads and resizes the grid keeping cells", () => {
+    expect(gridSizeOf("a | b\n c | d | e")).toEqual({ rows: 2, columns: 3 });
+    expect(resizeGrid("a | b\nc | d", 3, 1)).toBe("a\nc\n");
+  });
+});

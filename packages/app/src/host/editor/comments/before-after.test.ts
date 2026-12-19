@@ -12,21 +12,21 @@ const render = (quote: string, now: string | null) => renderToStaticMarkup(creat
 
 describe("Prije i poslije on a comment", () => {
   it("is not shown while the text is the same or the place cannot be read", () => {
-    expect(render("izmišljena rečenica", "izmišljena rečenica")).toBe("");
-    expect(render("izmišljena rečenica", null)).toBe("");
+    expect(render("ogledna rečenica", "ogledna rečenica")).toBe("");
+    expect(render("ogledna rečenica", null)).toBe("");
   });
 
   it("shows the text then and now", () => {
-    const html = render("izmišljena rečenica", "izmijenjena rečenica");
+    const html = render("ogledna rečenica", "izmijenjena rečenica");
     expect(html).toContain("Prije i poslije</summary>");
     expect(html).toContain("Kad je komentar napisan");
-    expect(html).toContain("„izmišljena rečenica”");
+    expect(html).toContain("„ogledna rečenica”");
     expect(html).toContain("Sada");
     expect(html).toContain("„izmijenjena rečenica”");
   });
 
   it("says the text was deleted when the place is empty", () => {
-    expect(render("izmišljena rečenica", "")).toContain("<i>tekst je obrisan</i>");
+    expect(render("ogledna rečenica", "")).toContain("<i>tekst je obrisan</i>");
   });
 
   it("the student's host reads the place against the text as it is now", () => {

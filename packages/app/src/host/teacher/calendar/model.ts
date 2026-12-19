@@ -21,6 +21,13 @@ const DAY = 86_400_000;
 const parse = (day: string): number => Date.parse(`${day}T00:00:00.000Z`);
 const format = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
+/** An optional calendar deep link must name a real date, including across year boundaries. */
+export function calendarDay(value: unknown): string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+  const ms = parse(value);
+  return Number.isFinite(ms) && format(ms) === value && value >= "0001-01-01" && value <= "9998-12-31" ? value : "";
+}
+
 /** The Monday of the week of `day` (YYYY-MM-DD). */
 export function weekStart(day: string): string {
   const ms = parse(day);
@@ -48,7 +55,7 @@ export function dayText(day: string): string {
   return `${d}. ${m}. ${y}.`;
 }
 
-const WEEKDAYS = ["ponedjeljak", "utorak", "srijeda", "četvrtak", "petak", "subota", "nedjelja"] as const;
+const WEEKDAYS = ["Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota", "Nedjelja"] as const;
 export function weekdayText(day: string): string {
   return WEEKDAYS[(new Date(parse(day)).getUTCDay() + 6) % 7]!;
 }

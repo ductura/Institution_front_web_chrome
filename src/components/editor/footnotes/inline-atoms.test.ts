@@ -16,7 +16,7 @@ const schema = new Schema({ nodes: {
   crossReference: { inline: true, atom: true, group: "inline", attrs: { targetId: {} } },
 } });
 const stateAt = (kind: "paragraph" | "heading") => {
-  const doc = schema.node("doc", null, schema.node(kind, null, schema.text("Izmišljeni tekst")));
+  const doc = schema.node("doc", null, schema.node(kind, null, schema.text("Ogledni tekst")));
   return EditorState.create({ doc, selection: TextSelection.create(doc, 3) });
 };
 
@@ -24,17 +24,17 @@ it("requires both server confirmation for this work and the atom types", () => {
   const legacy = new Schema({ nodes: blocks });
   expect(supportsAcademicAtoms(legacy, 3)).toBe(false);
   expect(supportsAcademicAtoms(legacy, 4)).toBe(false);
-  for (const version of [undefined, 1, 2, 5]) {
-    expect(insertAcademicAtom(stateAt("paragraph"), version, "footnote", { text: "Izmišljena fusnota" })).toBeNull();
+  for (const version of [undefined, 1, 2, 6]) { // ED-OGL-POPISI: a confirmed v5 work takes the atoms too
+    expect(insertAcademicAtom(stateAt("paragraph"), version, "footnote", { text: "Ogledna fusnota" })).toBeNull();
   }
 });
 
 it("KR-V4-WEB: a confirmed v4 work takes the same atoms as v3", () => {
   expect(supportsAcademicAtoms(schema, 4)).toBe(true);
-  expect(insertAcademicAtom(stateAt("paragraph"), 4, "footnote", { text: "Izmišljena fusnota" })?.doc.nodeAt(3)?.toJSON()).toEqual({
-    type: "footnote", attrs: { text: "Izmišljena fusnota" },
+  expect(insertAcademicAtom(stateAt("paragraph"), 4, "footnote", { text: "Ogledna fusnota" })?.doc.nodeAt(3)?.toJSON()).toEqual({
+    type: "footnote", attrs: { text: "Ogledna fusnota" },
   });
-  expect(insertAcademicAtom(stateAt("heading"), 4, "footnote", { text: "Izmišljena fusnota" })).toBeNull();
+  expect(insertAcademicAtom(stateAt("heading"), 4, "footnote", { text: "Ogledna fusnota" })).toBeNull();
 });
 
 it("inserts the contracted attributes in body text and protects headings", () => {

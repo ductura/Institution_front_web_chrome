@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { LinkArrow } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
@@ -68,8 +69,8 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
         {facts === null ? null : facts.path.kind !== "ready" ? <Unavailable />
           : facts.path.last !== null && <dl className={styles.legend}><Row label={text.lastVersion} value={at(facts.path.last)} /></dl>}
         <ul className={styles.links}>
-          <li><a href={replayHref}>{text.linkReplay}</a></li>
-          {compareHref !== null && <li><a href={compareHref}>{text.linkCompare}</a></li>}
+          <li><a href={replayHref}>{text.linkReplay}<LinkArrow /></a></li>
+          {compareHref !== null && <li><a href={compareHref}>{text.linkCompare}<LinkArrow /></a></li>}
         </ul>
       </Section>
       <Section icon={icon(ClockIcon)} title={text.sessions} extra={s === null ? undefined : countHr(s.sessions.count, "sesija", "sesije", "sesija")}>

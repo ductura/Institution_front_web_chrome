@@ -53,6 +53,13 @@ export function planAcceptance(doc: PmNode, suggestion: Pick<Suggestion, "anchor
 /** The transaction that applies the plan, carrying the source of the change. */
 export function acceptanceTransaction(state: EditorState, plan: AcceptPlan, suggestionId: string): Transaction {
   const meta: AcceptMeta = { suggestionId, source: SUGGESTION_SOURCE };
+  // The server carries the style of the first removed character. insertText's
+  // inherited marks can instead come from before a mark boundary. The replaced
+  // text's paste/import origin does not describe the mentor's new text.
+  const marks = state.doc.nodeAt(plan.from)?.marks.filter((mark) => mark.type.name !== "paste" && mark.type.name !== "imported");
+  const tr = plan.insert.length === 0
+    ? state.tr.delete(plan.from, plan.to)
+    : state.tr.replaceWith(plan.from, plan.to, state.schema.text(plan.insert, marks));
   // The mentor's text, put in on the student's click: no kind of origin and no new kind on the wire (ORIG-VRSTA-WEB).
-  return asAppChange(state.tr.insertText(plan.insert, plan.from, plan.to).setMeta(SUGGESTION_ACCEPT_META, meta));
+  return asAppChange(tr.setMeta(SUGGESTION_ACCEPT_META, meta));
 }

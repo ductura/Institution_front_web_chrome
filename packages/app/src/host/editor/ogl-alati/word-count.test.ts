@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+
+import { countWords, countWorkWords, estimatePages, readingMinutes } from "./word-count";
+
+const p = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+
+describe("countWords", () => {
+  it("does not split on hyphens or apostrophes inside a word", () => {
+    expect(countWords("dobro-poznat pisac")).toBe(2);
+    expect(countWords("it's fine")).toBe(2);
+    expect(countWords("o’Neill")).toBe(1);
+  });
+  it("counts numbers and Croatian letters, and nothing for empty or punctuation", () => {
+    expect(countWords("šđčćž 2024")).toBe(2);
+    expect(countWords("")).toBe(0);
+    expect(countWords(" - ... ")).toBe(0);
+  });
+});
+
+describe("countWorkWords", () => {
+  it("leaves out headings, generated parts and references", () => {
+    const r = countWorkWords([
+      { type: "heading", content: [{ type: "text", text: "Uvod u rad" }] },
+      p("jedan dva tri"),
+      { type: "paragraph", attrs: { generated: true }, content: [{ type: "text", text: "sadržaj sadržaj" }] },
+      { type: "paragraph", attrs: { chapter: "refs" }, content: [{ type: "text", text: "literatura literatura" }] },
+    ]);
+    expect(r.words).toBe(3);
+    expect(r.chars).toBe("jedan dva tri".length);
+  });
+  it("adds the words of the footnotes", () => {
+    const r = countWorkWords([p("jedan dva")], [p("bilješka jedna"), p("druga")]);
+    expect(r.words).toBe(5);
+    expect(r.footnoteWords).toBe(3);
+  });
+  it("is zero for an empty work", () => {
+    expect(countWorkWords([]).words).toBe(0);
+  });
+});
+
+describe("reading time and pages", () => {
+  it("reads 210 words a minute", () => {
+    expect(readingMinutes(2100)).toBe(10);
+    expect(readingMinutes(2101)).toBe(11);
+  });
+  it("uses 300 words a page unless a faculty profile says otherwise", () => {
+    expect(estimatePages(0)).toBe(1);
+    expect(estimatePages(300)).toBe(1);
+    expect(estimatePages(301)).toBe(2);
+    expect(estimatePages(700, 350)).toBe(2);
+    expect(estimatePages(700, null)).toBe(3);
+    expect(estimatePages(700, 0)).toBe(3);
+  });
+});

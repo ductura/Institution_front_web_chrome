@@ -9,7 +9,7 @@ export const workHistoryHr = {
   signedOut: "Sesija je istekla. Prijavite se ponovno.",
   retry: "Pokušaj ponovno",
   close: "Zatvori",
-  empty: "Još nema verzija. Prva se pojavi nakon prvog spremanja rada.",
+  empty: "Nema poslanih verzija.",
   saveOpen: "Spremi točku",
   saveLabel: "Naziv nove točke",
   savePlaceholder: "npr. Prije preslagivanja Analize",

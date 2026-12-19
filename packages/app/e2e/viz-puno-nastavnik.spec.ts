@@ -34,6 +34,7 @@ for (const width of [390, 1280]) {
       await teacher(page);
       // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
       await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+      await page.getByText("Upravljanje kolegijima", { exact: true }).click();
       await page.getByRole("button", { name: "Proširi sve" }).click();
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
@@ -54,7 +55,7 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${PREDANI_RAD}$`));
       // The live text is read with its ETag: no "unavailable", the work's own words.
       await expect(main(page).getByText("Veza radi")).toBeVisible();
-      await expect(main(page).getByText("Na kraju, izmišljeni odlomak teksta rada.")).toBeVisible();
+      await expect(main(page).getByText("Na kraju, ogledni odlomak teksta rada.")).toBeVisible();
       await expect(main(page).getByText(/Tekst rada trenutačno nije dostupan/)).toHaveCount(0);
       await axe(page, info, `rad-${width}-${theme}`);
     });
@@ -70,7 +71,7 @@ for (const width of [390, 1280]) {
       await axe(page, info, `pregled-${width}-${theme}`);
       await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}/priprema-razgovora`);
       await setTheme(page, theme);
-      await expect(main(page).getByText("Izmišljeno objašnjenje: odlomak je nastao nakon razgovora s mentorom.")).toBeVisible();
+      await expect(main(page).getByText("Ogledno objašnjenje: odlomak je nastao nakon razgovora s mentorom.")).toBeVisible();
       await axe(page, info, `priprema-${width}-${theme}`);
     });
 
@@ -78,6 +79,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+      await page.getByText("Rokovi i termini", { exact: true }).click();
       await setTheme(page, theme);
       await expect(main(page).getByText("Rok predaje: 8. 11. 2026. u 23:59")).toBeVisible();
       await expect(main(page).getByText("Za ovo mentorstvo još nema rokova ni termina.")).toBeVisible();

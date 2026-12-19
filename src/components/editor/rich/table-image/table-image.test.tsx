@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 import { validateTable } from "@/domain/document/validate-table-v4";
 import { validateImage } from "@/domain/document/validate-image-cover-v4";
@@ -7,6 +7,7 @@ import type { ValidationError } from "@/domain/document/validate";
 
 import { uploadImage, checkFile } from "./attachment";
 import { CropDialog } from "./CropDialog";
+import type { ImageIO } from "./image-downscale";
 import { ImageBar } from "./ImageBar";
 import { clampWidth, clearCrop, cropInset, normalizeCrop, setCrop, stepWidth, type ImageState } from "./image-ops";
 import { TableBar } from "./TableBar";
@@ -122,7 +123,31 @@ it("uploads through the injected post and hashes the bytes", async () => {
   expect(await uploadImage(file, async () => { throw new Error("offline"); })).toEqual({ ok: false, reason: "send" });
   expect(checkFile({ type: "image/gif", size: 5 })).toBe("type");
   expect(checkFile({ type: "image/png", size: 0 })).toBe("empty");
-  expect(checkFile({ type: "image/png", size: 9 * 1024 * 1024 })).toBe("size");
+  expect(checkFile({ type: "image/webp", size: 5 })).toBeNull();
+  expect(checkFile({ type: "image/png", size: 12 * 1024 * 1024 })).toBeNull();
+});
+
+it("rejects a picked file over 12 MB without reading it", async () => {
+  const over = new Blob([new Uint8Array(12 * 1024 * 1024 + 1)], { type: "image/jpeg" });
+  expect(checkFile(over)).toBe("tooLarge");
+  const post = vi.fn();
+  expect(await uploadImage(over, post)).toEqual({ ok: false, reason: "tooLarge" });
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("downscales a large but allowed file and sends png or jpeg", async () => {
+  const file = new Blob([new Uint8Array(9 * 1024 * 1024)], { type: "image/webp" });
+  const out = new Blob([new Uint8Array([9, 9, 9])], { type: "image/jpeg" });
+  const sizes: number[][] = [];
+  const io: ImageIO = { decode: async () => ({ width: 4000, height: 3000, close() {}, render: (w, h) => { sizes.push([w, h]); return { hasAlpha: () => false, encode: async () => out }; } }) };
+  const sent: { type: string; length: number }[] = [];
+  const result = await uploadImage(file, async (u) => { sent.push({ type: u.type, length: u.bytes.length }); return { attachmentId: "33333333-3333-4333-8333-333333333333" }; }, io);
+  expect(result.ok).toBe(true);
+  expect(sizes).toEqual([[2000, 1500]]);
+  expect(sent).toEqual([{ type: "image/jpeg", length: 3 }]);
+  // The browser cannot read a WebP of that size: refused with its own message, nothing is sent.
+  const unreadable: ImageIO = { decode: async () => null };
+  expect(await uploadImage(file, async () => ({ attachmentId: "x" }), unreadable)).toEqual({ ok: false, reason: "decode" });
 });
 
 it("renders the bars in Croatian without forbidden wording", () => {

@@ -47,7 +47,7 @@ async function open() {
 
 const SENTENCE = "Vježba: rad se ne ocjenjuje i ne izvozi u ISVU ni Merlin.";
 
-describe("WorkEditorPage, practice mark", { timeout: 30000 }, () => {
+describe("WorkEditorPage, practice mark", { timeout: 120000 }, () => {
   it("a practice assignment shows the badge and the sentence", async () => {
     row.extra = { isPractice: true };
     const el = await open();

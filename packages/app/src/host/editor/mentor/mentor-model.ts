@@ -5,6 +5,7 @@ import type { WorkMessage } from "../../../../../../src/client/work-messages";
 import type { WorkMilestone } from "../../../../../../src/client/work-milestones";
 
 import { oneDot } from "../../../i18n/date-dot";
+import { draftReviewDue, type WorkPeriod } from "./draft-review";
 import { mentorCardHr as t } from "./messages.hr";
 
 /** The collaborator only reads and comments (INVENTAR §7 t. 5). */
@@ -40,8 +41,12 @@ export function inDays(iso: string, now: Date): string {
 const mustText = (n: number): string => (n === 0 ? t.sub.mustDone : fill(t.sub.mustOpen[plural(n)], { n }));
 const dueText = (due: string | null, now: Date): string | null => (due === null ? null : fill(t.sub.due, { date: dateText(due), days: inDays(due, now) }));
 
-/** Headline, subtitle and the actions the role may take. Nobody acts after submission; the collaborator never acts. */
-export function stateView(role: Role, state: WorkState, now: Date): StateView {
+/**
+ * Headline, subtitle and the actions the role may take. Nobody acts after submission; the collaborator never acts.
+ * `period` (IDE-F4-WEB-NACRT-SREDINA-ROKA): from the middle of the assignment's period to its deadline, the student's
+ * unsent draft says it is time to send it for review; an unknown period changes nothing.
+ */
+export function stateView(role: Role, state: WorkState, now: Date, period: WorkPeriod | null = null): StateView {
   const mine = role === "student" ? "student" : role === "teacher" ? "teacher" : "collaborator";
   const none = { request: null, actions: [] as ActionId[] };
   const teacher = role === "teacher";
@@ -70,7 +75,11 @@ export function stateView(role: Role, state: WorkState, now: Date): StateView {
         actions: student ? (state.mustOpen > 0 ? ["walk"] : ["sendRevision"]) : [],
       };
     default:
-      return { headline: t.headline.draft[mine], sub: t.sub.notSent, ...none, actions: student ? ["sendForReview"] : [] };
+      return {
+        headline: t.headline.draft[mine],
+        sub: student && draftReviewDue(period, now) && period?.dueAt ? fill(t.sub.midDeadline, { date: dateText(period.dueAt), days: inDays(period.dueAt, now) }) : t.sub.notSent,
+        ...none, actions: student ? ["sendForReview"] : [],
+      };
   }
 }
 

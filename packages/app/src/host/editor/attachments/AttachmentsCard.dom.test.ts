@@ -13,6 +13,8 @@ import type { AttachmentsPort, ListRead, WriteResult } from "./port";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; vi.unstubAllGlobals(); });
 
@@ -30,15 +32,22 @@ function fakePort(reads: ListRead[], writes: WriteResult[] = []) {
 const ready = (l: Listing): ListRead => ({ kind: "ready", listing: l });
 const settle = async () => { for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); }); };
 
-async function mount(port: AttachmentsPort, readOnly = false, onSignedOut = () => {}, strict = false) {
+// ED-RAD-POPIS: the card is one row of the Rad tab; its list and form are in the dialog the row opens. mount() opens it
+// (unless `open` is false) and returns the body, so the dialog is searched as well as the row.
+async function mount(port: AttachmentsPort, readOnly = false, onSignedOut = () => {}, strict = false, open = true) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const card = h(AttachmentsCard, { assignmentId: ASSIGNMENT, readOnly, port, onSignedOut });
   await act(async () => { root?.render(strict ? h(StrictMode, null, card) : card); });
   await settle();
-  return host;
+  if (open) await openRow();
+  return document.body;
 }
+const openRow = async () => {
+  const row = [...document.body.querySelectorAll("button")].find((b) => b.querySelector("b")?.textContent === t.title);
+  if (row !== undefined && !row.disabled) { await act(async () => { row.click(); }); await settle(); }
+};
 
 const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent?.trim() === name);
 const field = (host: HTMLElement, label: string) => {
@@ -68,8 +77,8 @@ describe("Prilozi card", () => {
   it("lists the attachments with their reference and offers to add one", async () => {
     const { port } = fakePort([ready(listing())]);
     const host = await mount(port);
-    expect(host.textContent).toContain("Izmišljeni skup podataka");
-    expect(host.textContent).toContain("Horvat, A. (2026). Izmišljeni skup podataka [Skup podataka].");
+    expect(host.textContent).toContain("Ogledni skup podataka");
+    expect(host.textContent).toContain("Horvat, A. (2026). Ogledni skup podataka [Skup podataka].");
     expect(host.textContent).toContain(t.inPackage);
     expect(button(host, t.add)).toBeDefined();
     expect(button(host, t.edit)).toBeDefined();
@@ -100,7 +109,7 @@ describe("Prilozi card", () => {
     const file = new File(["a,b"], "izmisljeni-skup.csv", { type: "text/csv" });
     Object.defineProperty(input, "files", { value: [file], configurable: true });
     await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
-    await type(field(host, t.form.titleField), "Izmišljeni skup podataka");
+    await type(field(host, t.form.titleField), "Ogledni skup podataka");
     await type(field(host, t.form.authors), "Horvat, A.\nIstraživačka skupina");
     await type(field(host, t.form.year), "2026");
     await submit(host);
@@ -108,7 +117,7 @@ describe("Prilozi card", () => {
     const [assignmentId, sent, description] = calls.add[0]!;
     expect(assignmentId).toBe(ASSIGNMENT);
     expect(sent).toEqual({ kind: "dataset", fileName: "izmisljeni-skup.csv", contentBase64: "YSxi" });
-    expect(description).toMatchObject({ title: "Izmišljeni skup podataka", authors: ["Horvat, A.", "Istraživačka skupina"], year: 2026, includeInSubmission: true });
+    expect(description).toMatchObject({ title: "Ogledni skup podataka", authors: ["Horvat, A.", "Istraživačka skupina"], year: 2026, includeInSubmission: true });
     expect(calls.list).toBe(2);
     expect(host.textContent).toContain(t.saved);
   });
@@ -176,7 +185,7 @@ describe("Prilozi card", () => {
       disconnect() {}
     });
     const { port, calls } = fakePort([ready(listing())]);
-    const host = await mount(port);
+    const host = await mount(port, false, () => {}, false, false);
     expect(calls.list).toBe(0);
     expect(host.querySelector("[data-research-attachments]")?.getAttribute("data-research-attachments")).toBe("waiting");
     await act(async () => { fire?.([{ isIntersecting: false }]); });
@@ -185,7 +194,19 @@ describe("Prilozi card", () => {
     await act(async () => { fire?.([{ isIntersecting: true }]); });
     await settle();
     expect(calls.list).toBe(1);
-    expect(host.textContent).toContain("Izmišljeni skup podataka");
+    await openRow();
+    expect(host.textContent).toContain("Ogledni skup podataka");
+  });
+
+  it("is one row (icon, title, count, chevron) that opens the list in a dialog", async () => {
+    const { port } = fakePort([ready(listing())]);
+    const host = await mount(port, false, () => {}, false, false);
+    const row = [...host.querySelectorAll("button")].find((b) => b.querySelector("b")?.textContent === t.title) as HTMLButtonElement;
+    expect(row.querySelectorAll("svg")).toHaveLength(2);
+    expect(row.querySelector("small")?.textContent).toBe(t.count(1, 50));
+    expect(host.textContent).not.toContain("Horvat, A. (2026)");
+    await openRow();
+    expect(host.textContent).toContain("Horvat, A. (2026)");
   });
 
   it("only shows the package once a submission fixed it", async () => {

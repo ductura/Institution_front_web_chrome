@@ -16,8 +16,8 @@ const A1 = "00000000-0000-4000-8000-0000000000a1";
 const C1 = "00000000-0000-4000-8000-0000000000c1";
 const C2 = "00000000-0000-4000-8000-0000000000c2";
 const row = (over: Record<string, unknown>) => ({
-  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Izmišljeni zadatak", label: null, state: null,
-  assignmentId: A1, courseId: C1, courseName: "Izmišljeni kolegij", mentorshipId: null, ...over,
+  kind: "assignment_due", at: "2026-12-10T22:59:00.000Z", day: "2026-12-10", title: "Ogledni zadatak", label: null, state: null,
+  assignmentId: A1, courseId: C1, courseName: "Ogledni kolegij", mentorshipId: null, ...over,
 });
 const ITEMS = [
   row({ title: "Drugi zadatak", kind: "consultation", courseId: C2, courseName: "Ekologija grada", at: "2026-12-09T09:00:00.000Z", day: "2026-12-09" }),
@@ -65,10 +65,39 @@ describe("TeacherCalendarPage in the browser", () => {
   it("asks for the week of today and lists the items by day with links", async () => {
     const { host, urls } = await mount([{ status: 200, body: { items: ITEMS } }]);
     expect(urls[0]).toContain("/api/v1/teacher/deadline-calendar?from=2026-12-07&to=2026-12-13");
-    expect(titles(host)).toEqual(["Drugi zadatak", "Izmišljeni zadatak"]);
+    expect(titles(host)).toEqual(["Drugi zadatak", "Ogledni zadatak"]);
     expect(host.querySelector("a")?.getAttribute("href")).toBe(`/aplikacija/nastavnik/zadatak/${A1}/predaje`);
     expect(host.textContent).toContain(t.resultCount(2));
     expect(host.textContent).toContain("23:59");
+  });
+
+  it("narrows the week without rereading and restores the chosen date on return", async () => {
+    const { host, urls, render } = await mount([{ status: 200, body: { items: ITEMS } }]);
+    const days = () => [...host.querySelectorAll(`[aria-label="${t.chooseDay}"] button`)];
+    expect(days()).toHaveLength(7);
+    expect(days()[3]?.getAttribute("aria-current")).toBe("date");
+    await click(days()[2]);
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+    expect(urls).toHaveLength(1);
+    await render("back");
+    expect(days()[2]?.getAttribute("aria-pressed")).toBe("true");
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+    await click(days()[4]);
+    expect(host.textContent).toContain(t.emptyDay);
+    await click(days()[4]);
+    expect(titles(host)).toHaveLength(2);
+    expect(urls).toHaveLength(2);
+  });
+
+  it("synchronizes the weekday overview and strip and clears the choice on filter changes", async () => {
+    const { host, urls } = await mount([{ status: 200, body: { items: ITEMS } }]);
+    const overview = host.querySelectorAll('[aria-labelledby="calendar-summary"] button');
+    await click(overview[3]);
+    expect(titles(host)).toEqual(["Ogledni zadatak"]);
+    expect(host.querySelector('button[aria-current="date"]')?.getAttribute("aria-pressed")).toBe("true");
+    await pick(host, t.filters.course, C2);
+    expect(titles(host)).toEqual(["Drugi zadatak"]);
+    expect(urls).toHaveLength(1);
   });
 
   it("filters by course and by kind, and says so when nothing is left", async () => {
@@ -114,12 +143,14 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(host.querySelector("select")?.value).toBe(C2);
     expect(host.textContent).toContain(t.emptyFiltered);
     await pick(host, t.filters.course, "");
-    expect(titles(host)).toEqual(["Izmišljeni zadatak"]);
+    expect(titles(host)).toEqual(["Ogledni zadatak"]);
   });
 
   it("says an empty period is empty", async () => {
     const { host } = await mount([{ status: 200, body: { items: [] } }]);
     expect(host.textContent).toContain(t.empty);
+    expect(host.querySelector("#calendar-summary")).toBeNull();
+    expect(host.querySelectorAll("button time")).toHaveLength(7);
   });
 
   it("an unavailable read is an error with a real second read, never an empty calendar", async () => {

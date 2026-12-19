@@ -47,6 +47,7 @@ const NOTES = [
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
+  "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
   // Held while a session was over and read outside the editor, so before anyone is known here.
@@ -294,7 +295,7 @@ const REMOVED_AT_SIGN_OUT = [
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
 const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1"];
 
-const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
+const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

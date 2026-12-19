@@ -94,3 +94,60 @@ export function applyNewWorkSkeleton(editor: Editor | null, profile: RuleProfile
   editor.view.dispatch(tr);
   return nodes.length;
 }
+
+/** The sections (a heading and the text under it) the skeleton has and the work lacks; a section counts as present by its heading. */
+export function missingSections(doc: Node, profile: RuleProfile | null): { key: string; title: string }[] {
+  const have = new Set<string>();
+  let anyTitle = false;
+  doc.forEach((node) => {
+    if (node.type.name !== "heading") return;
+    have.add(normal(node.textContent));
+    if (node.attrs.level === 1) anyTitle = true;
+  });
+  return skeletonParts(profile).flatMap((part) => part.type === "heading" && !(part.key === "cover" ? anyTitle : have.has(normal(part.text))) ? [{ key: part.key, title: part.text }] : []);
+}
+
+/**
+ * ED-OGL-4 (the sample's "Dopuni strukturu"): adds the headings the work lacks, each with its hint, in the skeleton's
+ * order and in one transaction. Skips every heading that already exists, never touches a paragraph, so running it
+ * twice adds nothing the second time. `selected` limits it to those section keys. Returns the number of headings added,
+ * or null when the editor refuses (gone, read-only, no headings in the schema).
+ */
+export function addMissingStructure(editor: Editor | null, profile: RuleProfile | null, selected?: readonly string[]): number | null {
+  if (!editor || editor.isDestroyed || !editor.isEditable) return null;
+  const { heading, paragraph } = editor.schema.nodes;
+  if (!heading || !paragraph) return null;
+  const doc = editor.state.doc;
+  const missing = new Set(missingSections(doc, profile).map((m) => m.key));
+  const wanted = (key: string) => missing.has(key) && (!selected || selected.includes(key));
+  const parts = skeletonParts(profile);
+  const headingKeys = parts.flatMap((p) => (p.type === "heading" ? [p] : []));
+  const present = (key: string) => !missing.has(key);
+  // Where a section goes: before the document's heading that follows it in the skeleton's order, else at the end.
+  const positionFor = (key: string): number => {
+    const index = headingKeys.findIndex((h) => h.key === key);
+    for (const next of headingKeys.slice(index + 1)) {
+      if (!present(next.key)) continue;
+      let at = -1;
+      doc.forEach((node, offset) => { if (at < 0 && node.type.name === "heading" && normal(node.textContent) === normal(next.text)) at = offset; });
+      if (at >= 0) return at;
+    }
+    return doc.content.size;
+  };
+  const inserts = new Map<number, Node[]>();
+  let count = 0;
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]!;
+    if (part.type !== "heading" || !wanted(part.key)) continue;
+    const nodes: Node[] = [heading.create({ level: part.level }, editor.schema.text(part.text))];
+    for (let j = i + 1; j < parts.length && parts[j]!.type === "paragraph"; j += 1) nodes.push(paragraph.create(null, editor.schema.text((parts[j] as { text: string }).text)));
+    const at = positionFor(part.key);
+    inserts.set(at, [...(inserts.get(at) ?? []), ...nodes]);
+    count += 1;
+  }
+  if (count === 0) return 0;
+  const tr = asAppChange(editor.state.tr);
+  for (const [at, nodes] of [...inserts].sort((a, b) => b[0] - a[0])) tr.insert(at, nodes);
+  editor.view.dispatch(tr);
+  return count;
+}

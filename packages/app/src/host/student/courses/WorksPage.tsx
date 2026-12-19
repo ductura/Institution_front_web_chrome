@@ -4,6 +4,7 @@
 // ("Predano" without a time, the contract has none), "Rok" only for what is not
 // submitted, the same filter as before (search and year, A-10), skeleton, a real
 // "Pokušaj ponovno" and the empty state with the enrol link.
+import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
 import { Button, CalmGroup, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
@@ -124,12 +125,19 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         </>
       ) : null}
       {ready && !filtered ? (
-        <section aria-labelledby="sample-work-heading">
-          <h2 id="sample-work-heading">Ogledni diplomski rad</h2>
-          <a className={own.reset} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
-            Politička participacija mladih u digitalnom dobu
-          </a>
-          <p>Isprobaj pisanje, komentare mentora i predaju. Primjer se otvara u novoj kartici. Izmjene ostaju u njoj do zatvaranja i ne šalju se nastavniku.</p>
+        // Daniel 18. 12.: the sample is one row like a work row, title, two short lines and its own button, with room.
+        <section aria-labelledby="sample-work-heading" className={own.sample}>
+          <h2 id="sample-work-heading" className={own.groupTitle}>Ogledni diplomski rad</h2>
+          <div className={own.sampleRow}>
+            <div className={own.sampleText}>
+              <h3>Politička participacija mladih u digitalnom dobu</h3>
+              <p>Isprobaj pisanje, komentare mentora i predaju na gotovom primjeru.</p>
+              <p className={own.sampleNote}>Otvara se u novoj kartici. Izmjene ostaju samo u njoj i ne šalju se nastavniku.</p>
+            </div>
+            <a className={own.sampleOpen} href={appHref(base, "/ogledni-rad")} target="_blank" rel="noopener noreferrer">
+              Otvori primjer
+            </a>
+          </div>
         </section>
       ) : null}
       {/* KONZ-STUDENT-WEB: who opened the works and sessions and who changed a grade (student.action-log.get). */}
@@ -172,7 +180,7 @@ function WorkGroups({ current, late, kindOf, card }: {
     <>
       <NumbersStatus read={numbers} />
       <StagesStatus stages={stages} />
-      <Select label="Grupiranje" value={mode} onChange={(event) => setMode(event.target.value)}
+      <InlineChoice<string> label="Grupiranje" value={mode} onChange={setMode}
         options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
       <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>

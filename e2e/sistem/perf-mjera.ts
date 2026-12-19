@@ -153,7 +153,7 @@ export async function calibrate(context: BrowserContext): Promise<number> {
         document.body.append(box);
         for (let i = 0; i < 1500; i++) {
           const p = document.createElement('p');
-          p.textContent = `Izmišljeni odlomak ${i} ${text.slice(i, i + 120)}`;
+          p.textContent = `Ogledni odlomak ${i} ${text.slice(i, i + 120)}`;
           box.append(p);
         }
         sink += box.offsetHeight;

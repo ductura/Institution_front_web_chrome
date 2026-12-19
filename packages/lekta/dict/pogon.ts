@@ -3,7 +3,7 @@
  * LEKTA-PRAVOPIS-JS) + hrvatski rjecnik hr-dict. Bez WebAssemblyja i bez hunspell-asm.
  *
  * Rjecnik (hr_HR.aff, hr_HR.dic) je NEPROMIJENJEN i ucitava se kao zasebna datoteka podataka;
- * vlastite dopune su u hr-dopune.txt i ulaze u provjeru tek u memoriji, nakon ucitavanja rjecnika.
+ * vlastite dopune su u hr-dopune.ts (dopune.ts) i ulaze u provjeru tek u memoriji, nakon ucitavanja rjecnika.
  * Sve je lokalno: ni rjecnik ni tekst rada ne napustaju preglednik. Domacin daje samo `citaj`, pa nema
  * novog mreznog ni izravnog uvoza. Rjecnik: LGPL/SISSL, Denis Lackovic 2003, vidi DICTIONARY-LICENSE.txt.
  *
@@ -12,31 +12,25 @@
  * ostaje kakav jest.
  */
 import type { PravopisniPogon } from "../src/integration/ductura-adapteri.ts";
-import { createSpellEngine, type SpellEngine } from "./spell/engine.ts";
+import { dodajDopune, HR_DOPUNE, procitajDopune } from "./dopune.ts";
+import { createSpellEngine, type Speller } from "./spell/engine.ts";
+
+export { procitajDopune };
 
 /** Datoteke rjecnika uz ovaj modul (relativno prema `import.meta.url`). */
 export const HR_DICT_DATOTEKE = {
   aff: "./hr_HR.aff",
   dic: "./hr_HR.dic",
-  dopune: "./hr-dopune.txt",
 } as const;
 
-/** Dopune iz teksta: jedna rijec po retku; prazni retci i retci s # se preskacu. */
-export function procitajDopune(tekst: string): string[] {
-  const rijeci = new Set<string>();
-  for (const redak of tekst.replace(/\r/g, "").split("\n")) {
-    const r = redak.trim();
-    if (r && !r.startsWith("#")) rijeci.add(r);
-  }
-  return [...rijeci];
-}
-
 export interface HrDictOpcije {
-  /** Bajtovi jedne datoteke uz ovaj modul (aff, dic ili dopune), npr. iz buildove staticne datoteke. */
+  /** Bajtovi jedne datoteke rjecnika uz ovaj modul (aff ili dic), npr. iz buildove staticne datoteke. */
   citaj: (datoteka: string) => Promise<Uint8Array>;
+  /** Tekst dopuna; zadano su nase dopune (hr-dopune.ts), ugradene u kod, pa se ne citaju posebno. */
+  dopune?: string;
 }
 
-/** Modul u obliku koji Lektin spellcheck-runner ocekuje, nad JS provjerom; dopune ulaze preko addWord. */
+/** Modul u obliku koji Lektin spellcheck-runner ocekuje, nad JS provjerom; dopune ulaze preko addRoot. */
 export function jsProvjeraModul(dopune: readonly string[] = []) {
   const datoteke = new Map<string, Uint8Array>();
   return {
@@ -45,12 +39,12 @@ export function jsProvjeraModul(dopune: readonly string[] = []) {
       datoteke.set(putanja, bajtovi);
       return putanja;
     },
-    create: (affPutanja: string, dicPutanja: string): SpellEngine => {
+    create: (affPutanja: string, dicPutanja: string): Speller => {
       const aff = datoteke.get(affPutanja);
       const dic = datoteke.get(dicPutanja);
       if (!aff || !dic) throw new Error("Datoteka rjecnika nije ucitana.");
       const provjera = createSpellEngine(aff, dic);
-      for (const r of dopune) provjera.addWord(r);
+      dodajDopune(provjera, dopune);
       return provjera;
     },
   };
@@ -58,23 +52,12 @@ export function jsProvjeraModul(dopune: readonly string[] = []) {
 
 /**
  * Pogon za `postaviDucturaAdaptere({ poziv, pravopis })`. Rjecnik se cita nepromijenjen; dopune se
- * dodaju u svaku stvorenu provjeru preko addWord (nista se ne zapisuje u datoteke rjecnika).
+ * dodaju u svaku stvorenu provjeru preko addRoot (nista se ne zapisuje u datoteke rjecnika).
  */
 export function stvoriHrDictPogon(opcije: HrDictOpcije): PravopisniPogon {
-  let dopune: Promise<string[]> | null = null;
-  const dopuneJednom = () =>
-    (dopune ??= opcije.citaj(HR_DICT_DATOTEKE.dopune).then(
-      (b) => procitajDopune(new TextDecoder("utf-8").decode(b)),
-      (greska) => {
-        dopune = null; // propali citanje se ne pamti: sljedeci pokusaj cita datoteku ponovno
-        throw greska;
-      },
-    ));
+  const rijeci = procitajDopune(opcije.dopune ?? HR_DOPUNE);
   return {
-    ucitajHunspell: async () => {
-      const rijeci = await dopuneJednom();
-      return { loadModule: async () => jsProvjeraModul(rijeci) };
-    },
+    ucitajHunspell: async () => ({ loadModule: async () => jsProvjeraModul(rijeci) }),
     aff: () => opcije.citaj(HR_DICT_DATOTEKE.aff),
     dic: () => opcije.citaj(HR_DICT_DATOTEKE.dic),
   };

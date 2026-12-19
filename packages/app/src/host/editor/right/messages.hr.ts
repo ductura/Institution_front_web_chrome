@@ -4,6 +4,8 @@ export const pregledHr = {
   title: "Pregled",
   views: "Podprikazi Pregleda",
   allTools: "Svi alati pregleda",
+  allToolsHint: "Nacrt, pojmovnik, ponavljanja, brojke, navodi i ostali alati",
+  close: "Zatvori",
   pocetak: "Ima posla",
   nacrt: "Nacrt",
   upute: "Upute",
@@ -124,7 +126,6 @@ export const declarationEntryHr = {
   title: "Izjava o AI-ju",
   hint: "Navedi koje si alate koristio/la i za što. Izjava se sprema na poslužitelju i ide uz predaju.",
   submitted: "Rad je predan; izjava se više ne mijenja.",
-  open: "Otvori izjavu",
 };
 
 // ED-CIJELI plan step 7: counters of the scope and its standing against the assignment's range.

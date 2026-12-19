@@ -5,6 +5,7 @@
 import { useState } from "react";
 import { Button, ContextMenu, type MenuEntry, type MenuPoint } from "@ductura/ui";
 
+import { ReadAloudDialog } from "./ReadAloudDialog";
 import { readingOf, useEditorReading } from "./ReadAloudHost";
 import type { ReadScope } from "./highlight";
 import { readAloudHr as t } from "./messages.hr";
@@ -21,14 +22,17 @@ export function readAloudEntries(state: "unsupported" | "idle" | "reading" | "pa
     { kind: "item", id: "work", label: t.work, disabled: off },
     { kind: "item", id: state === "paused" ? "resume" : "pause", label: state === "paused" ? t.resume : t.pause, disabled: !on },
     { kind: "item", id: "stop", label: t.stop, disabled: !on },
+    { kind: "item", id: "voice", label: t.voice.menu, disabled: off },
   ];
 }
 
 export function ReadAloudControls({ editor }: { editor: EditorArg | null }) {
   const [anchor, setAnchor] = useState<MenuPoint | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const snap = useEditorReading(editor);
   const usable = !!editor && !editor.isDestroyed;
   const run = (id: string) => {
+    if (id === "voice") { setVoiceOpen(true); return; }
     if (!editor || editor.isDestroyed) return;
     const reading = readingOf(editor);
     if (id === "paragraph" || id === "selection" || id === "work") reading.read(id as ReadScope);
@@ -42,6 +46,7 @@ export function ReadAloudControls({ editor }: { editor: EditorArg | null }) {
         onClick={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAnchor({ x: b.left, y: b.bottom }); }}>{t.menu} ▾</Button>
       <ContextMenu anchor={anchor} entries={readAloudEntries(snap.state)} label={t.menu} onClose={() => setAnchor(null)}
         onSelect={(id) => { setAnchor(null); run(id); }} />
+      <ReadAloudDialog open={voiceOpen} editor={editor} onClose={() => setVoiceOpen(false)} />
     </>
   );
 }
