@@ -62,7 +62,7 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   // The style button, Više and Fokus remain available even when history moves into Više. ED-OGL-12: the style control
   // is the sample's button named by the current style ("Tekst" here), opening Stil odlomka.
   expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Tekst", "Više"]));
-  await expect(row.locator('button[data-tool="block"]')).toBeVisible();
+  await expect(row.locator('button[data-toolbar-action="block"]')).toBeVisible();
   await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);

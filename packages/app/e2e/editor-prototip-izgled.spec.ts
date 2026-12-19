@@ -170,7 +170,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       if (width <= 640) {
         // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
         // ED-OGL-12: the style control is the sample's button named by the current style, opening Stil odlomka.
-        await expect(chrome.locator('button[data-tool="block"]:visible').first()).toHaveText(/^Tekst/u);
+        await expect(chrome.locator('button[data-toolbar-action="block"]:visible').first()).toHaveText(/^Tekst/u);
         const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
         const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
         expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);

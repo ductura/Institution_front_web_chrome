@@ -119,8 +119,12 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
 
   useEffect(() => {
     if (moveFocus.current) {
-      if (focus) exit.current?.focus();
-      else if (toolFocusReturn.current?.getClientRects().length) toolFocusReturn.current.focus();
+      // ED-OGL-15: the tool row's focus button can be drawn anew when its label turns into "Izađi iz fokusa",
+      // so the live button is looked up again when the one remembered is gone.
+      const seen = (el: HTMLElement | null | undefined) => (el?.isConnected && el.getClientRects().length ? el : null);
+      const tool = seen(toolFocusReturn.current) ?? seen(document.querySelector<HTMLElement>('[data-student-tools] [data-tool="focus"]'));
+      if (focus) (seen(exit.current) ?? tool)?.focus();
+      else if (tool) tool.focus();
       else (enter.current ?? document.querySelector<HTMLElement>('[data-student-tools] [data-toolbar-action="more"]'))?.focus();
     }
     if (!focus) toolFocusReturn.current = null;
@@ -135,7 +139,10 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     const onKey = (event: KeyboardEvent) => {
       if (!togglesFocus(event, focus, document.querySelector("dialog:modal") !== null)) return;
       event.preventDefault();
-      moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current;
+      // Esc on the tool row's focus button (ED-OGL-15) keeps the focus on that button, as on the exit button.
+      const onTool = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]') ?? null;
+      if (onTool) toolFocusReturn.current = onTool;
+      moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current || onTool !== null;
       setFocus(!focus);
     };
     const onRequest = (event: Event) => {
