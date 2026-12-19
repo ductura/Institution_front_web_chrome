@@ -92,6 +92,7 @@
 // Replay restore: work.restore.post from Institution_server API 1.356.0.
 // Faza 3: work.origin-segments.get, work.origin-segments.post from Institution_server 2411cdcb5 (API 1.374.0).
 // Faza 3: student.notice.get from Institution_server e5c3c8bb2 (API 1.374.0).
+// Faza 3: auth.second-factor.get, auth.totp-enrolment.post, auth.totp-enrolment-confirm.post, auth.totp-verify.post, auth.totp-recovery.post, auth.totp-recovery-codes.post from Institution_server 29e080c01 (API 1.384.0).
 export type MigrationOperations = {
   "institution.admin-courses.post": {
     params: undefined;
@@ -4432,5 +4433,47 @@ export type MigrationOperations = {
     body: { "lane": "audio"; "nodeId": string; "quote": string; "note": string; "audio": string; "op": "create" } | { "lane": "portfolio"; "period": string; "skill": string; "text": string; "op": "create" } | { "lane": "private"; "period": string; "skill": string; "text": string; "op": "create" } | { "lane": "mentors"; "nodeId": string; "quote": string; "topic": string; "lead": string; "op": "create"; "otherId": string } | { "id": string; "revision": number; "lane": "audio" | "portfolio"; "op": "revoke" } | { "id": string; "revision": number; "lane": "private"; "op": "share" | "revoke" } | { "id": string; "revision": number; "lane": "portfolio"; "op": "withdraw" } | { "id": string; "revision": number; "lane": "portfolio"; "op": "feedback"; "text": string } | { "id": string; "revision": number; "lane": "mentors"; "op": "second" | "propose" | "return"; "text": string } | { "id": string; "revision": number; "lane": "mentors"; "op": "approve" };
     success: { status: 200; body: { "saved": true }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
+  };
+  "auth.second-factor.get": {
+    params: undefined;
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "required": boolean; "totp": "active" | "pending" | "none"; "webauthn": boolean; "confirmed": boolean; "recoveryCodesLeft": number; "locked": boolean }; headers: {  } };
+    errorCode: "unauthorized" | "unavailable";
+  };
+  "auth.totp-enrolment.post": {
+    params: undefined;
+    query: undefined;
+    body: { [key: string]: unknown };
+    success: { status: 200; body: { "secret": string; "otpauthUri": string }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden";
+  };
+  "auth.totp-enrolment-confirm.post": {
+    params: undefined;
+    query: undefined;
+    body: { "code": string };
+    success: { status: 200; body: { "recoveryCodes": (string)[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden" | "code_refused" | "too_many_attempts";
+  };
+  "auth.totp-verify.post": {
+    params: undefined;
+    query: undefined;
+    body: { "code": string };
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden" | "code_refused" | "too_many_attempts";
+  };
+  "auth.totp-recovery.post": {
+    params: undefined;
+    query: undefined;
+    body: { "code": string };
+    success: { status: 204; body: undefined; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden" | "code_refused" | "too_many_attempts";
+  };
+  "auth.totp-recovery-codes.post": {
+    params: undefined;
+    query: undefined;
+    body: { [key: string]: unknown };
+    success: { status: 200; body: { "recoveryCodes": (string)[] }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable" | "forbidden";
   };
 };

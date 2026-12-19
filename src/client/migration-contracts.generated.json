@@ -111905,5 +111905,406 @@
         "unavailable"
       ]
     }
+  },
+  "auth.second-factor.get": {
+    "path": "/api/v1/auth/second-factor",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the state of the caller's second factor",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "required",
+                "totp",
+                "webauthn",
+                "confirmed",
+                "recoveryCodesLeft",
+                "locked"
+              ],
+              "properties": {
+                "required": {
+                  "type": "boolean"
+                },
+                "totp": {
+                  "anyOf": [
+                    {
+                      "const": "active",
+                      "type": "string"
+                    },
+                    {
+                      "const": "pending",
+                      "type": "string"
+                    },
+                    {
+                      "const": "none",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "webauthn": {
+                  "type": "boolean"
+                },
+                "confirmed": {
+                  "type": "boolean"
+                },
+                "recoveryCodesLeft": {
+                  "minimum": 0,
+                  "maximum": 10,
+                  "type": "integer"
+                },
+                "locked": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "auth.totp-enrolment.post": {
+    "path": "/api/v1/auth/totp/enrolment",
+    "method": "POST",
+    "body": {
+      "maxProperties": 0,
+      "type": "object",
+      "properties": {}
+    },
+    "responses": {
+      "200": {
+        "description": "secret for the authenticator app; confirm it with a code",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "secret",
+                "otpauthUri"
+              ],
+              "properties": {
+                "secret": {
+                  "pattern": "^[A-Z2-7]{32}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "otpauthUri": {
+                  "maxLength": 256,
+                  "pattern": "^otpauth://totp/Ductura\\?",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "auth.totp-enrolment-confirm.post": {
+    "path": "/api/v1/auth/totp/enrolment/confirm",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "pattern": "^[0-9]{6}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "enrolled; recovery codes shown once",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "recoveryCodes"
+              ],
+              "properties": {
+                "recoveryCodes": {
+                  "minItems": 10,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}(?![\\s\\S])",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input",
+        "code_refused"
+      ],
+      "429": [
+        "too_many_attempts"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "auth.totp-verify.post": {
+    "path": "/api/v1/auth/totp/verify",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "pattern": "^[0-9]{6}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "204": {
+        "description": "session confirmed"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input",
+        "code_refused"
+      ],
+      "429": [
+        "too_many_attempts"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "auth.totp-recovery.post": {
+    "path": "/api/v1/auth/totp/recovery",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code"
+      ],
+      "properties": {
+        "code": {
+          "pattern": "^[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}-?[A-Za-z2-7]{4}(?![\\s\\S])",
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "204": {
+        "description": "session confirmed; the code is spent"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input",
+        "code_refused"
+      ],
+      "429": [
+        "too_many_attempts"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "auth.totp-recovery-codes.post": {
+    "path": "/api/v1/auth/totp/recovery-codes",
+    "method": "POST",
+    "body": {
+      "maxProperties": 0,
+      "type": "object",
+      "properties": {}
+    },
+    "responses": {
+      "200": {
+        "description": "new recovery codes shown once",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "recoveryCodes"
+              ],
+              "properties": {
+                "recoveryCodes": {
+                  "minItems": 10,
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "pattern": "^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}(?![\\s\\S])",
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
