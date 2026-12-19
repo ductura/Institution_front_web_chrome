@@ -1,5 +1,6 @@
-import { formatDateTime, type NotificationEntry, type NotificationKind } from "@ductura/ui";
+import { type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { WORK_EVENT_KINDS, type AnyInboxKind, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
 import { deadlineReminderLine, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
 
@@ -54,7 +55,6 @@ export type Deadlines = ReadonlyMap<string, { readonly title: string; readonly d
 /** Ids (lower case) of the assignments whose latest submission event is a withdrawal. */
 export type WithdrawnAssignments = ReadonlySet<string>;
 
-const zagreb = (iso: string) => formatDateTime(iso, "hr");
 const day = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric" });
 const zagrebDay = (iso: string) => day.format(new Date(iso));
 
@@ -64,14 +64,14 @@ const clock = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", hour: "
 export const timeOf = (iso: string): string | undefined => (Number.isNaN(Date.parse(iso)) ? undefined : `u ${clock.format(new Date(iso))}`);
 
 /** P-2: "Rok za zadatak {naslov}: {rok}" when the assignment is known, else the plain line by kind. */
-export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments): string {
+export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP): string {
   // The line follows the latest state of the submission: a withdrawn one is not "recorded" any more.
   if (item.kind === "submission_recorded" && withdrawn?.has(item.targetId) === true) return submissionWithdrawnText;
   if (item.kind in teacherKindText) return teacherLine(item.kind as WorkEventKind, item.studentName);
   if (item.kind === "retention_warning" && typeof item.deletesAt === "string") return retentionWarningLine(zagrebDay(item.deletesAt));
   const known = item.kind === "deadline_reminder" ? deadlines?.get(item.targetId) : undefined;
   if (known === undefined || Number.isNaN(Date.parse(known.dueAt))) return notificationKindText[item.kind];
-  return deadlineReminderLine.replace("{title}", known.title).replace("{due}", zagreb(known.dueAt));
+  return deadlineReminderLine.replace("{title}", known.title).replace("{due}", stamp.deadline(known.dueAt));
 }
 
 /** The panel's icon by the server's kind. */
@@ -98,11 +98,11 @@ export const serverKindOf: Record<NotificationKind, AnyInboxKind> = {
 };
 
 /** The bell's lines: Croatian text by kind, Zagreb time, and the route of each entry. */
-export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments): NotificationEntry[] {
+export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) => string, deadlines?: Deadlines, withdrawn?: WithdrawnAssignments, stamp: Stamp = DEFAULT_STAMP): NotificationEntry[] {
   return state.items.map((n) => ({
     id: n.id,
-    text: textOf(n, deadlines, withdrawn),
-    when: formatDateTime(n.createdAt, "hr"),
+    text: textOf(n, deadlines, withdrawn, stamp),
+    when: stamp.dateTime(n.createdAt),
     read: n.readAt !== null,
     href: hrefOf(n),
     kind: kindOf[n.kind],

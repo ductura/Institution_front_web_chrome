@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+
+import { useRegion } from "../../settings/region/use-region";
 import { Button, Notice } from "@ductura/ui";
 
 import { orderVersions, versionText, type TimeMachinePort, type Version, type VersionText } from "./model";
@@ -15,6 +17,7 @@ type Shown = { revision: number; read: Read } | null;
  * of the one chosen. Only reads: there is no field, no restore and no way to write from here.
  */
 export default function VersionHistory({ documentId, port }: { documentId: string; port: TimeMachinePort }) {
+  const region = useRegion("hr");
   const [versions, setVersions] = useState<Versions>(null);
   const [attempt, setAttempt] = useState(0);
   const [shown, setShown] = useState<Shown>(null);
@@ -42,7 +45,7 @@ export default function VersionHistory({ documentId, port }: { documentId: strin
   };
 
   const list = versions !== null && typeof versions === "object" ? versions.list : null;
-  const label = (v: Version) => text.version(v.kind, v.revision, v.savedMinute, v.restoredFromRevision);
+  const label = (v: Version) => text.version(v.kind, v.revision, v.savedMinute, v.restoredFromRevision, region);
   const chosen = list?.find((v) => v.revision === shown?.revision);
 
   return (
