@@ -59,7 +59,7 @@ export function listLinks(editor: Editor | null): LinkSpan[] {
     if (!mark) return;
     const last = spans[spans.length - 1];
     const href = (mark.attrs as { href?: unknown }).href;
-    if (last && last.to === pos && last.href === href) { last.to = pos + node.nodeSize; last.text += node.text ?? ""; }
+    if (last && last.to === pos && href === last.href) { last.to = pos + node.nodeSize; last.text += node.text ?? ""; }
     else spans.push({ from: pos, to: pos + node.nodeSize, text: node.text ?? "", href });
   });
   return spans.map(({ from, to, text }) => ({ from, to, text }));

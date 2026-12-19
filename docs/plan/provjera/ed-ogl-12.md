@@ -17,8 +17,9 @@ Mjesto u oglednom radu je `packages/app/public/ogledni-rad/`. Brojke su uspoređ
 | „/” na početku riječi | app.js:203-231 (otvara Svi alati) | `triggers/TriggerPopover.tsx`, `items.ts` | namjerno drugačije: umetnuti izbornik uz kursor | namjerno drugačije: umetnuti izbornik uz kursor | bogatiji od oglednog (naredbe uz kursor, strelice, Enter, Tab, Esc); e2e `e2e/editor-izbornici-ogl.spec.js` |
 | „@” na početku riječi | app.js:203-231 (otvara Stil citiranja) | `triggers/TriggerPopover.tsx` | namjerno drugačije: popis izvora uz kursor | namjerno drugačije: popis izvora uz kursor | isto |
 | Brza stavka „Upiši znak” u prozoru | app.js `showQuickKey` | nema (Esc zatvara izbornik i znak ostaje u tekstu) | namjerno drugačije | namjerno drugačije | naš izbornik ne zamjenjuje znak |
-| Stil odlomka: oblici i skupina Tekst | tools.js:157-160 | `ogl-naredbe-a/SampleADialogs.tsx` | popravljeno (mreža kartica, široki prozor, ikone, Kôd); poravnanje i uvlaka nisu dodani: u uređivaču nema naredbi poravnanja ni uvlake | treba preglednik | skupina Tekst ima samo podebljano, kurziv, popis |
-| Kontekstni izbornik, „⋯”, „Više” | tools.js, workspace.js | `toolbar/context-menu-model.ts`, `selection-bubble/TextMenu.tsx` | treba preglednik | treba preglednik | nije mjereno ovdje |
+| Stil odlomka: oblici i skupina Tekst | tools.js:157-160 | `ogl-naredbe-a/SampleADialogs.tsx` | popravljeno (mreža kartica, široki prozor, ikone, Kôd, Podcrtano i Precrtano kad shema ima oznake); poravnanje i uvlaka: otvoreno pitanje (shema), nisu dodani | treba preglednik | skupina Tekst: podebljano, kurziv, podcrtano, precrtano, popis |
+| Kontekstni izbornik i „Više” | tools.js, workspace.js | `toolbar/context-menu-model.ts`, `selection-bubble/TextMenu.tsx` | namjerno drugačije: u oglednom ih nema | treba preglednik | pregled čitanjem koda |
+| „⋯” (Svi alati i naredbe) | workspace.js:99, app.js:207 | `commands/AllTools.tsx` | isto: otvara isti prozor; Enter pokreće prvi odgovarajući, Esc zatvara | treba preglednik | pregled čitanjem koda |
 
 Brojevi: 13 redaka; „popravljeno” 1 (8 ćelija), „namjerno drugačije” 5 redaka, „isto” 5 redaka, „treba preglednik” 2 retka i sve ćelije prikaza po širinama.
 
