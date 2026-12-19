@@ -61,12 +61,12 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await expect(tables).toHaveCount(1);
 
   await editor.locator("p").first().click();
-  await clickBarTool(page, "insert", /^Umetni ›/u);
+  await clickBarTool(page, "insert", /^Umetni\b/u);
   await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
-  await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Sintetična tablica mlinova");
+  await dialog.getByLabel("Naslov tablice").fill("Sintetična tablica mlinova");
   await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nSintetični mlin | 1901");
-  await dialog.getByRole("button", { name: "Umetni" }).click();
+  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(tables).toHaveCount(2);
 
