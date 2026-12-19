@@ -4,6 +4,8 @@
 // @ductura/ui toolbar draws, the outline and the progress against the range.
 import { bodyWordCount, editorToolbarHr as t, type EditorToolbarGroup, type OutlineEntry, type ProgressBlock, type WordRange } from "@ductura/ui";
 
+import { createElement, Fragment } from "react";
+
 import { toolbarBehaviourHr } from "./messages.hr";
 import { ariaKeyShortcuts } from "../shortcuts/shortcut-definitions";
 
@@ -36,11 +38,29 @@ export type ToolbarCommands = {
   toggleBulletList(): void;
   toggleNumberedList(): void;
   toggleQuote(): void;
+  /** ED-OGL-12: opens the sample's "Stil odlomka" dialog; with it the style control is a button, not a select. */
+  openStyle?(): void;
 };
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.platform ?? "");
 // WEB-1908: the keys come from the one shortcut definition the list is drawn from.
 const keysOf = (id: string) => ariaKeyShortcuts(id, IS_MAC);
+
+const BLOCK_OPTIONS: readonly { value: BlockStyle; label: string }[] = [
+  { value: "paragraph", label: t.paragraph }, { value: "heading1", label: t.heading1 },
+  { value: "heading2", label: t.heading2 }, { value: "heading3", label: t.heading3 },
+];
+
+/** The name the style button shows: the current style, or "Stil odlomka" where the selection has none. */
+export function blockLabel(block: BlockStyle | null): string {
+  return BLOCK_OPTIONS.find((o) => o.value === block)?.label ?? t.blockStyle;
+}
+
+// The sample's ChevronDown at 13 px (public/ogledni-rad/vendor/icons.js, Lucide, see vendor/lucide-LICENSE.txt).
+const chevronDown = createElement("svg", { width: 13, height: 13, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+  strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" }, createElement("path", { d: "m6 9 6 6 6-6" }));
+/** The style button's face: the style's name and the sample's arrow, as its "Tekst" button. */
+export const styleButtonVisual = (name: string) => createElement(Fragment, null, name, chevronDown);
 
 export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): EditorToolbarGroup[] {
   const off = !state.editable;
@@ -52,13 +72,17 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
     // The paragraph style is one select (the prototype's #blockStyle). Inside a list item or a quote the selection has
     // no style (block is null): the select then shows a disabled "—" and nothing is claimed. The keyboard shortcuts
     // (paragraph, heading1..3) are the editor's own keymap and do not depend on this control.
-    { id: "block", label: t.blockStyle, actions: [], choice: {
-      value: state.block, disabled: off, onChange: (value) => run.setBlock(value as BlockStyle),
-      options: [
-        { value: "paragraph", label: t.paragraph }, { value: "heading1", label: t.heading1 },
-        { value: "heading2", label: t.heading2 }, { value: "heading3", label: t.heading3 },
-      ],
-    } },
+    // ED-OGL-12: where the shell has the sample's "Stil odlomka" dialog (openStyle), the control is the sample's button
+    // instead: the current style's name and a small arrow, opening the dialog (workspace.js btn('style', ...)).
+    run.openStyle
+      ? { id: "block", label: t.blockStyle, actions: [{
+        id: "block", label: blockLabel(state.block), icon: "paragraph" as const, visual: styleButtonVisual(blockLabel(state.block)),
+        popup: "dialog" as const, disabled: off, onSelect: run.openStyle,
+      }] }
+      : { id: "block", label: t.blockStyle, actions: [], choice: {
+        value: state.block, disabled: off, onChange: (value) => run.setBlock(value as BlockStyle),
+        options: BLOCK_OPTIONS,
+      } },
     { id: "text", label: t.text, actions: [
       { id: "bold", label: t.bold, icon: "bold", pressed: state.bold, disabled: off, shortcut: keysOf("bold"), onSelect: run.toggleBold },
       { id: "italic", label: t.italic, icon: "italic", pressed: state.italic, disabled: off, shortcut: keysOf("italic"), onSelect: run.toggleItalic },

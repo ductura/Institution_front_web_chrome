@@ -10,7 +10,7 @@ import { EditorOutline, EditorProgress, EditorToolbar, type EditorToolbarAction,
 
 import type { ContextAction, CursorPlace } from "./context-button";
 import { ToolbarWithBehaviour } from "./ToolbarBehaviour";
-import { currentHeadingId, outlineEntries, progressWords, toolbarGroups, type HeadingInput, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
+import { currentHeadingId, outlineEntries, progressWords, styleButtonVisual, toolbarGroups, type HeadingInput, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 import type { ToolbarPrefs } from "./toolbar-prefs";
 import { toolbarGlyph } from "./ToolbarGlyph";
 import { toolbarBehaviourHr } from "./messages.hr";
@@ -53,11 +53,14 @@ export function EditorToolbarHost({ state, commands, behaviour, label, labels, m
     .map((g) => ({
       ...g,
       actions: (g.id === "text" && marker ? [...g.actions, marker] : g.actions)
-        .filter((a) => !omit?.includes(a.id)).map((a) => ({
-          ...a,
-          label: labels?.[a.id] ?? a.label,
-          visual: marker ? toolbarGlyph(a.id) : a.visual,
-        })),
+        .filter((a) => !omit?.includes(a.id)).map((a) => {
+          // ED-OGL-12: the style button names the current style with the shell's kept names ("Tekst", "Poglavlje").
+          if (g.id === "block") {
+            const name = (state.block && labels?.[state.block]) || a.label;
+            return { ...a, label: name, visual: styleButtonVisual(name) };
+          }
+          return { ...a, label: labels?.[a.id] ?? a.label, visual: marker ? toolbarGlyph(a.id) : a.visual };
+        }),
       choice: g.choice && { ...g.choice, options: g.choice.options.map((o) => (labels?.[o.value] ? { ...o, label: labels[o.value]! } : o)).map((o) => (phone && g.id === "block" && o.value === "paragraph" ? { ...o, label: toolbarBehaviourHr.blockTextPhone } : o)) },
     }))
     .filter((g) => g.actions.length > 0 || g.choice);

@@ -104,6 +104,7 @@ import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
 import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
 import { SentenceLengthDialog } from "../editor/ogl-alati/SentenceLengthDialog";
 import { SampleADialogsHost } from "../editor/ogl-naredbe-a/SampleADialogs";
+import { requestSampleA } from "../../../../../src/components/editor/commands/sample-a-request.ts";
 import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
@@ -116,6 +117,8 @@ import { DeniedState } from "../states/States";
 import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, momentHr } from "./work/frame";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
+// ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
+const openStyleDialog = () => { requestSampleA("style"); };
 const UNREACHED = { ok: false, status: 0 } as const;
 
 /** What the sheet holds when no editor is mounted. */
@@ -270,7 +273,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
             startContent={startContentFor(readTemplate, startWorkText.titleFields)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
-            toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
+            toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}

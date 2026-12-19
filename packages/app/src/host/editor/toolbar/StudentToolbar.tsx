@@ -401,7 +401,7 @@ function DictationRequest({ toggle }: { toggle?: () => void }) {
 }
 
 /** The student's toolbar, bound to the local document. */
-export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands }: {
+export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands, openStyle }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
   underlineAvailable?: boolean;
   /** Profile whose sections the "Kostur rada" dialog offers; the general academic work when absent. */
@@ -409,6 +409,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   trailingTools?: ReactNode;
   openHelp?: (view: EditorHelpView) => void;
   openCommands?: () => void;
+  /** ED-OGL-12: opens "Stil odlomka" where its dialog is mounted; the style control is then the sample's button. */
+  openStyle?: () => void;
 }) {
   // The framed workspace owns the compact toolbar, including Više and Fokus.
   const inBar = useContext(TopBarCenterSlot) !== null;
@@ -915,7 +917,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   return (
     <>
       <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline }}
-        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}) }}
+        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...(openStyle ? { openStyle } : {}) }}
         label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
