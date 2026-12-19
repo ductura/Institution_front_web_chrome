@@ -4,9 +4,9 @@
 /** The request header the middleware sets for an editor page; the root layout reads it. */
 export const EDITOR_LOOK_HEADER = "x-editor-look";
 
-// The student's work and its teacher view (the only two pages that render ShellView). The path comes
-// with or without the basePath, with or without a closing slash.
-const EDITOR_PATH = /^(?:\/aplikacija)?\/student\/radni-prostor\/[^/]+(?:\/kako-vidi-nastavnik)?\/?$/;
+// The student's work, the only page that renders ShellView (ED-MENTOR-POGLED removed the teacher-view route;
+// the mentor view is a switch on the same page). The path comes with or without the basePath and closing slash.
+const EDITOR_PATH = /^(?:\/aplikacija)?\/student\/radni-prostor\/[^/]+\/?$/;
 
 export function isEditorLookPath(pathname: string): boolean {
   return EDITOR_PATH.test(pathname);
