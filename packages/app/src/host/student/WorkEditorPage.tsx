@@ -10,6 +10,7 @@
 // (B-8); no save state is claimed while no journal is open.
 import { notFound, useRouter } from "next/navigation";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
+import { trackVisualViewport } from "../editor/shell/visual-viewport";
 
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
@@ -187,6 +188,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
   // WEB-NASLOVI-SVE: the tab reads "<naziv rada> — Pisanje" once the work is read.
   const [name, setName] = useState<string | null>(null);
   usePageTitle(workTitle(name, useLocale().app.host.titleWriting));
+  useEffect(() => trackVisualViewport(), []);
   useEffect(() => {
     let live = true;
     if (attempt > 0) setShown({ kind: "loading" });
