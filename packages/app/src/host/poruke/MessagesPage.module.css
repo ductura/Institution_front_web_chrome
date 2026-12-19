@@ -1,0 +1,88 @@
+/* PORUKE-WEB: layout only (grid and stack with the shared tokens); colours, type and surfaces come from @ductura/ui. */
+.layout {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+/* Narrow: an open conversation takes the column and the list waits behind "Svi razgovori". */
+@media (max-width: 899.98px) {
+  .layout[data-open="true"] .list {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .backLink {
+    display: none;
+  }
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.messages {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--rule-2);
+}
+
+.message:last-child {
+  border-block-end: 0;
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.when {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.people {
+  display: grid;
+  gap: var(--space-2);
+  max-block-size: 40vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.visuallyHidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

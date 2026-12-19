@@ -24,12 +24,12 @@ export function applyRead(state: NotificationsState, read: InboxRead): Notificat
  * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
  * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }, messages: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
   const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
   // A teacher page that is refused (a student's session) or fails keeps what is known; for a student that is nothing.
   const keepWork = workEvents.kind === "available" ? workEvents.items : state.items.filter((n) => (WORK_EVENT_KINDS as readonly string[]).includes(n.kind));
-  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning")]
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning"), ...keep(messages, "conversation_message")]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...state, status: "ready", items };
 }
@@ -84,7 +84,12 @@ export const kindOf: Record<AnyInboxKind, NotificationKind> = {
   retention_warning: "deadline",
   // The bell's own kinds are fixed by @ductura/ui (not this lane): a teacher's line takes the icon of its nearest kind and keeps its own text.
   submission_received: "submission", revision_sent: "assignment", mentorship_requested: "mentorship",
+  // PORUKE-WEB: a new message has the bell's own kind; the server cannot mute it in muted-kinds (a conversation is muted on its own), so it is not in serverKindOf.
+  conversation_message: "message",
 };
+
+/** The bell's kinds the server's muted kinds cannot hold: the bell offers no "stop showing" for them. */
+export const UNMUTABLE_KINDS: readonly NotificationKind[] = ["message"];
 
 /** The teacher's server kinds that share a bell kind (muted together, and only for a teacher). */
 export const teacherKindsOf: Partial<Record<NotificationKind, readonly WorkEventKind[]>> = {
@@ -92,7 +97,7 @@ export const teacherKindsOf: Partial<Record<NotificationKind, readonly WorkEvent
 };
 
 /** The server's muted kind of each of the bell's kinds (the bell's "assignment" is the server's assignment_version). */
-export const serverKindOf: Record<NotificationKind, AnyInboxKind> = {
+export const serverKindOf: Record<Exclude<NotificationKind, "message">, AnyInboxKind> = {
   assignment: "assignment_version", deadline: "deadline_reminder", comment: "comment_posted", submission: "submission_recorded", course: "course_handover",
   questionnaire: "questionnaire_opened", mentorship: "mentorship_opened",
 };

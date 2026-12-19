@@ -175,6 +175,8 @@ export const pageLabelsEn = {
   thesisOverview: "Final and graduate theses",
   workTemplate: "Work template",
   myRights: "My rights",
+  conversations: "Messages",
+  conversation: "Conversation",
   isvuImport: "Connection to ISVU (trial source)",
   isvuGrades: "Grade export to ISVU (trial source)",
   analysis: "Statistical analysis",

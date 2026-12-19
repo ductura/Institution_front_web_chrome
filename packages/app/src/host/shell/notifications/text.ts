@@ -44,6 +44,7 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
   course_announcement: "Nova obavijest kolegija",
   retention_warning: "Rok čuvanja rada uskoro istječe",
+  conversation_message: "Nova poruka u razgovoru",
   ...teacherKindText,
 };
 
@@ -78,7 +79,7 @@ export const bellLabels: NotificationBellLabels = {
   settings: "Postavke obavijesti",
   kindFilter: "Vrsta obavijesti",
   kindAll: "Sve",
-  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo" },
+  kinds: { assignment: "Verzije", deadline: "Rokovi", comment: "Komentari", submission: "Predaje", course: "Kolegiji", questionnaire: "Upitnici", mentorship: "Mentorstvo", message: "Poruke" },
   count: (n) => (n % 10 === 1 && n % 100 !== 11 ? `${n} obavijest` : `${n} obavijesti`),
   showRest: (n) => `Prikaži još ${n}`,
   hideRest: "Sakrij",
@@ -105,6 +106,7 @@ export const bellLabels: NotificationBellLabels = {
   hiddenCount: (n) => `Arhivirano: ${n}`,
   archived: "Premješteno u arhivu.",
   undo: "Poništi",
+  messagesPlace: "Poruke",
 };
 
 /** P-2: with the assignment known, the line names it and its deadline; no pressure, no claim about behaviour. */

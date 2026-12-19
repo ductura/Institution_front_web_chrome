@@ -46,7 +46,7 @@ describe("P-1 inbox over notifications.list.get", () => {
       expect(inboxItem(item({ kind }))?.kind).toBe(kind);
       expect(notificationKindText[kind]).toMatch(/\S/);
     }
-    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 7); // + questionnaire_opened, mentorship_opened, the teacher's three, course_announcement, retention_warning
+    expect(new Set(Object.values(notificationKindText)).size).toBe(INBOX_KINDS.length + 8); // + questionnaire_opened, mentorship_opened, the teacher's three, course_announcement, retention_warning, conversation_message
   });
   it("leads each kind to its page", () => {
     expect(inboxRoute({ kind: "assignment_version", targetId: TARGET })).toBe(`/student/zadatak/${TARGET}`);
