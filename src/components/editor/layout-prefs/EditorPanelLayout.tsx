@@ -22,7 +22,7 @@ import shell from "../layout/Layout.module.css";
 import styles from "../SidePanels.module.css";
 import { LeftPanel, type LeftSections } from "./LeftPanel";
 import { PanelSettings } from "./PanelSettings";
-import { FOCUS_MODE_EVENT, togglesFocus } from "./focus-mode";
+import { FOCUS_MODE_EVENT, FocusModeState, requestedFocus, togglesFocus } from "./focus-mode";
 import { OPEN_PANEL_EVENT, requestedPanel } from "./open-panel";
 import { applyPanelsChoice, PANELS_CHANGED, readPanelsChoice } from "./panels-choice";
 import { DEFAULT_PREFERENCES, effectiveLayout, readPreferences, rowShows, visibleGroups, writePreferences, type LayoutPreferences, type Side } from "./preferences";
@@ -138,13 +138,15 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       moveFocus.current = document.activeElement === exit.current || document.activeElement === enter.current;
       setFocus(!focus);
     };
-    const onRequest = () => {
+    const onRequest = (event: Event) => {
+      const next = requestedFocus(event, focus);
+      if (next === focus) return;
       const active = document.activeElement?.closest<HTMLElement>('[data-tool="focus"], [data-tool-bar="focus"]');
-      if (active) {
+      if (next && active) {
         toolFocusReturn.current = active;
         moveFocus.current = true;
       }
-      setFocus(true);
+      setFocus(next);
     };
     document.addEventListener("keydown", onKey);
     document.addEventListener(FOCUS_MODE_EVENT, onRequest);
@@ -356,7 +358,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
   // Fokus and Predaja rada; the student's tools are one row of their own above the sheet, in the middle column, as in
   // the student package. The bar's middle stays empty (not null), so WorkspaceTopBar still draws the one bar.
   // What opens under the tools goes to the row under them (below-bar.tsx), which the row cannot clip.
-  return <BelowBarTarget.Provider value={merged ? belowBar : null}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
+  return <BelowBarTarget.Provider value={merged ? belowBar : null}><FocusModeState.Provider value={focus}><EditorShellFrame className={student ? `${styles.workspace} ${manuscript.frame} ${sizes === DEFAULT_SETTINGS ? manuscript.autoColumns : ""}` : styles.workspace} focus={focus} style={vars} experience={student}
     header={<TopBarCenterSlot.Provider value={merged ? <></> : null}>
       {/* ED-PANEL-PREKIDAC: a mirrored pair at the header's ends, one per side, always there. On a wide window
           it shows or hides the column, on a narrow one it opens the drawer; the filled pane shows the side is open. */}
@@ -370,7 +372,9 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     panel={!narrowPanel && <aside className={`${shell.panel} ${styles.workspaceSide} ${rightLayout === "c" && selection === null ? styles.collapsedPanel : ""}`}
       aria-label={w.panelTabs} hidden={!panelVisible}>{right}</aside>}
     controls={<>
-    {focus && <div className={styles.focusControls}>
+    {/* ED-OGL-15: the work layout keeps its tool row in focus mode, and the row's own button leaves it (sample
+        workspace.js:99, Minimize "Izađi iz fokusa"); the separate exit is only for the layouts that hide the row. */}
+    {focus && !student && <div className={styles.focusControls}>
       <Button ref={exit} tone="quiet" onClick={() => { moveFocus.current = true; setFocus(false); }}>{t.exitFocus}</Button>
     </div>}
     <div className={manuscript.sampleToast}>
@@ -399,7 +403,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
       </> : <>{aboveTitle}<h1 className={sheet.title}>{title}</h1></>}
       {children}
     </article>
-  </EditorShellFrame></BelowBarTarget.Provider>;
+  </EditorShellFrame></FocusModeState.Provider></BelowBarTarget.Provider>;
 }
 
 /**
