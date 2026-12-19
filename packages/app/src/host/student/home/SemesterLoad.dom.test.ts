@@ -32,11 +32,13 @@ it("lists the weeks with their deadlines and says a crowded week and a close pai
     row("d", "Probni prikaz", "2026-12-29T10:00:00Z"),
   ]);
   expect(host.querySelector("h3")?.textContent).toBe("Opterećenje semestra");
-  const clashes = [...host.querySelectorAll('ul[aria-label="Rokovi koji se preklapaju"] li')].map((li) => li.textContent);
+  const clashes = [...host.querySelectorAll('[role="group"][aria-label="Rokovi koji se preklapaju"] p')].map((li) => li.textContent);
   expect(clashes).toEqual([
     "U tjednu 14. do 20. prosinca 2026. imate 2 roka: Probni esej, Probna zadaća.",
     "Rokovi zadataka „Probni seminar” i „Probni prikaz” razmaknuti su manje od 48 sati.",
   ]);
+  // No list item names a task, so the task list's rows stay the only ones found by title.
+  expect([...host.querySelectorAll("li")].some((li) => li.textContent?.includes("Probni esej"))).toBe(false);
   const weeks = [...host.querySelectorAll('ul[aria-label="Rokovi po tjednima"] li')].map((li) => li.textContent);
   expect(weeks[0]).toBe("14. do 20. prosinca 2026.: 2 roka, za predaju 2. Gust tjedan.");
   expect(weeks[2]).toBe("28. prosinca 2026. do 3. siječnja 2027.: 1 rok, za predaju 1.");

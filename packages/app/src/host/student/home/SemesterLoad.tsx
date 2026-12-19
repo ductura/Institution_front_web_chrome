@@ -34,11 +34,12 @@ export function SemesterLoad({ rows, now }: { rows: readonly TaskRow[]; now: num
       <h3 id="po-opterecenje" className={styles.planHead}>{l.heading}</h3>
       <p className={styles.dnote}>{l.note}</p>
       {clashes.length === 0 ? <p className={styles.dnote}>{l.noClash}</p> : (
-        <ul aria-label={l.clashLabel}>
+        // Paragraphs, not list items: a clash names tasks, and the task list's rows are found as list items by title.
+        <div role="group" aria-label={l.clashLabel}>
           {clashes.map((clash) => (
-            <li key={clash.kind === "week" ? `w:${clash.start}` : `c:${clash.first.id}:${clash.second.id}`} className={styles.dnote}>{clashText(clash)}</li>
+            <p key={clash.kind === "week" ? `w:${clash.start}` : `c:${clash.first.id}:${clash.second.id}`} className={styles.dnote}>{clashText(clash)}</p>
           ))}
-        </ul>
+        </div>
       )}
       <ul aria-label={l.weeksLabel}>
         {weeks.map((week) => (
