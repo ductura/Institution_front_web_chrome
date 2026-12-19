@@ -128,9 +128,9 @@ export default function HealthPage() {
         {view.kind === "ready" && (
           <>
             <Board data={view.data} />
-            <BackupsCard />
+            <BackupsCard ownRetry={false} />
             <div className={styles.actions}>
-              <Button onClick={retry}>{t.retry}</Button>
+              <Button tone="secondary" onClick={retry}>{t.board.recheck}</Button>
               {checkedAt && <p className={styles.checked}>{t.board.checkedAt(clock.format(checkedAt))}</p>}
             </div>
           </>

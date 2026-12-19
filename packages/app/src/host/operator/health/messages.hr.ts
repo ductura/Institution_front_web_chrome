@@ -20,6 +20,7 @@ export const healthMessages = {
     counts: { working: "{count} radi", unchecked: "{count} nije provjereno", failing: "{count} ne radi" },
     stateUnchecked: "Nije provjereno",
     refresh: "Osvježi",
+    recheck: "Osvježi stanje",
     versionDetail: "Sučelje {api}, ova aplikacija {web}",
     none: "Nema podatka",
     needs: "Ovisi o: {parts}",

@@ -126,6 +126,21 @@ describe("Stanje sustava, sastavnice", () => {
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.board.refresh)).toBe(true);
   });
 
+  it("kopije se ne mogu učitati: jedan gumb „Osvježi stanje” za cijelu stranicu, bez drugog „Pokušajte ponovno”", async () => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (url.endsWith("/ready")) return Response.json(ready);
+      if (url.includes("backup")) return Response.json({}, { status: 500 });
+      return Response.json(health);
+    });
+    await mount();
+    const labels = [...host!.querySelectorAll("button")].map((b) => b.textContent);
+    expect(host!.textContent).toContain(t.backups.unavailable);
+    expect(labels.filter((l) => l === t.board.recheck)).toHaveLength(1);
+    expect(labels.filter((l) => l === t.retry || l === t.backups.retry)).toHaveLength(0);
+    await audit();
+  });
+
   it("503 na /ready: upozorenje (role=alert), ukupno „Nije spreman” i baza ne „radi”", async () => {
     stub(() => Response.json(health), () => Response.json({ code: "unavailable" }, { status: 503 }));
     await mount();
