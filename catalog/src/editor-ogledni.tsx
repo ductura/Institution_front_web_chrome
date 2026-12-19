@@ -141,8 +141,8 @@ function TourExample({ steps, withParts = true, disabled = false }: { steps: rea
 }
 
 // WorkHead / WorkWindows ---------------------------------------------------------------------------------------------------
-const windowExample = (window: WorkWindow, text: string, disabled = false) => note(text,
-  <Opener label="Otvori prozor rada" disabled={disabled}>{(close) => <WorkWindows assignmentId="ogledni-zadatak" open={window} onClose={close} />}</Opener>);
+const windowExample = (win: WorkWindow, text: string, disabled = false) => note(text,
+  <Opener label="Otvori prozor rada" disabled={disabled}>{(close) => <WorkWindows assignmentId="ogledni-zadatak" open={win} onClose={close} />}</Opener>);
 
 const SETTINGS = <button type="button" role="menuitem" className={PRIKAZ_ITEM}>Prilagodi panel</button>;
 const noSettings = <button type="button" role="menuitem" className={PRIKAZ_ITEM} disabled>Prilagodi panel</button>;
