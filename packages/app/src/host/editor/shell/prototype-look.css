@@ -415,6 +415,8 @@
 /* The notes (#fnlist) stand under the text and above Literatura, as the prototype's tail (pages.js 88-93). */
 [data-editor-look] .sheet[data-paged] > #fnlist { order: 3; }
 [data-editor-look] .sheet[data-paged] > #bib { order: 3; }
+/* ED-PAPIR-WORD: "Dodaj poglavlje" is the sample's #tail, at the end of the work, never above the title. */
+[data-editor-look] .sheet[data-paged] > [data-chapter-tail] { order: 4; }
 :root[data-editor-look] body .sheet[data-paged] .editor-surface .ProseMirror {
   font-family: var(--pg-font); font-size: var(--pg-fs); line-height: var(--pg-lh); min-height: 0;
 }
