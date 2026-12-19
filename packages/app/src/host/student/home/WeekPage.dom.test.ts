@@ -9,13 +9,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 import { ReturnContext } from "../../shared/return-state";
 import { WeekDesk } from "./WeekPage";
-import { loadSteps, planKey } from "./plan";
+import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
+import { setPlanClient } from "./plan-store";
 import type { TaskRow } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
-beforeEach(() => window.localStorage.clear());
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
+let server: FakePlanServer;
+beforeEach(() => { window.localStorage.clear(); server = installFakePlanServer(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; setPlanClient(null); });
 
 // Wednesday 16 December 2026; the week runs 14 to 20 December.
 const NOW = Date.parse("2026-12-16T10:00:00.000Z");
@@ -33,10 +35,10 @@ async function mount(list: TaskRow[] = rows) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(WeekDesk, { rows: list, now: NOW, base: "/aplikacija" as never })); });
+  await act(async () => { root?.render(h(WeekDesk, { rows: list, now: NOW, base: "/aplikacija" as never })); await settlePlans(); });
   return host;
 }
-const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
+const click = async (el: Element | null | undefined) => { await act(async () => { (el as HTMLElement).click(); await settlePlans(); }); };
 const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name);
 const day = (host: HTMLElement, name: string) => [...host.querySelectorAll("ol > li")].find((li) => li.querySelector("h2")?.textContent?.startsWith(name)) as HTMLElement;
 
@@ -62,9 +64,9 @@ describe("Moj tjedan", () => {
   });
 
   it("previews from the keyboard, marks both kinds of activity and retains a pinned selection", async () => {
-    window.localStorage.setItem(planKey(B), JSON.stringify([
+    server.seed(B, [
       { id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-17" },
-    ]));
+    ]);
     const host = await mount();
     await click(button(host, "Kalendar"));
     const today = host.querySelector<HTMLButtonElement>('button[aria-current="date"]')!;
@@ -84,7 +86,7 @@ describe("Moj tjedan", () => {
     act(() => tomorrow.blur());
     expect([...host.querySelectorAll("ol a")].map(a => a.getAttribute("href")?.split("/").pop())).toEqual([A, B]);
     await click(host.querySelector('ol input[type="checkbox"]'));
-    expect(loadSteps(B)[0]?.done).toBe(true);
+    expect(server.steps(B)[0]?.done).toBe(true);
   });
 
   it("carries keyboard focus across year boundaries without committing a preview", async () => {
@@ -186,16 +188,16 @@ describe("Moj tjedan", () => {
     expect(host.querySelector("a")?.getAttribute("href")).toContain(A);
   });
   it("puts a planned step on its day, toggles it and keeps the day and the other steps", async () => {
-    window.localStorage.setItem(planKey(A), JSON.stringify([
+    server.seed(A, [
       { id: "s1", text: "Napisati uvod", done: false, day: "2026-12-15" },
       { id: "s2", text: "Lektura", done: false },
-    ]));
+    ]);
     const host = await mount();
     expect(day(host, "Utorak").textContent).toContain("Napisati uvod");
     expect(host.textContent).not.toContain("Lektura");
     const box = day(host, "Utorak").querySelector("input[type=checkbox]") as HTMLInputElement;
     await click(box);
-    expect(loadSteps(A)).toEqual([
+    expect(server.steps(A)).toEqual([
       { id: "s1", text: "Napisati uvod", done: true, day: "2026-12-15" },
       { id: "s2", text: "Lektura", done: false },
     ]);
@@ -244,24 +246,23 @@ describe("Moj tjedan", () => {
     expect(day).not.toMatch(/background|border-radius|border:|border-left|border-inline-start/);
   });
 });
-it("warns when a weekly checkmark was kept only in memory", async () => {
-  window.localStorage.setItem(planKey(A), JSON.stringify([{ id: "s1", text: "Lektura", done: false, day: "2026-12-15" }]));
+it("warns when a weekly checkmark was not saved, until the next saved change", async () => {
+  server.seed(A, [{ id: "s1", text: "Lektura", done: false, day: "2026-12-15" }]);
   const host = await mount();
-  const write = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => { throw new Error("quota"); });
+  server.fail("put", 503);
   const box = day(host, "Utorak").querySelector<HTMLInputElement>("input[type=checkbox]")!;
   await click(box);
-  write.mockRestore();
   expect(box.checked).toBe(true);
-  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana vrijede samo do osvježavanja ili zatvaranja stranice");
+  expect(day(host, "Utorak").querySelector('[role="alert"]')?.textContent).toContain("Promjene plana nisu spremljene i vrijede samo dok je stranica otvorena");
   await click(box);
   expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 
 it("skips empty weeks to the earliest step, then the next Zagreb deadline", async () => {
-  localStorage.setItem(planKey(A), JSON.stringify([
+  server.seed(A, [
     { id: "s1", text: "Lektura", done: false, day: "2026-12-29" },
     { id: "s2", text: "Bilješke", done: true, day: "2026-12-10" },
-  ]));
+  ]);
   const host = await mount([
     row(A, "Esej", "2027-01-17T23:30:00Z"),
     row(B, "Drugi rad", "2027-03-11T12:00:00Z"),
