@@ -303,6 +303,11 @@ describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
     expect(reply.value).toBe("Ogledni neposlani odgovor");
   });
 
+  it("follows the sample work's thresholds: phone up to 760 px, right column from 921 px", async () => {
+    const { WORK_EXPERIENCE_BREAKPOINTS } = await import("../experience/work-experience");
+    expect(WORK_EXPERIENCE_BREAKPOINTS).toMatchObject({ panel: 920, phone: 760 });
+  });
+
   it("moves the work panel into a drawer at 920 px", () => {
     width = 920;
     mount(undefined, true);
