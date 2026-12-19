@@ -6,7 +6,7 @@ import type { CoreArea, CoreFinding, CoreReport, CoreRules } from "../../lekta-c
 import type { Node } from "@tiptap/pm/model";
 import { requirementsHr as t } from "./messages.hr";
 
-export const AREAS: readonly CoreArea[] = ["headings", "sections", "scope", "contents", "elements", "consistency", "references"];
+export const AREAS: readonly CoreArea[] = ["headings", "sections", "scope", "contents", "elements", "consistency", "references", "legal"];
 
 /** The faculty's rules as the core reads them; `null` while they are not here, never an empty set that would read "fine". */
 export function coreRulesOf(read: RulesRead | null): CoreRules | null {

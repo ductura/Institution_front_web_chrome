@@ -51,3 +51,19 @@ it("collects the citations and the work's sources of the editor's document", asy
   expect(core.sources).toEqual([{ id, label: "Ogledni naslov (2020)" }]);
   expect(runCore(core, { wordMin: null, wordMax: null, requiredSections: [] }).findings.filter((f) => f.area === "references").map((f) => f.id)).toEqual(["references-ok"]);
 });
+
+it("collects the footnotes in order and the legal check reads them (LM-D11-WEB)", async () => {
+  const { createEditorExtensionsV4 } = await import("../../../../../editor-core/src/editor/schema");
+  const v4 = getSchema(createEditorExtensionsV4());
+  const note = (t: string) => ({ type: "footnote", attrs: { text: t } });
+  const doc = v4.nodeFromJSON({
+    type: "doc",
+    attrs: { sources: [] },
+    content: [{ type: "paragraph", content: [text("Tvrdnja"), note("Ogledni, A., Ogledni naslov, Zagreb 2020, str. 3."), text(" i druga"), note("Ibid., str. 4."), text(" i treća"), note("Ibid., str. 5.")] }],
+  });
+  const core = coreDocOf(doc);
+  expect(core.footnotes?.map((f) => f.id)).toEqual([1, 2, 3]);
+  expect(core.footnotes?.[1]?.text).toBe("Ibid., str. 4.");
+  const legal = runCore(core, { wordMin: null, wordMax: null, requiredSections: [] }).findings.filter((f) => f.area === "legal");
+  expect(legal.map((f) => f.id)).toEqual(["legal-ok"]);
+});
