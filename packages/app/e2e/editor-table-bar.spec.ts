@@ -108,3 +108,36 @@ test("the cell bar merges a chosen rectangle and splits it again", async ({ page
   await expect(cellOf(page, 0, 2, 0)).not.toHaveAttribute("colspan", "2");
   await expect(bar(page).getByRole("button", { name: "Spoji ćelije" })).toBeVisible();
 });
+
+test.describe("Touch table selection", () => {
+  test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
+
+  test("a range can be cancelled, merged and split without Shift", async ({ page }) => {
+    await openWork(page);
+    const tools = bar(page);
+    const button = (name: string) => tools.getByRole("button", { name, exact: true });
+    const first = cellOf(page, 0, 2, 0);
+    const last = cellOf(page, 0, 2, 1);
+    await first.tap();
+    await expect(button("Odaberi raspon")).toBeInViewport();
+    await button("Odaberi raspon").tap();
+    await last.tap();
+    await expect(tools.locator("[data-table-range]")).toContainText("Raspon 1 × 2");
+    await expect(page.locator("[data-range-cell]")).toHaveCount(2);
+    await expect(button("Spoji ćelije")).toBeInViewport({ ratio: 0.99 });
+    await button("Odustani od raspona").tap();
+    await expect(page.locator("[data-range-cell]")).toHaveCount(0);
+    await expect(button("Spoji ćelije")).toBeDisabled();
+    await expect(first).not.toHaveAttribute("colspan", "2");
+    await button("Odaberi raspon").tap();
+    await first.tap();
+    await button("Spoji ćelije").tap();
+    await expect(first).toHaveAttribute("colspan", "2");
+    await expect(first).toContainText("Drugi Grad");
+    await button("Razdvoji ćelije").tap();
+    await expect(first).not.toHaveAttribute("colspan", "2");
+    await expect(last).toBeVisible();
+    await expect(button("Odaberi raspon")).toHaveAttribute("aria-pressed", "false");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  });
+});
