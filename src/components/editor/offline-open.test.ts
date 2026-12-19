@@ -7,7 +7,7 @@ import { endAfterLogout, observeSession } from "@/client/session-marks";
 import type { ScopeRead } from "./EditorPage.scope";
 import { readWork, type WorkReaders } from "./EditorPageWork";
 import {
-  FRAME_KEY_PREFIX, frameOf, OPEN_KEY_PREFIX, offlineDevicePerson, offlineFrame, offlineOpen, rememberFrame, type OfflineOpenDeps, type OpenStore,
+  FRAME_KEY_PREFIX, frameOf, OPEN_KEY_PREFIX, noteConfirmedPerson, offlineDevicePerson, offlineFrame, offlineOpen, rememberFrame, type OfflineOpenDeps, type OpenStore,
 } from "./offline-open";
 
 // ED-OFFLINE-OTVORI: a work already opened here opens offline for the same person, never for
@@ -252,9 +252,15 @@ describe("NF-S-OFFLINE-WEB-2: the person of a page started without a network", (
   const coldStart = (store: OpenStore, isOnline = false): OfflineOpenDeps =>
     ({ store, person: () => offlineDevicePerson(store, null, isOnline), jar: null });
 
+  /** Ana opens the work online; the shell's session read confirmed her. */
+  async function anaConfirmedOnline(store: OpenStore) {
+    await anaOpensOnline(store);
+    noteConfirmedPerson(store, ANA);
+  }
+
   it("offline, the browser's owner opens the work she opened here; online the page must confirm her", async () => {
     const store = memory();
-    await anaOpensOnline(store);
+    await anaConfirmedOnline(store);
     expect(offlineDevicePerson(store, null, false)).toBe(ANA);
     expect(await readWork(WORK, offline(), coldStart(store))).toMatchObject({ kind: "ready", documentId: DOC, scope: ANA });
     expect(offlineDevicePerson(store, null, true)).toBeNull();
@@ -263,7 +269,7 @@ describe("NF-S-OFFLINE-WEB-2: the person of a page started without a network", (
 
   it("after a sign-out nobody is named and nothing opens", async () => {
     const store = memory();
-    await anaOpensOnline(store);
+    await anaConfirmedOnline(store);
     endAfterLogout(store, ANA_SESSION.tag);
     forgetPersonOnDevice(store, null);
     expect(offlineDevicePerson(store, null, false)).toBeNull();
@@ -272,7 +278,7 @@ describe("NF-S-OFFLINE-WEB-2: the person of a page started without a network", (
 
   it("an ended session names nobody even while the owner mark stays", async () => {
     const store = memory();
-    await anaOpensOnline(store);
+    await anaConfirmedOnline(store);
     endAfterLogout(store, ANA_SESSION.tag);
     expect(store.getItem(DEVICE_OWNER_KEY)).toBe(ANA);
     expect(offlineDevicePerson(store, null, false)).toBeNull();
@@ -280,18 +286,34 @@ describe("NF-S-OFFLINE-WEB-2: the person of a page started without a network", (
 
   it("after Bor signs in here, a cold start names Bor and Ana's work stays closed", async () => {
     const store = memory();
-    await anaOpensOnline(store);
+    await anaConfirmedOnline(store);
     claimDevice(BOR, store);
     observeSession(store, BOR_SESSION.tag, BOR_SESSION.at);
     await readWork("zadatak-b", online(BOR, BOR_SESSION), { store, person: () => BOR, jar: null });
+    noteConfirmedPerson(store, BOR);
     expect(offlineDevicePerson(store, null, false)).toBe(BOR);
     expect(await readWork(WORK, offline(), coldStart(store))).toEqual({ kind: "failed", failure: "offline" });
     expect(await readWork("zadatak-b", offline(), coldStart(store))).toMatchObject({ kind: "ready", scope: BOR });
   });
 
+  it("Bor signed in here and read only the home: the owner mark still names Ana, so nobody is named", async () => {
+    const store = memory();
+    await anaConfirmedOnline(store);
+    // The shell's session read confirmed Bor; nothing opened a work, so the owner mark and the session stay Ana's.
+    noteConfirmedPerson(store, BOR);
+    expect(store.getItem(DEVICE_OWNER_KEY)).toBe(ANA);
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+    expect(await readWork(WORK, offline(), coldStart(store))).toEqual({ kind: "failed", failure: "offline" });
+    // A session read without a person forgets the record too.
+    noteConfirmedPerson(store, ANA);
+    noteConfirmedPerson(store, null);
+    expect(offlineDevicePerson(store, null, false)).toBeNull();
+  });
+
   it("a mark that is not a scope, no mark, no recorded session and no storage name nobody", () => {
     const store = memory();
     claimDevice(ANA, store);
+    noteConfirmedPerson(store, ANA);
     // Ana signed in, but no work was ever opened here: no session was recorded.
     expect(offlineDevicePerson(store, null, false)).toBeNull();
     store.removeItem(DEVICE_OWNER_KEY);

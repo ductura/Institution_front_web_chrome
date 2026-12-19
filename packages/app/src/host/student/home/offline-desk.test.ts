@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { claimDevice, forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
 import { endAfterLogout, observeSession } from "../../../../../../src/client/session-marks.ts";
 import {
-  FRAME_KEY_PREFIX, OPEN_KEY_PREFIX, offlineDevicePerson, rememberFrame, rememberOpen, type OfflineOpenDeps, type OpenStore,
+  FRAME_KEY_PREFIX, noteConfirmedPerson, OPEN_KEY_PREFIX, offlineDevicePerson, rememberFrame, rememberOpen, type OfflineOpenDeps, type OpenStore,
 } from "../../../../../../src/components/editor/offline-open.ts";
 import { readOfflineDesk, type OfflineDeskDeps } from "./offline-desk";
 
@@ -28,6 +28,7 @@ function memory(): OpenStore {
 /** A person signs in here and opens a work online: the work, its frame and the session are remembered. */
 function opens(store: OpenStore, scope: string, session: { tag: string; at: number }, id: string, title: string, documentId: string) {
   claimDevice(scope, store);
+  noteConfirmedPerson(store, scope);
   observeSession(store, session.tag, session.at);
   rememberOpen(id, { scope, documentId, session }, store);
   rememberFrame(id, {

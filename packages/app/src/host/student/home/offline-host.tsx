@@ -10,8 +10,9 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { readSession, type SessionRead } from "../../../../../../src/client/api.ts";
 import { useOnline } from "../../../../../../src/client/online-status.ts";
+import { pagePerson } from "../../../../../../src/client/page-person.ts";
 import { browserCookieJar, browserMarkStore } from "../../../../../../src/client/session-marks.ts";
-import { offlineDevicePerson, type OpenStore } from "../../../../../../src/components/editor/offline-open.ts";
+import { noteConfirmedPerson, offlineDevicePerson, type OpenStore } from "../../../../../../src/components/editor/offline-open.ts";
 import type { Base } from "../../../bases";
 import { resolve, type Page } from "../../../routes";
 import { HostContext } from "../../context";
@@ -45,6 +46,12 @@ export function offlinePersonHere(online: boolean): boolean {
  */
 export function useOfflineStudentRoute(session: SessionRead | null, route: string, setSession: (next: SessionRead) => void): OfflineRoute | null {
   const online = useOnline();
+  // Every answered session read records its person (or that there is none), so a cold start later knows whether the
+  // browser's owner is still the last person who signed in here.
+  useEffect(() => {
+    if (session === null || (session.kind === "unavailable" && session.noRole !== true)) return;
+    noteConfirmedPerson(browserMarkStore() as OpenStore | null, session.kind === "signedIn" ? pagePerson() : null);
+  }, [session]);
   const candidate = session?.kind === "unavailable" && session.noRole !== true ? offlineStudentRoute(route) : null;
   const [held, setHeld] = useState<string | null>(null);
   const open = candidate !== null && (held === route || (!online && offlinePersonHere(online)));

@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { claimDevice } from "../../../../../../src/client/device-forget.ts";
 import { observeSession } from "../../../../../../src/client/session-marks.ts";
-import { rememberFrame, rememberOpen } from "../../../../../../src/components/editor/offline-open.ts";
+import { noteConfirmedPerson, rememberFrame, rememberOpen } from "../../../../../../src/components/editor/offline-open.ts";
 import { HomePage } from "./HomePage";
 import { homeText as t } from "./messages.hr";
 
@@ -40,6 +40,7 @@ beforeEach(() => {
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
   // Ana opened this work online here earlier: the device is hers, her session is current, the work and its frame are kept.
   claimDevice(ANA, localStorage);
+  noteConfirmedPerson(localStorage, ANA);
   observeSession(localStorage, SESSION.tag, SESSION.at);
   rememberOpen(ID, { scope: ANA, documentId: "dokument-izmisljeni-1", session: SESSION }, localStorage);
   rememberFrame(ID, {

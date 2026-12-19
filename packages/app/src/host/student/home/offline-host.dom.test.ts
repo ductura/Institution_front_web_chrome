@@ -8,7 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionRead } from "../../../../../../src/client/api.ts";
 import { claimDevice, forgetPersonOnDevice } from "../../../../../../src/client/device-forget.ts";
+import { notePagePerson } from "../../../../../../src/client/page-person.ts";
 import { endAfterLogout, observeSession } from "../../../../../../src/client/session-marks.ts";
+import { PERSON_KEY, noteConfirmedPerson } from "../../../../../../src/components/editor/offline-open.ts";
 import { useHost } from "../../context";
 import { OfflineStudentHost, offlineStudentRoute, useOfflineStudentRoute, type OfflineRoute } from "./offline-host";
 
@@ -32,12 +34,16 @@ beforeEach(() => {
   online = false;
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => online });
   claimDevice(ANA, localStorage);
+  noteConfirmedPerson(localStorage, ANA);
   observeSession(localStorage, SESSION.tag, SESSION.at);
   readSession.mockReset();
   readSession.mockImplementation(async () => UNAVAILABLE);
 });
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  notePagePerson(null);
+});
 
 describe("offlineStudentRoute", () => {
   it("only the desk (also under a faculty) and a work's editor, never its submission or another page", () => {
@@ -90,6 +96,26 @@ describe("useOfflineStudentRoute", () => {
     h.unmount();
   });
 
+  it("a signed-in answer records its person; Bor's answer means a later cold start names nobody", async () => {
+    online = true;
+    const signedIn: SessionRead = { kind: "signedIn", session: { role: "student", roles: ["student"] } as never };
+    notePagePerson("b".repeat(64));
+    const h = harness("/student/moji-zadaci", signedIn);
+    await h.render(signedIn);
+    expect(localStorage.getItem(PERSON_KEY)).toBe("b".repeat(64));
+    h.unmount();
+    online = false;
+    const cold = harness(WORK, UNAVAILABLE);
+    await cold.render(UNAVAILABLE);
+    expect(cold.host.textContent).toBe("ZASLON-SESIJE");
+    cold.unmount();
+    // A signed-out answer forgets the record.
+    const out = harness(WORK, { kind: "signedOut" });
+    await out.render({ kind: "signedOut" });
+    expect(localStorage.getItem(PERSON_KEY)).toBeNull();
+    out.unmount();
+  });
+
   it("online, a session that cannot be read keeps the host's screen", async () => {
     online = true;
     const h = harness(WORK, UNAVAILABLE);
@@ -129,10 +155,10 @@ describe("OfflineStudentHost", () => {
     online = false;
     const host = document.createElement("div");
     const root = createRoot(host);
-    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute("/student/moji-zadaci")! }, createElement(Probe))); });
+    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute("/student/moji-zadaci")!, children: createElement(Probe) })); });
     expect(host.querySelector("main#sadrzaj [data-probe]")?.textContent).toBe("student|null|null|/student/moji-zadaci");
     expect(host.querySelector('main [role="status"]')).not.toBeNull();
-    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute(WORK)! }, createElement(Probe))); });
+    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute(WORK)!, children: createElement(Probe) })); });
     // The workspace brings its own main and its own note.
     expect(host.querySelector("main")).toBeNull();
     expect(host.querySelector("[data-probe]")?.textContent).toBe("student|null|null|/student/radni-prostor/[assignmentId]");

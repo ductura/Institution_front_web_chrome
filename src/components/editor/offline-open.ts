@@ -46,9 +46,28 @@ export function browserOfflineDeps(): OfflineOpenDeps {
 const SCOPE = /^[0-9a-f]{64}$/;
 
 /**
+ * NF-S-OFFLINE-WEB-2: the person the last answered session read of this browser confirmed (the opaque scope), kept
+ * so a cold start can tell whether the owner mark is still that person. Not kept and not a note (device-forget.ts):
+ * a sign-out removes it.
+ */
+export const PERSON_KEY = "ductura.editor.person";
+
+/** After a session read answered: records its person, or forgets the record for an answer without one. */
+export function noteConfirmedPerson(store: OpenStore | null, scope: string | null): void {
+  if (store === null) return;
+  try {
+    if (scope !== null && SCOPE.test(scope)) store.setItem(PERSON_KEY, scope);
+    else store.removeItem(PERSON_KEY);
+  } catch {
+    // Without the record a cold start names nobody.
+  }
+}
+
+/**
  * NF-S-OFFLINE-WEB-2: the person of a page that confirmed nobody because the browser started without a network
  * (the session read cannot answer): the person this browser's owner mark names, only while the browser reports no
- * network and the session the editor recorded last is still current. A sign-out removes the mark and ends the session
+ * network, the last session read of this browser confirmed that same person and the session the editor recorded last
+ * is still current. A sign-out removes the mark and ends the session
  * (device-forget.ts, session-marks.ts); another person's sign-in moves the mark and forgets the earlier person's
  * works (`rememberOpen`), so it never names anyone but the last person signed in here. Online it names nobody: a
  * page with a network confirms its person from the server.
@@ -58,6 +77,8 @@ export function offlineDevicePerson(store: OpenStore | null, jar: CookieJar | nu
   try {
     const owner = store.getItem(DEVICE_OWNER_KEY);
     if (owner === null || !SCOPE.test(owner)) return null;
+    // Another person who signed in here since, even only to the home, is the last person confirmed: nobody then.
+    if (store.getItem(PERSON_KEY) !== owner) return null;
     const current = currentSession(store as MarkStore);
     // The editor records the session of every work it opens (SessionObserver); a sign-out removes that mark.
     return current === null || hasEnded(store as MarkStore, current, jar) ? null : owner;
