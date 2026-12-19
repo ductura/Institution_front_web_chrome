@@ -3,6 +3,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { reviewPlaces } from "../../../../../../src/components/editor/citations/review-places.ts";
+import { PLAIN_CITE } from "../lekta-core/text";
 import { marksHr as t } from "./messages.hr";
 
 export type MarkKind = "hole" | "plain" | "cmt" | "need" | "cite" | "claim" | "long";
@@ -12,9 +13,6 @@ export type Place = { readonly kind: MarkKind; readonly level: Level; readonly n
 
 /** Level per kind (prototype KINDS): 1 obvezno, 2 od mentora, 0 navod. */
 export const LEVEL: Record<MarkKind, Level> = { hole: 1, plain: 1, cmt: 2, need: 2, cite: 0, claim: 3, long: 3 };
-
-/** A citation typed as text: "(Autor, 2020)", "(Ogledni i Drugi, 2019a)". */
-const PLAIN_CITE = /\(\p{Lu}[^()\d￼]{1,40},\s*\d{4}[a-z]?\)/gu;
 
 const place = (kind: MarkKind, from: number, to: number, name: string = t.kinds[kind]): Place =>
   ({ kind, level: LEVEL[kind], name, from, to });
