@@ -7,11 +7,17 @@ import { healthMessages as t } from "../src/host/operator/health/messages.hr";
 const ME = { roles: ["network_engineer"], displayName: "Operater A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const READY = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "ok", queue: "ok" } };
 
+const STATUS = {
+  apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0",
+  release: { tag: "v1.154.0", commit: "3114d6703c71aabbccdd", builtAt: "2026-12-18T10:30:00.000Z" },
+};
+
 async function fakeServer(page: Page, health: Record<string, unknown>) {
   await page.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/api/v1/me")) return route.fulfill({ json: ME });
     if (path.endsWith("/health")) return route.fulfill({ json: health });
+    if (path.endsWith("/ops/status")) return route.fulfill({ json: STATUS });
     if (path.endsWith("/ready")) return route.fulfill({ json: READY });
     return route.fulfill({ status: 404, json: { error: "not_found" } });
   });
@@ -27,6 +33,10 @@ test("očekivani par: inačice u tablici, bez upozorenja, axe bez nalaza", async
   await expect(page.getByText(t.webVersion, { exact: true })).toBeVisible();
   await expect(page.getByText("1.154.0", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(t.versionWarnings.clientTooOld)).toHaveCount(0);
+  // OPR-VER-1: "Što je novo" names the release the server runs.
+  await expect(page.getByRole("heading", { name: t.release.title })).toBeVisible();
+  await expect(page.getByText("v1.154.0", { exact: true })).toBeVisible();
+  await expect(page.getByText("3114d67", { exact: true })).toBeVisible();
   expect(await serious(page)).toEqual([]);
 });
 
