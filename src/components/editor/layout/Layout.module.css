@@ -270,7 +270,8 @@
 /* ED-TRAKA-OGLEDNI: the sample's `.paper` starts right under `#tools` (no gap above it) with 7 px corners. */
 @media (min-width: 761px) {
   .app.framed[data-work-experience] > .body > .stage { padding-top: 0; }
-  .app.framed[data-work-experience] > .body > .stage > [class*="sheet"] { border-radius: 7px; }
+  /* Paged A4 sheets stay Word's pages (2 px), the agreed exception to the sample. */
+  .app.framed[data-work-experience] > .body > .stage > [class*="sheet"]:not([data-paged]) { border-radius: 7px; }
 }
 
 @media screen and (any-pointer: coarse) and (max-width: 920px) {

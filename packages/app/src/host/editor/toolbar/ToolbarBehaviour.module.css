@@ -99,8 +99,10 @@
 /* STUD-3 (package): the three dots alone, centred on the row's axis like the other icons; the small arrow is dropped. */
 :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="more"]::after { content: none; }
 /* ED-TRAKA-OGLEDNI: the sample's "Tekst ⌄" (`.toolbelt .fmt`) is muted ink at 550 weight, 13.92 px. */
-:global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] {
-  color: var(--ink-2); font-size: .87rem; font-weight: 550;
+:global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] { color: var(--ink-2); font-weight: 550; }
+/* The phone row keeps its own size, so Ponovi still fits at 383 px and up (toolbar-fit.ts). */
+@media (min-width: 761px) {
+  :global([data-student-tools]) > .wrap [role="toolbar"] button[data-toolbar-action="block"] { font-size: .87rem; }
 }
 /* ED-CIJELI: the prototype's row (toolbar2.js build) at every width: the writing tools, the context button, the
    spacer, the document tools and "Više" last, shown only while a tool is folded or turned off. The wrap and its
