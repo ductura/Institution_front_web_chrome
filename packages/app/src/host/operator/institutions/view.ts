@@ -1,4 +1,4 @@
-import type { Institution, InstitutionsData, OnboardingEvent } from "./read";
+import type { Institution, OnboardingEvent } from "./read";
 
 const time = (iso: string) => Date.parse(iso);
 
@@ -7,8 +7,6 @@ export const sortInstitutions = (list: readonly Institution[]): Institution[] =>
 
 /** Newest event first. */
 export const sortEvents = (list: readonly OnboardingEvent[]): OnboardingEvent[] => [...list].sort((a, b) => time(b.at) - time(a.at));
-
-export const isEmpty = (data: InstitutionsData) => data.institutions.length === 0;
 
 export type Onboarding = { admin: boolean; branded: boolean; done: number; total: 3 };
 /** The state of onboarding from what the server lists: created is always true for a listed institution. */
