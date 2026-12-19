@@ -50,6 +50,10 @@ async function fakeServer(page: Page, me: Me) {
   // WEB-POSTAVKE-PROFIL: the shell's avatar reads the person's state and picture; none is set here.
   await page.route("**/api/v1/profile/presence", (route) => route.fulfill({ json: { status: null } }));
   await page.route("**/api/v1/me/profile-photo", (route) => route.fulfill({ json: { photo: null } }));
+  // IDE-2FA-WEB-LOGIKA: the shell reads the second factor once signed in; these accounts need none and have none.
+  await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: {
+    required: false, totp: "none", webauthn: false, confirmed: false, recoveryCodesLeft: 0, locked: false,
+  } }));
   await page.route("**/api/v1/student/assignments", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(ready) }));
   // WEB-2102/WEB-2103/WEB-2105: the student's pages also read the state of each work; none is started here.

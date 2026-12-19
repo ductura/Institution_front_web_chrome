@@ -35,6 +35,7 @@ import { AppearanceButton } from "./settings/display/Appearance";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
+import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -91,6 +92,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const frameRole = role === "student" || role === "teacher" ? role : null;
   const standalone = withoutShell(screenRoute, frameRole);
   const face = useOwnFace(signedIn !== null && !standalone);
+  // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
+  const secondFactor = useSecondFactorGate(signedIn !== null);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
@@ -119,6 +122,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     if (context !== null) return <InstitutionLoading context={context} locale={catalogues.locale} />;
   }
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
+  if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
+  if (secondFactor.gate !== "pass") return <SecondFactorScreen gate={secondFactor.gate} recheck={secondFactor.recheck} />;
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side
