@@ -118,7 +118,7 @@ export async function confirmSecondFactor(page: Page) {
     const { code, step } = await freshCode(saved.secret, saved.lastStep);
     const verified = await post(page, '/api/v1/auth/totp/verify', { code });
     writeState({ secret: saved.secret, lastStep: step });
-    expect(verified.status, 'POST /api/v1/auth/totp/verify').toBe(200);
+    expect(verified.status, 'POST /api/v1/auth/totp/verify').toBe(204);
   } else {
     // 'none' or an unfinished 'pending': a new enrolment replaces the pending one.
     const started = await post(page, '/api/v1/auth/totp/enrolment', {});
