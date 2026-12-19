@@ -41,7 +41,6 @@
    "student/submission-session-key.test.ts"
   ],
   "Test traži extractUiText/isUiTextModule skenera zabranjenih izraza kojih u webu nema": [
-   "editor/SidePanels.test.ts",
    "editor/revision-view.test.ts",
    "how-it-works/copy.test.ts",
    "student/access-log-view.test.ts",

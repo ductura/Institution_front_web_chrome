@@ -1,35 +1,17 @@
 /* "Upute" and "Rad" of design editor-v11 §5.1, on the shared tokens (app/globals.css, D-123). */
+/* ED-OGL-16: the sample's right-panel pane (workspace.js `workPane`): the helpers of panels/parts.tsx on the pane's own
+   padding, no 12 px base and no rules between the parts. */
 .panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: 12px;
-  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .part {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.part + .part {
-  padding-top: 12px;
-  border-top: 1px solid var(--rule-2);
-}
-
-.label {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
+  display: block;
 }
 
 .title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font: 500 1.28rem/1.28 var(--ff-display);
   color: var(--ink);
 }
 
@@ -44,41 +26,21 @@
   white-space: pre-wrap;
 }
 
+/* The sample's `.muted, .note` (editor.css 38, 177). */
 .meta {
-  font-size: 12px;
+  display: block;
+  font-size: 0.855rem;
+  line-height: 1.52;
   color: var(--ink-3);
+  margin: 10px 0 0;
 }
 
 .list,
 .actions,
 .stages {
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.list {
-  padding-left: 18px;
-}
-
-.actions,
-.stages {
   padding: 0;
   list-style: none;
-}
-
-.actions li {
-  padding: 5px 0;
-  font-size: 12.5px;
-}
-
-.stage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  padding: 4px 0;
 }
 
 .stageName {
@@ -277,7 +239,6 @@
 /* #732 item 8: 12 px is the floor for interface text, 13 px on a phone (app/globals.css). */
 @media (max-width: 640px) {
   .panel,
-  .label,
   .meta,
   .actions li,
   .stageName,
