@@ -2,7 +2,7 @@
 export const literatureIoHr = {
   heading: "Uvoz i izvoz literature",
   importTitle: "Uvezi literaturu",
-  importIntro: "Odaberite datoteku s literaturom (BibTeX, RIS ili CSL-JSON). Prije uvoza vidite što u njoj piše.",
+  importIntro: "Odaberite datoteku s literaturom (BibTeX, RIS ili CSL-JSON). Prije uvoza vidite što u njoj piše. Zapisi se dodaju u popis izvora ovog zadatka na poslužitelju, a ne izravno u tekst rada.",
   file: "Datoteka s literaturom",
   format: "Oblik datoteke",
   formatAuto: (name: string) => `Prepoznato: ${name}`,
@@ -14,10 +14,10 @@ export const literatureIoHr = {
   previewUnreadable: "Datoteka nije ispravna u odabranom obliku.",
   previewHeading: (n: number) => `Pregled: ${n} zapisa`,
   previewSummary: (usable: number, problems: number) =>
-    problems === 0 ? `Svi zapisi izgledaju potpuno (${usable}).` : `${usable} izgleda potpuno, ${problems} poslužitelj neće prihvatiti ako zapis ostane takav.`,
+    problems === 0 ? `Pregled ne vidi nedostataka (${usable}).` : `${usable} bez uočenih nedostataka, ${problems} s nedostatkom koji poslužitelj može odbiti.`,
   previewOpaque: (n: number) => `U datoteci ima oko ${n} zapisa, ali ih pregled ne može izlistati. Uvoz je moguć: poslužitelj čita datoteku i javlja rezultat.`,
   previewNote: "Pregled je okviran: konačno odlučuje poslužitelj, a odgovor se prikazuje u cijelosti.",
-  problem: { missing_title: "nema naslova", missing_author: "nema autora", missing_year: "nema godine" },
+  problem: { missing_title: "nema naslova", missing_author: "nema autora", missing_field: "nedostaje obavezno polje" },
   noTitle: "(bez naslova)",
   noAuthor: "(bez autora)",
   noYear: "bez godine",

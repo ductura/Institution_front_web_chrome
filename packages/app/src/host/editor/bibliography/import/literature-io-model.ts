@@ -29,8 +29,17 @@ export function detectFormat(fileName: string, text: string): LiteratureFormat |
 export const exportFileName = (fileName: string, format: LiteratureFormat) =>
   /\.[a-z0-9]+$/i.test(fileName) ? fileName : `${fileName}.${EXTENSION[format]}`;
 
-export type PreviewProblem = "missing_title" | "missing_author" | "missing_year";
-export type PreviewRow = { readonly title: string; readonly authors: string; readonly year: number | null; readonly problem: PreviewProblem | null };
+export type PreviewProblem = "missing_title" | "missing_author" | "missing_field";
+export type PreviewRow = {
+  readonly title: string; readonly authors: string; readonly year: number | null;
+  readonly problem: PreviewProblem | null;
+  /** The field the contract asks for this kind of record and the file does not give (with `missing_field`). */
+  readonly field?: string;
+};
+
+/** What the contract's record asks for, by kind, beyond authors, year and title (`accessed` is set when the source is saved). */
+const REQUIRED: Record<string, readonly string[]> = { book: ["place", "publisher"], article: ["journal"], chapter: ["bookTitle", "place", "publisher"], web: ["url"] };
+const missingField = (r: RefRecord) => (REQUIRED[r.type] ?? []).find((k) => !r[k]);
 export type Preview =
   | { readonly kind: "ok"; readonly rows: readonly PreviewRow[]; readonly usable: number; readonly problems: number }
   | { readonly kind: "empty" }
@@ -84,12 +93,17 @@ export function previewFile(text: string, format: LiteratureFormat): Preview {
       : format === "ris" ? text.match(/^TY\s{1,2}-/gm)?.length ?? 0 : 0;
     return marks > 0 ? { kind: "opaque", count: marks } : { kind: "empty" };
   }
-  const rows = records.map((r): PreviewRow => ({
-    title: r.title ?? "",
-    authors: r.authors.map(authorText).join("; "),
-    year: r.year ?? null,
-    problem: !r.title ? "missing_title" : r.authors.length === 0 ? "missing_author" : r.year === undefined ? "missing_year" : null,
-  }));
+  // A year is not checked: the contract allows an undated source, and it names no refusal for a missing year.
+  const rows = records.map((r): PreviewRow => {
+    const field = missingField(r);
+    return {
+      title: r.title ?? "",
+      authors: r.authors.map(authorText).join("; "),
+      year: r.year ?? null,
+      problem: !r.title ? "missing_title" : r.authors.length === 0 ? "missing_author" : field ? "missing_field" : null,
+      ...(r.title && r.authors.length > 0 && field ? { field } : {}),
+    };
+  });
   const problems = rows.filter((r) => r.problem !== null).length;
   return { kind: "ok", rows, usable: rows.length - problems, problems };
 }
@@ -102,7 +116,7 @@ export type ImportReport = {
   readonly duplicates: number;
   readonly rejected: readonly { readonly index: number; readonly reason: RejectReason; readonly field?: string }[];
 };
-export type ImportOutcome = { readonly kind: "done"; readonly report: ImportReport } | { readonly kind: "signedOut" | "tooLarge" | "invalid" | "unavailable" };
+export type ImportOutcome = { readonly kind: "done"; readonly report: ImportReport } | { readonly kind: "signedOut" | "notFound" | "tooLarge" | "invalid" | "unavailable" };
 export type ExportOutcome =
   | { readonly kind: "done"; readonly fileName: string; readonly count: number; readonly text: string }
   | { readonly kind: "signedOut" | "notFound" | "tooLarge" | "invalid" | "unavailable" };
@@ -122,6 +136,7 @@ export async function importLiterature(call: LiteratureCall, assignmentId: strin
   try {
     const a = await call("student.work-sources.import.post", { params: { assignmentId }, query: undefined, body: { format, text } });
     if (a.status === 401) return { kind: "signedOut" };
+    if (a.status === 404) return { kind: "notFound" };
     if (a.status === 413) return { kind: "tooLarge" };
     if (a.status === 422) return { kind: "invalid" };
     const b = a.body;

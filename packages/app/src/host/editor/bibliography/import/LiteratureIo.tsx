@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Notice, Select } from "@ductura/ui";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { exportText } from "@/components/editor/EarlierDraft";
 import { createApi } from "../../../../../../../src/client/api.ts";
 import {
@@ -43,7 +43,8 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
   const reading = useRef(0);
   const [loading, setLoading] = useState(false);
 
-  const preview: Preview | null = loaded?.format ? previewFile(loaded.text, loaded.format) : null;
+  // A text of up to 2 000 000 characters is read once per file and format, not at every render.
+  const preview: Preview | null = useMemo(() => (loaded?.format ? previewFile(loaded.text, loaded.format) : null), [loaded?.text, loaded?.format]);
 
   const read = async (file: File | undefined) => {
     // A new selection drops the previous file at once and makes a late answer of an earlier read worthless.
@@ -97,7 +98,7 @@ function ImportPart({ assignmentId, call }: Pick<Props, "assignmentId" | "call">
       <p>{t.previewSummary(preview.usable, preview.problems)}</p>
       <ol className={styles.list}>
         {preview.rows.slice(0, PREVIEW_ROWS).map((r, i) => <li key={i}>
-          {r.title || t.noTitle} — {r.authors || t.noAuthor}, {r.year ?? t.noYear}{r.problem && ` (${t.problem[r.problem]})`}
+          {r.title || t.noTitle} — {r.authors || t.noAuthor}, {r.year ?? t.noYear}{r.problem && ` (${t.problem[r.problem]}${r.field ? `: ${r.field}` : ""})`}
         </li>)}
       </ol>
       {preview.rows.length > PREVIEW_ROWS && <p>{t.more(preview.rows.length - PREVIEW_ROWS)}</p>}

@@ -50,7 +50,8 @@ it("detects the format from the content before the name", () => {
 it("previews BibTeX, RIS and CSL-JSON and marks what the server would refuse", () => {
   const bib = previewFile(BIB, "bibtex");
   expect(bib).toMatchObject({ kind: "ok", usable: 2, problems: 1 });
-  expect(bib.kind === "ok" && bib.rows.map((r) => r.problem)).toEqual([null, null, "missing_year"]);
+  expect(bib.kind === "ok" && bib.rows[2]).toMatchObject({ year: null, field: "place" });
+  expect(bib.kind === "ok" && bib.rows.map((r) => r.problem)).toEqual([null, null, "missing_field"]);
   const ris = previewFile(RIS, "ris");
   expect(ris.kind === "ok" && ris.rows.map((r) => r.problem)).toEqual([null, "missing_author"]);
   const csl = previewFile(CSL, "csl-json");
@@ -74,8 +75,19 @@ it("does not call a file empty only because the preview cannot list its entries"
   expect(previewFile("@comment{nista}", "bibtex")).toEqual({ kind: "empty" });
 });
 
+it("asks of each kind of record what the contract asks, and not a year", () => {
+  const csl = (o: object) => previewFile(JSON.stringify([{ title: "T", author: [{ family: "A", given: "B" }], issued: { "date-parts": [[2020]] }, ...o }]), "csl-json");
+  const row = (p: ReturnType<typeof previewFile>) => (p.kind === "ok" ? p.rows[0] : undefined);
+  expect(row(csl({ type: "book" }))).toMatchObject({ problem: "missing_field", field: "place" });
+  expect(row(csl({ type: "article-journal" }))).toMatchObject({ problem: "missing_field", field: "journal" });
+  expect(row(csl({ type: "webpage" }))).toMatchObject({ problem: "missing_field", field: "url" });
+  expect(row(csl({ type: "webpage", URL: "https://primjer.test/a" }))).toMatchObject({ problem: null });
+  expect(row(csl({ type: "chapter", publisher: "N", "publisher-place": "Z" }))).toMatchObject({ problem: "missing_field", field: "bookTitle" });
+  expect(row(previewFile(JSON.stringify([{ type: "article-journal", title: "T", author: [{ family: "A", given: "B" }], "container-title": "Č" }]), "csl-json"))).toMatchObject({ year: null, problem: null });
+});
+
 it("keeps every record of the largest list in the preview (nothing is cut)", () => {
-  const list = Array.from({ length: 500 }, (_, i) => ({ type: "book", title: `Naslov ${i}`, author: [{ family: "Autor", given: "Ana" }], issued: { "date-parts": [[2000 + (i % 20)]] } }));
+  const list = Array.from({ length: 500 }, (_, i) => ({ type: "book", publisher: "N", "publisher-place": "Z", title: `Naslov ${i}`, author: [{ family: "Autor", given: "Ana" }], issued: { "date-parts": [[2000 + (i % 20)]] } }));
   const p = previewFile(JSON.stringify(list), "csl-json");
   expect(p).toMatchObject({ kind: "ok", usable: 500, problems: 0 });
   expect(p.kind === "ok" && p.rows).toHaveLength(500);
@@ -85,9 +97,13 @@ it("keeps every record of the largest list in the preview (nothing is cut)", () 
 it("reads back an export with edge characters in every format", () => {
   const bib = `@book{k1,\n  author = {{Udruga i sinovi}},\n  title = {Skup \\{a\\} i \\textasciitilde{} znak},\n  year = {2020},\n  publisher = {Naklada},\n  address = {Zagreb}\n}`;
   const ris = `TY  - BOOK\nAU  - Perić, Iva\nTI  - Skup {a} i ~ znak, and više\nPY  - 2020\nPB  - Naklada\nCY  - Zagreb\nER  -\n`;
-  const csl = JSON.stringify([{ type: "book", title: "Skup {a} \\ i ~ znak and više", author: [{ literal: "Ana and sinovi" }], issued: { "date-parts": [[2020]] } }]);
+  const csl = JSON.stringify([{ type: "book", title: "Skup {a} \\ i ~ znak and više", author: [{ literal: "Ana and sinovi" }], issued: { "date-parts": [[2020]] }, publisher: "Naklada", "publisher-place": "Zagreb" }]);
   const rows = (p: ReturnType<typeof previewFile>) => (p.kind === "ok" ? p.rows : []);
+  const [entry] = rows(previewFile(bib, "bibtex"));
   expect(rows(previewFile(bib, "bibtex"))).toHaveLength(1);
+  expect(entry).toMatchObject({ year: 2020, problem: null });
+  expect(entry?.title).toContain("znak"); // braces and the tilde macro are only displayed loosely; the server reads the file itself
+  expect(entry?.authors).not.toBe("");
   expect(rows(previewFile(ris, "ris"))[0]).toMatchObject({ title: "Skup a i ~ znak, and više", problem: null }); // the preview reader drops braces; the server keeps the text as sent
   expect(rows(previewFile(csl, "csl-json"))[0]).toMatchObject({ title: "Skup {a} \\ i ~ znak and više", authors: "Ana and sinovi", problem: null });
 });
@@ -109,6 +125,7 @@ it("never sends a text over the limit, and never reads a broken answer as succes
   expect(await importLiterature(callOf(answer(200, {})), "a-1", "bibtex", "x")).toEqual({ kind: "unavailable" });
   expect(await importLiterature(callOf(answer(200, { imported: [], duplicates: [], rejected: [{ index: 1, reason: "novo" }] })), "a-1", "bibtex", "x")).toEqual({ kind: "unavailable" });
   expect(await importLiterature(callOf(answer(401)), "a-1", "bibtex", "x")).toEqual({ kind: "signedOut" });
+  expect(await importLiterature(callOf(answer(404)), "a-9", "bibtex", "x")).toEqual({ kind: "notFound" });
   expect(await importLiterature(callOf(answer(413)), "a-1", "bibtex", "x")).toEqual({ kind: "tooLarge" });
   expect(await importLiterature(callOf(answer(422)), "a-1", "bibtex", "x")).toEqual({ kind: "invalid" });
   expect(await importLiterature(callOf(answer(503)), "a-1", "bibtex", "x")).toEqual({ kind: "unavailable" });
