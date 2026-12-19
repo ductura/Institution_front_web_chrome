@@ -248,6 +248,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
     // A new paragraph at the end of the text (the click may land in the work's title).
     await editor.click();
+    await expect(editor).toBeFocused();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Ogledni naslov poglavlja");
