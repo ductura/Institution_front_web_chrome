@@ -46,8 +46,9 @@ export function RubricView({ read, retry }: { read: RubricRead | null; retry: ()
               <ul>
                 {c.levels.map((l, i) => (
                   <li key={i}>
-                    <span>{t.level.replace("{n}", String(i + 1))}: <b>{builtIn?.levels[i]?.label ?? l.label}</b></span>{" "}
-                    <span>{l.descriptor === "" ? t.noDescriptor : l.descriptor}</span>
+                    <span>{t.level.replace("{n}", String(i + 1))}: <b>{builtIn?.levels[i]?.label ?? l.label}</b></span>
+                    {/* WEB-PREGLED-PRAZNA-STANJA: a level without a description shows only its label. */}
+                    {l.descriptor !== "" && <>{" "}<span>{l.descriptor}</span></>}
                   </li>
                 ))}
               </ul>
