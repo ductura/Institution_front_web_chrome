@@ -34,9 +34,10 @@ describe("rjecnik hr-dict je nepromijenjen i s licencom", () => {
     expect(napomene).toMatch(/packages\/lekta\/dict\/DICTIONARY-LICENSE\.txt/);
   });
 
-  it("dopune se citaju kao jedna rijec po retku, bez komentara i dvostrukih", () => {
-    expect(procitajDopune("# k\n\nDuctura\r\n  Lekta \nDuctura\n")).toEqual(["Ductura", "Lekta"]);
-    expect(HR_DICT_DATOTEKE.dopune).toBe("./hr-dopune.txt");
+  it("dopune se citaju kao jedan unos po retku, bez komentara i dvostrukih", () => {
+    expect(procitajDopune("# k\n\nDuctura\r\n  Lekta \nDuctura\nkurikul/238\n")).toEqual(["Ductura", "Lekta", "kurikul/238"]);
+    // Pogon cita samo dvije nepromijenjene datoteke rjecnika; dopune su zaseban modul (hr-dopune.ts).
+    expect(Object.values(HR_DICT_DATOTEKE)).toEqual(["./hr_HR.aff", "./hr_HR.dic"]);
   });
 });
 
@@ -64,10 +65,8 @@ describe("Lektina pravopisna provjera na pravoj JS provjeri i hr-dict", () => {
     expect(rez.findings.length).toBe(2);
   });
 
-  it("dopuna iz zasebne datoteke prihvaca rijec koju rjecnik ne zna, a rjecnik ostaje isti", async () => {
-    const pogon = stvoriHrDictPogon({
-      citaj: async (d) => (d === HR_DICT_DATOTEKE.dopune ? new TextEncoder().encode("# test\nDucturaxyz\n") : citaj(d.replace("./", ""))),
-    });
+  it("dopuna iz zasebnog teksta prihvaca rijec koju rjecnik ne zna, a rjecnik ostaje isti", async () => {
+    const pogon = stvoriHrDictPogon({ citaj: (d) => citaj(d.replace("./", "")), dopune: "# test\nDucturaxyz\n" });
     const modul = await (await pogon.ucitajHunspell()).loadModule();
     const f = modul.mountBuffer(await pogon.aff(), "t.aff");
     const h = modul.create(f, modul.mountBuffer(await pogon.dic(), "t.dic"));
@@ -76,17 +75,14 @@ describe("Lektina pravopisna provjera na pravoj JS provjeri i hr-dict", () => {
     expect(sha(readFileSync(join(DICT, "hr_HR.dic")))).toBe("fb436f3a758cd4faf9ef4cd5c2e6e2a1e3abe535ee183095a2f59fd18dad0731");
   });
 
-  it("propalo citanje dopuna se ne pamti: ponovni pokusaj cita datoteku ponovno", async () => {
-    let poziva = 0;
-    const pogon = stvoriHrDictPogon({
-      citaj: async (d) => {
-        if (d === HR_DICT_DATOTEKE.dopune && ++poziva === 1) throw new Error("mreza");
-        return d === HR_DICT_DATOTEKE.dopune ? new TextEncoder().encode("Ducturaxyz\n") : citaj(d.replace("./", ""));
-      },
-    });
-    await expect(pogon.ucitajHunspell()).rejects.toThrow("mreza");
-    await expect(pogon.ucitajHunspell()).resolves.toBeDefined();
-    expect(poziva).toBe(2);
+  it("bez zadanih dopuna pogon ugradjuje nase dopune i cita samo aff i dic", async () => {
+    const procitano: string[] = [];
+    const pogon = stvoriHrDictPogon({ citaj: (d) => (procitano.push(d), citaj(d.replace("./", ""))) });
+    const modul = await (await pogon.ucitajHunspell()).loadModule();
+    const h = modul.create(modul.mountBuffer(await pogon.aff(), "a.aff"), modul.mountBuffer(await pogon.dic(), "d.dic"));
+    expect(procitano.sort()).toEqual(["./hr_HR.aff", "./hr_HR.dic"]);
+    expect(h.spell("validacijom")).toBe(true);
+    expect(h.spell("validacijomm")).toBe(false);
   });
 });
 
