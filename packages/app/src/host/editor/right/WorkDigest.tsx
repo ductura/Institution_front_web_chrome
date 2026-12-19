@@ -10,6 +10,7 @@ import type { ReviewDoc } from "../../../../../../src/components/editor/review/m
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { digestHr as t } from "./digest/messages.hr";
 import { workDigest } from "./digest-model";
+import v from "./PregledViews.module.css";
 import { thousands } from "./messages.hr";
 
 type Range = { readonly min: number | null; readonly max: number | null } | null;
@@ -48,7 +49,7 @@ export function WorkDigestButton({ doc, wordRange }: { doc: ReviewDoc; wordRange
           <Button tone="quiet" onClick={copy}>{t.copy}</Button>
           <Button tone="primary" onClick={() => setOpen(false)}>{t.close}</Button>
         </>}>
-          <div data-work-digest="">
+          <div data-work-digest="" className={v.digest}>
             <h3>{d.title || t.untitled}</h3>
             <dl>
               <dt>{t.sizeLabel}</dt><dd>{t.size(thousands(d.words), target)}</dd>
