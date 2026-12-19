@@ -132,8 +132,10 @@
   transition: background 120ms var(--ease), scale 90ms var(--ease);
   animation: rise 180ms var(--ease) both;
 }
-/* Daniel 18. 12.: an opened task no longer turns grey; the hover fill marks only a closed row. */
-.item:not([data-lead]):not(:has(> .details)):hover { background: var(--hover); }
+/* Daniel 19. 12.: no grey band under the pointer; a closed row answers with its underlined title. */
+@media (hover: hover) {
+  .item:not([data-lead]):not(:has(> .details)):hover .title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+}
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 .list > .item:nth-child(2) { animation-delay: 35ms; }
 .list > .item:nth-child(3) { animation-delay: 70ms; }
