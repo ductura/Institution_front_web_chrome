@@ -6,6 +6,8 @@ import { type Affix, type AffData, type Flags, conditionMatches, parseAff, parse
 import { suggestFor } from "./suggest.ts";
 
 export { DictionaryFormatError } from "./aff.ts";
+/** Our own additions to hr-dict (LEKTA-PRAVOPIS-DOPUNE), for checkers that load the dictionary. */
+export { dodajDopune, HR_DOPUNE } from "../dopune.ts";
 
 export interface SpellEngine {
   /** True when the word is correct. Never throws. */
@@ -62,12 +64,16 @@ function applyTable(table: readonly (readonly [string, string])[], w: string): s
 export class Speller implements SpellEngine {
   readonly aff: AffData;
   readonly roots = new Map<string, Flags[]>();
+  /** Roots of the .dic itself: a supplement may never add to them (see addRoot). */
+  private readonly dictionaryRoots: ReadonlySet<string>;
+  private affixFlags: ReadonlySet<string> | undefined;
   /** Roots that are not all-lowercase, keyed by their lowercase form (for ALL-CAPS input). */
   private readonly folded = new Map<string, Flags[]>();
 
   constructor(affText: string, dicText: string) {
     this.aff = parseAff(affText);
     parseDic(dicText, this.aff, this.roots);
+    this.dictionaryRoots = new Set(this.roots.keys());
     for (const [word, list] of this.roots) this.indexFolded(word, list, true);
   }
 
@@ -93,6 +99,41 @@ export class Speller implements SpellEngine {
     if (list) list.push(flags);
     else this.roots.set(w, [flags]);
     this.indexFolded(w, [flags], !list);
+  }
+
+  /**
+   * Adds a root from our own supplement, written as in the .dic: `word` or `word/FLAGS`, with the
+   * flags of this .aff (FLAG and AF aliases included), so the word inflects like its dictionary model.
+   * A supplement only adds words: it never changes a verdict of the dictionary. So a root the
+   * dictionary already has (in any letter case), a repeated root and any flag without an affix rule
+   * (KEEPCASE, FORBIDDENWORD, NEEDAFFIX, compounding...) are refused. Returns null when the root was
+   * added, otherwise the reason it was not. Never throws.
+   */
+  addRoot(entry: string): string | null {
+    const e = String(entry ?? "");
+    if (e !== e.normalize("NFC")) return "nije NFC";
+    const slash = e.indexOf("/");
+    const word = (slash < 0 ? e : e.slice(0, slash)).trim();
+    const field = slash < 0 ? "" : e.slice(slash + 1).trim();
+    if (!word || /\s/.test(word)) return "nije jedna riječ";
+    if (word.length > MAX_WORD_LENGTH) return "preduga riječ";
+    if (this.roots.has(word) || this.dictionaryRoots.has(word.toLowerCase()) || this.folded.has(word.toLowerCase())) {
+      return "riječ već postoji";
+    }
+    let flags: Flags;
+    try {
+      flags = this.aff.parseFlags(field);
+    } catch {
+      return "neispravne zastavice";
+    }
+    if (field && flags.size === 0) return "neispravne zastavice";
+    this.affixFlags ??= new Set(
+      [...this.aff.sfx.values(), ...this.aff.pfx.values()].flatMap((rules) => rules.map((r) => r.flag)),
+    );
+    for (const f of flags) if (!this.affixFlags.has(f)) return `zastavica ${f} nema pravilo nastavka`;
+    this.roots.set(word, [flags]);
+    this.indexFolded(word, [flags], true);
+    return null;
   }
 
   private stripGroups: Map<string, [string, Affix[]][]> | undefined;
