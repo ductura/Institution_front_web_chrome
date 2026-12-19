@@ -84,16 +84,16 @@ export async function readObjections(call: Api, documentId: string): Promise<Obj
   const w = r.body?.window;
   const rows = r.body?.objections;
   if (!Array.isArray(rows) || rows.length > 20) return { kind: "unavailable" };
-  const window = w === null ? null : (typeof w === "object" && isText(w.publicationId) && isIso(w.openUntil) && typeof w.open === "boolean"
+  const period = w === null ? null : (typeof w === "object" && isText(w.publicationId) && isIso(w.openUntil) && typeof w.open === "boolean"
     ? { publicationId: w.publicationId, openUntil: w.openUntil, open: w.open } : undefined);
-  if (window === undefined) return { kind: "unavailable" };
+  if (period === undefined) return { kind: "unavailable" };
   const objections: Objection[] = [];
   for (const row of rows) {
     const o = objectionOf(row);
     if (o === null) return { kind: "unavailable" };
     objections.push(o);
   }
-  return { kind: "ready", window, objections };
+  return { kind: "ready", window: period, objections };
 }
 
 /** student.assessment-objection.post; "filed" only when the answer repeats the publication, the criterion and the text that were sent. */
