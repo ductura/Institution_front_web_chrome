@@ -18,6 +18,7 @@ Oznake: **isto** = mora izgledati i ponašati se jednako u oba editora; **namjer
 
 | Dio | Putanja | Koristi nastavnik u | Vlasnik izgleda | Oznaka |
 |---|---|---|---|---|
+| Ljuska editora (okvir, ploče, traka, papir) | `packages/app/src/host/editor/shell/` (uklj. `prototype-look.css`, `sample-parts.tsx`), `host/editor/paged/`, `src/components/editor/layout-prefs/` (LeftPanel, PrikazMenu) | okvir rada | Lab-editor | isto |
 | Okvir dijaloga oglednog stila (OglEmpty, OglInfoBox, OglNote, OglScope) | `src/components/editor/ogl-dialog/` | `host/teacher/comments`, `n06`, `peer-review` | Lab-editor | isto |
 | Usporedba predaja i Pregled runde | `src/components/editor/diff/SubmissionComparisonDialogs.tsx` | `teacher/work/RoundButton`, `host/editor/right/MentorCompare` | Editor-nastavnik (ED-DIFF-DIJALOG), javlja Lab-editoru | isto (oba na 400 px kao donji list oglednog rada) |
 | Kartica niti komentara | `packages/app/src/host/editor/right/thread/ThreadCard` | `teacher/comments/TeacherCommentsPanel` | Lab-editor | isto |
