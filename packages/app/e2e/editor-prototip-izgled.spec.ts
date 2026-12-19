@@ -54,6 +54,18 @@ async function setStyle(page: Page, name: "Tekst" | "Poglavlje") {
   await expect(dialog).toHaveCount(0);
 }
 
+// The faculty template (L7) seeds an empty sheet only after the text has loaded (LocalDocument seedStartContent).
+// A line typed before that lands in a seeded chapter heading, so the tests that write at the end wait for its chapters.
+async function newLineAtEnd(page: Page, editor: Awaited<ReturnType<typeof open>>, text: string) {
+  await expect(editor.locator("h2").first()).toBeVisible();
+  // The click may land in the work's title.
+  await editor.click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(text);
+}
+
 const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
 
 test.describe("ED-OGL-OSNOVA the editor look is in the first HTML", () => {
@@ -246,12 +258,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(style).toBeVisible();
     // One control, not four buttons: no paragraph or heading button is left on the bar.
     await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
-    // A new paragraph at the end of the text (the click may land in the work's title).
-    await editor.click();
-    await expect(editor).toBeFocused();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Ogledni naslov poglavlja");
+    // A new paragraph at the end of the text.
+    await newLineAtEnd(page, editor, "Ogledni naslov poglavlja");
     await expect(style).toHaveText(/^Tekst/u);
     await setStyle(page, "Poglavlje");
     await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toBeVisible();
@@ -263,11 +271,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
-    // A new line at the end of the text (the click may land in the work's title).
-    await editor.click();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Ogledni naslov poglavlja");
+    await newLineAtEnd(page, editor, "Ogledni naslov poglavlja");
     await setStyle(page, "Poglavlje");
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
@@ -702,10 +706,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
     await closeGuide(page);
-    await editor.click();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Ogledni naslov poglavlja");
+    await newLineAtEnd(page, editor, "Ogledni naslov poglavlja");
     await setStyle(page, "Poglavlje");
     const rail = page.locator('aside[aria-label="Struktura rada"]');
 
