@@ -34,6 +34,14 @@ export function markTourSeen(key: string, storage: Store): void {
   } catch { /* Kept for this page only. */ }
 }
 
+/**
+ * ED-PROTO-JEDNAKO (P3): the tour opens by itself only while nothing has the focus. A student already writing or
+ * working in a field keeps the keyboard and the sheet; the tour is not marked seen, so it comes next time (and Pomoć has it).
+ */
+export function opensByItself(active: Element | null, body: Element | null): boolean {
+  return active === null || active === body;
+}
+
 const store = () => window.localStorage;
 
 export function useEditorTour() {
@@ -52,7 +60,7 @@ export function useEditorTour() {
       if (tourSeen(own, store)) return;
       const start = () => {
         timer = setTimeout(() => {
-          if (active && !fromHelp.current && !tourSeen(own, store)) setOpen(true);
+          if (active && !fromHelp.current && !tourSeen(own, store) && opensByItself(document.activeElement, document.body)) setOpen(true);
         }, TOUR_DELAY_MS);
       };
       if (document.querySelector(EDITOR_SHEET) !== null) return start();
