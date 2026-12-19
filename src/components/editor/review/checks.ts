@@ -13,10 +13,19 @@
 import type { ReviewBlock, ReviewDoc } from "./model";
 // PERF-12: not from ./model, which imports the editor; the checks also run in a worker.
 import { CITATION_MARK, wordCount } from "./words";
+import { runAdvice, type AdviceKind } from "../../../../packages/app/src/host/editor/lekta-core/advice";
 
 // ED-CIJELI D60: claim, term, abbr and trans are the prototype's review2 kinds that were missing.
-export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str"] as const;
+export const CHECK_IDS = ["hole", "num", "claim", "long", "colloq", "absolute", "first", "passive", "term", "abbr", "trans", "short", "fix", "ref", "str",
+  "lang", "numcons", "cite"] as const;
 export type CheckId = (typeof CHECK_IDS)[number];
+
+/**
+ * WEB-LEKTA-SAVJETI: Lekta's advice (language and style, the same quantity with different values, quoting and the
+ * reference list). For now always on, whatever list the server sent, until LEKTA-SAVJETI-POPIS-SRV lets a faculty
+ * switch them off; the student can still switch a kind off in the list ("Ne javljaj ovu vrstu").
+ */
+export const ADVICE_IDS: readonly (CheckId & AdviceKind)[] = ["lang", "numcons", "cite"];
 
 export type Finding = {
   readonly id: string;
@@ -243,7 +252,11 @@ function documentChecks(doc: ReviewDoc, enabled: ReadonlySet<CheckId>): { kind: 
 }
 
 /** ED-CIJELI B41: the task's word range, as the client reads it from the work's task. */
-export type CheckOptions = { readonly wordRange?: { readonly min: number | null; readonly max: number | null } | null };
+export type CheckOptions = {
+  readonly wordRange?: { readonly min: number | null; readonly max: number | null } | null;
+  /** The year "in the future" is measured from (Lekta's reference list check); the clock's year when left out. */
+  readonly currentYear?: number;
+};
 
 const ABSTRACT_RANGE = { min: 150, max: 300 } as const;
 const KEYWORD_RANGE = { min: 3, max: 5 } as const;
@@ -285,7 +298,7 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
  * (no list yet or none readable) runs every check this build has.
  */
 export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions = {}): Finding[] {
-  const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS : knownCheckIds(enabled));
+  const kinds = new Set<CheckId>([...(enabled === null ? CHECK_IDS : knownCheckIds(enabled)), ...ADVICE_IDS]);
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
   doc.blocks.forEach((block, index) => {
     if (block.text === "") return;
@@ -299,6 +312,10 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
   });
   raw.push(...documentChecks(doc, kinds));
   if (kinds.has("str")) raw.push(...structureChecks(doc, options));
+  const adviceBlocks = doc.blocks.map((b) => ({ kind: b.kind, text: b.text.replaceAll(CITATION_MARK, " "), level: b.level }));
+  for (const h of runAdvice(adviceBlocks, new Set<AdviceKind>(ADVICE_IDS.filter((k) => kinds.has(k))), options.currentYear ?? new Date().getFullYear())) {
+    raw.push({ kind: h.kind, block: h.block, hit: { excerpt: h.excerpt, note: h.note } });
+  }
   raw.sort((a, b) => a.block - b.block || CHECK_IDS.indexOf(a.kind) - CHECK_IDS.indexOf(b.kind));
 
   const seen = new Map<string, number>();

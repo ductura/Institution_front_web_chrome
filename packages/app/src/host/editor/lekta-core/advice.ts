@@ -1,0 +1,77 @@
+// WEB-LEKTA-SAVJETI (c.7625622222 t. 3): Lekta's advice checks over the editor's text, for the Pregled list.
+// Three of Lekta's checks are read here, unchanged: grammar-hr (language and style), numeric-consistency (the same
+// quantity with different values) and submission-lint (quoting, links and the reference list). All of it is advice
+// (D-222): nothing blocks a submission, no AI, nothing leaves the browser.
+//
+// Not repeated here, because Pregled or Sitnice already show it: typo-lint (spaces and punctuation are Sitnice), a
+// heading ending in a full stop (Pregled `str`), and the numbering and mentions of tables and figures (Lekta core
+// `elements` and Pregled `ref`).
+import { analyzeNumericConsistency, grammarLint, submissionLint } from "./lekta-advice.mjs";
+
+export type AdviceKind = "lang" | "numcons" | "cite";
+
+/** One block of the text as the advice reads it; `level` only on headings. */
+export type AdviceBlock = { readonly kind: "heading" | "paragraph" | "quote" | "list" | "other"; readonly text: string; readonly level?: number };
+
+/** One piece of advice: the block it is in (index into the input), the words it is about and what to look at. */
+export type AdviceHit = { readonly kind: AdviceKind; readonly block: number; readonly excerpt: string; readonly note: string };
+
+const LIST_HEADINGS = new Set(["literatura", "popis literature", "izvori", "bibliografija", "references", "bibliography"]);
+const SKIPPED_SUBMISSION_KINDS = new Set([
+  "naslov-zavrsava-tockom", // Pregled `str`: "Naslov završava točkom ili dvotočkom."
+  "element-bez-reference-u-tekstu", // Lekta core `elements`
+  "nedosljedno-numeriranje-elemenata", // Lekta core `elements`
+]);
+
+const headingKey = (text: string) => text.toLocaleLowerCase("hr").replace(/^[\d.\s]+/u, "").replace(/[.:]+$/u, "").trim();
+const YEAR = /\b(1[5-9]\d\d|20\d\d)[a-z]?\b/u;
+
+/** The index of the reference list heading, or -1. */
+function referencesHeading(blocks: readonly AdviceBlock[]): number {
+  for (let i = blocks.length - 1; i >= 0; i -= 1) if (blocks[i]!.kind === "heading" && LIST_HEADINGS.has(headingKey(blocks[i]!.text))) return i;
+  return -1;
+}
+
+function grammar(blocks: readonly AdviceBlock[], text: readonly number[]): AdviceHit[] {
+  return grammarLint(text.map((i) => blocks[i]!.text))
+    .map((f) => ({ kind: "lang" as const, block: text[f.paragraphIndex]!, excerpt: f.excerpt, note: f.suggestion }));
+}
+
+function numbers(blocks: readonly AdviceBlock[], body: readonly number[]): AdviceHit[] {
+  const out: AdviceHit[] = [];
+  const { conflicts } = analyzeNumericConsistency({ paragraphs: body.map((i) => ({ index: i, text: blocks[i]!.text })) });
+  for (const c of conflicts) {
+    const note = `${c.keyword}, ${c.unit}: ${c.values.join(" / ")}`;
+    const seen = new Set<number>();
+    for (const o of c.occurrences) {
+      if (seen.has(o.paragraphIndex)) continue;
+      seen.add(o.paragraphIndex);
+      out.push({ kind: "numcons", block: o.paragraphIndex, excerpt: o.excerpt, note });
+    }
+  }
+  return out;
+}
+
+function citing(blocks: readonly AdviceBlock[], currentYear: number): AdviceHit[] {
+  const start = referencesHeading(blocks);
+  // Lekta counts paragraphs from 1; 0 means "not tied to a paragraph".
+  const paragraphs = blocks.map((b, i) => ({ index: i + 1, text: b.text, headingLevel: b.kind === "heading" ? (b.level ?? 1) : null }));
+  const references = start < 0 ? [] : blocks.map((b, i) => ({ b, i })).filter(({ b, i }) => i > start && b.kind !== "heading" && b.text.trim() !== "")
+    .map(({ b, i }) => ({ text: b.text, author: "", year: YEAR.exec(b.text)?.[1] ?? "", p: i + 1 }));
+  return submissionLint({ paragraphs, citations: [], references, referencesStart: start + 1, language: "hr", currentYear })
+    .filter((f) => f.paragraphIndex > 0 && !SKIPPED_SUBMISSION_KINDS.has(f.kind))
+    .map((f) => ({ kind: "cite" as const, block: f.paragraphIndex - 1, excerpt: f.excerpt, note: f.message }));
+}
+
+/** Every piece of advice for the enabled kinds, in block order. Pure; `currentYear` comes from the caller. */
+export function runAdvice(blocks: readonly AdviceBlock[], kinds: ReadonlySet<AdviceKind>, currentYear: number): AdviceHit[] {
+  const start = referencesHeading(blocks);
+  const text = blocks.map((b, i) => ({ b, i })).filter(({ b }) => b.kind !== "heading" && b.text.trim() !== "").map(({ i }) => i);
+  const body = start < 0 ? text : text.filter((i) => i < start);
+  const out = [
+    ...(kinds.has("lang") ? grammar(blocks, body) : []),
+    ...(kinds.has("numcons") ? numbers(blocks, body) : []),
+    ...(kinds.has("cite") ? citing(blocks, currentYear) : []),
+  ];
+  return out.filter((h) => blocks[h.block] !== undefined).sort((a, b) => a.block - b.block);
+}

@@ -30,6 +30,22 @@ describe("which checks run", () => {
     expect(runChecks(work, ["nepoznato"]).length).toBe(0);
   });
 
+  it("WEB-LEKTA-SAVJETI: Lekta's advice runs whatever list the server sent, until a faculty can switch it off", () => {
+    const doc = reviewDocOf([
+      { kind: "heading", text: "Uvod", level: 1 },
+      { kind: "paragraph", text: "Razgovarali smo sa autorom knjige." },
+      { kind: "paragraph", text: "Više na https://primjer.hr/stranica u tekstu." },
+    ]);
+    for (const enabled of [null, [], ["num"]]) {
+      const found = runChecks(doc, enabled);
+      expect(found.some((f) => f.kind === "lang" && f.block === 1), String(enabled)).toBe(true);
+      expect(found.some((f) => f.kind === "cite" && f.block === 2), String(enabled)).toBe(true);
+    }
+    const lang = runChecks(doc, [])[0]!;
+    expect(lang.severity).toBe("advisory");
+    expect(detailOf(lang)).toMatch(/^Savjet: .*„s”/u);
+  });
+
   it("runs only the enabled kinds", () => {
     const kinds = new Set(runChecks(work, ["num", "colloq"]).map((f) => f.kind));
     expect([...kinds].sort()).toEqual(["colloq", "num"]);
