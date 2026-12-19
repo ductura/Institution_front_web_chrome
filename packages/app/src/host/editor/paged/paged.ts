@@ -8,8 +8,17 @@ const KEY = "ductura:editor:paged";
 const EVENT = "ductura:paged";
 const PT_CM = 0.03528;
 
-export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean; readonly intro?: boolean; readonly manual?: boolean };
-export type Break = { readonly pos: number; readonly page: number; readonly fill?: number };
+/** One line of a paragraph: its top from the block's outer top (gaps not counted) and the position where it starts. */
+export type Line = { readonly top: number; readonly pos: number };
+export type Block = { readonly pos: number; readonly height: number; readonly heading: boolean; readonly intro?: boolean; readonly manual?: boolean;
+  /** The lines of a paragraph that may be split across pages, measured only when a page would cut it. */
+  readonly lines?: () => readonly Line[];
+};
+/** `inline`: the cut falls between two lines of one paragraph, not between blocks. */
+export type Break = { readonly pos: number; readonly page: number; readonly fill?: number; readonly inline?: boolean };
+
+/** Word's widow and orphan control: at least two lines of a split paragraph stay on each page. */
+const KEEP = 2;
 
 export type Geometry = {
   /** Pixels in a centimetre of the sheet as it is drawn now. */
@@ -53,8 +62,9 @@ export function geometryOf(format: PageFormat, textWidthPx: number): Geometry {
   };
 }
 
-/** Break only between blocks. A large image or table extends a page without introducing phantom numbers.
- * Include the non-editable masthead on the first sheet. Leave actual empty paper above each footer. */
+/** Break between blocks, and inside a paragraph between its lines as Word does (two lines at least on each side).
+ * A heading keeps with the first lines of the text after it. A large image or table extends a page without
+ * introducing phantom numbers. Include the non-editable masthead on the first sheet. Leave actual empty paper above each footer. */
 export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?: {
   firstUsed: number; fromIntro: boolean;
 }): { breaks: Break[]; pages: number; endFill?: number; introPage?: number } {
@@ -63,17 +73,53 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   let used = layout?.firstUsed ?? 0;
   let introPage: number | undefined;
   const fill = () => Math.max(0, Math.round(pageHeight - used));
+  const cut = (pos: number, inline?: boolean) => {
+    breaks.push({ pos, page: breaks.length + 2, ...(layout && { fill: fill() }), ...(inline && { inline }) });
+    used = 0;
+  };
+  /** Place a paragraph that does not fit, cutting it between lines; false when not even two lines fit here. */
+  const split = (block: Block): boolean => {
+    const lines = block.lines?.() ?? [];
+    if (lines.length < 2 * KEEP) return false;
+    let start = 0;
+    let base = 0;
+    while (used + block.height - base > pageHeight + 0.5) {
+      let k = -1;
+      for (let j = start + KEEP; j <= lines.length - KEEP; j++) {
+        if (lines[j]!.top - base <= pageHeight - used + 0.5) k = j; else break;
+      }
+      if (k < 0) {
+        if (start === 0) return false;
+        break;
+      }
+      used += lines[k]!.top - base;
+      cut(lines[k]!.pos, true);
+      base = lines[k]!.top;
+      start = k;
+    }
+    used += block.height - base;
+    return true;
+  };
+  /** The height a heading needs below it: the whole next block, or only its first lines when the whole would not fit. */
+  const keptWith = (next: Block, room: number) => {
+    if (next.height <= room || !next.lines) return next.height;
+    const lines = next.lines();
+    return lines.length >= 2 * KEEP ? lines[KEEP]!.top : next.height;
+  };
   blocks.forEach((block, i) => {
     const intro = layout?.fromIntro && block.intro && introPage === undefined;
     const next = blocks[i + 1];
     const pair = block.heading && next && !next.heading && !next.manual && next.height <= pageHeight;
-    const needed = block.height + (pair ? next.height : 0);
+    const needed = block.height + (pair ? keptWith(next, pageHeight - used - block.height) : 0);
     const headingAtTop = blocks[i - 1]?.heading && !block.heading && (i === 1 || breaks.at(-1)?.pos === blocks[i - 1]?.pos);
-    if (i > 0 && (blocks[i - 1]?.manual || intro || (!headingAtTop && !block.manual && used + needed > pageHeight + 0.5))) {
-      breaks.push({ pos: block.pos, page: breaks.length + 2, ...(layout && { fill: fill() }) });
-      used = 0;
+    const forced = i > 0 && (blocks[i - 1]?.manual || intro);
+    const over = !block.heading && !block.manual && used + block.height > pageHeight + 0.5;
+    if (forced || (i > 0 && !headingAtTop && !block.manual && used + needed > pageHeight + 0.5)) {
+      if (!forced && over && split(block)) return;
+      cut(block.pos);
     }
     if (intro) introPage = breaks.length + 1;
+    if (!block.heading && !block.manual && used + block.height > pageHeight + 0.5 && split(block)) return;
     used += block.height;
   });
   return { breaks, pages: breaks.length + 1, ...(layout && { endFill: fill(), introPage }) };

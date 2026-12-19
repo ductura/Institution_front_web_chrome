@@ -37,6 +37,40 @@ describe("pageBreaks", () => {
     });
   });
 
+  // ED-PAPIR-WORD: a paragraph of `count` lines, 20 px each, line j starting at position pos + 1 + j * 10.
+  const text = (pos: number, count: number): Block => ({
+    pos, height: count * 20, heading: false,
+    lines: () => Array.from({ length: count }, (_, j) => ({ top: j * 20, pos: pos + 1 + j * 10 })),
+  });
+
+  it("cuts a long paragraph between its lines instead of moving it whole", () => {
+    // 600 px used, 100 px left: five of the ten lines fit, the other five go on the next page.
+    expect(pageBreaks([para(0, 600), text(10, 10)], 700)).toEqual({
+      breaks: [{ pos: 61, page: 2, inline: true }],
+      pages: 2,
+    });
+  });
+
+  it("keeps two lines at least on each page (widows and orphans)", () => {
+    // 30 px left holds one line only: the whole paragraph moves rather than leaving one line behind.
+    expect(pageBreaks([para(0, 670), text(10, 10)], 700).breaks).toEqual([{ pos: 10, page: 2 }]);
+    // 160 px left would take eight of nine lines; one would stay alone, so only seven go on the first page.
+    expect(pageBreaks([para(0, 540), text(10, 9)], 700).breaks).toEqual([{ pos: 81, page: 2, inline: true }]);
+  });
+
+  it("cuts a paragraph longer than a page as many times as it needs", () => {
+    const { breaks, pages } = pageBreaks([text(0, 80)], 700);
+    expect(breaks).toEqual([{ pos: 351, page: 2, inline: true }, { pos: 701, page: 3, inline: true }]);
+    expect(pages).toBe(3);
+  });
+
+  it("keeps a heading with the first two lines of a long paragraph after it", () => {
+    // 600 + 50 leaves 50 px: two lines fit, so the heading stays on the first page and the text begins under it.
+    expect(pageBreaks([para(0, 600), head(10, 50), text(20, 30)], 700).breaks).toEqual([{ pos: 41, page: 2, inline: true }]);
+    // 30 px under the heading is one line only: the heading goes over with the text.
+    expect(pageBreaks([para(0, 620), head(10, 50), text(20, 30)], 700).breaks[0]).toEqual({ pos: 10, page: 2 });
+  });
+
   it("draws one page when there is no measure", () => {
     expect(pageBreaks([para(0, 100)], 0)).toEqual({ breaks: [], pages: 1 });
   });
