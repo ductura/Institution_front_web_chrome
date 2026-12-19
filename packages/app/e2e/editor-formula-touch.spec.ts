@@ -55,8 +55,8 @@ for (const [label, digits, tex] of [
     await editor.locator("p").first().tap();
     const dock = page.locator('[data-student-dock=""]');
     await dock.getByRole("button", { name: "Umetni", exact: true }).tap();
-    // The sample's Umetni opens as a dialog of buttons; the block formula, not "Formula u retku".
-    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Formula(?! u retku)/u }).tap();
+    // The sample's Umetni opens as a dialog of buttons; the block formula, not "Formula unutar retka".
+    await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: "Formula", exact: true }).tap();
     const dialog = page.getByRole("dialog", { name: "Formula", exact: true });
     const field = dialog.getByRole("textbox", { name: /^Zapis/u });
     const next = dialog.getByRole("button", { name: "Sljedeće polje" });
