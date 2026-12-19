@@ -20,6 +20,8 @@ import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot
 import { TasksSkeleton } from "./TasksDesk";
 import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
 import { ListControls, SegmentedControl } from "@ductura/ui";
+import { useDefaultedState } from "../../settings/views/use-default-state";
+import { useViewDefaults } from "../../settings/views/use-view-defaults";
 import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
 
@@ -140,14 +142,16 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
 export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
   const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
-  const [monthly, setMonthly] = useReturnState("week:monthly", false);
+  // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: the month view and the hidden-done switch start from the person's default views.
+  const views = useViewDefaults(null);
+  const [monthly, setMonthly] = useDefaultedState("week:monthly", views.calendar.effective === "mjesec");
   const [selected, select] = useReturnState("week:selected", todayDay);
   useReturnScroll();
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
   const { plans: allPlans, unsaved, toggle } = usePlans(allRows);
   // DIZ-POPISI-KONTROLE: hiding what is done leaves out submitted works and finished steps, in both views.
-  const [completed, setCompleted] = useReturnState("week:completed", true);
+  const [completed, setCompleted] = useDefaultedState("week:completed", views.showCompleted.value);
   const { rows, plans } = useMemo(() => withoutDone(allRows, allPlans, completed), [allRows, allPlans, completed]);
   const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
   const heading = useRef<HTMLHeadingElement>(null);
