@@ -52,7 +52,8 @@ export function SubmitRow({ assignmentId, base = "", readOnly = false, inert = f
       <a className={styles.entry} href={href} onClick={open} aria-label={things === null ? whole : `${whole}: ${things}`}>
         <OglIcon name="Send" />
         <span><b>{whole}</b></span>
-        {things === null ? null : <b className={styles.count} aria-hidden="true">{before}</b>}
+        {/* The space keeps the visible text "Predaja rada 2" a part of the name read aloud (axe label-content-name-mismatch). */}
+        {things === null ? null : <>{" "}<b className={styles.count} aria-hidden="true">{before}</b></>}
         <OglIcon name="ChevronRight" size={15} />
       </a>
       {things === null ? null : <small className={styles.note} aria-hidden="true">{things}</small>}

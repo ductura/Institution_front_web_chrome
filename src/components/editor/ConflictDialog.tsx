@@ -86,7 +86,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         wide
         title={t.title}
         dismissible={!working}
-        onClose={() => setOpen(false)}
+        onClose={() => { if (!working) setOpen(false); }}
       >
         <OglScope />
         <OglInfoBox title={saveStateHr.levels.conflict.title}>{t.intro}</OglInfoBox>
@@ -108,9 +108,7 @@ export function ConflictDialog({ offer }: { offer: ConflictOffer }) {
         <OglEntry icon="FileText" title={t.keepLocal} small={t.keepLocalHelp} onClick={() => void choose("mine")} disabled={working || !ready} />
         {working ? <p role="status" className={oglStyles.note}>{t.working}</p> : null}
         {error ? <p role="alert" className={oglStyles.error}>{error}</p> : null}
-        <div className={oglStyles.foot}>
-          <button type="button" className={oglStyles.quiet} onClick={() => setOpen(false)} disabled={working}>{t.cancel}</button>
-        </div>
+        {/* The sheet's own "Zatvori" in its head closes the dialog (not while a choice is being made); a second one in the foot would repeat it. */}
       </Dialog>, document.body)}
     </>
   );
