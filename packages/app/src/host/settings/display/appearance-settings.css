@@ -547,8 +547,9 @@ html[data-look="Minimal"] [data-page="true"] input[type="search"] {
 
 /* Interactive surfaces respond without changing the box under the pointer. */
 @media (hover: hover) and (pointer: fine) {
-  /* Daniel 19. 12.: a label is text, so it never gets the grey band; text-like buttons opt out with data-quiet. */
-  :where([data-page="true"], .appearancePanel) :where(button:enabled, a[href], summary, select:enabled):not(:where([aria-disabled="true"], [data-quiet], .editor-surface *, [contenteditable] *)):hover {
+  /* Daniel 19. 12.: labels and disclosure rows (summary) are text, so they never get the grey band;
+     text-like buttons opt out with data-quiet. */
+  :where([data-page="true"], .appearancePanel) :where(button:enabled, a[href], select:enabled):not(:where([aria-disabled="true"], [data-quiet], .editor-surface *, [contenteditable] *)):hover {
     background-color: color-mix(in srgb, var(--ink) 7%, transparent);
   }
   @media (prefers-reduced-motion: no-preference) {
