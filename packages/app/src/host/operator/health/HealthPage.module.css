@@ -18,6 +18,9 @@
   margin: 0;
 }
 
+/* The summary says "6 radi, 1 nije provjereno" in words, so a tile needs room for the sentence: on a narrow screen the two tiles stack. */
+div.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+
 /* A version warning is its own row: the sentence and, beside it, "Osvježi". */
 .versionRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3, 12px); }
 

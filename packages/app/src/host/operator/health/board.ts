@@ -49,9 +49,9 @@ export function overallTile(data: SystemHealth): BoardTile {
   return { value: STATUS_WORDS.ok, detail: t.board.allWork, tone: "ok" };
 }
 
-/** "5 radi, 2 nije provjereno": the non-empty groups in words, the same text the split bar's legend shows. */
+/** "5 radi, 2 nije provjereno": the non-empty groups in words, the same text the split bar's legend shows. Inside a group the spaces do not break, so a narrow tile wraps only after a comma, never between a number and its word. */
 export function countsText(counts: PartCounts): string {
-  return countGroups(counts).map((g) => t.board.counts[g.key].replace("{count}", count(g.count))).join(", ");
+  return countGroups(counts).map((g) => t.board.counts[g.key].replace("{count}", count(g.count)).replace(/ /g, "\u00a0")).join(", ");
 }
 
 /** The split bar: one segment per non-empty group (working, not checked, failing), each with its word and count. */

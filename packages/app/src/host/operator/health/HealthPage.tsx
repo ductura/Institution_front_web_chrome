@@ -69,7 +69,7 @@ function VersionRow({ warning }: { warning: VersionWarning }) {
 function Board({ data }: { data: SystemHealth }) {
   return (
     <>
-      <div className={pageStyles.tiles}>
+      <div className={`${pageStyles.tiles} ${styles.tiles}`}>
         <Tile title={t.board.overall} tile={overallTile(data)} />
         <Tile title={t.board.version} tile={versionTile(data)} />
       </div>
