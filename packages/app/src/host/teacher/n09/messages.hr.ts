@@ -16,7 +16,6 @@ export const n09Messages = {
     summary: "Natrag na sažetak procesa",
     comparison: "Natrag na usporedbu",
     studio: "Natrag u Studio",
-    teacherView: "Natrag na nastavnički prikaz",
     receipt: "Natrag na predani rad",
     submitted: "Natrag na predani rad",
     submission: "Natrag na pregled prije predaje",

@@ -54,6 +54,7 @@ describe("focus mode from the palette", () => {
     const focus = paletteActions(editor as never, () => {}).find((action) => action.id === "focus");
     expect(focus?.disabled).toBe(false);
     expect(DEFAULT_SHORTCUT_GROUPS.flatMap(({ items }) => items).some(({ keys }) => keys === "Ctrl+.")).toBe(true);
-    expect(shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.keys))).toContain("Ctrl+.");
+    // ED-OGL-3 lists the sample's Alt+F next to ours: "Ctrl+. ili Alt+F".
+    expect(shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.keys)).some((keys) => keys.startsWith("Ctrl+."))).toBe(true);
   });
 });

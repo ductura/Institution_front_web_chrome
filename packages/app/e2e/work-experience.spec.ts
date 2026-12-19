@@ -48,8 +48,10 @@ async function institution(page: Page, initial: WorkState) {
   const calls = { writes: [] as string[], versions: [] as string[] };
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    // These existing list endpoints use POST for reads; every actual mutation still counts.
-    const listRead = request.method() === "POST" && ["/api/v1/comments/list", "/api/v1/suggestions/list"].includes(path);
+    // These existing list endpoints use POST for reads; every actual mutation still counts. process-summary is the
+    // read-only process projection (projection.process-summary.post in the contract): it reads, it writes nothing.
+    const listRead = request.method() === "POST"
+      && ["/api/v1/comments/list", "/api/v1/suggestions/list", "/api/v1/process-summary"].includes(path);
     if (path.startsWith("/api/v1/") && !["GET", "HEAD", "OPTIONS"].includes(request.method()) && !listRead) calls.writes.push(`${request.method()} ${path}`);
     if (request.method() === "GET" && /^\/api\/v1\/works\/[^/]+\/versions\/[^/]+$/.test(path)) calls.versions.push(path);
   });

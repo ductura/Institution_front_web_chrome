@@ -2,14 +2,14 @@
 // notes on its source, read through the existing route student.source-proofs.get (no contract change). A
 // proof is an image without a text layer, so only its note is text here; `proofs` stays empty.
 import type { ProofsRead } from "../../../../../../src/client/source-proofs";
-import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4Plus } from "../../../../../editor-core/src/document/document/index.ts";
 import { findQuotes, type EvidenceBySource, type SourceEvidence } from "../stem/quote-check";
 
 /** At most this many sources are read for one check, so a long work never floods the server. */
 export const QUOTE_SOURCES_MAX = 40;
 
 /** The sources the check needs: those cited after a literal quote, each once, in the order of the work. */
-export function quotedSources(doc: CanonicalDocumentV4): string[] {
+export function quotedSources(doc: CanonicalDocumentV4Plus): string[] {
   return [...new Set(findQuotes(doc).map((q) => q.sourceId))].slice(0, QUOTE_SOURCES_MAX);
 }
 

@@ -64,6 +64,10 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.editor.sides.v1",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
+  // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).
+  "ductura.editor.panels.v1",
+  "ductura.editor.read-voice.v1",
+  "ductura.editor.typewriter.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",

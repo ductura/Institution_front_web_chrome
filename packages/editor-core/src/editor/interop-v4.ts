@@ -18,14 +18,19 @@
 import {
   canonicalMarksV4,
   DOCUMENT_SCHEMA_VERSION_V4,
+  DOCUMENT_SCHEMA_VERSION_V5,
   isHeadingLevel,
   isNodeId,
   MARK_V4_ORDER,
+  MARK_V5_ORDER,
   markV4Type,
   newNodeId,
   normalizeDocumentV4,
   validateDocumentV4,
+  validateDocumentV5,
   type CanonicalDocumentV4,
+  type CanonicalDocumentV4Plus,
+  type CanonicalDocumentV5,
   type CoverV4,
   type DocumentNodeV4,
   type InlineNodeV4,
@@ -55,6 +60,11 @@ export type TiptapDocumentJSONV4 = {
 export type CanonicalCandidateV4 =
   | { ok: true; doc: CanonicalDocumentV4 }
   | { ok: false; errors: InteropError[] };
+export type CanonicalCandidateV5 =
+  | { ok: true; doc: CanonicalDocumentV5 }
+  | { ok: false; errors: InteropError[] };
+
+type Version = 4 | 5;
 
 export type BlockAtomType = "table" | "image" | "formula" | "pageBreak";
 export type BlockAtomNode = Extract<DocumentNodeV4, { type: BlockAtomType }>;
@@ -66,8 +76,13 @@ export const BLOCK_ATOM_FIELDS: Readonly<Record<BlockAtomType, readonly string[]
   formula: ["tex"],
   pageBreak: [],
 };
+/** v5: the image takes its alternative text too (schema.ts, ED-OGL-POPISI). */
+export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly string[]>> = {
+  ...BLOCK_ATOM_FIELDS,
+  image: [...BLOCK_ATOM_FIELDS.image, "alt"],
+};
 const OPTIONAL_FIELDS = new Set([
-  "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop",
+  "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
 ]);
 const TEXT_BLOCKS = new Set(["paragraph", "heading", "bulletItem", "orderedItem", "quote", "codeBlock"]);
 export const isBlockAtomType = (type: string): type is BlockAtomType => Object.hasOwn(BLOCK_ATOM_FIELDS, type);
@@ -133,16 +148,30 @@ function inlineToTiptapV4(child: InlineNodeV4): TiptapNodeJSON {
 }
 
 /** The editor attributes of an atom block, without `nodeId`; absent optional fields are `null`. */
-export function blockAtomToAttrs(node: BlockAtomNode): Record<string, unknown> {
+export function blockAtomToAttrs(node: BlockAtomNode, version: Version = 4): Record<string, unknown> {
   const fields = node as unknown as Record<string, unknown>;
-  return Object.fromEntries(BLOCK_ATOM_FIELDS[node.type].map((key) => [key, structuredClone(fields[key] ?? null)]));
+  const names = version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS;
+  return Object.fromEntries(names[node.type].map((key) => [key, structuredClone(fields[key] ?? null)]));
 }
 
-function nodeToTiptapV4(node: DocumentNodeV4): TiptapNodeJSON {
+/**
+ * The editor attributes v5 adds, each at its default when the field is
+ * absent: `level` 0 of a list item, `align` null and `indent` 0 of a
+ * paragraph. v4 has none of them.
+ */
+function v5Attrs(node: DocumentNodeV4): Record<string, unknown> {
+  if (node.type === "bulletItem" || node.type === "orderedItem") return { level: node.level ?? 0 };
+  if (node.type === "paragraph") return { align: node.align ?? null, indent: node.indent ?? 0 };
+  return {};
+}
+
+function nodeToTiptapV4(node: DocumentNodeV4, version: Version): TiptapNodeJSON {
   const id = { [NODE_ID_ATTRIBUTE]: node.id };
-  if (isBlockAtomType(node.type)) return { type: node.type, attrs: { ...id, ...blockAtomToAttrs(node as BlockAtomNode) } };
-  if (node.type === "box") return { type: "box", attrs: { ...id, kind: node.kind }, content: node.children.map(nodeToTiptapV4) };
-  const attrs: Record<string, unknown> =
+  if (isBlockAtomType(node.type)) return { type: node.type, attrs: { ...id, ...blockAtomToAttrs(node as BlockAtomNode, version) } };
+  if (node.type === "box") {
+    return { type: "box", attrs: { ...id, kind: node.kind }, content: node.children.map((child) => nodeToTiptapV4(child, version)) };
+  }
+  const own: Record<string, unknown> =
     node.type === "heading"
       ? { ...id, level: node.level }
       : node.type === "paragraph"
@@ -150,19 +179,27 @@ function nodeToTiptapV4(node: DocumentNodeV4): TiptapNodeJSON {
         : node.type === "codeBlock"
           ? { ...id, language: node.language ?? null, caption: node.caption ?? null }
           : id;
+  const attrs = version === 5 ? { ...own, ...v5Attrs(node) } : own;
   const children: readonly InlineNodeV4[] = (node as { children: InlineNodeV4[] }).children;
   // As in v1: an empty textblock has no `content`, like Tiptap's `getJSON()`.
   return children.length === 0 ? { type: node.type, attrs } : { type: node.type, attrs, content: children.map(inlineToTiptapV4) };
 }
 
-/** Projects a v4 document onto Tiptap JSON. Total: cannot fail. */
-export function canonicalToTiptapV4(doc: CanonicalDocumentV4): TiptapDocumentJSONV4 {
+/**
+ * Projects a v4 or v5 document onto Tiptap JSON of its own editor (the v5
+ * editor has the attributes of `v5Attrs` and the image `alt`). Total: cannot fail.
+ */
+export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumentJSONV4 {
+  const version: Version = doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5 ? 5 : 4;
   return {
     type: "doc",
     attrs: { sources: structuredClone(doc.sources), cover: doc.cover === undefined ? null : structuredClone(doc.cover) },
-    content: doc.nodes.map(nodeToTiptapV4),
+    content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
   };
 }
+
+/** The same projection, named for v5 readers. */
+export const canonicalToTiptapV5: (doc: CanonicalDocumentV5) => TiptapDocumentJSONV4 = canonicalToTiptapV4;
 
 /* ------------------------------------------------------- tiptap → canonical */
 
@@ -171,9 +208,13 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4): TiptapDocumentJSO
  * optional field without a value is left out, everything else is copied as
  * it is for the validator to judge. Unknown attributes are the caller's.
  */
-export function blockAtomFromAttrs(type: BlockAtomType, attrs: Record<string, unknown>): Record<string, unknown> {
+export function blockAtomFromAttrs(
+  type: BlockAtomType,
+  attrs: Record<string, unknown>,
+  version: Version = 4,
+): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
-  for (const key of BLOCK_ATOM_FIELDS[type]) {
+  for (const key of (version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS)[type]) {
     const value = attrs[key];
     if (OPTIONAL_FIELDS.has(key) ? isEmpty(value) : value === undefined) continue;
     fields[key] = structuredClone(value);
@@ -181,7 +222,7 @@ export function blockAtomFromAttrs(type: BlockAtomType, attrs: Record<string, un
   return fields;
 }
 
-type Ctx = { seen: Set<string>; idFor: IdFactory; count: number; errors: InteropError[] };
+type Ctx = { seen: Set<string>; idFor: IdFactory; count: number; errors: InteropError[]; version: Version };
 
 /** The attributes of a node or mark, or null with an error when they are not JSON data. */
 function attrsOf(raw: Record<string, unknown>, path: string, errors: InteropError[]): Record<string, unknown> | null {
@@ -217,7 +258,7 @@ function resolveId(attrs: Record<string, unknown>, path: string, ctx: Ctx): Node
   return id;
 }
 
-function projectMarksV4(raw: unknown, path: string, errors: InteropError[]): MarkV4[] | null {
+function projectMarksV4(raw: unknown, path: string, errors: InteropError[], version: Version): MarkV4[] | null {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) {
     errors.push({ path: `${path}.marks`, code: "TIPTAP_MARKS_NOT_ARRAY" });
@@ -232,7 +273,8 @@ function projectMarksV4(raw: unknown, path: string, errors: InteropError[]): Mar
       return;
     }
     const type = rawMark.type;
-    if (typeof type !== "string" || !(MARK_V4_ORDER as readonly string[]).includes(type)) {
+    const known: readonly string[] = version === 5 ? MARK_V5_ORDER : MARK_V4_ORDER;
+    if (typeof type !== "string" || !known.includes(type)) {
       errors.push({ path: `${markPath}.type`, code: "TIPTAP_UNKNOWN_MARK" });
       return;
     }
@@ -260,7 +302,7 @@ function projectMarksV4(raw: unknown, path: string, errors: InteropError[]): Mar
   return errors.length > before ? null : canonicalMarksV4(marks);
 }
 
-function projectInlineV4(raw: unknown, path: string, errors: InteropError[]): InlineNodeV4 | null {
+function projectInlineV4(raw: unknown, path: string, errors: InteropError[], version: Version): InlineNodeV4 | null {
   if (!isPlainObject(raw)) {
     errors.push({ path, code: "TIPTAP_NODE_NOT_OBJECT" });
     return null;
@@ -271,7 +313,7 @@ function projectInlineV4(raw: unknown, path: string, errors: InteropError[]): In
       errors.push({ path: `${path}.text`, code: "TIPTAP_INLINE_TEXT_NOT_STRING" });
       return null;
     }
-    const marks = projectMarksV4(raw.marks, path, errors);
+    const marks = projectMarksV4(raw.marks, path, errors, version);
     return marks === null ? null : { type: "text", text: raw.text, marks };
   }
   if (typeof type !== "string" || !Object.hasOwn(INLINE_ATOM_ATTRS, type)) {
@@ -318,7 +360,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
   const id = resolveId(attrs, path, ctx);
 
   if (isBlockAtomType(type)) {
-    const allowed = [NODE_ID_ATTRIBUTE, ...BLOCK_ATOM_FIELDS[type]];
+    const allowed = [NODE_ID_ATTRIBUTE, ...(ctx.version === 5 ? BLOCK_ATOM_FIELDS_V5 : BLOCK_ATOM_FIELDS)[type]];
     if (Object.keys(raw).some((key) => !LEAF_KEYS.has(key)) || !isUnmarked(raw.marks)) {
       errors.push({ path, code: "TIPTAP_CITATION_INVALID" });
       return null;
@@ -327,7 +369,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
       errors.push({ path: `${path}.attrs`, code: "TIPTAP_CITATION_INVALID" });
       return null;
     }
-    return id === null ? null : ({ type, id, ...blockAtomFromAttrs(type, attrs) } as DocumentNodeV4);
+    return id === null ? null : ({ type, id, ...blockAtomFromAttrs(type, attrs, ctx.version) } as DocumentNodeV4);
   }
 
   if (raw.content !== undefined && !Array.isArray(raw.content)) {
@@ -340,7 +382,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     const children = content.flatMap((child, i) => projectBlockV4(child, `${path}.content[${i}]`, ctx) ?? []);
     return id === null ? null : ({ type, id, kind: attrs.kind, children: children as ParagraphNodeV4[] } as DocumentNodeV4);
   }
-  const children = content.flatMap((child, i) => projectInlineV4(child, `${path}.content[${i}]`, errors) ?? []);
+  const children = content.flatMap((child, i) => projectInlineV4(child, `${path}.content[${i}]`, errors, ctx.version) ?? []);
   if (type === "heading" && !isHeadingLevel(attrs.level)) {
     errors.push({ path: `${path}.attrs.level`, code: "TIPTAP_HEADING_LEVEL_INVALID" });
     return null;
@@ -350,7 +392,13 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     case "heading":
       return { type, id, level: attrs.level as 1 | 2 | 3, children: children as TextNodeV4[] };
     case "paragraph":
-      return { type, id, children, ...(isEmpty(attrs.variantGroup) ? {} : { variantGroup: attrs.variantGroup as string }) };
+      return {
+        type,
+        id,
+        children,
+        ...(isEmpty(attrs.variantGroup) ? {} : { variantGroup: attrs.variantGroup as string }),
+        ...(ctx.version === 5 ? paragraphV5Fields(attrs) : {}),
+      };
     case "codeBlock":
       return {
         type,
@@ -359,9 +407,23 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
         ...(isEmpty(attrs.language) ? {} : { language: attrs.language as never }),
         ...(isEmpty(attrs.caption) ? {} : { caption: attrs.caption as string }),
       };
+    case "bulletItem":
+    case "orderedItem":
+      // A default level (0, or none) is absent; any other value goes to the validator.
+      return ctx.version === 5 && !isEmpty(attrs.level) && attrs.level !== 0
+        ? { type, id, children, level: attrs.level as never }
+        : { type, id, children };
     default:
-      return { type: type as "bulletItem" | "orderedItem" | "quote", id, children };
+      return { type: type as "quote", id, children };
   }
+}
+
+/** `align` and `indent` of a v5 paragraph: a default (left, 0, none) is absent. */
+function paragraphV5Fields(attrs: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...(isEmpty(attrs.align) || attrs.align === "left" ? {} : { align: attrs.align }),
+    ...(isEmpty(attrs.indent) || attrs.indent === 0 ? {} : { indent: attrs.indent }),
+  };
 }
 
 /** The cover of the document node: absent, `null` or without a value is no cover. */
@@ -385,11 +447,29 @@ export function tiptapToCanonicalV4(
   idFor: IdFactory = defaultIdFactory,
   uuidFn?: () => string,
 ): CanonicalCandidateV4 {
+  return projectDocument(json, idFor, uuidFn, 4) as CanonicalCandidateV4;
+}
+
+/** Projects Tiptap JSON of the v5 editor onto a v5 document, then `validateDocumentV5`. */
+export function tiptapToCanonicalV5(
+  json: unknown,
+  idFor: IdFactory = defaultIdFactory,
+  uuidFn?: () => string,
+): CanonicalCandidateV5 {
+  return projectDocument(json, idFor, uuidFn, 5) as CanonicalCandidateV5;
+}
+
+function projectDocument(
+  json: unknown,
+  idFor: IdFactory,
+  uuidFn: (() => string) | undefined,
+  version: Version,
+): CanonicalCandidateV4 | CanonicalCandidateV5 {
   if (!isPlainObject(json)) return { ok: false, errors: [{ path: "$", code: "TIPTAP_NOT_OBJECT" }] };
   if (json.type !== "doc") return { ok: false, errors: [{ path: "$.type", code: "TIPTAP_ROOT_TYPE_INVALID" }] };
   if (!Array.isArray(json.content)) return { ok: false, errors: [{ path: "$.content", code: "TIPTAP_CONTENT_NOT_ARRAY" }] };
 
-  const ctx: Ctx = { seen: new Set(), idFor, count: 0, errors: [] };
+  const ctx: Ctx = { seen: new Set(), idFor, count: 0, errors: [], version };
   const nodes = (json.content as unknown[]).flatMap((raw, i) => projectBlockV4(raw, `$.content[${i}]`, ctx) ?? []);
   const { errors } = ctx;
   let sources: unknown = [];
@@ -413,15 +493,17 @@ export function tiptapToCanonicalV4(
   }
   if (errors.length > 0) return { ok: false, errors };
 
-  const normalized = normalizeDocumentV4(
+  const normalized = normalizeDocumentV4<CanonicalDocumentV4Plus>(
     {
-      schemaVersion: DOCUMENT_SCHEMA_VERSION_V4,
+      schemaVersion: version === 5 ? DOCUMENT_SCHEMA_VERSION_V5 : DOCUMENT_SCHEMA_VERSION_V4,
       nodes,
       sources: sources as CanonicalDocumentV4["sources"],
       ...(cover ? { cover } : {}),
     },
     uuidFn,
   );
-  const validated = validateDocumentV4(normalized);
-  return validated.ok ? { ok: true, doc: validated.doc } : { ok: false, errors: validated.errors };
+  const validated = version === 5 ? validateDocumentV5(normalized) : validateDocumentV4(normalized);
+  return (validated.ok ? { ok: true, doc: validated.doc } : { ok: false, errors: validated.errors }) as
+    | CanonicalCandidateV4
+    | CanonicalCandidateV5;
 }

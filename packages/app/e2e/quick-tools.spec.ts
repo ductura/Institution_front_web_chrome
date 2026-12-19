@@ -67,16 +67,17 @@ test.describe("ED-31 on a wide screen", () => {
       return Math.min(1.32 * rem, Math.max(1.09 * rem, width * 0.0277));
     });
     await expect.poll(size).toBeCloseTo(base, 1);
+    // The sample steps the text size by 10 percent (app.js zoom:10).
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Veći tekst (100 %)" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await expect(page.getByText("Tekst na zaslonu: 115 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
-    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "110");
+    await expect(page.getByText("Tekst na zaslonu: 110 %. Izvoz i ispis ostaju po pravilima fakulteta.")).toBeVisible();
+    await expect.poll(size).toBeCloseTo(base * 1.1, 1);
     await page.reload();
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await expect(page.locator("html")).toHaveAttribute("data-text-size", "115");
-    await expect.poll(size).toBeCloseTo(base * 1.15, 1);
+    await expect(page.locator("html")).toHaveAttribute("data-text-size", "110");
+    await expect.poll(size).toBeCloseTo(base * 1.1, 1);
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Manji tekst" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-text-size", /.*/);
@@ -203,8 +204,10 @@ test.describe("Touch controls while writing a real student work", () => {
       await dock.locator('[data-dock="write"]').tap();
       await expect(editor).toBeFocused();
       await key("Umetni").tap();
-      await expect(page.getByRole("menu", { name: "Umetni" })).toBeInViewport({ ratio: 0.99 });
-      await expect(page.getByRole("menuitem", { name: /^Navod/ })).toBeInViewport();
+      // As in the sample work, Umetni opens its palette as a window.
+      const insert = page.getByRole("dialog", { name: "Umetni", exact: true });
+      await expect(insert).toBeInViewport({ ratio: 0.99 });
+      await expect(insert.getByRole("button", { name: /^Navod/ })).toBeInViewport();
       await page.keyboard.press("Escape");
       await editor.focus();
       await key("Svi alati").tap();

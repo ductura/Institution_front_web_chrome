@@ -12,6 +12,14 @@ describe("markEditorLook", () => {
     off();
     expect(attrs.has(EDITOR_LOOK_ATTRIBUTE)).toBe(false);
   });
+
+  // The server may already have put the attribute on <html>; leaving the editor still clears it.
+  it("clears an attribute that the server rendered", () => {
+    const attrs = new Map<string, string>([[EDITOR_LOOK_ATTRIBUTE, ""]]);
+    const root = { setAttribute: (k: string, v: string) => attrs.set(k, v), removeAttribute: (k: string) => attrs.delete(k) } as unknown as HTMLElement;
+    markEditorLook(root)();
+    expect(attrs.has(EDITOR_LOOK_ATTRIBUTE)).toBe(false);
+  });
 });
 
 // WEB-2136: widths are the prototype's (rail 248/288/340, panel 300/340/400).

@@ -6,7 +6,7 @@ import commentStyles from "@/components/teacher/LiveWorkView.module.css";
 import "./katex/katex.css";
 
 import type {
-  CanonicalDocumentV3, CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
+  CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4, ParagraphNodeV4, TextNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
 import { orderedListNumbers } from "../../../../../../editor-core/src/lists/numbering.ts";
 import { renderTex } from "../../../editor/formula/render.ts";
@@ -27,7 +27,7 @@ type MarksByBlock = ReadonlyMap<string, readonly TextRange[]>;
 const ReferencesContext = createContext<References>(NO_REFERENCES);
 
 export default function V4Blocks({ document, marks = [] }: {
-  document: CanonicalDocumentV3 | CanonicalDocumentV4;
+  document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
   marks?: readonly TextRange[];
 }) {
   const byBlock = new Map<string, TextRange[]>();
@@ -36,7 +36,8 @@ export default function V4Blocks({ document, marks = [] }: {
     if (ranges) ranges.push(mark);
     else byBlock.set(mark.nodeId, [mark]);
   }
-  const numbers = orderedListNumbers(document.nodes);
+  // ED-OGL-POPISI: a v5 list counts per level (1., a), i.), with the editor's and the export's one function.
+  const numbers = orderedListNumbers(document.nodes, { levels: document.schemaVersion === 5 });
   let figureNumber = 0;
   const references = referencesOf(document);
   return (
@@ -44,7 +45,7 @@ export default function V4Blocks({ document, marks = [] }: {
       <article data-v4={document.schemaVersion === 4 ? "true" : undefined} data-schema-version={document.schemaVersion}>
         {document.nodes.map((node, i) => node.type === "image"
           ? <V4Image key={node.id} node={node} number={++figureNumber} />
-          : <Block key={node.id} node={node} number={numbers[i] ?? null} marks={byBlock} />)}
+          : <Block key={node.id} node={node as Exclude<DocumentNodeV4, { type: "image" }>} number={numbers[i] ?? null} marks={byBlock} />)}
         <FootnoteList notes={references.footnotes} />
         <LiteratureList entries={references.literature} />
       </article>
@@ -61,9 +62,9 @@ function Block({ node, number, marks }: {
   switch (node.type) {
     case "heading": return <h4 data-node-id={node.id}><Inlines node={node} ranges={ranges} /></h4>;
     case "paragraph": return <p data-node-id={node.id}><Inlines node={node} ranges={ranges} /></p>;
-    case "bulletItem": return <p data-node-id={node.id}><span data-atom="list-label" aria-hidden="true">• </span><Inlines node={node} ranges={ranges} /></p>;
+    case "bulletItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label" aria-hidden="true">• </span><Inlines node={node} ranges={ranges} /></p>;
     // The number is derived from the block order (never stored), as the editor and the export do.
-    case "orderedItem": return <p data-node-id={node.id}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
+    case "orderedItem": return <p data-node-id={node.id} {...levelOf(node)}><span data-atom="list-label">{number} </span><Inlines node={node} ranges={ranges} /></p>;
     case "quote": return <blockquote data-node-id={node.id}><Inlines node={node} ranges={ranges} /></blockquote>;
     case "formula": return <Formula tex={node.tex} display itemId={node.id} />;
     case "codeBlock": return <Code node={node} ranges={ranges} />;
@@ -71,6 +72,12 @@ function Block({ node, number, marks }: {
     case "table": return <Table node={node} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
   }
+}
+
+/** A v5 list item's level (1 or 2) as an indent the reader sees; level 0 and every v1 to v4 item stay as they were. */
+function levelOf(node: { level?: unknown }): { "data-level"?: number; style?: { marginInlineStart: string } } {
+  const level = node.level === 1 || node.level === 2 ? node.level : 0;
+  return level === 0 ? {} : { "data-level": level, style: { marginInlineStart: `${level * 1.5}em` } };
 }
 
 export function Formula({ tex, display, itemId }: { tex: string; display: boolean; itemId?: string }) {

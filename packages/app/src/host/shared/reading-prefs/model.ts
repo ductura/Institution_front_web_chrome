@@ -8,12 +8,15 @@ export const READING_WIDTHS = ["narrow", "standard", "wide"] as const;
 export const READING_LINE_HEIGHTS = ["standard", "relaxed", "loose"] as const;
 export const READING_LETTER_SPACINGS = ["standard", "wide", "wider"] as const;
 export const READING_PARAGRAPH_GAPS = ["standard", "wide", "wider"] as const;
+/** Panel density ("Gustoća panela" in the sample): roomy by default, compact tightens the lists in the side panels. */
+export const READING_DENSITIES = ["full", "compact"] as const;
 
 export type ReadingFont = (typeof READING_FONTS)[number];
 export type ReadingWidth = (typeof READING_WIDTHS)[number];
 export type ReadingLineHeight = (typeof READING_LINE_HEIGHTS)[number];
 export type ReadingLetterSpacing = (typeof READING_LETTER_SPACINGS)[number];
 export type ReadingParagraphGap = (typeof READING_PARAGRAPH_GAPS)[number];
+export type ReadingDensity = (typeof READING_DENSITIES)[number];
 
 export interface ReadingPrefs {
   font: ReadingFont;
@@ -21,6 +24,7 @@ export interface ReadingPrefs {
   lineHeight: ReadingLineHeight;
   letterSpacing: ReadingLetterSpacing;
   paragraphGap: ReadingParagraphGap;
+  density: ReadingDensity;
 }
 
 export type ReadingPrefKey = keyof ReadingPrefs;
@@ -31,6 +35,7 @@ export const DEFAULT_READING_PREFS: Readonly<ReadingPrefs> = Object.freeze({
   lineHeight: "standard",
   letterSpacing: "standard",
   paragraphGap: "standard",
+  density: "full",
 });
 
 export const READING_STEPS: { readonly [K in ReadingPrefKey]: readonly ReadingPrefs[K][] } = {
@@ -39,6 +44,7 @@ export const READING_STEPS: { readonly [K in ReadingPrefKey]: readonly ReadingPr
   lineHeight: READING_LINE_HEIGHTS,
   letterSpacing: READING_LETTER_SPACINGS,
   paragraphGap: READING_PARAGRAPH_GAPS,
+  density: READING_DENSITIES,
 };
 
 export const READING_KEYS = Object.keys(READING_STEPS) as ReadingPrefKey[];

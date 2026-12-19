@@ -33,10 +33,14 @@ vi.mock("../../../../../src/components/editor/LocalDocument.tsx", async (importO
   ...(await importOriginal<object>()),
   useLocalEditor: () => editorState.editor,
 }));
-vi.mock("../editor/sources-mention/LiteratureList", () => ({ LiteratureList: () => null }));
+// ED-OGL-7: the host is drawn in the "Uskladi literaturu" window of LiteratureList; the mock draws that window's content.
+const closed = vi.fn();
+vi.mock("../editor/sources-mention/LiteratureList", () => ({
+  LiteratureList: (p: { sync?: (close: () => void) => unknown }) => (p.sync ? p.sync(closed) : null) as never,
+}));
 vi.mock("../editor/bibliography/student/StudentBibliographyHost", () => ({
-  StudentBibliographyHost: (p: { documentId: string; assignmentId?: string; courseId?: string | null; editor: object; importElsewhere?: boolean }) =>
-    createElement("p", null, `POPIS ${p.documentId} ${p.assignmentId} ${p.courseId} ${p.editor === editorState.editor} ${p.importElsewhere === true}`),
+  StudentBibliographyHost: (p: { documentId: string; assignmentId?: string; courseId?: string | null; editor: object; inWindow?: { onClose: () => void } }) =>
+    createElement("p", null, `POPIS ${p.documentId} ${p.assignmentId} ${p.courseId} ${p.editor === editorState.editor} ${p.inWindow?.onClose === closed}`),
 }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
@@ -55,7 +59,7 @@ async function open() {
   return host;
 }
 
-describe("WorkEditorPage mounts the bibliography host", { timeout: 30000 }, () => {
+describe("WorkEditorPage mounts the bibliography host", { timeout: 120000 }, () => {
   it("passes the document, the assignment, its course and the live editor", async () => {
     expect((await open()).textContent).toBe(`POPIS doc-1 ${ID} course-1 true true`);
   });

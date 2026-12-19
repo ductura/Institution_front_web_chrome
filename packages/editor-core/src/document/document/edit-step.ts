@@ -42,7 +42,11 @@ import { isAllowedText, isAllowedTrimmedText } from "./forbidden";
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
+  LIST_LEVELS,
   MARK_V4_ORDER,
+  MARK_V5_ORDER,
+  MAX_PARAGRAPH_INDENT,
+  PARAGRAPH_ALIGNMENTS,
   MAX_CODE_CAPTION_CODE_POINTS,
   MAX_FORMULA_TEX_CODE_POINTS,
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
@@ -71,7 +75,7 @@ import { validateSources } from "./validate-sources";
 import { ATTRIBUTE_RULES, OBJECT_MARKS, STRING_MARKS } from "./validate-marks-v4";
 import { validateCover } from "./validate-image-cover-v4";
 import { validateImage } from "./validate-image-cover-v4";
-import { validateTable } from "./validate-table-v4";
+import { isInteger, validateTable } from "./validate-table-v4";
 
 /** Value of `captureContext.transactionFormat` for this step format. */
 export const EDIT_STEP_FORMAT_V1 = "ductus-edit-steps-v1" as const;
@@ -102,6 +106,15 @@ export const EDIT_STEP_FORMAT_V3 = "ductus-edit-steps-v3" as const;
  * with `nodeId` for the block's id.
  */
 export const EDIT_STEP_FORMAT_V4 = "ductus-edit-steps-v4" as const;
+
+/**
+ * Steps on a document of schema version 5 (ED-OGL-POPISI): the v4 steps,
+ * where a list item also writes its `level` (0, 1 or 2), a paragraph its
+ * `align` (null, "center", "right" or "justify") and `indent` (0 to 4), an
+ * image may hold `alt`, and the `strike` mark exists. A level, alignment or
+ * indent changes by the markup form of `replaceAround`, as a heading level.
+ */
+export const EDIT_STEP_FORMAT_V5 = "ductus-edit-steps-v5" as const;
 
 export const EDIT_STEP_TYPES = [
   "replace",
@@ -332,7 +345,8 @@ const MAX_ITEMS = MAX_EDIT_STEP_BYTES / MIN_OBJECT_BYTES;
  * oversized input is refused before it is copied or serialised. `exact` is
  * the real canonical size of what has been accepted so far; it decides.
  */
-type Budget = { floor: number; exact: number; version: 1 | 2 | 3 | 4 };
+type StepVersion = 1 | 2 | 3 | 4 | 5;
+type Budget = { floor: number; exact: number; version: StepVersion };
 
 /**
  * Steps are read in the v3 shapes; a budget of an earlier version refuses
@@ -473,10 +487,11 @@ const PROVENANCE_MARKS = new Set(["paste", "imported"]);
  * attributes `{type, attrs}` with every attribute named, an absent optional
  * one `null` (as ProseMirror writes it). Values follow the document's rules.
  */
-function markV4(value: unknown, path: string): EditStepMarkV4 {
+function markV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4 {
   const own = fields(value, path, ["type"], ["attrs"]);
   const type = own.type;
-  if (typeof type !== "string" || !(STRING_MARKS.has(type) || OBJECT_MARKS.has(type))) {
+  const strike = version >= 5 && type === "strike";
+  if (typeof type !== "string" || !(strike || STRING_MARKS.has(type) || OBJECT_MARKS.has(type))) {
     return reject("invalid_mark", `${path}.type`);
   }
   const rule = OBJECT_MARKS.get(type);
@@ -501,8 +516,8 @@ function markV4(value: unknown, path: string): EditStepMarkV4 {
 }
 
 /** Non-empty, without repeats, in the canonical order (bold before italic). */
-function marks(value: unknown, path: string, version: 1 | 2 | 3 | 4 = 3): EditStepMark[] {
-  if (version === 4) return marksV4(value, path) as unknown as EditStepMark[];
+function marks(value: unknown, path: string, version: StepVersion = 3): EditStepMark[] {
+  if (version >= 4) return marksV4(value, path, version) as unknown as EditStepMark[];
   const parsed = items(value, path, "invalid_mark").map((item, i) => mark(item, `${path}[${i}]`));
   for (let i = 1; i < parsed.length; i += 1) {
     if (MARK_ORDER.indexOf(parsed[i - 1]!.type) >= MARK_ORDER.indexOf(parsed[i]!.type)) {
@@ -512,11 +527,12 @@ function marks(value: unknown, path: string, version: 1 | 2 | 3 | 4 = 3): EditSt
   return parsed;
 }
 
-/** Non-empty, one per type, in `MARK_V4_ORDER`, and `sup` never with `sub`. */
-function marksV4(value: unknown, path: string): EditStepMarkV4[] {
-  const parsed = items(value, path, "invalid_mark").map((item, i) => markV4(item, `${path}[${i}]`));
+/** Non-empty, one per type, in `MARK_V4_ORDER` (v5: `MARK_V5_ORDER`), and `sup` never with `sub`. */
+function marksV4(value: unknown, path: string, version: StepVersion = 4): EditStepMarkV4[] {
+  const parsed = items(value, path, "invalid_mark").map((item, i) => markV4(item, `${path}[${i}]`, version));
+  const order: readonly string[] = version >= 5 ? MARK_V5_ORDER : MARK_V4_ORDER;
   for (let i = 1; i < parsed.length; i += 1) {
-    if (MARK_V4_ORDER.indexOf(parsed[i - 1]!.type) >= MARK_V4_ORDER.indexOf(parsed[i]!.type)) {
+    if (order.indexOf(parsed[i - 1]!.type) >= order.indexOf(parsed[i]!.type)) {
       reject("invalid_mark", `${path}[${i}]`);
     }
   }
@@ -720,6 +736,21 @@ const ATOM_FIELDS: Readonly<Record<string, { required: string[]; optional: strin
   formula: { required: ["tex"], optional: [] },
   pageBreak: { required: [], optional: [] },
 };
+/** v5: a list item writes its level, a paragraph its alignment and indent (ED-OGL-POPISI). */
+const BLOCK_ATTRS_V5: Readonly<Record<string, readonly string[]>> = {
+  ...BLOCK_ATTRS_V4,
+  paragraph: ["align", "indent", "nodeId", "variantGroup"],
+  bulletItem: ["level", "nodeId"],
+  orderedItem: ["level", "nodeId"],
+};
+/** v5: the image may hold its alternative text. */
+const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
+  ...ATOM_FIELDS,
+  image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt"] },
+};
+/** The editor's defaults are written too: level 0, alignment null. */
+const PM_LIST_LEVELS: readonly unknown[] = [0, ...LIST_LEVELS];
+const PM_PARAGRAPH_ALIGNMENTS: readonly unknown[] = [null, ...PARAGRAPH_ALIGNMENTS];
 /** A valid id for the document validators, which only pass it through. */
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000000" as NodeId;
 
@@ -736,7 +767,7 @@ function checked<T>(run: (errors: ValidationError[]) => T | null, path: string):
 
 function atomBlock(value: Record<string, unknown>, path: string, budget: Budget): EditStepAtomBlock {
   const type = value.type as string;
-  const rule = ATOM_FIELDS[type]!;
+  const rule = (budget.version >= 5 ? ATOM_FIELDS_V5 : ATOM_FIELDS)[type]!;
   const own = fields(value, path, ["type", "nodeId", ...rule.required], rule.optional);
   const id = nodeId(own.nodeId, `${path}.nodeId`);
   const { nodeId: _nodeId, ...document } = own;
@@ -768,7 +799,8 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   }
   const own = fields(value, path, ["type", "attrs"], ["content"]);
   spend(budget, MIN_OBJECT_BYTES, path);
-  const attrs = fields(own.attrs, `${path}.attrs`, [...BLOCK_ATTRS_V4[type]!]);
+  const v5 = budget.version >= 5;
+  const attrs = fields(own.attrs, `${path}.attrs`, [...(v5 ? BLOCK_ATTRS_V5 : BLOCK_ATTRS_V4)[type]!]);
   const out: Record<string, unknown> = { nodeId: nodeId(attrs.nodeId, `${path}.attrs.nodeId`) };
   const attrPath = (name: string) => `${path}.attrs.${name}`;
   if (type === "heading") {
@@ -777,6 +809,15 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
   } else if (type === "paragraph") {
     if (attrs.variantGroup !== null && !isSourceId(attrs.variantGroup)) reject("invalid_value", attrPath("variantGroup"));
     out.variantGroup = attrs.variantGroup;
+    if (v5) {
+      if (!PM_PARAGRAPH_ALIGNMENTS.includes(attrs.align)) reject("invalid_value", attrPath("align"));
+      if (!isInteger(attrs.indent, 0, MAX_PARAGRAPH_INDENT)) reject("invalid_value", attrPath("indent"));
+      out.align = attrs.align;
+      out.indent = attrs.indent;
+    }
+  } else if (v5 && (type === "bulletItem" || type === "orderedItem")) {
+    if (!PM_LIST_LEVELS.includes(attrs.level)) reject("invalid_value", attrPath("level"));
+    out.level = attrs.level;
   } else if (type === "codeBlock") {
     if (attrs.language !== null && !(CODE_LANGUAGES as readonly unknown[]).includes(attrs.language)) {
       reject("invalid_value", attrPath("language"));
@@ -812,7 +853,7 @@ function blockV4(value: unknown, path: string, budget: Budget, inBox = false): B
 }
 
 function block(value: unknown, path: string, budget: Budget): Block {
-  if (budget.version === 4) return blockV4(value, path, budget);
+  if (budget.version >= 4) return blockV4(value, path, budget);
   const own = fields(value, path, ["type", "attrs"], ["content"]);
   const type = own.type;
   if (type !== "heading" && !isPlainBlockType(type)) {
@@ -1035,7 +1076,7 @@ function replaceStep(value: unknown, path: string, budget: Budget): EditStepV4 {
   // v4: whole atom blocks, boxes and code blocks put in at a block boundary
   // or over one atom block need no split (§9, point 3).
   const wholeV4 =
-    budget.version === 4 &&
+    budget.version >= 4 &&
     parsed !== null &&
     sliceKind(parsed) === "closed" &&
     (parsed.content as Block[]).every((b) => isAtomBlock(b) || b.type === "box" || b.type === "codeBlock");
@@ -1050,7 +1091,7 @@ function replaceStep(value: unknown, path: string, budget: Budget): EditStepV4 {
       reject("not_canonical", `${path}.structure`);
     }
   }
-  if (!wholeV4) replaceShape(from, to, "structure" in own, parsed, path, budget.version === 4);
+  if (!wholeV4) replaceShape(from, to, "structure" in own, parsed, path, budget.version >= 4);
   return {
     from,
     ...(removes ? { removedSha256: own.removedSha256 as string } : {}),
@@ -1104,7 +1145,7 @@ function replaceAroundV4(value: unknown, path: string, budget: Budget): EditStep
 }
 
 function replaceAroundStep(value: unknown, path: string, budget: Budget): EditStepV4 {
-  if (budget.version === 4) return replaceAroundV4(value, path, budget)!;
+  if (budget.version >= 4) return replaceAroundV4(value, path, budget)!;
   const own = fields(value, path, [
     "stepType",
     "from",
@@ -1148,7 +1189,7 @@ function replaceAroundStep(value: unknown, path: string, budget: Budget): EditSt
   };
 }
 
-function markStep(value: unknown, path: string, stepType: "addMark" | "removeMark", version: 1 | 2 | 3 | 4 = 3): EditStepV4 {
+function markStep(value: unknown, path: string, stepType: "addMark" | "removeMark", version: StepVersion = 3): EditStepV4 {
   const own = fields(value, path, ["stepType", "from", "to", "mark"]);
   const from = position(own.from, `${path}.from`);
   const to = position(own.to, `${path}.to`);
@@ -1159,8 +1200,8 @@ function markStep(value: unknown, path: string, stepType: "addMark" | "removeMar
   if (from === 0) {
     reject("invalid_position", `${path}.from`);
   }
-  if (version === 4) {
-    const parsedMark = markV4(own.mark, `${path}.mark`);
+  if (version >= 4) {
+    const parsedMark = markV4(own.mark, `${path}.mark`, version);
     // Contract v4 §3.1, §9 point 6: provenance marks enter and leave with the text.
     if (PROVENANCE_MARKS.has(parsedMark.type)) reject("invalid_mark", `${path}.mark.type`);
     return { from, mark: parsedMark, stepType, to };
@@ -1282,7 +1323,7 @@ function stepShape(value: unknown, path: string, budget: Budget): EditStepV4 {
     case "sourceRemove":
       return budget.version > 1 ? sourceRemoveStep(value, path) : unknownStep(value, path);
     case "coverSet":
-      return budget.version === 4 ? coverSetStep(value, path, budget) : unknownStep(value, path);
+      return budget.version >= 4 ? coverSetStep(value, path, budget) : unknownStep(value, path);
     default:
       return unknownStep(value, path);
   }
@@ -1342,6 +1383,10 @@ export function parseEditSteps(
   steps: unknown,
 ): EditStepsV4Result;
 export function parseEditSteps(
+  transactionFormat: typeof EDIT_STEP_FORMAT_V5,
+  steps: unknown,
+): EditStepsV4Result;
+export function parseEditSteps(
   transactionFormat: unknown,
   steps: unknown,
 ): EditStepsResult | EditStepsV2Result | EditStepsV3Result | EditStepsV4Result;
@@ -1372,9 +1417,10 @@ export function parseEditSteps(
 }
 
 /** Each accepted format and the schema version whose steps it writes (§5.4, v3 §5). */
-const FORMAT_VERSION: ReadonlyMap<unknown, 1 | 2 | 3 | 4> = new Map([
+const FORMAT_VERSION: ReadonlyMap<unknown, StepVersion> = new Map<unknown, StepVersion>([
   [EDIT_STEP_FORMAT_V1, 1],
   [EDIT_STEP_FORMAT_V2, 2],
   [EDIT_STEP_FORMAT_V3, 3],
   [EDIT_STEP_FORMAT_V4, 4],
+  [EDIT_STEP_FORMAT_V5, 5],
 ]);

@@ -46,12 +46,12 @@ async function openStopped(page: Page, reports: unknown[], status = 201) {
   await expect.poll(() => page.evaluate(stopJournal), { timeout: 15_000 }).toBeGreaterThan(0);
   await page.reload();
   await expect(page.getByText("Slanje na poslužitelj je zaustavljeno.", { exact: false })).toBeVisible({ timeout: 20_000 });
-  // After the reload nothing has the focus, so the "Prvi koraci" guide opens by itself on a timer and lies over the
-  // bar; close it so it cannot take the click meant for "Javi problem" (the guide has its own spec, first-steps).
-  const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+  // After the reload nothing has the focus, so the "Vodič" tour opens by itself on a timer and lies over the
+  // bar; close it so it cannot take the click meant for "Javi problem" (the tour has its own spec, editor-vodic).
+  const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
   await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
   if (await guide.isVisible()) {
-    await guide.getByRole("heading").first().press("Escape");
+    await page.keyboard.press("Escape");
     await expect(guide).toBeHidden();
   }
 }

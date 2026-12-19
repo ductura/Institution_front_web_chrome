@@ -45,6 +45,22 @@ describe("palette selection actions and Čisti tekst (ED-CIJELI)", () => {
     asked.stop(); editor.destroy();
   });
 
+  it("offers paragraph moves and the three case changes through the text's actions (ED-OGL-3)", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    const asked = heard(SELECTION_ACTION_EVENT);
+    expect(find(editor, "caseUp")?.disabled).toBe(true);
+    expect(find(editor, "moveParagraphUp")?.disabled).toBe(false);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3, 12)));
+    for (const id of ["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"]) {
+      expect(find(editor, id)!.disabled).toBe(false);
+      find(editor, id)!.run!();
+    }
+    vi.runAllTimers();
+    expect(asked.got).toEqual(["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"]);
+    asked.stop(); editor.destroy();
+  });
+
   it("switches Čisti tekst through the page's event and hides it for a work that cannot be written in", () => {
     const clean = heard(CLEAN_TOGGLE_EVENT);
     const editor = editorWith(true);

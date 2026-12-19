@@ -16,6 +16,21 @@ const items = [
 const draw = (summaryElsewhere?: boolean) =>
   renderToStaticMarkup(createElement(SourceList, { items, editable: true, onCite: () => undefined, ...(summaryElsewhere ? { summaryElsewhere } : {}) }));
 
+describe("SourceList empty text and details button", () => {
+  it("says the host's text for a work without sources, the shared one otherwise", () => {
+    const none = (emptyText?: string) => renderToStaticMarkup(createElement(SourceList, { items: [], editable: true, onCite: () => undefined, ...(emptyText ? { emptyText } : {}) }));
+    expect(none()).toContain(t.none);
+    expect(none("Još nema spremljenih izvora.")).toContain("Još nema spremljenih izvora.");
+    expect(none("Još nema spremljenih izvora.")).not.toContain(t.none);
+  });
+  it("offers Detalji as a window and keeps the row's actions out of the list until it is open", () => {
+    const html = renderToStaticMarkup(createElement(SourceList, { items, editable: true, onCite: () => undefined, rowActions: () => createElement("button", null, "Uredi") }));
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).not.toContain("aria-expanded");
+    expect(html).not.toContain(">Uredi<");
+  });
+});
+
 describe("SourceList summary", () => {
   it("shows its own summary by default", () => {
     expect(draw()).toContain(`<summary>${t.review}</summary>`);

@@ -47,6 +47,17 @@ async function open(page: Page, workState: "not_started" | "in_progress" = "in_p
 
 const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
 
+test.describe("ED-OGL-OSNOVA the editor look is in the first HTML", () => {
+  test("the raw response of the editor page has data-editor-look on <html>, other pages do not", async ({ page }) => {
+    const htmlTag = async (path: string) => {
+      const response = await page.request.get(path);
+      return /<html\b[^>]*>/i.exec(await response.text())?.[0] ?? "";
+    };
+    expect(await htmlTag(PATH)).toMatch(/\sdata-editor-look(=""|\s|>)/);
+    expect(await htmlTag("/aplikacija/student")).not.toContain("data-editor-look");
+  });
+});
+
 test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1280: 32 px controls, frameless bar words, the text's focus still visible", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -57,7 +68,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-TRAKA-GORE: the bar's words are the editing group's, e.g. Navod (Prikaz may be in Više at this width).
     const cite = page.locator('[data-editor-chrome] button[data-tool="cite"]');
     await expect(cite).toBeVisible();
-    expect((await cite.boundingBox())!.height).toBe(32);
+    expect((await cite.boundingBox())!.height).toBe(36);
     await expect(cite).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 
     // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
@@ -313,15 +324,15 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await more.click();
     const menu = page.getByRole("dialog", { name: "Više radnji nad poglavljem" });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole("button", { name: "Preimenuj" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Preimenuj" })).toBeVisible();
     // EDF-1 (L2): the chapter's state, ↑↓, purpose and note are in this menu. The state and ↑↓ are also under the
     // outline, as the prototype's `chOpts` (rail.js 85, 97); purpose and note are only in the menu.
     await expect(menu.getByLabel("Stanje poglavlja")).toBeVisible();
     for (const [direction, key] of [["gore", "ArrowUp"], ["dolje", "ArrowDown"]]) {
       const move = menu.getByRole("button", { name: `Premjesti poglavlje ${direction}` });
       await expect(move).toHaveAttribute("aria-keyshortcuts", `Alt+Shift+${key}`);
-      await expect(move).toHaveCSS("width", "26px");
-      await expect(move).toHaveCSS("height", "26px");
+      await expect(move).toHaveCSS("width", "28px");
+      await expect(move).toHaveCSS("height", "28px");
     }
     await expect(menu.getByLabel("Svrha poglavlja")).toBeVisible();
     await expect(menu.getByLabel("Bilješka uz poglavlje")).toBeVisible();
@@ -362,7 +373,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toBeVisible();
+    // ED-MENTOR-POGLED: "Kako vidi nastavnik" is the Mentor switch in the top bar, no longer a Prikaz entry.
+    await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toHaveCount(0);
+    await expect(page.locator("header button[data-mentor-switch]").first()).toBeVisible();
     await page.keyboard.press("Escape");
 
     // ...and "Povijest rada" opens the history dialog.
@@ -407,12 +420,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    // The "Prvi koraci" guide opens by itself with the first work and lies over the bar; Escape closes it
-    // (first-steps.spec.ts), so the clicks below reach the tabs.
-    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+    // The "Vodič" tour opens by itself with the first work and lies over the bar; Escape closes it
+    // (editor-vodic.spec.ts), so the clicks below reach the tabs.
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading").first().press("Escape");
+      await page.keyboard.press("Escape");
       await expect(guide).toBeHidden();
     }
     // The student package puts Mentor first and uses icons above the labels.
@@ -448,10 +461,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       expect(await page.locator("[data-panel-scroll] [role=tabpanel]").evaluateAll((all) => all.filter((p) => (p as HTMLElement).checkVisibility({ visibilityProperty: true })).length)).toBe(1);
     }
 
-    // Panel settings now live inside the Mentor menu.
+    // Panel settings now live inside the Mentor menu; its window opens once the comments have been read.
+    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
     await tabs.first().click();
     await page.getByRole("button", { name: "Više o komentarima i mentoru" }).click();
-    const settings = page.locator("[data-panel-scroll]").getByRole("button", { name: /Prilagodi desni panel/u });
+    // Daniel 18. 12.: the "more" window of the sample holds the panel settings entry.
+    const settings = page.getByRole("dialog").getByRole("button", { name: /Prilagodi desni panel/u });
     await expect(settings).toBeVisible();
     await expect(settings).toBeEnabled();
   });
@@ -486,10 +501,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
 
   // ED-PROTOTIP-USKLADI (7, list): the sheet against editor.css `.sheet` (105), `#ed` (106-115), `.status` (76), the phone (300-319).
   async function closeGuide(page: Page) {
-    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading").first().press("Escape");
+      await page.keyboard.press("Escape");
       await expect(guide).toBeHidden();
     }
   }
@@ -578,8 +593,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
+    // ED-OGL-1: the sample's #bottom has no rule above it and keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
     // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
-    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["35.52px", "35.52px"], top: "1px", size: "12px", gap: "10px" });
+    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
@@ -687,12 +703,19 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const view = variant.locator("details[data-rail-view] > summary");
     await expect(view).toHaveText("Prikaz");
     await view.click();
-    await expect(variant.locator("[data-rail-view-menu] > span")).toHaveCSS("font-weight", "500");
-    // ED-DIZ (panel): a quiet word button, not a link: no underline, weight 500, at the panel's 12 px.
-    const customise = variant.getByRole("button", { name: /Prilagodi/u });
+    // ED-PRIKAZ: the sample's menu actions (editor.css button.row, .subhead, #modal surface): a 13 px card, rows of
+    // 42 px at 14.59 px, the way of listing as radio items with the current one at weight 570.
+    const menu = variant.locator("[data-rail-view-menu]");
+    await expect(menu).toHaveAttribute("role", "menu");
+    await expect(menu).toHaveCSS("border-top-left-radius", "13px");
+    const current = menu.getByRole("menuitemradio", { checked: true });
+    await expect(current).toHaveCSS("font-weight", "570");
+    await expect(current).toHaveCSS("min-height", "42px");
+    await expect(current).toHaveCSS("font-size", /^14\.59\d?px$/u);
+    const customise = menu.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
     await expect(customise).toHaveCSS("text-decoration-line", "none");
-    await expect(customise).toHaveCSS("font-weight", "500");
-    await expect(customise).toHaveCSS("font-size", "12px");
+    await expect(customise).toHaveCSS("font-weight", "460");
+    await expect(customise).toHaveCSS("min-height", "42px");
 
     const head = rail.locator(".outline__head > h2");
     await expect(head).toHaveText("Sadržaj rada");
@@ -773,6 +796,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
       const sheet = page.locator('dialog[data-drawer-side="right"]');
       await sheet.locator(".mentor-tab__plan").tap();
+      await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).tap();
       const shared = sheet.getByRole("region", { name: "Zajednički plan" });
       await shared.getByText("Zajednički plan dorade").tap();
       await shared.locator("summary").tap();
@@ -783,6 +807,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       await skipGuide(page);
       await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
       await sheet.locator(".mentor-tab__plan").tap();
+      await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).tap();
       await shared.getByText("Zajednički plan dorade").tap();
       await shared.locator("summary").tap();
       await expect(shared.getByRole("textbox")).toHaveValue("Dodala sam izvor.");
@@ -856,10 +881,10 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
   test("1280: the sources' search shows its whole placeholder and shares one row with the buttons", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await open(page);
-    const guide = page.getByRole("dialog", { name: "Prvi koraci" }).or(page.getByRole("region", { name: "Prvi koraci" }));
+    const guide = page.locator('[role="dialog"][aria-labelledby="tour-title"]');
     await guide.waitFor({ state: "visible", timeout: 5_000 }).catch(() => undefined);
     if (await guide.isVisible()) {
-      await guide.getByRole("heading").first().press("Escape");
+      await page.keyboard.press("Escape");
       await expect(guide).toBeHidden();
     }
     await page.locator("[data-panel-scroll] [role=tablist]").getByRole("tab", { name: /^Izvori/u }).click();
@@ -877,10 +902,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-STUD-LIST-VELICINA: the narrow default panel (300 px) has no room for the prototype's "Traži među N izvora"
     // beside the buttons; the placeholder is "Traži izvore" and the count stays in the field's name.
     expect(fit.placeholder).toBe("Traži izvore");
-    // P1: the buttons stay on the field's row.
-    const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
-    const [a, b] = [await search.boundingBox(), await row.boundingBox()];
-    expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(8);
+    // ED-OGL-5 (sample `sourcesPane`): the actions are a stack above the list, not buttons on the search row any more.
+    const panel = page.locator("[data-panel-scroll]");
+    await expect(panel.getByRole("button", { name: "Novi izvor", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Uvezi BibTeX/u })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Dodaj izvor", exact: true })).toBeVisible();
   });
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {
@@ -1092,6 +1118,7 @@ test.describe("Student revision item", () => {
     await page.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
     const sheet = page.locator('dialog[data-drawer-side="right"]');
     await sheet.locator(".mentor-tab__plan").tap();
+    await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).tap();
     const plan = sheet.getByRole("region", { name: "Odgovori na komentare" });
     await plan.getByRole("button", { name: /Dopuni zaključak/ }).tap();
     await plan.getByRole("button", { name: "Dodaj označeni dio rada" }).tap();
@@ -1132,6 +1159,7 @@ for (const width of [390, 1440]) test("revision overview filters and opens retur
   await skipGuide(page);
   if (width < 600) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
   await page.locator(".mentor-tab__plan:visible").first().click();
+  await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).click();
   const plan = page.getByRole("region", { name: "Zajednički plan" });
   await plan.getByText("Zajednički plan dorade").click();
   await plan.getByRole("button", { name: /1\s*Za doradu/ }).click();
@@ -1188,6 +1216,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   } }));
   if (width < 600) await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
   await page.locator(".mentor-tab__plan:visible").first().click();
+  await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).click();
   const plan = page.getByRole("region", { name: "Zajednički plan" });
   await plan.getByText("Zajednički plan dorade").click();
   await expect(plan.locator("summary")).toBeVisible();
@@ -1208,6 +1237,7 @@ for (const width of [320, 390, 1440]) test("linked student instruction selects i
   if (width < 600) {
     await page.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     await page.locator(".mentor-tab__plan:visible").first().click();
+    await page.getByRole("dialog", { name: "Plan dorade" }).getByRole("button", { name: /Otvori zajednički plan/ }).click();
     await plan.getByText("Zajednički plan dorade").click();
     await plan.getByRole("button", { name: /Otvori sljedeću stavku/ }).click();
   }

@@ -20,7 +20,8 @@ import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
 import { StudentReplayLink } from "../editor/StudentReplayLink";
-import WorkspaceTopBar, { TopBarEndSlot, WorkSubmitEntry } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import WorkspaceTopBar, { TopBarEndSlot } from "../../../../../src/components/editor/WorkspaceTopBar.tsx";
+import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
@@ -46,6 +47,8 @@ import { ShellView } from "../editor/shell/ShellView";
 import { RulesHost } from "../editor/rules/RulesHost";
 import { AssistantRules, NoticeInstructions } from "../editor/assistant-rules/AssistantRules";
 import { AssistantChat } from "../editor/assistant-chat/AssistantChat";
+import { AssistantGuidance } from "../editor/assistant-chat/AssistantGuidance";
+import { AssistantHead } from "../editor/assistant-chat/AssistantHead";
 import PdfExport from "../editor/export/PdfExport";
 import { GdocsHost } from "../editor/gdocs/GdocsHost";
 import { StatusExtras, beforeSubmissionFor, rehearsalSupplementsFor } from "../editor/status/StatusExtras";
@@ -67,10 +70,10 @@ import { MarksHost } from "../editor/marks/MarksHost";
 import { SpellingHost } from "../editor/spelling/SpellingHost";
 import { HintsHost } from "../editor/hints/HintsHost";
 import { ReadAloudHost } from "../editor/read-aloud/ReadAloudHost";
+import { TypewriterHost } from "../editor/ogl-alati/TypewriterHost";
 import { CommentsHost } from "../editor/comments/CommentsHost";
-import { WritingSessionHost } from "../editor/writing-session/WritingSessionHost";
+import { QuietWritingSession } from "../editor/writing-session/WritingSessionHost";
 import { WritingPaceCard } from "../editor/writing-pace/WritingPaceCard";
-import { WritingPaceLine } from "../editor/writing-pace/WritingPaceLine";
 import { studentFeed } from "../editor/comments/student-feed";
 import { CommentCardHost } from "../editor/comments/CommentCard";
 import { ChapterMarks } from "../editor/left/ChapterMarks";
@@ -83,7 +86,7 @@ import { SheetToc } from "../editor/toc/SheetToc";
 import { SheetLiterature, type LiteratureEditor } from "../editor/bibliography/student/SheetLiterature";
 import { SheetAbbreviations, type AbbreviationsEditor } from "../editor/abbreviations/SheetAbbreviations";
 import type { TocEditor } from "../../../../editor-core/src/outline/index.ts";
-import { leftSectionsFor, RailFooter, StartWorkHost } from "../editor/left/LeftSectionsHost";
+import { leftSectionsFor, RailFooter, ResumeEntry, StartWorkHost } from "../editor/left/LeftSectionsHost";
 import { StartWork } from "./start-work/StartWork";
 import { StartWorkWorkspace } from "./start-work/StartWorkWorkspace";
 import { startWorkText } from "./start-work/messages.hr";
@@ -98,6 +101,10 @@ import { PublishedExerciseRubric } from "./rubric/PublishedExerciseRubric";
 import { PublishedAssessment } from "./rubric/PublishedAssessment";
 import { DirectEditSettingHost } from "./direct-edit-setting/DirectEditSetting";
 import { DialogsBHost } from "../editor/dialogs-b/DialogsBHost";
+import { ExportDialog } from "../editor/ogl-alati/ExportDialog";
+import { SentenceLengthDialog } from "../editor/ogl-alati/SentenceLengthDialog";
+import { SampleADialogsHost } from "../editor/ogl-naredbe-a/SampleADialogs";
+import { OglViewsHost } from "../editor/ogl-naredbe-b/OglViewsHost";
 import { WorkHistoryHost } from "../editor/work-history/WorkHistoryHost";
 import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { SubmittedWork } from "./submission/SubmittedWork";
@@ -220,16 +227,16 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const spreadsheet = pageKindOf(assignments, assignmentId) === "spreadsheet";
       const bar = <WorkspaceTopBar assignmentId={assignmentId} base={base} title={title} subtitle={subtitle}
         context={read.kind === "ready" ? workspaceContext(read) : null} dueAt={read.kind === "ready" ? workspaceDueAt(read) : null}
-        readOnly={frame.variant === "predano"} inert={frame.variant === "greska" || frame.variant === "prazno"} compact={frame.variant === "puno"}
+        readOnly={frame.variant === "predano"} inert={frame.variant === "greska" || frame.variant === "prazno"}
+        inertReason={frame.variant === "prazno" ? workText.notStarted : undefined} compact={frame.variant === "puno"}
         // The prototype's header carries the count (nf2.js header(): "Predaja rada" with its number and note).
         useBeforeCount={frame.variant === "puno" ? useBeforeCount : undefined} />;
-      // F4-EDI-R14: "Kako vidi nastavnik" leads to the student's own read-only view (no teacher data).
-      // WEB-2136: view mode, "samo naslovi" and panel widths, only where the panels are (the full editor).
+      // WEB-2136: "samo naslovi" and panel widths, only where the panels are (the full editor). ED-MENTOR-POGLED:
+      // the mentor's view is the top bar's "Mentor" on this page, not a separate route.
       const studentReplay = frame.variant === "puno" && kind === "text" && !spreadsheet && kept === null
         ? `${here}/reprodukcija` : undefined;
       const topBar = frame.variant !== "greska" && kind === "text" && !spreadsheet
-        ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}
-          teacherHref={frame.variant === "prazno" ? undefined : appHref(base, `/student/radni-prostor/${assignmentId}/kako-vidi-nastavnik`)}>
+        ? <ShellView editable={frame.variant === "puno"} historyAvailable={frame.variant === "puno"}>
             <TopBarEndSlot.Provider value={studentReplay ? <StudentReplayLink href={studentReplay} /> : null}>
               {bar}
             </TopBarEndSlot.Provider>
@@ -267,7 +274,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}
             triggers={({ documentId }) => <SourcesMention documentId={documentId} assignmentId={assignmentId}
               openOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/podrijetlo-teksta`))} />}
-            literature={({ documentId }) => <><LiteratureList /><BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} /></>}
+            literature={({ documentId }) => <LiteratureList assignmentId={assignmentId}
+              // ED-OGL-7: "Stanje literature" opens from the sample's "Uskladi literaturu", in its window.
+              sync={(close) => <BibliographyMount documentId={documentId} assignmentId={assignmentId} courseId={courseIdOf(assignments, assignmentId)} onClose={close} />} />}
             hostSections={{
               // ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the instructions and the rubric are the "Upute" view of Pregled.
               review: ({ editor, assignmentId: id, documentId }) => <PregledHost editor={editor} assignmentId={id} documentId={documentId} wordRange={wordRange}
@@ -277,6 +286,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   <PublishedAssessment key={documentId} documentId={documentId} here={here} /></>} />} />,
               // WEB-NUZ-MENTOR-1 (MK-1): the whole Mentor card above the round's actions in the "Mentor" tab.
               work: ({ editor, assignmentId: id, documentId, submitted }) => <>
+                {/* ED-OGL-5 (sample `entry resume`): back to the place the person stopped at. */}
+                <ResumeEntry workId={assignmentId} editor={editor} />
                 <MentorMount editor={editor} assignmentId={id} documentId={documentId} submitted={submitted}
                   replayHref={replayLink(appHref(base, `/student/radni-prostor/${assignmentId}/reprodukcija`), "mentor")}
                   onOrigin={() => router.push(nextPath(base, `/student/radni-prostor/${encodeURIComponent(id)}/podrijetlo-teksta`))} />
@@ -287,7 +298,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                 <RevisionActionsHost documentId={documentId} replayHref={studentReplay && replayLink(studentReplay, "mentor")} role="student" today={new Date().toISOString().slice(0, 10)} />
                 {/* ED-PROTO-JEDNAKO (H1): "Predaja rada" is a block of the work tab, as in the prototype, not a button of the top bar. */}
                 <DeclarationHost assignmentId={assignmentId} base={base} readOnly={submitted} />
-                <WorkSubmitEntry assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} />
+                <SubmitRow assignmentId={assignmentId} base={base} readOnly={submitted} useBeforeCount={useBeforeCount} onNavigate={(href) => router.push(href)} />
                 {/* WEB-PRILOZI-ISTR: the work's research attachments under "Predaja rada": the card reads its list once seen,
                     and growing below the block never moves it out of view. */}
                 <AttachmentsCard assignmentId={assignmentId} readOnly={submitted} onSignedOut={() => goToSignIn(here)} />
@@ -306,14 +317,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
                   documentId={documentId} here={here} session={session} />}
               </>,
               // ED-09 (NF2-P9): the assignment's rules under the Asistent card.
-              assistant: ({ submitted, signedOut, scope }) => <>
+              assistant: ({ editor: assistEditor, submitted, signedOut, scope }) => <>
+                <AssistantHead />
+                <AssistantGuidance editor={assistEditor} assignmentId={assignmentId} />
                 <AssistantChat assignmentId={assignmentId} scope={scope} readOnly={submitted || signedOut} />
                 <AssistantRules assignmentId={assignmentId} base={base} />
               </>,
-              // ED-77: "Sesija pisanja" at the foot of the right panel, kept on this device under the person's scope.
-              footer: ({ editor, scope, submitted, signedOut }) => submitted || signedOut ? null
-                : <><WritingPaceLine assignmentId={assignmentId} here={here} />
-                  <WritingSessionHost editor={editor} scope={scope} workId={assignmentId} readOnly={false} /></>,
               // ED-71: "Prikaz › Sadržaj na listu" puts the table of contents on the sheet above the text.
               // ED-79: "Dijelovi rada › Popis kratica" puts the list of abbreviations under it.
               sheetTop: ({ editor, scope, documentId }) => <>
@@ -329,13 +338,16 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               // This is the current student's assignment, never infer an author for an offline frame.
               workAuthor: kept !== null ? null : displayName ?? null,
               workKind: workKindLabel(read.workType),
-              footer: <RailFooter range={frame.range} dueAt={read.dueAt} />,
+              footer: <RailFooter range={frame.range} dueAt={read.dueAt} workId={assignmentId} />,
               // STUD-2 (package `.asideTitle`): the session's institution with the work's kind, then the course; no card without the institution.
               faculty: institution ? { title: institution, kind: workKindLabel(read.workType), program: read.course || undefined, href: appHref(base, "/student/moji-radovi") } : null,
-              chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} /> })}
+              chapterMarks: (headingId, words, show) => <ChapterMarks workId={assignmentId} headingId={headingId} words={words} show={show} feed={feed} /> })}
             renderPdf={(version) => <PdfExport assignmentId={assignmentId} version={version} here={`/student/radni-prostor/${assignmentId}`} />}
             sessionControls={({ scope, session, documentId }) => <>
               <EditorSessionControls scope={scope} session={session} assignmentId={assignmentId} documentId={documentId} />
+              {/* ED-77, ED-OGL: "Sesija pisanja" has no row in the right panel (the sample has none); "Pronađi alat" asks it,
+                  the rail's "Današnji cilj" shows it. Kept on this device under the person's scope. */}
+              <QuietWritingSession scope={scope} workId={assignmentId} />
               {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
               <PasteSourceHost documentId={documentId} />
               {/* ED-108: after a paste, "Zalijepljeno. Što je ovo?": a quote, a source note, the stash or the text as it is. */}
@@ -345,6 +357,12 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               {/* ED-PREDAJA: "Predaja rada" opens the prototype's dialog (Provjera, Izjava, Potvrda) over step 4's submission. */}
               <SubmitDialogHost assignmentId={assignmentId} title={read.title} workState={read.workState} dueAt={read.dueAt} extendedDueAt={read.extendedDueAt ?? null} />
               <DialogsBHost workId={assignmentId} />
+              <ExportDialog title={read.title} />
+              <SentenceLengthDialog />
+              {/* ED-OGL-3a: Stil odlomka, Redoslijed poglavlja, Podaci o radu and Što vidi mentor? of the palette. */}
+              <SampleADialogsHost facts={{ title, author: kept !== null ? null : displayName ?? null, kind: workKindLabel(read.workType) ?? null,
+                course: read.course || null, institution: institution ?? null, dueAt: read.dueAt ?? null }} />
+              <OglViewsHost />
               <ImportHost documentId={documentId} />
               <RulesHost role="student" assignmentId={assignmentId} />
               <MarksHost workId={documentId} />
@@ -354,6 +372,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
               <CommentCardHost documentId={documentId} session={session} feed={feed} />
               <HintsHost scope={scope} workId={documentId} />
               <ReadAloudHost />
+              <TypewriterHost />
               {/* EDI-R16: the "Započnite rad" wizard lives here, outside the closable Napredak section, so its dialog is never hidden. */}
               <StartWorkHost workId={assignmentId} />
             </>} />
@@ -364,7 +383,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
         return setShown({ kind: "page", node: <StartWorkWorkspace assignmentId={assignmentId} base={base} title={read.title}
           byline={{ kind: workKindLabel(read.workType), institution, course: read.course, author: kept === null ? displayName : null }}
           header={topBar} headerNote={practiceNote} onOpened={() => setAttempt((n) => n + 1)}
-          status={<FrameStatus chip={<SaveState state="LOCAL_DURABLE" label={workText.newWork} />} length={length} withNet />} /> });
+          range={frame.range} profile={institutionSlug ? institutionSlug.toUpperCase() : null} /> });
       }
       const submission = frame.variant === "predano"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
@@ -447,7 +466,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
 }
 
 /** V18-22-R02 (V20-11, V20-14): the list of literature in the institution's style, under the sources of the work. */
-function BibliographyMount({ documentId, assignmentId, courseId }: { documentId: string; assignmentId: string; courseId: string | null }) {
+function BibliographyMount({ documentId, assignmentId, courseId, onClose }: { documentId: string; assignmentId: string; courseId: string | null; onClose: () => void }) {
   const editor = useLocalEditor();
-  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} importElsewhere /> : null;
+  // ED-OGL-7: drawn inside the "Uskladi literaturu" window of the right panel's Izvori.
+  return editor ? <StudentBibliographyHost documentId={documentId} editor={editor} assignmentId={assignmentId} courseId={courseId} inWindow={{ onClose }} /> : null;
 }

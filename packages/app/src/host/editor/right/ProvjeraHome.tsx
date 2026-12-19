@@ -6,12 +6,12 @@
 import { useMemo } from "react";
 
 import { requestDialog, useDialogOffered } from "@/components/editor/commands/dialog-request";
+import { Entry, IconButton, InfoBox, Note, QuietButton, Row, TitleRow } from "../../../../../../src/components/editor/panels/parts";
 import type { ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line";
 import { holePositions } from "../praznine/holes";
 import { provjeraHr as p, thousands } from "./messages.hr";
 import { scopeAndWholeCounts, rangeStanding, WHOLE } from "./pregled-model";
-import styles from "./ProvjeraHome.module.css";
 import { useSettledValue } from "./use-settled-value";
 
 export type ProvjeraTarget = "nacrt" | "provjere" | "navodi";
@@ -57,58 +57,32 @@ export function provjeraRows(doc: ReviewDoc, holes: number, wordRange: Range): R
   ];
 }
 
-const Chevron = () => <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>;
-const Cap = () => (
-  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21.42 10.92a1 1 0 0 0-.02-1.84L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.83l8.57 3.91a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
-  </svg>
-);
-const Mark = ({ ok }: { ok: State }) => (
-  <svg aria-hidden="true" className={styles.state} data-state={ok === null ? "info" : ok ? "ok" : "open"} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    {ok === null ? <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>
-      : ok ? <><circle cx="12" cy="12" r="9" /><path d="m8.5 12.3 2.4 2.4 4.6-4.9" /></>
-        : <circle cx="12" cy="12" r="9" strokeDasharray="2.6 3.2" />}
-  </svg>
-);
-
-const NoteInfo = () => (
-  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
-);
-
-const Clipboard = () => (
-  <svg aria-hidden="true" className={styles.state} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-    <rect width="8" height="4" x="8" y="2" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" />
-  </svg>
-);
-
+/**
+ * The sample's `checkPane` (faculties.js): titleRow with Lekta and the rules icon, infoBox, one `entry` per check with the
+ * state glyph (CircleCheck, Info, CircleDashed), `note`, then `row('rehearsal', 'ClipboardCheck', ...)`. Same parts as the
+ * other sample panels (panels/parts); the caller wraps this in `data-ogl`.
+ */
 export function ProvjeraHome({ doc, pmDoc, wordRange, restMs, onOpen, onOpenGroup }: { doc: ReviewDoc; pmDoc: Parameters<typeof holePositions>[0]; wordRange: Range; restMs: number; onOpen: (view: ProvjeraTarget) => void; onOpenGroup?: (id: ProvjeraGroup) => void }) {
   const lekta = useDialogOffered("lekta");
+  const rulesOffered = useDialogOffered("rules");
   const settled = useSettledValue(doc, restMs);
   const holes = useMemo(() => holeCount(pmDoc), [pmDoc]);
   const rows = useMemo(() => provjeraRows(settled, holes, wordRange), [settled, holes, wordRange]);
   const open = rows.filter((row) => row.ok === false).length;
   return (
-    <div className={styles.root} data-provjera="">
-      <div className={styles.head}><h3>{p.title}</h3>{lekta
-        ? <button type="button" className={styles.cap} data-bare="" aria-haspopup="dialog" onClick={() => requestDialog("lekta")}><Cap /> Lekta</button>
-        : <span title={p.rules} className={styles.cap}><Cap /></span>}</div>
-      <div className={styles.card} data-provjera-count={open}><b>{open > 0 ? p.toReview(open) : p.nothingOpen}</b><p>{p.cardText}</p></div>
-      <ul className={styles.list}>
-        {rows.map((row) => (
-          <li key={row.id}>
-            <button type="button" data-bare="" data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)} className={styles.row} onClick={() => (row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))}>
-              <Mark ok={row.ok} />
-              <span className={styles.text}><b>{row.title}</b><small>{row.text}</small></span>
-              <Chevron />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <p className={styles.note} data-provjera-note=""><NoteInfo />{p.note}</p>
-      <button type="button" data-bare="" data-provjera-row="rehearsal" className={styles.row} onClick={() => onOpenGroup?.("rehearsal")}>
-        <Clipboard />
-        <span className={styles.text}><b>{p.rehearsal}</b></span>
-      </button>
+    <div data-provjera="">
+      <TitleRow title={p.title}>
+        {lekta && <QuietButton aria-haspopup="dialog" onClick={() => requestDialog("lekta")}>Lekta</QuietButton>}
+        {rulesOffered && <IconButton icon="GraduationCap" label={p.rules} onClick={() => requestDialog("rules")} />}
+      </TitleRow>
+      <InfoBox title={open > 0 ? p.toReview(open) : p.nothingOpen} data-provjera-count={open}>{p.cardText}</InfoBox>
+      {rows.map((row) => (
+        <Entry key={row.id} icon={row.ok === null ? "Info" : row.ok ? "CircleCheck" : "CircleDashed"} title={row.title} hint={row.text}
+          data-provjera-row={row.id} data-ok={row.ok === null ? "info" : String(row.ok)}
+          onClick={() => (row.open === "work" || row.open === "pageFormat" || row.open === "rehearsal" ? onOpenGroup?.(row.open) : onOpen(row.open))} />
+      ))}
+      <Note>{p.note}</Note>
+      <Row icon="ClipboardCheck" title={p.rehearsal} onClick={() => onOpenGroup?.("rehearsal")} />
     </div>
   );
 }

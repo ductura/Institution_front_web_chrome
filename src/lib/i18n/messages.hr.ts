@@ -59,8 +59,8 @@ export const editorPanelLayoutsHr = {
   descriptions: {
     left: {
       a: "Sva poglavlja i potpoglavlja u jednom popisu; opcije poglavlja na ⋯.",
-      b: "Struktura, Prikazi, Odloženo i Napredak kao kartice; opcije ispod aktivnog poglavlja.",
-      c: "Prvo samo poglavlja; klik otvara poglavlje s opcijama i potpoglavljima.",
+      b: "Ispod poglavlja Struktura, Bilješke i Povijest kao kartice.",
+      c: "Ispod poglavlja Struktura, Bilješke i Povijest; svaki otvara svoju stranicu.",
     },
     right: {
       a: "Kartice u jednom redu: Mentor, Izvori, Pregled, Rad, Pomoćnik.",
@@ -72,17 +72,9 @@ export const editorPanelLayoutsHr = {
     requirements: "Zahtjevi", figures: "Prikazi i fusnote", stash: "Odloženo",
     progress: "Napredak", deadlines: "Rokovi", thread: "Nit rada", history: "Povijest dokumenta",
   },
-  /** Prototype rail.js `railB`: the flat tab strip says "Prikazi", not the accordion's "Prikazi i fusnote (n)". */
   stashCount: (n: number) => `${n} odloženo`,
-  leftTabShort: { figures: "Prikazi", thread: "Nit" },
   structureHeading: "Sadržaj rada",
-  allChapters: "‹ Sva poglavlja",
-  /** Prototype rail.js `railC` drill. */
-  cursorIn: (chapter: string) => `Kursor je u poglavlju ${chapter} ›`,
-  addSubchapter: "+ Dodaj podnaslov",
-  moreActions: "Više radnji ⋯",
   subchapters: "Potpoglavlja",
-  noSubchapters: "Poglavlje nema potpoglavlja.",
   collapseAll: "Sklopi sve",
   expandAll: "Rasklopi sve",
   /** ED-PROTO-JEDNAKO (L3): the prototype's ≡ and ⧉ in the head of "Struktura" (rail.js `headBar`). */
@@ -1561,8 +1553,8 @@ export const hr = {
       list: {
         search: "Traži među izvorima ({n})",
         searchHint: "Traži izvore",
-        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom + Izvor.",
-        none: "U radu još nema izvora. Dodajte ga gumbom + Izvor ili ga uvezite.",
+        noMatch: "Nema izvora s tim nazivom. Dodajte ga gumbom Novi izvor.",
+        none: "U radu još nema izvora. Dodajte ga gumbom Novi izvor ili ga uvezite.",
         here: "U ovom poglavlju ({n})",
         elsewhere: "Ostali izvori ({n})",
         hereNone: "U ovom poglavlju još nema navoda. Upišite @ u tekstu ili odaberite Citiraj uz izvor.",
@@ -1574,6 +1566,11 @@ export const hr = {
         summary: "{total} u popisu, citirano {cited}, nije citirano {uncited}",
         origin: "Obvezna literatura kolegija: {mandatory}, preporučeno: {recommended}",
         tags: { mandatory: "obvezna literatura", recommended: "preporučeno" },
+        // ED-OGL-5 (sample `sourcesPane`): the card of a source.
+        kindFallback: "Izvor",
+        insertCite: "Umetni navod",
+        details: "Detalji",
+        uses: (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "navod" : "navoda"}`,
       },
     },
     instructionsEmpty: "Upute zadatka prikazuju se ovdje.",
@@ -3127,7 +3124,7 @@ export const hr = {
   },
 } as const;
 
-type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
+type Widen<T> = { readonly [K in keyof T]: T[K] extends string ? string : T[K] extends (...args: never[]) => unknown ? T[K] : Widen<T[K]> };
 
 /** The shape every language table has to fill. */
 export type Messages = Widen<typeof hr>;

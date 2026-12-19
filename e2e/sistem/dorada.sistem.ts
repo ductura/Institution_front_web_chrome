@@ -125,6 +125,8 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
     const sheet = student.locator('dialog[data-drawer-side="right"]');
     await sheet.locator('.mentor-tab__plan').click();
+    // The plan row opens a short window first; the shared plan itself opens from its button (sample-work flow).
+    await student.getByRole('dialog', { name: 'Plan dorade' }).getByRole('button', { name: /Otvori zajednički plan/ }).click();
     const shared = sheet.getByRole('region', { name: 'Zajednički plan' });
     await shared.getByText('Zajednički plan dorade').click();
     await shared.locator('summary').filter({ hasText: comment }).click();

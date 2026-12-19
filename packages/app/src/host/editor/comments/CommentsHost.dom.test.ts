@@ -17,9 +17,12 @@ import { CommentCardHost } from "./CommentCard";
 import { studentFeed } from "./student-feed";
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
+import { openMore, pickMore } from "./more-window.test-utils";
 import { ANCHOR, ORIGIN, fakeRoute } from "./fake-route.test";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
 vi.mock("@/components/editor/LocalDocument", () => ({
@@ -229,23 +232,23 @@ describe("CommentsHost (student)", () => {
     try {
       await act(async () => { root?.render(h(CommentsHost, { editor, replayHref: "/student/radni-prostor/x/reprodukcija", documentId: "doc-demo-1", session: null, submitted: false })); });
       await show([intro, anchored, methods, duplicate], intro.id);
-      await press(t.scopeChapter);
+      await pickMore(t.scope, "chapter");
       expect(thread()?.getAttribute("data-cid")).toBe(id);
       expect(thread()?.textContent).not.toContain(t.textGone);
 
       expect(thread()?.querySelector("a[data-comment-replay]")?.getAttribute("href"))
         .toBe("/student/radni-prostor/x/reprodukcija?odlomak=" + nodeId + "&nit=" + id);
-      await show([intro, duplicate, methods, anchored], intro.id);
-      expect(thread()).toBeUndefined();
+      await show([intro, duplicate, methods, anchored], intro.id);      expect(thread()).toBeUndefined();
       await act(async () => { editor.commands.setTextSelection(editor.state.doc.content.size - 2); });
-      expect(host.textContent).toContain("2. Metoda");
+      await openMore();
+      expect(host.querySelector("dialog [data-more-where]")?.textContent).toBe("2. Metoda");
       expect(thread()?.getAttribute("data-cid")).toBe(id);
       await press(t.show);
       const { from, to, $from } = editor.state.selection;
       expect($from.parent.attrs.nodeId).toBe(nodeId);
       expect(editor.state.doc.textBetween(from, to)).toBe(ANCHOR.quote);
 
-      await press(t.scopeWork);
+      await pickMore(t.scope, "work");
       await show([intro, duplicate, methods, paragraph(nodeId, passage + " " + passage)], methods.id);
       expect(thread()?.textContent).toContain(t.textGone);
       expect(button(host, t.show)).toBeUndefined();

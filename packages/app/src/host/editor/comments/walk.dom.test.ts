@@ -4,12 +4,15 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { requestCommentMore } from "./comment-more";
 import { CommentsPanel } from "./CommentsPanel";
 import { FAKE_COMMENTS, fakeCommentsPort } from "./fake-port";
 import { commentsHr as t } from "./messages.hr";
 import type { CommentsPort, Place, Role } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 describe("ED-78 Riješi redom", () => {
   let root: Root | undefined;
@@ -25,7 +28,9 @@ describe("ED-78 Riješi redom", () => {
     });
     return { host, jumps };
   };
-  const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
+  // An entry of the "⋯" window (MoreWindow) is named by its <b>.
+  const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label || b.querySelector(":scope > span > b")?.textContent === label) as HTMLButtonElement | undefined;
+  const inMore = async (label: string) => { await act(async () => { requestCommentMore(); }); return button(label); };
   const press = async (label: string) => { await act(async () => { button(label)!.click(); }); };
   const type = async (value: string) => {
     const field = document.querySelector("textarea") as HTMLTextAreaElement;
@@ -39,6 +44,7 @@ describe("ED-78 Riješi redom", () => {
     const port = fakeCommentsPort();
     const { host, jumps } = await mount(port);
     // The praise asks for nothing, so two of the three comments are walked.
+    await inMore(t.walk.start(2));
     await press(t.walk.start(2));
     expect(host.textContent).toContain(t.walk.at(1, 2));
     expect(host.querySelector("li[data-cid]")).toBeNull();
@@ -65,23 +71,25 @@ describe("ED-78 Riješi redom", () => {
     expect(writeText).toHaveBeenCalledWith(summary);
     await press(t.walk.close);
     expect(host.querySelectorAll("li[data-cid]").length).toBe(3);
-    expect(button(t.walk.start(1))).toBeDefined();
+    expect(await inMore(t.walk.start(1))).toBeDefined();
   });
 
   it("a comment resolved without a note is listed as resolved, and Završi goes back to the list", async () => {
     const port = fakeCommentsPort();
     const { host } = await mount(port);
+    await inMore(t.walk.start(2));
     await press(t.walk.start(2));
     await press(t.walk.done);
     expect(port.all().find((c) => c.id === "c1")!.replies).toEqual([]);
     await press(t.walk.end);
     expect(host.querySelectorAll("li[data-cid]").length).toBe(3);
-    expect(button(t.walk.start(1))).toBeDefined();
+    expect(await inMore(t.walk.start(1))).toBeDefined();
   });
 
   it("a failed step keeps what was typed and stays on the comment", async () => {
     const port = { ...fakeCommentsPort(), setResolved: async () => ({ kind: "rejected" as const }) };
     const { host } = await mount(port);
+    await inMore(t.walk.start(2));
     await press(t.walk.start(2));
     await type("Popravljeno.");
     await press(t.walk.done);
@@ -92,10 +100,10 @@ describe("ED-78 Riješi redom", () => {
 
   it("is offered only to the student, before submission, while something is open", async () => {
     await mount(fakeCommentsPort(), "teacher");
-    expect(button(t.walk.start(2))).toBeUndefined();
+    expect(await inMore(t.walk.start(2))).toBeUndefined();
     act(() => root?.unmount()); document.body.innerHTML = "";
     await mount(fakeCommentsPort(), "student", true);
-    expect(button(t.walk.start(2))).toBeUndefined();
+    expect(await inMore(t.walk.start(2))).toBeUndefined();
     act(() => root?.unmount()); document.body.innerHTML = "";
     await mount(fakeCommentsPort([FAKE_COMMENTS[2]!]));
     expect([...document.querySelectorAll("button")].some((b) => b.textContent?.startsWith(t.walk.group))).toBe(false);

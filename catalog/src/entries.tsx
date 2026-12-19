@@ -48,6 +48,7 @@ import { calmEntries } from "./calm";
 import { submissionStepEntries } from "./submission-step";
 import { formPartsEntries } from "./form-parts";
 import { coverCardEntries } from "./cover-card";
+import { editorOglEntries } from "./editor-ogledni";
 import { provenanceShareEntries } from "./provenance-share";
 import { problemReportEntries } from "./problem-report";
 import { eventDisputeEntries } from "./event-dispute";
@@ -1097,6 +1098,7 @@ const proofFrame = { x: 40, y: 60, width: 420, height: 110 };
 
 export const SCREEN_ENTRIES = {
   ...coverCardEntries,
+  ...editorOglEntries,
   AppShell: {
     prazno: () => <AppShell navId="bocna-navigacija-1" role={null} scope={null} crumbs={[]} ownMain>{page}</AppShell>,
     učitavanje: () => <AppShell navId="bocna-navigacija-2" role="student" scope={SCOPE} current="/student/moji-zadaci" crumbs={work} ownMain><p role="status">{t.student.loading}</p></AppShell>,

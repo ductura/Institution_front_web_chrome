@@ -36,8 +36,8 @@ it("accepts only plain text files", () => {
 
 it("renders the notice, the declaration and the file input", () => {
   const html = renderToStaticMarkup(<ImportTextDialog onImport={() => {}} onClose={() => {}} />);
-  expect(html).toContain("Uvoz postojećeg teksta");
+  expect(html).toContain("Uvezi tekst");
   expect(html).toContain("Potvrđujem da je ovo moj tekst");
   expect(html).toContain('accept=".txt,.md,text/plain,text/markdown"');
-  expect(html).toContain("Uvezi na kraj rada");
+  expect(html).toContain("Umetni tekst");
 });

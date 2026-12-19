@@ -116,7 +116,7 @@ async function open(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
-  // The "Prvi koraci" guide opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
+  // The "Vodič" tour opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
   await skipGuide(page);
   await editor.click();
   await page.keyboard.press("Control+End");

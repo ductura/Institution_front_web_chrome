@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { Button, Dialog } from "@ductura/ui";
 
+import { OglButton, OglCheck, OglField, OglFoot, OglModal } from "@/components/editor/ogl-modal/OglModal";
 import { dialogOffered, requestDialog, useDialogRequest } from "../../../../../../src/components/editor/commands/dialog-request.ts";
 import { requestFocusMode } from "../../../../../../src/components/editor/layout-prefs/focus-mode.ts";
 import { useLocalEditorIfAny, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { withSelfNote } from "../assist";
+import { docParts } from "../ogl-alati/doc-parts";
+import { countWorkWords } from "../ogl-alati/word-count";
 import { useWritingNotes } from "../left/LeftSectionsHost";
 import { useWorkSnapshot } from "../left/use-left";
 import { dialogsBHr as t } from "./messages.hr";
@@ -20,9 +23,13 @@ const nf = new Intl.NumberFormat("hr-HR");
 /** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
 export function StatsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const snapshot = useWorkSnapshot();
-  const words = useLocalWordsIfAny() ?? snapshot.total;
+  const fallbackWords = useLocalWordsIfAny() ?? snapshot.total;
   const editor = useLocalEditorIfAny();
-  const characters = editor && !editor.isDestroyed ? editor.state.doc.textContent.length : 0;
+  // ED-OGL-7: one counting rule (ogl-alati/word-count), only while the dialog is open.
+  const parts = open && editor && !editor.isDestroyed ? docParts(editor.getJSON()) : null;
+  const counted = parts ? countWorkWords(parts.blocks, parts.footnotes) : null;
+  const words = counted?.words ?? fallbackWords;
+  const characters = counted?.chars ?? 0;
   const go = (pos: number) => {
     onClose();
     if (!editor || editor.isDestroyed) return;
@@ -79,18 +86,28 @@ export function TimerDialog({ open, running, left, onStart, onStop, onClose }: {
 }) {
   const [minutes, setMinutes] = useState(25);
   const [hide, setHide] = useState(true);
+  if (!open) return null;
+  // ED-OGL-7: the sample's `timerDialog` (tools.js:139): running = h2#timeLeft + soft "Zaustavi" (Square); else the minutes field,
+  // the "Sakrij panele za pisanje" check and a footer with a primary "Pokreni" (Play).
   return (
-    <Dialog open={open} sheet title={t.timer.title} onClose={onClose}
-      actions={running
-        ? <Button tone="primary" onClick={() => { onStop(); onClose(); }}>{t.timer.stop}</Button>
-        : <Button tone="primary" onClick={() => { onStart(Math.min(240, Math.max(1, minutes || 25)), hide); onClose(); }}>{t.timer.start}</Button>}>
-      {running ? <h2 className={styles.left}>{clock(left)}</h2> : <>
-        <label className={styles.field}>{t.timer.minutes}
-          <input type="number" min={1} max={240} value={minutes} onChange={(e) => setMinutes(Number(e.currentTarget.value))} />
-        </label>
-        <label className={styles.check}><input type="checkbox" checked={hide} onChange={(e) => setHide(e.currentTarget.checked)} />{t.timer.hidePanels}</label>
-      </>}
-    </Dialog>
+    <OglModal title={t.timer.title} onClose={onClose}>
+      {running ? (
+        <>
+          <h2 id="timeLeft">{clock(left)}</h2>
+          <OglButton kind="soft" icon="Square" onClick={() => { onStop(); onClose(); }}>{t.timer.stop}</OglButton>
+        </>
+      ) : (
+        <>
+          <OglField name={t.timer.minutes}>
+            <input type="number" min={1} max={240} value={minutes} onChange={(e) => setMinutes(Number(e.currentTarget.value))} />
+          </OglField>
+          <OglCheck label={t.timer.hidePanels} checked={hide} onChange={() => setHide(!hide)} />
+          <OglFoot>
+            <OglButton kind="primary" icon="Play" onClick={() => { onStart(Math.min(240, Math.max(1, minutes || 25)), hide); onClose(); }}>{t.timer.start}</OglButton>
+          </OglFoot>
+        </>
+      )}
+    </OglModal>
   );
 }
 
@@ -116,6 +133,13 @@ export function DialogsBHost({ workId }: { workId: string }) {
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, [deadline, focused]);
+  // Sample `timerDialog`: the remaining time stands in the tab title while the countdown runs.
+  useEffect(() => {
+    if (deadline === null) return undefined;
+    const before = document.title;
+    document.title = `${clock(left)} ${before}`;
+    return () => { document.title = before; };
+  }, [deadline, left]);
   const stop = () => { setDeadline(null); if (focused) { requestFocusMode(); setFocused(false); } };
   return (
     <>

@@ -136,15 +136,12 @@ export function ImportHost({ documentId, api }: Props) {
     </>
     : state.step === "reading"
       ? <Button tone="quiet" onClick={close}>{t.cancel}</Button>
-      : <>
-        <Button tone="quiet" onClick={close}>{t.close}</Button>
-        <Button onClick={() => void run()}>{t.run}</Button>
-      </>;
+      : <Button onClick={() => void run()}>{t.run}</Button>;
   return (
     <>
       <span role="status" className="sr-only">{done}</span>
       {open && (
-        <Dialog open title={t.title} onClose={close} actions={actions}>
+        <Dialog open sheet title={t.title} onClose={close} actions={actions}>
           <p>{t.note}</p>
           {state.step === "notebook" ? <>
             <section aria-labelledby="uvoz-pregled" data-import-preview="">

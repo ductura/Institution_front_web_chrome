@@ -1,6 +1,7 @@
 import { returnStatus } from "../../../../../../../src/client/return-for-revision.ts";
 import type { RevisionRequest } from "../../../../../../../src/client/revision-requests.ts";
 import { sendRevisionStatus } from "../../../../../../../src/client/revision-send.ts";
+import type { MyChangesRead } from "../../comments/my-changes.tsx";
 
 /** What the review cards decide from the revision requests the server listed. */
 export type RoundView =
@@ -28,10 +29,27 @@ export function roundNotice(view: RoundView, role: "student" | "teacher", templa
   return role === "teacher" && view.kind === "teacher-turn" ? template.replace("{n}", String(view.round)) : null;
 }
 
-/** The single "Usporedi s …" menu offers sent versions only, newest first, never the current one. */
-export function compareOptions(versions: readonly { kind: "submission" | "checkpoint"; revision: number }[]): number[] {
-  return versions.filter((version) => version.kind === "submission").map((version) => version.revision)
-    .sort((a, b) => b - a);
+/** What the comparison row says under its title, from one read of the last two sent versions. */
+export type ChangesLine =
+  | { kind: "loading" | "none-sent" | "one-sent" | "forbidden" | "unavailable" }
+  | { kind: "count"; n: number };
+
+/** The number of changed blocks between the last two sent versions; a refusal is never shown as "no changes". */
+export function changesLine(read: MyChangesRead | null): ChangesLine {
+  if (read === null) return { kind: "loading" };
+  if (read.kind === "forbidden") return { kind: "forbidden" };
+  if (read.kind !== "ready") return { kind: "unavailable" };
+  const { fromRevision, toRevision, blocks } = read.snapshot;
+  if (toRevision === null) return { kind: "none-sent" };
+  if (fromRevision === null) return { kind: "one-sent" };
+  return { kind: "count", n: blocks.filter((block) => block.change !== "unchanged").length };
+}
+
+/** Croatian plural of "izmjena": 1 izmjena, 2-4 izmjene, 5-20 izmjena, 21 izmjena. */
+export function changesText(n: number): string {
+  const last = n % 10, tens = n % 100;
+  if (n === 0) return "Nema izmjena";
+  return `${n} ${last === 1 && tens !== 11 ? "izmjena" : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? "izmjene" : "izmjena"}`;
 }
 
 /** Port of the two actions the contract extract does not carry yet; `null` means unavailable. */

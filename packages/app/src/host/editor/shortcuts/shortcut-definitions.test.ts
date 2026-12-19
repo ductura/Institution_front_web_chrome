@@ -32,7 +32,7 @@ describe("editor shortcut definitions (WEB-1908)", () => {
   it("lists the prototype's remaining keys, all of them bound (ED-CIJELI, owner decision 3)", () => {
     const all = shortcutListGroups(true).flatMap((g) => g.items);
     const keysOf = (id: string) => all.find((i) => i.id === id)?.keys;
-    expect(keysOf("comment")).toBe("Ctrl+Alt+M");
+    expect(keysOf("comment")).toBe("Ctrl+Alt+M ili Alt+M");
     expect(keysOf("cleanText")).toBe("Ctrl+Alt+H");
     expect(keysOf("contextMenu")).toBe("Shift+F10");
     expect(keysOf("citeKey")).toBe("@");

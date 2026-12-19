@@ -24,7 +24,7 @@ it("requires both server confirmation for this work and the atom types", () => {
   const legacy = new Schema({ nodes: blocks });
   expect(supportsAcademicAtoms(legacy, 3)).toBe(false);
   expect(supportsAcademicAtoms(legacy, 4)).toBe(false);
-  for (const version of [undefined, 1, 2, 5]) {
+  for (const version of [undefined, 1, 2, 6]) { // ED-OGL-POPISI: a confirmed v5 work takes the atoms too
     expect(insertAcademicAtom(stateAt("paragraph"), version, "footnote", { text: "Ogledna fusnota" })).toBeNull();
   }
 });

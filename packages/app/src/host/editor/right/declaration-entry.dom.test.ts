@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action";
 import { DeclarationHost } from "./DeclarationEntry";
+import { declarationEntryHr } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
@@ -30,9 +31,24 @@ describe("declaration dialog entry (ED-CIJELI D78)", () => {
     for (let n = 0; n < 50 && opened() === 0; n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     expect(opened()).toBe(1);
   });
-  it("offers no button once the work is submitted", async () => {
+  it("is one row (icon, title, hint, chevron) that opens the dialog on click and can be focused", async () => {
+    await mount(false);
+    const row = document.querySelector("[data-declaration-entry] button") as HTMLButtonElement;
+    expect(row.disabled).toBe(false);
+    expect(row.querySelectorAll("svg")).toHaveLength(2);
+    expect(row.querySelector("b")?.textContent).toBe(declarationEntryHr.title);
+    expect(row.querySelector("small")?.textContent).toBe(declarationEntryHr.hint);
+    row.focus();
+    expect(document.activeElement).toBe(row);
+    await act(async () => { row.click(); });
+    for (let n = 0; n < 50 && opened() === 0; n += 1) await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(opened()).toBe(1);
+  });
+  it("offers no way to open it once the work is submitted: the row is disabled and says so", async () => {
     await mount(true);
-    expect(document.querySelector("[data-declaration-entry] button")).toBeNull();
+    const row = document.querySelector("[data-declaration-entry] button") as HTMLButtonElement;
+    expect(row.disabled).toBe(true);
+    expect(row.querySelector("small")?.textContent).toBe(declarationEntryHr.submitted);
   });
   it("ignores the palette's request once the work is submitted", async () => {
     await mount(true);

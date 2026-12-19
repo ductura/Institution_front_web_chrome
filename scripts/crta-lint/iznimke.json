@@ -1,11 +1,5 @@
 [
   {
-    "datoteka": "packages/app/src/host/editor/assistant-chat/AssistantChat.module.css",
-    "broj": 1,
-    "vrsta": "editor-STUD-4",
-    "razlog": "Kartica upozorenja u pomoćniku editora; čisti STUD-4."
-  },
-  {
     "datoteka": "packages/app/src/host/editor/hints/Hints.module.css",
     "broj": 1,
     "vrsta": "editor-STUD-4",

@@ -1434,6 +1434,11 @@ const en = {
         summary: "{total} in the list, cited {cited}, not cited {uncited}",
         origin: "Course reading list: {mandatory}, recommended: {recommended}",
         tags: { mandatory: "required reading", recommended: "recommended" },
+        // ED-OGL-5 (sample `sourcesPane`): the card of a source.
+        kindFallback: "Source",
+        insertCite: "Insert citation",
+        details: "Details",
+        uses: (n: number) => `${n} ${n === 1 ? "citation" : "citations"}`,
       },
     },
     instructionsEmpty: "The assignment instructions are shown here.",

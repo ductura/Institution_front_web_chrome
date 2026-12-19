@@ -18,7 +18,7 @@ describe("no direct API in the attachments", () => {
     expect(read("../../student/WorkEditorPage.tsx")).toMatch(/<SubmittedAttachments assignmentId=\{assignmentId\}/);
     // Under "Predaja rada": the card grows once it is seen, and the block above it must stay where it is.
     const page = read("../../student/WorkEditorPage.tsx");
-    expect(page.indexOf("<AttachmentsCard ")).toBeGreaterThan(page.indexOf("<WorkSubmitEntry "));
+    expect(page.indexOf("<AttachmentsCard ")).toBeGreaterThan(page.indexOf("<SubmitRow "));
     expect(read("../../teacher/n07/ReceiptPage.tsx")).toMatch(/<MentorAttachments assignmentId=\{input\.assignmentId\} studentId=\{input\.studentId\}/);
   });
 });

@@ -4,13 +4,14 @@
 // dira dokument: shell daje povratne pozive koji primjenjuju izmjenu.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Button, Dialog, Popover, Select, TextArea } from "@ductura/ui";
+import { Button, Dialog, Popover } from "@ductura/ui";
 import type { Node as PmNode } from "@tiptap/pm/model";
 
 import type { FootnotePreviewTarget } from "@/components/editor/footnotes/useV3EditorDialogs";
 import { crossReferenceTargets, prepareFootnoteText } from "./footnote-model";
 import { crossReferenceHr as cr, footnoteHr as t } from "./messages.hr";
 import styles from "./FootnoteHost.module.css";
+import ogl from "../shell/ogl-dialog.module.css";
 
 type Note = { readonly number: number; readonly text: string };
 
@@ -60,9 +61,9 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
   }
 
   return (
-    <Dialog open title={showField ? t.title : title} error={error} onClose={props.onClose}
+    <Dialog open sheet title={showField ? t.title : title} error={error} onClose={props.onClose}
       actions={<>
-        <Button tone="quiet" onClick={props.onClose}>{showField ? t.cancel : t.close}</Button>
+        {showField && <Button tone="quiet" onClick={props.onClose}>{t.cancel}</Button>}
         {showField &&
           <Button disabled={prepared === null || (props.mode === "insert" && prepared === "")}
             onClick={() => {
@@ -78,8 +79,10 @@ export function FootnoteDialogHost(props: FootnoteDialogHostProps) {
         </>}
       </>}>
       {showField
-        ? <TextArea autoFocus rows={4} label={t.text} error={prepared === null ? t.invalidText : undefined} value={text}
-            onChange={(event) => { setText(event.target.value); setError(undefined); }} />
+        ? <label className={ogl.field}><span>{t.text}</span>
+            <textarea autoFocus rows={4} value={text} aria-invalid={prepared === null || undefined}
+              onChange={(event) => { setText(event.target.value); setError(undefined); }} />
+            {prepared === null && <small className={ogl.error}>{t.invalidText}</small>}</label>
         : <p className={styles.note}>{note?.text || t.empty}</p>}
     </Dialog>
   );
@@ -100,8 +103,7 @@ export function CrossReferenceDialogHost(props: CrossReferenceDialogHostProps) {
   const finish = (applied: boolean) => (applied ? props.onClose() : setError(cr.unavailable));
 
   return (
-    <Dialog open title={cr.title} error={error} onClose={props.onClose} actions={<>
-      <Button tone="quiet" onClick={props.onClose}>{cr.close}</Button>
+    <Dialog open sheet title={cr.title} error={error} onClose={props.onClose} actions={<>
       {props.mode === "insert"
         ? <Button disabled={!target} onClick={() => { if (target) finish(props.onInsert(target.id)); }}>{cr.insert}</Button>
         : <>
@@ -114,10 +116,13 @@ export function CrossReferenceDialogHost(props: CrossReferenceDialogHostProps) {
         : targets.length === 0
           ? <p>{cr.empty}</p>
           : <>
-              <Select label={cr.target} placeholder={cr.choose} hint={cr.hint} value={target ? selectedId : ""}
-                options={targets.map((c) => ({ value: c.id, label: c.label }))}
-                onChange={(event) => { setSelection(event.target.value); setError(undefined); }} />
-              <p>{cr.displaysUnavailable}</p>
+              <label className={ogl.field}><span>{cr.target}</span>
+                <select value={target ? selectedId : ""} onChange={(event) => { setSelection(event.target.value); setError(undefined); }}>
+                  <option value="">{cr.choose}</option>
+                  {targets.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                </select>
+                <small className={ogl.note}>{cr.hint}</small></label>
+              <p className={ogl.note}>{cr.displaysUnavailable}</p>
             </>}
     </Dialog>
   );
