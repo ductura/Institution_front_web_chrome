@@ -136,3 +136,5 @@ Okvir dijaloga na mobitelu sada prati tipkovnicu: `--vvh`, `--vvTop` i `--modalB
 | Poveži novo mjesto (review.js:26) | nije provjereno u comments/ | treba usporedbu, područje komentara |
 
 Napomena: nijedan dijalog iz ovih popisa nije novo dodan; usporedba polja, Entera, Esc i fokusa nije provedena za parove u tablici (ostaje „treba preglednik” i daljnji rad).
+
+Napomena: device-forget.test.ts prvi put pao zbog isteka 5 s pod opterecenjem; ponovljeno kroz teska.ps1 prolazi (15/15, 3,4 s), dakle bio je prespor zbog opterecenja.
