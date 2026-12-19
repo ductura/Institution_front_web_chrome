@@ -116,6 +116,8 @@ export const pageLabelsEn = {
   profileCoverage: "Lekta profile coverage",
   mentorWorkload: "Mentor workload",
   thesisReport: "Report for the dean's office",
+  examTerms: "Exam periods",
+  systemTopology: "System topology",
   workAccess: "Access trail",
   lektaTools: "Lekta tools",
   lektaSources: "Check against your own sources",

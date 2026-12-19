@@ -1,0 +1,46 @@
+/* OPR-TOP-1: the system diagram and its list. No cards, no side stripes: a line per part, the state in a word and a mark. */
+.line { margin: 0; }
+
+.figure { margin: 0; display: grid; gap: var(--space-2, 8px); }
+.caption { color: var(--ink-3); font-size: 0.875rem; }
+
+/* State colours, the operator palette (as the tones of the charts); the word and the mark always stand beside them. */
+.node, .row {
+  --st: var(--ink-3);
+}
+.node[data-state="ok"], .row[data-state="ok"] { --st: #4fae7b; }
+.node[data-state="slow"], .row[data-state="slow"] { --st: #e08a3c; }
+.node[data-state="down"], .row[data-state="down"] { --st: #e8604f; }
+:global(:root[data-theme="light"]) .node[data-state="ok"], :global(:root[data-theme="light"]) .row[data-state="ok"] { --st: #2e7d55; }
+:global(:root[data-theme="light"]) .node[data-state="slow"], :global(:root[data-theme="light"]) .row[data-state="slow"] { --st: #b35f14; }
+:global(:root[data-theme="light"]) .node[data-state="down"], :global(:root[data-theme="light"]) .row[data-state="down"] { --st: #c23a2b; }
+
+/* The drawing is too small to read on a phone: below this width the list alone stands. */
+.diagram { inline-size: 100%; block-size: auto; max-inline-size: 760px; margin-inline: auto; }
+@media (max-width: 719px) {
+  .figure { display: none; }
+}
+
+.edge { fill: none; stroke: var(--rule-2); stroke-width: 1.5; }
+.node { cursor: pointer; text-decoration: none; }
+.node rect { fill: var(--raised, transparent); stroke: var(--st); stroke-width: 2; }
+.node:hover rect { fill: var(--hover, var(--raised, transparent)); }
+.nodeName { fill: var(--ink); font-family: var(--ff-ui); font-size: 14px; font-weight: 600; }
+.nodeState { fill: var(--ink-2, var(--ink)); font-family: var(--ff-ui); font-size: 12.5px; }
+
+.heading { margin: var(--space-4, 16px) 0 0; font-size: 1rem; color: var(--ink); }
+
+.list { display: grid; margin: 0; padding: 0; list-style: none; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1, 4px) var(--space-3, 12px);
+  align-items: baseline;
+  padding-block: var(--space-3, 12px);
+  border-block-end: 1px solid var(--rule-2);
+}
+.link { min-block-size: 44px; display: inline-flex; align-items: center; color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+.link:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+.state { display: inline-flex; gap: 6px; align-items: baseline; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.mark { color: var(--st); font-size: 0.875rem; line-height: 1; }
+.needs { grid-column: 1 / -1; margin-block-start: calc(-1 * var(--space-2, 8px)); color: var(--ink-3); font-size: 0.875rem; }

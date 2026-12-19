@@ -108,6 +108,8 @@ export const pageLabelsHr = {
   profileCoverage: "Pokrivenost profila Lekte",
   mentorWorkload: "Opterećenje mentora",
   thesisReport: "Izvješće za dekanat",
+  examTerms: "Ispitni rokovi",
+  systemTopology: "Topologija sustava",
   workAccess: "Trag pristupa",
   lektaTools: "Lektini alati",
   lektaSources: "Provjera s vlastitim izvorima",

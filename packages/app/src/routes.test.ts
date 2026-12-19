@@ -267,7 +267,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, SYSTEM_HEALTH, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, INFRASTRUCTURE_PERMISSION]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, INFRASTRUCTURE_PERMISSION]);
   });
 });
 
@@ -286,20 +286,22 @@ describe("the live sessions (WEB-OP-SESIJE-UZIVO)", () => {
   });
 });
 
-describe("the system topology, now a section of the system state (MI-TOPOLOGIJA, OP-EKRAN-STANJE)", () => {
-  it("forwards its old address to the system state, which then opens for the operator and the faculty's administrator", () => {
-    expect(PAGES.some((p) => p.path === SYSTEM_TOPOLOGY)).toBe(false);
+describe("the system topology, its own page again (OPR-TOP-1)", () => {
+  it("opens for the operator and the faculty's administrator, with the same accounts as the system state", () => {
+    expect(PAGES.some((p) => p.path === SYSTEM_TOPOLOGY)).toBe(true);
+    expect(Object.hasOwn(MOVED_FROM_OPERATOR, SYSTEM_TOPOLOGY)).toBe(false);
     for (const [role, accounts] of [[null, ["network_engineer"]], ["admin", ["institution_admin"]]] as const) {
-      expect(resolve(SYSTEM_TOPOLOGY, role, accounts)).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
+      expect(resolve(SYSTEM_TOPOLOGY, role, accounts)).toMatchObject({ kind: "page", page: { path: SYSTEM_TOPOLOGY } });
       expect(resolve(SYSTEM_HEALTH, role, accounts)).toMatchObject({ kind: "page", page: { path: SYSTEM_HEALTH } });
     }
   });
 
-  it("still refuses a teacher, a student and an account without a kind once forwarded", () => {
-    expect(resolve(SYSTEM_TOPOLOGY, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: SYSTEM_HEALTH });
-    expect(resolve(SYSTEM_HEALTH, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
-    expect(resolve(SYSTEM_HEALTH, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
-    expect(resolve(SYSTEM_HEALTH, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+  it("refuses a teacher, a student and an account without a kind", () => {
+    for (const path of [SYSTEM_TOPOLOGY, SYSTEM_HEALTH]) {
+      expect(resolve(path, "teacher", ["teacher"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+      expect(resolve(path, "student", ["student"])).toEqual({ kind: "redirect", to: NO_ACCESS });
+      expect(resolve(path, null, [])).toEqual({ kind: "redirect", to: NO_ACCESS });
+    }
   });
 });
 
@@ -343,7 +345,6 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
       "/operater/dnevnik-radnji": ACTION_LOG,
       "/operater/prijave-problema": PROBLEM_REPORTS,
       "/operater/znak-ustanove": INSTITUTION_BRANDING,
-      "/operater/topologija": SYSTEM_HEALTH,
     });
     for (const [old, now] of Object.entries(MOVED_FROM_OPERATOR)) {
       for (const [role, accounts] of [["admin", ["institution_admin"]], [null, ["network_engineer"]], ["teacher", ["teacher"]], [null, []]] as const) {
@@ -354,7 +355,7 @@ describe("the faculty's pages that left the operator's (NF-O-STRANICE-PRAVA)", (
       expect(internalRoute(`/aplikacija${old}`, "/aplikacija")).toBe(old);
       expect(internalRoute(old, "/aplikacija")).toBe(old);
     }
-    // Only these four: the operator's own pages and an unknown /operater path are not forwarded.
+    // Only these three: the operator's own pages and an unknown /operater path are not forwarded.
     expect(resolve(SYSTEM_HEALTH, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: SYSTEM_HEALTH } });
     expect(resolve("/operater/nepostojece", null, ["network_engineer"])).toEqual({ kind: "notFound" });
     expect(resolve("/operater/constructor", "admin", ["institution_admin"])).toEqual({ kind: "notFound" });
