@@ -6,7 +6,7 @@
 // Provjere is the existing ReviewPanel (it keeps its own chapter picker and
 // "nije greška" marks). Nothing here edits the work or sends text anywhere.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Button, Chip, Dialog, TextField } from "@ductura/ui";
 import { OglScope } from "@/components/editor/ogl-dialog/parts";
 import { Row } from "@/components/editor/panels/parts";
@@ -14,7 +14,7 @@ import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { listsStartWholeWork } from "@/components/editor/layout-prefs/preferences";
 import { useEditorRead } from "@/components/editor/use-editor-read";
 
-import { jumpToBlock } from "./jump";
+import { jumpToBlock as jumpInEditor } from "./jump";
 import { ReviewPanel } from "../../../../../../src/components/editor/review/ReviewPanel";
 import { readReviewDoc, type ReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { TextFixesPanel } from "../../../../../../src/components/editor/text-fixes/TextFixesPanel";
@@ -51,6 +51,15 @@ type Editor = NonNullable<ReturnType<typeof useLocalEditor>>;
 type View = PregledView | "pocetak" | "savovi" | "ponavljanja" | "dosljednost" | "brojke" | "navodi";
 const VIEWS: readonly View[] = ["pocetak", "nacrt", "upute", "pojmovnik", "provjere", "oblik", "savovi", "ponavljanja", "dosljednost", "brojke", "navodi"];
 
+// As in the sample work, going to a place closes the window the list is in, then the cursor goes there: a modal window keeps
+// the page behind it inert, and closing it hands the focus back to its opener, so the jump has to come after the close.
+let closeWindow: (() => void) | null = null;
+function jumpToBlock(editor: Editor, pos: number): boolean {
+  const close = closeWindow;
+  if (close) flushSync(close);
+  return jumpInEditor(editor, pos);
+}
+
 const openGroup = (id: ProvjeraGroup): void => {
   if (id === "work") requestPanel("comments"); // the Mentor tab is the "comments" group (StudentDock maps mentor to comments)
   else if (id === "pageFormat") requestDialog("pageFormat");
@@ -80,6 +89,13 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const [more, setMore] = useState(requested !== null);
   const setView = (next: View) => { setViewState(next); setMore(true); };
   const closeMore = () => { setMore(false); setViewState("pocetak"); };
+  const closeMoreRef = useRef(closeMore);
+  closeMoreRef.current = closeMore;
+  useEffect(() => {
+    const close = () => closeMoreRef.current();
+    closeWindow = close;
+    return () => { if (closeWindow === close) closeWindow = null; };
+  }, []);
   useEffect(() => onPregledView((next) => { setViewState(next); setMore(true); }), []);
   // Upute stays mounted whether or not the window shows it (the tab count reads it): one container moves between the hidden holder and the window.
   const uputeBox = useMemo(() => (typeof document === "undefined" ? null : document.createElement("div")), []);

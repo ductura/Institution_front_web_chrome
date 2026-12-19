@@ -47,6 +47,9 @@ test("ED-74: Pregled lists numbers without a source and mixed notation, and a ro
   await expect(row).toContainText("47 ispitanik");
   await row.click();
   await expect(sheet).toBeFocused();
+  // As in the sample work, going to a place closes the window; the other tools open again from its row.
+  await expect(page.getByRole("dialog", { name: "Svi alati pregleda" })).toBeHidden();
+  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
 
   await pregled.getByRole("button", { name: "Dosljednost", exact: true }).click();
   await expect(pregled.getByText("Isto zapisano na više načina.", { exact: false })).toBeVisible();
