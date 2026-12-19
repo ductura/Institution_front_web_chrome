@@ -3,6 +3,10 @@
 export const toolbarBehaviourHr = {
   more: "Više",
   underline: "Podcrtano",
+  strike: "Precrtano",
+  sub: "Indeks",
+  sup: "Eksponent",
+  clean: "Ukloni oblikovanje",
   copyDone: "Tekst je stavljen u međuspremnik.",
   copyFailed: "Nije uspjelo. Označite tekst i upotrijebite Ctrl+C.",
   moreDescription: "Alati koji nisu na traci i prilagodba trake",

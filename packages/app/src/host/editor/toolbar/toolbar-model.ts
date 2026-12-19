@@ -18,6 +18,11 @@ export type ToolbarState = {
   bold: boolean;
   italic: boolean;
   underline?: boolean;
+  /** ED-OGL-17: the marks of Precrtano, Indeks and Eksponent, and which of the four tools cannot run here. */
+  strike?: boolean;
+  sub?: boolean;
+  sup?: boolean;
+  formatOff?: Partial<Record<"strike" | "sub" | "sup" | "clean", boolean>>;
   bulletList: boolean;
   numberedList: boolean;
   quote: boolean;
@@ -33,6 +38,11 @@ export type ToolbarCommands = {
   toggleBold(): void;
   toggleItalic(): void;
   toggleUnderline?(): void;
+  /** ED-OGL-17: given only where the work's schema has the mark (strike v5; sub and sup v4 and v5). */
+  toggleStrike?(): void;
+  toggleSub?(): void;
+  toggleSup?(): void;
+  clearFormatting?(): void;
   toggleBulletList(): void;
   toggleNumberedList(): void;
   toggleQuote(): void;
@@ -66,6 +76,8 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
         id: "underline", label: toolbarBehaviourHr.underline, icon: "paragraph" as const, pressed: !!state.underline,
         disabled: off, shortcut: IS_MAC ? "Meta+U" : "Control+U", onSelect: run.toggleUnderline,
       }] : []),
+      // ED-OGL-17: the sample's toolsMap order (strike, sub, sup; clean after them). No shortcut: workspace.js has none.
+      ...formatActions(state, run, off),
     ] },
     { id: "blocks", label: t.blocks, actions: [
       { id: "bulletList", label: t.bulletList, icon: "bulletList", pressed: state.bulletList, disabled: off, shortcut: keysOf("bulletList"), onSelect: run.toggleBulletList },
@@ -73,6 +85,21 @@ export function toolbarGroups(state: ToolbarState, run: ToolbarCommands): Editor
       { id: "quote", label: t.quote, icon: "quote", pressed: state.quote, disabled: off, onSelect: run.toggleQuote },
     ] },
   ];
+}
+
+/** Precrtano, Indeks, Eksponent and Ukloni oblikovanje, each only when the shell gives its command. */
+function formatActions(state: ToolbarState, run: ToolbarCommands, off: boolean) {
+  const tools = [
+    { id: "strike", label: toolbarBehaviourHr.strike, onSelect: run.toggleStrike, pressed: state.strike },
+    { id: "sub", label: toolbarBehaviourHr.sub, onSelect: run.toggleSub, pressed: state.sub },
+    { id: "sup", label: toolbarBehaviourHr.sup, onSelect: run.toggleSup, pressed: state.sup },
+    { id: "clean", label: toolbarBehaviourHr.clean, onSelect: run.clearFormatting, pressed: undefined },
+  ] as const;
+  return tools.flatMap(({ id, label, onSelect, pressed }) => (onSelect ? [{
+    id, label, icon: "paragraph" as const, disabled: off || !!state.formatOff?.[id], onSelect,
+    // The sample's updateTools sets aria-pressed for sub and sup; strike is a mark too, so it says when it is on.
+    ...(id === "clean" ? {} : { pressed: !!pressed }),
+  }] : []));
 }
 
 /** A heading of the document as the editor lists it. */
