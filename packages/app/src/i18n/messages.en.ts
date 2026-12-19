@@ -121,6 +121,7 @@ export const pageLabelsEn = {
   systemTopology: "System topology",
   workAccess: "Access trail",
   lektaTools: "Lekta tools",
+  studentArchive: "My archive",
   lektaSources: "Check against your own sources",
   lektaReport: "Lekta report of your work",
   lektaRepair: "Lekta repair of your work's format",
