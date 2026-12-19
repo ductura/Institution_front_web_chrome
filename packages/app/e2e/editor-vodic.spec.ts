@@ -55,6 +55,25 @@ test("the first work opens the tour by itself, focus on Dalje; Dalje and Natrag 
   await expect(tour(page).getByRole("heading", { name: "Načini rada" })).toBeVisible();
 });
 
+test("a student already writing keeps the keyboard and the sheet: the tour stays away", async ({ page }) => {
+  await server(page);
+  await page.goto(PATH);
+  // Into the sheet as soon as it is there, well before the 700 ms the tour waits.
+  await page.waitForFunction(() => {
+    const sheet = document.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
+    sheet?.focus();
+    return sheet !== null && document.activeElement === sheet;
+  }, undefined, { timeout: 20_000, polling: "raf" });
+  await page.keyboard.type("Oglednapisanje");
+  await staysAway(page);
+  await page.keyboard.type(" nastavak");
+  await expect(editor(page)).toContainText("Oglednapisanje nastavak");
+  expect(await page.evaluate(() => !!document.activeElement?.closest(".ProseMirror"))).toBe(true);
+  // Not marked seen: it comes back with a visit where nobody is writing yet.
+  await page.reload();
+  await expect(editor(page)).toBeVisible({ timeout: 20_000 });
+  await expect(tour(page)).toBeVisible();
+});
 test("the tour locks the editor behind it: a click on the sheet does not reach it", async ({ page }) => {
   await server(page);
   await open(page);
