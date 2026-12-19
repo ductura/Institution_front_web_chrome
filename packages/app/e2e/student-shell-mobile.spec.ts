@@ -18,6 +18,16 @@ async function open(page: Page, width: number) {
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: "not_started" }] },
   }));
+  // STU-PLAN-WEB: Moj plan is kept on the server; an in-memory plan by the contract (whole list, version, 409).
+  let plan = { steps: [] as unknown[], stateVersion: "0" };
+  await page.route(`**/api/v1/student/assignments/${ID}/plan`, async (route) => {
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataJSON() as { expectedStateVersion: string; steps: unknown[] };
+      if (body.expectedStateVersion !== plan.stateVersion) return route.fulfill({ status: 409, json: { code: "conflict" } });
+      plan = { steps: body.steps, stateVersion: String(Number(plan.stateVersion) + 1) };
+    }
+    return route.fulfill({ json: plan });
+  });
   await page.goto("/aplikacija/student/moji-zadaci");
 }
 
