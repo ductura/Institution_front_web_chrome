@@ -127,7 +127,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
   if (session.kind === "unavailable") {
-    if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load}>{children}</OfflineStartScreen>;
+    if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load} />;
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }
   if (resolved?.kind === "redirect") {

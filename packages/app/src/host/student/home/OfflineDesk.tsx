@@ -4,7 +4,7 @@
 // the person who may write on this device: the desk of the works this device already opened for them, the
 // workspace of one such work (mounted from the journal, as ED-OFFLINE-OTVORI does), or an honest note that a
 // work never opened here, or a submission, needs the network. Built from @ductura/ui parts only.
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 
 import { EmptyState, ErrorScreen, ListRow, ListRows, PageFrame, RouteLoading } from "@ductura/ui";
 
@@ -23,25 +23,47 @@ import { browserStartDeps, offlineDeskWorks, offlineStartFor, type OfflineStart,
 
 const t = homeText.offline;
 const DESK = "/student/moji-zadaci";
+const WORKSPACE = /^\/student\/radni-prostor\/[^/]+$/;
+
+// Offline the kept shell carries the base page's server payload, not the workspace route's, so the host mounts the
+// workspace's page itself. Its files load apart from the shell's; see warmOfflineWorkspace.
+const loadWorkspace = () => import("../WorkEditorPage").then((m) => ({ default: m.WorkEditorPage }));
+const OfflineWorkEditor = lazy(loadWorkspace);
+
+/**
+ * On a workspace opened online, loads the files the offline workspace needs once the shell worker controls the
+ * page, so the worker keeps them (public/sw.js keeps the build files a controlled page asks for) for a cold start
+ * without a network. Without a worker nothing is loaded.
+ */
+export function warmOfflineWorkspace(): void {
+  if (typeof navigator === "undefined" || navigator.onLine === false) return;
+  const worker = typeof navigator.serviceWorker === "object" ? navigator.serviceWorker : null;
+  if (worker === null) return;
+  const load = () => void loadWorkspace().catch(() => undefined);
+  if (worker.controller) load();
+  else worker.addEventListener("controllerchange", load, { once: true });
+}
 
 /**
  * The offline start for `route` while the session read is `unavailable` (and only then); null keeps the
  * host's own error screen. Read again when the route changes, so a link of the desk opens its work.
  */
 export function useOfflineStart(unavailable: boolean, route: string, deps: () => StartDeps = browserStartDeps): OfflineStart | null {
+  useEffect(() => {
+    if (!unavailable && WORKSPACE.test(route)) warmOfflineWorkspace();
+  }, [unavailable, route]);
   return useMemo(() => (unavailable ? offlineStartFor(route, deps()) : null), [unavailable, route, deps]);
 }
 
-export function OfflineStartScreen({ start, base, route, onRetry, children }: {
+export function OfflineStartScreen({ start, base, route, onRetry }: {
   start: OfflineStart;
   base: Base;
   route: string;
   /** Reads the session again (the host's `load`). */
   onRetry: () => void;
-  children: ReactNode;
 }) {
   if (start.kind === "desk") return <OfflineDesk person={start.person} base={base} onRetry={onRetry} />;
-  if (start.kind === "work") return <OfflineWorkspace person={start.person} base={base} route={route}>{children}</OfflineWorkspace>;
+  if (start.kind === "work") return <OfflineWorkspace person={start.person} base={base} route={route} assignmentId={start.assignmentId} />;
   if (start.kind === "submit") {
     const back = start.openable
       ? { label: t.backToWork, href: appHref(base, `/student/radni-prostor/${encodeURIComponent(start.assignmentId)}`) }
@@ -52,10 +74,10 @@ export function OfflineStartScreen({ start, base, route, onRetry, children }: {
 }
 
 /**
- * The workspace of a work this person opened here: the page of the route, as the host would mount it for a
- * student, with the person noted for this page so the editor's offline gate (offline-open.ts) opens it.
+ * The workspace of a work this person opened here: the route's page, as the host would mount it for a student,
+ * with the person noted for this page so the editor's offline gate (offline-open.ts) opens it.
  */
-function OfflineWorkspace({ person, base, route, children }: { person: string; base: Base; route: string; children: ReactNode }) {
+function OfflineWorkspace({ person, base, route, assignmentId }: { person: string; base: Base; route: string; assignmentId: string }) {
   notePagePerson(person);
   const resolved = resolve(route, "student", ["student"]);
   if (resolved.kind !== "page") return null;
@@ -63,7 +85,7 @@ function OfflineWorkspace({ person, base, route, children }: { person: string; b
     <EditorSignOutSlot>
       <StudentToasts>
         <HostContext value={{ base, page: resolved.page, role: "student", displayName: null, institution: null, institutionSlug: null, accounts: ["student"] }}>
-          {children}
+          <Suspense fallback={<RouteLoading label={t.loading} />}><OfflineWorkEditor assignmentId={assignmentId} /></Suspense>
         </HostContext>
       </StudentToasts>
     </EditorSignOutSlot>

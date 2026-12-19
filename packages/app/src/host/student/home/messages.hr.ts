@@ -241,7 +241,7 @@ export const homeText = {
     unavailableTitle: "Rad nije dostupan bez mreže",
     unavailable: "Ovaj rad nije otvaran na ovom uređaju, pa bez mreže nije dostupan. Otvorit će se kad se veza vrati.",
     submitTitle: "Predaja nije moguća bez mreže",
-    submit: "Za predaju je potrebna veza s poslužiteljem. Tekst napisan na ovom uređaju ostaje spremljen i čeka vezu.",
+    submit: "Za predaju je potrebna veza s poslužiteljem. Tekst ostaje spremljen na uređaju i čeka vezu.",
     backToWork: "Natrag na rad",
     backToDesk: "Natrag na radove s ovog uređaja",
   },
