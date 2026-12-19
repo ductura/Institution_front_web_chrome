@@ -112,6 +112,7 @@ import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { InsertPalette } from "./InsertPalette";
 import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
+import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
@@ -358,9 +359,10 @@ function Menu({ label, tool, items, onSelect, onOpen }: {
 const TYPING_EVENTS = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
 
 /** The editor's state, read again on every transaction and kept when nothing changed (the host has no @tiptap/react). */
-function useEditorSnapshot(editor: Editor | null) {
+function useEditorSnapshot(editor: Editor | null, version?: number) {
   const snapshot = () => ({
     ...stateOf(editor),
+    ...formatSnapshot(editor, version),
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
@@ -389,7 +391,7 @@ function useEditorSnapshot(editor: Editor | null) {
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
-  }, [editor]);
+  }, [editor, version]);
   return state;
 }
 
@@ -414,7 +416,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const readingMode = useContext(ReadingSlot);
   // ED-OGL-1: a work not started yet has the same bar without a document (no provider, so no editor: every tool that needs one is off).
   const editor = useLocalEditorIfAny();
-  const state = useEditorSnapshot(editor);
+  const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog);
   // The profile the student chose in "Zahtjevi rada" (WEB-DIZ-B-V21); a profile given by the caller wins.
@@ -482,6 +484,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => {
     if (showUnderline && writeOk && editor) return listenUnderlineKey(editor, onUnderline);
   }, [editor, showUnderline, writeOk, onUnderline]);
+  // ED-OGL-17: Precrtano (v5), Indeks and Eksponent (v4, v5) and Ukloni oblikovanje; each checked again at the click.
+  const formatCommands: Partial<ToolbarCommands> = {
+    ...(formatMarkOffered(editor, "strike", confirmedWorkSchemaVersion) ? { toggleStrike: () => { if (writeOk) toggleFormatMark(editor, "strike", confirmedWorkSchemaVersion); } } : {}),
+    ...(formatMarkOffered(editor, "sub", confirmedWorkSchemaVersion) ? { toggleSub: () => { if (writeOk) toggleFormatMark(editor, "sub", confirmedWorkSchemaVersion); } } : {}),
+    ...(formatMarkOffered(editor, "sup", confirmedWorkSchemaVersion) ? { toggleSup: () => { if (writeOk) toggleFormatMark(editor, "sup", confirmedWorkSchemaVersion); } } : {}),
+    ...(cleanOffered(editor) ? { clearFormatting: () => { if (writeOk) clearFormatting(editor); } } : {}),
+  };
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
@@ -909,8 +918,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   );
   return (
     <>
-      <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline }}
-        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}) }}
+      <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline,
+        strike: state.strike, sub: state.sub, sup: state.sup, formatOff: state.formatOff }}
+        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands }}
         label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,
