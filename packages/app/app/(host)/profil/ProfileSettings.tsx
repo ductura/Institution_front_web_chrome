@@ -14,6 +14,7 @@ import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileF
 import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
 import { RegionSettings } from "../../../src/host/settings/region/RegionSettings";
 import { ViewDefaultsSettings } from "../../../src/host/settings/views/ViewDefaultsSettings";
+import { TeachingDefaultsSettings } from "../../../src/host/settings/teaching/TeachingDefaultsSettings";
 import { ShortcutsSettings } from "../../../src/host/settings/shortcuts/ShortcutsSettings";
 import { shellRole } from "../../../src/routes";
 import type { ShellRole } from "../../../../../src/components/shell/nav.ts";
@@ -52,6 +53,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
 
         {/* POST-WEB-ZADANI-PRIKAZI-IZGLED: the page after sign-in and the default views of the lists. */}
         <ViewDefaultsSettings role={role} />
+
+        {/* POST-WEB-NASTAVNIK-ZADANO-IZGLED: the teacher's defaults for a new assignment, the review and notices. */}
+        {role === "teacher" ? <TeachingDefaultsSettings /> : null}
 
         {/* POST-WEB-PRECACI-IZGLED: the shell's keyboard shortcuts, on or off, single key and layout. */}
         <ShortcutsSettings />
