@@ -50,6 +50,8 @@ describe("FocusToolButton (ED-OGL-15)", () => {
     act(() => button.click());
     document.removeEventListener(FOCUS_MODE_EVENT, listen);
     expect(heard).toHaveLength(1);
-    expect(requestedFocus(heard[0], true)).toBe(false);
+    const [event] = heard;
+    if (!event) throw new Error("expected one focus mode event");
+    expect(requestedFocus(event, true)).toBe(false);
   });
 });
