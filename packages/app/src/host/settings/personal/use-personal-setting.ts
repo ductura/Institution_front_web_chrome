@@ -30,6 +30,9 @@ function sameKind<V extends PersonalValue>(value: PersonalValue, fallback: V): v
  * draws the first frame and holds when the network is down. A save shows the new value only once
  * the server kept it (B-6); a refusal or failure leaves the old one, with `problem` set.
  */
+export function usePersonalSetting(key: string, fallback: boolean, store?: PersonalStore): PersonalSettingView<boolean>;
+export function usePersonalSetting(key: string, fallback: number, store?: PersonalStore): PersonalSettingView<number>;
+export function usePersonalSetting(key: string, fallback: string, store?: PersonalStore): PersonalSettingView<string>;
 export function usePersonalSetting<V extends PersonalValue>(key: string, fallback: V, store: PersonalStore = personalStore()): PersonalSettingView<V> {
   // The server render has no browser copy: hydration starts empty and takes the copy right after.
   const state = useSyncExternalStore(store.subscribe, store.snapshot, serverSnapshot);

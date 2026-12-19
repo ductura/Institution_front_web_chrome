@@ -31,7 +31,19 @@ export type PersonalStore = {
   readonly save: (key: string, value: PersonalValue | null) => Promise<"saved" | PersonalProblem>;
 };
 
-type StoreWindow = Pick<Window, "addEventListener" | "removeEventListener">;
+type StoreWindow = {
+  readonly addEventListener: (type: "storage", listener: (event: StorageEvent) => void) => void;
+  readonly removeEventListener: (type: "storage", listener: (event: StorageEvent) => void) => void;
+};
+
+/** The page's own storage events; null on the server. */
+function browserEvents(): StoreWindow | null {
+  if (typeof window === "undefined") return null;
+  return {
+    addEventListener: (type, listener) => window.addEventListener(type, listener),
+    removeEventListener: (type, listener) => window.removeEventListener(type, listener),
+  };
+}
 
 function mapOf(values: readonly PersonalSetting[]): Map<string, PersonalSetting> {
   return new Map(values.map((setting) => [setting.key, setting]));
@@ -53,7 +65,7 @@ function browserLocal(): Storage | null {
 export function createPersonalStore(
   port: PersonalSettingsPort = personalSettingsPort(),
   storage: Pick<Storage, "getItem" | "setItem"> | null = browserLocal(),
-  win: StoreWindow | null = typeof window === "undefined" ? null : window,
+  win: StoreWindow | null = browserEvents(),
 ): PersonalStore {
   const cached = readPersonalCache(storage);
   let state: PersonalState = {
