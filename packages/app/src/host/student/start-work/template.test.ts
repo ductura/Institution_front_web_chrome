@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTemplate, startContentFor, templateBlocks, type TemplateRead, type TitleField } from "./template";
+import { parseTemplate, startContentFor, templateBlocks, titlePageBlocks, type TemplateRead, type TitleField } from "./template";
 import { readTemplate } from "./template-port";
 import { helpDocumentOf } from "../../editor/left/chapter-help";
 
@@ -23,7 +23,8 @@ describe("templateBlocks", () => {
   it("makes title lines, then a heading and a hint paragraph per section", () => {
     const blocks = templateBlocks(parseTemplate(body)!, labels);
     expect(blocks.map((b) => b.type)).toEqual(["paragraph", "paragraph", "heading", "paragraph", "heading", "paragraph"]);
-    expect(blocks[0]?.content?.[0]?.text).toBe("Naslov: ");
+    // Lekta's title-page order: the author above the title.
+    expect(blocks.slice(0, 2).map((b) => b.content?.[0]?.text)).toEqual(["Autor: ", "Naslov: "]);
     expect(blocks[3]?.content?.[0]?.text).toBe("Predstavite temu.");
     expect(blocks[5]?.content).toBeUndefined();
   });
@@ -35,6 +36,45 @@ describe("templateBlocks", () => {
     expect(blocks.filter((b) => b.type === "heading").map((b) => b.attrs?.level)).toEqual([2, 2]);
     const help = helpDocumentOf({ type: "doc", content: blocks });
     expect(help.chapters.map((c) => c.title)).toEqual(["Uvod", "Zaključak"]);
+  });
+});
+
+// ED-POCETNI-PAPIR: a work under a faculty template starts with its title page filled in from what the page knows.
+describe("titlePageBlocks", () => {
+  const all: TitleField[] = ["title", "author", "mentor", "course", "date"];
+  const facts = { title: "Primjer naslova rada", author: "Ana Primjer", course: "Kolegij primjera", institution: "Primjer fakultet", kind: "Završni rad" };
+  const texts = (blocks: readonly { content?: readonly { text: string }[] }[]) => blocks.map((b) => b.content?.[0]?.text ?? "");
+
+  it("writes known values in the usual order and keeps the label where the value is not known", () => {
+    expect(texts(titlePageBlocks(all, labels, facts))).toEqual([
+      "Primjer fakultet", "Kolegij primjera", "Ana Primjer", "Primjer naslova rada", "Završni rad", "Mentor: ", "Datum: ",
+    ]);
+  });
+
+  it("makes the title the work's heading 1 and centres every line", () => {
+    const blocks = titlePageBlocks(all, labels, facts);
+    expect(blocks.filter((b) => b.type === "heading").map((b) => b.attrs?.level)).toEqual([1]);
+    expect(blocks.every((b) => b.attrs?.align === "center")).toBe(true);
+  });
+
+  it("writes the mentor after the label once known, and leaves the date for the hand-in", () => {
+    const blocks = titlePageBlocks(["mentor", "date"], labels, { mentor: "prof. dr. sc. Primjer" });
+    expect(texts(blocks)).toEqual(["Mentor: prof. dr. sc. Primjer", "Datum: "]);
+  });
+
+  it("writes only the fields the template asks for, and nothing when it asks for no title page", () => {
+    expect(texts(titlePageBlocks(["title"], labels, { ...facts, institution: null, kind: null }))).toEqual(["Primjer naslova rada"]);
+    expect(titlePageBlocks([], labels, facts)).toEqual([]);
+  });
+
+  it("treats blank values as unknown", () => {
+    expect(texts(titlePageBlocks(["author"], labels, { author: "  ", institution: " " }))).toEqual(["Autor: "]);
+  });
+
+  it("reaches the sheet through startContentFor", async () => {
+    const ready = async (): Promise<TemplateRead> => ({ kind: "ready", template: parseTemplate(body)! });
+    const blocks = await startContentFor(ready, labels, facts)("a1");
+    expect(texts(blocks!).slice(0, 4)).toEqual(["Primjer fakultet", "Ana Primjer", "Primjer naslova rada", "Završni rad"]);
   });
 });
 
@@ -55,7 +95,7 @@ describe("startContentFor (F4-V17-R01)", () => {
   it("gives the skeleton blocks of a template that was read", async () => {
     const blocks = await reading(ready)("a");
     expect(blocks).toEqual(templateBlocks(parseTemplate(body)!, labels));
-    expect(blocks?.[0]?.content?.[0]?.text).toBe("Naslov: ");
+    expect(blocks?.[1]?.content?.[0]?.text).toBe("Naslov: ");
   });
   it.each([["none"], ["signedOut"], ["unavailable"]] as const)("gives nothing, never made-up text, for %s", async (kind) => {
     expect(await reading({ kind })("a")).toBeNull();

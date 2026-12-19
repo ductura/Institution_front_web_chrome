@@ -268,7 +268,9 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           kind: "page",
           node: <ChapterReads.Provider value={chapterReadsFor(assignmentId)}>
             <EditorPageWork key={assignmentId} assignmentId={assignmentId} noticeAcknowledged={noticeAcknowledged} base={base} course={read.course} title={read.title} topBar={topBar} headerNote={practiceNote} length={length}
-            startContent={startContentFor(readTemplate, startWorkText.titleFields)}
+            startContent={startContentFor(readTemplate, startWorkText.titleFields, {
+              // ED-POCETNI-PAPIR: the title page is filled with what the page knows; the mentor waits for ED-POCETNI-PAPIR-SRV.
+              title: read.title, author: kept === null ? displayName : null, course: read.course, institution, kind: workKindLabel(read.workType) ?? null })}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} /><CodeRunMount assignmentId={assignmentId} />
               <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} /></>} useSupplements={rehearsalSupplementsFor(assignmentId)}

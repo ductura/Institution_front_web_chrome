@@ -28,8 +28,24 @@ export type TemplateRead =
 
 export type Block = {
   readonly type: "heading" | "paragraph";
-  readonly attrs?: { readonly level: number };
+  /** `align` is the v5 paragraph's; an older sheet's schema drops it (ProseMirror keeps only known attributes). */
+  readonly attrs?: { readonly level?: number; readonly align?: "center" };
   readonly content?: readonly { readonly type: "text"; readonly text: string }[];
+};
+
+/**
+ * ED-POCETNI-PAPIR: what the page already knows about the work. A known value is written into the
+ * title page; an unknown one keeps the label for the student to fill in. Nothing is made up.
+ */
+export type TitleFacts = {
+  readonly title?: string | null;
+  readonly author?: string | null;
+  readonly course?: string | null;
+  readonly mentor?: string | null;
+  /** The institution the session belongs to (university or faculty, one name today). */
+  readonly institution?: string | null;
+  /** The kind of work in words, e.g. "Završni rad". */
+  readonly kind?: string | null;
 };
 
 const MAX_SECTIONS = 30;
@@ -52,13 +68,44 @@ export function parseTemplate(body: unknown): WorkTemplate | null {
 
 const text = (value: string): Block["content"] => (value === "" ? undefined : [{ type: "text", text: value }]);
 
+const known = (value: string | null | undefined): string => (value ?? "").trim();
+const centred = (value: string): Block => ({ type: "paragraph", attrs: { align: "center" }, content: text(value) });
+
 /**
- * Title-page lines (the label alone, the student fills the value in) and one heading
- * plus one paragraph holding the hint for each section. Hints are guidance, so they
- * are paragraphs the student overwrites; an empty hint leaves an empty paragraph.
+ * ED-POCETNI-PAPIR: the title page in the usual Croatian order (Lekta's generic title page:
+ * institution, course, author, title, kind of work, mentor, date), centred. Only the fields the
+ * faculty template asks for are written, plus the institution and the kind of work when the page
+ * knows them. The title is heading 1, the work's title in this editor. The date stays a label: it
+ * is filled in when the work is handed in. No title page in the template, no title page here.
  */
-export function templateBlocks(template: WorkTemplate, labels: Readonly<Record<TitleField, string>>): readonly Block[] {
-  const page: Block[] = template.titlePage.map((f) => ({ type: "paragraph", content: text(`${labels[f]}: `) }));
+export function titlePageBlocks(fields: readonly TitleField[], labels: Readonly<Record<TitleField, string>>, facts: TitleFacts = {}): readonly Block[] {
+  if (fields.length === 0) return [];
+  const asks = (f: TitleField) => fields.includes(f);
+  const field = (f: TitleField, value: string): Block => centred(value === "" ? `${labels[f]}: ` : value);
+  const blocks: Block[] = [];
+  if (known(facts.institution)) blocks.push(centred(known(facts.institution)));
+  if (asks("course")) blocks.push(field("course", known(facts.course)));
+  if (asks("author")) blocks.push(field("author", known(facts.author)));
+  if (asks("title")) {
+    const title = known(facts.title);
+    blocks.push(title === ""
+      ? field("title", "")
+      : { type: "heading", attrs: { level: 1, align: "center" }, content: text(title) });
+  }
+  if (known(facts.kind)) blocks.push(centred(known(facts.kind)));
+  // The mentor keeps the label even when known, as on every Croatian title page ("Mentor: …").
+  if (asks("mentor")) blocks.push(centred(`${labels.mentor}: ${known(facts.mentor)}`));
+  if (asks("date")) blocks.push(field("date", ""));
+  return blocks;
+}
+
+/**
+ * The title page (see titlePageBlocks) and one heading plus one paragraph holding the hint
+ * for each section. Hints are guidance, so they are paragraphs the student overwrites; an
+ * empty hint leaves an empty paragraph.
+ */
+export function templateBlocks(template: WorkTemplate, labels: Readonly<Record<TitleField, string>>, facts: TitleFacts = {}): readonly Block[] {
+  const page = titlePageBlocks(template.titlePage, labels, facts);
   const sections = template.sections.flatMap((s): Block[] => [
     { type: "heading", attrs: { level: HELP_CHAPTER_LEVEL }, content: text(s.title) },
     { type: "paragraph", content: text(s.hint) },
@@ -74,12 +121,13 @@ export function templateBlocks(template: WorkTemplate, labels: Readonly<Record<T
 export function startContentFor(
   read: (assignmentId: string) => Promise<TemplateRead>,
   labels: Readonly<Record<TitleField, string>>,
+  facts: TitleFacts = {},
 ): (assignmentId: string) => Promise<readonly Block[] | null> {
   return async (assignmentId) => {
     let answer: TemplateRead;
     try { answer = await read(assignmentId); } catch { return null; }
     if (answer.kind !== "ready") return null;
-    const blocks = templateBlocks(answer.template, labels);
+    const blocks = templateBlocks(answer.template, labels, facts);
     return blocks.length === 0 ? null : blocks;
   };
 }
