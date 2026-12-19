@@ -39,6 +39,7 @@ export default function ParagraphOrigin({ documentId, textCall = readMarkedText 
   else if (state.kind === "signedOut") body = <p className="note" role="alert">{t.signedOut}</p>;
   else if (state.kind === "notFound") body = <p className="note" role="alert">{t.notFound}</p>;
   else if (state.kind === "noRanges") body = <p className="note">{t.noRanges}</p>;
+  else if (state.kind === "notSubmitted") body = <p className="note">{t.notSubmitted}</p>;
   else if (state.kind === "unavailable") {
     body = <>
       <p className="note" role="alert">{t.unavailable}</p>

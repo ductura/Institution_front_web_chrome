@@ -8,7 +8,8 @@
 // there. Then the text comes from the teacher route, which reads only the submitted revision:
 //   teacher.work.submitted-version.get { documentId, revision } -> 200 { revision, document }, 404 for any other
 // The marks are placed only when the submitted revision is the revision of the ranges; when they differ the ranges
-// describe a draft the teacher may not read, so no text is drawn with them ("noRanges").
+// describe a draft the teacher may not read, so no text is drawn with them and the reader says why ("notSubmitted":
+// the recorded marks are not for the submitted version).
 import { createApi, type ApiOptions } from "@/client/api";
 
 import { placeRanges, textBlocksOfDocument, type MarkedText, type OriginRange } from "./marked-text";
@@ -25,6 +26,7 @@ export function markKindOf(range: Omit<OriginRange, "kind"> & { readonly kind: O
 export type TextRead =
   | { readonly kind: "text"; readonly text: MarkedText }
   | { readonly kind: "noRanges" }
+  | { readonly kind: "notSubmitted" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" };
@@ -54,8 +56,8 @@ export function markedTextReader(options?: ApiOptions): TextCall {
       } else {
         if (version.status !== 404) return failed(version.status);
         const submitted = await call("teacher.work.submitted-version.get", { params, query: undefined, body: undefined });
-        if (!submitted.ok) return submitted.status === 404 ? { kind: "noRanges" } : failed(submitted.status);
-        if (submitted.body.revision !== revision) return { kind: "noRanges" };
+        if (!submitted.ok) return submitted.status === 404 ? { kind: "notSubmitted" } : failed(submitted.status);
+        if (submitted.body.revision !== revision) return { kind: "notSubmitted" };
         document = submitted.body.document;
       }
       const blocks = textBlocksOfDocument(JSON.parse(document));
