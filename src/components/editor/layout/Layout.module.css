@@ -267,6 +267,11 @@
 @media (max-width: 760px) {
   .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
 }
+/* ED-TRAKA-OGLEDNI: the sample's `.paper` starts right under `#tools` (no gap above it) with 7 px corners. */
+@media (min-width: 761px) {
+  .app.framed[data-work-experience] > .body > .stage { padding-top: 0; }
+  .app.framed[data-work-experience] > .body > .stage > [class*="sheet"] { border-radius: 7px; }
+}
 
 @media screen and (any-pointer: coarse) and (max-width: 920px) {
   .app.framed[data-writing-viewport] {
