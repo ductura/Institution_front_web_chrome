@@ -3,6 +3,7 @@
 import { ActionRow, Button, Card, Details, FileInput, Notice, PageFrame, Select } from "@ductura/ui";
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 
+import { Nastavi } from "../nastavi/Nastavi";
 import { izvjestajMessages as t } from "./messages.hr";
 import {
   LEKTA, MAX_FILE_MB, defaultUnit, problemOf, profilesOfUnit, runReport, unitsOf,
@@ -88,7 +89,7 @@ type State =
  * the report lives in this page's state and is gone when the page closes. Nothing is sent and nothing is stored.
  * Informative only (D-222).
  */
-export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA }: { title?: string; toolsHref?: string; door?: Door }) {
+export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA, continueInDuctura = false }: { title?: string; toolsHref?: string; door?: Door; continueInDuctura?: boolean }) {
   const profiles = useMemo(() => door.profiles(), [door]);
   const units = useMemo(() => unitsOf(profiles), [profiles]);
   const [unitId, setUnitId] = useState(() => defaultUnit(profiles));
@@ -147,6 +148,7 @@ export default function IzvjestajPage({ title = t.title, toolsHref, door = LEKTA
       </ActionRow>
       <p role="status">{status}</p>
       {state.phase === "outcome" && state.outcome.status === "done" ? <Result view={state.outcome.view} /> : null}
+      {continueInDuctura && file !== null && state.phase === "outcome" && state.outcome.status === "done" ? <Nastavi file={file} /> : null}
     </PageFrame>
   );
 }

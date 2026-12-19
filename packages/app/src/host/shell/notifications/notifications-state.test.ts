@@ -153,7 +153,7 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the student's bell", () => {
 describe("NF-S-ARHIVA-WEB retention warning", () => {
   it("names the day of deletion in Zagreb and keeps the line when another read of its kind fails", () => {
     const warning: InboxItem = { ...n("9", null, "retention_warning"), deletesAt: "2027-01-17T23:30:00.000Z" };
-    expect(textOf(warning)).toBe("Rad se briše 18. 01. 2027. po roku čuvanja. Izvezite ga iz arhive.");
+    expect(textOf(warning)).toBe("Rad se briše 18. 1. 2027. po roku čuvanja. Izvezite ga iz arhive.");
     expect(textOf({ ...warning, deletesAt: undefined })).toBe(notificationKindText.retention_warning);
     expect(kindOf.retention_warning).toBe("deadline");
     const a = applyReads(INITIAL, page([]), page([]), page([]), page([]), page([]), page([warning]));

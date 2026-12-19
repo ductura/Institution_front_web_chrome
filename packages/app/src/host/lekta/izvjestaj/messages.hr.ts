@@ -1,7 +1,7 @@
 /** WEB-LEKTA-DOCX: the text of Lekta's whole report of a .docx, computed in this browser. */
 export const izvjestajMessages = {
   title: "Lektin izvještaj o radu",
-  lead: "Učitajte svoj rad (.docx) i dobit ćete cijeli Lektin izvještaj: ocjenu usklađenosti, kategorije i svaki nalaz, prema pravilima izabranog fakulteta. Rad se čita samo u ovom pregledniku: datoteka se ne šalje na poslužitelj i ne ostaje zapisana kad zatvorite stranicu. Izvještaj je informativan.",
+  lead: "Učitajte svoj rad (.docx) i dobit ćete cijeli Lektin izvještaj: ocjenu usklađenosti, kategorije i svaki nalaz, prema pravilima izabranog fakulteta. Rad se čita samo u ovom pregledniku: datoteka se ne šalje na poslužitelj (osim ako sami odaberete „Nastavi pisati u Ducturi”) i ne ostaje zapisana kad zatvorite stranicu. Izvještaj je informativan.",
   back: "Natrag na Lektine alate",
   toolsLink: "Lektin izvještaj o radu (.docx)",
   profile: {
