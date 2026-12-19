@@ -173,8 +173,9 @@ const PROBES: Record<string, Probe> = {
     await page.keyboard.press("Control+.");
     await expect(page.locator('[data-focus="true"]')).toHaveCount(0);
   },
-  // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S names the work's newest saved text "Ručna kopija" (work.checkpoints.post) once the
-  // tab's changes are on the server, and the toast says so; the browser's own "Save page" does not open.
+  // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S asks for "Ručna kopija" (work.checkpoints.post) once the tab's changes are on the
+  // server. This invented server never confirms a change, so the key says no copy was made and asks nothing; the
+  // copy itself is pressed against a server that signs receipts in editor-otpornost.spec.ts.
   manualCopy: async (page) => {
     const asked: unknown[] = [];
     await page.route("**/api/v1/works/*/checkpoints", (route) => {
@@ -183,8 +184,9 @@ const PROBES: Record<string, Probe> = {
     });
     await page.keyboard.type("Sintetična ručna kopija");
     await page.keyboard.press("Control+s");
-    await expect(page.getByText("Kopija je spremljena na poslužitelju.")).toBeVisible({ timeout: 15_000 });
-    expect(asked).toEqual([{ name: "Ručna kopija" }]);
+    await expect(page.getByText("Kopija nije napravljena jer najnovije izmjene još nisu na poslužitelju.", { exact: false }))
+      .toBeVisible({ timeout: 15_000 });
+    expect(asked).toEqual([]);
   },
   // ED-112: Ctrl+\ hides the structure and shows it again, read from its button's state.
   outline: async (page) => {
