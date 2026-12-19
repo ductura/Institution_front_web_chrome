@@ -81,8 +81,9 @@
 }
 @media (min-width: 1091px) {
   :root[data-editor-look] aside [data-density="airy"] ol.outline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; margin: 0; }
-  :root[data-editor-look] aside [data-density]:not([data-density="dense"]) .outline__item.l2 > .outline__link {
-    min-block-size: max(35px, var(--target));
+  /* ED-LIJEVO-REDCI: every row is the sample's `.chapter`: 42 px, 8 px all round, a 10 px gap (mobile.css 35 px at 820 px of height and below, further down). */
+  :root[data-editor-look] aside [data-density]:not([data-density="dense"]) .outline__item > .outline__link {
+    min-block-size: max(42px, var(--target)); padding: 8px; gap: 10px; align-items: center;
   }
   :root[data-editor-look] aside .outline__item:has(> [aria-current="location"]) { border-radius: 8px; }
   :root[data-editor-look] aside .outline__item > .outline__link[aria-current="location"] { background: transparent; }
@@ -96,8 +97,11 @@
     position: absolute; inset-inline-end: 0; inset-block: 0; margin-block: auto;
   }
 }
+/* The third level is the sample's `.depth2`: 31 px in, .84rem. */
+:root[data-editor-look] .outline__item.l4 { padding-inline-start: 23px; } /* link padding 8 + 23 = 31px */
+:root[data-editor-look] .outline__item.l4 > .outline__link { font-size: 0.84rem; }
 @media (min-width: 1091px) and (max-height: 820px) {
-  :root[data-editor-look] aside [data-density="airy"] .outline__item.l2 > .outline__link {
+  :root[data-editor-look] aside [data-density]:not([data-density="dense"]) .outline__item > .outline__link {
     min-block-size: max(35px, var(--target)); padding-block: 6px;
   }
 }
