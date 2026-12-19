@@ -385,7 +385,7 @@ describe("EVID-DROP-NOVI-BLOK: whole new blocks dropped or pasted between blocks
       await t.replays();
       expect(t.ids().filter((id) => before.includes(id))).toEqual(before);
       for (const text of texts.filter(Boolean)) expect(t.doc.textContent).toContain(text);
-      expect(t.built.flatMap((b) => b.segment.events).some((e) => e.source === source)).toBe(true);
+      expect(t.built.flatMap((b): EvidenceEvent[] => b.segment.events).some((e) => e.source === source)).toBe(true);
     });
   }
 
