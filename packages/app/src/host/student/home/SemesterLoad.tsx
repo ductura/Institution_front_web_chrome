@@ -31,7 +31,7 @@ export function SemesterLoad({ rows, now }: { rows: readonly TaskRow[]; now: num
   if (weeks.length === 0) return null;
   return (
     <section aria-labelledby="po-opterecenje">
-      <h3 id="po-opterecenje" className={styles.planHead}>{l.heading}</h3>
+      <h2 id="po-opterecenje" className={styles.planHead}>{l.heading}</h2>
       <p className={styles.dnote}>{l.note}</p>
       {clashes.length === 0 ? <p className={styles.dnote}>{l.noClash}</p> : (
         // Paragraphs, not list items: a clash names tasks, and the task list's rows are found as list items by title.

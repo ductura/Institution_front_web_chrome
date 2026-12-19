@@ -31,7 +31,7 @@ it("lists the weeks with their deadlines and says a crowded week and a close pai
     row("c", "Probni seminar", "2026-12-27T20:00:00Z"),
     row("d", "Probni prikaz", "2026-12-29T10:00:00Z"),
   ]);
-  expect(host.querySelector("h3")?.textContent).toBe("Opterećenje semestra");
+  expect(host.querySelector("h2")?.textContent).toBe("Opterećenje semestra");
   const clashes = [...host.querySelectorAll('[role="group"][aria-label="Rokovi koji se preklapaju"] p')].map((li) => li.textContent);
   expect(clashes).toEqual([
     "U tjednu 14. do 20. prosinca 2026. imate 2 roka: Probni esej, Probna zadaća.",
