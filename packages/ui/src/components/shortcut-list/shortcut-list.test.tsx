@@ -44,6 +44,10 @@ describe("shortcut list rendering", () => {
   it("says so when there is nothing to show", () => {
     expect(html(<ShortcutList groups={[]} />)).toContain("Nema prečaca");
   });
+  it("says what the host tells it when there is nothing to show", () => {
+    expect(html(<ShortcutList groups={[]} emptyText="Prečaci su isključeni." />)).toContain("Prečaci su isključeni.");
+    expect(html(<ShortcutListDialog open groups={[]} emptyText="Prečaci su isključeni." onClose={() => undefined} />)).toContain("Prečaci su isključeni.");
+  });
   it("is a dialog with a close button, and nothing while closed", () => {
     const open = html(<ShortcutListDialog open groups={groups} onClose={() => undefined} />);
     expect(open).toContain("Prečaci");
