@@ -13,6 +13,9 @@ import { NotificationSettingsForm } from "../../../src/host/shell/notifications/
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
 import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
 import { RegionSettings } from "../../../src/host/settings/region/RegionSettings";
+import { ViewDefaultsSettings } from "../../../src/host/settings/views/ViewDefaultsSettings";
+import { shellRole } from "../../../src/routes";
+import type { ShellRole } from "../../../../../src/components/shell/nav.ts";
 import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSettings";
 
 /**
@@ -25,11 +28,14 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
   const { base } = useHost();
   const p = app.profile;
   const [name, setName] = useState<string | null | undefined>(undefined);
+  const [role, setRole] = useState<ShellRole | null>(null);
 
   useEffect(() => {
     let live = true;
     void readSession().then((read) => {
-      if (live) setName(read.kind === "signedIn" ? read.session.displayName : null);
+      if (!live) return;
+      setName(read.kind === "signedIn" ? read.session.displayName : null);
+      setRole(read.kind === "signedIn" ? shellRole(read.session.role ?? null) : null);
     });
     return () => {
       live = false;
@@ -42,6 +48,9 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
 
         {/* POST-WEB-REGIJA: the language, the zone, the date and time shapes and the first day of the week. */}
         <RegionSettings />
+
+        {/* POST-WEB-ZADANI-PRIKAZI-IZGLED: the page after sign-in and the default views of the lists. */}
+        <ViewDefaultsSettings role={role} />
 
         {/* STU-POSTAVKE-PRIKAZA: text size, theme, motion, contrast and spacing, kept in this browser. */}
         <DisplaySettings />

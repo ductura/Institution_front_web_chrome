@@ -41,6 +41,18 @@ export const profileEn: ProfileMessages = {
     signedOut: "Your sign-in has expired. Sign in again through AAI@EduHr, then save the change.",
     preview: { heading: "Preview", today: "Today", week: "This week", deadline: "Example deadline", number: "Number" },
   },
+  views: {
+    heading: "Default views",
+    hint: "The page after sign-in and the lists open in these views. The settings are kept on your account. A link from a notification or a bookmark always opens its own page.",
+    startPage: "Page after sign-in",
+    startPages: { pocetna: "Home", radovi: "Works", obavijesti: "Notifications", kalendar: "Calendar", poruke: "Messages" },
+    pageSize: "Rows per list page",
+    worksSort: "Order of works",
+    worksSorts: { rok: "By deadline", izmjena: "By last change", naziv: "By title" },
+    calendar: "Calendar view",
+    calendars: { tjedan: "Week", mjesec: "Month", popis: "List" },
+    showCompleted: "Show completed works and tasks",
+  },
   display: {
     heading: "Appearance",
     hint: "The appearance is remembered in this browser only. Set it again on another device.",
