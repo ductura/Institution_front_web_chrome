@@ -34,6 +34,7 @@ import { ChangesSinceSend, WorkDigestButton } from "./WorkDigest";
 import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
+import tabs from "./PregledTabs.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
@@ -114,10 +115,16 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   const here = chapterAt(doc, snapshot.from);
   const scope: PregledScope = wholeWork || here < 0 ? WHOLE : chapterScope(here);
   const own = view === "provjere" || view === "oblik" || view === "upute";
+  // The current view's tab is scrolled into the row when the view changes (the row scrolls sideways).
+  const tabRow = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabRow.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [view, more]);
   const chooser = (
-    <div role="group" aria-label={t.views}>
+    <div role="group" aria-label={t.views} className={tabs.tabs} ref={tabRow}>
       {VIEWS.filter((id) => id !== "upute" || upute !== undefined)
-        .map((id) => <Button key={id} tone={view === id ? "primary" : "quiet"} aria-pressed={view === id} onClick={() => setView(id)}>{t[id]}</Button>)}
+        .map((id) => <button type="button" key={id} className={tabs.tab} aria-pressed={view === id}
+          onClick={() => setView(id)}>{t[id]}</button>)}
     </div>
   );
   return (
@@ -131,7 +138,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {uputeCard}
       <Dialog open={more} sheet title={t.allTools} onClose={closeMore} actions={<Button tone="quiet" onClick={closeMore}>{t.close}</Button>}>
         <OglScope />
-        {more && <div data-pregled-window="">
+        {more && <div data-pregled-window="" className={tabs.window}>
       {chooser}
       {!own && <>
         <div role="group" aria-label={t.scope}>
