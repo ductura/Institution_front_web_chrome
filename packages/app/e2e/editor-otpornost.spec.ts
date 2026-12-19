@@ -148,7 +148,9 @@ test("the byline follows the student profile without putting the name in the sav
   await serve(page, server);
   const editor = await open(page);
   const sheet = page.locator("main > .sheet");
-  await expect(sheet.getByText(author, { exact: true })).toBeVisible();
+  // ED-PAPIR-WORD: on the A4 page the title page (Naslovnica) names the author too, so the name shows on both.
+  await expect(sheet.getByRole("region", { name: "Naslovnica" }).getByText(author, { exact: true })).toBeVisible();
+  await expect(sheet.getByText(author, { exact: true }).last()).toBeVisible();
   await expect(editor).not.toContainText(author);
   await typeAtEnd(page, sentence);
   await expect.poll(received(server, sentence), { timeout: 30_000 }).toBe(true);
