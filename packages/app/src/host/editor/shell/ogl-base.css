@@ -55,3 +55,18 @@
   background: var(--well); color: var(--ink); font: 400 .95rem/1.45 var(--ff-ui);
 }
 :where(:root[data-editor-look]) :where(input) { accent-color: var(--accent); }
+
+/* ED-OGL-13, sample editor.css line 170 and 171: a dialog opens in .15s ease-out, from .4 opacity and 7 px lower.
+   Side drawers (data-drawer-side) are panels with their own motion, so they are left out. */
+@keyframes ogl-open { from { opacity: .4; transform: translateY(7px); } }
+:where(:root[data-editor-look]) dialog[open]:where(:not([data-drawer-side])) { animation: ogl-open .15s ease-out; }
+
+/* Sample editor.css line 95: the meter fill grows in .2s. */
+:root[data-editor-look] [data-rail-foot] [data-foot-meter] > i { transition: width .2s; }
+
+/* Sample mobile.css line 50: reduced motion switches every transition and animation off. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-editor-look] *, :root[data-editor-look] *::before, :root[data-editor-look] *::after {
+    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  }
+}
