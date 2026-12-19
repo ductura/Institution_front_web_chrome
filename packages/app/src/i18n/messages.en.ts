@@ -161,6 +161,7 @@ export const pageLabelsEn = {
   usageMetrics: "System use",
   profileCoverage: "Lekta profile coverage",
   mentorWorkload: "Mentor workload",
+  teacherImport: "Teacher import",
   thesisReport: "Report for the dean's office",
   examTerms: "Exam periods",
   systemTopology: "System topology",

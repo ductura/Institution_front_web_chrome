@@ -153,6 +153,7 @@ export const pageLabelsHr = {
   usageMetrics: "Korištenje sustava",
   profileCoverage: "Pokrivenost profila Lekte",
   mentorWorkload: "Opterećenje mentora",
+  teacherImport: "Uvoz nastavnika",
   thesisReport: "Izvješće za dekanat",
   examTerms: "Ispitni rokovi",
   systemTopology: "Topologija sustava",
