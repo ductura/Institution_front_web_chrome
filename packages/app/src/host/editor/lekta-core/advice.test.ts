@@ -53,4 +53,14 @@ describe("runAdvice", () => {
     expect(runAdvice([p("Razgovarali smo sa autorom knjige.")], new Set<AdviceKind>(["cite"]), 2026)).toEqual([]);
     expect(runAdvice([], ALL, 2026)).toEqual([]);
   });
+  it("shows one numbers note per block when Lekta pairs the same values with several nouns", () => {
+    const hits = runAdvice([
+      p("Konstrukcija ima 13 okvira od čelika i stup visine 2 m."),
+      p("Kasnije je 16 okvira od čelika postavljeno na stup visine 2,5 m."),
+    ], new Set<AdviceKind>(["numcons"]), 2026);
+    // Before: "okvir, m" and "čelik, m" repeated "stup, m" in each block. One note per unit and values remains.
+    expect(hits.map((x) => [x.block, x.note])).toEqual([
+      [0, "stup, m: 2 / 2,5"], [0, "okvir, kom.: 13 / 16"], [1, "stup, m: 2 / 2,5"], [1, "okvir, kom.: 13 / 16"],
+    ]);
+  });
 });

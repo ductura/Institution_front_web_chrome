@@ -40,12 +40,15 @@ function grammar(blocks: readonly AdviceBlock[], text: readonly number[]): Advic
 function numbers(blocks: readonly AdviceBlock[], body: readonly number[]): AdviceHit[] {
   const out: AdviceHit[] = [];
   const { conflicts } = analyzeNumericConsistency({ paragraphs: body.map((i) => ({ index: i, text: blocks[i]!.text })) });
+  // Lekta pairs one pair of numbers with every nearby noun ("13 okvira od čelika i stup visine 2 m" gives okvir, čelik
+  // and stup). One block shows one note per unit and set of values; the first noun names it.
+  const seen = new Set<string>();
   for (const c of conflicts) {
     const note = `${c.keyword}, ${c.unit}: ${c.values.join(" / ")}`;
-    const seen = new Set<number>();
     for (const o of c.occurrences) {
-      if (seen.has(o.paragraphIndex)) continue;
-      seen.add(o.paragraphIndex);
+      const key = `${o.paragraphIndex}\u0000${c.unit}\u0000${c.values.join("\u0000")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       out.push({ kind: "numcons", block: o.paragraphIndex, excerpt: o.excerpt, note });
     }
   }

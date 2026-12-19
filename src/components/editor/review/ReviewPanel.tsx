@@ -15,7 +15,7 @@ import { Button, CheckActionList, Dialog, Select } from "@ductura/ui";
 import { useEditorState, type Editor } from "@tiptap/react";
 import { blockPosition } from "@/editor";
 
-import type { Finding } from "./checks";
+import { withAdvice, type Finding } from "./checks";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { reviewMessagesHr as t } from "./messages.hr";
@@ -50,7 +50,9 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
   const doc = useEditorState({ editor, selector: ({ editor: e }) => (e && !e.isDestroyed ? e.state.doc : null), equalityFn: (a, b) => a === b });
   const model = useMemo(() => (doc ? readReviewDoc(doc) : null), [doc]);
   // PERF-12B: made in the checks worker; until its first answer the card shows no findings yet.
-  const all = useChecksOf(model, enabledCheckIds, wordRange, "pregled") ?? [];
+  // WEB-LEKTA-SAVJETI: Pregled adds Lekta's advice to the server's list (always on until LEKTA-SAVJETI-POPIS-SRV).
+  const checkIds = useMemo(() => withAdvice(enabledCheckIds), [enabledCheckIds]);
+  const all = useChecksOf(model, checkIds, wordRange, "pregled") ?? [];
   const [scope, setScope] = useState<Scope>(WHOLE_WORK);
   const [marked, setMarked] = useState<string[]>([]);
   const [digestOpen, setDigestOpen] = useState(false);

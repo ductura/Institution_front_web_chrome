@@ -22,10 +22,22 @@ export type CheckId = (typeof CHECK_IDS)[number];
 
 /**
  * WEB-LEKTA-SAVJETI: Lekta's advice (language and style, the same quantity with different values, quoting and the
- * reference list). For now always on, whatever list the server sent, until LEKTA-SAVJETI-POPIS-SRV lets a faculty
- * switch them off; the student can still switch a kind off in the list ("Ne javljaj ovu vrstu").
+ * reference list). Informative only: they run when a list names them, never by default, so Proba predaje, Upute and
+ * the number tools keep their own checks. Pregled names them with `withAdvice`.
  */
 export const ADVICE_IDS: readonly (CheckId & AdviceKind)[] = ["lang", "numcons", "cite"];
+const isAdvice = (id: string): boolean => (ADVICE_IDS as readonly string[]).includes(id);
+
+/**
+ * The list Pregled runs: the server's list with Lekta's advice added. For now the advice is always on, until
+ * LEKTA-SAVJETI-POPIS-SRV lets a faculty switch it off; the student can still switch a kind off in the list.
+ * A list read as empty (the institution switched every check off) stays empty; no list read means all of them.
+ */
+export function withAdvice(enabled: readonly string[] | null): readonly string[] {
+  if (enabled === null) return CHECK_IDS;
+  if (enabled.length === 0) return enabled;
+  return [...enabled.filter((id) => !isAdvice(id)), ...ADVICE_IDS];
+}
 
 export type Finding = {
   readonly id: string;
@@ -298,7 +310,7 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
  * (no list yet or none readable) runs every check this build has.
  */
 export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, options: CheckOptions = {}): Finding[] {
-  const kinds = new Set<CheckId>([...(enabled === null ? CHECK_IDS : knownCheckIds(enabled)), ...ADVICE_IDS]);
+  const kinds = new Set<CheckId>(enabled === null ? CHECK_IDS.filter((id) => !isAdvice(id)) : knownCheckIds(enabled));
   const raw: { kind: CheckId; block: number; hit: Hit }[] = [];
   doc.blocks.forEach((block, index) => {
     if (block.text === "") return;
