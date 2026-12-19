@@ -263,7 +263,8 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
           <>
             {state.older !== null ? <div className="acts"><Button tone="secondary" onClick={() => void loadOlder()}>{t.thread.older}</Button></div> : null}
             {state.messages.length === 0 ? <p className="note">{t.thread.empty}</p> : (
-              <ol className={styles.messages} role="log" aria-label={t.thread.label}>
+              // The log announces a new message politely; the list inside keeps its list semantics (axe: listitem).
+              <div role="log" aria-label={t.thread.label}><ol className={styles.messages}>
                 {state.messages.map((m) => (
                   <li key={m.messageId} className={styles.message}>
                     <span className={styles.who}>
@@ -273,7 +274,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
                     <p className={styles.body}>{m.body}</p>
                   </li>
                 ))}
-              </ol>
+              </ol></div>
             )}
             {state.away.filter((a) => Date.parse(a.endsAt) > now && a.userId.toLowerCase() !== selfId).map((a) => (
               <p key={a.messageId} className="note">{t.thread.away(nameOf(a.userId, directory, selfId), stampOf(a.endsAt))}</p>
