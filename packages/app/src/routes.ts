@@ -78,6 +78,7 @@ import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
 import { SECURITY_CONTACT_PATH, securityContactPage } from "./host/legal/security-contact";
 import { INFO_PAGES } from "./host/public/pages/content.hr";
+import { rubricAnalyticsMessages } from "./host/teacher/rubric-analytics/messages.hr";
 import { isOldAddress, movedAddress, sharedMovedAddress } from "./host/addresses";
 
 export {  type Base } from "./bases";
@@ -256,6 +257,8 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/moji-kolegiji/[courseId]/popis-studenata", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).
   { path: "/nastavnik/moji-kolegiji/[courseId]/grupe/[grupa]", label: groupOverviewMessages.titleFallback, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
+  // NTE-NOV-3: "Analitika rubrike" of one assignment, reached from the group overview.
+  { path: "/nastavnik/moji-kolegiji/[courseId]/rubrika/[assignmentId]", label: rubricAnalyticsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // FUN-BANKA-WEB-STRANICA: the teacher's own comment bank, without opening a work.
   { path: "/nastavnik/banka-komentara", label: bankPageMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
