@@ -9,11 +9,12 @@
  * KaTeX's HTML is the only markup injected, and `trust` is off in `renderTex`.
  */
 
-import { Button, Dialog, TextArea } from "@ductura/ui";
+import { Button, Dialog } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import "katex/dist/katex.min.css";
 
+import styles from "../shell/ogl-dialog.module.css";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
 import { formulaDialogHr as t } from "./messages.hr.ts";
 import { renderTex } from "./render.ts";
@@ -79,12 +80,12 @@ export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose 
   };
 
   return (
-    <Dialog open={open} title={kind === "inline" ? t.inlineTitle : t.title} onClose={onClose} error={message}
+    <Dialog open={open} sheet initialFocus={field} title={kind === "inline" ? t.inlineTitle : t.title} onClose={onClose} error={message}
       actions={<>
         <Button type="button" tone="quiet" onClick={onClose}>{t.cancel}</Button>
         <Button type="button" disabled={!canConfirm} onClick={confirm}>{t.confirm}</Button>
       </>}>
-      <p>{t.hint} {kind === "inline" ? t.inlineHint : ""}</p>
+      <p className={styles.note}>{t.hint} {kind === "inline" ? t.inlineHint : ""}</p>
       <div role="group" aria-label={t.templates}>
         {FORMULA_TEMPLATES.map((template) => (
           <Button key={template.id} type="button" tone="quiet" onClick={() => insert(template.tex)}>
@@ -92,16 +93,18 @@ export function FormulaDialog({ open, kind, initialTex = "", onConfirm, onClose 
           </Button>
         ))}
       </div>
-      <TextArea ref={field} label={t.field} hint={t.counter(limit.length, limit.max)} value={tex} rows={3} spellCheck={false}
-        placeholder={t.placeholder} onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
-      <div role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>
+      <label className={styles.field}><span>{t.field}</span>
+        <textarea ref={field} value={tex} rows={3} spellCheck={false} placeholder={t.placeholder}
+          onChange={(event) => setText(event.target.value)} onKeyDown={onKeyDown} />
+        <small className={styles.note}>{t.counter(limit.length, limit.max)}</small></label>
+      <div className={styles.soft} role="group" aria-label={t.previewLabel} data-ok={preview.ok ? "" : undefined}>
         {typed && limit.reason !== "too-long"
           // KaTeX output with trust off; the only markup this component injects.
           ? <span dangerouslySetInnerHTML={{ __html: preview.html }} />
           : <span>{t.previewEmpty}</span>}
       </div>
       {/* ED-CIJELI N-08: the Word (OMML) form of a formula is made by the server from the saved version. */}
-      <p data-formula-word-waiting="">{t.wordWaiting}</p>
+      <p className={styles.note} data-formula-word-waiting="">{t.wordWaiting}</p>
     </Dialog>
   );
 }

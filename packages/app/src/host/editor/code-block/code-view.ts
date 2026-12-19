@@ -15,7 +15,7 @@ export type CodeBlockAvailability = { enabled: true } | { enabled: false; reason
 /** Blok koda postoji samo u shemi v4 (čvor `codeBlock` sa `language` i `caption`). */
 export function supportsCodeBlocks(schema: Schema, schemaVersion: number | undefined): boolean {
   const node = schema.nodes.codeBlock;
-  return schemaVersion === 4 && !!node && !node.isInline && !!node.spec.attrs && "language" in node.spec.attrs && "caption" in node.spec.attrs;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!node && !node.isInline && !!node.spec.attrs && "language" in node.spec.attrs && "caption" in node.spec.attrs;
 }
 
 export function codeBlockAvailability(schema: Schema, schemaVersion: number | undefined, editable: boolean): CodeBlockAvailability {

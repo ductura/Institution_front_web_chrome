@@ -1,5 +1,30 @@
 {
   "extends": "../packages/ui/tsconfig.json",
-  "compilerOptions": { "types": ["node", "vite/client"], "allowImportingTsExtensions": true },
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "allowImportingTsExtensions": true,
+    // The same "@/" bridge as src/components/tsconfig.json, for the screens the catalogue imports from there.
+    "paths": {
+      "@/editor": ["../packages/editor-core/src/editor"],
+      "@/editor/*": ["../packages/editor-core/src/editor/*"],
+      "@/domain/json": ["../packages/editor-core/src/document/json"],
+      "@/domain/forensics/*": ["../packages/editor-core/src/document/forensics/*"],
+      "@/domain/document": ["../packages/editor-core/src/document/document"],
+      "@/domain/document/*": ["../packages/editor-core/src/document/document/*"],
+      "@/domain/citation": ["../packages/editor-core/src/document/citation"],
+      "@/domain/citation/*": ["../packages/editor-core/src/document/citation/*"],
+      "@/domain/collaboration": ["../packages/editor-core/src/document/collaboration"],
+      "@/domain/collaboration/*": ["../packages/editor-core/src/document/collaboration/*"],
+      "@/domain/diff": ["../packages/editor-core/src/document/diff"],
+      "@/domain/diff/*": ["../packages/editor-core/src/document/diff/*"],
+      "@/domain/text/*": ["../packages/editor-core/src/document/text/*"],
+      "@/domain/sync": ["../packages/editor-core/src/sync"],
+      "@/domain/sync/*": ["../packages/editor-core/src/sync/*"],
+      "@/domain/serverSync/*": ["../packages/editor-core/src/serverSync/*"],
+      "@/lib/journal/*": ["../packages/editor-core/src/journal/*"],
+      "@/lib/sync/*": ["../packages/editor-core/src/sync/runner/*"],
+      "@/*": ["../src/*"]
+    }
+  },
   "include": ["src", "e2e", "vite.config.ts", "playwright.config.ts", "../packages/ui/src/css-modules.d.ts"]
 }

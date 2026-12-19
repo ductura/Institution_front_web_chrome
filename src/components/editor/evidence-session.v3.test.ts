@@ -119,7 +119,9 @@ describe("PIL-K-SPREMANJE-V3: which schema the sheet takes", () => {
     expect(sheetSchemaVersion(3)).toBe(3);
     // KR-V4-WEB: exactly 4 is the v4 sheet; "4" and 5 stay v1 like every other.
     expect(sheetSchemaVersion(4)).toBe(4);
-    for (const other of [undefined, null, 1, 2, 5, "3", "4", 3.5, Number.NaN]) expect(sheetSchemaVersion(other)).toBe(1);
+    // ED-OGL-POPISI: exactly 5, which only the server issues, is the v5 sheet; "5" and 6 stay v1.
+    expect(sheetSchemaVersion(5)).toBe(5);
+    for (const other of [undefined, null, 1, 2, 6, "3", "4", "5", 3.5, 4.5, Number.NaN]) expect(sheetSchemaVersion(other)).toBe(1);
   });
 
   it("the browser adapters keep the v1 replayer unless the sheet is v3", () => {

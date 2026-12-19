@@ -1,0 +1,185 @@
+/**
+ * The v5 editor (ED-OGL-POPISI): the v4 set, with a list item's level, a
+ * paragraph's alignment and indent, the strike mark and an image's
+ * alternative text. Blocks stay flat: the level is an attribute of an item,
+ * never a list in a list. The v4 nodes are untouched; these are their copies.
+ *
+ * Keys in a list item: Tab one level deeper, Shift-Tab one level up (0..2);
+ * Enter at the end opens an item of the same level; Backspace at the start of
+ * a deeper item goes one level up first. Outside a list item Tab is left to
+ * the editor (the code block, the table's cells) as in v4.
+ *
+ * Pasted HTML: an item of a nested `ul` or `ol` gets the depth of its list.
+ */
+
+import { Extension, Mark, type Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+
+import { LIST_LEVELS, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
+import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
+import { BULLET_ITEM, BulletItem } from "./bullet-item";
+import { Image, ParagraphV4 } from "./extensions-v4";
+
+/** The deepest level in the editor (0 is the first). */
+export const MAX_EDITOR_LIST_LEVEL = LIST_LEVELS[LIST_LEVELS.length - 1]!;
+
+const LIST_ITEMS: readonly string[] = [BULLET_ITEM, ORDERED_ITEM];
+
+/** The depth of a pasted item: how many lists hold its list, at most the deepest level. */
+export function pastedListLevel(element: HTMLElement): number {
+  // No attribute is not level 0 (Number(null) is 0): only then is the depth of the lists counted.
+  const attribute = element.getAttribute("data-level");
+  const own = attribute === null || attribute.trim() === "" ? Number.NaN : Number(attribute);
+  if (Number.isInteger(own) && own >= 0) return Math.min(own, MAX_EDITOR_LIST_LEVEL);
+  let depth = -1;
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    if (node.tagName === "UL" || node.tagName === "OL") depth += 1;
+  }
+  return Math.max(0, Math.min(depth, MAX_EDITOR_LIST_LEVEL));
+}
+
+const levelAttribute = {
+  level: {
+    default: 0,
+    parseHTML: (element: HTMLElement) => pastedListLevel(element),
+    renderHTML: (attributes: Record<string, unknown>) =>
+      typeof attributes.level === "number" && attributes.level > 0 ? { "data-level": String(attributes.level) } : {},
+  },
+};
+
+/** Enter at the end of an item: the next item of the same level; on an empty deeper item one level up. */
+export function listItemEnterV5(editor: Editor): boolean {
+  const { state } = editor;
+  const { $from, empty } = state.selection;
+  const parent = $from.parent;
+  if (!empty || !LIST_ITEMS.includes(parent.type.name)) return false;
+  if (parent.content.size === 0) {
+    if ((parent.attrs.level as number) > 0) return shiftListLevel(editor, -1);
+    return editor.commands.setNode("paragraph");
+  }
+  if ($from.parentOffset < parent.content.size) return false;
+  const marks = state.storedMarks ?? $from.marks();
+  return editor.commands.command(({ tr, dispatch }) => {
+    // The new item has no id: the identity plugin gives it its own.
+    if (dispatch) tr.split($from.pos, 1, [{ type: parent.type, attrs: { level: parent.attrs.level } }]).ensureMarks(marks).scrollIntoView();
+    return true;
+  });
+}
+
+/** Backspace at the start of an item: a deeper item goes one level up, the first level becomes a paragraph. */
+export function listItemBackspaceV5(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection;
+  if (!empty || !LIST_ITEMS.includes($from.parent.type.name) || $from.parentOffset !== 0) return false;
+  if (($from.parent.attrs.level as number) > 0) return shiftListLevel(editor, -1);
+  return editor.commands.setNode("paragraph");
+}
+
+/**
+ * Tab (+1) and Shift-Tab (-1): every list item the selection touches moves one
+ * level, kept in 0..2. False, so the key goes on, when the selection is not in
+ * a list item (a table cell, a code block, a paragraph keep their own Tab).
+ */
+export function shiftListLevel(editor: Editor, by: 1 | -1): boolean {
+  const { state } = editor;
+  const { from, to, $from } = state.selection;
+  if (!LIST_ITEMS.includes($from.parent.type.name)) return false;
+  const items: { pos: number; node: PmNode }[] = [];
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (LIST_ITEMS.includes(node.type.name)) items.push({ pos, node });
+    return !node.isTextblock;
+  });
+  return editor.commands.command(({ tr, dispatch }) => {
+    if (dispatch) {
+      for (const { pos, node } of items) {
+        const level = Math.max(0, Math.min(MAX_EDITOR_LIST_LEVEL, (node.attrs.level as number) + by));
+        // setNodeMarkup keeps the id: the item is the same block at another level.
+        if (level !== node.attrs.level) tr.setNodeMarkup(pos, undefined, { ...node.attrs, level });
+      }
+    }
+    // The key is taken in a list item even at the edge, so focus never leaves the sheet.
+    return true;
+  });
+}
+
+const listKeys = (editor: Editor) => ({
+  Tab: () => shiftListLevel(editor, 1),
+  "Shift-Tab": () => shiftListLevel(editor, -1),
+  Enter: () => listItemEnterV5(editor),
+  Backspace: () => listItemBackspaceV5(editor),
+});
+
+export const BulletItemV5 = BulletItem.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...levelAttribute };
+  },
+  addKeyboardShortcuts() {
+    return { ...this.parent?.(), ...listKeys(this.editor) };
+  },
+});
+
+export const OrderedItemV5 = OrderedItem.extend({
+  addAttributes() {
+    return { ...this.parent?.(), ...levelAttribute };
+  },
+  addKeyboardShortcuts() {
+    return { ...this.parent?.(), ...listKeys(this.editor) };
+  },
+});
+
+const isAlignment = (value: unknown): boolean => (PARAGRAPH_ALIGNMENTS as readonly unknown[]).includes(value);
+
+/** The v5 paragraph: alignment (null is left) and indent 0..4, written as data attributes (no inline style). */
+export const ParagraphV5 = ParagraphV4.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      align: {
+        default: null,
+        parseHTML: (element: HTMLElement) => {
+          const align = element.getAttribute("data-align") ?? element.style?.textAlign ?? null;
+          return isAlignment(align) ? align : null;
+        },
+        renderHTML: (attributes: Record<string, unknown>) =>
+          isAlignment(attributes.align) ? { "data-align": attributes.align } : {},
+      },
+      indent: {
+        default: 0,
+        parseHTML: (element: HTMLElement) => {
+          const indent = Number(element.getAttribute("data-indent"));
+          return Number.isInteger(indent) && indent > 0 ? Math.min(indent, MAX_PARAGRAPH_INDENT) : 0;
+        },
+        renderHTML: (attributes: Record<string, unknown>) =>
+          typeof attributes.indent === "number" && attributes.indent > 0 ? { "data-indent": String(attributes.indent) } : {},
+      },
+    };
+  },
+});
+
+export const Strike = Mark.create({
+  name: "strike",
+  parseHTML: () => [{ tag: "s" }, { tag: "del" }, { tag: "strike" }, { style: "text-decoration=line-through" }],
+  renderHTML: ({ HTMLAttributes }) => ["s", HTMLAttributes, 0],
+  addCommands() {
+    return { toggleStrike: () => ({ commands }) => commands.toggleMark(this.name) };
+  },
+});
+
+/** The v5 image: the v4 atom with the alternative text, set by the image dialog, never read from HTML. */
+export const ImageV5 = Image.extend({
+  addAttributes() {
+    return { ...this.parent?.(), alt: { default: null, rendered: false, parseHTML: () => undefined } };
+  },
+});
+
+/** Marks the editor as v5 for code that has only the editor (`isEditorV5`). */
+export const SchemaV5Marker = Extension.create({ name: "schemaV5" });
+
+export function isEditorV5(editor: Pick<Editor, "extensionManager">): boolean {
+  return editor.extensionManager.extensions.some((extension) => extension.name === "schemaV5");
+}
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    strike: { toggleStrike: () => ReturnType };
+  }
+}

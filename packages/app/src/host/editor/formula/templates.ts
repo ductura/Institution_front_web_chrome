@@ -14,6 +14,7 @@ export const FORMULA_TEMPLATES: readonly FormulaTemplate[] = [
   { id: "root", tex: "\\sqrt{□}", example: "\\sqrt{x^{2}+y^{2}}" },
   { id: "sum", tex: "\\sum_{i=1}^{□} □", example: "\\sum_{i=1}^{n} x_i" },
   { id: "integral", tex: "\\int_{□}^{□} □\\,dx", example: "\\int_{0}^{1} x^{2}\\,dx" },
+  { id: "chem", tex: "\\mathrm{H_{2}O}", example: "\\mathrm{H_{2}O}" },
   { id: "quantity", tex: "\\SI{□}{□}", example: "\\SI{9.81}{m/s^2}" },
   { id: "calculation", tex: "\\begin{align*} □ &= □ \\tag{1} \\\\ &= □ \\tag{2} \\end{align*}", example: "\\begin{align*} F &= m a \\tag{1} \\\\ &= \\SI{2.5}{kg} \\cdot \\SI{9.81}{m/s^2} \\tag{2} \\end{align*}" },
   { id: "matrix", tex: "\\begin{pmatrix} □ & □ \\\\ □ & □ \\end{pmatrix}", example: "\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}" },

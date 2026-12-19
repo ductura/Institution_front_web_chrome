@@ -3,6 +3,8 @@
 import { Button, Checkbox, Select } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
+import { OglEmpty, OglIcon, oglStyles } from "../ogl-dialog/parts";
+import styles from "./SubmissionComparisonDialogs.module.css";
 import { ComparisonResult } from "./ComparisonResult";
 import { readComparison, readSubmittedVersions, type Comparison, type ComparisonApi, type Read } from "./comparison-read";
 import { comparisonHr as t } from "./messages.hr";
@@ -18,8 +20,8 @@ function ReadFailure({ message, retry }: { message: string; retry: () => void })
   return <div><p role="alert">{message}</p><Button tone="quiet" onClick={retry}>{t.retry}</Button></div>;
 }
 
-function SelectedComparison({ client, documentId, from, to, onlyChanges }: Pick<VersionComparisonProps, "client" | "documentId"> & {
-  from: number; to: number; onlyChanges: boolean;
+function SelectedComparison({ client, documentId, from, to, onlyChanges, fromLabel, toLabel }: Pick<VersionComparisonProps, "client" | "documentId"> & {
+  from: number; to: number; onlyChanges: boolean; fromLabel?: string; toLabel?: string;
 }) {
   const [read, setRead] = useState<Read<Comparison>>();
   const [attempt, setAttempt] = useState(0);
@@ -32,7 +34,7 @@ function SelectedComparison({ client, documentId, from, to, onlyChanges }: Pick<
   if (!read) return <p role="status">{t.loadingComparison}</p>;
   if (read.kind !== "ready") return <ReadFailure message={read.kind === "not-found" ? t.notFound : t.compareError}
     retry={() => { setRead(undefined); setAttempt((n) => n + 1); }} />;
-  return <ComparisonResult comparison={read.value} onlyChanges={onlyChanges} />;
+  return <ComparisonResult comparison={read.value} onlyChanges={onlyChanges} fromLabel={fromLabel} toLabel={toLabel} />;
 }
 
 type Versions = Extract<Awaited<ReturnType<typeof readSubmittedVersions>>, { kind: "ready" }>["value"];
@@ -46,6 +48,10 @@ function VersionPicker({ client, documentId, versions, mode }: Pick<VersionCompa
   const [onlyChanges, setOnlyChanges] = useState(mode !== "page");
   const choices = mode === "with" ? versions.slice(1) : versions;
   const options = choices.map(({ revision, savedMinute }) => ({ value: String(revision), label: t.version(revision, savedMinute) }));
+  const labelOf = (revision: number) => {
+    const found = versions.find((version) => version.revision === revision);
+    return found ? t.version(found.revision, found.savedMinute) : undefined;
+  };
   return (
     <>
       {mode === "submissions" && <div role="group" aria-label={t.timeline}>
@@ -54,13 +60,13 @@ function VersionPicker({ client, documentId, versions, mode }: Pick<VersionCompa
       </div>}
       {mode === "with" && <Select label={t.compareWith} options={options} value={from} hint={t.draftHint}
         onChange={(event) => setFrom(Number(event.currentTarget.value))} />}
-      {mode !== "round" && mode !== "with" && <>
+      {mode !== "round" && mode !== "with" && <div className={oglStyles.grid2}>
         <Select label={t.from} options={options} value={from} onChange={(event) => setFrom(Number(event.currentTarget.value))} />
         <Select label={t.to} options={options} value={to} onChange={(event) => setTo(Number(event.currentTarget.value))} />
-      </>}
+      </div>}
       <Checkbox label={t.onlyChanges} checked={onlyChanges} onChange={(event) => setOnlyChanges(event.currentTarget.checked)} />
-      {from === to ? <p role="status">{t.samePoint}</p> : <SelectedComparison key={`${from}:${to}`} client={client}
-        documentId={documentId} from={from} to={to} onlyChanges={onlyChanges} />}
+      {from === to ? <OglEmpty><p role="status">{t.samePoint}</p></OglEmpty> : <SelectedComparison key={`${from}:${to}`} client={client}
+        documentId={documentId} from={from} to={to} onlyChanges={onlyChanges} fromLabel={labelOf(from)} toLabel={labelOf(to)} />}
     </>
   );
 }
@@ -80,10 +86,11 @@ function VersionsRead({ client, documentId, replayHref, mode }: VersionCompariso
   if (!read) return <p role="status">{t.loadingVersions}</p>;
   if (read.kind !== "ready") return <ReadFailure message={read.kind === "not-found" ? t.notFound : t.versionsError}
     retry={() => { setRead(undefined); setAttempt((n) => n + 1); }} />;
-  if (read.value.length < 2) return <><p role="status">{emptyText(read.value.length)}</p>{replayHref && <a href={replayHref}>{t.replay}</a>}</>;
+  if (read.value.length < 2) return <><OglEmpty><p role="status">{emptyText(read.value.length)}</p></OglEmpty>
+    {replayHref && <p className={styles.replayRow}><a className={oglStyles.soft} href={replayHref}><OglIcon name="CirclePlay" />{t.replay}</a></p>}</>;
   return <VersionPicker key={mode} client={client} documentId={documentId} versions={read.value} mode={mode} />;
 }
 
 export function VersionComparison({ mode = "page", ...props }: VersionComparisonProps & { mode?: Mode }) {
-  return <VersionsRead key={props.documentId} {...props} mode={mode} />;
+  return <div className={styles.versions}><VersionsRead key={props.documentId} {...props} mode={mode} /></div>;
 }

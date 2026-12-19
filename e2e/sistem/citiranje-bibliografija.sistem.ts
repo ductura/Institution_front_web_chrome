@@ -94,11 +94,11 @@ async function expectLookupOutcome(dialog: Locator, lookup: Response) {
   }
 }
 
-/** "+ Izvor": the DOI first; the lookup answers by the catalogue mode and the form is then filled by hand. */
+/** "Novi izvor" (the sample's own name for the old "+ Izvor"): the DOI first; the lookup answers by the catalogue mode and the form is then filled by hand. */
 async function addSource(page: Page, title: string) {
   await dismissGuide(page);
   await openPart(page, 'Izvori');
-  await page.getByRole('button', { name: '+ Izvor' }).first().click();
+  await page.getByRole('button', { name: 'Novi izvor', exact: true }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('DOI, ISBN ili naslov').fill('10.5555/izmisljeni.2021.17');
   const [lookup] = await Promise.all([
@@ -144,12 +144,19 @@ async function expectOnServer(browser: Browser, path: string, account: 'demo-stu
   }
 }
 
+/** ED-OGL-7: "Stanje literature" is in the window that "Uskladi literaturu" opens under the list of sources. */
 async function styledList(page: Page) {
-  const literature = page.locator('details', { has: page.locator('summary', { hasText: 'Stanje literature' }) }).first();
-  if (!(await literature.evaluate((d) => (d as HTMLDetailsElement).open))) await literature.locator('summary').first().click();
+  const literature = page.getByRole('dialog', { name: 'Uskladi literaturu' });
+  if (!(await literature.isVisible())) await page.getByRole('button', { name: 'Uskladi literaturu', exact: true }).first().click();
+  await expect(literature.getByRole('heading', { name: 'Stanje literature' })).toBeVisible();
   const styled = literature.locator('details', { has: page.locator('summary', { hasText: 'Popis literature u stilu ustanove' }) }).first();
   if (!(await styled.evaluate((d) => (d as HTMLDetailsElement).open))) await styled.locator('summary').first().click();
   return { literature, styled };
+}
+
+async function closeStyledList(page: Page) {
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Uskladi literaturu' })).toHaveCount(0);
 }
 
 test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (desktop)', async ({ browser, page }) => {
@@ -168,19 +175,22 @@ test('Citiranje i bibliografija na stvarnom stogu: DOI, navod, dva stila, uvoz (
   await expect(styled).toContainText('Stil: FPZG');
   await expect(styled).toContainText(`${AUTHOR.family}, ${AUTHOR.given} (2021) ${title}. Zagreb: Ogledna naklada.`);
   await expect(styled).not.toContainText('[1]');
+  await closeStyledList(page);
 
   // Import: a BibTeX record of another invented book joins the sources once; a second import skips it.
   await openPart(page, 'Izvori');
   const importOnce = async (expected: string) => {
-    await page.getByRole('button', { name: 'Uvezi', exact: true }).first().click();
-    const dialog = page.getByRole('dialog', { name: 'Uvezi' });
+    await page.getByRole('button', { name: 'Uvezi BibTeX ili RIS', exact: true }).first().click();
+    const dialog = page.getByRole('dialog', { name: 'Uvezi BibTeX ili RIS' });
     await dialog.getByLabel('BibTeX ili RIS zapis').fill(BIBTEX('kovacic2019'));
     await dialog.getByRole('button', { name: 'Uvezi', exact: true }).click();
     await expect(dialog.getByText(expected)).toBeVisible();
     await dialog.getByRole('button', { name: 'Zatvori', exact: true }).click();
   };
   await importOnce('Uvezeno: 1, preskočeno duplikata: 0.');
+  ({ literature } = await styledList(page));
   await expect(literature).toContainText('Ogledni priručnik o kišnim vrtovima');
+  await closeStyledList(page);
   await importOnce('Uvezeno: 0, preskočeno duplikata: 1.');
   await expect(statusBar(page)).toHaveText('Spremljeno na poslužitelju', { timeout: 30_000 });
 

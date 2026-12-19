@@ -7,8 +7,8 @@ import { selectionBubbleHr } from "./messages.hr";
 const base = { editable: true, text: "označeno", inQuote: false, footnote: true };
 
 describe("bubbleActions", () => {
-  it("offers the prototype's buttons in its order", () => {
-    expect(bubbleActions(base)).toEqual(["comment", "cite", "toQuote", "toFootnote", "stash"]);
+  it("offers the sample's buttons in its order (ED-OGL-3)", () => {
+    expect(bubbleActions(base)).toEqual(["bold", "italic", "cite", "stash", "clipboard", "comment"]);
   });
   it("stays hidden for a read-only work or a selection of spaces alone", () => {
     expect(bubbleActions({ ...base, editable: false })).toBeNull();
@@ -19,8 +19,8 @@ describe("bubbleActions", () => {
     expect(bubbleActions({ ...base, text: "i" })).not.toBeNull();
     expect(bubbleActions({ ...base, text: " na " })).not.toBeNull();
   });
-  it("leaves out what would do nothing there", () => {
-    expect(bubbleActions({ ...base, inQuote: true, footnote: false })).toEqual(["comment", "cite", "stash"]);
+  it("no longer offers quote or footnote, which stay in the right-click menu and the palette", () => {
+    expect(bubbleActions({ ...base, inQuote: true, footnote: false })).toEqual(["bold", "italic", "cite", "stash", "clipboard", "comment"]);
   });
 });
 

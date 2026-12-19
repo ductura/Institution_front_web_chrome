@@ -65,7 +65,6 @@ import { eventsMessages } from "./host/operator/events/messages.hr";
 import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
-import { teacherViewText } from "./host/student/work/teacher-view/messages.hr";
 import { reviewMessages } from "./host/teacher/work/review/messages.hr";
 import { qualCodingText } from "./host/student/qual-coding/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
@@ -245,8 +244,6 @@ export const PAGES: readonly Page[] = [
   { path: "/student/radni-prostor/[assignmentId]/dnevnik-pristupa", label: t.accessLog.context, kind: "pending", roles: ["student"] },
   { path: "/student/radni-prostor/[assignmentId]/reprodukcija", label: t.replay.titleStudent, kind: "pending", roles: ["student"] },
   // PIL-P1-SASTAV-STUDENT: the student sees the same composition as the teacher (P-1 rule 2.2).
-  // F4-EDI-R14: "Kako vidi nastavnik", the student's own work read only.
-  { path: "/student/radni-prostor/[assignmentId]/kako-vidi-nastavnik", label: teacherViewText.title, kind: "pending", roles: ["student"] },
   { path: "/student/radni-prostor/[assignmentId]/podrijetlo-teksta", label: originText.title, kind: "pending", roles: ["student"] },
   // PIL-K-RAZGOVOR: the student's side of the teacher's interview preparation (N-14, WEB-1531).
   { path: "/student/radni-prostor/[assignmentId]/razgovor-o-radu", label: studentInterviewText.pageTitle, kind: "pending", roles: ["student"] },

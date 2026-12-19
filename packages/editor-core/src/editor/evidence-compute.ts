@@ -14,7 +14,7 @@ import { createBrowserAcademicReplayer, type AcademicSchemaVersion } from "../do
 import { tiptapToCanonical } from "./interop";
 import { tiptapToCanonicalV2 } from "./interop-v2";
 import { tiptapToCanonicalV3 } from "./interop-v3";
-import { tiptapToCanonicalV4 } from "./interop-v4";
+import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "./interop-v4";
 import { noPause, type MainThreadPause } from "./main-thread-pause";
 
 export type ComputeVersion = 1 | AcademicSchemaVersion;
@@ -34,6 +34,7 @@ export interface EvidenceCompute {
 export function replayerFor(schemaVersion: number | undefined): () => AsyncEvidenceStepReplayerV2<PmNode> {
   return schemaVersion === 3 ? () => createBrowserAcademicReplayer(3)
     : schemaVersion === 4 ? () => createBrowserAcademicReplayer(4)
+    : schemaVersion === 5 ? () => createBrowserAcademicReplayer(5)
     : createBrowserEditStepsV1Replayer;
 }
 
@@ -45,7 +46,7 @@ export function computeInThread(
   return {
     async digest(document, version) {
       const project =
-        version === 1 ? tiptapToCanonical : version === 2 ? tiptapToCanonicalV2 : version === 3 ? tiptapToCanonicalV3 : tiptapToCanonicalV4;
+        version === 1 ? tiptapToCanonical : version === 2 ? tiptapToCanonicalV2 : version === 3 ? tiptapToCanonicalV3 : version === 4 ? tiptapToCanonicalV4 : tiptapToCanonicalV5;
       let candidate: ReturnType<typeof project>;
       try {
         candidate = project(document, () => {

@@ -28,4 +28,15 @@ describe("requestWritingSession", () => {
     await act(async () => { requestWritingSession("start"); });
     expect(document.querySelectorAll("dialog[open]").length).toBe(1);
   });
+
+  it("quiet: no row of its own, yet the palette's start still opens the goal dialog", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root?.render(h(WritingSessionHost, { editor, scope: "s", workId: "w", readOnly: false, quiet: true })); });
+    expect(document.querySelector("[data-writing-session]")).toBeNull();
+    expect(document.body.textContent).not.toContain("cilj za danas");
+    await act(async () => { requestWritingSession("start"); });
+    expect(document.querySelectorAll("dialog[open]").length).toBe(1);
+  });
 });

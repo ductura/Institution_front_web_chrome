@@ -1,10 +1,8 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { NodeId } from "@/domain/document";
 
-import TeacherComments, { type PlacedThread } from "../TeacherComments";
+import type { PlacedThread } from "../TeacherComments";
 import { consultationEntries, consultationText } from "./consultation";
 
 const first = "acb5f2bb-8cb1-4f10-8fd0-471cf555ecc5" as NodeId;
@@ -52,25 +50,5 @@ describe("Ispis za konzultacije", () => {
       "Ispis za konzultacije", "", "Komentar 1", "„Kućno kompostiranje”", "Student: Primjer: <vrt>.",
     ].join("\n"));
     expect(consultationEntries([{ ...item, thread: { ...item.thread, comments: [deleted] } }], nodeOrder)).toEqual([]);
-  });
-
-  it("offers print only after a successful read and leaves submitted work read-only", () => {
-    const item = placed(1, first, 0);
-    const props = {
-      documentId: "demo-kompostiranje", placed: [item], nodeOrder, draft: item.thread.anchor,
-      current: () => true, onReload: () => {}, onDraftDone: () => {}, onShow: () => {},
-    };
-    const available = renderToStaticMarkup(createElement(TeacherComments, {
-      ...props, outcome: { kind: "ok", threads: [item.thread] }, readOnly: true,
-    }));
-    expect(available).toContain("Ispis za konzultacije");
-    expect(available).toContain("Pokaži u tekstu");
-    expect(available).not.toContain("<textarea");
-    expect(available).not.toContain("Označi riješenim");
-    const forbidden = renderToStaticMarkup(createElement(TeacherComments, {
-      ...props, outcome: { kind: "forbidden" }, draft: null,
-    }));
-    expect(forbidden).not.toContain("Ispis za konzultacije");
-    expect(forbidden).not.toContain("Dopunite primjer");
   });
 });

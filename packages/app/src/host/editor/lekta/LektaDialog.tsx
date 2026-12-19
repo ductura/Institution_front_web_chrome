@@ -57,8 +57,8 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
   const row = (id: string, label: string, detail: string, run: () => void, disabled = false) => (
     <button type="button" className={styles.row} data-bare="" data-lekta={id} disabled={disabled} onClick={run}>
       <span><b>{label}</b><small>{detail}</small></span>
-      {!disabled && <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-        <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      {!disabled && <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m9 18 6-6-6-6" />
       </svg>}
     </button>
   );

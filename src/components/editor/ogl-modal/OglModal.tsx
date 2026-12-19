@@ -1,0 +1,98 @@
+"use client";
+
+// ED-OGL-7: the sample's modal and its markup helpers (ogledni-rad workspace.js `show`, `icon`, `btn`, `entry`, `field`, `select`,
+// `checkbox`, `footer`, `titleRow`, `note`, `empty`), as React. Same structure, same classes, same icons; the CSS is OglModal.module.css.
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
+
+import { OGL_GLYPHS } from "./ogl-glyphs";
+import styles from "./OglModal.module.css";
+
+export const oglStyles = styles;
+
+/** The sample's `svg(k, size)`: a Lucide glyph at 24x24, stroke 1.75, hidden from assistive tech. */
+export function OglIcon({ name, size = 18 }: { name: keyof typeof OGL_GLYPHS | string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: OGL_GLYPHS[name] ?? "" }} />
+  );
+}
+
+/** `<dialog id="modal" class="wide?"><header><h2/>` + close `.ib` + `</header><div class="modalBody">…<p id="error" role="alert"/>`. */
+export function OglModal({ title, wide, onClose, initialFocus, error, closeLabel = "Zatvori", children }: {
+  title: string; wide?: boolean; onClose: () => void; initialFocus?: RefObject<HTMLElement | null>; error?: string; closeLabel?: string; children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    initialFocus?.current?.focus();
+    return () => { if (dialog.open) dialog.close(); };
+  }, [initialFocus]);
+  return (
+    <dialog ref={ref} className={`${styles.modal} ${wide ? styles.wide : ""}`} aria-labelledby="ogl-modal-heading"
+      onCancel={(e) => { e.preventDefault(); onClose(); }}>
+      <header>
+        <h2 id="ogl-modal-heading">{title}</h2>
+        <button type="button" className={styles.ib} aria-label={closeLabel} title={closeLabel} onClick={onClose}><OglIcon name="X" /></button>
+      </header>
+      <div className={styles.modalBody}>
+        {children}
+        <p className={styles.error} role="alert">{error ?? ""}</p>
+      </div>
+    </dialog>
+  );
+}
+
+type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className" | "type">;
+
+/** `quiet`, `soft` and `primary` of the sample: a button with an optional icon in front. */
+export function OglButton({ kind, icon, children, ...rest }: ButtonProps & { kind: "quiet" | "soft" | "primary"; icon?: string }) {
+  return <button type="button" className={styles[kind]} {...rest}>{icon ? <OglIcon name={icon} /> : null}{children}</button>;
+}
+
+/** The sample's `icon(a, glyph, label, cls)`: an `.ib` with the label as name and title. */
+export function OglIconButton({ icon, label, tiny, ...rest }: ButtonProps & { icon: string; label: string; tiny?: boolean }) {
+  return <button type="button" className={`${styles.ib} ${tiny ? styles.tiny : ""}`} aria-label={label} title={label} {...rest}><OglIcon name={icon} /></button>;
+}
+
+/** `entry(a, icon, title, small)`: `<button class="entry"><svg/><span><b/><small/></span><svg chevron/></button>`. */
+export function OglEntry({ icon, title, small, ...rest }: ButtonProps & { icon: string; title: string; small?: string }) {
+  return (
+    <button type="button" className={styles.entry} {...rest}>
+      <OglIcon name={icon} />
+      <span><b>{title}</b>{small ? <small>{small}</small> : null}</span>
+      <OglIcon name="ChevronRight" size={15} />
+    </button>
+  );
+}
+
+export function OglField({ name, children }: { name: string; children: ReactNode }) {
+  return <label className={styles.field}><span>{name}</span>{children}</label>;
+}
+
+export function OglCheck({ label, checked, onChange, disabled }: { label: string; checked: boolean; onChange: () => void; disabled?: boolean }) {
+  return <label className={styles.check}><input type="checkbox" checked={checked} disabled={disabled} onChange={onChange} />{label}</label>;
+}
+
+/** `footer(a, t, ic, back, label)`: `<div class="foot">` + quiet back + primary. */
+export function OglFoot({ children }: { children: ReactNode }) {
+  return <div className={styles.foot}>{children}</div>;
+}
+
+export function OglTitleRow({ title }: { title: string }) {
+  return <div className={`${styles.flex} ${styles.between}`}><h3>{title}</h3></div>;
+}
+
+export function OglNote({ children }: { children: ReactNode }) {
+  return <p className={styles.note}><OglIcon name="Info" size={15} />{children}</p>;
+}
+
+/** `infoBox(t, b)`: `<div class="infoBox"><b>t</b><p>b</p></div>`. */
+export function OglInfoBox({ title, body }: { title: string; body?: string }) {
+  return <div className={styles.infoBox}><b>{title}</b>{body ? <p>{body}</p> : null}</div>;
+}
+
+export function OglEmpty({ children }: { children: ReactNode }) {
+  return <p className={styles.empty}>{children}</p>;
+}

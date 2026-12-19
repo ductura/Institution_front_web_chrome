@@ -6,4 +6,5 @@ export const submittedWorkHr = {
   text: "Tekst predanog rada",
   loading: "Učitavam predani tekst…",
   unavailable: "Predani tekst se trenutačno ne može pročitati.",
+  factsColumn: "Činjenice o radu",
 } as const;

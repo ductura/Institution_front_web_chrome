@@ -15,6 +15,7 @@ import { selectionBubbleHr as t } from "./messages.hr";
 import { useSelectionActions } from "./selection-actions";
 import { selectUnit, unitRange, type Span } from "./selection-unit";
 import styles from "./SelectionBubble.module.css";
+import { toolbarGlyph } from "../toolbar/ToolbarGlyph";
 
 type Props = { editor: Editor; workId: string; version: number | undefined };
 type Spot = { readonly left: number; readonly top: number };
@@ -112,11 +113,7 @@ export function SentencePlus({ editor, workId, version }: Props) {
         setSpot(null);
         if (selectUnit(editor, "sentence")) run("comment");
       }}>
-      {/* A rounded speech bubble with its tail low on the left, and a plus in its middle: "comment on this sentence". */}
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M7.5 3.75h9a4.25 4.25 0 0 1 4.25 4.25v5a4.25 4.25 0 0 1-4.25 4.25h-5.2l-4.1 3.2a.5.5 0 0 1-.8-.4v-2.9A4.25 4.25 0 0 1 3.25 13V8A4.25 4.25 0 0 1 7.5 3.75z" />
-        <path d="M12 7.6v5.8M9.1 10.5h5.8" />
-      </svg>
+      {toolbarGlyph("cntCmt")}
     </button>,
     document.body,
   );

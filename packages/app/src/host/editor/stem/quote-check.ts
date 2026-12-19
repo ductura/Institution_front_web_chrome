@@ -2,7 +2,7 @@
 // text of the page the student attached or with their own note on the source (stem.js `judge`, B-8).
 // It runs on the device only; the text of a proof never leaves it. The comparison itself is
 // `judgeQuote` of the proofs module, unchanged.
-import type { CanonicalDocumentV4, InlineNodeV4, NodeId } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4Plus, InlineNodeV4, NodeId } from "../../../../../editor-core/src/document/document/index.ts";
 import { judgeQuote, normalizeQuote } from "../../../../../../src/components/editor/sources/proofs/quote-match";
 
 import { stemHr as m } from "./messages.hr";
@@ -26,7 +26,7 @@ export type EvidenceBySource = Readonly<Record<string, SourceEvidence | undefine
 const QUOTE = /„([^„“”]+)[“”]/g;
 
 /** Every literal quote („…”, at least 15 characters) followed within 60 characters by a citation. */
-export function findQuotes(doc: CanonicalDocumentV4): FoundQuote[] {
+export function findQuotes(doc: CanonicalDocumentV4Plus): FoundQuote[] {
   const found: FoundQuote[] = [];
   for (const node of doc.nodes) {
     if (node.type !== "paragraph" && node.type !== "bulletItem" && node.type !== "quote" && node.type !== "orderedItem") continue;

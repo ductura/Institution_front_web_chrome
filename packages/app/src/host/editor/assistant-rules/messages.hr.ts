@@ -3,6 +3,9 @@
 // from the assignment's published notice (`student.notice.get`), nothing is invented here.
 export const assistantRulesHr = {
   title: "Pravila za ovaj zadatak",
+  /** The row of the Pomoćnik panel that opens the rules window. */
+  entrySmall: "Što je dopušteno i izjava o alatima",
+  close: "Zatvori",
   loading: "Učitavam pravila zadatka…",
   unavailable: "Pravila zadatka trenutačno se ne mogu učitati. Vrijede pravila iz obavijesti zadatka.",
   policy: {

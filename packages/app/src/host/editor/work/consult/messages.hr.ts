@@ -1,5 +1,11 @@
 /** Interface text of consultations and grading criteria in the Mentor card (WEB-2122; prototype mentor2/mentor3). */
 export const consultHr = {
+  /** ED-RAD-POPIS: the three rows of the Rad tab; each opens its part in a dialog. */
+  rows: {
+    slots: { title: "Konzultacije", meta: "Termini koje predlaže mentor" },
+    records: { title: "Zapisnik konzultacija", meta: "Vide ga student i mentor" },
+    criteria: { title: "Kriteriji ocjene", meta: "Prema uputama zadatka ili radni kriteriji" },
+  },
   slots: {
     title: "Termini konzultacija ({count})",
     loading: "Učitavanje termina…",

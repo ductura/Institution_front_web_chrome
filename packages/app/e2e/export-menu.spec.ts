@@ -93,7 +93,7 @@ test.describe("ED-06 Izvezi", () => {
     const names = await page.getByRole("menuitem").allInnerTexts();
     // WEB-V21-STEM-LATEX-IZVOZ: the LaTeX item follows; the fixture's work is not in schema v4, so it is off and says why.
     // NF-S-EVID-IZVOZ-WEB: "Preuzmi svoju evidenciju" closes the list (e2e/evidencija-izvoz.spec.ts).
-    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
+    expect(names.map((n) => n.trim().split("\n")[0])).toEqual(["Izvoz rada", "Word (.docx)", "Pregled ispisa", "Stavi tekst rada u međuspremnik", "Obični tekst (.txt)", "LaTeX (.tex)", "Preuzmi svoju evidenciju"]);
     await expect(item(page, "LaTeX (.tex)")).toBeDisabled();
   });
 
@@ -143,6 +143,8 @@ test.describe("ED-06 Izvezi", () => {
   test("the menu works from the keyboard", async ({ page }) => {
     await openEditor(page);
     await openExportMenuByKeyboard(page);
+    await expect(item(page, "Izvoz rada")).toBeFocused();
+    await page.keyboard.press("ArrowDown");
     await expect(item(page, "Word (.docx)")).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(item(page, "Pregled ispisa")).toBeFocused();

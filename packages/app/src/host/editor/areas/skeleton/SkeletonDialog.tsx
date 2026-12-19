@@ -23,7 +23,7 @@ export function SkeletonDialog({ editor, profile, onClose }: { editor: Editor; p
     onClose();
   };
   return (
-    <Dialog open title={t.title} error={error} onClose={onClose} actions={<>
+    <Dialog open sheet title={t.title} error={error} onClose={onClose} actions={<>
       <Button tone="quiet" onClick={onClose}>{t.cancel}</Button>
       <Button disabled={picked.length === 0} onClick={confirm}>{t.confirm}</Button>
     </>}>

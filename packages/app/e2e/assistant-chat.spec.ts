@@ -86,12 +86,19 @@ async function selectAssistant(page: Page) {
   await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
+// ED-OGL-5 (sample `assistPane`): the Pomoćnik panel keeps one row, "Pitaj asistenta"; the chat opens in its window.
+async function openEntry(page: Page) {
+  await page.locator('[data-entry="assistant-chat"]').click();
+  await expect(page.getByRole("dialog", { name: "Pitaj asistenta" })).toBeVisible();
+}
+
 async function openChat(page: Page, notice: unknown = noticeBody(), replies: Reply[] = [], pick: string | null = "formatting") {
   const state = await server(page, notice, replies);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await selectAssistant(page);
+  await openEntry(page);
   const chat = page.locator("[data-assistant-chat]");
   await expect(chat).toBeVisible({ timeout: 15_000 });
   // ED-D-SVRHE-PREKIDACI: nothing is picked for the student; the tests pick a purpose on the grid.
@@ -237,7 +244,9 @@ test.describe("ED-10 Asistent", () => {
     await expect(chat.getByRole("alert")).toContainText("Asistent trenutačno ne odgovara.");
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-assistant-chat]")).toHaveCount(0);
-    await selectAssistant(page);
+    // Escape closes only the chat window; the side drawer stays under it, with the Pomoćnik tab selected.
+    if (!(await page.locator('[data-entry="assistant-chat"]').isVisible())) await selectAssistant(page);
+    await openEntry(page);
     const again = page.locator("[data-assistant-chat]");
     await expect(again.getByLabel("Upit Asistentu")).toHaveValue("Drugo ogledno pitanje koje ne stigne");
     await again.getByRole("button", { name: "Pošalji Asistentu" }).click();
@@ -306,6 +315,8 @@ test.describe("ED-10 Asistent", () => {
   for (const width of [390, 1280]) {
     for (const theme of ["dark", "light"] as const) {
       test(`axe ${width} ${theme}`, async ({ page }) => {
+        // The window's scan alone takes about 10 s; the full run's parallel workers slow it, so it gets twice the default.
+        test.setTimeout(60_000);
         await page.setViewportSize({ width, height: 900 });
         const { chat } = await openChat(page, noticeBody(), [settled("provider_failed", CONV)]);
         await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje");

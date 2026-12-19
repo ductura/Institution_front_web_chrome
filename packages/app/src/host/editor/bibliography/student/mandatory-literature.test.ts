@@ -3,7 +3,7 @@
 // (through RequiredLiterature); without a course it says so honestly instead of showing a made-up list.
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 
 const calls: string[] = [];
 vi.mock("../../../../../../../src/client/api.ts", async (importOriginal) => ({
@@ -22,6 +22,8 @@ vi.mock("../../../../../../../src/client/api.ts", async (importOriginal) => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
 let host: HTMLElement | null = null;
+// The host module is large; load it once up front so a cold import cannot eat a test's 5 s budget.
+beforeAll(async () => { await import("./StudentBibliographyHost"); }, 60_000);
 afterEach(() => { act(() => root?.unmount()); host?.remove(); root = host = null; calls.length = 0; });
 
 async function show(courseId: string | null | undefined) {

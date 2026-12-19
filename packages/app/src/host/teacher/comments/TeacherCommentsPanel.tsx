@@ -14,13 +14,14 @@ import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, limitBody, type 
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { blockText, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { consultationEntries, consultationText, printConsultation } from "@/components/teacher/comments/consultation";
-import printStyles from "@/components/teacher/comments/consultation.module.css";
+import printStyles from "../../../../../../src/components/teacher/comments/consultation.module.css";
 import { consultationHr as tp } from "@/components/teacher/comments/messages.hr";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import styles from "@/components/teacher/LiveWorkView.module.css";
 import studio from "./studio.module.css";
 
 import { CommentChange } from "./CommentChange";
+import { ThreadCard as SharedThreadCard } from "../../editor/right/thread/ThreadCard";
 import { CommentReplay } from "../../editor/comments/CommentReplay";
 import EarlierPlace from "../../editor/comments/EarlierPlace";
 import { countHr } from "@/lib/i18n/hr";
@@ -68,7 +69,6 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   const plan = useContext(PlanContext);
   const included = plan?.included(thread.number);
   const label = included ? t.removeFromPlan : t.addToPlan;
-  const [history, setHistory] = useState(false);
   const [showPlaces, setShowPlaces] = useState(false);
   const [replying, setReplying] = useState(false);
   const replyInput = useRef<HTMLTextAreaElement>(null);
@@ -110,39 +110,74 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
 
   // Filtering changes visibility only. Keep the component and its unsent reply mounted.
   if (!visible) return null;
+  const cut = quote.length > quoteLength ? quote.slice(0, quoteLength).trimEnd() + "…" : quote;
+  const pin = plan && thread.state !== "resolved" && thread.comments[0]?.body?.trim() ? (
+    <button type="button" className={studio.bookmark} aria-label={label} title={label}
+      aria-pressed={included} onClick={() => plan.toggle(thread.number)}><Icon name="bookmark" /></button>
+  ) : null;
+  const unplaced = thread.anchor !== null && !pending && !range;
   return (
-    <article className={studio.card} data-kind={kind} data-state={thread.state} data-active={active}
-      tabIndex={0} data-thread-number={thread.number} aria-label={c.number.replace("{n}", String(thread.number))}
-      onFocus={onActivate} onClick={(event) => {
-        onActivate();
-        if (range && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow(range);
+    <SharedThreadCard as="article" id={String(thread.number)} number={thread.number} kind={kind} label={kind ? bankText.kinds[kind] : t.comment}
+      state={undefined} chapter={chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)} active={active}
+      resolved={thread.state === "resolved"} moreLabel={t.history} headExtra={pin}
+      quote={thread.anchor ? cut : undefined} quoteTitle={thread.anchor ? threadTitle(thread.anchor.quote) : undefined}
+      onShowQuote={thread.anchor && range ? () => onShow(range) : undefined}
+      rootProps={{
+        tabIndex: 0, "data-thread-number": thread.number, "data-kind": kind ?? undefined, "data-state": thread.state, "data-active": active,
+        "aria-label": c.number.replace("{n}", String(thread.number)),
+        onFocus: onActivate,
+        onClick: (event) => {
+          onActivate();
+          if (range && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow(range);
+        },
+        onKeyDown: (event) => {
+          if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+          event.preventDefault();
+          onActivate();
+          if (range) onShow(range);
+        },
       }}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-        event.preventDefault();
-        onActivate();
-        if (range) onShow(range);
-      }}>
-      <header>
-        <div className={studio.meta}>
-          <span className={studio.tag}><span>{thread.number}</span>{kind ? bankText.kinds[kind] : t.comment}</span>
-          <span className={studio.place}>{chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)}</span>
-          {plan && thread.state !== "resolved" && thread.comments[0]?.body?.trim() && (
-            <button type="button" className={studio.bookmark} aria-label={label} title={label}
-              aria-pressed={included} onClick={() => plan.toggle(thread.number)}><Icon name="bookmark" /></button>
-          )}
-        </div>
-        {thread.anchor && <b className={studio.quote} title={threadTitle(thread.anchor.quote)}>
-          {quote.length > quoteLength ? quote.slice(0, quoteLength).trimEnd() + "…" : quote}
-          {range && <button type="button" className={studio.locate} title={c.showInText} onClick={() => onShow(range)}>
-            <span className={studio.sr}>{c.showInText}</span>
-          </button>}
-        </b>}
-        {revision !== null && <span className={studio.info}>{revision}</span>}
-      </header>
-      {thread.anchor !== null && !pending && !range && <p className={styles.muted}>{c.notPlaced}</p>}
+      menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}</p>}
+      below={!readOnly && thread.state !== "resolved" && (
+        <form className={studio.replyForm} hidden={!writing} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
+          <TextArea ref={replyInput} rows={3} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
+            value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
+            onKeyDown={(event) => {
+              if (busy || event.nativeEvent.isComposing) return;
+              const action = replyKeyAction(event.key, event.ctrlKey, event.metaKey);
+              if (action === null) return;
+              event.preventDefault();
+              if (action === "cancel") { event.stopPropagation(); closeReply(); }
+              else send();
+            }} />
+          <div className={studio.buttons}>
+            <button type="button" disabled={busy} onClick={closeReply}>{t.cancel}</button>
+            <button type="submit" disabled={busy || draft.trim() === ""}>{busy ? t.replying : t.reply}</button>
+          </div>
+        </form>
+      )}
+      foot={writing ? null : <>
+        {active && replayHref && !readOnly && !pending && range && thread.anchor?.nodeId === range.nodeId &&
+          <CommentReplay href={replayHref} paragraph={range.nodeId} thread={thread.id} />}
+        {!readOnly && thread.state !== "resolved" && (
+          <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
+            <Icon name="reply" />{t.reply}
+          </button>
+        )}
+        {!readOnly && (thread.state === "resolved" ? (
+          <button type="button" disabled={busy}
+            onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</button>
+        ) : (
+          <button type="button" disabled={busy} title={t.resolve}
+            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>
+            <Icon name="check" />{plan ? t.resolveShort : t.resolve}
+          </button>
+        ))}
+      </>}>
+      {revision !== null && <span className={studio.info}>{revision}</span>}
+      {unplaced && <p className={styles.muted}>{c.notPlaced}</p>}
       {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
-      {thread.anchor !== null && !pending && !range && (
+      {unplaced && thread.anchor && (
         <EarlierPlace documentId={documentId} anchor={thread.anchor} revision={thread.revision}
           selected={selected} locate={locate} onShow={onShow} />
       )}
@@ -186,49 +221,8 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
           {entry.body}
         </p>
       ))}
-      {active && history && <div className={studio.info}>
-        {c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}
-      </div>}
-      <div className={studio.actions} hidden={writing}>
-        {active && replayHref && !readOnly && !pending && range && thread.anchor?.nodeId === range.nodeId &&
-          <CommentReplay href={replayHref} paragraph={range.nodeId} thread={thread.id} />}
-        {!readOnly && thread.state !== "resolved" && (
-          <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
-            <Icon name="reply" />{t.reply}
-          </button>
-        )}
-        {!readOnly && (thread.state === "resolved" ? (
-          <Button tone="quiet" busy={busy}
-            onClick={() => void act(() => changeThreadState(thread.id, "reopen", current), false)}>{t.reopen}</Button>
-        ) : (
-          <button type="button" disabled={busy} title={t.resolve}
-            onClick={() => void act(() => changeThreadState(thread.id, "resolve", current), false)}>
-            <Icon name="check" />{plan ? t.resolveShort : t.resolve}
-          </button>
-        ))}
-        <button type="button" title={t.history} className={studio.history} aria-label={t.history}
-          aria-expanded={history} onClick={() => setHistory(!history)}><Icon name="history" /></button>
-      </div>
-      {!readOnly && thread.state !== "resolved" && (
-        <form className={studio.replyForm} hidden={!writing} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
-          <TextArea ref={replyInput} rows={3} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
-            value={draft} onChange={(event) => setDraft(limitBody(event.target.value))}
-            onKeyDown={(event) => {
-              if (busy || event.nativeEvent.isComposing) return;
-              const action = replyKeyAction(event.key, event.ctrlKey, event.metaKey);
-              if (action === null) return;
-              event.preventDefault();
-              if (action === "cancel") { event.stopPropagation(); closeReply(); }
-              else send();
-            }} />
-          <div className={studio.buttons}>
-            <button type="button" disabled={busy} onClick={closeReply}>{t.cancel}</button>
-            <button type="submit" disabled={busy || draft.trim() === ""}>{busy ? t.replying : t.reply}</button>
-          </div>
-        </form>
-      )}
       {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
-    </article>
+    </SharedThreadCard>
   );
 }
 

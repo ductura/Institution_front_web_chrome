@@ -106,6 +106,16 @@ it("coalesces reads after a write and discards a late result for another work", 
   expect(list).toHaveBeenCalledTimes(4);
 });
 
+it("offers the consultation print only after a successful read", async () => {
+  await render();
+  expect(host.textContent).toContain("Ispis za konzultacije");
+  list.mockResolvedValue({ kind: "forbidden" });
+  await act(async () => { refresh(); });
+  await tick(2);
+  expect(host.textContent).not.toContain("Ispis za konzultacije");
+  expect(host.textContent).not.toContain(entry.body);
+});
+
 it("checks the session again after a pending read returns", async () => {
   let done!: (value: ListOutcome) => void;
   list.mockImplementationOnce(() => new Promise((resolve) => { done = resolve; }));

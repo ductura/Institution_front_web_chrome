@@ -11,16 +11,21 @@
  */
 
 import { isSourceId } from "@/domain/document/schema";
+import { MAX_PICKED_BYTES, MAX_UPLOAD_BYTES, prepareImage, type ImageIO } from "./image-downscale";
 import { withoutMetadata } from "./strip-metadata";
 
-export const ACCEPTED_TYPES = ["image/png", "image/jpeg"] as const;
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** What may be picked (ED-OGL-4); the browser scales and encodes it as png or jpeg first (image-downscale.ts). */
+export const ACCEPTED_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const MAX_PICKED_IMAGE_BYTES = MAX_PICKED_BYTES;
+/** What the server takes (contract: png or jpeg, up to 5 MiB). */
+export const MAX_IMAGE_BYTES = MAX_UPLOAD_BYTES;
 
 /** `attachmentSha256`, when the server states it, must equal the hash of the bytes sent. */
 export type AttachmentAnswer = { readonly attachmentId: string; readonly attachmentSha256?: string };
 export type PostAttachment = (upload: { bytes: Uint8Array; type: string; sha256: string }) => Promise<AttachmentAnswer>;
 export type Uploaded = { attachmentId: string; attachmentSha256: string };
-export type UploadFailure = "type" | "empty" | "size" | "send";
+/** `tooLarge`: the picked file is over 12 MB; `decode`: the browser cannot read it; `size`: over the server's 5 MiB even after scaling. */
+export type UploadFailure = "type" | "empty" | "tooLarge" | "decode" | "size" | "send";
 
 /** A refusal the server named (too big, wrong type); a `post` throws it so the student reads the cause, not just "send". */
 export class AttachmentRefused extends Error {
@@ -33,7 +38,7 @@ export class AttachmentRefused extends Error {
 export function checkFile(file: { type: string; size: number }): UploadFailure | null {
   if (!(ACCEPTED_TYPES as readonly string[]).includes(file.type)) return "type";
   if (file.size === 0) return "empty";
-  if (file.size > MAX_IMAGE_BYTES) return "size";
+  if (file.size > MAX_PICKED_IMAGE_BYTES) return "tooLarge";
   return null;
 }
 
@@ -45,15 +50,25 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 
 export type UploadResult = { ok: true; value: Uploaded } | { ok: false; reason: UploadFailure };
 
-export async function uploadImage(file: Blob, post: PostAttachment): Promise<UploadResult> {
+export async function uploadImage(file: Blob, post: PostAttachment, io?: ImageIO): Promise<UploadResult> {
   const bad = checkFile(file);
   if (bad) return { ok: false, reason: bad };
   try {
-    const original = new Uint8Array(await file.arrayBuffer());
-    // The server stores the image without Exif/GPS/text metadata (#692) and hashes those bytes; do the same first so the hashes agree.
-    const bytes = withoutMetadata(original, file.type) ?? original;
+    const prepared = await prepareImage(file, io);
+    if (prepared.kind === "failed") return { ok: false, reason: prepared.reason };
+    let bytes: Uint8Array;
+    let type: string = file.type;
+    if (prepared.kind === "encoded") {
+      // Drawn and encoded again in the browser: no Exif/GPS/text metadata is left, and the result is png or jpeg.
+      bytes = prepared.bytes;
+      type = prepared.type;
+    } else {
+      const original = new Uint8Array(await file.arrayBuffer());
+      // The server stores the image without Exif/GPS/text metadata (#692) and hashes those bytes; do the same first so the hashes agree.
+      bytes = withoutMetadata(original, file.type) ?? original;
+    }
     const sha256 = await sha256Hex(bytes);
-    const answer = await post({ bytes, type: file.type, sha256 });
+    const answer = await post({ bytes, type, sha256 });
     if (!isSourceId(answer.attachmentId) || (answer.attachmentSha256 !== undefined && answer.attachmentSha256 !== sha256)) return { ok: false, reason: "send" };
     return { ok: true, value: { attachmentId: answer.attachmentId, attachmentSha256: sha256 } };
   } catch (error) {

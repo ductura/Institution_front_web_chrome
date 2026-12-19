@@ -1,12 +1,25 @@
-.content { display: grid; gap: 0.65rem; }
-.row { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.65rem; }
-.item { display: grid; gap: 0.25rem; border-block-start: 1px solid var(--rule-2); padding-block-start: 0.65rem; overflow-wrap: anywhere; }
-.card { border: 1px solid var(--rule-2); border-radius: var(--radius); padding: 10px 12px; background: var(--card); color: var(--ink); }
-.card > p { margin: 0.35rem 0; }
-.where { display: grid; gap: 0.25rem; }
-.place { all: unset; cursor: pointer; display: block; padding: 0.25rem 0; text-decoration: underline; text-underline-offset: 2px; }
-.place:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.table { width: 100%; border-collapse: collapse; }
-.table :is(th, td) { text-align: start; padding: 0.35rem; border-block-end: 1px solid var(--rule-2); }
-.file { display: grid; gap: 0.25rem; }
+/* ED-OGL-7: the state of the literature inside the sample's "Uskladi literaturu" window, in the sample's own measures
+   (tools.js `bibliography`, editor.css `.entry`, `.modal small`): lines in --line, text in --text and --sub. */
+.content { display: grid; gap: 9px; color: var(--sub); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; }
+.item { display: grid; gap: 4px; border-bottom: 1px solid var(--line); padding: 13px 6px; overflow-wrap: anywhere; font-size: 14.4px; }
+.item strong { color: var(--text); font-size: 15.04px; font-weight: 540; }
+.item small { color: var(--muted); font-size: 13.12px; }
+.where { display: grid; gap: 4px; }
+.place { all: unset; cursor: pointer; display: block; padding: 4px 0; color: var(--sub); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
+.place:hover { color: var(--text); }
+.place:focus-visible { outline: 1.6px solid var(--gold); outline-offset: 1.6px; border-radius: 4px; }
+.table { width: 100%; border-collapse: collapse; color: var(--sub); font-size: 14.4px; }
+.table :is(th, td) { text-align: start; padding: 9px 6px; border-bottom: 1px solid var(--line); }
+.table th { color: var(--text); font-weight: 540; }
+.file { display: grid; gap: 4px; }
+/* A folded part as a sample row: the chevron turns when open, like the sample's .entry svg:last-child. */
+.fold > summary { list-style: none; cursor: pointer; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: none; }
+.fold > summary > svg:last-child { margin-left: auto; transition: transform .16s ease; }
+.fold[open] > summary > svg:last-child { transform: rotate(90deg); }
+.fold > summary:focus-visible { outline: 1.6px solid var(--gold); outline-offset: 1.6px; }
+.foldBody { padding: 4px 6px 9px; }
+@media (prefers-reduced-motion: reduce) { .fold > summary > svg:last-child { transition: none; } }
