@@ -56,6 +56,8 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
       <h3 className={oglStyles.group}>{t.style.marks}</h3>
       <Entry icon="Bold" title={t.style.bold} onClick={() => run((e) => { e.chain().focus().toggleBold().run(); })} />
       <Entry icon="Italic" title={t.style.italic} onClick={() => run((e) => { e.chain().focus().toggleItalic().run(); })} />
+      {editor && !editor.isDestroyed && editor.schema.marks.underline ? <Entry icon="Underline" title={t.style.underline} onClick={() => run((e) => { e.chain().focus().toggleMark("underline").run(); })} /> : null}
+      {editor && !editor.isDestroyed && editor.schema.marks.strike ? <Entry icon="Strikethrough" title={t.style.strike} onClick={() => run((e) => { e.chain().focus().toggleMark("strike").run(); })} /> : null}
       <Entry icon="List" title={t.style.list} onClick={() => run((e) => { e.chain().focus().toggleNode("bulletItem", "paragraph").run(); })} />
     </Dialog>
   );
