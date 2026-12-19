@@ -151,6 +151,18 @@ const PENDING_SCREEN_ENTRIES = new Set([
   "editor/ConflictDialog.tsx", // F4-EDI-R05: opens only for a work in CONFLICT, which needs a live evidence session; its Dialog and DiffView are catalogued in @ductura/ui.
   "editor/layout-prefs/StudentDock.tsx", // STUD-1: the phone's bottom dock; shown only under 760 px inside a live editor; awaits its entry with STUD-5's modes.
   "editor/student-milestones/StudentMilestones.tsx", // WEB-1521: not mounted yet (needs the mentor work context); awaits its entry with the mount.
+  "editor/commands/AllTools.tsx", // ED-OGL: the sample work's tool list; acts on a live editor, awaits its entry with the editor catalogue lane.
+  "editor/commands/CaseDialog.tsx", // ED-OGL: changes the case of the live selection; needs a live editor.
+  "editor/diff/SideBySide.tsx", // ED-OGL: part of the version comparison dialogs, which await their lane (ZEL-W13).
+  "editor/find-replace/FindReplaceDialog.tsx", // ED-OGL: needs a live editor like FindReplaceBar; its FindBar is catalogued in @ductura/ui.
+  "editor/layout-prefs/PrikazMenu.tsx", // ED-OGL: view menu of the editor top bar; drives live layout preferences.
+  "editor/ogl-dialog/parts.tsx", // ED-OGL: building blocks of the sample-work dialogs, not a screen on its own.
+  "editor/ogl-modal/OglModal.tsx", // ED-OGL: frame of the sample-work dialogs, exercised through each dialog that uses it.
+  "editor/panels/icons.tsx", // ED-OGL: icon set of the side panels, not a screen on its own.
+  "editor/panels/parts.tsx", // ED-OGL: building blocks of the side panels, not a screen on its own.
+  "editor/save-state/SaveStateDialog.tsx", // ED-OGL: shows the live save state; needs a live evidence session.
+  "editor/work-head/WorkHead.tsx", // ED-OGL: head of the live work view; awaits its entry with the editor catalogue lane.
+  "editor/work-head/WorkWindows.tsx", // ED-OGL: window menu of the live work view; awaits its entry with the editor catalogue lane.
 ]);
 
 describe("every component has a catalogue entry with all five states (web.md §6 B5)", () => {
