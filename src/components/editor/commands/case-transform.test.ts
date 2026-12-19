@@ -2,15 +2,21 @@
 // ED-OGL-3: "Promijeni odabir". Invented text.
 import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV2 } from "@/editor";
 
 import { changeCase, changeSelectionCase } from "./case-transform";
 
+const created: Editor[] = [];
+// Destroy every editor so ProseMirror's DOM observer timers do not outlive the jsdom environment.
+afterEach(() => { for (const e of created.splice(0)) e.destroy(); });
+
 function editorWith(content: unknown[], editable = true) {
-  return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
+  const editor = new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
     type: "doc", content: [{ type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3" }, content }] } as never });
+  created.push(editor);
+  return editor;
 }
 const select = (editor: Editor, from: number, to: number) =>
   editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, from, to)));
