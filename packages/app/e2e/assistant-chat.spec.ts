@@ -315,6 +315,8 @@ test.describe("ED-10 Asistent", () => {
   for (const width of [390, 1280]) {
     for (const theme of ["dark", "light"] as const) {
       test(`axe ${width} ${theme}`, async ({ page }) => {
+        // The window's scan alone takes about 10 s; the full run's parallel workers slow it, so it gets twice the default.
+        test.setTimeout(60_000);
         await page.setViewportSize({ width, height: 900 });
         const { chat } = await openChat(page, noticeBody(), [settled("provider_failed", CONV)]);
         await chat.getByLabel("Upit Asistentu").fill("Ogledno pitanje");
