@@ -4,13 +4,6 @@
   padding: 0 clamp(26px, 5vw, 95px) 60px;
   min-block-size: calc(100dvh / var(--shell-zoom, 1));
   grid-template-columns: minmax(0,1fr);
-  background: var(--ground);
-}
-:global(html:not([data-theme="light"],[data-display-contrast="more"]) main[data-page="true"]):has(> .desk) {
-  --ground: #141513;
-  --ink: #f4f3ee;
-  --ink-2: #b1b2aa;
-  --ink-3: #a4a69e;
 }
 :global(html[data-look="Focus"] main[data-page="true"]) > .desk { max-width: 860px; }
 .desk {

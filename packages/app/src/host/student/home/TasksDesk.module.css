@@ -69,12 +69,7 @@
   counter-reset: n var(--n);
 }
 .num::after { content: counter(n); }
-/* One warm accent for the active selection and section counts. */
-.desk .filters > span[aria-hidden="true"] {
-  background: linear-gradient(165deg, rgb(255 255 255 / .12), transparent), var(--gold-wash);
-  box-shadow: inset 0 0 0 1px var(--gold-rim);
-}
-.desk .filters[data-slide] > button[aria-pressed="true"] { color: var(--gold); }
+/* Daniel 19. 12.: the sliding selection keeps the shared silver of SegmentedControl, as everywhere else. */
 @media (forced-colors: active) {
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }
@@ -132,8 +127,10 @@
   transition: background 120ms var(--ease), scale 90ms var(--ease);
   animation: rise 180ms var(--ease) both;
 }
-/* Daniel 18. 12.: an opened task no longer turns grey; the hover fill marks only a closed row. */
-.item:not([data-lead]):not(:has(> .details)):hover { background: var(--hover); }
+/* Daniel 19. 12.: no grey band under the pointer; a closed row answers with its underlined title. */
+@media (hover: hover) {
+  .item:not([data-lead]):not(:has(> .details)):hover .title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+}
 @keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 .list > .item:nth-child(2) { animation-delay: 35ms; }
 .list > .item:nth-child(3) { animation-delay: 70ms; }
@@ -190,7 +187,8 @@ label.title { cursor: pointer; }
 .actions [data-art="pin"] [stroke]:not([stroke-opacity]) { stroke: currentColor; }
 /* "Upute ›": a quiet text button that opens the instructions in place. */
 .more { display: inline-flex; align-items: center; gap: 2px; block-size: 39px; flex: none; padding: 0 6px 0 10px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); cursor: pointer; }
-.more:hover { color: var(--ink); background: var(--hover); }
+/* Daniel 19. 12.: "Upute i plan" is a text control; no grey band, the words answer. */
+.more:hover { color: var(--ink); background: transparent; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
 .more:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .chev { inline-size: 16px; block-size: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; transition: transform 240ms var(--ease); }
 .more[aria-expanded="true"] .chev { transform: rotate(90deg); }

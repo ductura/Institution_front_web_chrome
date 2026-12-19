@@ -116,7 +116,11 @@ dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
 .course:last-of-type {border-bottom:1px solid var(--rule-2)}
 .course i {font-style:normal}
 .course > i {font-size:1.28rem;color:var(--ink-2)}
-.course:is(:hover,:focus-visible),.course:is(:hover,:focus-visible) > i,.row:is(:hover,:focus-visible) i {color:var(--course-gold)}
+/* Rows stay calm under the pointer: no grey band, only the title and the arrow answer. */
+.layout :is(a,summary):hover,.choice:hover,.course:hover {background-color:transparent}
+.course:is(:hover,:focus-visible) > span {text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.22em}
+.course > span small {display:inline-block;inline-size:100%}
+.course:is(:hover,:focus-visible) > i,.row:is(:hover,:focus-visible) i {color:var(--course-gold)}
 @media (prefers-reduced-motion:no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.course,.course > i,.row > i) {transition:color .25s ease, transform .25s ease}
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(a.row,.course):is(:hover,:focus-visible) > i {transform:translateX(3px)}
