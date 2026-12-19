@@ -242,6 +242,10 @@ export function MentorMount({ assignmentId, documentId, submitted, editor, onOri
             if (!current) return;
             editor.chain().setTextSelection(current).scrollIntoView().run();
             editor.view.focus();
+            // ED-PAPIR-WORD: on the A4 pages the passage can sit in a page the editor's own scrolling misses,
+            // so its paragraph is brought into view too.
+            const at = editor.view.domAtPos(current.from).node;
+            (at instanceof Element ? at : at.parentElement)?.closest("[data-node-id]")?.scrollIntoView({ block: "nearest" });
           });
           return true;
         } : undefined} />
