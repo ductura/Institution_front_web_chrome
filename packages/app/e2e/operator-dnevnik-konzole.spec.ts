@@ -15,7 +15,7 @@ const LOG = {
   entries: [
     entry(1, { action: "job_failed", actorKind: "system", actorRole: null, actorName: null, systemJob: "backup" }),
     entry(3, { action: "deadline_changed", subjectKind: "course" }),
-    entry(2, { action: "grade_given", subjectKind: "work", actorName: { givenName: "Đuro", familyName: "Izmišljenić" } }),
+    entry(2, { action: "grade_given", subjectKind: "work", actorName: { givenName: "Đuro", familyName: "Horvatić" } }),
   ],
   next: null,
 };
