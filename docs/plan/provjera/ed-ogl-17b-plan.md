@@ -44,4 +44,5 @@ Rizik: kritično (shema i evidencija), pa pregled na točnom headu prije spajanj
   - Današnji izvoz `docx` iz v4: `sup`/`sub` da (`w:vertAlign`). `strike` ne. `w:jc` samo za naslove i slike. `w:ind` samo fiksno za popise i citate. Razina popisa ide kao uvlaka, ne kao `w:numPr`.
   - Zaglavlje sposobnosti ne treba, jer to nosi `workSchemaVersion` 5. Poslužitelj traži od orkestratora da `strike`, poravnanje i uvlaku doda u opseg ED-OGL-POPISI-SRV.
   - v4 rad ostaje v4, bez pretvorbe. Precrtano samo na potvrđenom v5 radu je ispravno.
-- Korak 3 (provjera u Wordu) čeka spajanje ED-OGL-POPISI-SRV s proširenim opsegom.
+- Daniel je 19. 12. odobrio da v5 nosi `strike`, poravnanje i uvlaku (#2074, komentar 7859409946). To radi Poslužitelj u ED-OGL-POPISI-SRV.
+- Korak 3 (provjera u Wordu) čeka spajanje ED-OGL-POPISI-SRV.
