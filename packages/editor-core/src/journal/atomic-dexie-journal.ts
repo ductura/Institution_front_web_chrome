@@ -622,6 +622,38 @@ export class AtomicDexieJournal {
     }
   }
 
+  /**
+   * NF-S-OFFLINE-WEB-2: the documents whose text this principal's journal
+   * holds on this device (a snapshot), so the student's desk can offer them
+   * without a network. Only this scope's database is read, with the same
+   * plain open as `peekLogoutHold`: it never creates the database, writes
+   * nothing and takes no lock. A missing database, one without a snapshot
+   * store or a fenced journal (a sign-out under way) holds nothing to offer.
+   */
+  static async peekDocuments(scopeHash: string, options?: DexieOptions): Promise<readonly string[]> {
+    const db = await openForPeek(scopeHash, options);
+    if (!db) return [];
+    try {
+      const names = new Set(Array.from(db.objectStoreNames));
+      if (!names.has("snapshots")) return [];
+      // A version 1 journal has no fence store yet, and so no fence.
+      const fenced = names.has("control");
+      const tx = db.transaction(fenced ? ["snapshots", "control"] : ["snapshots"], "readonly");
+      const ask = <T,>(request: IDBRequest<T>): Promise<T> => new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      const [fence, keys] = await Promise.all([
+        fenced ? ask(tx.objectStore("control").get("logout") as IDBRequest<JournalControl | undefined>) : Promise.resolve(undefined),
+        ask(tx.objectStore("snapshots").getAllKeys()),
+      ]);
+      if (fence !== undefined) return [];
+      return Object.freeze(keys.filter(validDocumentId).sort());
+    } finally {
+      db.close();
+    }
+  }
+
   /** Requires an opaque 64-character lower-case SHA-256 hex principal scope. */
   constructor(scopeHash: string, options?: DexieOptions, journalOptions?: JournalOptions) {
     if (!/^[a-f0-9]{64}$/.test(scopeHash)) throw new JournalError("invalid_input");
