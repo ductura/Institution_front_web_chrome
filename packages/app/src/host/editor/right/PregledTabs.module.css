@@ -32,3 +32,23 @@
 }
 /* Movement only: a fading view would be read at reduced contrast by anything that looks at it mid-way (axe in e2e). */
 @keyframes viewIn { from { transform: translateY(7px); } }
+/* WEB-PREGLED-KARTICE-OGLEDNI: the Upute view inside the window, in the same sample markup as the other views. Its task
+   cards (writing pace, criteria, assessment) are the shared Card; here they take the sample's info box (`.infoBox`) and
+   its headings the UI face, so the view does not switch to a second, serif card style halfway down. Only in the window:
+   the side panel keeps its own look. */
+.window :global([data-upute]) { font-size: 14.4px; line-height: 1.52; color: var(--text, var(--ink)); }
+.window :global([data-upute]) :is(h2, h3, h4) { font-family: var(--ui, inherit); letter-spacing: -0.01em; }
+.window :global([data-upute]) > h3 { font-size: 16.48px; font-weight: 600; margin: 22px 0 9px; }
+.window :global([data-upute]) > h3:first-child { margin-top: 4px; }
+.window :global([data-upute]) > p { color: var(--muted, var(--ink-3)); font-size: 13.68px; margin: 0 0 10px; }
+.window :global([data-upute]) > div { display: grid; gap: 12px; }
+.window :global([data-upute]) section {
+  margin: 0; padding: 15px 16px; background: var(--exercise-card, var(--paper)); border: 1px solid var(--line2, var(--rule));
+  border-radius: 13px; box-shadow: none;
+}
+.window :global([data-upute]) section :is(h2, h3) { font-size: 15.04px; font-weight: 600; margin: 0 0 8px; }
+.window :global([data-upute]) section p { margin: 0 0 6px; font-size: 13.68px; color: var(--sub, var(--ink-2)); }
+.window :global([data-upute]) section p:last-child { margin-bottom: 0; }
+.window :global([data-upute]) section ol { margin: 10px 0 0; padding-inline-start: 20px; display: grid; gap: 10px; }
+.window :global([data-upute]) section ol > li > strong { display: block; margin-bottom: 4px; }
+.window :global([data-upute]) section ul { margin: 0; padding-inline-start: 16px; display: grid; gap: 3px; font-size: 13.28px; color: var(--sub, var(--ink-2)); }
