@@ -7,6 +7,7 @@ import type { TextAnchor } from "@/domain/collaboration";
 import { useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import type { PanelGroup } from "@/components/editor/layout-prefs/RightPanel";
+import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import bar from "@/components/editor/WorkspaceTopBar.module.css";
 import { appHref } from "@/components/shell/nav";
 import { ReviewTextProvider } from "../comments/CommentChange";
@@ -66,6 +67,8 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const openComment = (id: string, quote: string, body: string, start?: number) => {
     if (!onStudioComment?.(id, quote, body, start)) return false;
     closeStudio();
+    // The new comment form lives in the comments group: on a phone that group sits in the closed bottom sheet.
+    requestPanel("comments");
     return true;
   };
   const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
