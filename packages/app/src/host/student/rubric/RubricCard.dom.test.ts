@@ -55,4 +55,20 @@ describe("RubricCard", () => {
     await mount();
     expect(signIn).toHaveBeenCalledWith("/student/radni-prostor/x");
   });
+  it("translates the built-in keys of version 0 and keeps the teacher's own criteria as sent", async () => {
+    const keyed = ["assignmentRubric.levelLow", "assignmentRubric.levelMid", "assignmentRubric.levelHigh"].map((label) => ({ label, descriptor: "" }));
+    api.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 0, criteria: [{ id: "topic", title: "workingCriteria.topic", levels: keyed }] } });
+    await mount();
+    expect(host.textContent).not.toContain("workingCriteria.");
+    expect(host.textContent).not.toContain("assignmentRubric.");
+    expect(host.querySelector("[data-testid=rubric-criterion] > strong")?.textContent).toBe("Tema, cilj i istraživačko pitanje");
+    expect(host.textContent).toContain("treba doraditi");
+    expect(host.textContent).toContain("vrlo dobro");
+    act(() => root.unmount());
+    root = createRoot(host);
+    api.mockResolvedValueOnce({ ok: true, status: 200, body: { version: 2, criteria: [{ id: "topic", title: "Moja tema", levels: LEVELS }] } });
+    await mount();
+    expect(host.querySelector("[data-testid=rubric-criterion] > strong")?.textContent).toBe("Moja tema");
+    expect(host.textContent).toContain("Odlično");
+  });
 });
