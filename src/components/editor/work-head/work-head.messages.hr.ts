@@ -39,7 +39,7 @@ export const workHeadHr = {
     newTodos: "Novi zadaci, svaki u novom retku",
     save: "Spremi plan",
     badGoal: "Unesi dnevni cilj od 1 do 100 000 riječi.",
-    saveLog: "Spremljen je plan rada",
+    saveLog: "Plan rada spremljen je na ovom uređaju",
     deviceNote: "Plan se čuva samo na ovom uređaju.",
   },
   minutes: {

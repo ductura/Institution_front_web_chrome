@@ -62,7 +62,7 @@ export const SAMPLE_COMMANDS: readonly SampleCommand[] = [
   { group: "Dokument", id: "citationStyle", name: "Stil citiranja", icon: "Quote", ours: null, reason: "nema vrata u paleti" },
   { group: "Dokument", id: "docx", name: "Preuzmi DOCX", icon: "FileDown", ours: "docx" },
   { group: "Dokument", id: "print", name: "Ispis i PDF", icon: "Printer", ours: "print" },
-  { group: "Dokument", id: "copy", name: "Kopiraj tekst", icon: "Copy", ours: "copy" },
+  { group: "Dokument", id: "copy", name: "Stavi tekst rada u međuspremnik", icon: "Copy", ours: "copy" },
   { group: "Dokument", id: "duplicate", name: "Napravi radnu kopiju", icon: "CopyPlus", ours: null, reason: "izvan editora" },
   // The sample's "Stil i poravnanje" opens a style and alignment menu; our "Tekst" only sets body text, so it is not the same function.
   { group: "Pisanje", id: "style", name: "Stil i poravnanje", icon: "Type", ours: null, reason: "nema vrata u paleti" },

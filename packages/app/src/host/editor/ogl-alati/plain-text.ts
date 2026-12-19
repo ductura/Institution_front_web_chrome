@@ -1,4 +1,4 @@
-// ED-OGL-7: "Običan tekst" and "Kopiraj tekst". The work as plain text: headings as lines, paragraphs separated by an
+// ED-OGL-7: "Običan tekst" and "Stavi tekst rada u međuspremnik". The work as plain text: headings as lines, paragraphs separated by an
 // empty line, tables as tab separated rows, footnotes numbered at the end. Comments, personal notes, snippets and
 // history are not part of the document and never enter here.
 import { downloadBlob } from "@/components/editor/EarlierDraft";

@@ -1,4 +1,4 @@
-// ED-OGL-7: "Kopiraj tekst". The selection wins over the whole text. If the clipboard is missing or refuses, the caller
+// ED-OGL-7: "Stavi tekst rada u međuspremnik". The selection wins over the whole text. If the clipboard is missing or refuses, the caller
 // shows a dialog with the text selected (`manual`), as the sample does. Copying is not typing and never touches the
 // input trace.
 export type CopyResult = { readonly kind: "copied"; readonly text: string } | { readonly kind: "manual"; readonly text: string } | { readonly kind: "empty" };

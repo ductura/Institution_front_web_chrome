@@ -201,7 +201,7 @@ const COMMAND_TITLE: Readonly<Record<string, string>> = {
   textHelp: "Smjernice za pisanje",
   docx: "Preuzmi DOCX",
   print: "Ispis i PDF",
-  copy: "Kopiraj tekst",
+  copy: "Stavi tekst rada u međuspremnik",
   outline: "Struktura",
   chapter: "Novo poglavlje",
   stash: "Spremi isječak",
