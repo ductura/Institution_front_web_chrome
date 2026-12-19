@@ -46,7 +46,8 @@ describe("Povijest dokumenta (PIL-D7-POVIJEST)", () => {
     const versions = [{ kind: "checkpoint" as const, revision: 4, savedMinute: "2026-11-20T08:30:00.000Z", restoredFromRevision: 1 }];
     const port: TimeMachinePort = fakeTimeMachinePort(versions);
     const el = await mount(port);
-    const label = text.version("checkpoint", 4, versions[0]!.savedMinute, 1);
+    // The region defaults (Zagreb, dd.mm.yyyy, 24 h) when the person chose nothing.
+    const label = "Verzija 4, 20.11.2026. u 09:30 · vraćeno iz verzije 1";
     expect(el.querySelector("li button")?.textContent).toBe(label);
     await act(async () => { (el.querySelector("li button") as HTMLButtonElement).click(); });
     expect(el.querySelector("article")?.getAttribute("aria-label")).toBe(text.historyShown(label));

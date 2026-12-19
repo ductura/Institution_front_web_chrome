@@ -35,6 +35,7 @@ import { countersHr as c, pregledHr as t, thousands } from "./messages.hr";
 import { consistency, nextUse, numbersWithoutSource, quotations, repeatedWords, seams, sentenceStarts } from "./pregled-tools";
 import nacrt from "./Nacrt.module.css";
 import tabs from "./PregledTabs.module.css";
+import v from "./PregledViews.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
@@ -141,7 +142,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
         {more && <div data-pregled-window="" className={tabs.window}>
       {chooser}
       {!own && <>
-        <div role="group" aria-label={t.scope}>
+        <div role="group" aria-label={t.scope} className={v.scope}>
           <Chip pressed={!wholeWork} onClick={() => setWholeWork(false)}>{t.scopeChapter}</Chip>
           <Chip pressed={wholeWork} onClick={() => setWholeWork(true)}>{t.scopeWork}</Chip>
         </div>
@@ -199,21 +200,19 @@ function QuoteCheck({ editor, pmDoc, assignmentId }: { editor: Editor; pmDoc: Ed
 function OblikRecenica({ text }: { text: string | null }) {
   const bars = text === null ? [] : sentenceShape(text);
   return (
-    <div data-oblik-recenica="">
-      <p>{t.shapeIntro}</p>
-      {bars.length === 0 ? <p role="status">{t.shapeEmpty}</p> : (
-        <ol aria-label={t.shapeList} style={{ listStyle: "none", margin: 0, padding: 0 }}>
+    <div data-oblik-recenica="" className={v.view}>
+      <p className={v.intro}>{t.shapeIntro}</p>
+      {bars.length === 0 ? <p role="status" className={v.empty}>{t.shapeEmpty}</p> : (
+        <ol aria-label={t.shapeList} className={v.bars}>
           {bars.map((bar) => (
-            <li key={bar.index} aria-label={t.shapeBar(bar.index + 1, bar.words, bar.long)} data-long={bar.long ? "" : undefined}
-              style={{ display: "flex", alignItems: "center", gap: 6, margin: "3px 0", fontSize: 11.5, color: "var(--ink-3)" }}>
-              <i aria-hidden="true" style={{ display: "block", height: 8, minWidth: 4, borderRadius: 999,
-                width: `${bar.width}%`, background: bar.long ? "var(--warn)" : "var(--accent)" }} />
+            <li key={bar.index} aria-label={t.shapeBar(bar.index + 1, bar.words, bar.long)} data-long={bar.long ? "" : undefined}>
+              <i aria-hidden="true" className={v.bar} style={{ width: `${bar.width}%` }} />
               <span aria-hidden="true" style={{ fontVariantNumeric: "tabular-nums" }}>{bar.words}</span>
             </li>
           ))}
         </ol>
       )}
-      <p>{t.shapeHint}</p>
+      <p className={v.intro}>{t.shapeHint}</p>
     </div>
   );
 }
@@ -262,14 +261,14 @@ function Nacrt({ editor, doc, scope }: { editor: Editor; doc: NonNullable<Return
   const pauseOrResume = () => { if (state === "paused") reader.current?.resume(); else reader.current?.pause(); };
   const changeRate = (value: string) => { const next = Number(value); setRate(next); reader.current?.setRate(next); };
   return (
-    <div>
-      <p>{t.nacrtIntro}</p>
+    <div className={v.view}>
+      <p className={v.intro}>{t.nacrtIntro}</p>
       {supported
         ? (
-          <div>
+          <div className={v.wrap}>
             <Button tone="quiet" aria-pressed={active} onClick={toggle}>{active ? t.listenStop : t.listen}</Button>
             {active && <Button tone="quiet" aria-pressed={state === "paused"} onClick={pauseOrResume}>{state === "paused" ? t.listenResume : t.listenPause}</Button>}
-            <label>{t.listenRate}{" "}
+            <label className={v.rate}>{t.listenRate}{" "}
               <select value={rate} onChange={(e) => changeRate(e.currentTarget.value)}>
                 {RATES.map((r) => <option key={r} value={r}>{t.listenRateValue(r)}</option>)}
               </select>
@@ -277,11 +276,10 @@ function Nacrt({ editor, doc, scope }: { editor: Editor; doc: NonNullable<Return
           </div>
         )
         : supported === false && <p role="status">{t.listenUnsupported}</p>}
-      {supported && <p>{scope.kind === "chapter" ? t.listenChapter : t.listenWork}</p>}
-      {supported && <p>{t.listenLocal}</p>}
+      {supported && <p className={v.note}>„{t.listen}” {scope.kind === "chapter" ? t.listenChapter : t.listenWork}. {t.listenLocal}</p>}
       {fallback && active && <p role="status">{t.listenVoiceFallback}</p>}
       {note && <p role="status">{note}</p>}
-      {rows.length === 0 ? <p>{t.nacrtEmpty}</p> : (
+      {rows.length === 0 ? <p className={v.empty}>{t.nacrtEmpty}</p> : (
         <ol className={nacrt.list} data-nacrt>
           {rows.map((row, i) => (
             <li key={row.key}>
@@ -327,19 +325,19 @@ function Pojmovnik({ editor, doc, scope, workId }: { editor: Editor; doc: NonNul
     return true;
   };
   return (
-    <div>
-      <p>{t.glossaryIntro}</p>
-      <form onSubmit={(e) => { e.preventDefault(); if (add(term, definition)) { setTerm(""); setDefinition(""); } }}>
+    <div className={v.view}>
+      <p className={v.intro}>{t.glossaryIntro}</p>
+      <form className={v.form} onSubmit={(e) => { e.preventDefault(); if (add(term, definition)) { setTerm(""); setDefinition(""); } }}>
         <TextField label={t.termLabel} maxLength={MAX_TERM_LENGTH} value={term} onChange={(e) => setTerm(e.target.value)} />
         <TextField label={t.definitionLabel} maxLength={MAX_DEFINITION_LENGTH} value={definition} onChange={(e) => setDefinition(e.target.value)} />
         <Button type="submit" tone="quiet">{t.add}</Button>
       </form>
-      {problem && <p role="status">{problem === "duplicate" ? t.duplicate : problem === "full" ? t.maxTerms : t.storageOff}</p>}
+      {problem && <p role="status" className={v.intro}>{problem === "duplicate" ? t.duplicate : problem === "full" ? t.maxTerms : t.storageOff}</p>}
       <h3>{t.termsTitle}</h3>
-      {terms.length === 0 ? <p>{t.noTerms}</p> : (
-        <ul>
+      {terms.length === 0 ? <p className={v.empty}>{t.noTerms}</p> : (
+        <ul className={v.list}>
           {terms.map((x) => (
-            <li key={x.term}>
+            <li key={x.term} className={v.item}>
               <strong>{x.term}</strong>{x.definition && <> — {x.definition}</>}
               <br /><small>{counts[x.term] ? t.termCount(counts[x.term]!) : t.termAbsent}</small>{" "}
               {counts[x.term] ? <Button tone="quiet" aria-label={t.termWhereLabel(x.term)} onClick={() => where(x.term)}>{t.termWhere}</Button> : null}{" "}
@@ -349,13 +347,13 @@ function Pojmovnik({ editor, doc, scope, workId }: { editor: Editor; doc: NonNul
         </ul>
       )}
       <h3>{t.frequent}</h3>
-      {frequent.length === 0 ? <p>{t.frequentEmpty}</p> : <ul>{frequent.map((f) => <li key={f.word}>{f.word} <small>{t.times(f.count)}</small></li>)}</ul>}
+      {frequent.length === 0 ? <p className={v.empty}>{t.frequentEmpty}</p> : <ul className={v.list}>{frequent.map((f) => <li key={f.word} className={v.item}>{f.word} <small className={v.chip}>{t.times(f.count)}</small></li>)}</ul>}
       <h3>{t.abbreviations}</h3>
-      {abbrs.length === 0 ? <p>{t.abbreviationsEmpty}</p> : (
-        <ul>
+      {abbrs.length === 0 ? <p className={v.empty}>{t.abbreviationsEmpty}</p> : (
+        <ul className={v.list}>
           {abbrs.map((a) => (
-            <li key={a.abbreviation}>
-              {a.abbreviation} <small>{t.times(a.count)}</small>{" "}
+            <li key={a.abbreviation} className={v.item}>
+              {a.abbreviation} <small className={v.chip}>{t.times(a.count)}</small>{" "}
               {!terms.some((x) => x.term === a.abbreviation) && <Button tone="quiet" aria-label={`${t.abbreviationAdd}: ${a.abbreviation}`} onClick={() => add(a.abbreviation, "")}>{t.abbreviationAdd}</Button>}
             </li>
           ))}
@@ -373,14 +371,14 @@ function Savovi({ editor, doc, scope }: ToolProps) {
   const side = (label: string, s: { sentence: string | null; pos: number | null }) => <>
     <h4>{label}</h4>
     {s.sentence !== null && s.pos !== null
-      ? <button type="button" onClick={() => jumpToBlock(editor, s.pos!)}>{s.sentence}</button>
-      : <p>{t.seamNoText}</p>}
+      ? <button type="button" className={v.quote} onClick={() => jumpToBlock(editor, s.pos!)}>{s.sentence}</button>
+      : <p className={v.intro}>{t.seamNoText}</p>}
   </>;
   return (
-    <div>
-      <p>{t.seamIntro}</p>
-      {list.length === 0 ? <p>{t.seamNone}</p> : list.map((seam) => (
-        <div key={seam.key} data-seam="">
+    <div className={v.view}>
+      <p className={v.intro}>{t.seamIntro}</p>
+      {list.length === 0 ? <p className={v.empty}>{t.seamNone}</p> : list.map((seam) => (
+        <div key={seam.key} data-seam="" className={v.box}>
           {side(t.seamEnd(seam.end.chapter), seam.end)}
           {side(t.seamStart(seam.start.chapter), seam.start)}
         </div>
@@ -397,25 +395,25 @@ function Ponavljanja({ editor, doc, scope }: ToolProps) {
     if (pos !== null) jumpToBlock(editor, pos);
   };
   return (
-    <div>
-      <p>{t.repIntro}</p>
+    <div className={v.view}>
+      <p className={v.intro}>{t.repIntro}</p>
       <h3>{t.repStarts}</h3>
-      {starts.length === 0 ? <p>{t.repStartsNone}</p> : (
-        <ul>
+      {starts.length === 0 ? <p className={v.empty}>{t.repStartsNone}</p> : (
+        <ul className={v.list}>
           {starts.map((s) => (
             <li key={s.word}>
-              <button type="button" onClick={() => jumpToBlock(editor, s.pos)}><strong>{s.word}…</strong> <small>{t.repStartCount(s.count)}</small></button>
+              <button type="button" className={v.row} onClick={() => jumpToBlock(editor, s.pos)}><strong>{s.word}…</strong> <small className={v.chip}>{t.repStartCount(s.count)}</small></button>
             </li>
           ))}
         </ul>
       )}
       <h3>{t.repWords}</h3>
-      {words.length === 0 ? <p>{t.repWordsNone}</p> : (
-        <div role="group" aria-label={t.repWords}>
+      {words.length === 0 ? <p className={v.empty}>{t.repWordsNone}</p> : (
+        <div role="group" aria-label={t.repWords} className={v.wrap}>
           {words.map((w) => <Button key={w.key} tone="quiet" title={t.repWordFind} onClick={() => find(w.key)}>{w.word} {t.times(w.count)}</Button>)}
         </div>
       )}
-      <p>{t.repWordsNote}</p>
+      <p className={v.intro}>{t.repWordsNote}</p>
     </div>
   );
 }
@@ -423,20 +421,20 @@ function Ponavljanja({ editor, doc, scope }: ToolProps) {
 function Dosljednost({ editor, doc, scope }: ToolProps) {
   const { mixed, consistent } = useMemo(() => consistency(doc, scope), [doc, scope]);
   return (
-    <div>
-      <p>{t.dosIntro}</p>
-      {mixed.length === 0 ? <p>{t.dosNone}</p> : mixed.map((c) => (
-        <div key={c.name} data-consistency="">
+    <div className={v.view}>
+      <p className={v.intro}>{t.dosIntro}</p>
+      {mixed.length === 0 ? <p className={v.empty}>{t.dosNone}</p> : mixed.map((c) => (
+        <div key={c.name} data-consistency="" className={v.box}>
           <h4>{c.name}</h4>
-          <p><small>{t.dosWays(c.forms.length)}</small></p>
-          <ul>
+          <p className={v.intro}>{t.dosWays(c.forms.length)}</p>
+          <ul className={v.list}>
             {c.forms.map((f) => (
-              <li key={f.form}><button type="button" onClick={() => jumpToBlock(editor, f.pos)}><strong>{f.form}</strong> <small>{t.times(f.count)}</small></button></li>
+              <li key={f.form}><button type="button" className={v.row} onClick={() => jumpToBlock(editor, f.pos)}><strong>{f.form}</strong> <small className={v.chip}>{t.times(f.count)}</small></button></li>
             ))}
           </ul>
         </div>
       ))}
-      {mixed.length > 0 && consistent.length > 0 && <p>{t.dosOk(consistent)}</p>}
+      {mixed.length > 0 && consistent.length > 0 && <p className={v.intro}>{t.dosOk(consistent)}</p>}
     </div>
   );
 }
@@ -444,12 +442,12 @@ function Dosljednost({ editor, doc, scope }: ToolProps) {
 function Brojke({ editor, doc, scope }: ToolProps) {
   const rows = useMemo(() => numbersWithoutSource(doc, scope), [doc, scope]);
   return (
-    <div>
-      <p>{t.numIntro}</p>
-      {rows.length === 0 ? <p>{t.numNone}</p> : (
-        <ul>
+    <div className={v.view}>
+      <p className={v.intro}>{t.numIntro}</p>
+      {rows.length === 0 ? <p className={v.empty}>{t.numNone}</p> : (
+        <ul className={v.list}>
           {rows.map((r) => (
-            <li key={r.key}><button type="button" onClick={() => jumpToBlock(editor, r.pos)}><strong>{r.number}</strong> <span>{r.sentence}</span></button></li>
+            <li key={r.key}><button type="button" className={v.row} onClick={() => jumpToBlock(editor, r.pos)}><strong>{r.number}</strong> <span>{r.sentence}</span></button></li>
           ))}
         </ul>
       )}
@@ -460,17 +458,17 @@ function Brojke({ editor, doc, scope }: ToolProps) {
 function Navodi({ editor, doc, scope }: ToolProps) {
   const q = useMemo(() => quotations(doc, scope), [doc, scope]);
   const row = (x: (typeof q.list)[number]) => (
-    <li key={x.key}><button type="button" onClick={() => jumpToBlock(editor, x.pos)}><strong>{t.quoWords(x.words, x.block)}</strong> <span>{x.text}</span></button></li>
+    <li key={x.key}><button type="button" className={v.row} onClick={() => jumpToBlock(editor, x.pos)}><strong>{t.quoWords(x.words, x.block)}</strong> <span>{x.text}</span></button></li>
   );
   return (
-    <div>
-      <div data-quote-share="">
-        <p><strong>{t.quoShare(thousands(q.quoted), thousands(q.total))}</strong></p>
-        <p>{t.quoCount(q.list.length)}</p>
+    <div className={v.view}>
+      <div data-quote-share="" className={v.box}>
+        <h4>{t.quoShare(thousands(q.quoted), thousands(q.total))}</h4>
+        <p className={v.intro}>{t.quoCount(q.list.length)}</p>
       </div>
-      {q.long.length > 0 && <><h3>{t.quoLong(q.long.length)}</h3><ul>{q.long.map(row)}</ul></>}
+      {q.long.length > 0 && <><h3>{t.quoLong(q.long.length)}</h3><ul className={v.list}>{q.long.map(row)}</ul></>}
       <h3>{t.quoLongest}</h3>
-      {q.longest.length === 0 ? <p>{t.quoNone}</p> : <ul>{q.longest.map(row)}</ul>}
+      {q.longest.length === 0 ? <p className={v.empty}>{t.quoNone}</p> : <ul className={v.list}>{q.longest.map(row)}</ul>}
     </div>
   );
 }
@@ -479,7 +477,7 @@ function Navodi({ editor, doc, scope }: ToolProps) {
 function CountersFold({ doc, scope, wordRange }: { doc: ReviewDoc; scope: PregledScope; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
   const [open, setOpen] = useState(false);
   return (
-    <details data-pregled-counters-fold="" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details data-pregled-counters-fold="" className={v.fold} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{c.title}</summary>
       {open && <Counters doc={doc} scope={scope} wordRange={wordRange} />}
     </details>
@@ -518,7 +516,7 @@ function Counters({ doc: live, scope, wordRange }: { doc: ReviewDoc; scope: Preg
  */
 function Pocetak({ doc, from, wholeWork, documentId, onOpen, wordRange }: { doc: ReviewDoc; from: number; wholeWork: boolean; documentId: string; onOpen: (view: View) => void; wordRange: { readonly min: number | null; readonly max: number | null } | null }) {
   return (
-    <div data-pregled-home="">
+    <div data-pregled-home="" className={v.view}>
       <HomeTools doc={doc} from={from} wholeWork={wholeWork} documentId={documentId} restMs={ANALYSIS_REST_MS} onOpen={onOpen} />
       <h3>{t.homeRead}</h3>
       <ul>{(["nacrt", "savovi", "pojmovnik"] as const).map((id) => <HomeRow key={id} id={id} n={null} note={t.homeReadNote[id]} onOpen={onOpen} />)}</ul>

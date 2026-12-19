@@ -14,13 +14,13 @@ const PAGE_SIZES = [10, 25, 50, 100] as const;
 
 type Problem = PersonalSettingView<string>["problem"];
 
-function useProblemText() {
+export function useProblemText() {
   const r = useLocale().app.profile.region;
   return (problem: Problem) => (problem === null ? undefined : problem === "signedOut" ? r.signedOut : r.failed);
 }
 
 /** One choice of the catalogue: saved on the server at once, shown only once the server kept it. */
-function ViewChoice<V extends string | number>({ label, value, values, names, view }: {
+export function ViewChoice<V extends string | number>({ label, value, values, names, view }: {
   label: string; value: V; values: readonly V[]; names: (value: V) => string;
   view: { readonly saving: boolean; readonly problem: Problem; readonly locked: boolean; readonly save: (value: V) => unknown };
 }) {

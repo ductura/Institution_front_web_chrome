@@ -92,7 +92,7 @@ describe("peer review in the browser", () => {
       expect(row).toContain(t.list.roundClosed);
       expect(row).not.toContain(t.list.pending);
       expect(row).not.toContain("·");
-      expect(row).toContain("20. prosinca 2026. u 11:00");
+      expect(row).toContain("20.12.2026. u 11:00");
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(403, "forbidden") }).call }));
       expect(host.querySelector("h1")!.textContent).toBe("Nemate pristup ovom prikazu");
       expect(host.querySelectorAll("h1")).toHaveLength(1);

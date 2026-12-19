@@ -1,4 +1,6 @@
-import { formatDate, type Command } from "@ductura/ui";
+import { type Command } from "@ductura/ui";
+
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { createApi } from "@/client/api";
 import { readTeacherCourses, type TeacherCoursesCall } from "@/components/teacher/teacher-courses-read";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -33,7 +35,7 @@ async function users(add: Add) {
   }
 }
 
-async function teacher(add: Add) {
+async function teacher(add: Add, stamp: Stamp) {
   const call = createApi();
   const result = await readTeacherCourses(call as unknown as TeacherCoursesCall);
   if (result.kind !== "ready") throw new Error(result.kind);
@@ -45,7 +47,7 @@ async function teacher(add: Add) {
   for (const course of result.courses) {
     for (const a of course.assignments) {
       tasks.set(a.id, { courseId: course.id, title: a.title });
-      const due = Number.isFinite(Date.parse(a.dueAt)) ? ", rok " + formatDate(a.dueAt, "hr") : "";
+      const due = Number.isFinite(Date.parse(a.dueAt)) ? ", rok " + stamp.date(a.dueAt) : "";
       const path = "/nastavnik/zadatak/" + encodeURIComponent(a.id);
       add("assignment:" + a.id, a.title, "Zadaci", course.name + due, path);
       const links = taskPaths(a.id);
@@ -107,9 +109,9 @@ function index(existing?: SearchIndex) {
   return { commands, routes, add };
 }
 
-export async function readRoleItems(role: "teacher" | "admin"): Promise<SearchIndex> {
+export async function readRoleItems(role: "teacher" | "admin", stamp: Stamp = DEFAULT_STAMP): Promise<SearchIndex> {
   const { commands, routes, add } = index();
-  if (role === "teacher") return { commands, routes, teacherTasks: await teacher(add) };
+  if (role === "teacher") return { commands, routes, teacherTasks: await teacher(add, stamp) };
   await administrator(add);
   return { commands, routes };
 }
