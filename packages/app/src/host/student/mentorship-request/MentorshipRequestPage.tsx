@@ -8,7 +8,7 @@ import {
   canWithdraw, nameText, studentMentorshipCall, WORK_TYPES, type CandidatesRead, type MentorshipRead, type MentorshipWorkType, type StudentMentorshipCall,
 } from "../../../../../../src/client/mentorship";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { formatDateHr } from "../../../../../../src/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import { hostText } from "../../../text";
 import KeyDates from "../../teacher/key-dates/KeyDates";
@@ -42,6 +42,8 @@ const substitutionsCall = () => createApi() as unknown as SubstitutionCall;
 export default function MentorshipRequestPage({ call = defaultCall, keyDates = keyDatesCall, openedBy = openedCall, substitutions = substitutionsCall }:
   { call?: () => StudentMentorshipCall; keyDates?: () => KeyDatesCall; openedBy?: () => OpenedCall; substitutions?: () => SubstitutionCall }) {
   const { base } = useHost();
+  const region = useRegion("hr");
+  const formatDateHr = (iso: string): string => region.date(iso) || iso;
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, "/student/zahtjev-za-mentorstvo");
   const [read, setRead] = useState<MentorshipRead | null>(null);

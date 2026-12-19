@@ -14,6 +14,7 @@ import {
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
+import { useRegion } from "../../settings/region/use-region";
 import { entriesOf, serverKindOf, teacherKindsOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
@@ -69,6 +70,7 @@ export default function ShellNotifications(props: { base: Base; transport?: Inbo
 
 function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
+  const region = useRegion("hr");
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
@@ -267,7 +269,7 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn)}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn, region)}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}

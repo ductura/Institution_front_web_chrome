@@ -1,4 +1,4 @@
-import { DATE_FORMATS, formatDateTime, TIME_FORMATS, ZAGREB, type DateFormat, type DateOptions, type TimeFormat, type UiLocale } from "@ductura/ui";
+import { DATE_FORMATS, formatDate, formatDateTime, TIME_FORMATS, ZAGREB, type DateFormat, type DateOptions, type TimeFormat, type UiLocale } from "@ductura/ui";
 
 /**
  * POST-WEB-REGIJA: the person's region, read from the four personal keys of
@@ -54,6 +54,22 @@ export function regionOf(raw: { readonly [K in keyof Region]?: unknown }): Regio
     weekStart: oneOf(WEEK_STARTS, raw.weekStart, DEFAULT_REGION.weekStart),
   };
 }
+
+/**
+ * The date formatters a pure model takes, so it needs no hook: the screen passes
+ * `useRegion(...)`, a model called without one writes the defaults (Zagreb, d.m.y, 24 h).
+ */
+export type Stamp = {
+  readonly date: (instant: Date | string | number) => string;
+  readonly dateTime: (instant: Date | string | number) => string;
+  readonly deadline: (instant: Date | string | number) => string;
+};
+
+export const DEFAULT_STAMP: Stamp = {
+  date: (instant) => formatDate(instant, "hr"),
+  dateTime: (instant) => formatDateTime(instant, "hr"),
+  deadline: (instant) => formatDateTime(instant, "hr"),
+};
 
 export function dateOptions(region: Region): DateOptions {
   return { timeZone: region.timeZone, dateFormat: region.dateFormat, timeFormat: region.timeFormat };

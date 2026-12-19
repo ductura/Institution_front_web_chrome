@@ -1,4 +1,4 @@
-import { formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 export const timeMachineMessages = {
   open: "Povijest verzija",
@@ -33,6 +33,6 @@ export const timeMachineMessages = {
   citation: (source: string, locator: string): string => ` [${source}${locator === "" ? "" : `, ${locator}`}]`,
   citationUnknown: "navod",
   historyShown: (label: string) => `Prikazana: ${label}`,
-  version: (kind: "checkpoint" | "submission", revision: number, minute: string, restoredFromRevision?: number) =>
-    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${formatDateTime(minute, "hr")}${kind === "checkpoint" && restoredFromRevision !== undefined ? ` · vraćeno iz verzije ${restoredFromRevision}` : ""}`,
+  version: (kind: "checkpoint" | "submission", revision: number, minute: string, restoredFromRevision?: number, stamp: Stamp = DEFAULT_STAMP) =>
+    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${stamp.dateTime(minute)}${kind === "checkpoint" && restoredFromRevision !== undefined ? ` · vraćeno iz verzije ${restoredFromRevision}` : ""}`,
 } as const;
