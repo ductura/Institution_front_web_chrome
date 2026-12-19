@@ -80,3 +80,26 @@
   background: var(--exercise-card, var(--paper)); border: 1px solid var(--line2, var(--rule)); border-radius: 13px; }
 .form > * { inline-size: 100%; }
 .form > button { inline-size: auto; margin-top: 2px; }
+/* WEB-PREGLED-KARTICE-OGLEDNI: the folds of the first screen ("U redu", "Usporedba poslanih verzija") as the sample's
+   quiet disclosure: a row with the line above it, the text inside muted and indented like the rows. */
+.view details:not(.fold) { border-top: 1px solid var(--line, var(--rule)); }
+.view details:not(.fold) > summary { padding: 11px 6px; cursor: pointer; color: var(--sub, var(--ink-2)); font-size: 14.08px; font-weight: 540; }
+.view details:not(.fold) > summary:hover { color: var(--gold, var(--accent)); }
+.view details:not(.fold) > summary:focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: -2px; }
+.view details:not(.fold) > p { margin: 0 6px 12px; color: var(--muted, var(--ink-3)); font-size: 13.68px; line-height: 1.52; }
+.view details:not(.fold) + * { margin-top: 12px; }
+/* The one-page summary ("Sažetak rada"): its facts as label and value rows, its chapters as a ruled table. */
+.digest { font-size: 14.4px; line-height: 1.52; color: var(--text, var(--ink)); }
+.digest :is(h3, h4) { font-family: var(--ui, inherit); letter-spacing: -0.01em; }
+.digest h3 { font-size: 16.48px; font-weight: 600; margin: 0 0 12px; }
+.digest h4 { font-size: 13.68px; font-weight: 550; color: var(--muted, var(--ink-3)); margin: 18px 0 6px; }
+.digest dl { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; padding: 14px 16px;
+  background: var(--exercise-card, var(--paper)); border: 1px solid var(--line2, var(--rule)); border-radius: 13px; }
+.digest dt { color: var(--sub, var(--ink-2)); font-size: 13.68px; }
+.digest dd { margin: 0; }
+.digest table { inline-size: 100%; border-collapse: collapse; font-size: 13.68px; font-variant-numeric: tabular-nums; }
+.digest :is(th, td) { padding: 8px 6px; border-bottom: 1px solid var(--line, var(--rule)); text-align: end; }
+.digest thead th { color: var(--muted, var(--ink-3)); font-weight: 550; }
+.digest :is(thead th:first-child, tbody th) { text-align: start; font-weight: 500; }
+.digest > p { margin: 12px 0 0; color: var(--muted, var(--ink-3)); font-size: 13.68px; }
+.digest > p[role="note"] { color: var(--sub, var(--ink-2)); }
