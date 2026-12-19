@@ -17,5 +17,10 @@ export const imageHostHr = {
   figureTitle: (title: string) => `Slika: ${title}`,
   source: (text: string) => `Izvor: ${text}`,
   altFallback: "Slika u radu",
+  dialogTitle: "Umetni sliku",
+  captionField: "Opis i izvor ispod slike",
+  altField: "Alternativni tekst",
+  cancel: "Odustani",
+  insertLabel: "Umetni",
   resizeHandle: "Povucite za promjenu veličine",
 } as const;

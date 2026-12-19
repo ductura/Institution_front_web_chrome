@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
-import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../../../editor-core/src/editor/schema";
 import { sha256Hex } from "../../../../../../src/components/editor/rich/table-image/attachment";
 import { ImageHostApi, useImageHost, type ImageApi } from "./ImageHost";
 import { imageHostHr } from "./messages.hr";
@@ -43,11 +43,11 @@ function fakeApi(answers: Answers) {
 const stored = async () => ({ ok: true, status: 201, body: { attachmentId: ATT, attachmentSha256: await sha256Hex(BYTES), mediaType: "image/png" } });
 const readable = async () => ({ ok: true, status: 200, body: { attachmentId: ATT, imageBase64: b64(BYTES), mediaType: "image/png", attachmentSha256: await sha256Hex(BYTES), pixelWidth: 2, pixelHeight: 2 } });
 
-async function render(version: 3 | 4, api: ImageApi, assignmentId: string | null = ASSIGNMENT, content: JSONContent = empty) {
+async function render(version: 3 | 4 | 5, api: ImageApi, assignmentId: string | null = ASSIGNMENT, content: JSONContent = empty) {
   const element = document.createElement("div");
   document.body.append(element);
-  editor = new Editor(version === 4
-    ? { element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(), content }
+  editor = new Editor(version >= 4
+    ? { element, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: version === 5 ? createEditorExtensionsV5() : createEditorExtensionsV4(), content }
     : { element, extensions: createEditorExtensionsV3(), content });
   let latest!: ImageHostApi;
   const Harness = () => { latest = useImageHost(editor, version, assignmentId, () => api); return createElement("div", null, latest.ui); };
@@ -62,6 +62,16 @@ const pick = async (file: File) => {
   Object.defineProperty(input, "files", { value: [file], configurable: true });
   await act(async () => { input.dispatchEvent(new Event("change", { bubbles: true })); });
 };
+const typeInto = async (input: HTMLInputElement, value: string) => {
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => { set.call(input, value); input.dispatchEvent(new Event("input", { bubbles: true })); });
+};
+const dialogInputs = () => [...document.querySelectorAll<HTMLInputElement>("dialog input[type=text]")];
+const insertFromDialog = async () => {
+  const button = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.insertLabel)!;
+  await act(async () => { button.click(); });
+};
+const pickAndInsert = async (file: File) => { await pick(file); await insertFromDialog(); };
 const png = () => new File([BYTES], "a.png", { type: "image/png" });
 const message = () => document.querySelector("[data-image-message]")!;
 const imageNodes = () => (editor!.getJSON().content ?? []).filter((n) => n.type === "image");
@@ -93,6 +103,10 @@ describe("useImageHost", () => {
     const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
     await render(4, api);
     await pick(png());
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.dialogTitle);
+    expect(dialogInputs()).toHaveLength(1); // a v4 image has no alternative text field: only the caption is offered
+    expect(calls).toHaveLength(0);
+    await insertFromDialog();
     expect(calls[0]).toMatchObject({ id: "work.attachments.post", input: { params: { assignmentId: ASSIGNMENT } } });
     expect(imageNodes()).toHaveLength(1);
     expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT, attachmentSha256: await sha256Hex(BYTES) });
@@ -100,10 +114,26 @@ describe("useImageHost", () => {
     expect(message().getAttribute("role")).toBe("status");
   });
 
+  it("a v5 work gets the caption and the alternative text from the dialog; cancelling uploads nothing", async () => {
+    const { api, calls } = fakeApi({ post: await stored(), get: await readable() });
+    await render(5, api);
+    await pick(png());
+    expect(dialogInputs()).toHaveLength(2);
+    const cancel = [...document.querySelectorAll<HTMLButtonElement>("dialog button")].find((b) => b.textContent === imageHostHr.cancel)!;
+    await act(async () => { cancel.click(); });
+    expect(calls).toHaveLength(0);
+    expect(document.querySelector("dialog")).toBeNull();
+    await pick(png());
+    await typeInto(dialogInputs()[0]!, "Kompost, vlastita fotografija");
+    await typeInto(dialogInputs()[1]!, "Hrpa komposta u vrtu");
+    await insertFromDialog();
+    expect(imageNodes()[0]!.attrs).toMatchObject({ attachmentId: ATT, title: "Kompost, vlastita fotografija", alt: "Hrpa komposta u vrtu" });
+  });
+
   it("shows the size and type refusals as alerts and inserts nothing", async () => {
     const big = fakeApi({ post: { ok: false, status: 413, code: "body_too_large" } });
     await render(4, big.api);
-    await pick(png());
+    await pickAndInsert(png());
     expect(imageNodes()).toHaveLength(0);
     expect(message().textContent).toBe("Slika je veća od 5 MB.");
     expect(message().getAttribute("role")).toBe("alert");
@@ -115,7 +145,7 @@ describe("useImageHost", () => {
   it("handles a network error with the send message and no node", async () => {
     const { api } = fakeApi({ throwOn: "post" });
     await render(4, api);
-    await pick(png());
+    await pickAndInsert(png());
     expect(imageNodes()).toHaveLength(0);
     expect(message().textContent).toBe("Slika se nije mogla učitati. Pokušajte ponovno.");
     expect(message().getAttribute("role")).toBe("alert");
@@ -136,7 +166,8 @@ describe("useImageHost", () => {
     expect(draws).toHaveLength(1);
     expect(img.hasAttribute("hidden")).toBe(false);
     expect([img.getAttribute("role"), img.getAttribute("aria-label")]).toEqual(["img", "Kompostište"]);
-    expect(view.element.querySelector("figcaption")!.textContent).toBe("Slika: Kompostište");
+    expect(view.element.querySelector("figcaption")!.textContent).toBe("Kompostište");
+    expect(view.element.querySelector("figure[data-image]")!.firstElementChild!.contains(img)).toBe(true);
     act(() => root?.unmount()); mount?.remove(); editor?.destroy();
     const gone = fakeApi({ get: { ok: false, status: 404, code: "not_found" } });
     const view2 = await render(4, gone.api, ASSIGNMENT, content);
