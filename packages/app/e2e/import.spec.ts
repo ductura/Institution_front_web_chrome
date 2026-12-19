@@ -52,6 +52,8 @@ async function fromMenu(page: Page, name: string) {
   await page.locator(".ProseMirror").first().click();
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
+  // A phone opens the list without the keyboard (no initial focus), so the search field is focused the way a person would.
+  await page.getByRole("dialog").getByRole("combobox", { name: "Pretraži naredbe" }).focus();
   await page.keyboard.type(name);
   await page.keyboard.press("Enter");
 }

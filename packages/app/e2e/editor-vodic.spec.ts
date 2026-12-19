@@ -100,7 +100,13 @@ test("'Završi' on the last step marks it seen; Pomoć > Vodič still starts it"
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await staysAway(page);
-  await page.getByRole("button", { name: "Pomoć", exact: true }).click();
+  // Pomoć sits on the bar when it fits and under Više when the bar is narrow; both reach the same menu.
+  const help = page.getByRole("button", { name: "Pomoć", exact: true });
+  if (await help.isVisible()) await help.click();
+  else {
+    await page.getByRole("button", { name: "Više", exact: true }).click();
+    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Pomoć(\s*›)?$/u }).click();
+  }
   await page.getByRole("menuitem", { name: "Vodič" }).click();
   await expect(tour(page)).toBeVisible();
   await expect(tour(page)).toContainText(/1 od \d+/u);
