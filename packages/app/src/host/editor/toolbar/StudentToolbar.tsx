@@ -131,7 +131,7 @@ import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
 import { activeSpelling, spellingVersion, subscribeSpelling } from "../spelling/active-spelling";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
-import { requestFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { FocusToolButton } from "./FocusToolButton";
 import { requestStructureRail } from "@/components/editor/layout-prefs/structure-rail";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { askComment } from "../comments/ask-comment";
@@ -902,8 +902,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
-      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
-        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
+      <FocusToolButton />
       {trailingTools}
     </>
   );

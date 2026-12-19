@@ -173,11 +173,15 @@
 .workspaceSide.collapsedPanel { width: 66px; }
 .workspace > [data-editor-chrome] > header { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
 .workspace > [data-editor-chrome] > button { flex: none; }
-.workspace[data-focus="true"] > [data-editor-chrome],
+.workspace[data-focus="true"]:not([data-work-experience]) > [data-editor-chrome],
 .workspace[data-focus="true"] .workspaceSide { display: none; }
+/* ED-OGL-15 (sample editor.css:69, 226): the work layout's focus mode hides the bar and both sides; the tool row
+   stays, with its side toggles hidden, and its focus button leaves focus mode. */
+.workspace[data-work-experience][data-focus="true"] > [data-editor-chrome]:not([data-editor-tools]),
+.workspace[data-work-experience][data-focus="true"] [data-side-toggle] { display: none; }
 /* ED-PANEL-PREKIDAC: the hidden side panel stays mounted (its unsent replies live in it) and takes no room. */
 .workspace .workspaceSide[hidden] { display: none; }
-.workspace[data-focus="true"] main { padding-top: 48px; }
+.workspace[data-focus="true"]:not([data-work-experience]) main { padding-top: 48px; }
 .focusControls { position: fixed; inset: 4px 8px auto auto; display: grid; justify-items: end; gap: 4px; z-index: 2; }
 .bottomDrawer > dialog {
   inset: auto 0 0;

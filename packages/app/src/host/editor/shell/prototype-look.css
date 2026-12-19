@@ -153,6 +153,8 @@
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="comment"], [data-tool="comment"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/comment.svg"); mask-image: url("./tool-icons/comment.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="hole"], [data-tool="hole"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/hole.svg"); mask-image: url("./tool-icons/hole.svg"); }
 :root[data-editor-look] [data-editor-chrome] :is([data-tool="focus"], [data-tool="focus"] button[aria-haspopup])::before { -webkit-mask-image: url("./tool-icons/focus.svg"); mask-image: url("./tool-icons/focus.svg"); }
+/* ED-OGL-15: in focus mode the same button leaves it, with the sample's Minimize (workspace.js:99). */
+:root[data-editor-look] [data-editor-chrome] [data-tool="focus"][data-focus-on]::before { -webkit-mask-image: url("./tool-icons/focus-exit.svg"); mask-image: url("./tool-icons/focus-exit.svg"); }
 
 :root[data-editor-look] [data-next-step] {
   display: block; margin-bottom: 10px; padding: 9px 10px; background: var(--card);

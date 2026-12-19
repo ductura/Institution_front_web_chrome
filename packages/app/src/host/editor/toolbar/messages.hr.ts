@@ -178,6 +178,8 @@ export const toolbarBehaviourHr = {
   barFocus: "Fokus",
   readingView: "Čitanje",
   barFocusTip: "Fokus (Ctrl+.)",
+  barFocusExit: "Izađi iz fokusa",
+  barFocusExitTip: "Izađi iz fokusa (Esc)",
   sendTitle: "Prije slanja mentoru",
   sendHole: ["mjesto za provjeru", "mjesta za provjeru", "mjesta za provjeru"],
   sendCmt: ["otvoren komentar", "otvorena komentara", "otvorenih komentara"],
