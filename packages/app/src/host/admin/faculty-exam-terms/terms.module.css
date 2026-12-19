@@ -4,7 +4,6 @@
 .row:first-child { border-block-start: 1px solid var(--rule-2); }
 .main { display: grid; gap: 0.25rem; min-inline-size: 0; flex: 1 1 24rem; }
 .title { margin: 0; font-weight: 600; }
-.meta { margin: 0; color: var(--ink-2, inherit); }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.25rem 0 0; }
 .facts dt { font-weight: 600; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
