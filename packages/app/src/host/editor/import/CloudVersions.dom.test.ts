@@ -11,7 +11,7 @@ const I = "22222222-2222-4222-8222-222222222222";
 const REF = "izmisljeni-dokument.1";
 const PREVIEW_BODY = {
   importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", importKind: "cloud-version", fileFormat: "docx",
-  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Izmišljeni tekst verzije.", marks: [] }] }] },
+  content: { schemaVersion: 2, sources: [], nodes: [{ type: "paragraph", id: "p1", children: [{ type: "text", text: "Ogledni tekst verzije.", marks: [] }] }] },
   traces: [], rawByteLength: 10, fileName: "rad.docx", savedAt: "2026-11-20T10:05:00.000Z", baseRevision: 1, expiresAt: "2026-11-25T12:00:00.000Z",
 };
 const ok = (body: unknown, status = 200) => ({ ok: true, status, body });

@@ -7,7 +7,7 @@ import { STAGES, appendPage, asStageFilter, parsePage, pluralMembers, queryOf, t
 import { thesisOverviewMessages } from "./messages.hr";
 
 const row = (over: Record<string, unknown> = {}) => ({
-  documentId: "d1", workType: "bachelor_thesis", mentorName: { givenName: "Ana", familyName: "Primjer" }, studentName: { givenName: "Ivo", familyName: "Izmišljeni" },
+  documentId: "d1", workType: "bachelor_thesis", mentorName: { givenName: "Ana", familyName: "Primjer" }, studentName: { givenName: "Ivo", familyName: "Ogledni" },
   stage: "defense_scheduled", defenseAt: "2026-12-01T09:00:00.000Z", topicState: "approved", committeeSize: 3, ...over,
 });
 
@@ -52,8 +52,8 @@ describe("ruta /ustanova/zavrsni-radovi", () => {
   it("vidi je samo administrator; ostali odlaze na svoj početak", () => {
     expect(PAGES.some((p) => p.path === "/ustanova/zavrsni-radovi")).toBe(true);
     expect(resolve("/ustanova/zavrsni-radovi", "admin").kind).toBe("page");
-    expect(resolve("/ustanova/zavrsni-radovi", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-    expect(resolve("/ustanova/zavrsni-radovi", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
+    expect(resolve("/ustanova/zavrsni-radovi", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+    expect(resolve("/ustanova/zavrsni-radovi", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     expect(resolve("/ustanova/zavrsni-radovi", null)).toEqual({ kind: "redirect", to: "/" });
   });
   it("stranica je montirana u app/(host)", () => {

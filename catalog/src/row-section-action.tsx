@@ -88,8 +88,8 @@ export const rowSectionActionEntries = {
     greška: () => <ListRows label="Popis (greška)"><ListRow name="Popis se nije učitao" meta="Pokušaj ponovno kasnije." /></ListRows>,
     puno: () => (
       <ListRows label="Popis (puno)">
-        <ListRow name="Kolegij A" meta="Izmišljeni kolegij" />
-        <ListRow name="Kolegij B" meta="Izmišljeni kolegij" />
+        <ListRow name="Kolegij A" meta="Ogledni kolegij" />
+        <ListRow name="Kolegij B" meta="Ogledni kolegij" />
       </ListRows>
     ),
     onemogućeno: () => <ListRows label="Popis (samo za čitanje)"><ListRow name="Kolegij A" meta="Zaključano" /></ListRows>,
@@ -111,8 +111,8 @@ export const rowSectionActionEntries = {
     puno: () => (
       <PageFrame title="Moji radovi" lede="Svi tvoji radovi na jednom mjestu.">
         <ListRows label="Radovi" look="card">
-          <ListRow name="Esej o Marulu" meta="Izmišljeni kolegij, rok 20. 12." status={<StateTag state="not_submitted" />} />
-          <ListRow name="Seminar o ekologiji" meta="Izmišljeni kolegij, predano 12. 12." status={<StateTag state="submitted" />} />
+          <ListRow name="Esej o Marulu" meta="Ogledni kolegij, rok 20. 12." status={<StateTag state="not_submitted" />} />
+          <ListRow name="Seminar o ekologiji" meta="Ogledni kolegij, predano 12. 12." status={<StateTag state="submitted" />} />
         </ListRows>
       </PageFrame>
     ),

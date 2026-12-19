@@ -20,9 +20,9 @@ const { default: StudentInterviewPage } = await import("./StudentInterviewPage")
 
 const READY: InterviewRead = {
   kind: "ready", workTitle: null, slot: null, heldAt: null, attachments: [], explanations: [],
-  questions: [{ id: "q1", paragraphRef: null, text: "Koje si izmišljene izvore koristila?" }],
+  questions: [{ id: "q1", paragraphRef: null, text: "Koje si ogledne izvore koristila?" }],
 };
-const DRAFT = "Izmišljeno objašnjenje.";
+const DRAFT = "Ogledno objašnjenje.";
 
 function portWith(write: () => Promise<InterviewWrite>, reads: InterviewRead[] = [READY]) {
   let n = 0;

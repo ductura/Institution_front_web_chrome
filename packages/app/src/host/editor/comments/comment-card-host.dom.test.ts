@@ -14,7 +14,7 @@ import { ToolbarCounters } from "../toolbar/ToolbarCounters";
 import { CommentCardHost } from "./CommentCard";
 
 const fixture = vi.hoisted(() => ({ editor: null as Editor | null }));
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => fixture.editor, useLocalSignedOut: () => false }));
 vi.mock("@/client/comments", async (original) => ({
   ...await original<typeof import("@/client/comments")>(),
   listComments: vi.fn(),
@@ -26,8 +26,8 @@ const ids = [
   newNodeId(() => "00000000-0000-4000-8000-000000000001"),
   newNodeId(() => "00000000-0000-4000-8000-000000000002"),
 ] as const;
-const first = "Izmišljena tvrdnja.";
-const second = "Izmišljeni primjer.";
+const first = "Ogledna tvrdnja.";
+const second = "Ogledni primjer.";
 const thread = (index: number, nodeId: NodeId, quote: string): CommentThread => ({
   id: "thread-" + index,
   number: index + 1,
@@ -35,7 +35,7 @@ const thread = (index: number, nodeId: NodeId, quote: string): CommentThread => 
   anchor: { nodeId, quote, prefix: "", suffix: "", startHint: 0, endHint: quote.length },
   revision: null,
   kind: null,
-  comments: [{ id: "comment-" + index, role: "teacher", isOwn: false, body: "Izmišljeni komentar.", createdWindow: "2026-11-25T10:00:00.000Z", deletedWindow: null }],
+  comments: [{ id: "comment-" + index, role: "teacher", isOwn: false, body: "Ogledni komentar.", createdWindow: "2026-11-25T10:00:00.000Z", deletedWindow: null }],
 });
 const work: CanonicalDocumentV4 = {
   schemaVersion: 4,
@@ -114,6 +114,24 @@ it("places early comments when the work arrives and clears an anchor that no lon
     expect(markers()).toEqual([]);
     expect(counter()).toBeUndefined();
     expect(listComments).toHaveBeenCalledOnce();
+
+    // A teacher comments on the edited passage. Refreshing the list must not
+    // alter the document or dispatch another transaction for identical marks.
+    const edited = editor.state.doc;
+    const updated = thread(2, ids[1], edited.lastChild!.textContent);
+    vi.mocked(listComments).mockResolvedValue({ kind: "ok", threads: [updated] });
+    const resume = () => act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+    await resume();
+    expect(markers()).toEqual([edited.lastChild!.textContent]);
+    const lit = decorations;
+    await resume();
+    expect(decorations).toBe(lit);
+    expect(editor.state.doc).toBe(edited);
+    vi.mocked(listComments).mockResolvedValueOnce({ kind: "forbidden" });
+    await resume();
+    expect(markers()).toEqual([]);
+    await resume();
+    expect(listComments).toHaveBeenCalledTimes(4);
   } finally {
     await act(async () => { root.unmount(); });
     fixture.editor = null;

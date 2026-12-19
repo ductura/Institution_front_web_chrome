@@ -33,6 +33,6 @@ export const timeMachineMessages = {
   citation: (source: string, locator: string): string => ` [${source}${locator === "" ? "" : `, ${locator}`}]`,
   citationUnknown: "navod",
   historyShown: (label: string) => `Prikazana: ${label}`,
-  version: (kind: "checkpoint" | "submission", revision: number, minute: string) =>
-    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${formatDateTime(minute, "hr")}`,
+  version: (kind: "checkpoint" | "submission", revision: number, minute: string, restoredFromRevision?: number) =>
+    `${kind === "submission" ? "Predaja" : "Verzija"} ${revision}, ${formatDateTime(minute, "hr")}${kind === "checkpoint" && restoredFromRevision !== undefined ? ` · vraćeno iz verzije ${restoredFromRevision}` : ""}`,
 } as const;

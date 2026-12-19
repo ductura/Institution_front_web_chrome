@@ -9,7 +9,7 @@
   bottom: 0;
   margin: 0;
   padding: 0;
-  height: 100dvh;
+  height: calc(100dvh / var(--shell-zoom, 1));
   max-height: none;
   max-width: 100%;
   border: 0;

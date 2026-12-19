@@ -29,3 +29,9 @@
   justify-content: center;
   margin-block: var(--space-5) var(--space-3);
 }
+
+.roleResult {
+  margin-block-end: var(--space-3);
+  overflow-wrap: anywhere;
+  scroll-margin-block-start: 5rem;
+}

@@ -13,7 +13,7 @@ export const MAX_TEXT = 2000;
 export const MAX_AMOUNT = 9999.99;
 export const GRADES: readonly Grade[] = ["5", "4", "3", "2", "1", "pass", "fail"];
 
-export const courseRulesPath = (courseId: string) => "/nastavnik/kolegiji/" + encodeURIComponent(courseId) + "/kako-se-polaze";
+export const courseRulesPath = (courseId: string) => "/nastavnik/moji-kolegiji/" + encodeURIComponent(courseId) + "/kako-se-polaze";
 
 export type ElementDraft = {
   readonly key: number; name: string; points: string; share: string; threshold: string;

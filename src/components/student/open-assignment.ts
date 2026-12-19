@@ -35,7 +35,7 @@ export function pickOpenAssignment(rows: readonly AssignmentWindow[], now: Date)
 
 /** Where the enrollment form goes with the course from the enrollment reply. */
 export function courseHref(courseId: string): string {
-  return `/upis/kolegij/${encodeURIComponent(courseId)}`;
+  return `/student/upis-u-kolegij/${encodeURIComponent(courseId)}`;
 }
 
 interface Row {

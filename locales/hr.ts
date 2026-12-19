@@ -22,7 +22,7 @@ export const hr = {
   },
   shell: {
     skipToContent: "Preskoči na sadržaj",
-    demoBadge: "Demo, izmišljeni podaci",
+    demoBadge: "Demo, ogledni podaci",
     // Design v3 shell (#476 6314969336): only static labels and the role the
     // server read; no names or counts the app does not have.
     sideNav: "Bočna navigacija",
@@ -45,6 +45,7 @@ export const hr = {
       mentoredWorks: "Radovi uz mentora",
       // WEB-17 (A-9): the course summary (N-17), the teacher's fourth place.
       summary: "Zbirni pregled",
+      teacherCalendar: "Kalendar",
       // DIZ-IZBORNIK-ULAZI: the place says what it does; the page /rad keeps its title "Radni prostor".
       workspace: "Nastavi pisati",
       enroll: "Upis u kolegij",
@@ -66,6 +67,8 @@ export const hr = {
       codingSection: "Kodiranje",
       practiceJournal: "Dnevnik prakse",
       deadlinesCalendar: "Rokovi u kalendar",
+      weekPlan: "Moj tjedan",
+      lektaTools: "Lektini alati",
       guideAgain: "Ponovi vodič kroz Ducturu",
       // WEB-1404: the student's request for a mentor, until 3. 12. reached only by its path.
       mentorshipRequest: "Zahtjev za mentorstvo",
@@ -82,11 +85,14 @@ export const hr = {
       thesisOverview: "Završni i diplomski radovi",
       pilotMetrics: "Mjerila pilota",
       systemEvents: "Događaji sustava",
+      operatorLog: "Dnevnik radnji operatera",
       securityKey: "Sigurnosni ključ",
       systemHealth: "Stanje sustava",
+      infrastructure: "Infrastruktura",
       liveSessions: "Aktivne sesije",
       // MI-ALATI-WEB: the audited diagnostic and repair tools.
       operatorTools: "Alati",
+      operatorSettings: "Postavke",
       operatorGuide: "Upute",
     },
     role: { teacher: "Nastavnik", student: "Student", admin: "Administrator" },
@@ -143,7 +149,7 @@ export const hr = {
     demo: {
       pageTitle: "O aplikaciji",
       screensTitle: "Kako izgleda",
-      screensLead: "Snimke zaslona iz aplikacije. Ustanova, kolegiji, osobe i radovi na njima su izmišljeni.",
+      screensLead: "Snimke zaslona iz aplikacije. Ustanova, kolegiji, osobe i radovi na njima su ogledni.",
       shots: {
         studentTasks: "Student: zadaci s rokovima na jednom mjestu",
         studentWriting: "Student: pisanje rada u uređivaču zadatka",
@@ -151,11 +157,11 @@ export const hr = {
         teacherWork: "Nastavnik: rad studenta s komentarima uz odlomke",
       },
       tryTitle: "Isprobaj demo",
-      tryBody: "Demo je zasebna inačica aplikacije s izmišljenom ustanovom, kolegijima i radovima. U njoj nema stvarnih osoba ni radova.",
+      tryBody: "Demo je zasebna inačica aplikacije s oglednom ustanovom, kolegijima i radovima. U njoj nema stvarnih osoba ni radova.",
       tryButton: "Isprobaj demo",
       signInTitle: "Imate račun ustanove?",
     },
-    previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, izmišljeni podaci",
+    previewLabel: "Primjer radnog prostora: list rada i komentar nastavnika, ogledni podaci",
     previewSignature: "DUC 371.3, rad 07",
     previewTitle: "Gradski promet i održiva mobilnost",
     previewSection: "1. Uvod",
@@ -168,7 +174,7 @@ export const hr = {
     previewCommentPlace: "uz odlomak 2",
     previewComment:
       "Dobar smjer. Pitanje suzite na jedan grad i navedite razdoblje koje promatrate.",
-    previewNote: "Izmišljeni primjer",
+    previewNote: "Ogledni primjer",
     forWhomTitle: "Dvije uloge, isti prikaz rada.",
     forWhomLead: `Sažetak nastanka rada isti je za studenta i nastavnika. ${APP_NAME} ne ocjenjuje proces pisanja.`,
     studentEyebrow: "Za studente",
@@ -279,13 +285,13 @@ export const hr = {
       placeholder: "Počnite pisati prvu rečenicu…",
       sampleText: "Gradovi sve češće mijenjaju pravila prometa.",
       sampleComment: "Suzite na jedan grad i navedite razdoblje.",
-      sampleCommentPlace: "uz odlomak 1, mentor (izmišljen)",
+      sampleCommentPlace: "uz odlomak 1, mentor (ogledni)",
       loading: "Učitavam probni prostor…",
     },
     replay: {
       eyebrow: "Premotavanje",
       title: "Vratite se kroz nastanak odlomka.",
-      lead: "Mentor zadatka i student mogu premotati kako je tekst nastajao, korak po korak. Ovo je izmišljen primjer, nitko ga nije napisao.",
+      lead: "Mentor zadatka i student mogu premotati kako je tekst nastajao, korak po korak. Ovo je ogledni primjer, nitko ga nije napisao.",
       empty: "Odlomak je na početku prazan.",
       start: "Početak",
       during: "Tijekom pisanja",
@@ -846,6 +852,11 @@ export const hr = {
     sheetTheme: "Tema lista",
     sheetThemeLight: "Bijeli list",
     sheetThemeDark: "Tamni list",
+    focus: "Fokus",
+    focusTip: "Fokus (Ctrl+.)",
+    dueLine: "Rok {time}",
+    dueSoon: "Rok za manje od 24 sata, {time}",
+    duePassed: "Rok je prošao {time}",
     structure: "Struktura",
     structureLabel: "Struktura rada",
     structureEmpty: "Naslovi će se pojaviti ovdje.",
@@ -1268,7 +1279,7 @@ export const hr = {
   recordLimits: {
     title: "Što zapis ne može pokazati",
     lead: "Zapis pokazuje kako je tekst ušao u rad u Ducturi: utipkan, zalijepljen ili uvezen. Ne pokazuje tko je tekst smislio ni gdje je nastao prije nego što je ušao u Ducturu.",
-    exampleTitle: "Dvije izmišljene povijesti",
+    exampleTitle: "Dvije ogledne povijesti",
     exampleA:
       "Student A napisao je svoj tekst izvan Ducture i uvezao ga odjednom. Zapis pokazuje jedan uvoz.",
     exampleB:
@@ -1441,8 +1452,10 @@ export const hr = {
         "Prikaz uživo i reprodukcija služit će praćenju nastanka rada i komentarima, nikad ocjeni ni rangiranju.",
       history: "Povijest verzija i sažetak procesa, isti kao što ga vidite Vi.",
       // DAN-235 (D-130, PRODUCT §5 rules 5 and 17): the mentor's working records by kind.
-      // Rubric, report draft and grade publication are conditional (D-135, D-136): stated as unavailable, never promised.
-      workingNotes: `Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala ${APP_NAME}. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Rubrika i nacrt izvješća također bi bili radni zapisi, ali se u Ducturi zasad ne vode. Ni objava ocjene u Ducturi zasad nije dostupna.`,
+      // Private working records stay separate from the published assessment and working grade.
+      workingNotes: `Mentor (nastavnik zadatka) moći će voditi i radne zapise o Vašem radu: oznaku zadnjeg pregleda s vremenom, privatne bilješke i predloške komentara. Oni nisu prikaz rada: nećete ih vidjeti u aplikaciji, ali ćete ih moći zatražiti pravom pristupa. U njima nema mjera ni zaključaka koje je izračunala ${APP_NAME}. Ne ulaze u sažetak, izvoz ni predaju, brišu se kad i rad i ne smiju utjecati na kašnjenje ni ocjenu. Nacrt izvješća u Ducturi se zasad ne vodi.`,
+      rubric: "Ako nastavnik postavi rubriku, u aplikaciji vidite kriterije i opise razina. Odabrane razine za Vaš rad i obrazloženje vidite tek kada ih nastavnik objavi. Privatne bilješke uz kriterije ne objavljuju se.",
+      workingGrade: "Za predani rad koji se ocjenjuje nastavnik može objaviti radnu ocjenu. Vidite posljednju objavljenu radnu ocjenu; nova neobjavljena izmjena ne mijenja taj prikaz. Radna ocjena nije konačna. Službena ocjena vodi se u ISVU-u.",
       noVerdict: `${APP_NAME} ne procjenjuje autorstvo ni korištenje AI-ja.`,
     },
     // D-05, PRODUCT §6 "Profili evidencije": only for the extended profile.
@@ -1457,7 +1470,7 @@ export const hr = {
     openEditor: "Otvori editor",
     errors: {
       stale:
-        "Nastavnik je u međuvremenu objavio novu verziju zadatka. Ponovno učitajte stranicu i pročitajte je.",
+        "Obavijest se u međuvremenu promijenila. Ponovno učitajte stranicu i pročitajte je.",
       unauthorized: "Prijava nije valjana. Prijavite se ponovno.",
       forbidden: "Ovaj račun ne može potvrditi obavijest za ovaj zadatak.",
       invalid: "Potvrda nije prihvaćena. Ponovno učitajte stranicu.",
@@ -1912,6 +1925,7 @@ export const hr = {
       course: { label: "Pitanje o uputama ili roku", who: "Odgovara koordinator pilota." },
     },
     description: "Opis",
+    descriptionHint: "Ne upisujte imena ni osobne podatke.",
     counter: "{n} od {max} znakova",
     attachedTitle: "Uz opis se šalje",
     attachedPage: "Vrsta stranice, bez oznake rada",
@@ -2020,6 +2034,15 @@ export const hr = {
     errorTitle: "Stranicu nije bilo moguće prikazati",
     errorBody:
       "Dogodila se neočekivana greška. Pokušajte ponovno; ako se ponovi, vratite se na početnu.",
+  },
+  offlineScreen: {
+    // NF-S-OFFLINE-WEB-1: packages/app/public/offline.html, the static screen the shell service worker shows for a
+    // page that cannot load without a network; a unit test holds the file to these texts.
+    title: "Bez mreže · Ductura",
+    heading: "Nema veze s mrežom",
+    body: "Ductura se trenutačno ne može spojiti s poslužiteljem, pa se ova stranica ne može otvoriti.",
+    kept: "Tekst koji ste napisali ostaje spremljen na uređaju koji koristite. Kad se veza vrati, ponovno otvorite rad i slanje se nastavlja.",
+    retry: "Pokušaj ponovno",
   },
   statusPage: {
     pageTitle: "Stanje sustava",

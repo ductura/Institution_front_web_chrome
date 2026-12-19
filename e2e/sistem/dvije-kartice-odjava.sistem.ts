@@ -27,9 +27,9 @@ async function signOut(page: Page) {
   // stack can take longer than the default 5 s (INT-20, SKP-5), as the work's opening does.
   // VIZ-E1: the top bar's way home is the Ductura mark, named "Ductura: Moji zadaci".
   const home = page.getByRole('link', { name: 'Ductura: Moji zadaci', exact: true });
-  await expect(home).toHaveAttribute('href', app('/zadaci'), { timeout: OPEN_MS });
+  await expect(home).toHaveAttribute('href', app('/student/moji-zadaci'), { timeout: OPEN_MS });
   await home.click();
-  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/zadaci'), { timeout: OPEN_MS });
+  await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/student/moji-zadaci'), { timeout: OPEN_MS });
   // VIZ-TRAKA-VAL-A: on a desktop the sign-out sits in the avatar menu of the rail.
   const avatar = page.locator('aside button:has(+ [role="group"])');
   if (await avatar.isVisible() && (await avatar.getAttribute('aria-expanded')) !== 'true') await avatar.click();
@@ -92,7 +92,7 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
       await tabA.bringToFront();
       await signOut(tabA);
       const me = await tabA.request.get('/api/v1/me');
-      expect(me.ok(), 'nakon odjave /api/v1/me ne vraća korisnika').toBe(false);
+      expect(me.status(), 'nakon odjave /api/v1/me potvrđuje da nema sesije').toBe(401);
     });
 
     await test.step('B bez osvježavanja: rečenica iz kartice A nije prikazana', async () => {
@@ -107,11 +107,11 @@ test('INT-20: odjava u kartici A, kartica B ne vidi lokalni dnevnik ni opseg kar
       await expect(tabB.getByText(sentence)).toHaveCount(0);
       await expect(editorOf(tabB)).toHaveCount(0);
       const me = await tabB.request.get('/api/v1/me');
-      expect(me.ok()).toBe(false);
+      expect(me.status()).toBe(401);
     });
 
     await test.step('B: drugi student u istom pregledniku ne vidi rad ni dnevnik kartice A', async () => {
-      await signInDemoStudent(tabB, 'demo-student-2');
+      await signInDemoStudent(tabB, 'demo-student-12');
       const me = await tabB.request.get('/api/v1/me');
       await expect(me).toBeOK();
       await expect(tabB.getByText(sentence)).toHaveCount(0);

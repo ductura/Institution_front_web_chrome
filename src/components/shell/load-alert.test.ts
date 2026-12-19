@@ -21,10 +21,10 @@ describe("LoadAlert (design alignment 27. 11. 2026., A2)", () => {
 
   it("puts \"Pokušaj ponovno\" under the frame, outside it", () => {
     const html = renderToStaticMarkup(
-      createElement(LoadAlert, { retry: { label: t.teacherCourses.retry, href: "/nastavnik" } }, t.teacherCourses.unavailable),
+      createElement(LoadAlert, { retry: { label: t.teacherCourses.retry, href: "/nastavnik/moji-kolegiji" } }, t.teacherCourses.unavailable),
     );
     const alertEnd = html.indexOf("</p>");
-    const link = html.indexOf('href="/nastavnik"');
+    const link = html.indexOf('href="/nastavnik/moji-kolegiji"');
     expect(alertEnd).toBeGreaterThan(-1);
     expect(link).toBeGreaterThan(alertEnd);
     expect(html).toContain(`>${t.teacherCourses.retry}</a>`);
@@ -39,10 +39,10 @@ describe("LoadAlert (design alignment 27. 11. 2026., A2)", () => {
   });
 
   it("403 shows only the heading and the way back to one's own space", () => {
-    const html = renderToStaticMarkup(createElement(DeniedState, { backHref: "/nastavnik" }));
+    const html = renderToStaticMarkup(createElement(DeniedState, { backHref: "/nastavnik/moji-kolegiji" }));
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain(t.access.deniedTitle);
-    expect(html).toContain(`href="/nastavnik">${t.access.backToOwn}</a>`);
+    expect(html).toContain(`href="/nastavnik/moji-kolegiji">${t.access.backToOwn}</a>`);
     expect(html).not.toContain(t.access.deniedBody);
     expect(html).not.toContain('role="alert"');
   });

@@ -11,6 +11,9 @@ import { useHost } from "../../../src/host/context";
 import fields from "../../../src/host/shared/form/form-fields.module.css";
 import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
+import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
+import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
+import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSettings";
 
 /** A fixed instant and number for the preview: the same on every device (21. 11. 2026., 14:05 in Zagreb). */
 const SAMPLE_INSTANT = "2026-11-21T13:05:00Z";
@@ -101,12 +104,21 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
           ]} />
         </Card>
 
+        {/* STU-POSTAVKE-PRIKAZA: text size, theme, motion, contrast and spacing, kept in this browser. */}
+        <DisplaySettings />
+
         <Card level={2} title={p.name.heading}>
           <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />
           <p>{p.name.hint}</p>
           {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile, not only from the foot. */}
           <p><a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a></p>
         </Card>
+
+        {/* WEB-POSTAVKE-PROFIL: the state and the picture shown at the avatar of the shell. */}
+        <ProfileFaceSettings />
+
+        {/* IDE-2FA-WEB-LOGIKA: switching the second factor on, and new recovery codes. */}
+        <SecondFactorSettings />
 
         <div id="postavke-obavijesti">
           <Card level={2} title={p.notifications.heading}>

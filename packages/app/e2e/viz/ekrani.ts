@@ -41,23 +41,23 @@ const IZVOR = /\.(tsx?|css|json)$/;
 
 /** Area folder → the screens it draws, by a path fragment. A folder not listed draws every screen of its role. */
 const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string | null) => boolean; readonly put?: readonly string[] }[] = [
-  { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/zadaci/kolegiji", "/zadaci/radovi", "/upis"] },
-  { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/upis"] },
+  { prefiks: `${POSTAVE}student/courses/`, uloga: (r) => r === "student", put: ["/student/moji-kolegiji", "/student/moji-radovi", "/student/upis-u-kolegij"] },
+  { prefiks: `${POSTAVE}student/enrol/`, uloga: (r) => r === "student", put: ["/student/upis-u-kolegij"] },
   { prefiks: `${POSTAVE}student/practice-journal/`, uloga: (r) => r === "student", put: ["dnevnik-prakse"] },
   { prefiks: `${POSTAVE}student/access-log/`, uloga: (r) => r === "student", put: ["dnevnik-pristupa"] },
   { prefiks: `${POSTAVE}student/questionnaire/`, uloga: (r) => r === "student", put: ["upitnici"] },
-  { prefiks: `${POSTAVE}student/deadlines-calendar/`, uloga: (r) => r === "student", put: ["rokovi-kalendar"] },
+  { prefiks: `${POSTAVE}student/deadlines-calendar/`, uloga: (r) => r === "student", put: ["rokovi-u-kalendar"] },
   { prefiks: `${POSTAVE}student/submission`, uloga: (r) => r === "student", put: ["/predaja"] },
-  { prefiks: `${POSTAVE}student/work-team/`, uloga: (r) => r === "student", put: ["/tim"] },
-  { prefiks: `${POSTAVE}student/mentorship-request/`, uloga: (r) => r === "student", put: ["/mentorstvo"] },
-  { prefiks: `${POSTAVE}student/WorkEditorPage`, uloga: (r) => r === "student", put: ["/rad"] },
-  { prefiks: `${POSTAVE}editor/`, uloga: (r) => r === "student", put: ["/rad"] },
-  { prefiks: `${POSTAVE}slides/`, uloga: (r) => r === "student", put: ["/rad"] },
-  { prefiks: `${POSTAVE}thesis/`, uloga: (r) => r === "student", put: ["/rad"] },
+  { prefiks: `${POSTAVE}student/work-team/`, uloga: (r) => r === "student", put: ["/moj-tim"] },
+  { prefiks: `${POSTAVE}student/mentorship-request/`, uloga: (r) => r === "student", put: ["/zahtjev-za-mentorstvo"] },
+  { prefiks: `${POSTAVE}student/WorkEditorPage`, uloga: (r) => r === "student", put: ["/student/radni-prostor"] },
+  { prefiks: `${POSTAVE}editor/`, uloga: (r) => r === "student", put: ["/student/radni-prostor"] },
+  { prefiks: `${POSTAVE}slides/`, uloga: (r) => r === "student", put: ["/student/radni-prostor"] },
+  { prefiks: `${POSTAVE}thesis/`, uloga: (r) => r === "student", put: ["/student/radni-prostor"] },
   { prefiks: `${POSTAVE}teacher/merlin/`, uloga: (r) => r === "teacher", put: ["/merlin"] },
-  { prefiks: `${POSTAVE}teacher/mentorships/`, uloga: (r) => r === "teacher", put: ["/mentorstva"] },
+  { prefiks: `${POSTAVE}teacher/mentorships/`, uloga: (r) => r === "teacher", put: ["/radovi-uz-mentora"] },
   { prefiks: `${POSTAVE}teacher/practice-journal/`, uloga: (r) => r === "teacher", put: ["dnevnik-prakse"] },
-  { prefiks: `${POSTAVE}teacher/course-aggregate/`, uloga: (r) => r === "teacher", put: ["/zbirno", "/zbirni"] },
+  { prefiks: `${POSTAVE}teacher/course-aggregate/`, uloga: (r) => r === "teacher", put: ["/zbirni-pregled"] },
   { prefiks: `${POSTAVE}teacher/submissions/`, uloga: (r) => r === "teacher", put: ["/predaje", "/predaja"] },
   { prefiks: `${POSTAVE}teacher/`, uloga: (r) => r === "teacher" },
   { prefiks: `${POSTAVE}student/`, uloga: (r) => r === "student" },
@@ -66,7 +66,7 @@ const PODRUCJA: readonly { readonly prefiks: string; readonly uloga: (r: string 
   { prefiks: `${POSTAVE}operator/`, uloga: (r) => r === "network_engineer" || r === "institution_admin", put: ["/operater"] },
   { prefiks: `${POSTAVE}public/`, uloga: (r) => r === null },
   { prefiks: `${POSTAVE}signin/`, uloga: (r) => r === null, put: ["/prijava"] },
-  { prefiks: `${POSTAVE}analysis/`, uloga: (r) => r === "student", put: ["/analiza"] },
+  { prefiks: `${POSTAVE}analysis/`, uloga: (r) => r === "student", put: ["/statisticka-analiza"] },
 ];
 
 /**

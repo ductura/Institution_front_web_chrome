@@ -47,6 +47,7 @@ const NOTES = [
   "ductura.editor.source-plan:rad-1",
   "ductura.editor.source-keep:rad-1",
   "ductura.writing-session-log:[\"s-1\",\"rad-1\"]",
+  "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
   // Held while a session was over and read outside the editor, so before anyone is known here.
@@ -61,13 +62,19 @@ const PERSONAL = [
 ];
 const DISPLAY = [
   "ductura.theme",
+  "ductura.display.v1",
+  "ductura.appearance.v1",
+  "ductura.group.teacher-works",
+  "ductura.table.columns.v1.coverage",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.toolbar.prefs.v1",
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
+  "ductura.editor.sides.v1",
   "ductura-traka",
   "ductura.home.v1",
+  "ductura.replay.display",
   "ductura.evidence-log.kept.v1",
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
@@ -97,7 +104,7 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     const exitCopy = `${EXIT_COPY_KEY_PREFIX}s-1:rad-1:journal`;
     const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, ...OTHER]);
     local.setItem(DEVICE_OWNER_KEY, ANA);
-    const tab = memory(["ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.theme", "nesto-drugo"]);
+    const tab = memory(["ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
     forgetPersonOnDevice(local, tab);
     const aside = NOTES.map((k) => `${KEPT_NOTES_PREFIX}${ANA}:${k}`);
     expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, ...OTHER, ...aside].sort());
@@ -250,6 +257,7 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura.replay.step.",
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
@@ -272,15 +280,24 @@ const REMOVED_AT_SIGN_OUT = [
   "ductura.nastavnik.",
   "ductura.draft-plan.",
   "ductura.draft-plan-unsaved",
+  "ductura.revision-plan-notes",
   "ductura:editor:addons:",
   "ductura:editor-onboarding:v1:",
   "ductura-ck-recent",
   "ductura-unsent:",
   "ductura-platform-probe",
+  // PROC-DODATAK-WORD: the Word pane's link token per document (packages/dodatak-word/src/pohrana.ts): a credential, so it goes.
+  "ductura.dodatak-word.v1",
 ];
 
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
-const NOT_STORAGE = ["ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
+// `ductura.` literals that name no storage: the manifest format of the evidence export ZIP (NF-S-EVID-IZVOZ-WEB),
+// as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
+// The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
+// extract (migration-contract-types.generated.ts) now carries as response types.
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1"];
+
+const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -309,7 +326,7 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
         const text = readFileSync(file, "utf8");
         for (const match of text.matchAll(/["'`](ductura\.[A-Za-z0-9._:-]*)/g)) {
           seen++;
-          if (!placed(match[1]!)) unplaced.add(match[1]!);
+          if (!NOT_STORAGE_DOTTED.includes(match[1]!) && !placed(match[1]!)) unplaced.add(match[1]!);
         }
         // The `ductura:` and `ductura-` forms are also event and class names: only files that read
         // or write the storage are checked, and their event names are listed apart.
@@ -323,6 +340,8 @@ describe("every ductura storage key is placed (SIG-ODJAVA-WEB)", () => {
     expect(seen).toBeGreaterThan(20);
     expect(seenOther).toBeGreaterThan(5);
     expect([...unplaced].sort()).toEqual([]);
+    // An exception names no storage key at all.
+    for (const literal of NOT_STORAGE_DOTTED) expect(placed(literal)).toBe(false);
     for (const note of PERSONAL_NOTES) expect(KEPT_AFTER_SIGN_OUT).not.toContain(note);
   });
 });

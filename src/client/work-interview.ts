@@ -7,7 +7,7 @@ type Body<T> = Extract<T, { ok: true }> extends { body: infer Shape } ? Shape : 
 export type InterviewPreparation = Body<ApiResult<"work.interview.get">>;
 export type InterviewQuestion = InterviewPreparation["questions"][number];
 export type InterviewAppointmentInput = Input<"work.interview-appointment.put">["body"];
-export type InterviewPdf = Body<ApiResult<"work.interview-pdf.get">>;
+export type InterviewSuggestions = Body<ApiResult<"work.interview-question-suggestions.post">>;
 
 export type InterviewOutcome<T> =
   | { readonly kind: "ok"; readonly value: T }
@@ -73,10 +73,16 @@ export const sendInterviewExplanation = (documentId: string, input: { questionId
 
 // PIL-K-RAZGOVOR-PRILOG (SRV #644): the owning student's note to the preparation, after the invitation.
 export type InterviewNoteInput = Input<"work.interview-notes.post">["body"];
-export type InterviewNote = Body<ApiResult<"work.interview-notes.post">>;
 /** The contract's limit of one note in bytes (work.interview-notes.post, byteSize maximum). */
 export const INTERVIEW_NOTE_MAX_BYTES = 1_048_576;
 
 /** One note, a UTF-8 text or a PDF in Base64; 403 before the invitation, 409 once the interview is held. */
 export const attachInterviewNote = (documentId: string, body: InterviewNoteInput, options?: ApiOptions) =>
   run(() => createApi(options)("work.interview-notes.post", { params: { documentId }, ...none, body }), "notInvited");
+
+/**
+ * PROC-RAZGOVOR-SRV: the assistant's suggestion of questions for the conversation. Nothing is stored by the server;
+ * what the teacher keeps is saved with `addInterviewQuestion`. 409 is a submission that is not live or a spent limit.
+ */
+export const suggestInterviewQuestions = (documentId: string, options?: ApiOptions) =>
+  run(() => createApi(options)("work.interview-question-suggestions.post", { params: { documentId }, ...none, body: undefined }));

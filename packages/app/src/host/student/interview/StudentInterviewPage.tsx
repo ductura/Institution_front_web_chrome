@@ -1,6 +1,6 @@
 "use client";
 
-// PIL-K-RAZGOVOR: /rad/<assignmentId>/razgovor, the student's side of the teacher's interview preparation.
+// PIL-K-RAZGOVOR: /student/radni-prostor/<assignmentId>/razgovor-o-radu, the student's side of the teacher's interview preparation.
 // The work's document is found as on the other student pages (useWorkDocument): a submitted work names it in
 // the signed receipt; a work in progress reads as unavailable. The reads go through studentInterviewPort.
 import { notFound } from "next/navigation";
@@ -16,21 +16,22 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import { hostText } from "../../../text";
 import { useHost } from "../../context";
 import { useWorkDocument } from "../other";
+import { workPagePath } from "../other/work-pages";
 import { interviewMessages as text } from "./messages.hr";
 import { studentInterviewPort, type InterviewPort } from "./port";
 import StudentInterview from "./StudentInterview";
 
 export default function StudentInterviewPage({ assignmentId: raw, port = studentInterviewPort }: { assignmentId: string; port?: InterviewPort }) {
   const { base } = useHost();
-  const work = useWorkDocument(raw, "razgovor");
+  const work = useWorkDocument(raw, "razgovor-o-radu");
   const [missing, setMissing] = useState(false);
   const id = assignmentIdOf(raw);
-  const here = id === null ? "" : appHref(base, `/rad/${encodeURIComponent(id)}/razgovor`);
+  const here = id === null ? "" : appHref(base, workPagePath(id, "razgovor-o-radu"));
   const signedOut = useCallback(() => goToSignIn(here), [here]);
   const gone = useCallback(() => setMissing(true), []);
 
   if (work?.kind === "notFound" || missing) notFound();
-  const back = id === null ? undefined : { href: appHref(base, `/rad/${encodeURIComponent(id)}`), label: t.replay.backToWork };
+  const back = id === null ? undefined : { href: appHref(base, `/student/radni-prostor/${encodeURIComponent(id)}`), label: t.replay.backToWork };
   const stateCard = (state: ReactNode) => <Card level={2} title={text.title}>{state}</Card>;
 
   let body: ReactNode;

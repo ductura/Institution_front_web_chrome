@@ -47,6 +47,7 @@ export function SiteFooter({ locale = DEFAULT_INTERFACE_LOCALE }: Props) {
     [EDGE_FOOTER.terms, t.terms],
     [EDGE_FOOTER.accessibility, t.accessibility],
     [EDGE_FOOTER.status, t.status],
+    [EDGE_FOOTER.imprint, t.imprint],
   ] as const;
   return (
     <footer className={s.footer}>

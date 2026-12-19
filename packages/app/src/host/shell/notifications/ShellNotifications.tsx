@@ -1,5 +1,8 @@
 "use client";
 
+import { backgroundPoll, stagingHost } from "@/client/staging-poll";
+import { visiblePoll } from "../../shared/visible-poll";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
@@ -7,11 +10,11 @@ import { NotificationBell, type NotificationArchive, type NotificationEntry, typ
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
-import { entriesOf, serverKindOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
+import { entriesOf, serverKindOf, teacherKindsOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
@@ -20,6 +23,8 @@ import { NotificationSettingsForm } from "./NotificationSettingsForm";
 import { bellLabels } from "./text";
 
 export const POLL_MS = 60_000;
+/** Longest gap between reads while the inbox does not change (OBAV-POLLING-SKRIVENA-WEB): 1, 2, 4, 5 minutes. */
+export const POLL_MAX_MS = 5 * 60_000;
 
 /** The browser copies of the archive (hidden lines, muted kinds, snoozed lines) of the time before the server kept it; removed, never read. */
 const LEGACY_PREFIX = "ductura.obavijesti.";
@@ -34,6 +39,20 @@ export function removeLegacyKeys(open: () => Pick<Storage, "length" | "key" | "r
   }
 }
 
+// A rollback can restore a notification without a fresh inbox response.
+// Defer any dependent read until visible, and drop it if the entry changes.
+function whenVisible(read: () => void) {
+  if (!stagingHost() || !document.hidden) { read(); return; }
+  const stop = () => document.removeEventListener("visibilitychange", resume);
+  function resume() {
+    if (document.hidden) return;
+    stop();
+    read();
+  }
+  document.addEventListener("visibilitychange", resume);
+  return stop;
+}
+
 /** How many of the newest recorded submissions are checked against the history of their assignment. */
 const HISTORY_LIMIT = 5;
 
@@ -43,7 +62,12 @@ const HISTORY_LIMIT = 5;
  * becomes visible, so the count changes without a reload. A click on an entry
  * marks it read (notifications.read.post) and the link leads by kind (PD-9).
  */
-export default function ShellNotifications({ base, transport, owner, historyCall }: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+export default function ShellNotifications(props: { base: Base; transport?: InboxTransport; owner?: string; historyCall?: () => HistoryCall }) {
+  // Drop both pending reads and displayed data when the signed-in person changes.
+  return <OwnerNotifications key={props.owner} {...props} />;
+}
+
+function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
@@ -65,13 +89,39 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
   const muteChain = useRef<Promise<unknown>>(Promise.resolve());
 
-  const refresh = useCallback(async () => {
+  // True once the teacher's page has been read: only then are the teacher's kinds part of the muted set the bell writes.
+  const [teacher, setTeacher] = useState(false);
+
+  // An old inbox response can trigger additional assignment and history
+  // reads. Invalidate it on pause, even if it arrives after the next wake.
+  const pollVersion = useRef(0);
+  const visibleVersion = useRef(0);
+  const active = useRef<{ ticket: number; started: number } | null>(null);
+  const lastAnswer = useRef<string | undefined>(undefined);
+  /** Resolves true when the answer differs from the previous one (the poll backs off while it does not). */
+  const refresh = useCallback(async (background = false): Promise<boolean> => {
+    // A visible user action still gets its confirmation during idle.
+    // Hidden tabs defer both kinds of reads to the next visibility event.
+    if (!alive.current || ((stagingHost() || background) && document.hidden)) return false;
+    // A poll or visibility event can use the current batch, including a post-write
+    // confirmation. Never delay a confirmation or let a stuck batch block the next minute.
+    const started = performance.now();
+    if (background && active.current && started - active.current.started < POLL_MS) return false;
+    const source = background ? pollVersion : visibleVersion;
+    const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
-    const [read, questionnaires, mentorship, muted] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox),
+    active.current = { ticket: start.ticket, started };
+    const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
     ]);
-    if (!alive.current) return;
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted));
+    if (active.current?.ticket === start.ticket) active.current = null;
+    if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements]);
+    const changed = answer !== lastAnswer.current;
+    lastAnswer.current = answer;
+    if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
+    return changed;
   }, [inbox, update]);
 
   useEffect(() => {
@@ -80,14 +130,26 @@ export default function ShellNotifications({ base, transport, owner, historyCall
 
   useEffect(() => {
     alive.current = true;
-    void refresh();
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
-    document.addEventListener("visibilitychange", onVisible);
+    const resume = () => { void refresh(true); };
+    // Strict Mode may tear down this effect and immediately mount it again.
+    const initial = pollVersion.current;
+    void Promise.resolve().then(() => { if (initial === pollVersion.current) resume(); });
+    const drop = () => {
+      active.current = null;
+      if (document.hidden) visibleVersion.current++;
+      pollVersion.current++;
+    };
+    // Staging keeps its idle pause. Elsewhere a hidden tab sends nothing, a return reads once at once,
+    // and the gap grows while the inbox does not change (shared/visible-poll.ts).
+    const stop = stagingHost()
+      ? backgroundPoll(resume, POLL_MS, drop)
+      : visiblePoll({ read: () => refresh(true), baseMs: POLL_MS, maxMs: POLL_MAX_MS, onHide: drop }).stop;
     return () => {
       alive.current = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      active.current = null;
+      visibleVersion.current++;
+      pollVersion.current++;
+      stop();
     };
   }, [refresh]);
 
@@ -95,12 +157,14 @@ export default function ShellNotifications({ base, transport, owner, historyCall
   const wantsDeadlines = state.items.some((item) => item.kind === "deadline_reminder");
   useEffect(() => {
     if (!wantsDeadlines || asked.current || transport !== undefined) return;
-    asked.current = true;
-    void readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]).then((read) => {
-      if (read.kind !== "ready" || !alive.current) return;
-      setDeadlines(new Map(read.courses.flatMap((course) => course.assignments.map((a) => [
-        a.id.toLowerCase(), { title: a.title, dueAt: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" ? a.extendedDueAt : a.dueAt },
-      ] as const))));
+    return whenVisible(() => {
+      asked.current = true;
+      void readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]).then((read) => {
+        if (read.kind !== "ready" || !alive.current) return;
+        setDeadlines(new Map(read.courses.flatMap((course) => course.assignments.map((a) => [
+          a.id.toLowerCase(), { title: a.title, dueAt: typeof a.extendedDueAt === "string" && a.extendedDueAt !== "" ? a.extendedDueAt : a.dueAt },
+        ] as const))));
+      });
     });
   }, [wantsDeadlines, transport]);
 
@@ -112,13 +176,15 @@ export default function ShellNotifications({ base, transport, owner, historyCall
     if (recordedKey === "" || (transport !== undefined && historyCall === undefined)) return;
     let live = true;
     const call = historyCall ?? (() => createApi() as unknown as HistoryCall);
-    void Promise.all(recordedKey.split(",").map(async (id) => {
-      const read = await readStudentHistory(call(), id);
-      return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
-    })).then((ids) => {
-      if (live && alive.current) setWithdrawn(new Set(ids.filter((id): id is string => id !== null)));
+    const cancel = whenVisible(() => {
+      void Promise.all(recordedKey.split(",").map(async (id) => {
+        const read = await readStudentHistory(call(), id);
+        return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
+      })).then((ids) => {
+        if (live && alive.current) setWithdrawn(new Set(ids.filter((id): id is string => id !== null)));
+      });
     });
-    return () => { live = false; };
+    return () => { live = false; cancel?.(); };
   }, [recordedKey, transport, historyCall]);
 
   const onOpenEntry = useCallback((entry: NotificationEntry) => {
@@ -168,31 +234,36 @@ export default function ShellNotifications({ base, transport, owner, historyCall
       const until = n.snoozedUntil === null ? 0 : Date.parse(n.snoozedUntil);
       return until > now ? [[n.id, until] as const] : [];
     }));
-    const kinds = Object.entries(serverKindOf) as [NotificationKind, string][];
+    // The server kinds of one bell kind: its own, and for a teacher the teacher's kinds that share it.
+    const groupOf = (kind: NotificationKind): string[] => [serverKindOf[kind], ...(teacher ? teacherKindsOf[kind] ?? [] : [])];
+    const kinds = Object.keys(serverKindOf) as NotificationKind[];
     return {
       archived: new Set(state.items.filter((n) => n.archivedAt !== null).map((n) => n.id)),
       snoozed,
-      muted: new Set(kinds.filter(([, server]) => state.muted.includes(server)).map(([k]) => k)),
+      muted: new Set(kinds.filter((k) => groupOf(k).every((server) => state.muted.includes(server)))),
       archive: (ids) => change(ids, { archivedAt: new Date().toISOString(), snoozedUntil: null }, "archive"),
       snooze: (ids, until) => change(ids, { archivedAt: null, snoozedUntil: new Date(until).toISOString() }, "snooze"),
       restore: (ids) => change(ids, { archivedAt: null, snoozedUntil: null }, "restore"),
       mute: (kind, muted) => {
-        const server = serverKindOf[kind];
-        const ticket = (tickets.current += 1);
-        update((m) => begin(m, ticket, { kind: "mute", server, muted }));
+        const servers = groupOf(kind);
+        const mutes = servers.map((server) => {
+          const ticket = (tickets.current += 1);
+          update((m) => begin(m, ticket, { kind: "mute", server, muted }));
+          return ticket;
+        });
         // The PUT replaces the whole set, so the set the server keeps is read first, inside the chain; if that fails nothing is replaced.
         const run = async () => {
           const kept = await readMutedKinds(inbox);
           if (kept === null) return null;
-          return writeMutedKinds(inbox, muted ? [...new Set([...kept, server])] : kept.filter((k) => k !== server));
+          return writeMutedKinds(inbox, muted ? [...new Set([...kept, ...servers])] : kept.filter((k) => !servers.includes(k)));
         };
         muteChain.current = muteChain.current.then(run, run).then(
-          (kept) => update((m) => settleMute(m, ticket, kept)),
-          () => update((m) => settleMute(m, ticket, null)),
+          (kept) => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, kept), m)),
+          () => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, null), m)),
         );
       },
     };
-  }, [state.items, state.muted, change, inbox, update]);
+  }, [state.items, state.muted, teacher, change, inbox, update]);
 
   return (
     <NotificationBell
@@ -204,7 +275,7 @@ export default function ShellNotifications({ base, transport, owner, historyCall
       // A second person on the same browser inherits nothing of this visit.
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
-      settings={<NotificationSettingsForm />}
+      settings={<NotificationSettingsForm teacher={teacher ? inbox : undefined} />}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}

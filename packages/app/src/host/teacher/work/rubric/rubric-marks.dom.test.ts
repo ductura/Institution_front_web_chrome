@@ -67,9 +67,10 @@ describe("RubricMarks", () => {
     expect(host.textContent).not.toMatch(/\d+\s*\/\s*\d+|zbroj ukupno/i);
   });
 
-  it("renders nothing when the assignment has no rubric", async () => {
+  it("without a rubric shows no criteria but still offers the text for the student", async () => {
     const host = await mount(client({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }));
-    expect(host.textContent).toBe("");
+    expect(host.querySelector("ul")).toBeNull();
+    expect(host.querySelector("textarea")).not.toBeNull();
   });
 
   it("shows an error, not an empty card, when the read fails, and can retry", async () => {
@@ -93,7 +94,7 @@ describe("RubricMarks", () => {
 
   it("handles a criterion whose id is an Object.prototype name", async () => {
     const call = client({
-      "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Izmišljeni", levels: LEVELS }] }),
+      "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Ogledni", levels: LEVELS }] }),
       "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "constructor", level: 2, note: "too-long" }] }),
       "teacher.work-rubric-mark.put": ({ body }) => ok({ criterionId: "constructor", ...(body as object) }),
     });

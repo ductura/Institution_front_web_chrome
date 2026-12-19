@@ -4,17 +4,27 @@
 // the replay route), so the replayer is chosen by the step format of the record, as in the browser.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS } from "@/client/replay-record/replay-record-v4.fixture";
+import type { ReplayRecord } from "@/client/replay-record/replay-player";
+import { REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
 import ReplayView from "@/components/replay/ReplayView";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import ReplayPage from "./ReplayPage";
+import StudentReplay from "./StudentReplay";
 import { n09Messages as m } from "./messages.hr";
+import { DISPLAY_KEY, PALETTES } from "./display";
+import { railMessages as rail } from "./rail.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// The summary read of the teacher's page: not found unless a test gives a summary. Only its threshold of a large paste is used.
+const summaryRead = vi.hoisted(() => ({ fetch: vi.fn() }));
+vi.mock("@/client/process-summary", async (original) => ({ ...(await original<typeof import("@/client/process-summary")>()), fetchProcessSummary: summaryRead.fetch }));
+beforeEach(() => { summaryRead.fetch.mockReset().mockResolvedValue({ kind: "notFound" }); });
 
 const DOC = "00000000-0000-4000-8000-000000000004";
 type V4Record = Awaited<ReturnType<typeof buildRecordV4>>;
@@ -22,7 +32,7 @@ let v4: V4Record;
 beforeAll(async () => {
   // Text typed in two segments (no new paragraph: a split builds nodes through the editor package's own
   // prosemirror-model, which CI installs apart from src/client; the root replay test covers the split).
-  v4 = await buildRecordV4([[typeAtV4(1, "Izmišljena"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Druga rečenica.")]]);
+  v4 = await buildRecordV4([[typeAtV4(1, "Sintetična"), typeAtV4(11, " rečenica.")], [typeAtV4(21, " Druga rečenica.")]]);
 });
 
 // One writing session per segment.
@@ -32,7 +42,7 @@ const SESSIONS: ReplaySession[] = [
 ];
 
 /** The replay route over the v4 record, one segment a page; every other request is not found. */
-function serveV4(sessions: readonly ReplaySession[]) {
+function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<ReplayRecord, "restores" | "suggestions" | "resolutions"> = {}) {
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -40,17 +50,18 @@ function serveV4(sessions: readonly ReplaySession[]) {
     const { documentId, from } = JSON.parse(String(init?.body)) as { documentId: string; from: number };
     if (documentId !== DOC) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
     replayed.push(from);
-    const segments = v4.segments.slice(from, from + 1);
+    const segments = record.segments.slice(from, from + 1);
     const end = from + segments.length;
     const page = {
       replayFormat: REPLAY_PAGE_FORMAT,
-      segmentCount: v4.segments.length,
-      head: v4.head,
+      segmentCount: record.segments.length,
+      head: record.head,
       from,
-      next: end < v4.segments.length ? end : null,
+      next: end < record.segments.length ? end : null,
       startDocument: from === 0 ? V4_START_JCS : null,
       segments,
       resumeDocuments: {},
+      ...Object.fromEntries(Object.entries(marks).map(([key, value]) => [key, Object.fromEntries(Object.entries(value ?? {}).filter(([hash]) => record.hashes.slice(from, end).includes(hash)))])),
       ...(from === 0 ? { sessions } : {}),
     };
     return new Response(JSON.stringify(page), { status: 200, headers: { "content-type": "application/json" } });
@@ -65,6 +76,7 @@ afterEach(() => {
   root = null;
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  window.localStorage.removeItem(DISPLAY_KEY);
 });
 
 async function mount(element: ReturnType<typeof h>): Promise<HTMLElement> {
@@ -80,6 +92,46 @@ async function mount(element: ReturnType<typeof h>): Promise<HTMLElement> {
 }
 
 describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
+  it.each(["teacher", "student"] as const)("%s: keeps overlapping restore, suggestion and resolution explanations through the real reader", async (role) => {
+    const record = await buildRecordV4([
+      [typeAtV4(1, "Prva rečenica.")],
+      [typeAtV4(1, "Nova "), typeAtV4(1, "Ogledna ")],
+      [{ source: "unattributed", edit: (state) => state.tr.delete(1, state.doc.content.size - 1).insertText("Prva rečenica.", 1) }],
+    ]);
+    const anchor = { nodeId: REVISION_ZERO_NODE_ID, quote: "Prva", prefix: "", suffix: " rečenica.", startHint: 0, endHint: 4 };
+    serveV4([], record, {
+      restores: { [record.hashes[2]!]: { kind: "restore", revision: 3, restoredFromRevision: 1 } },
+      suggestions: {
+        [record.hashes[1]!]: { kind: "accepted_suggestion", beforeRevision: 1, authorRole: "teacher", suggestionId: "00000000-0000-4000-8000-000000000001", anchor },
+        [record.hashes[2]!]: { kind: "accepted_suggestion", beforeRevision: 2, authorRole: "teacher", suggestionId: "00000000-0000-4000-8000-000000000002", anchor },
+      },
+      resolutions: { [record.hashes[2]!]: { kind: "keep_local", conflictBaseRevision: 1 } },
+    });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const win = host.querySelector<HTMLElement>("[data-rp-window]")!;
+    const last = win.querySelector<HTMLButtonElement>(`button[aria-label="${m.last}"]`)!;
+    act(() => last.click());
+    expect(win.querySelector("[role=document]")!.textContent).toBe("Prva rečenica.");
+    const combined = "Vraćena verzija 1 kao verzija 3; Prihvaćen prijedlog nastavnika";
+    expect(win.querySelector("[data-rp-mobile-row]")!.textContent).toContain(combined);
+    for (const [label, expected] of [[rail.legendRestore, 2], [rail.legendSuggestion, 4]] as const) {
+      const button = [...win.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === label)!;
+      act(() => button.click());
+      expect(win.querySelectorAll('[data-picker="legend"] button')).toHaveLength(expected);
+      act(() => button.click());
+    }
+    const back = win.querySelector<HTMLButtonElement>(`button[aria-label="${m.stepBack}"]`)!;
+    act(() => back.click());
+    expect(win.querySelector("[data-replay-resolution]")!.textContent).toContain(messagesHr.replay.resolutionText);
+    expect(win.querySelector("[data-rp-mobile-row]")!.textContent).toContain(combined);
+    act(() => last.click());
+    expect(win.querySelector("[data-replay-resolution]")).toBeNull();
+    const first = win.querySelector<HTMLButtonElement>(`button[aria-label="${m.first}"]`)!;
+    act(() => first.click());
+    expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("prijedlog");
+    expect(win.querySelector("[data-rp-mobile-row]")!.textContent).not.toContain("Vraćena verzija");
+  });
+
   it("teacher: plays the whole v4 work and lists its writing sessions", async () => {
     const replayed = serveV4(SESSIONS);
     const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
@@ -87,12 +139,59 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(replayed).toEqual([0, 1]);
     expect(text).not.toContain(m.error);
     expect(text).toContain(m.introSessions);
-    expect(text).toContain(m.play);
-    expect(text).toContain("Izmišljena rečenica.");
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
+    expect(text).toContain("Sintetična rečenica.");
     expect(text).toContain("Druga rečenica.");
     const sessions = host.querySelector("#replay-sessions")!.closest("section")!.textContent!;
     expect(sessions).toContain("Sesija 1: 14. 10. 2026., oko 41 min");
     expect(sessions).toContain("Sesija 2: 15. 10. 2026., oko 28 min");
+  });
+
+  it.each(["teacher", "student"] as const)("%s: uses the same faculty threshold, read under the session's rule", async (role) => {
+    serveV4(SESSIONS);
+    summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    await vi.waitFor(() => expect(host.querySelector("[data-key=paste-big]")?.textContent).toContain(m.lanesPastedBig(150)));
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+    const [documentId, current] = summaryRead.fetch.mock.calls[0] as [string, () => boolean];
+    expect(documentId).toBe(DOC);
+    expect(current()).toBe(true);
+  });
+
+  it("teacher: with no summary read the replay still plays and no paste is set apart as large", async () => {
+    serveV4(SESSIONS);
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    await vi.waitFor(() => expect(summaryRead.fetch).toHaveBeenCalledTimes(1));
+    await act(async () => { await Promise.resolve(); });
+    expect(host.textContent).toContain("Druga rečenica.");
+    expect(host.querySelector("[data-key=paste-big]")).toBeNull();
+  });
+
+  it("teacher: the summary is read once for the work, only when the replay is read, also after a retry", async () => {
+    serveV4(SESSIONS);
+    const served = globalThis.fetch;
+    let failed = false;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!failed) { failed = true; return new Response(JSON.stringify({ error: "unavailable" }), { status: 503 }); }
+      return served(input, init);
+    }));
+    summaryRead.fetch.mockResolvedValue({ kind: "ok", summary: { pastes: { listedAboveCharacters: 150 } } });
+    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    expect(host.textContent).toContain(m.error);
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
+    const retry = [...host.querySelectorAll("button")].find((b) => b.textContent === m.retry)!;
+    await act(async () => { retry.click(); });
+    await vi.waitFor(() => expect(host.querySelector("[data-key=paste-big]")?.textContent).toContain(m.lanesPastedBig(150)));
+    // Rendering again (playing, moving the slider) reads nothing more.
+    await act(async () => { host.querySelector<HTMLButtonElement>("button[data-play]")!.click(); });
+    await act(async () => { host.querySelector<HTMLButtonElement>("button[data-play]")!.click(); });
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("student: the student's replay page does not read the summary", async () => {
+    serveV4(SESSIONS);
+    await mount(h(ReplayView, { documentId: DOC, session: null, student: true }));
+    expect(summaryRead.fetch).not.toHaveBeenCalled();
   });
 
   it("teacher: a v4 record with no sessions still plays, with the intro of no sessions", async () => {
@@ -113,7 +212,51 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain(messagesHr.replay.unavailable);
     expect(text).not.toContain(messagesHr.replay.unavailableStudent);
     expect(text).toContain(messagesHr.replay.purpose);
-    expect(text).toContain("Izmišljena rečenica.");
+    expect(text).toContain("Sintetična rečenica.");
     expect(text).toContain("Druga rečenica.");
+  });
+
+  it("student: the page shows the teacher's player (REP-1) with the student's own sentences and the same summary read", async () => {
+    serveV4(SESSIONS);
+    const host = await mount(h(StudentReplay, { documentId: DOC, session: null }));
+    const text = host.textContent ?? "";
+    expect(summaryRead.fetch).toHaveBeenCalledTimes(1);
+    expect(text).toContain(messagesHr.replay.intro);
+    expect(text).toContain(messagesHr.replay.purpose);
+    expect(text).toContain(messagesHr.replay.foot);
+    // The same deck: the play button, the transport, one speed chip and the switch.
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
+    for (const label of [m.first, m.stepBack, m.stepForward, m.last, m.restart]) expect(host.querySelector(`button[aria-label="${label}"]`)).not.toBeNull();
+    const speed = host.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!;
+    expect([...speed.options].map((o) => o.value)).toEqual(["0.5", "1", "2", "4", "8", "16", "32", "64", "128"]);
+    expect(host.querySelector("input[role=switch]")).not.toBeNull();
+    expect(host.querySelector("#replay-sessions")).not.toBeNull();
+  });
+
+  it("student and teacher start at the same speed", async () => {
+    serveV4(SESSIONS);
+    const teacher = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    const teacherSpeed = teacher.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value;
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const student = await mount(h(StudentReplay, { documentId: DOC, session: null }));
+    expect(student.querySelector<HTMLSelectElement>(`select[aria-label="${m.speed}"]`)!.value).toBe(teacherSpeed);
+  });
+
+  it.each(PALETTES)("student and teacher share the %s choice, text and controls", async (palette) => {
+    serveV4(SESSIONS);
+    window.localStorage.setItem(DISPLAY_KEY, JSON.stringify({ palette, frame: "dark", zoom: 1.15 }));
+    const teacher = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
+    const teacherWindow = teacher.querySelector<HTMLElement>("[data-rp-window]")!;
+    const controls = [...teacherWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    const text = teacherWindow.querySelector("[role=document]")!.textContent;
+    expect(teacherWindow.dataset.palette).toBe(palette);
+    act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+    const student = await mount(h(StudentReplay, { documentId: DOC, session: null }));
+    const studentWindow = student.querySelector<HTMLElement>("[data-rp-window]")!;
+    expect(studentWindow.dataset.palette).toBe(palette);
+    expect(studentWindow.querySelector("[role=document]")!.textContent).toBe(text);
+    expect([...studentWindow.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(controls);
+    expect(JSON.parse(window.localStorage.getItem(DISPLAY_KEY)!)).toEqual({ palette, frame: "dark", zoom: 1.15 });
   });
 });

@@ -2,7 +2,7 @@
 // the component's (paritet-nast N-05). The rest comes from locales/hr.ts `fastPath`.
 export const fastPathHostText = {
   title: "Brz put",
-  lead: "Radovi jednog zadatka, jedan za drugim. Prikaz samo čita; ništa ne mijenja.",
+  lead: "Pregledajte radove redom ili odaberite studenta s popisa.",
   loading: "Učitavanje radova…",
   unavailable: "Radovi trenutačno nisu dostupni. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
@@ -14,6 +14,10 @@ export const fastPathHostText = {
   emptyText: "Nijedan student još nije započeo rad u ovom zadatku.",
   previous: "Prethodni",
   next: "Sljedeći",
+  mark: "Označi kao pregledano",
+  marked: "Pregledano",
+  note: "Oznake su vidljive samo Vama i brišu se kad napustite ili osvježite ovaj prikaz.",
+  details: "Podaci o radu",
   notStarted: "Rad još nije započet, pa nema teksta ni sažetka.",
   work: {
     notice_pending: "Obavijest nije potvrđena",

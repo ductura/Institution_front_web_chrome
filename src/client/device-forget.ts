@@ -40,11 +40,20 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.editor.source-plan:",
   "ductura.editor.source-keep:",
   "ductura.writing-session-log:",
+  // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
+  "ductura.plan.v1:",
+  // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
+  // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
+  "ductura.rubric-self.v1:",
 ];
 
 /** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */
 export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.theme",
+  "ductura.display.v1",
+  "ductura.appearance.v1",
+  "ductura.group.",
+  "ductura.table.columns.v1.",
   "ductura.interface-locale",
   "ductura.reading.v1",
   "ductura.reading.rate.v1",
@@ -52,8 +61,13 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.toolbar.zoom.v1",
   "ductura.editor.layout",
   "ductura.editor.panel-layouts",
+  "ductura.editor.sides.v1",
   "ductura.editor.cleanText",
   "ductura.editor.typingTypography",
+  // ED-OGL-7: the panel layouts, the read-aloud voice and the typewriter switch (how the editor looks and reads, no text).
+  "ductura.editor.panels.v1",
+  "ductura.editor.read-voice.v1",
+  "ductura.editor.typewriter.v1",
   // One switch each for all works, never per work (add-ons per work, `ductura:editor:addons:`, go).
   "ductura:editor:gutter",
   "ductura:editor:page-estimate",
@@ -61,6 +75,8 @@ export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura:editor-help",
   "ductura.home.v1",
   "ductura-traka",
+  // REP-5: the replay window's frame and text size (no work data).
+  "ductura.replay.display",
   // The last signed checkpoint of the public evidence log this browser accepted (no personal data).
   "ductura.evidence-log.kept.v1",
   // QA-ODJAVA: a tab mark set after the sign-out, read once by the public home (./signout-incomplete); no personal data.

@@ -14,6 +14,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
 import { createTocStore, EMPTY_TOC, goToHeading } from "../../../../../editor-core/src/outline/index.ts";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel.ts";
+import { requestRevealSection } from "../../../../../../src/components/editor/layout-prefs/reveal-section.ts";
 import { useLocalDocumentId, useLocalEditor, useLocalEditorIfAny, useLocalSignedOut, useLocalWordsIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { startWizardEvent } from "./chapter-menu-event";
 import { insertSkeleton, restoreStashed } from "./left-insert";
@@ -35,17 +36,21 @@ import {
   progressRatio, stashAdd, stashRemove, zagrebDay, type OwnDeadline,
 } from "./left-model";
 import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mentor-dates";
-import { editorPanelLayoutsHr } from "@/lib/i18n/messages.hr";
 import { leftHr as t } from "./messages.hr";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { EMPTY_PLAN, parsePlan } from "../../../../../../src/components/editor/work-head/work-local.ts";
 import { FacultyExamTerms } from "./FacultyExamTerms";
 import { HistorySection } from "./HistorySection";
 import { RailThesis } from "./RailThesis";
 import type { LeftSections } from "../../../../../../src/components/editor/layout-prefs/LeftPanel.tsx";
 import { momentHr } from "../../student/work/frame";
 import { SourceNotebookHost } from "../source-notebook/SourceNotebookHost";
+import { PdfReaderHost } from "../pdf-reader/PdfReaderHost";
 import { citationRange } from "../../../../../../src/components/editor/citations/citation-document.ts";
 import { documentSources } from "../../../../../../src/components/editor/sources/proofs/proof-sources.ts";
+import { useSessionGoal } from "../writing-session/session-goal";
+import { Entry } from "../../../../../../src/components/editor/panels/parts";
+import type { Editor } from "@tiptap/core";
 import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
 
@@ -77,7 +82,7 @@ function dueLine(dueAt: string | null | undefined, now: Date): string | null {
 
 /** The rail footer (prototype rail.js `foot`): words against the assignment's range, then the days to the deadline. */
 function railFootLine(words: number, range: { min: number; max: number } | null, dueAt: string | null | undefined, now: Date): string {
-  // ED-PIKSEL (prototype rail.js `foot`): "140 / 2 000 riječi", and ", još N dana" only while the deadline has not passed.
+  // ED-PIKSEL (prototype rail.js `foot`): "140 od 2 000 riječi" (STUD-2, the package's `.goal`), and ", još N dana" only while the deadline has not passed.
   const days = dueDaysCount(dueAt, now);
   const scope = t.progress.footer(words, range?.min ?? null, range?.max ?? null);
   return days === null || days < 0 ? scope : `${scope}, ${t.progress.daysLeft(days)}`;
@@ -89,19 +94,57 @@ function useWorkWords(): number {
   return useLocalWordsIfAny() ?? total;
 }
 
+/** A lower part of the left column by its id (layouts a and c draw it as a Details; layout b as a tab, so none is found). */
+const railSection = (body: ParentNode, id: string) =>
+  body.querySelector<HTMLDetailsElement>(`[data-rail-sections] details[data-rail-section="${id}"]`);
+/** STUD-2: a part sits inside one of the package's rows (`data-rail-group`); opening the part opens its row too. */
+function openRailSection(section: HTMLDetailsElement, open: boolean) {
+  section.open = open;
+  const group = section.parentElement?.closest<HTMLDetailsElement>("details[data-rail-group]");
+  if (open && group) group.open = true;
+}
 /** ED-37 (dio 3): the footer under the left panel's sections, read from the text as it is. */
-function RailFooter({ range, dueAt, now = new Date() }: Due & { range: { min: number; max: number } | null; now?: Date }) {
+type DayStart = { readonly day: string; readonly words: number };
+const parseDayStart = (raw: unknown): DayStart | null => {
+  const r = raw as Partial<DayStart> | null;
+  return r && typeof r.day === "string" && typeof r.words === "number" && Number.isFinite(r.words) && r.words >= 0 ? { day: r.day, words: r.words } : null;
+};
+/**
+ * ED-OGL (sample workspace.js `progress`): "Današnji cilj" is the words written today against the daily goal of "Moj plan".
+ * The sample counts from the words at load (`startWords`); here the first count of the day is kept on this device.
+ */
+function useDailyGoal(workId: string | undefined, total: number, now: Date): { written: number; goal: number } | null {
+  const [plan] = useDeviceValue("plan", workId ?? "", parsePlan, EMPTY_PLAN);
+  const [start, setStart] = useDeviceValue("day-start", workId ?? "", parseDayStart, null);
+  const day = zagrebDay(now.toISOString()) ?? "";
+  // An empty count is the text not read yet, so the day starts at the first words the page knows.
+  useEffect(() => { if (workId && total > 0 && start?.day !== day) setStart({ day, words: total }); }, [workId, total, start?.day, day, setStart]);
+  if (!workId || !plan.goal) return null;
+  const from = start?.day === day ? start.words : total;
+  return { written: Math.max(0, total - from), goal: plan.goal };
+}
+function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: { min: number; max: number } | null; workId?: string; now?: Date }) {
   const total = useWorkWords();
   // Prototype `.rfoot` is a button: it opens the "Napredak" section above it.
   const openProgress = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-panel-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
-      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.progress);
-    if (!section) return;
-    section.open = true;
+    const section = railSection(body, "progress");
+    if (!section) { requestRevealSection("progress"); return; }
+    openRailSection(section, true);
     section.scrollIntoView?.({ block: "nearest" });
   };
-  return <button type="button" className={styles.footButton} data-rail-foot="" onClick={openProgress}>{railFootLine(total, range, dueAt, now)}</button>;
+  // STUD-2 (package `.goal`): the scope as a label with its percent, a thin meter, then the words line as before.
+  // With a writing session's word goal running, the meter is "Današnji cilj": the words written in it against the goal.
+  const daily = useDailyGoal(workId, total, now);
+  const today = useSessionGoal() ?? daily;
+  const goal = today ? today.goal : range ? (range.min || range.max) : 0;
+  const done = today ? today.written : total;
+  const percent = goal > 0 ? Math.min(100, Math.round((100 * done) / goal)) : null;
+  return <button type="button" className={styles.footButton} data-rail-foot="" data-foot-kind={today ? "today" : "scope"} onClick={openProgress}>
+    {percent !== null && <span data-foot-head=""><b>{today ? t.progress.today : t.progress.scope}</b><em>{percent} %</em></span>}
+    {percent !== null && <span data-foot-meter="" aria-hidden="true"><i style={{ width: `${percent}%` }} /></span>}
+    <small data-foot-words="">{today ? t.progress.todayWords(today.written, today.goal) : railFootLine(total, range, dueAt, now)}</small>
+  </button>;
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
@@ -149,10 +192,9 @@ function RequirementsLine() {
   const ok = states.length - todo;
   const open = (event: { currentTarget: HTMLElement }) => {
     const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = Array.from(body.querySelectorAll<HTMLDetailsElement>("[data-rail-sections] > details"))
-      .find((d) => d.querySelector("summary")?.textContent === editorPanelLayoutsHr.leftSections.requirements);
+    const section = railSection(body, "requirements");
     if (!section) return;
-    section.open = !section.open;
+    openRailSection(section, !section.open);
     event.currentTarget.setAttribute("aria-expanded", String(section.open));
     if (section.open) section.scrollIntoView?.({ block: "nearest" });
   };
@@ -453,8 +495,18 @@ function loadNotesAt(workId: string): WorkNotes {
   try { return parseNotes(noteStorage()?.getItem(ownKey(workId))); } catch { return EMPTY_NOTES; }
 }
 
+/** ED-OGL-5 (sample `entry resume`): "Nastavi gdje si stao/la" at the top of the Rad panel; nothing when there is no place to go back to. */
+export function ResumeEntry({ workId, editor }: { workId: string; editor: Editor | null }) {
+  const chapters = useEditorRead(editor, (i) => helpDocumentOf(i.getJSON()), EMPTY_HELP).chapters;
+  // The place is read when the panel opens: moving on only updates what the next visit will find.
+  const [at] = useState(() => readNotes(workId).lastChapterId);
+  const chapter = chapters.find((c) => c.id === at) ?? null;
+  if (!chapter || !editor) return null;  return <Entry icon="BookmarkCheck" title={t.resumeEntry.title} hint={t.resumeEntry.hint(chapter.number, chapter.title)} data-entry="resume"
+    onClick={() => { if (!editor.isDestroyed) goToHeading(editor, chapter.id); }} />;
+}
+
 /** The student's own writing-help notes of the work (device only), read again when ChapterPanel or another tab writes them. */
-function useWritingNotes(workId: string): [WorkNotes, (change: (current: WorkNotes) => WorkNotes) => void] {
+export function useWritingNotes(workId: string): [WorkNotes, (change: (current: WorkNotes) => WorkNotes) => void] {
   const [notes, setNotes] = useState<WorkNotes>(() => readNotes(workId));
   useDeviceChange(notesKey(workId), () => setNotes(readNotes(workId)));
   useDeviceChange(ownKey(workId), () => setNotes(readNotes(workId)));
@@ -636,7 +688,10 @@ export function NotebookMount({ documentId }: { documentId: string }) {
     canInsert: Boolean(e.isEditable && citationRange(e.state)),
   }), { sources: [], supported: false, canInsert: false });
   if (!editor || signedOut) return null;
-  return <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />;
+  return <>
+    <SourceNotebookHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />
+    <PdfReaderHost documentId={documentId} editor={editor} sources={read.sources} canInsert={read.canInsert} supported={read.supported} />
+  </>;
 }
 
 type SectionKey = "requirements" | "figures" | "stash" | "progress" | "deadlines" | "thread" | "history";

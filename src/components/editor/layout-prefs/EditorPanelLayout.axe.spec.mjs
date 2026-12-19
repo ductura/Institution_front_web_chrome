@@ -6,7 +6,8 @@ import { axe } from "../../../../e2e/support/axe.js";
 import { copiedFrontAliases } from "../../vitest.alias.ts";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
-const fixture = fileURLToPath(new URL("EditorPanelLayout.fixture.tsx", import.meta.url));
+const fixture = fileURLToPath(new URL("EditorPanelLayout.fixture.tsx", import.meta.url)).replaceAll("\\", "/");
+const localDocument = fileURLToPath(new URL("../LocalDocument.tsx", import.meta.url)).replaceAll("\\", "/");
 const requireCatalogue = createRequire(new URL("../../../../catalog/package.json", import.meta.url));
 const { createServer } = requireCatalogue("vite");
 const shell = '<!doctype html><html lang="hr"><meta charset="utf-8"><title>Ductura</title><div id="root"></div>'
@@ -18,7 +19,12 @@ const app = await createServer({
   plugins: [{
     name: "editor-panel-fixture",
     enforce: "pre",
-    resolveId(id) { if (id === "../LocalDocument" || id === "./LocalDocument") return fixture; },
+    // Any import that resolves to LocalDocument (relative, alias or with extension) gets the fixture.
+    async resolveId(id, importer) {
+      if (!id.includes("LocalDocument") || importer?.split("?")[0].replaceAll("\\", "/") === fixture) return null;
+      const resolved = await this.resolve(id, importer, { skipSelf: true });
+      return resolved && resolved.id.split("?")[0].replaceAll("\\", "/") === localDocument ? fixture : null;
+    },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (req.url !== "/") return next();
@@ -37,12 +43,15 @@ try {
   const page = await context.newPage();
   await page.goto(app.resolvedUrls.local[0]);
   const toggleRail = page.getByRole("button", { name: "Struktura rada", exact: true });
-  const customizeLeft = page.getByRole("button", { name: "Prilagodi panel" });
+  // ED-PRIKAZ: "Prilagodi panel" is an item of the rail's "Prikaz" menu.
+  const customizeLeft = page.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
+  const openView = async () => { const view = page.locator("details[data-rail-view]"); if (!(await view.evaluate((d) => d.open))) await view.locator("> summary").click(); };
   const customizeRight = page.getByRole("button", { name: "Prilagodi desni panel" });
   const dialog = page.getByRole("dialog");
   const choose = async (open, choice) => {
+    if (open === customizeLeft) await openView();
     await open.click();
-    await dialog.getByRole("group", { name: "Raspored", exact: true }).getByRole("button", { name: choice }).click();
+    await dialog.getByLabel("Raspored", { exact: true }).selectOption({ label: choice });
     await dialog.getByRole("button", { name: "Gotovo" }).click();
   };
 
@@ -51,29 +60,34 @@ try {
   await expect(page.getByRole("complementary", { name: "Struktura rada" })).toHaveCount(0);
   await toggleRail.click();
   await choose(customizeLeft, /^Kartice/);
-  await page.getByRole("tab", { name: "Napredak" }).click();
-  await expect(page.getByRole("tabpanel", { name: "Napredak" })).toBeVisible();
+  await page.getByRole("tab", { name: "Struktura", exact: true }).click();
+  await expect(page.getByRole("tabpanel", { name: "Struktura" })).toBeVisible();
   await choose(customizeRight, /^Uz tekst/);
   await expect(page.getByRole("heading", { name: "Komentari ovdje" })).toBeVisible();
-  await page.getByRole("tab", { name: "Struktura", exact: true }).click();
-  await page.getByRole("button", { name: /Teorijski okvir/ }).click();
+  await page.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ }).click();
   await expect(page.getByRole("complementary", { name: "Bočni panel" }).getByText(/Teorijski okvir/)).toBeVisible();
-  await choose(customizeRight, /^Ikone uz rub/);
+  await choose(customizeRight, "Ikone uz rub");
   await page.getByRole("button", { name: "Izvori", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Bočni panel" })).toHaveCSS("width", "66px");
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Napredak" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Struktura", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Izvori", exact: true })).toBeVisible();
   await axe(page);
 
-  for (const width of [1250, 1050, 760, 640]) {
+  // ED-STUD-LIST-VELICINA: the drawers start at 1090 (rail) and 1160 (panel), so those edges are checked too.
+  for (const width of [1250, 1160, 1090, 1050, 760, 640]) {
     await page.setViewportSize({ width, height: 900 });
     await toggleRail.click();
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveCSS("width", "320px");
     if (width === 640) {
-      await dialog.getByRole("button", { name: /Teorijski okvir/ }).click();
-      await expect(dialog.getByRole("button", { name: /Navike i zajednička pravila/ })).toBeVisible();
+      // A jump closes the drawer on purpose (EditorPanelLayout passes onJump={close}); the outline is there on reopening.
+      await dialog.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ }).click();
+      await expect(dialog).toHaveCount(0);
+      await toggleRail.click();
+      await expect(dialog).toBeVisible();
+      // The drawer shows the chapter cards ("Dvije razine"): the jump moved the cursor, so the chapter's card is the current place.
+      await expect(dialog.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ })).toHaveAttribute("aria-current", "location");
     }
     await axe(page);
     await page.keyboard.press("Escape");
@@ -85,7 +99,7 @@ try {
   await expect(dialog).toHaveCSS("height", "684px");
   await customizeRight.click();
   const settings = page.getByRole("dialog", { name: "Prilagodi desni panel" });
-  await settings.getByRole("group", { name: "Na mobitelu" }).getByRole("button", { name: "Kartice", exact: true }).click();
+  await settings.getByLabel("Na mobitelu", { exact: true }).selectOption({ label: "Kartice" });
   await axe(page);
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);

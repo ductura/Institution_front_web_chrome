@@ -167,7 +167,7 @@ describe("rhythm setting and erase through createApi", () => {
     return { call: createApi({ baseUrl: BASE_URL, fetchImpl }), fetchImpl };
   };
   const fromVector = (route: string, name: string) => { const r = vector(route, name); return api(r.status, r.body); };
-  const teacher = { role: "teacher", name: "Izmišljena Nastavnica" } as const;
+  const teacher = { role: "teacher", name: "Katarina Nastavnica" } as const;
 
   it("reads the default, and a dated setting without source has no claimed level", async () => {
     const { call, fetchImpl } = fromVector("work.input-rhythm-setting.get", "default");

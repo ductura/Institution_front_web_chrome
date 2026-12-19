@@ -14,7 +14,7 @@ import { paletteActions } from "./palette";
 function editorWith(editable: boolean) {
   return new Editor({ element: document.createElement("div"), extensions: createEditorExtensionsV2(), editable, content: {
     type: "doc", content: [
-      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3" }, content: [{ type: "text", text: "Izmišljen tekst o rijekama." }] },
+      { type: "paragraph", attrs: { nodeId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb3" }, content: [{ type: "text", text: "Ogledni tekst o rijekama." }] },
     ] } });
 }
 const find = (editor: Editor, id: string) => paletteActions(editor as never, () => {}).find((a) => a.id === id);
@@ -42,6 +42,22 @@ describe("palette selection actions and Čisti tekst (ED-CIJELI)", () => {
       vi.runAllTimers();
       expect(asked.got).toContain(action);
     }
+    asked.stop(); editor.destroy();
+  });
+
+  it("offers paragraph moves and the three case changes through the text's actions (ED-OGL-3)", () => {
+    vi.useFakeTimers();
+    const editor = editorWith(true);
+    const asked = heard(SELECTION_ACTION_EVENT);
+    expect(find(editor, "caseUp")?.disabled).toBe(true);
+    expect(find(editor, "moveParagraphUp")?.disabled).toBe(false);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 3, 12)));
+    for (const id of ["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"]) {
+      expect(find(editor, id)!.disabled).toBe(false);
+      find(editor, id)!.run!();
+    }
+    vi.runAllTimers();
+    expect(asked.got).toEqual(["caseUp", "caseLow", "caseFirst", "moveParagraphUp", "moveParagraphDown"]);
     asked.stop(); editor.destroy();
   });
 

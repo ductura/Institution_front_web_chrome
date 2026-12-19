@@ -1,33 +1,40 @@
 "use client";
 
 // ED-75: the bubble beside the selected text (prototype toolbar2.js `showBub`, #selBub). A moment after the
-// selection settles on three or more characters of a work that can be written in, a small bar stands above
+// selection settles on at least one letter (ED-ODABIR-KRATKI; spaces alone do not count) of a work that can be written in, a small bar stands above
 // the selection with what can be done to it: Komentar, Navod, U blok-citat, U fusnotu, Odloži.
 // ED-91: the right-click menu in the text (prototype more2.js `ctxMenu`) offers the same and a little more.
 // Both run the actions in selection-actions.ts; the bubble itself never changes the document on its own.
 // Pressing a button keeps the selection (mousedown does not take the focus from the text).
 import type { Editor } from "@tiptap/core";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
+import { StudentReplayLink } from "../StudentReplayLink";
 import { MarkerPalette } from "@/components/editor/addons/MarkerPalette";
 import { useLocalEditor } from "@/components/editor/LocalDocument";
 
+import { cssZoomOf } from "@ductura/ui";
 import { bubbleActions, bubblePlace, DELAY_MS, type BubbleAction, type Box } from "./bubble-model";
 import { selectionBubbleHr as t } from "./messages.hr";
 import { selectionFacts, useSelectionActions } from "./selection-actions";
+import { selectUnit, unitRange, type Unit } from "./selection-unit";
+import { SentencePlus } from "./SentencePlus";
 import { TextMenu } from "./TextMenu";
 import styles from "./SelectionBubble.module.css";
 
 type Shown = { readonly actions: BubbleAction[]; readonly box: Box };
-type Props = { editor: Editor; workId: string; version: number | undefined; delay?: number };
+const UNITS: readonly Unit[] = ["sentence", "paragraph"];
+type Props = { replayHref?: string | undefined; editor: Editor; workId: string; version: number | undefined; delay?: number };
 
-export function SelectionBubbleHost({ workId, confirmedWorkSchemaVersion }: { workId: string; confirmedWorkSchemaVersion?: number }) {
+export function SelectionBubbleHost({ workId, replayHref, confirmedWorkSchemaVersion }: { replayHref?: string | undefined; workId: string; confirmedWorkSchemaVersion?: number }) {
   const editor = useLocalEditor();
   if (!editor) return null;
   return (
     <>
-      <SelectionBubble editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
+      <SelectionBubble replayHref={replayHref} editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
+      <SentencePlus editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
       <TextMenu editor={editor} workId={workId} version={confirmedWorkSchemaVersion} />
     </>
   );
@@ -47,7 +54,7 @@ function selectionBox(editor: Editor, from: number, to: number): Box {
   }
 }
 
-export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: Props) {
+export function SelectionBubble({ editor, workId, version, replayHref, delay = DELAY_MS }: Props) {
   const [shown, setShown] = useState<Shown | null>(null);
   const box = useRef<HTMLDivElement | null>(null);
   const run = useSelectionActions(editor, workId, version);
@@ -55,6 +62,8 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
   // exists from document v4 on, so the button is there only when this editor's schema has it.
   const [markerOpen, setMarkerOpen] = useState(false);
   const canMark = !editor.isDestroyed && editor.schema.marks["highlight"] !== undefined;
+  // ED-ODABIR-KRATKI: "Više" widens the selection to the whole sentence or paragraph it starts in.
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const update = useCallback(() => {
     if (editor.isDestroyed) return setShown(null);
@@ -66,14 +75,26 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const later = () => { clearTimeout(timer); timer = setTimeout(update, delay); };
+    let down = false;
+    const later = () => { clearTimeout(timer); if (!down) timer = setTimeout(update, delay); };
     const hide = (event?: Event) => {
       if (event?.type === "scroll" && event.target instanceof Node && box.current?.contains(event.target)) return;
       clearTimeout(timer);
       setShown(null);
       setMarkerOpen(false);
+      setMoreOpen(false);
     };
     const key = (event: KeyboardEvent) => { if (event.key === "Escape") hide(); };
+    // ED-ODABIR-KRATKI: nothing while a mouse button or a finger is still dragging the selection; it comes on release.
+    const press = (event: PointerEvent) => {
+      if (event.target instanceof Node && box.current?.contains(event.target)) return;
+      down = true;
+      hide();
+    };
+    const release = () => { if (!down) return; down = false; later(); };
+    document.addEventListener("pointerdown", press, true);
+    document.addEventListener("pointerup", release, true);
+    document.addEventListener("pointercancel", release, true);
     document.addEventListener("selectionchange", later);
     editor.on("selectionUpdate", later);
     editor.on("blur", later);
@@ -83,6 +104,9 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
     document.addEventListener("keydown", key);
     return () => {
       clearTimeout(timer);
+      document.removeEventListener("pointerdown", press, true);
+      document.removeEventListener("pointerup", release, true);
+      document.removeEventListener("pointercancel", release, true);
       document.removeEventListener("selectionchange", later);
       editor.off("selectionUpdate", later);
       editor.off("blur", later);
@@ -97,7 +121,11 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
   useLayoutEffect(() => {
     const el = box.current;
     if (!shown || !el) return;
-    const at = bubblePlace(shown.box, el.offsetWidth, { width: window.innerWidth, height: window.innerHeight });
+    // The box and the window are in screen px; the bubble's left and top are in its own CSS px (ED-TECNA-LJESTVICA).
+    const z = cssZoomOf(el);
+    const b = shown.box;
+    const at = bubblePlace({ left: b.left / z, ["top"]: b.top / z, width: b.width / z, bottom: b.bottom / z }, el.offsetWidth,
+      { width: window.innerWidth / z, height: window.innerHeight / z });
     el.style.left = `${at.left}px`;
     el.style.top = `${at.top}px`;
   }, [shown]);
@@ -109,20 +137,41 @@ export function SelectionBubble({ editor, workId, version, delay = DELAY_MS }: P
     if (value === null) chain.unsetHighlight().run(); else chain.setHighlight(value).run();
   };
 
-  if (!shown) return null;
+  if (!shown || editor.isDestroyed) return null;
+  const { $from, $to, empty } = editor.state.selection;
+  const paragraph = !empty && $from.sameParent($to) && $from.parent.type.name === "paragraph"
+    ? $from.parent.attrs[NODE_ID_ATTRIBUTE] : null;
   return createPortal(
     <div ref={box} className={styles.bubble} role="toolbar" aria-label={t.label} data-selection-bubble=""
       onMouseDown={(event) => event.preventDefault()}>
       {shown.actions.map((a) => (
-        <button key={a} type="button" data-act={a} onClick={() => { setShown(null); run(a); }}>{t.actions[a]}</button>
+        <Fragment key={a}>
+          <button type="button" data-act={a} onClick={() => { setShown(null); run(a === "clipboard" ? "copy" : a); }}>{t.actions[a]}</button>
+          {a === "italic" && canMark && (
+            <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
+          )}
+          {a === "italic" && canMark && markerOpen && (
+            <div className={styles.markerPop} data-marker-pop="">
+              <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
+                onPick={(value) => mark(value)} onRemove={() => mark(null)} />
+            </div>
+          )}
+        </Fragment>
       ))}
-      {canMark && (
-        <button type="button" data-act="menu-hl" aria-haspopup="true" aria-expanded={markerOpen} onClick={() => setMarkerOpen((o) => !o)}>{t.marker}</button>
+      {replayHref && typeof paragraph === "string" && (
+        <StudentReplayLink href={replayHref} paragraph={paragraph} />
       )}
-      {canMark && markerOpen && (
-        <div className={styles.markerPop} data-marker-pop="">
-          <MarkerPalette current={(editor.getAttributes("highlight")["color"] as string | undefined) ?? null}
-            onPick={(value) => mark(value)} onRemove={() => mark(null)} />
+      <button type="button" data-act="menu-more" aria-label={t.moreLabel} title={t.moreLabel} aria-haspopup="true"
+        aria-expanded={moreOpen} onClick={() => { setMarkerOpen(false); setMoreOpen((o) => !o); }}>{t.more}</button>
+      {moreOpen && (
+        <div className={styles.morePop} data-more-pop="">
+          {UNITS.map((unit) => {
+            const none = unitRange(editor.state, unit) === null;
+            return (
+              <button key={unit} type="button" data-unit={unit} disabled={none} title={none ? t.noUnit : undefined}
+                onClick={() => { setMoreOpen(false); selectUnit(editor, unit); }}>{t.units[unit]}</button>
+            );
+          })}
         </div>
       )}
     </div>,

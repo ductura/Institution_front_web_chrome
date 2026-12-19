@@ -13,6 +13,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -26,9 +27,9 @@ for (const node of manuscript.nodes) {
 }
 const jcs = canonicalizeJcs(manuscript);
 
-const FIRST_NOTE = "Izmišljena prva napomena.";
-const SECOND_NOTE = "Izmišljena druga napomena.";
-const BODY_ADDITION = " (izmišljena dopuna)";
+const FIRST_NOTE = "Sintetična prva napomena.";
+const SECOND_NOTE = "Sintetična druga napomena.";
+const BODY_ADDITION = " (sintetična dopuna)";
 
 async function openWork(page: Page) {
   const fake = generatedServer("puno");
@@ -66,8 +67,8 @@ const tableRows = (page: Page) => page.locator('[data-atom="table"]').first().lo
 /** Umetni, Fusnota in the empty last paragraph of the work. */
 async function insertNote(page: Page, text: string) {
   await lastParagraph(page).click();
-  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
   await dialog.getByLabel("Tekst fusnote").fill(text);
   await dialog.getByRole("button", { name: "Umetni" }).click();

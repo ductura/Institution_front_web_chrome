@@ -1,6 +1,7 @@
 import { createElement as h } from "react";
 
 import styles from "./ErrorScreen.module.css";
+import { DucturaMark } from "./side-shell";
 
 export type ErrorScreenProps = {
   title: string;
@@ -27,6 +28,8 @@ export function ErrorScreen({ title, body, onRetry, retryLabel, homeLabel, homeH
   return h(
     "main",
     { id: "sadrzaj", tabIndex: -1, className: `page ${styles.screen}` },
+    // DIZ-ULAZ-D: the full D of the entry screen heads its errors too, so a 404 or a 500 reads as the same screen.
+    h(DucturaMark, { className: styles.mark }),
     h(
       "div",
       { className: styles.card },

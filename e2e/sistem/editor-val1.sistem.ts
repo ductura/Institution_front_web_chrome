@@ -15,6 +15,7 @@
 // the work is left in plain paragraphs and bold, as a student would.
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
+import type { CanonicalDocumentV4 } from '../../packages/editor-core/src/document/document/schema';
 import { axe } from '../support/axe.js';
 import { app, webOrigin } from './stog';
 import { describePageOnFailure, dismissGuide, signInDemoStudent } from './student';
@@ -48,7 +49,7 @@ const tool = (page: Page, name: string) => toolbarOf(page).getByRole('button', {
 
 /** Opens the work by its address in the shipped app and waits until it can be written. */
 async function openWork(page: Page, id: string) {
-  await page.goto(app(`/rad/${id}`));
+  await page.goto(app(`/student/radni-prostor/${id}`));
   await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
   await dismissGuide(page);
 }
@@ -111,6 +112,28 @@ async function writeParagraph(page: Page, text: string) {
   await expect(blocks.last()).toHaveText(text);
 }
 
+// An earlier save of the same words without formatting can finish during the click.
+// Listen before toggling and require a receipt for the exact paragraph and mark state.
+async function commitUnderline(page: Page, text: string, underlined: boolean, toggle: () => Promise<void>) {
+  const [commit] = await Promise.all([
+    page.waitForResponse((response) => {
+      if (response.url() !== `${webOrigin}/api/v1/evidence/commit` || response.request().method() !== 'POST'
+        || [202, 426].includes(response.status())) return false;
+      const encoded = response.request().postDataJSON()?.document;
+      if (typeof encoded !== 'string') return false;
+      const snapshot = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8')) as CanonicalDocumentV4;
+      return snapshot.schemaVersion === 4 && snapshot.nodes.some((node) => node.type === 'paragraph'
+        && node.children.every((part) => part.type === 'text' && part.marks.includes('underline') === underlined)
+        && node.children.map((part) => part.type === 'text' ? part.text : '').join('') === text);
+    }, { timeout: 30_000 }),
+    toggle(),
+  ]);
+  expect(commit.status()).toBe(200);
+  const saved = await commit.json();
+  expect(saved.status).toMatch(/^(committed|duplicate)$/);
+  expect(saved.receipt?.status).toBe('signed');
+}
+
 /** Selects the paragraph holding `text` (the caret is in it). */
 async function selectParagraph(page: Page, text: string) {
   await editorOf(page).getByText(text, { exact: true }).click();
@@ -134,7 +157,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
   test('WEB-14: piše, sinkronizira, ostaje nakon osvježavanja', async ({ browser, page }) => {
     await openWork(page, assignmentId);
-    const text = line('Izmišljeni odlomak o kompostu');
+    const text = line('Ogledni odlomak o kompostu');
     await writeParagraph(page, text);
     // SYNCING may pass too fast to see; SYNCED is the claim that matters (B-6).
     await expect(saveChipOf(page)).toHaveText(new RegExp(`${SYNCING}|${SYNCED}`));
@@ -153,7 +176,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
   test('WEB-14: bez mreže sprema na uređaju, s mrežom opet na poslužitelju', async ({ browser, page, context }) => {
     await openWork(page, assignmentId);
     await context.setOffline(true);
-    const text = line('Izmišljeni odlomak bez mreže');
+    const text = line('Ogledni odlomak bez mreže');
     await writeParagraph(page, text);
     // Offline the chip says so first, then the saved state, as the prototype's offline level (nf2.js 122).
     await expect(saveChipOf(page)).toContainText(OFFLINE, { timeout: 20_000 });
@@ -170,7 +193,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
   test('WEB-14: druga kartica je blokirana', async ({ page, context }) => {
     await openWork(page, assignmentId);
     const second = await context.newPage();
-    await second.goto(app(`/rad/${assignmentId}`));
+    await second.goto(app(`/student/radni-prostor/${assignmentId}`));
     // The first tab holds the document's lock; the second shows the block (A-12).
     await expect(saveChipOf(second)).toHaveText(BLOCKED, { timeout: 20_000 });
     await expect(editorOf(second)).toHaveAttribute('aria-readonly', 'true');
@@ -178,14 +201,42 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await second.close();
   });
 
+  test('Podcrtavanje v4 ostaje na poslužitelju nakon otvaranja bez lokalnog dnevnika', async ({ browser, page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await openWork(page, assignmentId);
+    const text = line('Podcrtani čaj');
+    await writeParagraph(page, text);
+    await selectParagraph(page, text);
+    await commitUnderline(page, text, true, () => tool(page, 'Podcrtano').click());
+    await expect(editorOf(page).locator('u', { hasText: text })).toHaveCount(1);
+    await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
+    await page.close();
+
+    const fresh = await browser.newContext({ baseURL: webOrigin, viewport: { width: 1920, height: 1000 } });
+    try {
+      const reopened = await fresh.newPage();
+      await signInDemoStudent(reopened);
+      await openWork(reopened, assignmentId);
+      const marked = editorOf(reopened).locator('u', { hasText: text });
+      await expect(marked).toHaveCount(1);
+      await selectParagraph(reopened, text);
+      await commitUnderline(reopened, text, false, () => reopened.keyboard.press('ControlOrMeta+u'));
+      await expect(marked).toHaveCount(0);
+      await expect(editorOf(reopened)).toContainText(text);
+      await expect(saveChipOf(reopened)).toHaveText(SYNCED, { timeout: 20_000 });
+    } finally {
+      await fresh.close();
+    }
+  });
+
   test('WEB-15: svaki gumb trake mijenja tekst i prati odabir', async ({ page }) => {
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
     const editor = editorOf(page);
-    const text = line('Izmišljeni odlomak za traku');
+    const text = line('Ogledni odlomak za traku');
     await writeParagraph(page, text);
 
-    const plain = line('Obični izmišljeni odlomak');
+    const plain = line('Obični ogledni odlomak');
     await writeParagraph(page, plain);
 
     for (const [name, element] of [['Podebljano', 'strong'], ['Kurziv', 'em']] as const) {
@@ -199,6 +250,33 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
+    // On phones the formatting row stays fixed, even when a list or quote is selected.
+    // Use Više for both toggles and check that widening the same document shows the active tool.
+    const phone = { width: 520, height: 900 };
+    const desktop = { width: 1920, height: 1000 };
+    await page.setViewportSize(phone);
+    const more = toolbarOf(page).getByRole('button', { name: 'Više', exact: true });
+    const menu = page.getByRole('menu', { name: 'Više', exact: true });
+    for (const [name, kind] of [['Popis', 'bullet-item'], ['Blok-citat', 'quote']] as const) {
+      const block = editor.locator(`[data-block="${kind}"]`, { hasText: text });
+      const toggleFromMore = async () => {
+        await selectParagraph(page, text);
+        await expect(tool(page, name)).toBeHidden();
+        await more.click();
+        await menu.getByRole('menuitem', { name: new RegExp(`^${name}`, 'u') }).click();
+      };
+      await toggleFromMore();
+      await expect(block).toHaveCount(1);
+      await page.setViewportSize(desktop);
+      await selectParagraph(page, text);
+      await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'true');
+      await page.setViewportSize(phone);
+      await toggleFromMore();
+      await expect(block).toHaveCount(0);
+    }
+
+    // On a wide window they are on the bar, where each shows whether it is on.
+    await page.setViewportSize(desktop);
     for (const name of ['Popis', 'Blok-citat']) {
       await selectParagraph(page, text);
       const before = await editor.innerHTML();
@@ -211,13 +289,13 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
 
     // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
     // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
-    const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Odlomak'] as const;
+    const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Tekst'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
     const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
     for (const name of STYLES) {
       await selectParagraph(page, text);
       await blockStyle.selectOption({ label: name });
-      await expect(heading).toHaveCount(name === 'Odlomak' ? 0 : 1);
+      await expect(heading).toHaveCount(name === 'Tekst' ? 0 : 1);
       // The select follows the line: back in it, it still names the style just chosen.
       await selectParagraph(page, text);
       await expect(blockStyle.locator('option:checked')).toHaveText(name);
@@ -238,7 +316,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     await page.setViewportSize({ width: 1250, height: 900 });
     await openWork(page, assignmentId);
     const editor = editorOf(page);
-    const text = line('Izmišljeni odlomak za poništavanje');
+    const text = line('Ogledni odlomak za poništavanje');
     await writeParagraph(page, text);
     const bold = editor.locator('strong', { hasText: text });
 
@@ -265,7 +343,7 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
     test(`axe bez nalaza na ${width} px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await openWork(page, assignmentId);
-      await writeParagraph(page, line('Pristupačan izmišljeni odlomak'));
+      await writeParagraph(page, line('Pristupačan ogledni odlomak'));
       await expect(saveChipOf(page)).toHaveText(SYNCED, { timeout: 20_000 });
       await axe(page);
     });

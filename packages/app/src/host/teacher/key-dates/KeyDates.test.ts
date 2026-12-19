@@ -20,7 +20,7 @@ async function show(port: KeyDatesPort) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root!.render(h(KeyDates, { mentorshipId: "00000000-0000-4000-8000-0000000000aa", port, title: text.forStudent("Iva Izmišljena"), now: () => NOW })); });
+  await act(async () => { root!.render(h(KeyDates, { mentorshipId: "00000000-0000-4000-8000-0000000000aa", port, title: text.forStudent("Iva Ogledna"), now: () => NOW })); });
   return host;
 }
 
@@ -33,7 +33,7 @@ afterEach(() => {
 describe("KeyDates card", () => {
   it("lists the dates in order, in Zagreb time, split at today with days to go or gone (MK-13)", async () => {
     const host = await show(fakeKeyDatesPort());
-    expect(host.querySelector("h2")?.textContent).toBe("Vremenska crta rada: Iva Izmišljena");
+    expect(host.querySelector("h2")?.textContent).toBe("Vremenska crta rada: Iva Ogledna");
     expect([...host.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([text.past, text.ahead]);
     const items = (list: string) => [...host.querySelectorAll(`ol[data-list="${list}"] li`)].map((li) => li.textContent);
     expect(items("past")).toEqual(["Etapa „Nacrt uvoda”: 2. 11. 2026. u 09:00 (prije 29 dana)"]);
@@ -56,6 +56,16 @@ describe("KeyDates card", () => {
     expect(host.querySelectorAll("li")).toHaveLength(0);
     await act(async () => { host.querySelector("button")!.click(); });
     expect(calls).toBe(2);
+  });
+
+  it("does not turn an impossible deadline into March or an empty timeline", async () => {
+    const call: KeyDatesCall = async () => ({ ok: true, status: 200, body: { dates: [
+      { id: "00000000-0000-4000-8000-000000000009", kind: "deadline", at: "2026-02-29T10:00:00.000Z" },
+    ] } });
+    const host = await show(keyDatesPort(() => call));
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(text.unavailable);
+    expect(host.querySelector("time")).toBeNull();
+    expect(host.querySelector("button")?.textContent).toBe(text.retry);
   });
 
   it("an empty answer says there are no key dates yet", async () => {

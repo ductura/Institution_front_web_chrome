@@ -28,14 +28,14 @@ describe("StartWork after the server opened the work", () => {
   };
 
   it("goes to the editor from the card", async () => {
-    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", call: started as never, template: none })); });
+    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, template: none })); });
     await click();
-    expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/rad/${ASSIGNMENT}$`)));
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`/student/radni-prostor/${ASSIGNMENT}$`)));
   });
 
   it("on the work page reads the work again in place of going to the address already open", async () => {
     const onOpened = vi.fn();
-    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", call: started as never, onOpened, template: none })); });
+    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, onOpened, template: none })); });
     await click();
     expect(onOpened).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
@@ -43,7 +43,7 @@ describe("StartWork after the server opened the work", () => {
   });
 
   const mount = async (template: never) => {
-    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", call: started as never, template })); });
+    await act(async () => { root?.render(h(StartWork, { assignmentId: ASSIGNMENT, title: "Ogledni rad", call: started as never, template })); });
   };
 
   it("shows the skeleton before the student starts, and the start does not wait for it", async () => {

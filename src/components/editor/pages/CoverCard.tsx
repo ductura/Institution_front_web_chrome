@@ -27,7 +27,7 @@ export type CoverCardState = "loading" | "older" | "readOnly" | "open";
  */
 export function coverCardState(input: { schemaVersion?: number; sheet: { hasCover: boolean; editable: boolean } | null; readOnly: boolean }): CoverCardState {
   if (input.sheet === null) return "loading";
-  if (input.schemaVersion !== 4 || !input.sheet.hasCover) return "older";
+  if ((input.schemaVersion !== 4 && input.schemaVersion !== 5) || !input.sheet.hasCover) return "older";
   return input.readOnly || !input.sheet.editable ? "readOnly" : "open";
 }
 

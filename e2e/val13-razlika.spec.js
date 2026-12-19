@@ -41,7 +41,7 @@ if (process.env.DUCTURA_STOG === '1') {
     const workId = process.env.DUCTURA_V13_SLIDES_WORK ?? '';
 
     test('nastavnik vidi slajdove, bilješke, revizije i usporedbu; axe 1250 i 400 px', async ({ browser }) => {
-      expect(workId, 'DUCTURA_V13_SLIDES_WORK mora biti id izmišljenog rada sa slajdovima').not.toBe('');
+      expect(workId, 'DUCTURA_V13_SLIDES_WORK mora biti id oglednog rada sa slajdovima').not.toBe('');
       const teacher = await signedInPage(browser, 'demo-teacher');
       try {
         const page = teacher.page;
@@ -95,7 +95,7 @@ if (process.env.DUCTURA_STOG === '1') {
     test('slajdovi: stvori, sinkroniziraj, predaj, izvezi; tuđi student dobiva 404', async ({ browser }) => {
       test.setTimeout(300_000);
       const runId = randomUUID();
-      const title = `Izmišljeni naslov slajda ${runId.slice(0, 8)}`;
+      const title = `Ogledni naslov slajda ${runId.slice(0, 8)}`;
       const teacherContext = await browser.newContext({ baseURL: webOrigin });
       const studentContext = await browser.newContext({ baseURL: webOrigin, acceptDownloads: true });
       const otherContext = await browser.newContext({ baseURL: webOrigin });
@@ -107,12 +107,12 @@ if (process.env.DUCTURA_STOG === '1') {
         const { assignmentId, code } = await test.step('Nastavnik stvara kolegij, zadatak vrste slajdovi i kod za upis', async () => {
           await signInThroughPreloader(teacher, 'demo-teacher');
           const course = await postJson(teacher, '/api/v1/institution/courses', {
-            name: `Izmišljeni kolegij V13 ${runId.slice(0, 8)}`, academicYear: '2026/2027', aiPolicy: 'partially_allowed',
+            name: `Ogledni kolegij V13 ${runId.slice(0, 8)}`, academicYear: '2026/2027', aiPolicy: 'partially_allowed',
           });
           expect(course.status, 'Izrada kolegija').toBe(200);
           const now = Date.now();
           const assignment = await postJson(teacher, `/api/v1/institution/courses/${course.body.id}/assignments`, {
-            requestKey: randomUUID(), title: `Izmišljena prezentacija V13 ${runId.slice(0, 8)}`, instructions: 'Izmišljeni opis zadatka.',
+            requestKey: randomUUID(), title: `Ogledna prezentacija V13 ${runId.slice(0, 8)}`, instructions: 'Ogledni opis zadatka.',
             workType: 'short_paper', documentKind: 'slides',
             opensAt: new Date(now - 3_600_000).toISOString(), dueAt: new Date(now + 30 * 86_400_000).toISOString(),
             aiPolicy: 'prohibited', aiPurposes: [], evidenceProfile: 'basic', importAllowed: false, wordMin: null, wordMax: null,
@@ -126,15 +126,15 @@ if (process.env.DUCTURA_STOG === '1') {
         });
 
         await test.step('Student se upisuje, potvrđuje obavijest i započinje rad: otvara se uređivač slajdova', async () => {
-          await signInDemoStudent(student, 'demo-student-2');
-          await student.goto(app('/upis'));
+          await signInDemoStudent(student, 'demo-student-12');
+          await student.goto(app('/student/upis-u-kolegij'));
           await student.getByLabel('Kod kolegija').fill(code);
           await student.getByRole('button', { name: 'Upiši', exact: true }).click();
-          await expect(student).toHaveURL(`${webOrigin}${app(`/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
+          await expect(student).toHaveURL(`${webOrigin}${app(`/student/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
           await student.getByRole('checkbox', { name: /Pročitao\/la sam obavijest/ }).check();
           await student.getByRole('button', { name: 'Potvrdi i otvori editor', exact: true }).click();
           await student.getByRole('link', { name: 'Otvori editor', exact: true }).click({ timeout: 3_000 }).catch(() => undefined);
-          await expect(student).toHaveURL(`${webOrigin}${app(`/rad/${assignmentId}`)}`, { timeout: 30_000 });
+          await expect(student).toHaveURL(`${webOrigin}${app(`/student/radni-prostor/${assignmentId}`)}`, { timeout: 30_000 });
           await student.getByRole('button', { name: /^Započni rad/ }).click();
           await expect(student.getByRole('heading', { name: 'Slajdovi', exact: true }).first()).toBeVisible({ timeout: 30_000 });
           await expect(student.getByLabel('Popis slajdova')).toBeVisible();
@@ -161,8 +161,8 @@ if (process.env.DUCTURA_STOG === '1') {
 
         await test.step('Sinkronizacija: svjež kontekst bez lokalnog dnevnika čita isti naslov s poslužitelja; axe', async () => {
           const fresh = await freshContext.newPage();
-          await signInDemoStudent(fresh, 'demo-student-2');
-          await fresh.goto(app(`/rad/${assignmentId}`));
+          await signInDemoStudent(fresh, 'demo-student-12');
+          await fresh.goto(app(`/student/radni-prostor/${assignmentId}`));
           await expect(fresh.getByRole('textbox', { name: 'Naslov', exact: true }).first()).toHaveValue(title, { timeout: 30_000 });
           await axe(fresh);
           await fresh.close();
@@ -178,7 +178,7 @@ if (process.env.DUCTURA_STOG === '1') {
         });
 
         await test.step('Predaja: korak slanja prikazuje broj slajdova, predaja vodi na potvrdu', async () => {
-          await student.goto(app(`/rad/${assignmentId}/predaja/slanje`));
+          await student.goto(app(`/student/radni-prostor/${assignmentId}/predaja/slanje`));
           await expect(student.getByRole('heading', { name: 'Predati prezentaciju?', exact: true })).toBeVisible({ timeout: 30_000 });
           await student.getByRole('button', { name: 'Predaj rad', exact: true }).click();
           const [submitted] = await Promise.all([
@@ -187,9 +187,9 @@ if (process.env.DUCTURA_STOG === '1') {
           ]);
           expect(submitted.status(), 'Predaja slajdova').toBe(200);
           expect(submitted.request().postDataJSON()).toMatchObject({ documentId });
-          await expect(student).toHaveURL((url) => url.pathname === app(`/rad/${assignmentId}/predaja/potvrda`), { timeout: 30_000 });
+          await expect(student).toHaveURL((url) => url.pathname === app(`/student/radni-prostor/${assignmentId}/predaja/potvrda`), { timeout: 30_000 });
           // The work is locked: opening it again reads only.
-          await student.goto(app(`/rad/${assignmentId}`));
+          await student.goto(app(`/student/radni-prostor/${assignmentId}`));
           // A submitted work is shown by the read-only frame ("predano"), not by the slides editor.
           await expect(student.getByText(/^Rad je predan.*Tekst je zaključan\./)).toBeVisible({ timeout: 30_000 });
           await expect(student.getByRole('textbox', { name: 'Naslov', exact: true })).toHaveCount(0);

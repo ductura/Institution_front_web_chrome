@@ -9,7 +9,7 @@ export const topologyMessages = {
   dependsOn: "Ovisi o",
   none: "ništa",
   unavailable: "Topologiju trenutačno nije moguće učitati. Pokušajte ponovno.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   notReported: "Poslužitelj to ne javlja",
   notReady: "Poslužitelj nije spreman, pa stanja njegovih usluga nisu poznata.",
   draining: "Poslužitelj se gasi i ne prima nove zahtjeve.",

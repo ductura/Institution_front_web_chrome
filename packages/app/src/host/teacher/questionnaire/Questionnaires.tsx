@@ -17,6 +17,7 @@ import {
 } from "./model";
 import { questionnaireMessages as text } from "./messages.hr";
 import styles from "./questionnaire.module.css";
+import desk from "../../student/home/TasksDesk.module.css";
 
 /** "12. studenoga 2026." for an ISO day; anything else is shown as it came. */
 export function longDay(iso: string): string {
@@ -262,7 +263,7 @@ export function QuestionnairePanel({ courseId, courseName, port, onSignedOut, ex
       ? <Button type="button" tone="secondary" disabled={busy} aria-label={text.actionFor(to === "open" ? text.publish : text.close, row.title)}
         aria-describedby={metaId} onClick={() => setConfirm({ item: row, to })}>{to === "open" ? text.publish : text.close}</Button>
       : exportLink !== undefined
-        ? <TaskCardLink href={exportLink} tone="secondary" aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
+        ? <TaskCardLink href={exportLink} tone="secondary" arrow={false} aria-label={text.actionFor(text.exportResponses, row.title)} aria-describedby={metaId}>{text.exportResponses}</TaskCardLink>
         : null;
     const more = [
       row.state === "draft" && <Button key="edit" type="button" tone="secondary" size="small" disabled={busy} aria-label={text.actionFor(text.edit, row.title)} onClick={() => void openForm(row)}>{text.edit}</Button>,
@@ -350,11 +351,11 @@ export function CourseQuestionnaires({ courseId, courseName }: { courseId: strin
   const port = useMemo(() => questionnairePort(createApi()), []);
   return (
     <div>
-      <Button type="button" tone="quiet" aria-label={`${text.title}, ${courseName}`} aria-expanded={open} aria-controls={panelId}
-        onClick={() => setOpen(!open)}>{text.title}</Button>
+      <button type="button" className={desk.more} aria-label={`${text.title}, ${courseName}`} aria-expanded={open} aria-controls={panelId}
+        onClick={() => setOpen(!open)}>{text.title}<svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
       <div id={panelId} hidden={!open}>
         {open && <QuestionnairePanel courseId={courseId} courseName={courseName} port={port}
-          onSignedOut={() => goToSignIn(appHref(base, "/nastavnik"))} exportHref={(id) => appHref(base, exportPath(id))} />}
+          onSignedOut={() => goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"))} exportHref={(id) => appHref(base, exportPath(id))} />}
       </div>
     </div>
   );

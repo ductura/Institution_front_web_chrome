@@ -2,6 +2,7 @@ import type { Browser } from "@playwright/test";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 // Each scenario opens and closes two independent browser contexts on one worker.
 test.describe.configure({ timeout: 60_000 });
@@ -59,7 +60,7 @@ async function setQuestion(page: Page, value: string) {
 }
 async function addTerm(page: Page) {
   await dialog(page).getByLabel("Pojam ili kratica").fill("Pojam za provjeru");
-  await dialog(page).getByLabel("Kako se pojam shvaća u ovom radu").fill("Izmišljeno objašnjenje");
+  await dialog(page).getByLabel("Kako se pojam shvaća u ovom radu").fill("Ogledno objašnjenje");
   await dialog(page).getByRole("button", { name: "Dodaj u pojmovnik" }).click();
 }
 
@@ -73,10 +74,18 @@ async function open(page: Page, origin: string, state: ReturnType<typeof institu
     const result = fake.answer("student", request.method(), path);
     return result === "hang" ? undefined : route.fulfill(result);
   });
-  await page.goto(`${origin}/aplikacija/rad/${T1}`);
-  const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-  await page.locator('button[data-tool="view"]').click();
+  // The first-visit guide opens about 700 ms after the sheet is ready and, on a loaded runner, after any fixed wait for
+  // it, when it covers the bar and swallows the next click. Its "seen" flag is kept per account scope
+  // (`ductura:editor-onboarding:v1:<scope>`, seen.ts), which a test cannot know before the page runs, so both devices
+  // start as a student who has already closed it: the flag reads "1" for every scope.
+  await page.addInitScript(() => {
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key: string) {
+      return key.startsWith("ductura:editor-onboarding:v1:") ? "1" : read.call(this, key);
+    };
+  });
+  await page.goto(`${origin}/aplikacija/student/radni-prostor/${T1}`);
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Nacrt rada", exact: true }).click();
   await expect(question(page)).toHaveValue("Početno pitanje");
 }

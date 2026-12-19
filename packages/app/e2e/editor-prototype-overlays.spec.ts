@@ -23,7 +23,8 @@ for (const width of [1440, 400]) {
 
       const popover = page.getByRole("dialog", { name: "Izvori", exact: true });
       const action = popover.getByRole("option", { name: /Dodaj novi izvor/ });
-      const raised = theme === "dark" ? "rgb(46, 46, 43)" : "rgb(250, 249, 246)";
+      // STUD-0 (Daniel 13. 12.): --raised is the student package's (#2c2d2c dark, #fffefa light).
+      const raised = theme === "dark" ? "rgb(44, 45, 44)" : "rgb(255, 254, 250)";
       await expect(action).toBeVisible();
       await expect(popover).toHaveCSS("background-color", raised);
       await expect(popover).toHaveCSS("backdrop-filter", "none");

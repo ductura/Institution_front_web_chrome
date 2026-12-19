@@ -6,15 +6,16 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { uiMessagesEn, uiMessagesHr } from "../../i18n/catalogue";
+import { browserStorage, DEFAULT_DISPLAY, saveDisplay } from "../../theme/display";
 import { SideShell, initialsOf, type SideShellProps } from "./SideShell";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 // Invented navigation only; the words are the prototype's (Ductura_student.html shell()).
 const ITEMS = [
-  { href: "/zadaci", label: "Moji zadaci" },
-  { href: "/zadaci/kolegiji", label: "Moji kolegiji" },
-  { href: "/upis", label: "Upis u kolegij" },
+  { href: "/student/moji-zadaci", label: "Moji zadaci" },
+  { href: "/student/moji-kolegiji", label: "Moji kolegiji" },
+  { href: "/student/upis-u-kolegij", label: "Upis u kolegij" },
 ];
 
 let root: Root | null = null;
@@ -40,8 +41,8 @@ afterEach(() => {
 
 function shell(props: Partial<SideShellProps> = {}) {
   return (
-    <SideShell role="student" name="Ductura" homeHref="/zadaci" homeLabel={uiMessagesHr.sideShell.home.student}
-      sideLabel="Bočna navigacija" navLabel="Radni prostor" items={ITEMS} current="/zadaci"
+    <SideShell role="student" name="Ductura" homeHref="/student/moji-zadaci" homeLabel={uiMessagesHr.sideShell.home.student}
+      sideLabel="Bočna navigacija" navLabel="Radni prostor" items={ITEMS} current="/student/moji-zadaci"
       menuLabel={uiMessagesHr.sideShell.menu} themeLabel="Promijeni svijetlu ili tamnu temu"
       links={[{ href: "/kako-radi", label: "Kako Ductura radi" }]}
       account={<button type="button">Odjava</button>} {...props}>
@@ -71,21 +72,26 @@ function mount(props: Partial<SideShellProps> = {}) {
 
 // DIZ-TRAKA-TABLET (Daniel 8. 12.): the phone has the rail's avatar and its menu too, so these find them in either mode.
 const accountButton = () => [...host.querySelectorAll<HTMLButtonElement>("aside button[aria-controls]")].find((b) => b.textContent !== "Izbornik" && b.closest("nav") === null)!;
-const themeRow = () => [...host.querySelectorAll<HTMLButtonElement>("aside button")].find((b) => b.textContent?.startsWith("Tema"));
+// TEMA-1: the theme is the "Okvir" switch (Grafit / Svijetli), a group of two pressed buttons.
+const themeSwitch = (root: ParentNode = host) => root.querySelector<HTMLElement>("[data-theme-switch]");
+const pressedTheme = (root: ParentNode = host) => themeSwitch(root)?.querySelector('button[aria-pressed="true"]')?.textContent;
+const themeOption = (name: string, root: ParentNode = host) =>
+  [...(themeSwitch(root)?.querySelectorAll<HTMLButtonElement>("button") ?? [])].find((b) => b.textContent === name)!;
 
 describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   it("has the prototype's parts: the D mark home, the navigation with the current page, the foot and the main", () => {
     const { side } = mount();
     const brand = side.querySelector("a")!;
     expect(brand.getAttribute("aria-label")).toBe("Ductura, studentska početna");
-    expect(brand.getAttribute("href")).toBe("/zadaci");
+    expect(brand.getAttribute("href")).toBe("/student/moji-zadaci");
     expect(brand.textContent).toBe("Ductura");
     expect(brand.querySelector("svg")?.getAttribute("width")).toBe("28");
     const nav = side.querySelector("nav")!;
     expect(nav.getAttribute("aria-label")).toBe("Radni prostor");
     expect([...nav.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Moji zadaci", "Moji kolegiji", "Upis u kolegij"]);
     expect(nav.querySelector('[aria-current="page"]')?.textContent).toBe("Moji zadaci");
-    expect(themeRow()?.textContent).toBe("Tema: tamna");
+    expect(themeSwitch()?.querySelector('[role="group"]')?.getAttribute("aria-label")).toBe("Okvir");
+    expect(pressedTheme()).toBe("Grafit");
     expect(host.querySelector("main#sadrzaj")?.getAttribute("tabindex")).toBe("-1");
     expect(host.querySelector("[data-shell-role]")?.getAttribute("data-shell-role")).toBe("student");
   });
@@ -106,10 +112,10 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
   });
 
   it("shows the institution's name under the person in the account menu when there is one", () => {
-    mount({ context: "Izmišljeni fakultet", person: { name: "Ana Ivić", role: "Student" } });
+    mount({ context: "Ogledni fakultet", person: { name: "Ana Ivić", role: "Student" } });
     act(() => accountButton().click());
     const menu = host.querySelector<HTMLElement>(`#${CSS.escape(accountButton().getAttribute("aria-controls")!)}`)!;
-    expect(menu.firstElementChild?.textContent).toContain("Izmišljeni fakultet");
+    expect(menu.firstElementChild?.textContent).toContain("Ogledni fakultet");
   });
 
   it("marks the teacher's frame, which the tokens widen (prototype.css)", () => {
@@ -129,6 +135,17 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(document.activeElement).toBe(menu);
   });
 
+  it("keyboard activation of Izbornik focuses the current destination, or the first when absent", () => {
+    const { side, menu } = mount({ current: ITEMS[1]!.href });
+    menu.focus();
+    act(() => menu.click());
+    expect(document.activeElement).toBe(side.querySelector('nav a[aria-current="page"]'));
+    act(() => menu.click());
+    act(() => root!.render(shell({ current: "/student/drugo" })));
+    act(() => menu.click());
+    expect(document.activeElement).toBe(side.querySelector("nav a"));
+  });
+
   it("names the person at the drawer's foot and reads the page's theme when the account menu opens", () => {
     document.documentElement.setAttribute("data-theme", "light");
     const { side, menu } = mount({ person: { name: "Ana Ivić", role: "Student" } });
@@ -136,7 +153,8 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(accountButton().textContent).toContain("Ana IvićStudent");
     expect(side.querySelector("nav")?.compareDocumentPosition(accountButton())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     act(() => accountButton().click());
-    expect(themeRow()?.textContent).toBe("Tema: svijetla");
+    const menuId = accountButton().getAttribute("aria-controls")!;
+    expect(pressedTheme(host.querySelector(`#${CSS.escape(menuId)}`)!)).toBe("Svijetli");
     document.documentElement.removeAttribute("data-theme");
   });
 
@@ -146,6 +164,22 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(accountButton().getAttribute("aria-expanded")).toBe("true");
     act(() => menu.click());
     expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("dismisses the account menu when rotating into or out of the phone drawer", () => {
+    const { menu } = mount({ title: "Moji zadaci", person: { name: "Ana Ivić", role: "Student" } });
+    act(() => menu.click());
+    for (const nextWide of [true, false]) {
+      act(() => accountButton().click());
+      expect(accountButton().getAttribute("aria-expanded")).toBe("true");
+      const panel = document.getElementById(accountButton().getAttribute("aria-controls")!)!;
+      act(() => panel.querySelector<HTMLElement>("a[href], button")!.focus());
+      wide = nextWide;
+      act(() => listeners.forEach((fn) => fn()));
+      expect(document.activeElement).toBe(nextWide ? accountButton() : menu);
+      expect(menu.getAttribute("aria-expanded")).toBe("false");
+      expect(accountButton().getAttribute("aria-expanded")).toBe("false");
+    }
   });
 
   it("following a link closes it, and so does a window that grows to 641 px", () => {
@@ -159,11 +193,16 @@ describe("SideShell (the prototypes' shell, VIZ-0)", () => {
     expect(side.dataset.open).toBe("false");
   });
 
-  it("the theme button flips the theme on <html>", () => {
+  it("Svijetli sets the theme on <html> and keeps it, Grafit brings the dark back", () => {
     mount();
     document.documentElement.setAttribute("data-theme", "dark");
-    act(() => themeRow()!.click());
+    act(() => themeOption("Svijetli").click());
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(window.localStorage.getItem("ductura.theme")).toBe("light");
+    expect(pressedTheme()).toBe("Svijetli");
+    act(() => themeOption("Grafit").click());
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(window.localStorage.getItem("ductura.theme")).toBe("dark");
   });
 
   it("in the catalogue the frame is a div, so there is never a second main", () => {
@@ -206,6 +245,46 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
     expect(handle().getAttribute("aria-valuemax")).toBe("300");
     expect(handle().getAttribute("aria-valuenow")).toBe("232");
     expect(handle().tabIndex).toBe(0);
+  });
+
+  it("scales with a wide window, but a page with fixedScale keeps 1 (DIZ-TECNA-LJESTVICA)", () => {
+    const size = { w: window.innerWidth, h: window.innerHeight };
+    Object.assign(window, { innerWidth: 2560, innerHeight: 1160 });
+    try {
+      wide = true;
+      mount();
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("2");
+      expect(document.documentElement.style.getPropertyValue("--page-scale")).toBe("2");
+      act(() => root?.unmount());
+      host.remove();
+      mount({ fixedScale: true });
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("1");
+      expect(document.documentElement.style.getPropertyValue("--page-scale")).toBe("");
+    } finally {
+      Object.assign(window, { innerWidth: size.w, innerHeight: size.h });
+    }
+  });
+
+  it("multiplies the window scale by the kept text size, and follows a change at once (STU-POSTAVKE-PRIKAZA)", () => {
+    const size = { w: window.innerWidth, h: window.innerHeight };
+    Object.assign(window, { innerWidth: 2560, innerHeight: 1160 });
+    localStorage.setItem("ductura.display.v1", JSON.stringify({ textSize: "115", contrast: "more" }));
+    try {
+      wide = true;
+      mount();
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("2.3");
+      expect(document.documentElement.getAttribute("data-display-contrast")).toBe("more");
+      act(() => saveDisplay({ ...DEFAULT_DISPLAY, textSize: "130" }, browserStorage));
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("2.6");
+      expect(document.documentElement.hasAttribute("data-display-contrast")).toBe(false);
+      act(() => root?.unmount());
+      host.remove();
+      mount({ fixedScale: true });
+      expect(shell().style.getPropertyValue("--page-scale")).toBe("1");
+    } finally {
+      localStorage.removeItem("ductura.display.v1");
+      Object.assign(window, { innerWidth: size.w, innerHeight: size.h });
+    }
   });
 
   it("moves by keyboard: Home 64, End 300, arrows step, Enter toggles, double click resets", () => {
@@ -310,13 +389,13 @@ describe("VIZ-TRAKA-STAKLO: the left glass rail", () => {
 
 describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () => {
   it("names the page with aria-current and leads back to the parent by name", () => {
-    mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: `${uiMessagesHr.sideShell.back}: Moji zadaci` } });
+    mount({ title: "Moji kolegiji", back: { href: "/student/moji-zadaci", label: `${uiMessagesHr.sideShell.back}: Moji zadaci` } });
     const side = host.querySelector("aside")!;
     expect(side.dataset.here).toBe("true");
     const title = side.querySelector('[aria-current="page"]:not(a)')!;
     expect(title.textContent).toBe("Moji kolegiji");
     const back = side.querySelector<HTMLAnchorElement>('a[aria-label="Natrag: Moji zadaci"]')!;
-    expect(back.getAttribute("href")).toBe("/zadaci");
+    expect(back.getAttribute("href")).toBe("/student/moji-zadaci");
     expect(back.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
   });
   it("keeps the menu's name Izbornik and shows no row without a title", () => {
@@ -331,7 +410,7 @@ describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () 
     expect(side.querySelector('[aria-current="page"]:not(a)')?.textContent).toBe("Moji zadaci");
   });
   it("passes axe with the row", async () => {
-    mount({ title: "Moji kolegiji", back: { href: "/zadaci", label: "Natrag: Moji zadaci" } });
+    mount({ title: "Moji kolegiji", back: { href: "/student/moji-zadaci", label: "Natrag: Moji zadaci" } });
     const result = await axe.run(host, { rules: { region: { enabled: false } } });
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });
@@ -340,8 +419,8 @@ describe("VIZ-MOB-TRAKA-1: the one row at 640 px and below (Figma 451:975)", () 
 describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", () => {
   const OSTALO = [
     ...ITEMS,
-    { href: "/zadaci/upitnici", label: "Upitnici", group: "more" as const },
-    { href: "/zadaci/dnevnik-prakse", label: "Dnevnik prakse", group: "more" as const },
+    { href: "/student/upitnici", label: "Upitnici", group: "more" as const },
+    { href: "/student/dnevnik-prakse", label: "Dnevnik prakse", group: "more" as const },
   ];
   const side = () => host.querySelector("aside")!;
   const title = () => host.querySelector<HTMLButtonElement>("nav button[aria-controls]")!;
@@ -354,9 +433,9 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("shows the institution under the word in the header, and no row without a name", () => {
-    mount({ context: "Izmišljeni fakultet" });
+    mount({ context: "Ogledni fakultet" });
     const inst = side().querySelector("p")!;
-    expect(inst.textContent).toBe("Izmišljeni fakultet");
+    expect(inst.textContent).toBe("Ogledni fakultet");
     expect(side().firstElementChild?.contains(inst)).toBe(true);
     act(() => root!.unmount());
     host.remove();
@@ -384,7 +463,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(title().textContent).toBe("Ostalo");
     act(() => root!.unmount());
     host.remove();
-    mount({ items: OSTALO, current: "/zadaci/upitnici" });
+    mount({ items: OSTALO, current: "/student/upitnici" });
     expect(title().getAttribute("aria-expanded")).toBe("true");
   });
 
@@ -392,17 +471,17 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   it("puts the places of one section in a group named by it, and the rest stay plain rows", () => {
     mount({ items: [
       ...ITEMS,
-      { href: "/zadaci/upitnici", label: "Upitnici", group: "more" as const },
-      { href: "/zadaci/gradivo-kodiranja", label: "Gradivo za kodiranje", group: "more" as const, section: "Kodiranje" },
-      { href: "/zadaci/kodiranje-izvoz", label: "Izvoz kodiranja", group: "more" as const, section: "Kodiranje" },
-    ], current: "/zadaci/kodiranje-izvoz" });
+      { href: "/student/upitnici", label: "Upitnici", group: "more" as const },
+      { href: "/student/gradivo-za-kodiranje", label: "Gradivo za kodiranje", group: "more" as const, section: "Kodiranje" },
+      { href: "/student/izvoz-kodiranja", label: "Izvoz kodiranja", group: "more" as const, section: "Kodiranje" },
+    ], current: "/student/izvoz-kodiranja" });
     const body = host.querySelector<HTMLElement>(`#${CSS.escape(title().getAttribute("aria-controls")!)}`)!;
     const group = body.querySelector<HTMLElement>('[role="group"]')!;
     expect(group.getAttribute("aria-label")).toBe("Kodiranje");
-    expect([...group.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/zadaci/gradivo-kodiranja", "/zadaci/kodiranje-izvoz"]);
-    expect(group.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("/zadaci/kodiranje-izvoz");
+    expect([...group.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/student/gradivo-za-kodiranje", "/student/izvoz-kodiranja"]);
+    expect(group.querySelector('[aria-current="page"]')?.getAttribute("href")).toBe("/student/izvoz-kodiranja");
     expect(body.querySelectorAll('[role="group"]')).toHaveLength(1);
-    expect(body.querySelector(':scope > a[href="/zadaci/upitnici"]')).not.toBeNull();
+    expect(body.querySelector(':scope > a[href="/student/upitnici"]')).not.toBeNull();
   });
 
   it("shows the person's pins as a named group between the places and Ostalo, and nothing while none is pinned", () => {
@@ -410,21 +489,21 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(host.querySelector('nav [role="group"]')).toBeNull();
     act(() => root!.unmount());
     host.remove();
-    mount({ items: OSTALO, pins: [{ href: "/rad/1", label: "Moj seminar" }], current: "/rad/1" });
+    mount({ items: OSTALO, pins: [{ href: "/student/radni-prostor/1", label: "Moj seminar" }], current: "/student/radni-prostor/1" });
     const group = host.querySelector<HTMLElement>('nav [role="group"]')!;
     expect(group.getAttribute("aria-label")).toBe("Prikvačeno");
-    expect(group.querySelector("a")?.getAttribute("href")).toBe("/rad/1");
+    expect(group.querySelector("a")?.getAttribute("href")).toBe("/student/radni-prostor/1");
     expect(group.querySelector("a")?.getAttribute("aria-current")).toBe("page");
     expect(group.compareDocumentPosition(title()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // Without Ostalo the pins still close the places.
     act(() => root!.unmount());
     host.remove();
-    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }] });
+    mount({ pins: [{ href: "/student/radni-prostor/1", label: "Moj seminar" }] });
     expect(host.querySelector('nav [role="group"] a')?.textContent).toContain("Moj seminar");
   });
 
   it("marks each pin with the letters of its title on its own tone, hidden from the screen reader", () => {
-    mount({ pins: [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Završni rad: mreže" }] });
+    mount({ pins: [{ href: "/student/radni-prostor/1", label: "Moj seminar" }, { href: "/student/radni-prostor/2", label: "Završni rad: mreže" }] });
     const marks = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a [data-tone]')];
     expect(marks.map((mark) => mark.textContent)).toEqual(["MS", "ZM"]);
     expect(new Set(marks.map((mark) => mark.dataset.tone)).size).toBe(2);
@@ -434,7 +513,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   it("moves a pin with Alt and an arrow, unpins it with Delete or its button, and says what happened", () => {
     const moves: Array<[number, number]> = [];
     const removed: number[] = [];
-    const pins = [{ href: "/rad/1", label: "Moj seminar" }, { href: "/rad/2", label: "Moj esej" }];
+    const pins = [{ href: "/student/radni-prostor/1", label: "Moj seminar" }, { href: "/student/radni-prostor/2", label: "Moj esej" }];
     mount({ pins, onPinMove: (from, to) => moves.push([from, to]), onPinRemove: (index) => removed.push(index) });
     const links = [...host.querySelectorAll<HTMLElement>('nav [role="group"] a')];
     const press = (el: Element, key: string, altKey = false) => act(() => { el.dispatchEvent(new KeyboardEvent("keydown", { key, altKey, bubbles: true, cancelable: true })); });
@@ -486,7 +565,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("writes the badge's number (99+ above 99) and says it in words for assistive technology", () => {
-    mount({ items: [{ href: "/zadaci", label: "Moji zadaci", count: 120 }, { href: "/upis", label: "Upis u kolegij", count: 0 }] });
+    mount({ items: [{ href: "/student/moji-zadaci", label: "Moji zadaci", count: 120 }, { href: "/student/upis-u-kolegij", label: "Upis u kolegij", count: 0 }] });
     const links = host.querySelectorAll("nav a");
     expect(links[0]!.querySelector("[data-num='new']")?.textContent).toBe("99+");
     expect(links[0]!.textContent).toContain("nepročitano");
@@ -505,11 +584,11 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
     expect(menu.hasAttribute("inert")).toBe(false);
     expect([...menu.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Kako Ductura radi"]);
     expect(menu.textContent).toContain("Odjava");
-    const theme = [...menu.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Tema"))!;
-    expect(theme.textContent).toBe("Tema: tamna");
-    act(() => theme.click());
+    expect(themeSwitch(menu)?.textContent).toContain("Okvir");
+    expect(pressedTheme(menu)).toBe("Grafit");
+    act(() => themeOption("Svijetli", menu).click());
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(theme.textContent).toBe("Tema: svijetla");
+    expect(pressedTheme(menu)).toBe("Svijetli");
     act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
     expect(avatar().getAttribute("aria-expanded")).toBe("false");
     expect(menu.hasAttribute("inert")).toBe(true);
@@ -573,22 +652,24 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
 
   it("lays the account menu out as M3 C: the person on top, the profile and the theme first, the icons, Odjava at the end", () => {
     const account = vi.fn((className: string | undefined, art: ReactNode | null) => <button type="button" className={className}>{art}<span>Odjava</span></button>);
+    document.documentElement.setAttribute("data-theme", "dark"); // before mount: the switch reads the page's theme when it mounts
     mount({
-      person: { name: "Ana Ivić", role: "Student", status: { tone: "online", label: "Na mreži" } }, context: "Izmišljeni fakultet",
+      person: { name: "Ana Ivić", role: "Student", status: { tone: "online", label: "Na mreži" } }, context: "Ogledni fakultet",
       profile: { href: "/profil", label: "Postavke profila" },
       help: (linkClass, art) => <button type="button" className={linkClass}>{art}<span>Prijavi problem</span></button>,
       account,
     });
-    document.documentElement.setAttribute("data-theme", "dark");
     act(() => avatar().click());
     const menu = host.querySelector<HTMLElement>(`#${CSS.escape(avatar().getAttribute("aria-controls")!)}`)!;
     const top = menu.firstElementChild as HTMLElement;
     expect(top.textContent).toContain("Ana Ivić");
-    expect(top.textContent).toContain("Izmišljeni fakultet");
+    expect(top.textContent).toContain("Ogledni fakultet");
     expect(top.querySelector("[data-size='large'] [data-tone='online']")).not.toBeNull();
     const rows = [...menu.querySelectorAll<HTMLElement>("a, button")].map((row) => row.textContent);
-    expect(rows).toEqual(["Postavke profila", "Tema: tamna", "Kako Ductura radi", "Prijavi problem", "Odjava"]);
-    expect(menu.querySelectorAll("a svg, button svg")).toHaveLength(5);
+    expect(rows).toEqual(["Postavke profila", "Grafit", "Svijetli", "Kako Ductura radi", "Prijavi problem", "Odjava"]);
+    expect(pressedTheme(menu)).toBe("Grafit");
+    // Every row has its icon; the frame switch has the moon and the sun.
+    expect(menu.querySelectorAll("a svg, button svg")).toHaveLength(6);
     expect(account).toHaveBeenCalledWith(expect.any(String), expect.anything());
     expect(menu.lastElementChild?.textContent).toBe("Odjava");
   });
@@ -602,18 +683,18 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("takes the institution, the links and Odjava out of the foot on the rail and the phone; the first paint keeps them", () => {
-    mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[title^="Promijeni"]')).toBeNull();
+    mount({ context: "Ogledni fakultet" });
+    expect(host.querySelector('[data-theme-switch][title^="Promijeni"]')).toBeNull();
     expect(side().querySelector(".izb, [role='group'] a")?.textContent).toBe("Kako Ductura radi");
     wide = false;
     act(() => root!.unmount());
     host.remove();
-    mount({ context: "Izmišljeni fakultet" });
-    expect(host.querySelector('button[title^="Promijeni"]')).toBeNull();
+    mount({ context: "Ogledni fakultet" });
+    expect(host.querySelector('[data-theme-switch][title^="Promijeni"]')).toBeNull();
     expect(side().querySelector("[role='group'] a")?.textContent).toBe("Kako Ductura radi");
-    const at = firstPaint({ context: "Izmišljeni fakultet" });
-    expect(at.querySelector('button[title^="Promijeni"]')).not.toBeNull();
-    expect(at.querySelector("aside p")?.textContent).toBe("Izmišljeni fakultet");
+    const at = firstPaint({ context: "Ogledni fakultet" });
+    expect(at.querySelector('[data-theme-switch][title^="Promijeni"]')).not.toBeNull();
+    expect(at.querySelector("aside p")?.textContent).toBe("Ogledni fakultet");
   });
 
   it("shows the handle's hint after half a second at rest, not before, and the marks while dragging", () => {
@@ -653,7 +734,7 @@ describe("VIZ-TRAKA-VAL-A: header, group, badge, avatar menu, hint and marks", (
   });
 
   it("has no axe findings with the group and the open avatar menu", async () => {
-    mount({ items: OSTALO, person: { name: "Ana Ivić", role: "Student" }, context: "Izmišljeni fakultet" });
+    mount({ items: OSTALO, person: { name: "Ana Ivić", role: "Student" }, context: "Ogledni fakultet" });
     act(() => avatar().click());
     const result = await axe.run(host, { rules: { "color-contrast": { enabled: false }, region: { enabled: false } } });
     expect(result.violations.map((v) => v.id)).toEqual([]);

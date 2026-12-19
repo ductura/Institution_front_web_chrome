@@ -9,6 +9,7 @@ import { cookieTransport, signOut, signOutAll, type ApiOptions } from "./api";
 import { forgetPersonOnDevice } from "./device-forget";
 import { forgetPins } from "./device-pins";
 import { LOGOUT_TIMEOUT_MS } from "./logout-hold";
+import { clearShellCache } from "./shell-cache";
 import {
   browserCookieJar, browserMarkStore, currentSession, endAfterLogout, SESSION_END_CHANNEL,
   type CookieJar, type MarkStore, type SessionMark,
@@ -40,12 +41,18 @@ async function postWithin(
   timeoutMs: number,
 ): Promise<boolean> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Aborting is best effort. A worker or transport that does not settle on
+  // abort must still release the dialog at the same deadline.
+  const expired = new Promise<false>((resolve) => {
+    timer = setTimeout(() => { abort.abort(); resolve(false); }, timeoutMs);
+  });
   try {
     const transport = cookieTransport("", fetchImpl);
-    const reached = await send({
+    const request = send({
       fetchImpl: (url, init) => transport(url, { ...init, signal: abort.signal }),
     });
+    const reached = await Promise.race([request, expired]);
     return !abort.signal.aborted && reached;
   } finally {
     clearTimeout(timer);
@@ -74,8 +81,13 @@ export function browserSignOutDeps(all = false): SignOutDeps {
   return { post: () => (all ? postLogoutAll() : postLogout()), store: browserMarkStore(), jar: browserCookieJar(), announce: announceEnded, forget: forgetOnDevice };
 }
 
-/** The pins, then every other `ductura` key of the person this browser keeps (SIG-ODJAVA-WEB). */
+/**
+ * The pins, then every other `ductura` key of the person this browser keeps (SIG-ODJAVA-WEB), and the shell
+ * worker's cache (NF-S-OFFLINE-WEB-1), deleted in the background: it never holds the sign-out.
+ */
 export function forgetOnDevice(): void {
+  // First: async, it cannot throw here, and a throw below must not keep the cache.
+  void clearShellCache();
   forgetPins();
   forgetPersonOnDevice();
 }

@@ -18,9 +18,10 @@ import { mentionCommands } from "./mention-commands";
 import { useSlashCommands } from "../slash-commands";
 import { loadNotebook } from "../source-notebook/notebook";
 import { CitationLabels } from "./CitationLabels";
+import { CiteDialog } from "./CiteDialog";
 import { NEW_SOURCE_REQUEST, type NewSourcePrefill } from "./new-source-request";
 import { readRecent, recentFirst, rememberRecent } from "./recent-sources";
-import { addSourceAt,mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
+import { addSourceAt, canCiteAfterSelection, mentionSources, unsourcedCitationPlaces, type MentionNote } from "./mention-model";
 import { sourcesMentionHr as t } from "./messages.hr";
 
 /** Notes are read for the first sources only: a long bibliography must not start hundreds of requests (as the notebook). */
@@ -129,6 +130,9 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     <ImportTextHost workId={documentId} />
     <HolesBanner />
     {assignmentId ? <ProofMarksHost assignmentId={assignmentId} /> : null}
+    <CiteDialog editor={editor} sources={items} recent={recent} writable={writable}
+      onInserted={(sourceId) => { setRecent(rememberRecent(deviceStore(), documentId, sourceId)); setProblem(null); }}
+      onNewSource={() => setQuick({ author: "" })} />
     <TriggerPopover editor={editor} sources={items} actions={actions} />
     {/* ED-CIJELI: no "Navod" button and no counter inside the sheet (the prototype has none there): Navod is in Umetni and
         "@", the count and "Pokaži" are in the Literatura card (LiteratureList). Only a failed write is said here. */}
@@ -136,7 +140,7 @@ export function SourcesMention({ documentId, openOrigin, assignmentId }: { docum
     {/* Under <body>, not in the sheet: the white sheet sets its own ink but no raised surface (tokens.test.ts),
         so a dialog inside it would put the sheet's dark ink on the theme's dark dialog. */}
     {createPortal(<Dialog open={quick !== null} title={t.quickTitle} onClose={() => setQuick(null)}>
-      {quick && <QuickSource allowCite disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
+      {quick && <QuickSource allowCite={canCiteAfterSelection(editor.state)} disabled={!read.editable} lookup={lookup} search={search} onClose={() => setQuick(null)} onSubmit={write} initialIdentifier={quick.identifier} prefill={quick.prefill} />}
     </Dialog>, document.body)}
   </>;
 }

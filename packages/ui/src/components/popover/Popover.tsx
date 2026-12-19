@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { returnTarget } from "../dialog-focus";
+import { cssZoomOf } from "../side-shell/page-scale";
 import { isOutside, placePopover, type AnchorRect } from "./popover-position";
 import styles from "./Popover.module.css";
 
@@ -35,8 +36,13 @@ export function Popover({ open, anchor, getAnchorRect, label, children, onClose,
     const el = ref.current;
     const target = anchor.current;
     if (!open || !floating || el === null || target === null) return;
-    const place = () => setPosition(placePopover(getAnchorRect?.() ?? target.getBoundingClientRect(),
-      { width: el.offsetWidth, height: el.offsetHeight }, { width: innerWidth, height: innerHeight }));
+    // Placed in viewport px, written in the popover's own px (the shell may be zoomed).
+    const place = () => {
+      const zoom = cssZoomOf(el);
+      const at = placePopover(getAnchorRect?.() ?? target.getBoundingClientRect(),
+        { width: el.offsetWidth * zoom, height: el.offsetHeight * zoom }, { width: innerWidth, height: innerHeight });
+      setPosition({ x: at.x / zoom, y: at.y / zoom });
+    };
     place();
     window.addEventListener("resize", place);
     // A scroll of the page or of any ancestor moves the anchor: the popover follows it (scroll does not bubble, so capture).

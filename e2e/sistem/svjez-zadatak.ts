@@ -41,7 +41,7 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
 
   const now = Date.now();
   const assignment = await postFromPage(teacher, `/api/v1/institution/courses/${courseId}/assignments`, {
-    requestKey: randomUUID(), title: input.title, instructions: 'Izmišljeni opis zadatka.',
+    requestKey: randomUUID(), title: input.title, instructions: 'Ogledni opis zadatka.',
     workType: input.workType ?? 'short_paper',
     opensAt: new Date(now - 3_600_000).toISOString(),
     dueAt: new Date(now + 30 * 86_400_000).toISOString(),
@@ -60,21 +60,21 @@ export async function createFreshAssignment(teacher: Page, input: FreshAssignmen
 
 /**
  * The signed-in student enrols with `code` on "Upis", acknowledges the assignment's notice and starts
- * the work; returns its path (/aplikacija/rad/<id>) once the editor can be written in.
+ * the work; returns its path (/aplikacija/student/radni-prostor/<id>) once the editor can be written in.
  */
 export async function enrolAndStartWork(student: Page, code: string, assignmentId: string) {
-  await student.goto(app('/upis'));
+  await student.goto(app('/student/upis-u-kolegij'));
   await student.getByLabel('Kod kolegija').fill(code);
   await student.getByRole('button', { name: 'Upiši', exact: true }).click();
   // The enrolment leads to the assignment's notice (/zadatak/<id>); the editor opens only after
   // the student acknowledges what is recorded.
-  await expect(student).toHaveURL(`${webOrigin}${app(`/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
+  await expect(student).toHaveURL(`${webOrigin}${app(`/student/zadatak/${assignmentId}`)}`, { timeout: 30_000 });
   await student.getByRole('checkbox', { name: /Pročitao\/la sam obavijest/ }).check();
   await student.getByRole('button', { name: 'Potvrdi i otvori editor', exact: true }).click();
   // After the acknowledgment the app goes on to the editor by itself; the "Otvori editor" link
   // is only there when it stays on the notice, so it is used only if it is shown.
   await student.getByRole('link', { name: 'Otvori editor', exact: true }).click({ timeout: 3_000 }).catch(() => undefined);
-  const workPath = app(`/rad/${assignmentId}`);
+  const workPath = app(`/student/radni-prostor/${assignmentId}`);
   await expect(student).toHaveURL(`${webOrigin}${workPath}`, { timeout: 30_000 });
   // A new assignment has no work yet: "Započni rad" on its page makes it (one work per student
   // and assignment) and only the server's answer opens the editor.
@@ -87,8 +87,8 @@ export async function enrolAndStartWork(student: Page, code: string, assignmentI
  * INT-03's own course: its name starts with this prefix and goes on with the run's time, so the
  * newest one sorts last and INT-04 finds the submission of the latest INT-03 on the same database.
  */
-export const INT03_COURSE_PREFIX = 'Izmišljeni seminar INT-03 ';
+export const INT03_COURSE_PREFIX = 'Ogledni seminar INT-03 ';
 export const int03Names = (startedAt: Date, runId: string) => {
   const stamp = `${startedAt.toISOString()} ${runId.slice(0, 8)}`;
-  return { courseName: `${INT03_COURSE_PREFIX}${stamp}`, title: `Izmišljeni seminarski rad INT-03 ${stamp}` };
+  return { courseName: `${INT03_COURSE_PREFIX}${stamp}`, title: `Ogledni seminarski rad INT-03 ${stamp}` };
 };

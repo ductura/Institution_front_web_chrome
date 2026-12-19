@@ -61,13 +61,15 @@ export function legacyAuthRedirects(): Redirect[] {
  *
  * WEB-KORIJEN-PREUSMJERI: a standalone Vercel deployment (staging) has no edge and no preloader,
  * so "/" had no page (404), yet sign-out ends there (OIDC_POST_LOGOUT_REDIRECT_URI = APP_ORIGIN
- * + "/"). Only there, and only the exact root, goes to "/aplikacija". Elsewhere "/" stays the
- * preloader's (behind the edge, and in e2e, where sign-out must leave for it). Not permanent, so
- * a later root page is not shadowed by a cached redirect.
+ * + "/"). Only there, and only the exact root, goes to the public landing at
+ * "/aplikacija/naslovnica". Sending it to the protected app root would start AAI
+ * sign-in again immediately after sign-out. Successful sign-in still returns to "/aplikacija/",
+ * where the host chooses the role's workspace. Elsewhere "/" stays the preloader's (behind the
+ * edge, and in e2e). Not permanent, so a later root page is not shadowed by a cached redirect.
  */
 export function institutionRedirects(standalone = false): Redirect[] {
   const rules: Redirect[] = [{ source: "/prijava", destination: "/aplikacija/prijava", basePath: false, permanent: false }];
-  if (standalone) rules.push({ source: "/", destination: "/aplikacija", basePath: false, permanent: false });
+  if (standalone) rules.push({ source: "/", destination: `${BASE_PATH}/naslovnica`, basePath: false, permanent: false });
   return rules;
 }
 

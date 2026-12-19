@@ -16,18 +16,18 @@ export type BrowserErrorClass = (typeof BROWSER_ERROR_CLASSES)[number];
 export const PAGE_CODES: Readonly<Record<string, string>> = Object.freeze({
   "/": "home",
   "/kako-radi": "how_it_works",
-  "/rad": "work",
-  "/upis": "enroll",
-  "/zadaci": "assignments",
-  "/zadaci/kolegiji": "assignment_courses",
-  "/zadaci/radovi": "assignment_works",
-  "/nastavnik": "teacher",
+  "/student/nastavi-pisati": "work",
+  "/student/upis-u-kolegij": "enroll",
+  "/student/moji-zadaci": "assignments",
+  "/student/moji-kolegiji": "assignment_courses",
+  "/student/moji-radovi": "assignment_works",
+  "/nastavnik/moji-kolegiji": "teacher",
   "/nastavnik/brz-put": "teacher_fast_path",
-  "/nastavnik/mentorstva": "teacher_mentorships",
-  "/ustanova": "institution",
+  "/nastavnik/radovi-uz-mentora": "teacher_mentorships",
+  "/ustanova/pregled": "institution",
   "/ustanova/kolegiji": "institution_courses",
   "/ustanova/korisnici": "institution_users",
-  "/ustanova/pravila": "institution_rules",
+  "/ustanova/pravila-fakulteta": "institution_rules",
 });
 
 export type BrowserErrorRecord = {

@@ -43,16 +43,21 @@ export default function DeadlinesCalendarPage() {
     body = (
       <div>
         <p role="status">{homeText.signedOut}</p>
-        <p><a className="btn" href={signInHref(appHref(base, "/zadaci/rokovi-kalendar"))}>{homeText.signIn}</a></p>
+        <p><a className="btn" href={signInHref(appHref(base, "/student/rokovi-u-kalendar"))}>{homeText.signIn}</a></p>
       </div>
     );
   } else if (read.kind === "denied") body = <StudentDenied base={base} />;
   else if (read.kind === "unavailable") {
     body = <LoadAlert title={homeText.errorHeading} body={homeText.errorBody} retry={{ label: homeText.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
-  } else body = <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />;
+  } else body = (
+    <>
+      <DeadlinesExport rows={flatRows(read.courses, read.states, null)} />
+      <p><a href={appHref(base, "/student/moj-tjedan")}>{t.week}</a></p>
+    </>
+  );
 
   return (
-    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/zadaci"), label: t.back }}>
+    <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
       {body}
     </PageFrame>
   );

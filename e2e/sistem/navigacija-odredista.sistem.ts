@@ -37,16 +37,16 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
     account: 'demo-student',
     home: demoStudentHome,
     rows: [
-      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Vaš studentski prostor' },
-      { link: 'Moji kolegiji', path: app('/zadaci/kolegiji'), heading: 'Moji kolegiji' },
-      { link: 'Moji radovi', path: app('/zadaci/radovi'), heading: 'Moji radovi' },
+      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Moji zadaci' },
+      { link: 'Moji kolegiji', path: app('/student/moji-kolegiji'), heading: 'Moji kolegiji' },
+      { link: 'Moji radovi', path: app('/student/moji-radovi'), heading: 'Moji radovi' },
       // "Nastavi pisati" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
-      { link: 'Nastavi pisati', path: new RegExp(`^${appBase}/rad(/[^/]+)?$`), heading: /\S/ },
-      { link: 'Upis u kolegij', path: app('/upis'), heading: 'Upiši kolegij', more: true },
-      { link: 'Upitnici', path: app('/zadaci/upitnici'), heading: 'Upitnici', more: true },
-      { link: 'Gradivo za kodiranje', path: app('/zadaci/gradivo-kodiranja'), heading: 'Gradivo za kodiranje', more: true },
-      { link: 'Izvoz kodiranja', path: app('/zadaci/kodiranje-izvoz'), heading: 'Izvoz kodiranja', more: true },
-      { link: 'Dnevnik prakse', path: app('/zadaci/dnevnik-prakse'), heading: 'Dnevnik prakse', more: true },
+      { link: 'Nastavi pisati', path: new RegExp(`^${appBase}/student/nastavi-pisati(/[^/]+)?$`), heading: /\S/ },
+      { link: 'Upis u kolegij', path: app('/student/upis-u-kolegij'), heading: 'Upiši kolegij', more: true },
+      { link: 'Upitnici', path: app('/student/upitnici'), heading: 'Upitnici', more: true },
+      { link: 'Gradivo za kodiranje', path: app('/student/gradivo-za-kodiranje'), heading: 'Gradivo za kodiranje', more: true },
+      { link: 'Izvoz kodiranja', path: app('/student/izvoz-kodiranja'), heading: 'Izvoz kodiranja', more: true },
+      { link: 'Dnevnik prakse', path: app('/student/dnevnik-prakse'), heading: 'Dnevnik prakse', more: true },
       ...SHELL,
     ],
   },
@@ -58,8 +58,8 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
     rows: [
       { link: 'Moji kolegiji', path: demoTeacherHome, heading: 'Moji kolegiji' },
       { link: 'Brz put', path: app('/nastavnik/brz-put'), heading: 'Brz put' },
-      { link: 'Radovi uz mentora', path: app('/nastavnik/mentorstva'), heading: 'Radovi uz mentora' },
-      { link: 'Zbirni', path: app('/nastavnik/zbirni'), heading: 'Zbirni pregled' },
+      { link: 'Radovi uz mentora', path: app('/nastavnik/radovi-uz-mentora'), heading: 'Radovi uz mentora' },
+      { link: 'Zbirni', path: app('/nastavnik/zbirni-pregled'), heading: 'Zbirni pregled' },
       ...SHELL,
     ],
   },
@@ -137,8 +137,12 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
         }
       }
       await test.step('Prijava', async () => {
-        await page.getByRole('banner').getByRole('link', { name: 'Prijava', exact: true }).click();
-        await expect(page).toHaveURL((url) => url.origin === webOrigin && (url.pathname === '/ulaz' || url.pathname === app('/prijava')), { timeout: OPEN_MS });
+        const signIn = page.getByRole('banner').getByRole('link', { name: 'Prijava', exact: true });
+        // The public link must work on the standalone host too, where /ulaz does not exist.
+        // Waiting only for the final screen would also accept the old intermediate entry.
+        await expect(signIn).toHaveAttribute('href', app('/prijava'));
+        await signIn.click();
+        await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/prijava'), { timeout: OPEN_MS });
       });
       for (const row of LANDING_FOOTER) {
         await test.step(row.link, async () => {

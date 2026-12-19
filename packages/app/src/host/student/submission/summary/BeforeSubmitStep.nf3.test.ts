@@ -19,7 +19,7 @@ const WORK = { documentId: "izmisljeni-dokument-1", revision: 3 };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../../../../../../../src/client/online-status.ts", () => ({ useOnline: () => true }));
 vi.mock("../../../../../../../src/components/student/Submission.tsx", () => ({
-  readWork: async () => ({ kind: "ready", ...WORK, nodes: [{ children: [{ text: "Izmišljen tekst rada." }] }] }),
+  readWork: async () => ({ kind: "ready", ...WORK, nodes: [{ children: [{ text: "Ogledni tekst rada." }] }] }),
 }));
 vi.mock("../../../../../../../src/client/process-summary.ts", () => ({ fetchProcessSummary: async () => ({ kind: "error" }) }));
 vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false }));
@@ -38,7 +38,7 @@ async function mount(state: unknown, hasNewer: (documentId: string) => Promise<b
   root = createRoot(host);
   await act(async () => {
     root?.render(h(BeforeSubmitStep, {
-      assignmentId: ASSIGNMENT, stage: { kind: "open" } as never, hrefOf: (p: string) => p, workHref: "/rad/x",
+      assignmentId: ASSIGNMENT, stage: { kind: "open" } as never, hrefOf: (p: string) => p, workHref: "/student/radni-prostor/x",
       onSignIn: () => undefined, declarationGate: gateServer(() => state).read, hasNewer,
     }));
   });
@@ -64,7 +64,7 @@ describe("step 3: a newer version on this device (PR-10)", () => {
     await act(async () => radio(host, "confirmed").click());
     expect(nextButton(host).hasAttribute("aria-disabled")).toBe(false);
     await act(async () => nextButton(host).click());
-    expect(push).toHaveBeenCalledWith(`/rad/${ASSIGNMENT}/predaja/slanje`);
+    expect(push).toHaveBeenCalledWith(`/student/radni-prostor/${ASSIGNMENT}/predaja/slanje`);
     expect(takeChoice(ASSIGNMENT, WORK)).toBe("confirmed");
     expect(takeChoice(ASSIGNMENT, WORK)).toBeNull();
   });
@@ -77,7 +77,7 @@ describe("step 3: a newer version on this device (PR-10)", () => {
   });
 
   it("a read of the device that fails never holds the submission", async () => {
-    const host = await mount(CONFIRMED, async () => { throw new Error("izmišljen kvar"); });
+    const host = await mount(CONFIRMED, async () => { throw new Error("ogledni kvar"); });
     expect(host.textContent).not.toContain(submitText.newer.title);
     expect(nextButton(host).hasAttribute("aria-disabled")).toBe(false);
   });

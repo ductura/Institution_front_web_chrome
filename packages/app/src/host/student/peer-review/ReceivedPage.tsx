@@ -6,6 +6,7 @@ import { Card } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { AuthorResponse } from "./AuthorResponse";
 import { Denied, Lines, Marks, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
 import { dayLabel, inSentOrder } from "./model";
@@ -20,9 +21,15 @@ const defaultCall = (): Api => createApi();
  * them and never with a number, a mark or an order of quality; they come in the order they were sent. A withdrawn
  * review is not in the answer. `call` is for tests.
  */
-export default function ReceivedPage({ assignmentId, call = defaultCall }: { assignmentId: string; call?: () => Api }) {
+type Props = { assignmentId: string; call?: () => Api };
+
+export default function ReceivedPage(props: Props) {
+  return <ReceivedReviews key={props.assignmentId} {...props} />;
+}
+
+function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/primljene`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`);
   const [read, setRead] = useState<Read<ReceivedView> | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -41,7 +48,7 @@ export default function ReceivedPage({ assignmentId, call = defaultCall }: { ass
   if (read?.kind === "denied") return <Denied />;
   const frame = (children: ReactNode) => (
     <PeerFrame title={t.received.title} lede={t.received.lead}
-      back={{ href: appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`), label: t.received.linkToList }}>{children}</PeerFrame>
+      back={{ href: appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`), label: t.received.linkToList }}>{children}</PeerFrame>
   );
   const pending = notAnswer(read, t.received.review, retry);
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
@@ -68,6 +75,7 @@ export default function ReceivedPage({ assignmentId, call = defaultCall }: { ass
               </section>
             )}
           </div>
+          {review.moderated && <AuthorResponse assignmentId={assignmentId} review={review} call={call} here={here} />}
         </Card>
       ))}
     </>,

@@ -1,5 +1,5 @@
-// ED-16 (NF2-P14): one way into the work's history, "Povijest i usporedba". The Prikaz menu item, the
-// Raspored menu and Ctrl+K open the same dialog: the list "Verzije rada (n)", one version only for
+// ED-16 (NF2-P14): "Povijest rada". The Prikaz menu item and Ctrl+K open
+// the same dialog: the list "Poslane verzije", one version only for
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
@@ -19,8 +19,8 @@ const FULL: Version[] = [
 ];
 const versions = (list: Version[]): Reply => ({ status: 200, json: { versions: list, nextBeforeRevision: null } });
 const DOCUMENT = (revision: number) => JSON.stringify({ schemaVersion: 2, nodes: [
-  { type: "heading", children: [{ type: "text", text: "Izmišljeni uvod" }] },
-  { type: "paragraph", children: [{ type: "text", text: `Izmišljeni odlomak verzije ${revision}.` }] },
+  { type: "heading", children: [{ type: "text", text: "Ogledni uvod" }] },
+  { type: "paragraph", children: [{ type: "text", text: `Ogledni odlomak verzije ${revision}.` }] },
 ] });
 
 async function server(page: Page, answer: Answer) {
@@ -44,7 +44,7 @@ async function server(page: Page, answer: Answer) {
     if (req.method() === "GET" && path.endsWith("/compare")) {
       const url = new URL(req.url());
       return route.fulfill({ json: { from: Number(url.searchParams.get("from")), to: Number(url.searchParams.get("to")),
-        blocks: [{ kind: "paragraph", change: "added", text: "Izmišljeni novi odlomak." }] } });
+        blocks: [{ kind: "paragraph", change: "added", text: "Ogledni novi odlomak." }] } });
     }
     const result = generated.answer("student", req.method(), path);
     if (result === "hang") return undefined;
@@ -56,7 +56,7 @@ async function server(page: Page, answer: Answer) {
 async function openEditor(page: Page, now: Reply) {
   const answer: Answer = { now };
   const asked = await server(page, answer);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
@@ -90,26 +90,30 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       const { dialog } = await openEditor(page, versions(FULL));
       await setTheme(page, theme);
       await openHistory(page);
-      await expect(dialog.getByRole("heading", { name: "Povijest i usporedba" })).toBeVisible();
-      await expect(dialog.getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
-      const rows = dialog.getByRole("listitem");
+      await expect(dialog.getByRole("heading", { name: "Povijest rada" })).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
+      const rows = dialog.getByRole("region", { name: "Poslane verzije" }).getByRole("listitem");
       await expect(rows).toHaveCount(3);
       await expect(rows.nth(0)).toContainText("Predaja 2");
       await expect(rows.nth(1)).toContainText("Verzija 3");
       await expect(rows.nth(2)).toContainText("Predaja 1");
+      await dialog.getByRole("button", { name: "Usporedi verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Usporedba poslanih verzija" })).toBeVisible();
-      await expect(dialog.getByText("Izmišljeni novi odlomak.")).toBeVisible();
+      await expect(dialog.getByText("Ogledni novi odlomak.")).toBeVisible();
       await axe(page, info, `work-history-list-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);
 
       const first = rows.nth(1).getByRole("button", { name: /^Verzija 3/ });
       await first.focus();
       await page.keyboard.press("Enter");
+      await expect(dialog.getByRole("heading", { name: "Usporedba s točkom „Verzija 3”" })).toBeVisible();
+      await dialog.getByRole("button", { name: "Tekst verzije" }).click();
       await expect(dialog.getByRole("heading", { name: "Verzija 3, samo za čitanje" })).toBeVisible();
-      await expect(dialog.getByText("Izmišljeni odlomak verzije 3.")).toBeVisible();
+      await expect(dialog.getByText("Ogledni odlomak verzije 3.")).toBeVisible();
       await axe(page, info, `work-history-version-${width}-${theme}`);
       await press(page, "Natrag na popis");
-      await expect(dialog.getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
+      await expect(rows).toHaveCount(3);
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
     });
@@ -123,7 +127,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       const before = asked.length;
       answer.now = versions([]);
       await press(page, "Pokušaj ponovno");
-      await expect(dialog.getByText("Još nema verzija. Prva se pojavi nakon prvog spremanja rada.")).toBeVisible();
+      await expect(dialog.getByText("Nema poslanih verzija.")).toBeVisible();
       expect(asked.length).toBe(before + 1);
     });
   });
@@ -141,15 +145,18 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
   test("with one sent version there is nothing to compare", async ({ page }) => {
     const { dialog } = await openEditor(page, versions([FULL[0]!, FULL[1]!]));
     await openHistory(page);
-    await expect(dialog.getByRole("heading", { name: "Verzije rada (2)" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
+    await expect(dialog.getByRole("listitem")).toHaveCount(2);
+    await dialog.getByRole("button", { name: "Usporedi verzije" }).click();
     await expect(dialog.getByText("Za usporedbu su potrebne dvije poslane verzije.", { exact: false })).toBeVisible();
     await expect(dialog.getByRole("combobox")).toHaveCount(0);
   });
 
-  test("the top bar's Povijest and Ctrl+K open the same dialog", async ({ page }) => {
+  test("Prikaz, Povijest rada and Ctrl+K open the same dialog (ED-TRAKA-GORE: Povijest left the top bar for Prikaz)", async ({ page }) => {
     const { dialog } = await openEditor(page, versions(FULL));
-    await page.locator("[data-editor-chrome] header").getByRole("button", { name: "Povijest", exact: true }).click();
-    await expect(dialog.getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
+    await openHistory(page);
+    await expect(dialog.getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
+    await expect(dialog.getByRole("listitem")).toHaveCount(3);
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
 
@@ -159,6 +166,7 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await expect(palette).toBeVisible();
     await page.keyboard.type("Povijest rada");
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog").getByRole("heading", { name: "Verzije rada (3)" })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Poslane verzije" })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(3);
   });
 });

@@ -11,7 +11,7 @@ import { stateOf } from "../../../../../../src/components/editor/EditorToolbarFo
 import { EditorToolbarHost } from "./EditorToolbarHost";
 import { toolbarBehaviourHr as t } from "./messages.hr";
 import {
-  applyZoom, cursorPlaceOf, hiddenContextActions, insertDictatedPhrase, quickMoreItems, runContextAction, textSizeItems,
+  applyZoom, cursorPlaceOf, hiddenContextActions, insertDictatedPhrase, runContextAction, textSizeItems,
   toolbarCommands, toolbarStateOf,
 } from "./StudentToolbar";
 import { DEFAULT_PREFS } from "./toolbar-prefs";
@@ -121,8 +121,10 @@ describe("text size on the screen", () => {
       { id: "textSmaller", label: t.textSmaller, disabled: false },
       { id: "textLarger", label: `${t.textLarger} (100 %)`, disabled: false },
     ]);
-    expect(textSizeItems(0.9)[0]!.disabled).toBe(true);
-    expect(textSizeItems(1.5)[1]!.disabled).toBe(true);
+    expect(textSizeItems(0.85)[0]!.disabled).toBe(true);
+    expect(textSizeItems(0.9)[0]!.disabled).toBe(false);
+    expect(textSizeItems(1.7)[1]!.disabled).toBe(true);
+    expect(textSizeItems(1.5)[1]!.disabled).toBe(false);
   });
 
   it("puts the size on <html> and leaves no trace at 100 %", () => {
@@ -133,27 +135,6 @@ describe("text size on the screen", () => {
     applyZoom(1, root);
     expect(root.hasAttribute("data-text-size")).toBe(false);
     expect(root.style.getPropertyValue("--tz")).toBe("");
-  });
-});
-
-describe("Brzi alati on a phone", () => {
-  it("offers all quick menus in Više, with redo disabled until there is an edit to restore", () => {
-    const e = editorWith([p("Odlomak.")]);
-    expect(quickMoreItems(stateOf(e))).toEqual([
-      { id: "insert", label: t.mobileInsert, disabled: false },
-      { id: "edit", label: t.mobileEdit, disabled: false },
-      { id: "special", label: t.mobileSpecial, disabled: false },
-      { id: "redo", label: t.mobileRedo, disabled: true },
-      { id: "bold", label: t.mobileBold, disabled: false },
-      { id: "italic", label: t.mobileItalic, disabled: false },
-      { id: "commands", label: t.mobileCommands, disabled: false },
-    ]);
-    e.commands.setTextSelection({ from: 1, to: 4 });
-    toolbarCommands(e).toggleBold();
-    toolbarCommands(e).undo();
-    toolbarCommands(e).toggleItalic();
-    const items = quickMoreItems(stateOf(e));
-    expect(items.find((i) => i.id === "italic")!.label).toBe(`✓ ${t.mobileItalic}`);
   });
 });
 

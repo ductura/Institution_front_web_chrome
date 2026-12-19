@@ -4,3 +4,5 @@ section.roomy:first-of-type { padding-block-start: 12px; }
 /* Daniel 9. 12.: "Kako je rad nastao" across the whole page above the summary; the map and the record's limits in one column. */
 .span { grid-column: 1 / -1; min-width: 0; }
 .side { min-width: 0; display: grid; gap: 18px; align-content: start; }
+/* DIZ-MIRNO-SAZETAK: the state of the record, the page's one highlighted surface, sits clear above the sections. */
+.state { margin-block: 4px 8px; }

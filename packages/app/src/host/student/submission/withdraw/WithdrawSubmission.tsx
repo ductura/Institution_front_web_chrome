@@ -44,7 +44,7 @@ const UNKNOWN_CONTEXT: Omit<WithdrawContext, "now"> = { allowed: null, deadline:
 
 export default function WithdrawSubmission({ assignmentId, call = defaultCall, context = UNKNOWN_CONTEXT, workHref, onWithdrawn }: WithdrawSubmissionProps) {
   const { base } = useHost();
-  const here = appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
+  const here = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
   const [read, setRead] = useState<StateRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [asking, setAsking] = useState(false);

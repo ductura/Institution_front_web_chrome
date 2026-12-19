@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { Editor, getSchema } from "@tiptap/core";
+import { Fragment } from "@tiptap/pm/model";
 import { EditorState, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
@@ -57,7 +58,7 @@ async function run(edit: (state: () => EditorState, record: (tr: Transaction) =>
 describe("capture and replay of a v4 work", () => {
   it("text, marks with attributes, a code block, an inline formula", async () => {
     const { built, replayed } = await run((state, record) => {
-      record(state().tr.insertText("Izmišljeni tekst", 1));
+      record(state().tr.insertText("Sintetični tekst", 1));
       record(state().tr.addMark(1, 6, state().schema.marks.highlight!.create({ color: "#f2d24b" })));
       record(state().tr.addMark(7, 10, state().schema.marks.lang!.create({ lang: "en" })));
       record(state().tr.addMark(7, 10, state().schema.marks.sup!.create()));
@@ -67,6 +68,43 @@ describe("capture and replay of a v4 work", () => {
     expect(built.segment.captureContext.transactionFormat).toBe(EDIT_STEP_FORMAT_V4);
     expect(await verifyCanonicalEvidencePayloadV2(built.bytes, EDIT_STEP_FORMAT_V4)).toMatchObject({ ok: true });
     expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+  });
+
+  it("a typed @-query replaced by a citation and its space (an inline slice that starts with an atom)", async () => {
+    const source = {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", type: "book", title: "Sintetična knjiga", year: 2021,
+      authors: [{ kind: "person", family: "Sintetična", given: "Ana" }], place: "Zagreb", publisher: "Sintetična naklada",
+    };
+    const { built, replayed } = await run((state, record) => {
+      record(state().tr.setDocAttribute("sources", [source]));
+      record(state().tr.insertText("Sintetični tekst @Izm", 1));
+      const end = 1 + "Sintetični tekst @Izm".length;
+      const citation = state().schema.nodes.citation!.create({ sourceId: source.id, locator: null });
+      record(state().tr.replaceWith(end - 4, end, Fragment.fromArray([citation, state().schema.text(" ")])));
+      record(state().tr.insertText("dalje.", end - 4 + 2));
+    });
+    const last = built.segment.events.at(-2)!.steps as { slice?: { content: Record<string, unknown>[] } }[];
+    expect(last.at(-1)!.slice!.content).toEqual([{ type: "citation", sourceId: source.id }, { type: "text", text: " " }]);
+    expect(await verifyCanonicalEvidencePayloadV2(built.bytes, EDIT_STEP_FORMAT_V4)).toMatchObject({ ok: true });
+    expect(replayed).toEqual({ ok: true, canonicalDocument: new TextDecoder().decode(built.document), documentSha256: built.segment.finalDocumentHash });
+  });
+
+  it("replays adding and partially removing underline from revision zero", async () => {
+    const { built, replayed } = await run((state, record) => {
+      record(state().tr.insertText("Čitač", 1));
+      const mark = state().schema.marks.underline!.create();
+      record(state().tr.addMark(1, 6, mark));
+      record(state().tr.removeMark(3, 6, mark));
+    });
+    const steps = built.segment.events.flatMap((event) => event.steps);
+    expect(steps).toContainEqual({ stepType: "addMark", from: 1, to: 6, mark: { type: "underline" } });
+    expect(steps).toContainEqual({ stepType: "removeMark", from: 3, to: 6, mark: { type: "underline" } });
+    const canonicalDocument = new TextDecoder().decode(built.document);
+    expect(JSON.parse(canonicalDocument).nodes[0].children).toEqual([
+      { type: "text", text: "Či", marks: ["underline"] },
+      { type: "text", text: "tač", marks: [] },
+    ]);
+    expect(replayed).toEqual({ ok: true, canonicalDocument, documentSha256: built.segment.finalDocumentHash });
   });
 
   it("an atom block in, one field of it changed, then removed", async () => {
@@ -118,7 +156,7 @@ describe("capture and replay of a v4 work", () => {
   it("a cover set to the one it is is not written, and the rest of the change still is", async () => {
     const { replayed, built } = await run((state, record) => {
       record(state().tr.setDocAttribute("cover", { place: "Zagreb" }));
-      record(state().tr.insertText("Izmišljeni tekst", 1).setDocAttribute("cover", { place: "Zagreb" }));
+      record(state().tr.insertText("Sintetični tekst", 1).setDocAttribute("cover", { place: "Zagreb" }));
       record(state().tr.insertText(" i dalje", 17).setDocAttribute("cover", null).setDocAttribute("cover", { place: "Zagreb" }));
     });
     const kinds = built.segment.events.flatMap((event) => event.steps).map((step) => (step as { stepType: string }).stepType);

@@ -15,7 +15,7 @@ test('naslovi kartica i aria-current na ključnim rutama studenta', async ({ pag
   await expect(page).toHaveTitle('Moji zadaci, Ductura');
   await expect(current).toHaveText('Moji zadaci');
 
-  await page.goto(app('/zadaci/radovi'));
+  await page.goto(app('/student/moji-radovi'));
   await expect(page).toHaveTitle('Moji radovi, Ductura');
   await expect(current).toHaveText('Moji radovi');
 

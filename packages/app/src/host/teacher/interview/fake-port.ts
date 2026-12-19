@@ -1,5 +1,5 @@
 // In-memory stand-in for the teacher's interview routes (WEB-1530); invented ids, text and times only.
-import type { InterviewTeacherPort, InterviewPreparation } from "./port";
+import type { InterviewOutcome, InterviewPreparation, InterviewSuggestions, InterviewTeacherPort } from "./port";
 
 const Q1 = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a61";
 const NOW = "2026-11-22T09:00:00.000Z";
@@ -12,7 +12,13 @@ export const FAKE_PREPARATION: InterviewPreparation = {
   heldOn: null,
 };
 
-export function fakeTeacherPort(initial: InterviewPreparation = FAKE_PREPARATION) {
+export const FAKE_SUGGESTIONS: InterviewSuggestions = {
+  revision: 2,
+  truncated: false,
+  questions: ["Koje ste izvore koristili za drugi odlomak i zašto?", "Kako ste odabrali metodu opisanu u trećem poglavlju?"],
+};
+
+export function fakeTeacherPort(initial: InterviewPreparation = FAKE_PREPARATION, suggestions: InterviewOutcome<InterviewSuggestions> = { kind: "ok", value: FAKE_SUGGESTIONS }) {
   let state: InterviewPreparation = initial;
   let counter = 0;
   const calls: string[] = [];
@@ -38,6 +44,7 @@ export function fakeTeacherPort(initial: InterviewPreparation = FAKE_PREPARATION
       return { kind: "ok", value: state };
     },
     markHeld: async (_id, date) => { calls.push(`held:${date}`); state = { ...state, heldOn: date }; return { kind: "ok", value: state }; },
+    suggest: async () => { calls.push("suggest"); return suggestions; },
     pdf: async () => ({ kind: "ok", value: { filename: "priprema-za-razgovor.pdf", pdfBase64: "JVBERi0=" } }),
   };
   return port;

@@ -9,6 +9,7 @@
 // none of them is shown as "no data". F4-V13-R03: under the editor, "Preuzmi .pptx" and "Preuzmi PDF" (the
 // WEB-V13-IZVOZ buttons), on only while the session holds a verified receipt for the state shown.
 import { useEffect, useState, type ReactNode } from "react";
+import { SavedVersions } from "../../shared/revision-playback/SavedVersions";
 import { Button, Card } from "@ductura/ui";
 import { goToSignIn } from "../../../../../../src/client/api.ts";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
@@ -59,7 +60,7 @@ function SessionWork({ assignmentId, course, title, topBar, length, onRetry, exe
   const submitted = session.phase === "ready" && session.readOnly;
   return (
     <EditorPage course={course} title={title} topBar={topBar} status={<StatusBar save={slidesStatusOf(session)} readOnly={submitted} length={length} />}>
-      <Body session={session} retry={retry} title={title} here={`/rad/${assignmentId}`} assignmentId={assignmentId} />
+      <Body session={session} retry={retry} title={title} here={`/student/radni-prostor/${assignmentId}`} assignmentId={assignmentId} />
       {session.phase === "ready" && !session.snapshot.stopped && exerciseFeedback?.(session.documentId)}
     </EditorPage>
   );
@@ -68,7 +69,7 @@ function SessionWork({ assignmentId, course, title, topBar, length, onRetry, exe
 /** U9 (401): the local changes stay in the journal on this device; sign-in goes through AAI@EduHr and returns to the work. */
 function SignedOut({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
-  useEffect(() => { goToSignIn(appHref(base, `/rad/${encodeURIComponent(assignmentId)}`)); }, [assignmentId, base]);
+  useEffect(() => { goToSignIn(appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}`)); }, [assignmentId, base]);
   return <Card title={sync.signedOutTitle}><p role="status">{sync.signedOutBody}</p></Card>;
 }
 
@@ -91,6 +92,7 @@ function Body({ session, retry, title, here, assignmentId }: { session: SlidesSe
           {session.snapshot.stopped && <LoadAlert body={sync.stoppedNote} />}
           {session.snapshot.refused && <LoadAlert body={sync.refusedNote} />}
           <SlideEditor source={source} onSteps={session.onSteps} unsavedNote={false} />
+          <SavedVersions key={session.documentId} documentId={session.documentId} path={here} kind="slides" />
           <SlidesExport documentId={session.documentId} title={title} confirmed={session.snapshot.receiptVerified} here={here} />
         </>
       );

@@ -6,13 +6,13 @@
 import { Button } from "@ductura/ui";
 import { useMemo, useState } from "react";
 
-import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4Plus } from "../../../../../editor-core/src/document/document/index.ts";
 import type { EvidenceBySource } from "./quote-check";
 import { dismissKey, reviewQuotes } from "./quote-review";
 import { stemHr as t } from "./messages.hr";
 
 export default function QuoteReviewCard({ doc, evidence, dismissed = [], onDismiss }: {
-  doc: CanonicalDocumentV4;
+  doc: CanonicalDocumentV4Plus;
   /** The text of attached proofs and notes by source; null when they cannot be read now. */
   evidence: EvidenceBySource | null;
   dismissed?: readonly string[];

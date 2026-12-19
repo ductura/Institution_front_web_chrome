@@ -24,7 +24,7 @@ const MILESTONE = "00000000-0000-4000-8000-00000000f161";
 const CHAIR = "00000000-0000-4000-8000-0000000000c1";
 const MEMBER = "00000000-0000-4000-8000-0000000000c2";
 const TEACHERS = [
-  { personId: CHAIR, name: { givenName: "Ivana", familyName: "Izmišljena" } },
+  { personId: CHAIR, name: { givenName: "Ivana", familyName: "Ogledna" } },
   { personId: MEMBER, name: { givenName: "Petar", familyName: "Zamišljeni" } },
 ];
 const OTHER_DOC = "izmisljeni-rad-0003"; // the second mentored work of the scenario: not this mentor's to see
@@ -59,7 +59,7 @@ const topicBody = (w: World) => {
   return { state: w.topic.state, current: last, decision: w.topic.decision, history: w.topic.versions };
 };
 const milestoneBody = (w: World) => ({
-  id: MILESTONE, title: "Izmišljena etapa: nacrt poglavlja", description: "", dueAt: "2026-12-01T10:00:00.000Z",
+  id: MILESTONE, title: "Ogledna etapa: nacrt poglavlja", description: "", dueAt: "2026-12-01T10:00:00.000Z",
   state: w.milestone.state, everSubmitted: w.milestone.submittedAt !== null, submittedRevisionId: w.milestone.submittedAt ? 3 : null,
   submittedAt: w.milestone.submittedAt, revisionComment: null, revisionDueAt: null, revisionRequestedAt: null,
   approvedAt: w.milestone.approvedAt, approvalMessage: null,
@@ -67,7 +67,7 @@ const milestoneBody = (w: World) => ({
 const NOW = FIKSNI_DATUM;
 const WHO = "00000000-0000-4000-8000-0000000000a1";
 const formBody = (w: World) => ({
-  code: FORM_CODE, version: 1, title: "Izmišljeni obrazac prijave rada", state: w.form.state, stateFormVersion: w.form.changedAt ? 1 : null,
+  code: FORM_CODE, version: 1, title: "Ogledni obrazac prijave rada", state: w.form.state, stateFormVersion: w.form.changedAt ? 1 : null,
   changedAt: w.form.changedAt, changedBy: w.form.changedAt ? WHO : null, changedByPart: w.form.by,
 });
 const consentBody = (w: World) => ({
@@ -86,8 +86,8 @@ async function serve(page: Page, w: World) {
     const json = (data: unknown, status = 200) => route.fulfill({ status, json: data });
     // The student's mentored work is this one (otherwise the editor hides the thesis panel, DEMO-POP-3).
     if (m === "GET" && path === "/api/v1/student/mentored-assignments") {
-      return json({ assignments: [{ id: T1, mentorshipId: "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2901", title: "Izmišljeni diplomski rad", dueAt: "2027-06-15T21:59:00.000Z",
-        noticeFirst: false, workType: "master_thesis", mentor: { id: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b01", givenName: "Izmišljena", familyName: "Mentorica" }, extendedDueAt: null }] });
+      return json({ assignments: [{ id: T1, mentorshipId: "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2901", title: "Ogledni diplomski rad", dueAt: "2027-06-15T21:59:00.000Z",
+        noticeFirst: false, workType: "master_thesis", mentor: { id: "4f5a6b7c-8d9e-4f0a-9b2c-3d4e5f6a7b01", givenName: "Ogledna", familyName: "Mentorica" }, extendedDueAt: null }] });
     }
     const work = /^\/api\/v1\/works\/([^/]+)\/(.*)$/.exec(path);
     if (work) {
@@ -173,8 +173,8 @@ async function serve(page: Page, w: World) {
     // The faculty's list of theses and the teachers it chooses the committee from (administrator only).
     if (m === "GET" && path === "/api/v1/institution/thesis-overview") {
       if (w.role !== "institution_admin") return json({ code: "forbidden" }, 403);
-      return json({ works: [{ documentId: DOKUMENT_T1, workType: "master_thesis", mentorName: { givenName: "Izmišljena", familyName: "Mentorica" },
-        studentName: { givenName: "Izmišljeni", familyName: "Student" }, stage: "none", defenseAt: null, topicState: "approved", committeeSize: w.committee.members.length }], next: null });
+      return json({ works: [{ documentId: DOKUMENT_T1, workType: "master_thesis", mentorName: { givenName: "Ogledna", familyName: "Mentorica" },
+        studentName: { givenName: "Ogledni", familyName: "Student" }, stage: "none", defenseAt: null, topicState: "approved", committeeSize: w.committee.members.length }], next: null });
     }
     if (m === "GET" && path === "/api/v1/institution/teachers") {
       if (w.role !== "institution_admin") return json({ code: "forbidden" }, 403);
@@ -195,9 +195,9 @@ async function skipGuide(page: Page) {
 async function studentPanel(page: Page, w: World, width = 1250) {
   w.role = "student";
   await page.setViewportSize({ width, height: 900 });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
-  const tab = page.getByRole("tab", { name: "Mentor" });
+  const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: tf.title })).toBeVisible();
@@ -209,13 +209,16 @@ async function adminPage(page: Page, w: World, width = 1250) {
   await page.setViewportSize({ width, height: 900 });
   await page.goto("/aplikacija/ustanova/zavrsni-radovi");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(to.title);
+  await page.getByRole("button", { name: /^Grupiranje:/ }).click();
+  await page.getByRole("button", { name: "Bez grupiranja", exact: true }).click();
   await expect(page.getByRole("table", { name: to.caption })).toBeVisible();
 }
 
 async function mentorPanel(page: Page, w: World, width = 1250) {
   w.role = "teacher";
   await page.setViewportSize({ width, height: 900 });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   // Both mentored works read at once; the second one answers 404 and drops out, so wait until one card is left.
   await expect(page.getByRole("region", { name: tf.title })).toHaveCount(1);
   await expect(page.getByRole("region", { name: tf.title })).toBeVisible();
@@ -240,33 +243,33 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   await mine.getByRole("button", { name: ts.submitFirst }).click();
   await expect(mine.getByText(ts.titleEmpty)).toBeVisible();
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic"))).toEqual([]);
-  await mine.getByLabel(ts.titleLabel).fill("Izmišljena tema: prvi prijedlog");
-  await mine.getByLabel(ts.summaryLabel).fill("Izmišljeni opis teme u dvije rečenice.");
+  await mine.getByLabel(ts.titleLabel).fill("Ogledna tema: prvi prijedlog");
+  await mine.getByLabel(ts.summaryLabel).fill("Ogledni opis teme u dvije rečenice.");
   await mine.getByRole("button", { name: ts.submitFirst }).click();
   await expect(mine.getByTestId("topic-state")).toContainText(ts.states.proposed);
   expect(w.sent.filter((s) => s.method === "PUT" && s.path.endsWith("/thesis-topic")).map((s) => s.body))
-    .toEqual([{ title: "Izmišljena tema: prvi prijedlog", summary: "Izmišljeni opis teme u dvije rečenice." }]);
+    .toEqual([{ title: "Ogledna tema: prvi prijedlog", summary: "Ogledni opis teme u dvije rečenice." }]);
 
   // 2. The mentor returns it: a comment is required, so "Vrati" without one sends nothing.
   await mentorPanel(page, w);
   const decide = mentorTopic(page);
-  await expect(decide.getByRole("heading", { name: "Izmišljena tema: prvi prijedlog" })).toBeVisible();
+  await expect(decide.getByRole("heading", { name: "Ogledna tema: prvi prijedlog" })).toBeVisible();
   await decide.getByRole("button", { name: tm.returnForRework }).click();
   await expect(decide.getByText(tm.commentRequired).first()).toBeVisible();
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision"))).toEqual([]);
-  await decide.getByLabel(tm.commentLabel).fill("Izmišljeni komentar: suziti temu.");
+  await decide.getByLabel(tm.commentLabel).fill("Ogledni komentar: suziti temu.");
   await decide.getByRole("button", { name: tm.returnForRework }).click();
   await expect(decide.getByText(tm.states.returned).first()).toBeVisible();
   expect(w.sent.filter((s) => s.path.endsWith("/thesis-topic/decision")).map((s) => s.body))
-    .toEqual([{ version: 1, decision: "returned", comment: "Izmišljeni komentar: suziti temu." }]);
+    .toEqual([{ version: 1, decision: "returned", comment: "Ogledni komentar: suziti temu." }]);
 
   // 3. The student reads the comment and proposes again (a second version).
   await studentPanel(page, w);
-  await expect(studentTopic(page).getByTestId("topic-comment")).toContainText("Izmišljeni komentar: suziti temu.");
-  await studentTopic(page).getByLabel(ts.titleLabel).fill("Izmišljena tema: suženi prijedlog");
+  await expect(studentTopic(page).getByTestId("topic-comment")).toContainText("Ogledni komentar: suziti temu.");
+  await studentTopic(page).getByLabel(ts.titleLabel).fill("Ogledna tema: suženi prijedlog");
   await studentTopic(page).getByRole("button", { name: ts.submitAgain }).click();
   await expect(studentTopic(page).getByTestId("topic-state")).toContainText(ts.states.proposed);
-  await expect(studentTopic(page).getByTestId("topic-v2")).toContainText("Izmišljena tema: suženi prijedlog");
+  await expect(studentTopic(page).getByTestId("topic-v2")).toContainText("Ogledna tema: suženi prijedlog");
 
   // 4. The mentor approves; the student's form is locked.
   await mentorPanel(page, w);
@@ -299,19 +302,19 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   await expect(forms.getByTestId(`form-${FORM_CODE}`)).toContainText(tf.states.submitted);
   await mentorPanel(page, w);
   const mForms = card(page, tf.title);
-  await mForms.getByLabel(tf.consentComment).fill("Izmišljeni komentar uz suglasnost.");
+  await mForms.getByLabel(tf.consentComment).fill("Ogledni komentar uz suglasnost.");
   await mForms.getByRole("button", { name: tf.give }).click();
   await expect(mForms.getByTestId("consent")).toContainText(tf.consentStates.given);
   await studentPanel(page, w);
   await expect(card(page, tf.title).getByTestId("consent")).toContainText(tf.consentStates.given);
-  await expect(card(page, tf.title).getByTestId("consent")).toContainText("Izmišljeni komentar uz suglasnost.");
+  await expect(card(page, tf.title).getByTestId("consent")).toContainText("Ogledni komentar uz suglasnost.");
   await expect(card(page, tf.title).getByRole("button", { name: tf.withdraw })).toHaveCount(0);
 
   // 7. The administrator names the committee in the faculty's list: a second chair is refused before any request,
   //    the list is saved only on the server's 200, and the list shows the new size.
   await adminPage(page, w);
   await expect(page.getByRole("cell", { name: to.committeeNone })).toBeVisible();
-  await page.getByRole("button", { name: to.openCommitteeFor.replace("{student}", "Izmišljeni Student") }).click();
+  await page.getByRole("button", { name: to.openCommitteeFor.replace("{student}", "Ogledni Student") }).click();
   const editor = page.getByRole("form", { name: tc.editor.title });
   await expect(editor.getByText(tc.editor.empty)).toBeVisible();
   await editor.getByLabel(tc.editor.addLabel).selectOption(CHAIR);
@@ -330,7 +333,7 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
   // The student sees names and roles, no controls.
   await studentPanel(page, w);
   const committee = card(page, tc.title);
-  await expect(committee.getByRole("list", { name: tc.listLabel })).toContainText("Ivana Izmišljena (Predsjednik)");
+  await expect(committee.getByRole("list", { name: tc.listLabel })).toContainText("Ivana Ogledna (Predsjednik)");
   await expect(committee.getByRole("list", { name: tc.listLabel })).toContainText("Petar Zamišljeni (Član)");
   await expect(committee.getByText(tc.noAccessNote)).toBeVisible();
   await expect(committee.getByRole("button")).toHaveCount(0);
@@ -375,11 +378,11 @@ test("the whole flow of a thesis: topic, stage, forms and consent, committee, de
 test("a student reads a topic the mentor decided on while the form was open: 409 refreshes the view", async ({ page }) => {
   const w = newWorld();
   w.topic.state = "proposed";
-  w.topic.versions = [{ version: 1, title: "Izmišljena tema: stari prijedlog", summary: "", proposedAt: NOW }];
+  w.topic.versions = [{ version: 1, title: "Ogledna tema: stari prijedlog", summary: "", proposedAt: NOW }];
   await serve(page, w);
   await studentPanel(page, w);
   const mine = studentTopic(page);
-  await mine.getByLabel(ts.titleLabel).fill("Izmišljena tema: nova verzija");
+  await mine.getByLabel(ts.titleLabel).fill("Ogledna tema: nova verzija");
   // The mentor approves between the student's read and send.
   w.topic.state = "approved";
   w.topic.decision = { version: 1, decision: "approved", comment: null, decidedAt: NOW, decidedByPart: "mentor" };

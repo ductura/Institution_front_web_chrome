@@ -6,6 +6,7 @@ import { appHref } from "../../../../../src/components/shell/nav.ts";
 
 import { useLocale } from "../../../src/i18n";
 import { useHost } from "../../../src/host/context";
+import BarrierReport from "./BarrierReport";
 import { COMPLIANCE, ENFORCEMENT_BODY, STATEMENT_PREPARED, statementEn, statementHr } from "./statement";
 import styles from "./statement.module.css";
 
@@ -22,7 +23,7 @@ export default function AccessibilityStatement() {
   const body = ENFORCEMENT_BODY;
   const [before = "", after = ""] = t.preparation.prepared.split("{date}");
   return (
-    <main id="sadrzaj" tabIndex={-1} className={`page ${styles.statement}`}>
+    <main id="sadrzaj" tabIndex={-1} className={`page ${styles.statement}`} data-page="true">
       <PageFrame title={t.title} lede={t.intro} back={{ href: appHref(base, "/"), label: t.home }}>
         <Card title={t.status.heading} level={2}>
           <p>{t.scope}</p>
@@ -55,6 +56,8 @@ export default function AccessibilityStatement() {
         <Card title={t.feedback.heading} level={2}>
           <p>{t.feedback.text}</p>
         </Card>
+
+        <BarrierReport text={t.barrier} />
 
         <Card title={t.enforcement.heading} level={2}>
           <p>{t.enforcement.text}</p>

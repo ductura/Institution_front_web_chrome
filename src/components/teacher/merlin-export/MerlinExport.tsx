@@ -10,6 +10,7 @@ import {
   type MerlinExtensionReason, type MerlinPackage, type MerlinRow, type PackageView,
 } from "../../../client/merlin-export.ts";
 import { formatDateTimeHr } from "../../../lib/i18n/hr.ts";
+import { scheduleQueuedRead } from "./queued-read.ts";
 import { messagesHr } from "../../../lib/i18n/messages.hr.ts";
 import LoadAlert from "../../shell/LoadAlert.tsx";
 
@@ -130,8 +131,7 @@ export default function MerlinExport({
   // A queued package is read again until it is no longer queued.
   useEffect(() => {
     if (pkg === null || pkg.state !== "queued") return;
-    const timer = setTimeout(() => void refresh(pkg.id), POLL_MS);
-    return () => clearTimeout(timer);
+    return scheduleQueuedRead(() => void refresh(pkg.id), POLL_MS);
   }, [pkg]);
 
   // A ready package turns expired on screen when its expiry passes.

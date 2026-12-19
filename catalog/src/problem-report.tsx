@@ -29,13 +29,13 @@ const form = (view: ProblemReportFormView, description = "") => (
 export const problemReportEntries = {
   ProblemReportForm: {
     prazno: () => form(BASE),
-    učitavanje: () => form({ ...BASE, status: "Šaljem prijavu.", button: { label: "Pošalji prijavu", disabled: true } }, "Izmišljeni opis: gumb ne reagira."),
+    učitavanje: () => form({ ...BASE, status: "Šaljem prijavu.", button: { label: "Pošalji prijavu", disabled: true } }, "Ogledni opis: gumb ne reagira."),
     greška: () => form({
       ...BASE, check: "Upišite opis problema.",
       alert: "Prijava nije poslana. Opis je ostao u obrascu. Ductura nije potvrdila primitak prijave. Pokušajte ponovno za nekoliko minuta.",
       button: { label: "Pokušaj ponovno", disabled: false },
     }),
-    puno: () => form({ ...BASE, counter: "33 od 1000 znakova" }, "Izmišljeni opis: gumb ne reagira."),
+    puno: () => form({ ...BASE, counter: "33 od 1000 znakova" }, "Ogledni opis: gumb ne reagira."),
     onemogućeno: () => form({ ...BASE, sent: ["Broj prijave: PR-0A1B2C3D4E", "Broj prijave navedite ako se javite istim povodom."], button: null }),
   } satisfies Record<CatalogState, () => ReactNode>,
 };

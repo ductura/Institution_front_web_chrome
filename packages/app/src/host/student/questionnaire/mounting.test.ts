@@ -6,7 +6,7 @@ import { resolve } from "../../../routes";
 
 // WEB-V18-UPITNIK-ISPUNJAVANJE: the screen is reachable: the route table resolves the path for a student (and
 // only for a student), and the Next page of that path mounts the page.
-const PATH = "/zadaci/upitnici";
+const PATH = "/student/upitnici";
 
 describe("the questionnaire page is mounted", () => {
   it("the route table opens it for a student only", () => {
@@ -14,7 +14,7 @@ describe("the questionnaire page is mounted", () => {
     expect(resolve(PATH, "teacher")).not.toMatchObject({ kind: "page" });
   });
   it("the Next page renders QuestionnairePage", () => {
-    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/zadaci/upitnici/page.tsx"), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/student/upitnici/page.tsx"), "utf8");
     expect(page).toContain("QuestionnairePage");
   });
 });

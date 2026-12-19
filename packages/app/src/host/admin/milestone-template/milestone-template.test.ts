@@ -48,14 +48,14 @@ describe("model predloška etapa", () => {
 
 describe("ruta /ustanova/etape", () => {
   it("vidi je samo administrator; ostali odlaze na svoj početak", () => {
-    expect(PAGES.some((p) => p.path === "/ustanova/etape")).toBe(true);
-    expect(resolve("/ustanova/etape", "admin").kind).toBe("page");
-    expect(resolve("/ustanova/etape", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-    expect(resolve("/ustanova/etape", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
-    expect(resolve("/ustanova/etape", null)).toEqual({ kind: "redirect", to: "/" });
+    expect(PAGES.some((p) => p.path === "/ustanova/predlozak-etapa")).toBe(true);
+    expect(resolve("/ustanova/predlozak-etapa", "admin").kind).toBe("page");
+    expect(resolve("/ustanova/predlozak-etapa", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+    expect(resolve("/ustanova/predlozak-etapa", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
+    expect(resolve("/ustanova/predlozak-etapa", null)).toEqual({ kind: "redirect", to: "/" });
   });
   it("stranica je montirana u app/(host)", () => {
-    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/etape/page.tsx"), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/ustanova/predlozak-etapa/page.tsx"), "utf8");
     expect(page).toContain("admin/milestone-template/routes");
   });
 });

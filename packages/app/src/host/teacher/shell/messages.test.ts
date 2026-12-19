@@ -10,7 +10,7 @@ import { shellMessagesFor } from "./messages";
 describe("teacher shell texts (WEB-2141)", () => {
   it("name the summary 'Zbirni' and the drawer button 'Izbornik' for the teacher only", () => {
     const teacher = shellMessagesFor(messagesHr, "teacher");
-    expect(navFor("teacher", teacher).map((i) => i.label)).toEqual(["Moji kolegiji", "Brz put", "Radovi uz mentora", "Zbirni"]);
+    expect(navFor("teacher", teacher).map((i) => i.label)).toEqual(["Moji kolegiji", "Brz put", "Radovi uz mentora", "Zbirni", "Kalendar"]);
     expect(teacher.shell.openNav).toBe("Izbornik");
     expect(teacher.shell.closeNav).toBe("Izbornik");
     expect(shellMessagesFor(messagesHr, "student")).toBe(messagesHr);

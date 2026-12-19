@@ -23,8 +23,8 @@ const para = (text: string) => ({ type: "paragraph", attrs: { nodeId: id() }, co
 const DOC = {
   type: "doc",
   content: [
-    heading(1, "Izmišljeni vrtovi"),
-    heading(2, "Uvod"), para("Rad opisuje izmišljene vrtove. Druga rečenica."),
+    heading(1, "Ogledni vrtovi"),
+    heading(2, "Uvod"), para("Rad opisuje ogledne vrtove. Druga rečenica."),
     heading(3, "Pozadina"), para("Ovo je potpoglavlje."),
     heading(2, "Rezultati"), heading(3, "Mjerenja"), para("Potvrđujemo H2 i H1 u mjerenjima."),
   ],
@@ -57,9 +57,9 @@ describe("ED-113 Kostur za obranu (panel)", () => {
     expect(document.body.textContent).toContain(t.empty);
     await click(t.make);
     const text = area().value;
-    expect(text).toContain("1. Naslov i tema\n   Izmišljeni vrtovi");
+    expect(text).toContain("1. Naslov i tema\n   Ogledni vrtovi");
     expect(text).toContain("2. Pitanje rada\n   Što zadržava vodu?");
-    expect(text).toContain("3. Uvod\n   Rad opisuje izmišljene vrtove.");
+    expect(text).toContain("3. Uvod\n   Rad opisuje ogledne vrtove.");
     expect(text).not.toContain("Druga rečenica");
     // A chapter that opens with a subchapter starts with the subchapter's first sentence (prototype paras to headEnd).
     expect(text).toContain("4. Rezultati\n   Potvrđujemo H2 i H1 u mjerenjima.");
@@ -82,6 +82,97 @@ describe("ED-113 Kostur za obranu (panel)", () => {
     await click(t.copy);
     expect(onCopy).toHaveBeenCalledWith(edited);
     expect(document.body.textContent).toContain(t.copied);
+  });
+
+  describe("STUDIO-01 Proba obrane", () => {
+    const r = t.rehearsal;
+    const type = async (label: string, value: string) => {
+      const el = [...document.querySelectorAll("textarea")].find((a) => a.closest("div")?.querySelector("label")?.textContent === label)!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(el, value);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+    const stored = () => JSON.parse(localStorage.getItem(storageKey("defense-rehearsal", WORK)) ?? "null") as Record<string, Record<string, string>>;
+    const status = () => [...document.querySelectorAll("[role=status]")].map((s) => s.textContent).join("|");
+
+    it("saves an answer per chosen question and keeps it on this device", async () => {
+      localStorage.setItem(storageKey("thread", WORK), JSON.stringify({ question: "Što zadržava vodu?", hypotheses: [] }));
+      await mount();
+      await type(r.answer, "Moj sažetak.");
+      expect(stored()["Što zadržava vodu?"]!.answer).toBe("Moj sažetak.");
+      const select = document.querySelector("select")!;
+      await act(async () => { select.value = r.hypothesisQuestion.replace("{h}", "H1"); select.dispatchEvent(new Event("change", { bubbles: true })); });
+      await type(r.answer, "Drugi odgovor.");
+      expect(stored()[r.hypothesisQuestion.replace("{h}", "H1")]!.answer).toBe("Drugi odgovor.");
+      expect(stored()["Što zadržava vodu?"]!.answer).toBe("Moj sažetak.");
+    });
+
+    it("limits the answer fields and shows a counter near the limit", async () => {
+      localStorage.setItem(storageKey("thread", WORK), JSON.stringify({ question: "Što zadržava vodu?", hypotheses: [] }));
+      await mount();
+      const area = document.querySelector<HTMLTextAreaElement>("textarea[maxlength='5000']");
+      expect(area).not.toBeNull();
+      await type(r.answer, "k".repeat(4600));
+      expect(document.body.textContent).toContain(r.counter.replace("{n}", "4600").replace("{max}", "5000"));
+    });
+
+    it("counts down and announces the end once", async () => {
+      vi.useFakeTimers();
+      try {
+        await mount();
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("01:00");
+        await click(r.start);
+        await act(async () => { vi.advanceTimersByTime(5000); });
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("00:55");
+        expect(button(r.stop)).toBeDefined();
+        expect(status()).not.toContain(r.timeUp);
+        await act(async () => { vi.advanceTimersByTime(60_000); });
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("00:00");
+        expect(status().split(r.timeUp).length - 1).toBe(1);
+        await click(r.again);
+        expect(status()).not.toContain(r.timeUp);
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("counts from the clock: a blocked page does not leave the display behind", async () => {
+      vi.useFakeTimers();
+      try {
+        await mount();
+        await click(r.start);
+        // The computer slept for five seconds: no check ran, the wall clock moved on; the next check catches up.
+        vi.setSystemTime(Date.now() + 5000);
+        await act(async () => { vi.advanceTimersByTime(250); });
+        expect(document.querySelector("[data-rehearsal-clock]")!.textContent).toContain("00:55");
+      } finally { vi.useRealTimers(); }
+    });
+
+    it("offers a saved question of the student's own again after a reload", async () => {
+      const own = "Moje vlastito pitanje?";
+      localStorage.setItem(storageKey("defense-rehearsal", WORK), JSON.stringify({ [own]: { answer: "Spremljeno.", assumption: "", whatIf: "" } }));
+      await mount();
+      const values = [...document.querySelectorAll("option")].map((o) => o.textContent);
+      expect(values).toContain(own);
+    });
+
+    it("keeps a long question under the same key when it is written and read", async () => {
+      const long = "Dugo pitanje ".repeat(60);
+      localStorage.setItem(storageKey("thread", WORK), JSON.stringify({ question: long, hypotheses: [] }));
+      await mount();
+      await type(r.answer, "Odgovor.");
+      expect(stored()[long.trim()]!.answer).toBe("Odgovor.");
+    });
+
+    it("keeps Što ako? apart from the original answer", async () => {
+      await mount();
+      await type(r.answer, "Izvorno.");
+      await type(r.assumption, "Uzorak je manji.");
+      await type(r.whatIfAnswer, "Novo.");
+      const entry = Object.values(stored())[0]!;
+      expect(entry).toEqual({ answer: "Izvorno.", assumption: "Uzorak je manji.", whatIf: "Novo." });
+      expect(document.querySelector("[data-rehearsal-original]")!.textContent).toBe("Izvorno.");
+      expect(document.querySelector("[data-rehearsal-new]")!.textContent).toBe("Novo.");
+    });
   });
 
   it("says when the copy fails", async () => {

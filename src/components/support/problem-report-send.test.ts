@@ -5,7 +5,7 @@ import { sendProblemReport, type ProblemReportCall } from "./problem-report-send
 
 // Invented content only.
 const BODY = buildProblemReportBody({
-  appVersion: "0.1.0", category: "technical", description: "Izmišljeni opis: gumb ne reagira.",
+  appVersion: "0.1.0", category: "technical", description: "Ogledni opis: gumb ne reagira.",
   pathname: "/zadaci", syncState: null, userAgent: "Mozilla/5.0 Chrome/140.0 Safari/537.36",
 }) as NonNullable<ReturnType<typeof buildProblemReportBody>>;
 
@@ -16,7 +16,7 @@ describe("sendProblemReport", () => {
       wire = input.body;
       return { ok: true, status: 201, body: { reference: "PR-0A1B2C3D4E" } };
     };
-    const extra = { ...BODY, text: "Izmišljeni tekst rada", title: "Izmišljeni naslov" } as typeof BODY;
+    const extra = { ...BODY, text: "Ogledni tekst rada", title: "Ogledni naslov" } as typeof BODY;
     expect(await sendProblemReport(call, extra, 0)).toEqual({ kind: "sent", reference: "PR-0A1B2C3D4E" });
     expect(Object.keys(wire as object).sort()).toEqual(["appVersion", "browser", "category", "description", "route", "syncState"]);
   });

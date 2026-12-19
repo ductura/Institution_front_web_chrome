@@ -26,7 +26,7 @@ describe("SlidesExport in the browser", () => {
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
   const render = async (confirmed: boolean, answer: ExportResult | Promise<ExportResult>) => {
     const request = vi.fn(async () => answer);
-    await act(async () => { root.render(h(SlidesExport, { documentId: "doc-1", title: "Moji slajdovi", confirmed, here: "/rad/a1", request: request as never })); });
+    await act(async () => { root.render(h(SlidesExport, { documentId: "doc-1", title: "Moji slajdovi", confirmed, here: "/student/radni-prostor/a1", request: request as never })); });
     return request;
   };
   const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;

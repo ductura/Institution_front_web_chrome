@@ -78,7 +78,7 @@ export default function WorkLanguageExceptionCard({
   }
 
   const error = result && result.kind !== "saved" ? w.errors[result.kind] : null;
-  const page = workLanguageExceptionHref(assignmentId, documentId) ?? "/nastavnik";
+  const page = workLanguageExceptionHref(assignmentId, documentId) ?? "/nastavnik/moji-kolegiji";
   const choices: readonly (WorkLanguage | null)[] = [null, ...WORK_LANGUAGES];
   return (
     <form className={styles.card} onSubmit={submit} aria-labelledby="jezik-rada-studenta">

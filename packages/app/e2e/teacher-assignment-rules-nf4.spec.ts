@@ -16,13 +16,13 @@ const task = (id: string, title: string, dueAt: string) => ({
   id, title, workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt, currentVersion: 1, enrolledStudents: 1,
 });
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij pravila", academicYear: "2026/2027", aiPolicy: "partially_allowed",
-  assignments: [task(A1, "Izmišljeni seminar", "2099-12-15T22:59:00.000Z"), task(A2, "Izmišljeni esej", "2026-11-08T22:59:00.000Z")],
+  id: K1, name: "Ogledni kolegij pravila", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  assignments: [task(A1, "Ogledni seminar", "2099-12-15T22:59:00.000Z"), task(A2, "Ogledni esej", "2026-11-08T22:59:00.000Z")],
 };
 
 async function teacher(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    roles: ["teacher"], displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
     journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
@@ -49,6 +49,10 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
     posts.push(route.request().postDataJSON());
     return route.fulfill(json({ id: A1 }, 201));
   });
+  await page.route(`**/api/v1/teacher/assignments/${A1}/declaration-required`, (route) => {
+    calls.push(`declaration ${route.request().method()} ${route.request().postData()}`);
+    return route.fulfill(json({ required: true, changedAt: null }));
+  });
   await page.route(`**/api/v1/teacher/assignments/${A1}/submission-withdrawal`, (route) => {
     calls.push(`withdrawal ${route.request().postData()}`);
     return route.fulfill(json({ allowed: false, changedAt: "2026-11-24T10:00:00.000Z" }));
@@ -62,7 +66,7 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   await checkAxe(page, info, "form");
   await page.setViewportSize({ width: 1280, height: 900 });
 
-  await page.getByLabel("Naslov zadatka").fill("Izmišljeni seminar");
+  await page.getByLabel("Naslov zadatka").fill("Ogledni seminar");
   await page.getByLabel("Otvaranje").fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   // By keyboard: a group box is unticked with Space, the radios of the other choices are reached with Tab and arrows.
@@ -83,13 +87,13 @@ test("NZ-3 and NZ-4: groups, summary-only, tools and the submission rules reach 
   await page.getByRole("button", { name: "Objavi zadatak" }).click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ groupIds: [G1], aiSummaryOnly: true, externalToolsAllowed: false, aiPurposes: ["literature_search"] });
-  await expect.poll(() => calls).toEqual(['late PUT {"lateSubmissionAllowed":false}', 'withdrawal {"allowed":false}']);
+  await expect.poll(() => calls).toEqual(['late PUT {"lateSubmissionAllowed":false}', 'withdrawal {"allowed":false}', 'declaration PUT {"required":true}']);
 });
 
 test("NZ-3: no group ticked is refused with a sentence", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/novi?kolegij=${K1}`);
-  await page.getByLabel("Naslov zadatka").fill("Izmišljeni seminar");
+  await page.getByLabel("Naslov zadatka").fill("Ogledni seminar");
   await page.getByLabel("Otvaranje").fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByLabel("Grupa A").uncheck();
@@ -102,7 +106,7 @@ test("F4-NAS-R01: the edit page reads the late rule and saves a change through t
   await teacher(page);
   const calls: string[] = [];
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.fulfill(json({
-    assignmentId: A1, courseId: K1, versionNo: 1, title: "Izmišljeni seminar", instructions: "", workType: "seminar_paper",
+    assignmentId: A1, courseId: K1, versionNo: 1, title: "Ogledni seminar", instructions: "", workType: "seminar_paper",
     opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed", aiPurposes: ["literature_search"],
     evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   })));
@@ -142,7 +146,7 @@ test("NZ-4: the edit page reads the switches, asks first and says saved only aft
   await teacher(page);
   const puts: string[] = [];
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.fulfill(json({
-    assignmentId: A1, courseId: K1, versionNo: 1, title: "Izmišljeni seminar", instructions: "", workType: "seminar_paper",
+    assignmentId: A1, courseId: K1, versionNo: 1, title: "Ogledni seminar", instructions: "", workType: "seminar_paper",
     opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed", aiPurposes: ["literature_search"],
     evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   })));
@@ -177,12 +181,12 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
   await teacher(page);
   const posts: Record<string, unknown>[] = [];
   await page.route(`**/api/v1/teacher/courses/${K1}/students`, (route) => route.fulfill(json({ students: [{
-    studentId: S1, givenName: "Ana", familyName: "Izmišljenić", groupName: null,
+    studentId: S1, givenName: "Ana", familyName: "Oglednić", groupName: null,
     assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }, { assignmentId: A2, documentId: null, workState: "not_started" }],
   }] })));
   for (const id of [A1, A2]) {
     await page.route(`**/api/v1/teacher/assignments/${id}/overview`, (route) => route.fulfill(json({ students: [
-      { studentId: S1, givenName: "Ana", familyName: "Izmišljenić", groupName: null, submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null },
+      { studentId: S1, givenName: "Ana", familyName: "Oglednić", groupName: null, submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null },
     ] })));
     await page.route(`**/api/v1/teacher/assignments/${id}/submissions`, (route) => route.fulfill(json({ submissions: [] })));
     await page.route(`**/api/v1/teacher/assignments/${id}/deadline-extensions`, (route) => route.fulfill(json({ extensions: [] })));
@@ -197,7 +201,7 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
     });
   }
   // Daniel 9. 12.: the task cards live on the course page, not on N-01.
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // DIZ-POPR-NASTAVNIK: the students of an assignment are behind its card's chevron; open each, by keyboard.
   const chevrons = page.getByRole("button", { name: /^Pojedinosti zadatka: / });
   await expect(chevrons.first()).toBeVisible();

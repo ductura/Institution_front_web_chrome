@@ -1,7 +1,7 @@
 // NF-3 PR-16 (E-7b, PO-40): the teacher's request for revision of this work, from
 // notifications.returned-for-revision.list.get of the contract excerpt, checked against the
 // contract's answer schema. The notification's `targetId` is the assignment, as the shell's
-// notifications read it (`/rad/{targetId}`). Only the first page is read (up to 50, newest first);
+// notifications read it (`/student/radni-prostor/{targetId}`). Only the first page is read (up to 50, newest first);
 // a rejected call reads as "unknown", and the steps then show no revision block at all.
 import migrationContracts from "../../../../../../../src/client/migration-contracts.generated.json" with { type: "json" };
 import { matchesSchema, type Schema } from "../../../../../../../src/client/schema-check";
@@ -47,5 +47,25 @@ export async function readRevisionRequest(call: RevisionCall, assignmentId: stri
     };
   } catch {
     return UNKNOWN;
+  }
+}
+
+/**
+ * IDE-F3-WEB-POCETNA-SLJEDECE: the newest return of each assignment from the same first page, for the home's
+ * next step. Keyed by the assignment (lowercase). null when the read did not answer: nothing is then guessed.
+ */
+export async function readReturnsByAssignment(call: RevisionCall): Promise<ReadonlyMap<string, { dueAt: string | null; createdAt: string }> | null> {
+  try {
+    const result = await call("notifications.returned-for-revision.list.get", { params: undefined, query: undefined, body: undefined });
+    if (!result.ok || result.status !== 200 || !matchesSchema(PAGE, result.body)) return null;
+    const byAssignment = new Map<string, { dueAt: string | null; createdAt: string }>();
+    for (const n of (result.body as { notifications: Raw[] }).notifications) {
+      const key = n.targetId.toLowerCase();
+      const known = byAssignment.get(key);
+      if (known === undefined || known.createdAt < n.createdAt) byAssignment.set(key, { dueAt: n.revisionDueAt, createdAt: n.createdAt });
+    }
+    return byAssignment;
+  } catch {
+    return null;
   }
 }

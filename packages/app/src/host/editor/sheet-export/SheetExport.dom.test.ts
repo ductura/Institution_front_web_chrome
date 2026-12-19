@@ -19,27 +19,31 @@ import { CSV_MIME, XLSX_MIME } from "./port";
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; downloads.length = 0; signIn.mockReset(); });
 
-const ok = (type: string, bytes: number[]) => (async () => new Response(new Uint8Array(bytes), { status: 200, headers: { "content-type": type } })) as unknown as typeof fetch;
+const ok = (type: string, bytes: number[], delay = 0) => (async () => {
+  if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+  return new Response(new Uint8Array(bytes), { status: 200, headers: { "content-type": type } });
+}) as unknown as typeof fetch;
 const status = (s: number) => (async () => new Response(null, { status: s })) as unknown as typeof fetch;
 const mount = async (transport: typeof fetch, online = () => true) => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(SheetExport, { documentId: "d1", title: "Proračun", here: "/rad/a1", transport, online })); });
+  await act(async () => { root?.render(h(SheetExport, { documentId: "d1", title: "Proračun", here: "/student/radni-prostor/a1", transport, online })); });
 };
 const button = (text: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
 const click = async (text: string) => {
-  await act(async () => {
-    button(text).click();
-    // The answer is read and hashed asynchronously: wait until the screen has left "loading".
-    for (let i = 0; i < 100 && (document.querySelector('[role="status"]')?.textContent ?? "").startsWith("Pripremam"); i += 1) await new Promise((r) => setTimeout(r, 5));
-    await new Promise((r) => setTimeout(r, 20));
-  });
+  // Commit loading before polling; an outer act would keep the DOM stale.
+  await act(async () => { button(text).click(); });
+  const deadline = Date.now() + 2_000;
+  while (document.querySelector('[role="status"]')?.textContent?.startsWith("Pripremam") && signIn.mock.calls.length === 0) {
+    expect(Date.now(), "the export must finish or navigate to sign-in").toBeLessThan(deadline);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+  }
 };
 
 describe("SheetExport", () => {
-  it("downloads the CSV under the title and says so", async () => {
-    await mount(ok(CSV_MIME, [65, 59, 66]));
+  it.each([0, 100])("downloads the CSV under the title and says so after a %d ms response", async (delay) => {
+    await mount(ok(CSV_MIME, [65, 59, 66], delay));
     await click("Izvezi CSV");
     expect(downloads).toEqual([{ name: "Proračun.csv", type: CSV_MIME }]);
     expect(document.querySelector('[role="status"]')?.textContent).toBe("CSV je preuzet.");

@@ -314,7 +314,7 @@ const en = {
         },
         beforeWriting: {
           q: "What does the student know before writing?",
-          a: "The first screen of every assignment says what the teacher sees and from when. The student reads this before the first sentence.",
+          a: "The first screen of every assignment says what the teacher sees and from when. The student reads this before the first sentence. The teacher can follow the writing live and later replay how the work took shape, including text the student deleted afterwards; in the replay such text is marked as deleted, and the student sees the same replay.",
         },
         ai: {
           q: "Does the student have to use AI?",
@@ -343,6 +343,13 @@ const en = {
       forInstitutions: "For institutions",
       app: "App",
       signIn: "Sign in",
+      // DIZ-JAVNA-DORADE A: the menu of the narrow header (own block).
+      menuOpen: "Open menu",
+      menuClose: "Close menu",
+      quickNav: "Sections of the home page",
+      tryEditor: "Try the editor",
+      questions: "Common questions",
+      appearance: "Appearance",
     },
     hero: {
       title: "Work that shows how it was made.",
@@ -508,6 +515,23 @@ const en = {
       ],
       statusSubmitted: "submitted today",
       statusSessions: "{n} sessions",
+      // DIZ-JAVNA-DORADE B (example editor): the demonstration starts and stops on request; the visitor's text is asked about before it is overwritten.
+      demo: {
+        group: "Guided example",
+        run: "Start the example",
+        stop: "Stop the example",
+        reset: "Restore the starting text",
+        confirmTitle: "Overwrite the text you typed?",
+        confirmRun: "The example writes its own text instead of yours. Your text in this example will be replaced.",
+        confirmReset: "The starting text will replace the text you typed in this example.",
+        keep: "Keep my changes",
+        overwriteRun: "Overwrite and start",
+        overwriteReset: "Overwrite and restore",
+        started: "The example has started.",
+        stopped: "The example has stopped.",
+        restored: "The starting text is back.",
+        kept: "Your changes are kept.",
+      },
     },
     how: {
       eyebrow: "HOW IT WORKS",
@@ -629,10 +653,10 @@ const en = {
     teacher: {
       eyebrow: "FOR TEACHERS",
       titleStart: "Open the work.",
-      titleEnd: "The student sees it.",
+      titleEnd: "The student sees you opened it.",
       introStart:
         "With a submitted work the teacher has four tools. None of them passes a verdict or computes a measure of the student, and ",
-      introBold: "what the teacher opens or writes, the student sees too.",
+      introBold: "the student sees who opened the work, the published comments and the same process summary. The teacher\u0027s private notes are not part of that view.",
       tools: {
         map: { name: "Origin map", hint: "where text came in from outside" },
         summary: { name: "Process summary", hint: "when and how it was written" },
@@ -709,11 +733,11 @@ const en = {
         headphones: "headphones",
       },
       panes: [
-        { title: "Only inside the line.", body: "When you wrote, how the text grew and what was pasted. Nothing outside the editor." },
+        { title: "Only inside the line.", body: "When you wrote, how the text grew, what was pasted and what you deleted later. Nothing outside the editor." },
         { title: "The rest is yours.", body: "Camera, microphone, screen, other tabs, music and messages. We see none of it." },
         {
           title: "You see what the teacher sees.",
-          body: "Before you submit, you see the work exactly as they will see it. Every time they open it is recorded.",
+          body: "You see the work and its replay as the teacher does, and every time they open the work is entered in the access log you can see. The teacher\u0027s private notes are not part of that view.",
         },
       ],
     },
@@ -803,6 +827,7 @@ const en = {
       terms: "Terms of use",
       accessibility: "Accessibility",
       status: "System status",
+      imprint: "Legal notice",
     },
   },
   teacher: {
@@ -1131,6 +1156,7 @@ const en = {
     outcome: {
       confirmed: "The teacher role is confirmed. The person is now among the confirmed teachers.",
       revoked: "The teacher role is revoked.",
+      pendingTransfer: "Still awaiting transfer: mentorships {mentorships}, committee memberships {committees}, courses {courses}.",
       notCandidate: "Confirmation is not possible. This person is no longer waiting for confirmation at your institution. The list has been refreshed.",
       notConfirmed: "Revocation is not needed. This person no longer has a confirmed role at your institution. The list has been refreshed.",
       unknownConfirm: "The outcome is not known. The connection to the server broke before the reply, so it is not certain whether the role was confirmed. Check the status before you try again.",
@@ -1337,6 +1363,11 @@ const en = {
     sheetTheme: "Sheet theme",
     sheetThemeLight: "White sheet",
     sheetThemeDark: "Dark sheet",
+    focus: "Focus",
+    focusTip: "Focus (Ctrl+.)",
+    dueLine: "Due {time}",
+    dueSoon: "Due in less than 24 hours, {time}",
+    duePassed: "The deadline passed {time}",
     structure: "Structure",
     structureLabel: "Structure of the work",
     structureEmpty: "Headings will appear here.",
@@ -1389,7 +1420,7 @@ const en = {
       readOnly: "The sheet is read-only; sources cannot be added.",
       list: {
         search: "Search the sources ({n})",
-        searchHint: "Search {n} sources",
+        searchHint: "Search sources",
         noMatch: "No source matches the search.",
         none: "The work has no sources yet. Add one with + Source or import them.",
         here: "In this chapter ({n})",
@@ -1403,6 +1434,11 @@ const en = {
         summary: "{total} in the list, cited {cited}, not cited {uncited}",
         origin: "Course reading list: {mandatory}, recommended: {recommended}",
         tags: { mandatory: "required reading", recommended: "recommended" },
+        // ED-OGL-5 (sample `sourcesPane`): the card of a source.
+        kindFallback: "Source",
+        insertCite: "Insert citation",
+        details: "Details",
+        uses: (n: number) => `${n} ${n === 1 ? "citation" : "citations"}`,
       },
     },
     instructionsEmpty: "The assignment instructions are shown here.",
@@ -2039,8 +2075,10 @@ const en = {
       purpose: "The live view and replay will serve to follow how the work is written and to comment on it, never for grading or ranking.",
       history: "Version history and the process summary, the same one you see.",
       // DAN-235 (D-130, PRODUCT §5 rules 5 and 17): the mentor's working records by kind.
-      // Rubric, report draft and grade publication are conditional (D-135, D-136): stated as unavailable, never promised.
-      workingNotes: `The mentor (the assignment's teacher) will also be able to keep working records about your work: a last-reviewed mark with its time, private notes and comment templates. They are not a view of the work: you will not see them in the app, but you can request them under your right of access. They contain no measures or conclusions calculated by ${APP_NAME}. They are not part of the summary, the export or the submission, they are deleted together with the work, and they must not affect lateness or the grade. A rubric and a report draft would also be working records, but Ductura does not keep them for now. Publishing grades in Ductura is not available for now either.`,
+      // Private working records stay separate from the published assessment and working grade.
+      workingNotes: `The mentor (the assignment's teacher) will also be able to keep working records about your work: a last-reviewed mark with its time, private notes and comment templates. They are not a view of the work: you will not see them in the app, but you can request them under your right of access. They contain no measures or conclusions calculated by ${APP_NAME}. They are not part of the summary, the export or the submission, they are deleted together with the work, and they must not affect lateness or the grade. Ductura does not currently keep report drafts.`,
+      rubric: "If the teacher sets a rubric, you can view its criteria and level descriptions in the app. You can see the selected levels for your work and the explanation only after the teacher publishes them. Private notes attached to the criteria are not published.",
+      workingGrade: "For submitted work that is graded, the teacher can publish a working grade. You see the latest published working grade; a new unpublished change does not change what is shown. The working grade is not final. The official grade is recorded in ISVU.",
       noVerdict: `${APP_NAME} does not assess authorship or the use of AI.`,
     },
     // D-05, PRODUCT §6 "Profili evidencije": only for the extended profile.
@@ -2054,7 +2092,7 @@ const en = {
     confirmed: "Confirmed {time}. The record starts with the first edit.",
     openEditor: "Open the editor",
     errors: {
-      stale: "The teacher has published a new version of the assignment in the meantime. Reload the page and read it.",
+      stale: "The notice has changed in the meantime. Reload the page and read it.",
       unauthorized: "Your sign-in is not valid. Sign in again.",
       forbidden: "This account cannot confirm the notice for this assignment.",
       invalid: "The confirmation was not accepted. Reload the page.",
@@ -2584,6 +2622,9 @@ const en = {
       "system-replacement": "replacement by the browser",
       "keyless-input": "input without a key press",
       unattributed: "source not observed",
+      "citation-form": "inserted from the references form",
+      import: "imported",
+      "ai-transfer": "transferred from the AI assistant",
     },
   },
   support: {

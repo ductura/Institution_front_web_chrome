@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// DIZ-KARTICE-RADOVI: "/rad" with several works in progress lists each as the "Moji zadaci" task card (TaskCard):
+// DIZ-KARTICE-RADOVI: "/student/nastavi-pisati" with several works in progress lists each as the "Moji zadaci" task card (TaskCard):
 // one named link per work to its editor, the course and the deadline in the meta, no axe violations. Invented data only.
 import axe from "axe-core";
 import { act, createElement as h } from "react";
@@ -11,8 +11,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 const A1 = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01";
 const A2 = "5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
 const ASSIGNMENTS = { courses: [
-  { name: "Izmišljeni kolegij", assignments: [{ id: A1, title: "Izmišljeni esej", dueAt: "2099-01-10T12:00:00.000Z", noticeFirst: false }] },
-  { name: "Drugi izmišljeni kolegij", assignments: [{ id: A2, title: "Izmišljeni seminar", dueAt: "2099-02-10T12:00:00.000Z", noticeFirst: false }] },
+  { name: "Ogledni kolegij", assignments: [{ id: A1, title: "Ogledni esej", dueAt: "2099-01-10T12:00:00.000Z", noticeFirst: false }] },
+  { name: "Drugi ogledni kolegij", assignments: [{ id: A2, title: "Ogledni seminar", dueAt: "2099-02-10T12:00:00.000Z", noticeFirst: false }] },
 ] };
 const WORK = { assignments: [{ assignmentId: A1, workState: "in_progress" }, { assignmentId: A2, workState: "in_progress" }] };
 vi.mock("../../../../../../src/client/api.ts", async (original) => ({
@@ -26,7 +26,7 @@ import { workText as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const HOST = { base: "/aplikacija", page: { path: "/rad" }, role: "student" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/student/nastavi-pisati" }, role: "student" } as unknown as HostValue;
 
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
@@ -41,7 +41,7 @@ async function mount() {
   return host;
 }
 
-describe("/rad with several works in progress", () => {
+describe("/student/nastavi-pisati with several works in progress", () => {
   it("lists each work as a task card with one named link to its editor", async () => {
     const host = await mount();
     const list = host.querySelector<HTMLElement>(`ul[aria-label="${t.inProgress}"]`)!;
@@ -50,12 +50,12 @@ describe("/rad with several works in progress", () => {
     expect(cards).toHaveLength(2);
     const links = Array.from(list.querySelectorAll<HTMLAnchorElement>("a"));
     expect(links.map((a) => a.getAttribute("aria-label"))).toEqual([
-      t.openFor.replace("{title}", "Izmišljeni esej"), t.openFor.replace("{title}", "Izmišljeni seminar"),
+      t.openFor.replace("{title}", "Ogledni esej"), t.openFor.replace("{title}", "Ogledni seminar"),
     ]);
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/rad/${A1}`, `/aplikacija/rad/${A2}`]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([`/aplikacija/student/radni-prostor/${A1}`, `/aplikacija/student/radni-prostor/${A2}`]);
     // The link is described by the card's meta line: the course and the deadline.
     const meta = document.getElementById(links[0]!.getAttribute("aria-describedby")!)!;
-    expect(meta.textContent).toContain("Izmišljeni kolegij");
+    expect(meta.textContent).toContain("Ogledni kolegij");
     expect(meta.textContent).toContain(t.due);
   });
 

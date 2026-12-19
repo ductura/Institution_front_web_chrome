@@ -9,8 +9,24 @@ export const HEADER_HEIGHT = 48;
 export const TOOLS_HEIGHT = 44;
 export const SHEET_MAX_WIDTH = 820;
 
-/** Breakpoints in px, as in the prototype: the rail drawer, the panel drawer, one-column grids, phone. */
-export const BREAKPOINTS = { rail: 1250, panel: 1050, grid: 760, phone: 640 } as const;
+/**
+ * Breakpoints in px: the rail drawer, the panel drawer, one-column grids, phone. ED-STUD-LIST-VELICINA: the sheet is
+ * drawn at its true size (794 px, 12 pt = 16 px) or close to it, so the columns become drawers before they squeeze it.
+ * With the narrow columns (248 + 300 px) and the stage's padding, the sheet is about 612 px narrower than the window
+ * while both stand, and about 363 px narrower once the rail is a drawer: above 1410 and above 1160 it keeps 794 px.
+ */
+export const BREAKPOINTS = { rail: 1090, panel: 1160, grid: 760, phone: 640 } as const;
+
+/** STUD-3 (Ductura_Student): the true width of the sheet (A4 at 96 dpi); a narrower stage draws it scaled down to fit. */
+export const SHEET_TRUE_WIDTH = 794;
+/** The scale never goes below this: under it the type is too small to read, and the zoom steps are the writer's. */
+export const SHEET_FIT_MIN = 0.6;
+
+/** The scale that fits the sheet into a stage of this inner width (1 when it already fits, rounded to hundredths). */
+export function sheetFit(innerWidth: number): number {
+  if (!(innerWidth > 0) || innerWidth >= SHEET_TRUE_WIDTH) return 1;
+  return Math.max(SHEET_FIT_MIN, Math.round((innerWidth / SHEET_TRUE_WIDTH) * 100) / 100);
+}
 
 export const RAIL_WIDTHS = { narrow: 248, medium: 288, wide: 340 } as const;
 export const PANEL_WIDTHS = { narrow: 300, medium: 340, wide: 400 } as const;
@@ -19,7 +35,8 @@ export type RailSize = keyof typeof RAIL_WIDTHS;
 export type PanelSize = keyof typeof PANEL_WIDTHS;
 export type LayoutSettings = { readonly rail: RailSize; readonly panel: PanelSize };
 
-export const DEFAULT_SETTINGS: LayoutSettings = { rail: "medium", panel: "medium" };
+/** ED-STUD-LIST-VELICINA: the narrow columns, so the sheet is the largest part of the screen. */
+export const DEFAULT_SETTINGS: LayoutSettings = { rail: "narrow", panel: "narrow" };
 export const STORAGE_KEY = "ductura.editor.layout";
 /**
  * ED-39: the event a width choice sends on the page (detail: the new

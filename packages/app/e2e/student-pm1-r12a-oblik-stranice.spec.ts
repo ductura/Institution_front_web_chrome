@@ -2,19 +2,20 @@
 // "Oblik stranice". It is read only: nothing to type into, nothing sent. Invented assignment, invented server.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
+import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 
 const ID = "4d5e6f7a-8b9c-4dad-9e1f-2a3b4c5d6e72";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d72";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-r12a" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-r12a" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o riječnim lukama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o riječnim lukama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -27,12 +28,23 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test("PM1-R12A: Prikaz opens the read-only page format, which closes again and passes axe", async ({ page }) => {
   await server(page);
   const sent: string[] = [];
-  await page.goto(PATH);
+  // The empty sheet is seeded asynchronously. The first publication can still be blank.
+  // Wait for the template itself before checking that view controls cause no further writes.
+  const [initial] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      if (request.method() !== "PUT" || !new URL(response.url()).pathname.startsWith("/api/v1/live/")) return false;
+      const { nodes } = request.postDataJSON() as { nodes: { children?: unknown[] }[] };
+      return nodes.some(node => node.children?.length);
+    }),
+    page.goto(PATH),
+  ]);
+  expect(initial.status()).toBe(200);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
 
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Oblik stranice" }).click();
   const dialog = page.getByRole("dialog").filter({ hasText: "Oblik stranice" });
   await expect(dialog).toBeVisible();

@@ -17,8 +17,10 @@ import { canonicalJson, createClient, validateInput, type OperationId, type Oper
 import openapi from "@ductura/contracts/openapi/v1.json" with { type: "json" };
 import catalog from "@ductura/contracts/errors/catalog.json" with { type: "json" };
 import migrationContracts from "./migration-contracts.generated.json" with { type: "json" };
+import type { RevisionPlanOperations } from "./revision-plan-types.generated";
 import type { MigrationOperations } from "./migration-contract-types.generated";
 import { matchesSchema, type Schema } from "./schema-check";
+import { replayMarkSchemas } from "./replay-marks";
 import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
@@ -64,17 +66,32 @@ for (const [id, route] of MIGRATION_ROUTES) {
 export const RESPONSES: ReadonlyMap<string, Readonly<Record<string, ResponseSpec>>> = responses;
 
 /**
- * Operations the server's extract is ahead of the published package on, where the package refuses an input the server
- * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
+ * NF-S-EVID-IZVOZ-WEB: the same-origin path of a GET migration route whose answer is a file (the generated client keeps
+ * no body for one), with its path parameters checked against the extract and encoded. Null for any other operation or
+ * for parameters the contract refuses, so a caller never builds an API path of its own.
  */
+export function migrationFilePath(id: ApiOperationId, params: Readonly<Record<string, string>>): string | null {
+  const route = MIGRATION_ROUTES.get(id);
+  if (route === undefined || route.method !== "GET" || route.query !== undefined || !acceptsPart(route.params, params)) return null;
+  return route.path.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(params[name] ?? ""));
+}
+
 /** True when the extract's route for the operation takes this input (the package may refuse it). */
 export function acceptedByExtract(id: string, input: { readonly params?: unknown; readonly query?: unknown; readonly body?: unknown }): boolean {
   const route = MIGRATION_ROUTES.get(id);
   return route !== undefined && acceptsPart(route.query, input.query) && acceptsPart(route.params, input.params) && acceptsPart(route.body, input.body);
 }
 
+/**
+ * Operations the server's extract is ahead of the published package on, where the package refuses an input the server
+ * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
+ */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // The exact committed restore revision is optional in server API 1.356.0; the installed package predates it.
+  "work.restore.post",
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
+  // The canonical server accepts optional task details and the existing team document mode.
+  "work.consultation-tasks.post", "institution.assignment-team-setting.put",
   // WEB-V13-VRSTA-ZADATKA: the package's body names no `documentKind`; the extract's route takes it (SRV-V13-UGOVOR-VRSTA, WEB#828).
   "institution.course-assignments.post", "institution.assignment-versions.post",
   // KR-V4-RESOLUTION: the package's commit body names no `resolution` (a revision committed over a conflict,
@@ -90,6 +107,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // ORIG-VRSTA-WEB (SRV #1368): the package's origin-segments body names no `unknownInput` (a pasted_unknown range
   // entered without a confirmed key); the extract's route takes it. Ranges without it still go by the package.
   "work.origin-segments.post",
+  // The published client predates opt-in moderation and returned review attempts.
+  // Validate moderated and previousReviewId with the 1.353.0 extract.
+  "peer-review.round.put", "student.peer-review.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
@@ -239,7 +259,7 @@ function sentCode(bytes: ArrayBuffer): string | undefined {
   }
 }
 
-type ApiOperations = Omit<Operations, keyof MigrationOperations> & MigrationOperations;
+type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
 export type ApiOperationId = keyof ApiOperations;
 export type Input<Id extends ApiOperationId> = Pick<ApiOperations[Id], "params" | "query" | "body">;
 type WireInput = Record<Part, unknown>;
@@ -261,6 +281,32 @@ function onlyNamed(names: ReadonlySet<string> | null, value: unknown): boolean {
   return names === null || typeof value !== "object" || value === null || Object.keys(value).every((key) => names.has(key));
 }
 
+// Institution_server 5e51ed5, server/contracts/routes/{profile,evidence}.ts.
+// The v4 server adds optional profile fields and replay maps. Remove this supplement when
+// the generated extract catches up. Keep the profile and its unit closed.
+function currentResponseSchema(id: string, schema: Schema): Schema {
+  if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
+  if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
+  if (id !== "profile.me.get") return schema;
+  return {
+    ...schema,
+    properties: {
+      mentorshipEligible: { type: "boolean" },
+      unit: { anyOf: [
+        { type: "null" },
+        {
+          type: "object", additionalProperties: false, required: ["slug", "displayName"],
+          properties: {
+            slug: { type: "string", minLength: 1, maxLength: 120, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$" },
+            displayName: { anyOf: [{ type: "string" }, { type: "null" }] },
+          },
+        },
+      ] },
+      ...schema.properties,
+    },
+  };
+}
+
 /**
  * True when a success answer is exactly what the contract declares for its
  * status. bodyBytes is the size of the body as received: the generated client
@@ -273,7 +319,8 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
   const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
   if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
-  return body !== undefined && matchesSchema(schema, body);
+  const expected = status === 200 ? currentResponseSchema(id, schema) : schema;
+  return body !== undefined && matchesSchema(expected, body);
 }
 
 /**
@@ -380,6 +427,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     for (const [name, value] of Object.entries(wire.query as Record<string, string>)) url.searchParams.set(name, value);
   }
   const headers: Record<string, string> = {
+    ...(id === "work.revision-plans.get" ? { prefer: "include-plan-sources" } : {}),
     ...(requestBody === undefined ? {} : { "content-type": "application/json" }),
     ...(protocol === undefined ? {} : { "ductus-protocol": protocol }),
   };
@@ -463,6 +511,7 @@ export function createApi(options: ApiOptions = {}) {
     let code: string | undefined;
     const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
     let errorBytes: ArrayBuffer | null = null;
+    let sentError: string | undefined;
     let answered = 0;
     const measured: typeof fetch = async (url, init) => {
       const headers = protocol === undefined ? init?.headers : { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
@@ -473,6 +522,7 @@ export function createApi(options: ApiOptions = {}) {
       if (protocol !== undefined && res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) errorBytes = bytes;
       // The same content type test as the generated client: only a body it reads as JSON.
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
+      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) sentError = sentCode(bytes);
       return res;
     };
     let result: Awaited<ReturnType<ReturnType<typeof createClient>>>;
@@ -488,7 +538,12 @@ export function createApi(options: ApiOptions = {}) {
         && code === SESSION_EXPIRED_ENTRY.code && RESPONSES.get(id)?.["401"] !== undefined && !id.startsWith("auth.");
       if (expired) return { ok: false, status: 401, code: "session_expired" };
       const kept = errorBytes === null ? undefined : declaredError(id, result.status, errorBytes);
-      return (kept === undefined ? result : { ...result, body: kept }) as ApiResult<Id>;
+      // The extract is ahead of the package: a code it declares for the status (the 403 "forbidden" of a route the
+      // package knows without that answer) is read as sent, not as a contract break (orchestrator 27. 11., 403 is the general forbidden).
+      const extractDeclares = result.code === "unexpected" && sentError !== undefined
+        && (MIGRATION_ROUTES.get(id)?.errors[String(result.status)] ?? []).includes(sentError);
+      const read = extractDeclares ? { ...result, code: sentError } : result;
+      return (kept === undefined ? read : { ...read, body: kept }) as ApiResult<Id>;
     }
     const { status, body: read } = result as unknown as { status: number; body: unknown };
     // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.
@@ -675,46 +730,75 @@ export const LOGOUT_ALL_PATH = logoutAllPath((openapi as unknown as { paths: Pat
  * ended by then: this tab's unsent work of the person is dropped first,
  * with every other `ductura` key this browser keeps for them (SIG-ODJAVA-WEB).
  */
-export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & Partial<Pick<Document, "addEventListener">> = document): void {
+export function followLogoutNatively(doc: Pick<Document, "createElement" | "body"> & LogoutFollowDocument = document): void {
   forgetTabData();
   forgetPersonOnDevice();
-  leaveIfFollowRefused(doc);
+  const failed = leaveIfFollowRefused(doc);
   const form = doc.createElement("form");
   form.method = "post";
   form.action = LOGOUT_PATH;
   form.hidden = true;
   doc.body.append(form);
-  form.submit();
+  try {
+    form.submit();
+  } catch {
+    failed("Sign-out: the browser refused the native logout request; leaving for the public home.");
+  }
 }
 
 /**
  * QA-ODJAVA: where the page goes when the native follow-up cannot leave it. The session has ended by then.
- * The public home, where sign-out ends (Daniel 3. 12., as in SignOut.tsx).
+ * The explicit public home also works on the direct institution-front host,
+ * whose bare "/" opens the application and starts sign-in again.
  */
-export const SIGNED_OUT_FALLBACK_HREF = "/";
+export const SIGNED_OUT_FALLBACK_HREF = "/aplikacija/naslovnica";
+
+/** The local session has already ended; an unresponsive provider must not hold its page open indefinitely. */
+export const LOGOUT_FOLLOW_TIMEOUT_MS = 8_000;
+
+type LogoutFollowDocument = Partial<Pick<Document, "addEventListener" | "removeEventListener" | "defaultView">>;
 
 /**
  * QA-ODJAVA: the native follow-up redirects to the provider's logout, another origin. Where the page policy's
  * form-action does not name that origin, the browser refuses the redirect and the page stays on "Odjava…",
- * though the session has already ended. Only then does the page leave, once, for SIGNED_OUT_FALLBACK_HREF,
- * and it says why in the console and, with a mark (./signout-incomplete), on the public home. A slow but working provider logout is never cut short: there is no timer.
+ * though the session has already ended. A stalled navigation can leave it there without a policy event,
+ * too. Either failure leaves once for SIGNED_OUT_FALLBACK_HREF and marks that AAI@EduHr sign-out may be
+ * incomplete. The deadline is cancelled as soon as the document leaves, including when it enters the
+ * back/forward cache, so it cannot interrupt a provider page or fire when this old page is restored.
  * The policy itself stays as it is. A document without events (no browser) arms nothing.
  */
 export function leaveIfFollowRefused(
-  doc: Partial<Pick<Document, "addEventListener">>,
+  doc: LogoutFollowDocument,
   leave: (href: string) => void = leaveFor,
   warn: (message: string) => void = (message) => console.warn(message),
   mark: () => void = markSignOutIncomplete,
-): void {
-  if (doc.addEventListener === undefined) return;
-  let left = false;
-  doc.addEventListener("securitypolicyviolation", (event) => {
-    if ((event as SecurityPolicyViolationEvent).effectiveDirective !== "form-action" || left) return;
-    left = true;
-    warn("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+): (reason: string) => void {
+  if (doc.addEventListener === undefined) return () => {};
+  let finished = false;
+  const stop = () => {
+    finished = true;
+    clearTimeout(timer);
+    doc.removeEventListener?.("securitypolicyviolation", refused);
+    doc.defaultView?.removeEventListener("pagehide", stop);
+  };
+  const failed = (reason: string) => {
+    if (finished) return;
+    stop();
+    warn(reason);
     mark();
     leave(SIGNED_OUT_FALLBACK_HREF);
-  });
+  };
+  const refused = (event: Event) => {
+    const policy = event as SecurityPolicyViolationEvent;
+    if (policy.effectiveDirective !== "form-action" || policy.disposition === "report") return;
+    failed("Sign-out: the page policy (form-action) refused the redirect to the sign-in provider's logout; leaving for the public home.");
+  };
+  const timer = setTimeout(() => {
+    failed("Sign-out: the provider's logout did not leave the page in time; leaving for the public home.");
+  }, LOGOUT_FOLLOW_TIMEOUT_MS);
+  doc.addEventListener("securitypolicyviolation", refused);
+  doc.defaultView?.addEventListener("pagehide", stop, { once: true });
+  return failed;
 }
 
 // ---------------------------------------------------------------------------
@@ -786,8 +870,14 @@ function proxyError(status: number, error: string): Response {
  * The request's own x-ductura-client-ip* headers never go on; `stamp`
  * (server.ts) may add the signed ones for the path the server will see.
  */
-export async function forwardToServer(request: Request, server: string, transport: typeof fetch = (input, init) => fetch(input, init), stamp?: ClientIpStamp): Promise<Response> {
-  const incoming = new URL(request.url);
+export async function forwardToServer(
+  request: Request,
+  server: string,
+  transport: typeof fetch = (input, init) => fetch(input, init),
+  stamp?: ClientIpStamp,
+  hostRequest?: { url: URL; body: ArrayBuffer | undefined },
+): Promise<Response> {
+  const incoming = hostRequest?.url ?? new URL(request.url);
   if (!incoming.pathname.startsWith(SERVER_PREFIX)) return proxyError(404, "not_found");
   const target = new URL(incoming.pathname + incoming.search, server);
   const headers = new Headers();
@@ -803,7 +893,7 @@ export async function forwardToServer(request: Request, server: string, transpor
     res = await transport(target, {
       method: request.method,
       headers,
-      body: withBody ? await request.arrayBuffer() : undefined,
+      body: withBody ? hostRequest?.body ?? await request.arrayBuffer() : undefined,
       redirect: "manual",
       cache: "no-store",
     });

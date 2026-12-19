@@ -1,6 +1,9 @@
 {
   "extends": "../ui/tsconfig.json",
   "compilerOptions": {
+    // WEB-TEST-BRZINA: incremental typecheck, as in the root tsconfig.json.
+    "incremental": true,
+    "tsBuildInfoFile": "./.tsbuildinfo",
     "types": ["node"], "allowImportingTsExtensions": true, "resolveJsonModule": true,
     // HOST (graditelj): the Ductus @/ alias of src/components/tsconfig.json, so the host mounts the screens copied from Ductus. Keep in step with that file.
     "paths": {

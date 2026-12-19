@@ -82,9 +82,9 @@ describe("PIL-P1-SASTAV-STUDENT Podrijetlo teksta", () => {
   });
 
   it("is a page of the student only", () => {
-    expect(PAGES.some((p) => p.path === "/rad/[assignmentId]/podrijetlo" && p.roles.length === 1 && p.roles[0] === "student")).toBe(true);
-    expect(resolve("/rad/abc/podrijetlo", "student")).toMatchObject({ kind: "page", page: { path: "/rad/[assignmentId]/podrijetlo" } });
-    expect(resolve("/rad/abc/podrijetlo", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
+    expect(PAGES.some((p) => p.path === "/student/radni-prostor/[assignmentId]/podrijetlo-teksta" && p.roles.length === 1 && p.roles[0] === "student")).toBe(true);
+    expect(resolve("/student/radni-prostor/abc/podrijetlo-teksta", "student")).toMatchObject({ kind: "page", page: { path: "/student/radni-prostor/[assignmentId]/podrijetlo-teksta" } });
+    expect(resolve("/student/radni-prostor/abc/podrijetlo-teksta", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
   });
   it("VIZ-POLIR-4: one card headed Sastav teksta, not a second Podrijetlo teksta", () => {
     const read = readOfParts(PARTS);

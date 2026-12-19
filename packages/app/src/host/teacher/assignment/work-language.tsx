@@ -10,7 +10,7 @@ import { AssignmentPage, useAssignmentRead } from "./page-state";
 const t = messagesHr.teacher.workLanguageException;
 
 export default function WorkLanguagePage({ assignmentId, documentId }: { assignmentId: string; documentId: string }) {
-  const path = workLanguageExceptionHref(assignmentId, documentId) ?? "/nastavnik";
+  const path = workLanguageExceptionHref(assignmentId, documentId) ?? "/nastavnik/moji-kolegiji";
   const [read, retry] = useAssignmentRead(path, () => readWorkLanguage(assignmentId, documentId));
 
   return (

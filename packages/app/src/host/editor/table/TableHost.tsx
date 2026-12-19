@@ -7,14 +7,22 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { validBlockAtom, type TableInput } from "../../../../../editor-core/src/editor/extensions-v4.ts";
 import { TableDialog } from "./TableDialog.tsx";
+import { EditTableDialog, type EditTableResult } from "./EditTableDialog.tsx";
+import { resizeTable, selectedTableState, writeTable } from "./table-edit.ts";
+import type { TableState } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { setHeader } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
+import { BelowBar } from "../../../../../../src/components/editor/layout-prefs/below-bar.tsx";
 import { TableSelectionBar } from "./TableSelectionBar.tsx";
 import { parsePastedTable, pastedTableNotice } from "./paste-table.ts";
+import { tableHr as t } from "./messages.hr.ts";
 import { insertTable, tableAvailability, type TableAvailability } from "./table-commands.ts";
 
 export type TableHostApi = {
   availability: TableAvailability;
   /** Otvara dijalog za novu tablicu; false kad je stavka isključena. */
   open: () => boolean;
+  /** ED-OGL-4 "Uredi tablicu": opens the size dialog for the table the caret is in; false when it is in none. */
+  edit: () => boolean;
   dialog: ReactNode;
 };
 
@@ -25,6 +33,7 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
   available.current = availability.enabled;
   const [opened, setOpened] = useState(false);
   const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState<TableState | null>(null);
 
   // ED-CIJELI (C-60): a table pasted from Excel or Word becomes a table block (v4 only), as in the prototype.
   useEffect(() => {
@@ -51,6 +60,22 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return true;
   }, []);
 
+  const edit = useCallback(() => {
+    if (!available.current) return false;
+    const current = selectedTableState(editor);
+    if (!current) return false;
+    setEditing(current);
+    return true;
+  }, [editor]);
+  const closeEdit = () => { setEditing(null); if (editor && !editor.isDestroyed) editor.commands.focus(); };
+  const confirmEdit = (result: EditTableResult): boolean => {
+    const current = selectedTableState(editor);
+    const sized = current && available.current ? resizeTable(current, result.rows, result.columns) : null;
+    if (!sized || !writeTable(editor, setHeader(sized, result.header))) return false;
+    setNotice(t.editDone(result.rows, result.columns));
+    closeEdit();
+    return true;
+  };
   const close = () => { setOpened(false); if (editor && !editor.isDestroyed) editor.commands.focus(); };
   const confirm = (input: TableInput): boolean => {
     const applied = available.current && insertTable(editor, input);
@@ -58,9 +83,10 @@ export function useTableHost(editor: Editor | null, schemaVersion: number | unde
     return applied;
   };
   const dialog = <>
-    <TableSelectionBar editor={editor} schemaVersion={schemaVersion} />
+    <BelowBar><TableSelectionBar editor={editor} schemaVersion={schemaVersion} /></BelowBar>
     {opened ? <TableDialog open onConfirm={confirm} onClose={close} /> : null}
+    {editing ? <EditTableDialog table={editing} onConfirm={confirmEdit} onClose={closeEdit} /> : null}
     {notice !== "" && <p role="status" style={{ position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>{notice}</p>}
   </>;
-  return { availability, open, dialog };
+  return { availability, open, edit, dialog };
 }

@@ -18,7 +18,9 @@ export type PageFormat = {
   readonly spacing: number;
   readonly margins: Margins;
   readonly numberPosition: "center" | "right";
+  /** Without a known start, 'all' counts the editable text only. */
   readonly numberStart: "intro" | "all";
+  readonly romanFront?: boolean;
   readonly known: { font: boolean; size: boolean; spacing: boolean; margins: boolean; numbering: boolean };
   readonly sources: readonly string[];
   readonly coverRules: readonly string[];
@@ -62,27 +64,31 @@ export function derivePageFormat(profile?: RuleProfile): PageFormat {
     top: valid(found.margins.top), right: valid(found.margins.right),
     bottom: valid(found.margins.bottom), left: valid(found.margins.left),
   };
-  const right = /desn\w+\s+(kut|ugl)/.test(all);
-  const fromIntro = /od uvoda|uvod\w*\s+pocinje|pocinj\w+[^·]{0,40}uvod|zapocinj\w+[^·]{0,40}uvod|prva numerirana[^·]{0,40}uvod/.test(all);
-  const everyPage = !fromIntro && /sve\s+(se\s+)?stranice[^·]{0,30}numerir/.test(all);
+  const right = /desn\w+\s+(kut|ugl)|dolje desno|u podnozju,? desno/;
+  const numbering = facts.map(fold).filter((fact) => /numer|broj|stranic/.test(fact));
+  const fromIntro = numbering.some((fact) => /od uvoda|uvod\w*\s+pocinje|pocinj\w+.{0,40}uvod|prva numerirana.{0,40}uvod/.test(fact));
+  const allPages = /sve\s+(se\s+)?stranice.{0,30}numerir|numerir\w+\s+(se\s+)?sve stranice/;
+  const everyPage = !fromIntro && numbering.some((fact) => allPages.test(fact));
   const sources: string[] = [];
   const cite = (test: (fact: string) => boolean) => {
     const fact = facts.find((item) => test(fold(item)));
     if (fact && !sources.includes(fact)) sources.push(fact);
   };
   if (found.pattern) cite((fact) => found.pattern!.test(fact));
-  if (right) cite((fact) => /desn\w+\s+(kut|ugl)/.test(fact));
+  cite((fact) => right.test(fact));
   if (fromIntro) cite((fact) => /uvod/.test(fact));
+  if (everyPage) cite((fact) => allPages.test(fact));
   return {
     font: profile?.font ? (profile.font.split(/\s+ili\s+|,|\//)[0] ?? profile.font).trim() : "Times New Roman",
     size: profile?.size ?? 12,
     spacing: profile?.spacing ?? 1.5,
     margins,
-    numberPosition: right ? "right" : "center",
-    numberStart: everyPage ? "all" : "intro",
+    numberPosition: right.test(all) ? "right" : "center",
+    numberStart: fromIntro ? "intro" : "all",
+    romanFront: fromIntro && numbering.some((fact) => /rimsk/.test(fact)),
     known: {
       font: Boolean(profile?.font), size: Boolean(profile?.size), spacing: Boolean(profile?.spacing),
-      margins: /margin/.test(all), numbering: right || fromIntro || everyPage,
+      margins: /margin/.test(all), numbering: fromIntro || everyPage,
     },
     sources,
     coverRules: facts.filter((fact) => /naslovn|korice/.test(fold(fact))),

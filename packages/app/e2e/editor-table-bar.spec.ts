@@ -10,6 +10,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -60,17 +61,17 @@ test("Umetni, Tablica inserts a table, and the cell bar adds a row to it", async
   await expect(tables).toHaveCount(1);
 
   await editor.locator("p").first().click();
-  await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: /^Tablica\b/u }).click();
+  await clickBarTool(page, "insert", /^Umetni\b/u);
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Tablica\b/u }).click();
   const dialog = page.getByRole("dialog", { name: "Tablica", exact: true });
-  await dialog.getByLabel("Naslov (ide iznad prikaza)").fill("Izmišljena tablica mlinova");
-  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nIzmišljeni mlin | 1901");
-  await dialog.getByRole("button", { name: "Umetni" }).click();
+  await dialog.getByLabel("Naslov tablice").fill("Sintetična tablica mlinova");
+  await dialog.locator("[data-table-cells]").fill("Mlin | Godina\nSintetični mlin | 1901");
+  await dialog.getByRole("button", { name: "Dodaj tablicu" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(tables).toHaveCount(2);
 
   // The new table is the first one in the text (inserted at the caret in the first paragraph) or the last: find it by its words.
-  const index = (await tables.nth(0).textContent())?.includes("Izmišljeni mlin") ? 0 : 1;
+  const index = (await tables.nth(0).textContent())?.includes("Sintetični mlin") ? 0 : 1;
   await expect(tables.nth(index)).toContainText("1901");
   const before = await rowsOf(page, index).count();
   expect(before).toBe(2);

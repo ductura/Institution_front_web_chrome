@@ -26,7 +26,7 @@
  * as for v1, so a v1 document goes out byte for byte as before.
  */
 
-import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4 } from "../../packages/editor-core/src/document/document";
+import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5 } from "../../packages/editor-core/src/document/document";
 import { canonicalizeJcs } from "../../packages/editor-core/src/document/forensics/jcs";
 
 import { cookieTransport, createApi, type ApiOptions, type Input } from "./api";
@@ -36,11 +36,11 @@ export const LIVE_PUBLISH_RETRY_FIRST_MS = 2000;
 export const LIVE_PUBLISH_RETRY_MAX_MS = 30_000;
 
 /**
- * What a sheet publishes: the document of its own version, v1, v3 (INT-26) or v4 (KR-V4-WEB). The route takes JCS v1
+ * What a sheet publishes: the document of its own version, v1, v3 (INT-26) v4 (KR-V4-WEB) or v5 (ED-OGL-POPISI). The route takes JCS v1
  * to v4 and refuses (422 invalid_document) one whose version differs from the work's revision 0; the sheet's version
  * is that version, so what is offered is always the same version.
  */
-export type LiveDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4;
+export type LiveDocument = CanonicalDocument | CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5;
 
 /**
  * Whether a tab may publish at all (O2, #756): only a signed-in person who
@@ -104,6 +104,8 @@ export type LivePublisher = {
    * revision 0). The same bytes are never sent again; a different state is tried afresh and an accepted one clears it.
    */
   rejected(): boolean;
+  /** Exact current bytes acknowledged by the live route; never an evidence receipt. */
+  confirmed(document: LiveDocument): boolean;
 };
 
 const browserNetwork: NetworkSource = {
@@ -306,5 +308,11 @@ export function createLivePublisher(options: LivePublisherOptions): LivePublishe
     },
     halted: () => halt,
     rejected: () => invalid,
+    confirmed(document) {
+      try {
+        return running && halt === null && !held() && current() && inFlight === null && pending === null &&
+          accepted === canonicalizeJcs(document);
+      } catch { return false; }
+    },
   };
 }

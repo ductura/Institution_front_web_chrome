@@ -71,7 +71,7 @@ const props = (over: Partial<SummaryPanelProps> = {}): SummaryPanelProps => ({
   submitted: false,
   confirmed: false,
   online: true,
-  workHref: "/aplikacija/rad/a-1",
+  workHref: "/aplikacija/student/radni-prostor/a-1",
   onRetry: () => {},
   onAddNote: async () => ({ kind: "nepoznato" }),
   onNoteAdded: () => {},
@@ -87,7 +87,7 @@ describe("SummaryPanel", () => {
     expect(html).toContain(t.observed);
     expect(html).toContain(t.pastes.origin);
     expect(html).toContain(t.gaps.why);
-    expect(html).toContain(`href="/aplikacija/rad/a-1"`);
+    expect(html).toContain(`href="/aplikacija/student/radni-prostor/a-1"`);
     expect(html).toContain(t.provenance.link);
     expect(html).toContain(t.versions.unavailable);
     expect(html).toContain(t.assistant.unavailable);
@@ -97,10 +97,10 @@ describe("SummaryPanel", () => {
     expect(render()).toContain(t.declaration.missing);
     expect(render({ confirmed: true })).toContain(t.declaration.confirmed);
     expect(render()).toContain(t.notes.none);
-    const note = { id: "n-1", text: "Izmišljena napomena", createdAt: "2026-11-01T10:00:00.000Z" };
+    const note = { id: "n-1", text: "Ogledna napomena", createdAt: "2026-11-01T10:00:00.000Z" };
     const listed = render({ notes: { kind: "ready", notes: [note] } });
     // The note's card: its text as the title, the time it was added under it.
-    expect(listed).toMatch(/>Izmišljena napomena<\/span><span[^>]*>1\. 11\. 2026\. u 11:00</);
+    expect(listed).toMatch(/>Ogledna napomena<\/span><span[^>]*>1\. 11\. 2026\. u 11:00</);
     expect(listed).toContain(t.declared);
     expect(render({ notes: { kind: "unavailable" } })).toContain(t.notes.unavailable);
   });

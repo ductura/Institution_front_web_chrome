@@ -8,6 +8,7 @@
 // such, never shown as an empty list.
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
+import { LinkArrow } from "@ductura/ui";
 
 import { appHref, readTeacherCourses, type TeacherCoursesCall } from "../../../../../src/components/index.ts";
 import { createApi } from "../../../../../src/client/api.ts";
@@ -30,7 +31,7 @@ import { readExtensionSubmissions, type SubmissionsCall } from "./n13/submission
 
 export type OverviewCall = ReturnType<typeof createApi>;
 /** `?kolegij=` and `?zadatak=` of the page: the overview of one course or one assignment (NZ-2). */
-export type OverviewScope = { readonly course: string | null; readonly task: string | null };
+export type OverviewScope = { readonly deferMarks?: boolean; readonly course: string | null; readonly task: string | null };
 const none = { query: undefined, body: undefined } as const;
 
 /** teacher.course-students.get of one course, as the works of each assignment by student; null when it fails. */
@@ -90,9 +91,11 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
             readAssignmentOverview(call as unknown as TeacherCall, a.id), works, submissionsOf(call, a.id), readDeadlineExtensions(call, a.id), role, followUp(call, a.id),
           ]);
           // F4-PM2-R08 (D-50): the accommodation mark of each student's work, after the rows say who is there.
-          const accommodations = overview.kind === "ready" && overview.rows.length > 0
-            ? await readStudentAccommodations(call, a.id, overview.rows.map((r) => r.studentId))
-            : null;
+          const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId) : [];
+          let pending: ReturnType<typeof readStudentAccommodations> | undefined;
+          const loadMarks = () => pending ??= readStudentAccommodations(call, a.id, ids);
+          const deferred = ids.length > 0 && scope.deferMarks;
+          const accommodations = ids.length && !deferred ? await loadMarks() : null;
           const join: RowJoin = {
             dueAt: a.dueAt,
             works: byTask === null ? null : byTask.get(a.id) ?? new Map(),
@@ -104,7 +107,7 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
           return {
             assignmentId: a.id, title: a.title, courseName: course.name, courseId: course.id, dueAt: a.dueAt, role: cardRole,
             rows: overview.kind === "ready" ? joinRows(overview.rows, join, now) : null,
-            ...(overview.kind === "ready" && overview.rows.length > 0 && accommodations === null ? { accommodationsUnavailable: true } : {}),
+            ...(deferred ? { loadMarks } : ids.length > 0 && accommodations === null ? { accommodationsUnavailable: true } : {}),
           };
         });
       }));
@@ -118,12 +121,12 @@ export function AssignmentOverviewPage() {
   const query = useSearchParams();
   const course = query.get("kolegij");
   const task = query.get("zadatak");
-  const port = useMemo(() => overviewPort({ course, task }), [course, task]);
+  const port = useMemo(() => overviewPort({ course, task, deferMarks: true }), [course, task]);
   const { base } = useHost();
   return (
     <>
-      <N17Overview port={port} />
-      <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}</a></p>
+      <N17Overview port={port} initialView="table" />
+      <p><a href={appHref(base, BANK_PATH)} data-testid="poveznica-banka">{bankPageMessages.linkFromHome}<LinkArrow /></a></p>
     </>
   );
 }

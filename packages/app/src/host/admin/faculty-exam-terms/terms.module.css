@@ -1,0 +1,19 @@
+/* Rows, not cards: a hairline between rows, no coloured side stripe. */
+.rows { list-style: none; margin: 0 0 1rem; padding: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; padding-block: 0.75rem; border-block-end: 1px solid var(--rule-2); }
+.row:first-child { border-block-start: 1px solid var(--rule-2); }
+.main { display: grid; gap: 0.25rem; min-inline-size: 0; flex: 1 1 24rem; }
+.title { margin: 0; font-weight: 600; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.25rem 0 0; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fields { display: grid; gap: 1rem; }
+/* The lead, the list or its empty line and the add button keep apart, the button at its own width. */
+.form { display: grid; gap: 0.75rem; }
+.form > p { margin: 0; }
+.form > button { justify-self: start; }
+.form > .rows { margin: 0; }
+.section { display: grid; gap: 0.75rem; margin-block-end: 2rem; }
+.sectionHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.sectionHead h2 { margin: 0; }

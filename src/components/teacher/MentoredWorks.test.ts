@@ -35,7 +35,7 @@ describe("byFamilyName (N-16)", () => {
   });
 
   it("breaks a tie by the mentorship id, never by the order the read returns", () => {
-    const same = [work(9, { givenName: "Ivo", familyName: "Izmišljenić" }), work(8, { givenName: "Ivo", familyName: "Izmišljenić" })];
+    const same = [work(9, { givenName: "Ivo", familyName: "Oglednić" }), work(8, { givenName: "Ivo", familyName: "Oglednić" })];
     expect(byFamilyName(same).map((w) => w.mentorshipId)).toEqual([id(8), id(9)]);
     expect(byFamilyName([...same].reverse()).map((w) => w.mentorshipId)).toEqual([id(8), id(9)]);
   });

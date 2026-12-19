@@ -89,14 +89,14 @@ describe("PIL-P1-PRAGOVI-ADMIN port", () => {
 });
 
 describe("PIL-P1-PRAGOVI-ADMIN route and text", () => {
-  const page = PAGES.find((p) => p.path === "/ustanova/pragovi") as Page;
+  const page = PAGES.find((p) => p.path === "/ustanova/pragovi-podrijetla") as Page;
 
   it("is a page of the administrator only; other roles go to their own home", () => {
-    expect(resolve("/ustanova/pragovi", "admin")).toEqual({ kind: "page", page });
+    expect(resolve("/ustanova/pragovi-podrijetla", "admin")).toEqual({ kind: "page", page });
     expect(page.label).toBe(t.title);
-    expect(resolve("/ustanova/pragovi", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-    expect(resolve("/ustanova/pragovi", "student")).toEqual({ kind: "redirect", to: "/zadaci" });
-    expect(resolve("/ustanova/pragovi", null)).toEqual({ kind: "redirect", to: "/" });
+    expect(resolve("/ustanova/pragovi-podrijetla", "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+    expect(resolve("/ustanova/pragovi-podrijetla", "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
+    expect(resolve("/ustanova/pragovi-podrijetla", null)).toEqual({ kind: "redirect", to: "/" });
   });
 
   it("holds no forbidden term in its text", () => {

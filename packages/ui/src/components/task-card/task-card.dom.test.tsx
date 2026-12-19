@@ -45,15 +45,15 @@ describe("TaskCard (Daniel 8. 12.)", () => {
   it("is a group head and a list of cards with the leaf, the title, the line and one link", () => {
     mount(
       <>
-        <TaskGroupHead id="k1" slot={2} name="Izmišljeni kolegij" count={1} />
+        <TaskGroupHead id="k1" slot={2} name="Ogledni kolegij" count={1} />
         <TaskCardList label="Zadaci">
-          <TaskCard as="li" slot={2} leaf={{ day: "15", month: "pro", tone: "near" }} title="Izmišljeni esej" meta="Rok 15. 12." metaId="m1"
-            action={<TaskCardLink href="/brz-put" aria-label="Brz put: Izmišljeni esej">Brz put</TaskCardLink>} />
+          <TaskCard as="li" slot={2} leaf={{ day: "15", month: "pro", tone: "near" }} title="Ogledni esej" meta="Rok 15. 12." metaId="m1"
+            action={<TaskCardLink href="/brz-put" aria-label="Brz put: Ogledni esej">Brz put</TaskCardLink>} />
         </TaskCardList>
       </>,
     );
     const head = document.querySelector("h2#k1")!;
-    expect(head.textContent).toBe("Izmišljeni kolegij1");
+    expect(head.textContent).toBe("Ogledni kolegij1");
     // The dot comes first and is empty; the count is the last hidden mark.
     const marks = head.querySelectorAll("[aria-hidden=true]");
     expect(marks[marks.length - 1]?.textContent).toBe("1");
@@ -87,6 +87,9 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     const region = document.getElementById("d1")!;
     expect(region.getAttribute("role")).toBe("region");
     expect(region.textContent).toBe("Pojedinosti");
+    act(() => document.querySelector("label")!.click());
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(document.getElementById("d1")).toBeNull();
   });
 
   it("sets the bar through the CSSOM and keeps it from the reader", () => {
@@ -96,21 +99,33 @@ describe("TaskCard (Daniel 8. 12.)", () => {
     expect(document.body.textContent).toContain("Još 7 d");
   });
 
+  it("keeps the mounted bar in sync when the remaining time or its label changes", () => {
+    const card = (share: number, text: string, near: boolean) => <TaskCard title="Esej" time={{ share, text, near }} />;
+    mount(card(0.5, "Još 7 d", false));
+    const fill = host!.querySelector<HTMLElement>("[aria-hidden=true] span span")!;
+    act(() => root!.render(card(0.1, "Još 2 d", true)));
+    expect(fill.style.getPropertyValue("--left")).toBe("0.1");
+    expect(fill.closest("[data-near]")).not.toBeNull();
+    act(() => root!.render(card(0.1, "Još 2 dana", false)));
+    expect(host!.textContent).toContain("Još 2 dana");
+    expect(fill.closest("[data-near]")).toBeNull();
+  });
+
   it("titles the card with a plain span, or with the heading a page asks for (DIZ-KARTICE-KOLEGIJI)", () => {
     mount(
       <>
         <TaskCard title="Bez naslova" />
-        <TaskCard title="Izmišljeni kolegij" heading={{ level: 3, id: "kolegij-k1" }} />
+        <TaskCard title="Ogledni kolegij" heading={{ level: 3, id: "kolegij-k1" }} />
       </>,
     );
     expect(document.querySelectorAll("h2, h3")).toHaveLength(1);
     const title = document.querySelector("h3")!;
     expect(title.id).toBe("kolegij-k1");
-    expect(title.textContent).toBe("Izmišljeni kolegij");
+    expect(title.textContent).toBe("Ogledni kolegij");
   });
 
   it("carries a page's data attributes, never over its own slot (DIZ-KARTICE-RADOVI)", () => {
-    mount(<TaskCard as="li" slot={2} title="Izmišljeni rad" marks={{ "data-row-kind": "open", "data-id": "r1", "data-slot": "5" }} />);
+    mount(<TaskCard as="li" slot={2} title="Ogledni rad" marks={{ "data-row-kind": "open", "data-id": "r1", "data-slot": "5" }} />);
     const card = document.querySelector("li")!;
     expect(card.getAttribute("data-row-kind")).toBe("open");
     expect(card.getAttribute("data-id")).toBe("r1");

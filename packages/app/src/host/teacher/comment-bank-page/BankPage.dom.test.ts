@@ -13,7 +13,7 @@ import { bankPageMessages as t } from "./messages.hr";
 // jsdom has no modal <dialog>: the stub opens it the way the browser would.
 HTMLDialogElement.prototype.showModal ||= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ||= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 
 describe("BankPage", () => {
   let root: Root | undefined;
@@ -57,10 +57,10 @@ describe("BankPage", () => {
     await click(button(host, t.saveEntry));
     expect(sent).toHaveLength(0);
     expect(host.textContent).toContain("Unesite tekst unosa.");
-    await type(host.querySelector("textarea"), "Izmišljeni novi komentar.");
+    await type(host.querySelector("textarea"), "Ogledni novi komentar.");
     await click(button(host, t.saveEntry));
     expect(sent).toHaveLength(1);
-    expect(rows(host)).toContain("Izmišljeni novi komentar.");
+    expect(rows(host)).toContain("Ogledni novi komentar.");
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("4 od 200");
   });
   it("edits an entry only after the server confirmed", async () => {
@@ -108,7 +108,7 @@ describe("BankPage", () => {
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
   it("offers no new entry at 200 and says the bank is full", async () => {
-    const full: BankEntry[] = Array.from({ length: 200 }, (_, i) => ({ id: `e${i}`, kind: "sugg", title: "Prijedlog", label: null, body: `Izmišljeni unos ${i}` }));
+    const full: BankEntry[] = Array.from({ length: 200 }, (_, i) => ({ id: `e${i}`, kind: "sugg", title: "Prijedlog", label: null, body: `Ogledni unos ${i}` }));
     const host = await mount(fakeCommentBankPort(full));
     expect(host.querySelector('[data-testid="banka-puna"]')).not.toBeNull();
     expect(button(host, t.add)).toBeUndefined();
@@ -129,7 +129,7 @@ describe("BankPage", () => {
     const left: string[] = [];
     const host = await mount({ ...fakeCommentBankPort(), save: async () => ({ kind: "signedOut" }) }, (href) => { left.push(href); });
     await click(button(host, t.add));
-    await type(host.querySelector("textarea"), "Izmišljeni tekst.");
+    await type(host.querySelector("textarea"), "Ogledni tekst.");
     await click(button(host, t.saveEntry));
     expect(left).toHaveLength(1);
     expect(decodeURIComponent(left[0] ?? "")).toContain("/nastavnik/banka-komentara");

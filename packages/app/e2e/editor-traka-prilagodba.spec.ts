@@ -12,6 +12,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -59,7 +60,7 @@ const horizontalOverflow = (page: Page) =>
 
 /** "Prikaz" holds the customise dialog and the reading preferences at every width a computer has. */
 async function openMenuItem(page: Page, name: RegExp) {
-  await page.getByRole("button", { name: "Prikaz ▾" }).click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name }).click();
 }
 
@@ -123,8 +124,8 @@ test("Prikaz i čitanje sets the reading preferences on the page and keeps them 
 
   await openMenuItem(page, /^Prikaz i čitanje\b/u);
   const dialog = page.getByRole("dialog", { name: "Prikaz i čitanje" });
-  await dialog.getByRole("group", { name: "Razmak redaka" }).getByRole("button", { name: "Veći", exact: true }).click();
-  await dialog.getByRole("group", { name: "Font teksta rada" }).getByRole("button", { name: "Za disleksiju" }).click();
+  await dialog.getByRole("combobox", { name: "Razmak redaka" }).selectOption({ label: "Veći" });
+  await dialog.getByRole("combobox", { name: "Font teksta rada" }).selectOption({ label: "Za disleksiju" });
   await expect(html).toHaveAttribute("data-reading-line-height", "relaxed");
   await expect(html).toHaveAttribute("data-reading-font", "dyslexia");
   await dialog.getByRole("button", { name: "Gotovo" }).click();

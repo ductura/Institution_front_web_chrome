@@ -9,7 +9,7 @@ const { courseId } = vector.request.params as { courseId: string };
 const { targetCourseId } = vector.request.body as { targetCourseId: string };
 const response = vector.response.body as { copies: { sourceId: string; id: string }[] };
 const tasks = response.copies.map((copy, i) => ({
-  id: copy.sourceId, title: "Izmišljeni zadatak " + (i + 1), workType: "essay",
+  id: copy.sourceId, title: "Ogledni zadatak " + (i + 1), workType: "essay",
   opensAt: "2026-03-15T08:00:00.000Z", dueAt: "2026-03-28T15:15:00.000Z", currentVersion: 1, enrolledStudents: 2,
 }));
 
@@ -17,7 +17,7 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   await page.setViewportSize({ width: 390, height: 900 });
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
     roles: ["teacher"], journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
-    displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   } }));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill({ json: { courses: [
     { id: courseId, name: "Izvorni kolegij", academicYear: "2026/2027", aiPolicy: "encouraged", assignments: tasks },
@@ -33,12 +33,12 @@ test("nastavnik s kartice prenosi zadatke i otvara popis potvrđenih kopija", as
   });
 
   // Daniel 9. 12.: the entry is on the course page, behind "Više za kolegij".
-  await page.goto("/aplikacija/nastavnik/kolegiji/" + courseId);
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji/" + courseId);
   await page.getByText("Više za kolegij", { exact: true }).click();
   const link = page.getByRole("link", { name: "Prenesi zadatke u drugi kolegij" });
   await link.focus();
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp("/nastavnik/kolegiji/" + courseId + "/prijenos$"));
+  await expect(page).toHaveURL(new RegExp("/nastavnik/moji-kolegiji/" + courseId + "/prijenos-zadataka$"));
   await expect(page.getByRole("heading", { name: "Prijenos zadataka" })).toBeVisible();
   const target = page.getByRole("combobox", { name: "Ciljni kolegij" });
   await expect(target.locator("option", { hasText: "Izvorni kolegij" })).toHaveCount(0);

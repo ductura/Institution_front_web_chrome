@@ -123,7 +123,7 @@ function AssignmentSubmission({ assignmentId, stage, local, hrefOf = samePath }:
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
   const [next, setNext] = useState<Extract<Next, { go: null }> | null>(null);
-  const base = `/rad/${encodeURIComponent(assignmentId)}`;
+  const base = `/student/radni-prostor/${encodeURIComponent(assignmentId)}`;
   const here = `${base}/predaja/slanje`;
   const send = useRef(oneAtATime((input: SubmitInput) => submitWork(input, { local }))).current;
   // Only the last read started counts: an older answer arriving later never replaces a newer one.
@@ -138,7 +138,7 @@ function AssignmentSubmission({ assignmentId, stage, local, hrefOf = samePath }:
       // The answer takes the focus once it is drawn (#385 H8).
       requestAnimationFrame(() => document.getElementById(OUTCOME_ID)?.focus());
     } else if (step.go === "receipt") router.push(hrefOf(`${base}/predaja/potvrda`));
-    else if (step.go === "notice") router.push(hrefOf(`/zadatak/${encodeURIComponent(assignmentId)}`));
+    else if (step.go === "notice") router.push(hrefOf(`/student/zadatak/${encodeURIComponent(assignmentId)}`));
     else goToSignIn(hrefOf(here));
   }, [assignmentId, base, here, hrefOf, router]);
 
@@ -149,7 +149,7 @@ function AssignmentSubmission({ assignmentId, stage, local, hrefOf = samePath }:
     const read = await readWork(assignmentId);
     if (mine !== ticket.current) return;
     if (read.kind !== "notice" && read.kind !== "signIn") setWork(read);
-    else if (read.kind === "notice") router.push(hrefOf(`/zadatak/${encodeURIComponent(assignmentId)}`));
+    else if (read.kind === "notice") router.push(hrefOf(`/student/zadatak/${encodeURIComponent(assignmentId)}`));
     else goToSignIn(hrefOf(here));
   }, [assignmentId, here, hrefOf, router]);
 

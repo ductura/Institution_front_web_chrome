@@ -1,0 +1,178 @@
+// @vitest-environment jsdom
+// MI-POSTAVKE as it runs in the browser: react-dom/client over a stubbed fetch with the contract's invented answers.
+import axe from "axe-core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { barFor, NO_ACCESS, OPERATOR_SETTINGS, PAGES, resolve, type Page } from "../../../routes";
+import { HostContext } from "../../context";
+import { answerOf, CATALOGUE, json, NETWORK, OWN, SAVED } from "./fixtures";
+import { operatorSettingsMessages as t } from "./messages.hr";
+import SettingsPage from "./SettingsPage";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+
+type Seen = { method: string; path: string; body: unknown };
+/** Answers by method, path and level; `put` answers the saves in turn. Records every request. */
+function stub(over: Partial<Record<"catalogue" | "personal" | "network_security", () => Response>> = {}, ...put: (() => Response)[]) {
+  const seen: Seen[] = [];
+  let saves = 0;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
+    const method = init?.method ?? "GET";
+    seen.push({ method, path: `${url.pathname}${url.search}`, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) });
+    if (method === "PUT") return (put[Math.min(saves++, put.length - 1)] ?? (() => json(SAVED())))();
+    if (url.pathname.endsWith("/catalogue")) return (over.catalogue ?? (() => json(CATALOGUE())))();
+    const level = url.searchParams.get("level");
+    if (level === "personal") return (over.personal ?? (() => json(OWN())))();
+    return (over.network_security ?? (() => json(NETWORK())))();
+  });
+  return seen;
+}
+
+async function mount(role: "admin" | null = null) {
+  const page = PAGES.find((p) => p.path === OPERATOR_SETTINGS) as Page;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => {
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role, institution: null } }, createElement(SettingsPage)));
+  });
+  await settle();
+}
+
+afterEach(() => {
+  act(() => root?.unmount());
+  host?.remove();
+  root = null; host = null;
+  vi.unstubAllGlobals();
+});
+
+const text = () => host!.textContent ?? "";
+const field = (key: string) => host!.querySelector(`[data-setting="${key}"]`)!;
+const input = (key: string) => field(key).querySelector("input")!;
+const button = (key: string, label: string) => [...field(key).querySelectorAll("button")].find((b) => b.textContent?.includes(label))!;
+const type = async (element: HTMLInputElement, value: string) => {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(element, value);
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+};
+const audit = async () => {
+  const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+};
+
+describe("Postavke mrežnog inženjera", () => {
+  it("is mounted for the network engineer and the faculty's administrator (DOPUNA 10. 12.), for no one else", () => {
+    expect(resolve(OPERATOR_SETTINGS, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: OPERATOR_SETTINGS } });
+    expect(resolve(OPERATOR_SETTINGS, "admin", ["institution_admin"])).toMatchObject({ kind: "page", page: { path: OPERATOR_SETTINGS } });
+    for (const [role, accounts] of [["teacher", ["teacher"]], ["student", ["student"]], [null, []]] as const) {
+      expect(resolve(OPERATOR_SETTINGS, role, accounts)).toEqual({ kind: "redirect", to: NO_ACCESS });
+    }
+    expect(barFor(OPERATOR_SETTINGS, null, ["network_engineer"])).toBe("operator");
+    expect(barFor(OPERATOR_SETTINGS, "admin", ["institution_admin"])).toBe("admin");
+  });
+
+  it("shows the own and the network level, the key and the IP rules; no person's name, no e-mail switch", async () => {
+    const seen = stub();
+    await mount();
+    expect(seen.every((s) => s.method === "GET")).toBe(true);
+    for (const title of [t.ownTitle, t.networkTitle, t.keyTitle, t.ipTitle]) expect(text()).toContain(title);
+    expect(text()).toContain(t.labels["network.session_idle_minutes"]);
+    expect(input("network.session_idle_minutes").value).toBe("60");
+    expect(field("notifications.email")).toBeNull();
+    expect(text()).toContain(t.ipUnavailable);
+    expect(host!.querySelector('a[href$="/operater/sigurnosni-kljuc"]')).not.toBeNull();
+    await audit();
+  });
+
+  it("refuses a wrong number before the server is asked, then saves a right one and reads the level again", async () => {
+    const seen = stub({}, () => json(SAVED()));
+    await mount();
+    const key = "network.session_idle_minutes";
+    await type(input(key), "500");
+    await act(async () => { button(key, t.save).click(); });
+    expect(text()).toContain("Vrijednost mora biti od 15 do 120.");
+    await type(input(key), "pet");
+    await act(async () => { button(key, t.save).click(); });
+    expect(text()).toContain(t.notInteger);
+    expect(seen.filter((s) => s.method === "PUT")).toHaveLength(0);
+    const reads = seen.length;
+    await type(input(key), "45");
+    await act(async () => { button(key, t.save).click(); });
+    await settle();
+    expect(seen.filter((s) => s.method === "PUT").map((s) => s.body)).toEqual([
+      { level: "network_security", course: null, key, value: 45, locked: false, min: 30, max: 90 },
+    ]);
+    expect(text()).toContain(t.saved);
+    expect(seen.length).toBeGreaterThan(reads + 1);
+    await audit();
+  });
+
+  it("says a refused save was not saved", async () => {
+    stub({}, () => answerOf("settings.values.put", "bound-crossed"), () => answerOf("settings.values.put", "not-callers-level"));
+    await mount();
+    const key = "network.session_idle_minutes";
+    await type(input(key), "40");
+    await act(async () => { button(key, t.save).click(); });
+    await settle();
+    expect(text()).toContain(t.saveBound);
+    expect(text()).not.toContain(t.saved);
+    await act(async () => { button(key, t.save).click(); });
+    await settle();
+    expect(text()).toContain(t.saveDenied);
+  });
+
+  it("removes the own row with Vrati zadano", async () => {
+    const seen = stub();
+    await mount();
+    const key = "network.session_idle_minutes";
+    await act(async () => { button(key, t.reset).click(); });
+    await settle();
+    expect(seen.find((s) => s.method === "PUT")?.body).toEqual({ level: "network_security", course: null, key, value: null, locked: false, min: 30, max: 90 });
+  });
+
+  it("switches the own reduced motion on through the server", async () => {
+    const seen = stub();
+    await mount();
+    await act(async () => { input("display.reduced_motion").click(); });
+    await settle();
+    expect(seen.find((s) => s.method === "PUT")?.body).toEqual({ level: "personal", course: null, key: "display.reduced_motion", value: true, locked: false, min: null, max: null });
+  });
+
+  it("for the faculty's administrator shows the network level as refused (the server's 404) and their own settings", async () => {
+    stub({ network_security: () => answerOf("settings.values.get", "other-course") });
+    await mount("admin");
+    expect(text()).toContain(t.levelDenied);
+    expect(input("display.reduced_motion")).not.toBeNull();
+    expect(field("network.session_idle_minutes")).toBeNull();
+    await audit();
+  });
+
+  it("shows a refused level as refused, not as empty, and the other still", async () => {
+    stub({ network_security: () => answerOf("settings.values.get", "other-course") });
+    await mount();
+    expect(text()).toContain(t.levelDenied);
+    expect(text()).not.toContain(t.levelEmpty);
+    expect(field("display.reduced_motion")).not.toBeNull();
+    await audit();
+  });
+
+  it("without the catalogue says it cannot load and offers a retry that reads again", async () => {
+    const seen = stub({ catalogue: () => answerOf("settings.catalogue.get", "unavailable") });
+    await mount();
+    expect(text()).toContain(t.unavailable);
+    expect(host!.querySelector("[data-setting]")).toBeNull();
+    const before = seen.length;
+    await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === t.retry)!.click(); });
+    await settle();
+    expect(seen.length).toBeGreaterThan(before);
+    await audit();
+  });
+});

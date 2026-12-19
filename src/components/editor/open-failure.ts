@@ -1,6 +1,6 @@
 /**
  * ED-01b (NF2-P1, G-1 and G-2): why a work could not be opened, and the one
- * way out of each cause. The frame of `/rad/<id>` (no editor yet) and the sheet
+ * way out of each cause. The frame of `/student/radni-prostor/<id>` (no editor yet) and the sheet
  * of EditorPageWork (the editor's own open) say the same sentence for the same
  * cause, so a student never sees two different texts for one fault. Pure: the
  * pages render the sentence in `role="alert"` and the exit as their own button
@@ -49,10 +49,10 @@ export function openFailureExit(failure: OpenFailure, at: { readonly assignmentI
     case "reload":
       return { kind: "reload", label: t.openReloadButton };
     case "signedOut":
-      return { kind: "link", label: t.openSignIn, href: signInHref(appHref(base, `/rad/${id}`)) };
+      return { kind: "link", label: t.openSignIn, href: signInHref(appHref(base, `/student/radni-prostor/${id}`)) };
     case "missing":
-      return { kind: "link", label: t.openBackToTasks, href: appHref(base, "/zadaci") };
+      return { kind: "link", label: t.openBackToTasks, href: appHref(base, "/student/moji-zadaci") };
     case "closed":
-      return { kind: "link", label: t.openNoticeLink, href: appHref(base, `/zadatak/${id}`) };
+      return { kind: "link", label: t.openNoticeLink, href: appHref(base, `/student/zadatak/${id}`) };
   }
 }

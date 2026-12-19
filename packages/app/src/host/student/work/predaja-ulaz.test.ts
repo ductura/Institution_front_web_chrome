@@ -93,7 +93,7 @@ describe("Predaja rada in the panel's work tab (PR-1, P-17; ED-PROTO-JEDNAKO H1)
 
   it("carries the count and reads it aloud with the whole name", () => {
     const html = bar({ before: 2 });
-    expect(html).toContain(`href="/rad/${ID}/predaja"`);
+    expect(html).toContain(`href="/student/radni-prostor/${ID}/predaja"`);
     expect(html).toContain('aria-label="Predaja rada: 2 stvari prije predaje"');
     expect(html).toMatch(/aria-hidden="true">2<\/b>/);
     expect(html).toContain(">2 stvari prije predaje<");
@@ -130,7 +130,7 @@ describe("the banner of a submitted work (E-7a, PR-1)", () => {
     return host;
   }
   const links = (host: HTMLElement) => [...host.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-  const receipt = `/rad/${ID}/predaja/potvrda`;
+  const receipt = `/student/radni-prostor/${ID}/predaja/potvrda`;
 
   it("offers the receipt, and the withdrawal only on the server's word", async () => {
     const open = await mount(async () => ({ kind: "ready", state: { withdrawable: true, receipts: [] } }));

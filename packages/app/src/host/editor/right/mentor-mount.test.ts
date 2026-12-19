@@ -11,14 +11,14 @@ import type { WorkMessage } from "../../../../../../src/client/work-messages";
 import { MentorMount } from "./MentorMount";
 import { abstractWords, consentOf, reportSeen, seenAtOf, thesisShownOf, unreportedSeen, workStateOf } from "./mentor-mount";
 
-const req = (number: number, state: RevisionRequest["state"], instruction = "Izmišljena uputa za doradu.", window = "2026-11-10T09:00:00.000Z"): RevisionRequest => ({
+const req = (number: number, state: RevisionRequest["state"], instruction = "Ogledna uputa za doradu.", window = "2026-11-10T09:00:00.000Z"): RevisionRequest => ({
   id: `00000000-0000-4000-8000-00000000000${number}`, number, state, rowSeq: 1, anchor: {} as RevisionRequest["anchor"],
   versions: [{
     version: 1, instruction, requestedRevision: 1, openedIsOwn: false, openedWindow: "2026-11-01T09:00:00.000Z",
-    response: state === "responded" ? { kind: "changed" as never, explanation: "Izmišljeno.", revision: 2, isOwn: true, window } : null, closed: null,
+    response: state === "responded" ? { kind: "changed" as never, explanation: "Ogledno.", revision: 2, isOwn: true, window } : null, closed: null,
   }],
 });
-const msg = (senderRole: "student" | "teacher", createdAt: string): WorkMessage => ({ id: "00000000-0000-4000-8000-0000000000aa", senderRole, text: "Izmišljena poruka.", createdAt });
+const msg = (senderRole: "student" | "teacher", createdAt: string): WorkMessage => ({ id: "00000000-0000-4000-8000-0000000000aa", senderRole, text: "Ogledna poruka.", createdAt });
 
 describe("workStateOf", () => {
   it("a submitted work is submitted whatever the requests say", () => {
@@ -93,7 +93,7 @@ describe("abstractWords", () => {
     expect(abstractWords(doc([["heading", "Uvod"], ["paragraph", "jedan dva"], ["heading", " sažetak "], ["paragraph", "tri četiri  pet"], ["paragraph", "šest"], ["heading", "Summary"], ["paragraph", "seven"]]))).toBe(4);
   });
   it("is 0 without the heading", () => {
-    expect(abstractWords(doc([["paragraph", "Izmišljeni tekst rada."]]))).toBe(0);
+    expect(abstractWords(doc([["paragraph", "Ogledni tekst rada."]]))).toBe(0);
   });
   it("does not glue words across a list or a hard line break (#631 review, c.7144836874)", () => {
     const list = schema.node("bulletList", null, [node(["paragraph", "jedan dva"]), node(["paragraph", "tri"])]);
@@ -131,7 +131,7 @@ describe("MentorMount", () => {
     const work = readFileSync(join(import.meta.dirname, "..", "..", "student", "WorkEditorPage.tsx"), "utf8");
     expect(work).toMatch(/import \{ MentorMount \} from "\.\.\/editor\/right\/MentorMount"/);
     // ED-60 (Ductus#2058 c.7185479035): the teacher's direct-edit setting sits between the card and the round's actions.
-    expect(work).toMatch(/work: \(\{ editor, assignmentId: id, documentId, submitted \}\) => <>\s*<MentorMount editor=\{editor\} assignmentId=\{id\} documentId=\{documentId\} submitted=\{submitted\}[^]*?\/>\s*(?:\{\/\*[^]*?\*\/\}\s*)?<DirectEditSettingHost [^>]*\/>\s*<RevisionActionsHost /);
+    expect(work).toMatch(/work: \(\{ editor, assignmentId: id, documentId, submitted \}\) => <>\s*(?:\{\/\*[^]*?\*\/\}\s*)?(?:<ResumeEntry [^>]*\/>\s*)?<MentorMount editor=\{editor\} assignmentId=\{id\} documentId=\{documentId\} submitted=\{submitted\}[^]*?\/>\s*(?:\{\/\*[^]*?\*\/\}\s*)?<DirectEditSettingHost [^>]*\/>\s*<RevisionActionsHost /);
   });
 });
 

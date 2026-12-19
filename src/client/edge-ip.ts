@@ -19,8 +19,16 @@
 // platform) that is x-vercel-forwarded-for: Vercel overwrites it with the
 // address of the connecting client. X-Forwarded-For and X-Real-IP are not used:
 // `next start` only fills X-Forwarded-For when it is absent (??=), so outside
-// Vercel the client can write it. Anywhere else no source is trusted yet and
-// nothing is sent, which is the behaviour before WEB-IP-LANAC.
+// Vercel the client can write it.
+//
+// WEB-IP-CLOUDFLARE: production runs on Render behind the Cloudflare proxy
+// (docs/DEPLOY.md). Cloudflare overwrites CF-Connecting-IP with the connecting
+// client, but anyone who reaches the origin directly (<service>.onrender.com)
+// can write it. So it is read only when the operator states that the origin
+// answers Cloudflare alone: DUCTURA_ORIGIN_ONLY_CLOUDFLARE=1 (exactly "1", off
+// by default). On Vercel (VERCEL=1) only Vercel's header counts, whatever this
+// says: the Vercel staging is not behind Cloudflare. Anywhere else no source is
+// trusted and nothing is sent, which is the behaviour before WEB-IP-LANAC.
 import type { ClientIpStamp } from "./api";
 
 export const CLIENT_IP_VERSION = "v1";
@@ -32,6 +40,10 @@ export const EDGE_IP_KEY_ENV = "DUCTURA_EDGE_IP_KEY";
 export const MIN_KEY_BYTES = 32;
 /** The header Vercel writes with the connecting client's address. */
 export const PLATFORM_CLIENT_IP_HEADER = "x-vercel-forwarded-for";
+/** The header Cloudflare writes with the connecting client's address. */
+export const CLOUDFLARE_CLIENT_IP_HEADER = "cf-connecting-ip";
+/** "1" only when the origin is reachable through Cloudflare alone (see the top of this file). */
+export const ORIGIN_ONLY_CLOUDFLARE_ENV = "DUCTURA_ORIGIN_ONLY_CLOUDFLARE";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -73,8 +85,10 @@ export function canonicalIp(value: string): string | null {
 
 /** The client's address from the platform's own header (see the top of this file), or null. */
 export function platformClientIp(incoming: Headers, env: Env = process.env): string | null {
-  if (env.VERCEL !== "1") return null;
-  const value = incoming.get(PLATFORM_CLIENT_IP_HEADER)?.trim();
+  const header = env.VERCEL === "1" ? PLATFORM_CLIENT_IP_HEADER
+    : env[ORIGIN_ONLY_CLOUDFLARE_ENV] === "1" ? CLOUDFLARE_CLIENT_IP_HEADER : null;
+  if (header === null) return null;
+  const value = incoming.get(header)?.trim();
   return value === undefined || value === "" ? null : canonicalIp(value);
 }
 

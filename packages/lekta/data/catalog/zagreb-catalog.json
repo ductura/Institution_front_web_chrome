@@ -1,0 +1,2265 @@
+[
+  {
+    "id": "unizg",
+    "name": "Sveučilište u Zagrebu",
+    "units": [
+      {
+        "id": "adu",
+        "name": "Akademija dramske umjetnosti",
+        "family": "arts",
+        "programs": [
+          "Gluma",
+          "Dramaturgija",
+          "Snimanje",
+          "Montaža",
+          "Produkcija",
+          "Filmska i TV režija",
+          "Kazališna režija i radiofonija",
+          "Opći profil akademije"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "agr",
+        "name": "Agronomski fakultet",
+        "family": "stem",
+        "programs": [
+          "Diplomski studiji Agronomskog fakulteta",
+          "Prijediplomski studiji Agronomskog fakulteta (zavrsni rad)",
+          "Doktorski studij Agronomskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "alu",
+        "name": "Akademija likovnih umjetnosti",
+        "family": "arts",
+        "programs": [
+          "Slikarstvo",
+          "Kiparstvo",
+          "Grafika",
+          "Nastavnički odsjek",
+          "Konzerviranje i restauriranje",
+          "Animirani film i novi mediji",
+          "Diplomski studiji Akademije likovnih umjetnosti",
+          "Doktorski studij Akademije likovnih umjetnosti",
+          "Opći profil akademije"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "arh",
+        "name": "Arhitektonski fakultet",
+        "family": "stem",
+        "programs": [
+          "Arhitektura i urbanizam",
+          "Dizajn",
+          "Diplomski studiji Arhitektonskog fakulteta",
+          "Doktorski studij Arhitektonskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "efzg",
+        "name": "Ekonomski fakultet",
+        "family": "social",
+        "programs": [
+          "Ekonomija",
+          "Poslovna ekonomija",
+          "Stručni studiji",
+          "Sveučilišni specijalistički studiji",
+          "Prijediplomski studiji Ekonomskog fakulteta (zavrsni rad)",
+          "Diplomski studiji Ekonomskog fakulteta",
+          "Doktorski studij Ekonomskog fakulteta",
+          "Stručni diplomski studij Računovodstvo, financijsko izvještavanje i revizija",
+          "Opći profil fakulteta"
+        ],
+        "status": "research"
+      },
+      {
+        "id": "erf",
+        "name": "Edukacijsko-rehabilitacijski fakultet",
+        "family": "social",
+        "programs": [
+          "Edukacijska rehabilitacija",
+          "Logopedija",
+          "Socijalna pedagogija",
+          "Diplomski studiji Edukacijsko-rehabilitacijskog fakulteta",
+          "Doktorski studij Edukacijsko-rehabilitacijskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "research"
+      },
+      {
+        "id": "fbf",
+        "name": "Farmaceutsko-biokemijski fakultet",
+        "family": "biomed",
+        "programs": [
+          "Farmacija",
+          "Medicinska biokemija",
+          "Poslijediplomski specijalisticki studiji Farmaceutsko-biokemijskog fakulteta",
+          "Doktorski studij Farmaceutsko-biokemijskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "fer",
+        "name": "Fakultet elektrotehnike i računarstva",
+        "family": "stem",
+        "programs": [
+          "Elektrotehnika i informacijska tehnologija",
+          "Računarstvo",
+          "Diplomski studiji Fakulteta elektrotehnike i racunarstva",
+          "Prijediplomski studiji Fakulteta elektrotehnike i racunarstva (zavrsni rad)",
+          "Doktorski studij Fakulteta elektrotehnike i racunarstva",
+          "Opći profil fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "ffrz",
+        "name": "Fakultet filozofije i religijskih znanosti",
+        "family": "social",
+        "programs": [
+          "Filozofija",
+          "Religijske znanosti",
+          "Prijediplomski studiji Fakulteta filozofije i religijskih znanosti (zavrsni rad)",
+          "Diplomski studiji Fakulteta filozofije i religijskih znanosti",
+          "Doktorski studij Fakulteta filozofije i religijskih znanosti",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "ffzg",
+        "name": "Filozofski fakultet",
+        "family": "social",
+        "programs": [
+          "Prijediplomski studiji Filozofskog fakulteta (zavrsni rad)",
+          "Diplomski studiji Filozofskog fakulteta",
+          "Skandinavistika",
+          "Doktorski studij Arheologija",
+          "Doktorski studij Etnologija i kulturna antropologija",
+          "Doktorski studij Filozofija",
+          "Doktorski studij Glotodidaktika",
+          "Doktorski studij Hrvatska filologija u interkulturnom kontekstu",
+          "Doktorski studij Informacijske i komunikacijske znanosti",
+          "Doktorski studij Lingvistika",
+          "Doktorski studij Moderna i suvremena hrvatska povijest u europskom i svjetskom kontekstu",
+          "Doktorski studij Pedagogija",
+          "Doktorski studij Povijest umjetnosti, kulturna baština i vizualna kultura",
+          "Doktorski studij Predmoderna povijest",
+          "Doktorski studij Psihologija",
+          "Doktorski studij Sociologija",
+          "Opći profil fakulteta",
+          "Arheologija",
+          "Etnologija i kulturna antropologija",
+          "Filozofija",
+          "Informacijske i komunikacijske znanosti",
+          "Komparativna književnost",
+          "Kroatistika",
+          "Lingvistika",
+          "Pedagogija",
+          "Povijest",
+          "Povijest umjetnosti",
+          "Psihologija",
+          "Sociologija",
+          "Jezici i književnosti",
+          "Švedski jezik i kultura (dvopredmetni)"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "fhs",
+        "name": "Fakultet hrvatskih studija",
+        "family": "social",
+        "programs": [
+          "Povijest",
+          "Sociologija",
+          "Psihologija",
+          "Komunikologija",
+          "Kroatologija",
+          "Prijediplomski studiji Fakulteta hrvatskih studija (zavrsni rad)",
+          "Diplomski studiji Fakulteta hrvatskih studija",
+          "Doktorski studij Fakulteta hrvatskih studija",
+          "Opći profil fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "fkit",
+        "name": "Fakultet kemijskog inženjerstva i tehnologije",
+        "family": "stem",
+        "programs": [
+          "Kemijsko inženjerstvo",
+          "Primijenjena kemija",
+          "Ekoinženjerstvo",
+          "Diplomski studiji Fakulteta kemijskog inženjerstva i tehnologije",
+          "Prijediplomski studiji Fakulteta kemijskog inženjerstva i tehnologije (zavrsni rad)",
+          "Doktorski studij Fakulteta kemijskog inženjerstva i tehnologije",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "foi",
+        "name": "Fakultet organizacije i informatike",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji Fakulteta organizacije i informatike (zavrsni rad)",
+          "Diplomski studiji Fakulteta organizacije i informatike",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "fpz",
+        "name": "Fakultet prometnih znanosti",
+        "family": "stem",
+        "programs": [
+          "Promet",
+          "Aeronautika",
+          "Inteligentni transportni sustavi i logistika",
+          "Prijediplomski studiji Fakulteta prometnih znanosti (zavrsni rad)",
+          "Diplomski studiji Fakulteta prometnih znanosti",
+          "Doktorski studij Promet",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "fpzg",
+        "name": "Fakultet političkih znanosti",
+        "family": "social",
+        "programs": [
+          "Prijediplomski studij Politologija",
+          "Prijediplomski studij Novinarstvo",
+          "Sveučilišni prijediplomski studij Vojno vođenje i upravljanje",
+          "Diplomski studij Politologija",
+          "Diplomski studij Politologija – Nacionalna sigurnost",
+          "Diplomski studij Novinarstvo",
+          "Master of European Studies",
+          "Sveučilišni specijalistički studij Odnosi s javnošću",
+          "Sveučilišni specijalistički studij Prilagodba Europskoj uniji: upravljanje projektima i korištenje fondova i programa EU",
+          "Sveučilišni specijalistički studij Sigurnosna politika Republike Hrvatske",
+          "Sveučilišni specijalistički studij Vanjska politika i diplomacija",
+          "Doktorski studij Politologija",
+          "Združeni interdisciplinarni diplomski studij o jugoistočnoj Europi",
+          "Opći FPZG profil"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "fsb",
+        "name": "Fakultet strojarstva i brodogradnje",
+        "family": "stem",
+        "programs": [
+          "Strojarstvo",
+          "Brodogradnja",
+          "Zrakoplovno inženjerstvo i svemirska tehnika",
+          "Diplomski studiji Fakulteta strojarstva i brodogradnje",
+          "Prijediplomski studiji Fakulteta strojarstva i brodogradnje (zavrsni rad)",
+          "Doktorski studij Fakulteta strojarstva i brodogradnje",
+          "Poslijediplomski specijalistički studij FSB-a",
+          "Katedra za preradu polimera FSB (seminarski rad)",
+          "Opći profil fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "geof",
+        "name": "Geodetski fakultet",
+        "family": "stem",
+        "programs": [
+          "Geodezija i geoinformatika",
+          "Diplomski studiji Geodetskog fakulteta",
+          "Doktorski studij Geodetskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "grad",
+        "name": "Građevinski fakultet",
+        "family": "stem",
+        "programs": [
+          "Građevinarstvo",
+          "Diplomski studiji Građevinskog fakulteta",
+          "Prijediplomski studiji Građevinskog fakulteta (zavrsni rad)",
+          "Doktorski studij Građevinskog fakulteta",
+          "Sveučilišni specijalistički studiji Građevinskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "grf",
+        "name": "Grafički fakultet",
+        "family": "stem",
+        "programs": [
+          "Grafička tehnologija",
+          "Dizajn grafičkih proizvoda",
+          "Prijediplomski studiji Grafičkog fakulteta (zavrsni rad)",
+          "Diplomski studiji Grafičkog fakulteta",
+          "Doktorski studij Grafičkog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "kbf",
+        "name": "Katolički bogoslovni fakultet",
+        "family": "social",
+        "programs": [
+          "Filozofsko-teološki studij",
+          "Religijska pedagogija i katehetika",
+          "Prijediplomski studiji Katolickog bogoslovnog fakulteta (zavrsni rad)",
+          "Diplomski studiji Katolickog bogoslovnog fakulteta",
+          "Doktorski studij Katolickog bogoslovnog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "kif",
+        "name": "Kineziološki fakultet",
+        "family": "social",
+        "programs": [
+          "Kineziologija",
+          "Izobrazba trenera",
+          "Diplomski studiji Kineziološkog fakulteta",
+          "Doktorski studij Kineziološkog fakulteta",
+          "Specijalistički diplomski studij Kineziološkog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "mef",
+        "name": "Medicinski fakultet",
+        "family": "biomed",
+        "programs": [
+          "Medicina",
+          "Sestrinstvo",
+          "Sveučilišni specijalistički studiji",
+          "Diplomski studiji Medicinskog fakulteta",
+          "Doktorski studij Medicinskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "muza",
+        "name": "Muzička akademija",
+        "family": "arts",
+        "programs": [
+          "Kompozicija",
+          "Dirigiranje",
+          "Instrumentalni studiji",
+          "Pjevanje",
+          "Muzikologija",
+          "Glazbena pedagogija",
+          "Diplomski studiji Muzičke akademije",
+          "Doktorski studij Muzičke akademije",
+          "Opći profil akademije"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "pbf",
+        "name": "Prehrambeno-biotehnološki fakultet",
+        "family": "stem",
+        "programs": [
+          "Prehrambena tehnologija",
+          "Biotehnologija",
+          "Nutricionizam",
+          "Diplomski studiji Prehrambeno-biotehnološkog fakulteta",
+          "Doktorski studij Prehrambeno-biotehnološkog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "pmf",
+        "name": "Prirodoslovno-matematički fakultet",
+        "family": "stem",
+        "programs": [
+          "Biologija",
+          "Fizika",
+          "Geofizika",
+          "Geografija",
+          "Geologija",
+          "Kemija",
+          "Matematika",
+          "Diplomski studiji Prirodoslovno-matematičkog fakulteta",
+          "Doktorski studij Biologija",
+          "Doktorski studij Kemija",
+          "Doktorski studij Matematika",
+          "Doktorski studij Fizika",
+          "Doktorski studij Geologija",
+          "Doktorski studij Geografija: prostor, regija, okoliš, pejzaž",
+          "Doktorski studij Oceanologija",
+          "Opći profil fakulteta",
+          "Molekularna biologija"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "pravo",
+        "name": "Pravni fakultet",
+        "family": "social",
+        "programs": [
+          "Sveučilišni integrirani prijediplomski i diplomski studij Pravo",
+          "Sveučilišni prijediplomski studij Socijalni rad",
+          "Stručni prijediplomski studij Javna uprava",
+          "Stručni prijediplomski Porezni studij",
+          "Sveučilišni diplomski studij Socijalni rad",
+          "Sveučilišni diplomski studij Socijalna politika",
+          "Stručni diplomski studij Javna uprava",
+          "Sveučilišni specijalistički studij Europsko pravo",
+          "Sveučilišni specijalistički studij Građanskopravne i obiteljskopravne znanosti",
+          "Sveučilišni specijalistički studij Kaznenopravne znanosti",
+          "Sveučilišni specijalistički studij Fiskalni sustav i fiskalna politika",
+          "Sveučilišni specijalistički studij Javno pravo i javna uprava",
+          "Sveučilišni specijalistički studij Međunarodno javno i međunarodno privatno pravo",
+          "Sveučilišni specijalistički studij Pravo društava i trgovačko pravo",
+          "Sveučilišni specijalistički studij Obiteljska medijacija",
+          "Sveučilišni specijalistički studij Psihosocijalni pristup u socijalnom radu",
+          "Sveučilišni specijalistički studij Socijalna politika",
+          "Sveučilišni specijalistički studij Supervizija psihosocijalnog rada",
+          "Sveučilišni interdisciplinarni specijalistički studij Prava djece",
+          "Doktorski studij Pravne znanosti",
+          "Doktorski studij Socijalni rad i socijalna politika",
+          "Erasmus Mundus Joint Master – Redesigning the Post-Industrial City (MSc RePIC)",
+          "Opći profil Pravnog fakulteta"
+        ],
+        "status": "partial"
+      },
+      {
+        "id": "rgnf",
+        "name": "Rudarsko-geološko-naftni fakultet",
+        "family": "stem",
+        "programs": [
+          "Rudarstvo",
+          "Geološko inženjerstvo",
+          "Naftno rudarstvo",
+          "Prijediplomski studiji Rudarsko-geolosko-naftnog fakulteta (zavrsni rad)",
+          "Diplomski studiji Rudarsko-geolosko-naftnog fakulteta",
+          "Opci profil fakulteta",
+          "Doktorski studij Primijenjene geoznanosti, rudarsko i naftno inženjerstvo",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "sfzg",
+        "name": "Stomatološki fakultet",
+        "family": "biomed",
+        "programs": [
+          "Dentalna medicina",
+          "Diplomski studiji Stomatološkog fakulteta",
+          "Doktorski studij Stomatološkog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "simet",
+        "name": "Metalurski fakultet",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji Metalurskog fakulteta (zavrsni rad)",
+          "Diplomski studij Metalurgija",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "sumfak",
+        "name": "Fakultet šumarstva i drvne tehnologije",
+        "family": "stem",
+        "programs": [
+          "Šumarstvo",
+          "Drvna tehnologija",
+          "Diplomski studiji Fakulteta šumarstva i drvne tehnologije",
+          "Prijediplomski studiji Fakulteta šumarstva i drvne tehnologije (zavrsni rad)",
+          "Doktorski studij Šumarstvo i drvna tehnologija",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "ttf",
+        "name": "Tekstilno-tehnološki fakultet",
+        "family": "stem",
+        "programs": [
+          "Tekstilna tehnologija i inženjerstvo",
+          "Tekstilni i modni dizajn",
+          "Diplomski studiji Tekstilno-tehnološkog fakulteta",
+          "Prijediplomski studiji Tekstilno-tehnološkog fakulteta (zavrsni rad)",
+          "Doktorski studij Tekstilno-tehnološkog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "ufzg",
+        "name": "Učiteljski fakultet",
+        "family": "social",
+        "programs": [
+          "Učiteljski studij",
+          "Rani i predškolski odgoj i obrazovanje",
+          "Prijediplomski studiji Učiteljskog fakulteta (zavrsni rad)",
+          "Diplomski studiji Učiteljskog fakulteta",
+          "Doktorski studij Učiteljskog fakulteta",
+          "Opći profil fakulteta"
+        ],
+        "status": "verified"
+      },
+      {
+        "id": "vef",
+        "name": "Veterinarski fakultet",
+        "family": "biomed",
+        "programs": [
+          "Veterinarska medicina",
+          "Diplomski studiji Veterinarskog fakulteta Sveucilista u Zagrebu",
+          "Doktorski studij Veterinarskog fakulteta",
+          "Opći profil fakulteta",
+          "Veterinary Medicine",
+          "Agri Food Chain Microbiology",
+          "Dobrobit životinja",
+          "Farm Animal Welfare",
+          "Farm Biosecurity",
+          "Forensic Veterinary Medicine",
+          "Health Protection in Breeding and Production of Small Ruminants",
+          "Higijena i tehnologija hrane životinjskog podrijetla",
+          "Honeybee Health Protection",
+          "Kirurgija, anesteziologija i oftalmologija s veterinarskom stomatologijom",
+          "Laboratory Animal Medicine",
+          "Menadžment reprodukcijskog zdravlja mliječnih krava",
+          "Mikrobiologija i epizootiologija",
+          "Patologija i uzgoj domaćih mesoždera",
+          "Pig Production and Health Management",
+          "Proizvodnja i zaštita zdravlja svinja",
+          "Provedba veterinarskih postupaka sigurnosti hrane u klaoničkom objektu",
+          "Reproduction in Farm Animals, Equines and Small Animals",
+          "Sanitacija",
+          "Sudsko veterinarstvo",
+          "Teriogenologija domaćih sisavaca",
+          "Uzgoj i patologija divljači",
+          "Uzgoj i patologija egzotičnih kućnih ljubimaca",
+          "Uzgoj i patologija laboratorijskih životinja",
+          "Veterinarska patologija",
+          "Veterinary Epidemiology",
+          "Veterinary Pathology",
+          "Veterinary Physical Therapy and Rehabilitation – CCRP",
+          "Wildlife Health and Managment"
+        ],
+        "status": "generic"
+      },
+      {
+        "id": "cps",
+        "programs": [
+          "Konferencijsko prevođenje",
+          "Upravljanje krizama",
+          "Sveučilišni interdisciplinarni poslijediplomski specijalistički studij Ekoinženjerstvo"
+        ],
+        "name": "Centar za poslijediplomske studije",
+        "status": "partial",
+        "family": "mixed"
+      },
+      {
+        "id": "mvi",
+        "programs": [
+          "Protestantska teologija"
+        ],
+        "name": "Teološki fakultet Matija Vlačić Ilirik",
+        "status": "partial",
+        "family": "social"
+      },
+      {
+        "id": "geoteh",
+        "programs": [
+          "Inženjerstvo okoliša"
+        ],
+        "name": "Geotehnički fakultet",
+        "status": "partial",
+        "family": "stem"
+      }
+    ]
+  },
+  {
+    "id": "hks",
+    "name": "Hrvatsko katoličko sveučilište",
+    "units": [
+      {
+        "id": "hks",
+        "name": "Hrvatsko katoličko sveučilište",
+        "family": "social",
+        "programs": [
+          "Povijest",
+          "Sociologija",
+          "Psihologija",
+          "Komunikologija",
+          "Sestrinstvo",
+          "Medicina",
+          "Diplomski sveucilisni studiji HKS",
+          "Sveučilišni specijalistički studiji Medicinskog fakulteta HKS",
+          "Opći profil ustanove"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "algebra",
+    "name": "Sveučilište Algebra Bernays",
+    "units": [
+      {
+        "id": "algebra",
+        "name": "Sveučilište Algebra Bernays",
+        "family": "mixed",
+        "programs": [
+          "Stručni prijediplomski studij 3D oblikovanje tržišnih komunikacija",
+          "Stručni prijediplomski studij Digitalni marketing",
+          "Stručni prijediplomski studij Dizajn interijera",
+          "Stručni prijediplomski studij Dizajn",
+          "Stručni prijediplomski studij Kibernetička sigurnost",
+          "Stručni prijediplomski studij Komunikacijski menadžment",
+          "Stručni prijediplomski studij Multimedijska produkcija",
+          "Stručni prijediplomski studij Razvoj računalnih igara",
+          "Sveučilišni prijediplomski studij Ekonomija digitalnog poslovanja",
+          "Sveučilišni prijediplomski studij Podatkovna znanost i umjetna inteligencija",
+          "Sveučilišni prijediplomski studij Programsko inženjerstvo",
+          "Sveučilišni prijediplomski studij Psihologija",
+          "Stručni diplomski studij Digitalni marketing",
+          "Stručni diplomski studij Kibernetička sigurnost",
+          "Stručni diplomski studij Kreativno upravljanje u dizajnu",
+          "Stručni diplomski studij Podatkovna znanost i umjetna inteligencija",
+          "Stručni diplomski studij Programsko inženjerstvo",
+          "Sveučilišni diplomski studij Ekonomija digitalnog poslovanja",
+          "Sveučilišni diplomski studij Računarstvo",
+          "Sveučilišni diplomski studij Odnosi s javnošću",
+          "Poslijediplomski specijalistički studij Strateško komuniciranje",
+          "Poslijediplomski specijalistički studij Vodstvo i menadžment u obrazovanju"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "libertas",
+    "name": "Sveučilište Libertas",
+    "units": [
+      {
+        "id": "libertas",
+        "name": "Sveučilište Libertas",
+        "family": "social",
+        "programs": [
+          "Međunarodni odnosi i diplomacija",
+          "Poslovna ekonomija",
+          "Turizam i hotelijerstvo",
+          "Prijediplomski studiji Libertas (zavrsni rad)",
+          "Diplomski studiji Libertas",
+          "Stručni i sveučilišni studiji Libertas (seminarski rad)",
+          "Opći profil ustanove",
+          "Prijediplomski sveučilišni studij Međunarodni odnosi (Dubrovnik, engleski)",
+          "Diplomski sveučilišni studij Međunarodni odnosi i diplomacija (Dubrovnik, engleski)"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "vern",
+    "name": "Sveučilište VERN'",
+    "units": [
+      {
+        "id": "vern",
+        "name": "Sveučilište VERN'",
+        "family": "social",
+        "programs": [
+          "Ekonomija i poduzetništvo",
+          "Mediji i komunikacije",
+          "Turizam",
+          "IT i tehnologija",
+          "Opći profil ustanove"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "zsem",
+    "name": "Zagrebačka škola ekonomije i managementa",
+    "units": [
+      {
+        "id": "zsem",
+        "name": "Zagrebačka škola ekonomije i managementa",
+        "family": "social",
+        "programs": [
+          "Prijediplomski studij Ekonomija i management",
+          "Prijediplomski studij Poslovna matematika i ekonomija",
+          "Diplomski studij MBA"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "tvz",
+    "name": "Tehničko veleučilište u Zagrebu",
+    "units": [
+      {
+        "id": "tvz",
+        "name": "Tehničko veleučilište u Zagrebu",
+        "family": "stem",
+        "programs": [
+          "Elektrotehnika",
+          "Graditeljstvo",
+          "Informatika",
+          "Mehatronika",
+          "Računarstvo",
+          "Strojarstvo",
+          "Opći profil ustanove"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "zvu",
+    "name": "Zdravstveno veleučilište",
+    "units": [
+      {
+        "id": "zvu",
+        "name": "Zdravstveno veleučilište",
+        "family": "biomed",
+        "programs": [
+          "Sestrinstvo",
+          "Fizioterapija",
+          "Radiološka tehnologija",
+          "Sanitarno inženjerstvo",
+          "Radna terapija",
+          "Medicinsko-laboratorijska dijagnostika",
+          "Prijediplomski strucni studiji ZVU (zavrsni rad)",
+          "Specijalisticki diplomski strucni studiji ZVU",
+          "Opći profil ustanove"
+        ],
+        "status": "research"
+      }
+    ]
+  },
+  {
+    "id": "effectus",
+    "name": "EFFECTUS veleučilište",
+    "units": [
+      {
+        "id": "effectus",
+        "name": "EFFECTUS veleučilište",
+        "family": "social",
+        "programs": [
+          "Financije i poslovno pravo",
+          "Poslovno upravljanje",
+          "Poslovno upravljanje - Financijski menadžment",
+          "Poslovno upravljanje - Menadžment ljudskih potencijala i znanja",
+          "Poslovno upravljanje - Porezi i poslovno pravo",
+          "Poslovno upravljanje - Analitički menadžment",
+          "Poslovno upravljanje - Bihevioralna ekonomija",
+          "Opći profil ustanove"
+        ],
+        "status": "generic"
+      }
+    ]
+  },
+  {
+    "id": "pvzg",
+    "name": "Poslovno veleučilište Zagreb",
+    "units": [
+      {
+        "id": "pvzg",
+        "name": "Poslovno veleučilište Zagreb",
+        "family": "social",
+        "programs": [
+          "Marketing i komunikacije",
+          "Upravljanje i poslovanje",
+          "Prijediplomski strucni studiji PVZG (zavrsni rad)",
+          "Specijalisticki diplomski strucni studiji PVZG",
+          "Opći profil ustanove"
+        ],
+        "status": "generic"
+      }
+    ]
+  },
+  {
+    "id": "rrif",
+    "name": "Veleučilište RRiF",
+    "units": [
+      {
+        "id": "rrif",
+        "name": "Veleučilište RRiF",
+        "family": "social",
+        "programs": [
+          "Računovodstvo i financije",
+          "Poduzetništvo",
+          "Prijediplomski strucni studij RRiF (zavrsni rad)",
+          "Preddiplomski stručni studij Računovodstvo i financije (seminarski rad)",
+          "Specijalistički diplomski stručni studij Korporativne financije (seminarski rad)",
+          "Opći profil ustanove"
+        ],
+        "status": "generic"
+      }
+    ]
+  },
+  {
+    "id": "vsite",
+    "name": "Veleučilište suvremenih informacijskih tehnologija",
+    "units": [
+      {
+        "id": "vsite",
+        "name": "Veleučilište suvremenih informacijskih tehnologija",
+        "family": "stem",
+        "programs": [
+          "Informacijske tehnologije",
+          "Prijediplomski strucni studiji VSITE (zavrsni rad)",
+          "Diplomski strucni studiji VSITE",
+          "Opći profil ustanove"
+        ],
+        "status": "generic"
+      }
+    ]
+  },
+  {
+    "id": "rit",
+    "name": "RIT Croatia — Zagreb",
+    "units": [
+      {
+        "id": "rit",
+        "name": "RIT Croatia — Zagreb",
+        "family": "mixed",
+        "programs": [
+          "Global Business Management",
+          "Web and Mobile Computing",
+          "Service Leadership and Innovation",
+          "Opći profil ustanove"
+        ],
+        "status": "generic"
+      }
+    ]
+  },
+  {
+    "id": "vkjs",
+    "name": "Veleučilište kriminalistike i javne sigurnosti",
+    "units": [
+      {
+        "id": "vkjs",
+        "name": "Veleučilište kriminalistike i javne sigurnosti",
+        "family": "social",
+        "programs": [
+          "Kriminalistika",
+          "Javna sigurnost",
+          "Prijediplomski strucni studij VKJS (zavrsni rad)",
+          "Specijalisticki diplomski strucni studij VKJS (diplomski rad)",
+          "Prijediplomski strucni studij VKJS (seminarski rad)",
+          "Specijalisticki diplomski strucni studij VKJS (seminarski rad)",
+          "Opći profil ustanove"
+        ],
+        "status": "generic"
+      }
+    ]
+  },
+  {
+    "id": "uniri",
+    "name": "Sveučilište u Rijeci",
+    "units": [
+      {
+        "id": "apuri",
+        "name": "Akademija primijenjenih umjetnosti u Rijeci",
+        "family": "arts",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski sveučilišni studij Primijenjena umjetnost",
+          "Prijediplomski sveučilišni studij Likovna pedagogija",
+          "Prijediplomski sveučilišni studij Grafički dizajn i vizualne komunikacije",
+          "Prijediplomski sveučilišni studij Gluma i mediji",
+          "Diplomski sveučilišni studij Primijenjena umjetnost",
+          "Diplomski sveučilišni studij Vizualne komunikacije i grafički dizajn"
+        ]
+      },
+      {
+        "id": "biotech",
+        "name": "Fakultet biotehnologije i razvoja lijekova, Rijeka",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski sveučilišni studij Biotehnologija i istraživanje lijekova",
+          "Diplomski sveučilišni studij Istraživanje i razvoj lijekova",
+          "Diplomski sveučilišni studij Biotehnologija u medicini",
+          "Diplomski sveučilišni studij Medicinska kemija",
+          "Diplomski sveučilišni studij Biotehnološka istraživanja znanosti o životu",
+          "Doktorski studij Medicinska kemija"
+        ]
+      },
+      {
+        "id": "efri",
+        "name": "Ekonomski fakultet u Rijeci",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Poslovna ekonomija",
+          "Sveučilišni diplomski studij Poslovna ekonomija",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Poduzetništvo)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Menadžment)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Financije)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Marketing)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Međunarodno poslovanje)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Poduzetništvo)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Menadžment)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Financije)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Marketing)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Međunarodno poslovanje)",
+          "Ekonomija energetskog sektora-MBA",
+          "Financije",
+          "Inteligentno elektroničko poslovanje",
+          "Kontroling",
+          "Marketing menadžment",
+          "Menadžment sigurnosti u EU",
+          "Menadžment u javnom sektoru",
+          "Poslovanje s Europskom unijom",
+          "Računovodstvo",
+          "Upravljanje poslovnim uspjehom",
+          "Doktorski studij Ekonomija i poslovna ekonomija"
+        ]
+      },
+      {
+        "id": "fdmri",
+        "name": "Fakultet dentalne medicine Rijeka",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski/integrirani studij (zavrsni rad), Fakultet dentalne medicine Rijeka",
+          "Diplomski/integrirani studij (diplomski rad), Fakultet dentalne medicine Rijeka",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "ffri",
+        "name": "Filozofski fakultet u Rijeci",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Hrvatski jezik i književnost",
+          "Prijediplomski studij Engleski jezik i književnost",
+          "Prijediplomski studij Njemački jezik i književnost",
+          "Prijediplomski studij Talijanski jezik i književnost",
+          "Prijediplomski studij Filozofija",
+          "Prijediplomski studij Povijest",
+          "Prijediplomski studij Povijest umjetnosti",
+          "Prijediplomski studij Pedagogija",
+          "Prijediplomski studij Psihologija",
+          "Prijediplomski studij Kulturalni studiji",
+          "Diplomski studij Hrvatski jezik i književnost",
+          "Diplomski studij Engleski jezik i književnost",
+          "Diplomski studij Njemački jezik i književnost",
+          "Diplomski studij Talijanski jezik i književnost",
+          "Diplomski studij Filozofija",
+          "Diplomski studij Povijest",
+          "Diplomski studij Povijest umjetnosti",
+          "Diplomski studij Povijest i interpretacija baštine",
+          "Diplomski studij Pedagogija",
+          "Diplomski studij Psihologija",
+          "Diplomski studij Kulturalni studiji",
+          "Diplomski studij Prevoditeljski studij",
+          "Doktorski studij Filozofija i suvremenost",
+          "Doktorski studij Povijest i dijalektologija hrvatskoga jezika",
+          "Doktorski studij Pedagogija",
+          "Doktorski studij Psihologija"
+        ]
+      },
+      {
+        "id": "fizri",
+        "name": "Fakultet za fiziku u Rijeci",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Fizika",
+          "Diplomski studij Fizika",
+          "Diplomski studij Fizika i matematika",
+          "Diplomski studij Fizika i informatika",
+          "Diplomski studij Fizika i filozofija",
+          "Diplomski studij Inženjerstvo i fizika materijala",
+          "Doktorski studij Fizika"
+        ]
+      },
+      {
+        "id": "fmtu",
+        "name": "Fakultet za menadžment u turizmu i ugostiteljstvu, Opatija",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Poslovna ekonomija u turizmu i ugostiteljstvu",
+          "Prijediplomski studij Menadžment održivog razvoja",
+          "Diplomski studij Marketing u turizmu",
+          "Diplomski studij Menadžment u turizmu",
+          "Diplomski studij Menadžment u hotelijerstvu",
+          "Diplomski studij Održivi razvoj turizma",
+          "Doktorski studij Menadzment odrzivog razvoja",
+          "Doktorski studij Poslovna ekonomija u turizmu i ugostiteljstvu"
+        ]
+      },
+      {
+        "id": "fzsri",
+        "name": "Fakultet zdravstvenih studija u Rijeci",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Sestrinstvo",
+          "Prijediplomski studij Fizioterapija",
+          "Prijediplomski studij Primaljstvo",
+          "Prijediplomski stručni studij Radiološka tehnologija",
+          "Diplomski studij Sestrinstvo",
+          "Diplomski studij Fizioterapija",
+          "Diplomski studij Primaljstvo",
+          "Diplomski studij Klinički nutricionizam",
+          "Diplomski studij Sestrinstvo (izborni smjer Promicanje i zaštita mentalnog zdravlja)",
+          "Diplomski studij Sestrinstvo (izborni smjer Menadžment u sestrinstvu)",
+          "Diplomski studij Sestrinstvo (izborni smjer Javno zdravstvo)",
+          "Diplomski studij Sestrinstvo (izborni smjer Gerontologija i palijativna skrb starijih)"
+        ]
+      },
+      {
+        "id": "gradri",
+        "name": "Građevinski fakultet u Rijeci",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Građevinarstvo",
+          "Stručni prijediplomski studij Građevinarstvo",
+          "Sveučilišni diplomski studij Građevinarstvo",
+          "Stručni diplomski studij Građevinarstvo",
+          "Sveučilišni diplomski studij Građevinarstvo (smjer Konstrukcije)",
+          "Sveučilišni diplomski studij Građevinarstvo (smjer Hidrotehnika)",
+          "Sveučilišni diplomski studij Građevinarstvo (smjer Geotehnika)",
+          "Sveučilišni diplomski studij Građevinarstvo (smjer Urbano inženjerstvo)",
+          "Doktorski studij Gradjevinarstvo"
+        ]
+      },
+      {
+        "id": "inf",
+        "name": "Fakultet informatike i digitalnih tehnologija, Rijeka",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Informatika",
+          "Sveučilišni diplomski studij Informatika",
+          "Sveučilišni diplomski studij Informatika (nastavnički smjer)",
+          "Sveučilišni prijediplomski studij Informatika (modul Razvoj programske potpore)",
+          "Sveučilišni prijediplomski studij Informatika (modul Multimedijski sustavi)",
+          "Sveučilišni prijediplomski studij Informatika (modul Informacijski sustavi)",
+          "Doktorski studij Informatika"
+        ]
+      },
+      {
+        "id": "logri",
+        "name": "Fakultet za logopediju Rijeka",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Diplomski studij Logopedija (Fakultet za logopediju Rijeka)",
+          "Preddiplomski studij Logopedija (Fakultet za logopediju Rijeka)",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "matematika",
+        "name": "Fakultet za matematiku u Rijeci",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Matematika",
+          "Sveučilišni diplomski studij Diskretna matematika i primjene",
+          "Sveučilišni diplomski studij Matematika",
+          "Sveučilišni diplomski studij Matematika i informatika",
+          "Sveučilišni diplomski studij Discrete Mathematics and Its Applications (na engleskom jeziku)"
+        ]
+      },
+      {
+        "id": "medri",
+        "name": "Medicinski fakultet u Rijeci",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni integrirani prijediplomski i diplomski studij Medicina",
+          "Sveučilišni integrirani prijediplomski i diplomski studij Farmacija",
+          "Sanitarno inženjerstvo",
+          "Biomedicina",
+          "Dentalna medicina",
+          "Javno zdravstvo",
+          "Klinička medicina",
+          "Zdravstveno i ekološko inženjerstvo",
+          "Poslijediplomski specijalistički studij Promocija zdravlja i prevencija ovisnosti",
+          "Poslijediplomski specijalistički studij Menadžment u zdravstvu",
+          "Poslijediplomski specijalistički studij Psihijatrija"
+        ]
+      },
+      {
+        "id": "pfri",
+        "name": "Pomorski fakultet u Rijeci",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Nautika i tehnologija pomorskog prometa",
+          "Prijediplomski studij Brodostrojarstvo",
+          "Prijediplomski studij Elektroničke i informatičke tehnologije u pomorstvu",
+          "Prijediplomski studij Logistika i menadžment u pomorstvu i prometu",
+          "Prijediplomski studij Promet i mobilnost",
+          "Diplomski studij Nautika i tehnologija pomorskog prometa",
+          "Diplomski studij Brodostrojarstvo i tehnologija pomorskog prometa",
+          "Diplomski studij Elektroničke i informatičke tehnologije u pomorstvu",
+          "Diplomski studij Logistika i menadžment u pomorstvu i prometu",
+          "Diplomski studij Promet i mobilnost",
+          "Doktorski studij Pomorstvo"
+        ]
+      },
+      {
+        "id": "pravri",
+        "name": "Pravni fakultet u Rijeci",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studij Upravni studij",
+          "Integrirani prijediplomski i diplomski sveučilišni studij Pravo",
+          "Stručni diplomski studij Javna uprava",
+          "Sveučilišni specijalistički studij Financijsko pravo trgovačkih društava",
+          "Sveučilišni specijalistički studij Pravo europskih integracija",
+          "Sveučilišni specijalistički studij Kriminalističko istraživanje",
+          "Doktorski studij Pravo"
+        ]
+      },
+      {
+        "id": "riteh",
+        "name": "Tehnički fakultet u Rijeci",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Strojarstvo",
+          "Sveučilišni prijediplomski studij Brodogradnja",
+          "Sveučilišni prijediplomski studij Elektrotehnika",
+          "Sveučilišni prijediplomski studij Računarstvo",
+          "Sveučilišni prijediplomski studij Mehatronika i robotika",
+          "Stručni prijediplomski studij Strojarstvo",
+          "Stručni prijediplomski studij Brodogradnja",
+          "Stručni prijediplomski studij Elektrotehnika",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Konstruiranje i mehatronika)",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Računarska mehanika i inženjerstvo)",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Industrijsko i proizvodno inženjerstvo)",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Termotehnika)",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Procesno i energetsko strojarstvo)",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Brodostrojarstvo)",
+          "Sveučilišni diplomski studij Strojarstvo (smjer Inženjerstvo materijala)",
+          "Sveučilišni diplomski studij Elektrotehnika (smjer Automatika)",
+          "Sveučilišni diplomski studij Elektrotehnika (smjer Elektroenergetika)",
+          "Sveučilišni diplomski studij Računarstvo (smjer Programsko inženjerstvo)",
+          "Sveučilišni diplomski studij Računarstvo (smjer Računalni sustavi)",
+          "Sveučilišni diplomski studij Brodogradnja (smjer Projektiranje i konstrukcija plovnih objekata)",
+          "Sveučilišni diplomski studij Brodogradnja (smjer Tehnologija i organizacija brodogradnje)",
+          "Doktorski studij Tehnicke znanosti"
+        ]
+      },
+      {
+        "id": "ufri",
+        "name": "Učiteljski fakultet u Rijeci",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni integrirani prijediplomski i diplomski Učiteljski studij",
+          "Sveučilišni prijediplomski studij Rani i predškolski odgoj i obrazovanje",
+          "Sveučilišni diplomski studij Rani i predškolski odgoj i obrazovanje"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unist",
+    "name": "Sveučilište u Splitu",
+    "units": [
+      {
+        "id": "efst",
+        "name": "Ekonomski fakultet u Splitu",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji EFST (zavrsni rad)",
+          "Diplomski studiji EFST",
+          "Studiji EFST (seminarski rad)",
+          "Sveučilišni specijalistički studiji Ekonomskog fakulteta u Splitu"
+        ]
+      },
+      {
+        "id": "fesb",
+        "name": "Fakultet elektrotehnike, strojarstva i brodogradnje (FESB)",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FESB (zavrsni rad)",
+          "Diplomski studiji FESB"
+        ]
+      },
+      {
+        "id": "ffst",
+        "name": "Filozofski fakultet u Splitu",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FFST (zavrsni rad)",
+          "Diplomski studiji FFST"
+        ]
+      },
+      {
+        "id": "fgag",
+        "name": "Fakultet gradevinarstva, arhitekture i geodezije u Splitu",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FGAG (zavrsni rad)",
+          "Diplomski studiji FGAG",
+          "Doktorski studij Gradjevinarstvo"
+        ]
+      },
+      {
+        "id": "forenzika",
+        "name": "Fakultet za forenzicke znanosti",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Diplomski sveučilišni studij Forenzika",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "kbfst",
+        "name": "Katolički bogoslovni fakultet u Splitu",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Diplomski studij (Katolički bogoslovni fakultet, Split)",
+          "Doktorski studij Krscanstvo i suvremena kultura",
+          "Doktorski studij Povijest teologije i krscanskih institucija"
+        ]
+      },
+      {
+        "id": "kifst",
+        "name": "Kineziološki fakultet u Splitu",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Diplomski studiji Kineziološkog fakulteta (Split)",
+          "Doktorski studij Kineziologija"
+        ]
+      },
+      {
+        "id": "ktfst",
+        "name": "Kemijsko-tehnološki fakultet u Splitu",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji KTF Split (zavrsni rad)",
+          "Diplomski studiji KTF Split",
+          "Doktorski studij Kemijsko inzenjerstvo",
+          "Doktorski studij Kemija"
+        ]
+      },
+      {
+        "id": "mefst",
+        "name": "Medicinski fakultet u Splitu",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Integrirani studij medicine (MEFST, diplomski rad)",
+          "Biologija novotvorina",
+          "Klinička medicina utemeljena na dokazima",
+          "Translacijska istraživanja u biomedicini"
+        ]
+      },
+      {
+        "id": "more",
+        "name": "Fakultet znanosti o moru",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij (Fakultet znanosti o moru, Split)",
+          "Sveučilišni diplomski studij (Fakultet znanosti o moru, Split)",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "oss",
+        "name": "Sveucilisni odjel za strucne studije (Split)",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Preddiplomski stručni studij (Sveučilišni odjel za stručne studije, Sveučilište u Splitu)",
+          "Specijalistički diplomski stručni studij (Sveučilišni odjel za stručne studije, Sveučilište u Splitu)",
+          "Specijalistički diplomski stručni studiji OSS-a (odsjeci ELEN, STR, IT)",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "ozs",
+        "name": "Fakultet zdravstvenih znanosti (Split)",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij (npr. Sestrinstvo) - završni rad",
+          "Sveučilišni diplomski studij (npr. Sestrinstvo) - diplomski rad",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "pfst",
+        "name": "Pomorski fakultet u Splitu",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski/ocjenski radovi PFST (zavrsni rad)",
+          "Diplomski studiji PFST"
+        ]
+      },
+      {
+        "id": "pmfst",
+        "name": "Prirodoslovno-matematicki fakultet u Splitu",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji PMFST bio/kem (zavrsni rad)",
+          "Diplomski studiji PMFST bio/kem"
+        ]
+      },
+      {
+        "id": "pravst",
+        "name": "Pravni fakultet u Splitu",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski/integrirani studij (zavrsni rad), Pravni fakultet u Splitu",
+          "Diplomski/integrirani studij, Pravni fakultet u Splitu"
+        ]
+      },
+      {
+        "id": "umas",
+        "name": "Umjetnicka akademija u Splitu",
+        "family": "arts",
+        "status": "partial",
+        "programs": [
+          "Umjetnička akademija u Splitu, završni rad (preddiplomski studij)",
+          "Umjetnička akademija u Splitu, diplomski/magistarski rad (diplomski studij)",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "agromed",
+        "programs": [
+          "Mediteranska poljoprivreda"
+        ],
+        "name": "Agromediteranski fakultet",
+        "status": "partial",
+        "family": "stem"
+      },
+      {
+        "id": "hig",
+        "programs": [
+          "Hotelijerstvo i gastronomija"
+        ],
+        "name": "Samostalni sveučilišni studij Hotelijerstvo i gastronomija",
+        "status": "partial",
+        "family": "social"
+      }
+    ]
+  },
+  {
+    "id": "unios",
+    "name": "Sveučilište Josipa Jurja Strossmayera u Osijeku",
+    "units": [
+      {
+        "id": "biolos",
+        "name": "Odjel za biologiju, Sveučilište u Osijeku",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Biologija (zavrsni rad, Osijek)",
+          "Diplomski studiji Odjela za biologiju (Osijek)"
+        ]
+      },
+      {
+        "id": "efos",
+        "name": "Ekonomski fakultet u Osijeku",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski/strucni studiji EFOS (zavrsni rad)",
+          "Diplomski studiji EFOS",
+          "Doktorski studij EFOS",
+          "Specijalistički diplomski studij EFOS",
+          "Preddiplomski i diplomski studiji EFOS (seminarski rad)"
+        ]
+      },
+      {
+        "id": "fazos",
+        "name": "Fakultet agrobiotehničkih znanosti Osijek",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FAZOS (zavrsni rad)",
+          "Diplomski studiji FAZOS",
+          "Doktorski studij Poljoprivredne znanosti"
+        ]
+      },
+      {
+        "id": "fdmz",
+        "name": "Fakultet za dentalnu medicinu i zdravstvo Osijek",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Diplomski/integrirani studiji FDMZ"
+        ]
+      },
+      {
+        "id": "ferit",
+        "name": "Fakultet elektrotehnike, računarstva i informacijskih tehnologija Osijek",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FERIT (zavrsni rad)",
+          "Diplomski studiji FERIT",
+          "Poslijediplomski sveucilisni doktorski studij FERIT"
+        ]
+      },
+      {
+        "id": "ffos",
+        "name": "Filozofski fakultet Osijek",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FFOS (zavrsni rad)",
+          "Diplomski studiji FFOS",
+          "Prijediplomski studij Povijest",
+          "Diplomski studij Povijest",
+          "Prijediplomski studij Psihologija",
+          "Diplomski studij Psihologija",
+          "Prijediplomski studij Informatologija",
+          "Diplomski studij Informatologija",
+          "Prijediplomski studij Njemački jezik i književnost",
+          "Diplomski studij Njemački jezik i književnost",
+          "Odsjek za informacijske znanosti (Informatologija), seminarski radovi",
+          "Poslijediplomski sveucilisni studij Jezikoslovlje",
+          "Poslijediplomski sveucilisni studij Knjizevnost i kulturni identitet",
+          "Poslijediplomski sveucilisni studij Pedagogija i kultura suvremene skole"
+        ]
+      },
+      {
+        "id": "fizos",
+        "name": "Odjel za fiziku, Sveučilište u Osijeku",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Diplomski studij Fizika i informatika (Osijek)"
+        ]
+      },
+      {
+        "id": "foozos",
+        "name": "Fakultet za odgojne i obrazovne znanosti Osijek",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Diplomski/integrirani studiji FOOZOS",
+          "Sveučilišni specijalistički studij Vođenje i upravljanje odgojno-obrazovnim ustanovama",
+          "Poslijediplomski doktorski studij Obrazovne znanosti i perspektive obrazovanja"
+        ]
+      },
+      {
+        "id": "ftrr",
+        "name": "Fakultet turizma i ruralnog razvoja u Pozegi",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji FTRR (zavrsni rad, Pozega)",
+          "Diplomski studiji FTRR (diplomski rad, Pozega)",
+          "Studiji Fakulteta turizma i ruralnog razvoja u Požegi (seminarski rad)"
+        ]
+      },
+      {
+        "id": "grafos",
+        "name": "Gradevinski i arhitektonski fakultet Osijek",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski/strucni studiji GFOS (zavrsni rad)",
+          "Diplomski studiji GFOS"
+        ]
+      },
+      {
+        "id": "kbfdj",
+        "name": "Katolicki bogoslovni fakultet u Djakovu",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Integrirani filozofsko-teoloski studij (KBF Djakovo)"
+        ]
+      },
+      {
+        "id": "kemos",
+        "name": "Odjel za kemiju, Sveučilište u Osijeku",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Kemija (zavrsni rad, Osijek)",
+          "Diplomski studij Kemija (Osijek)"
+        ]
+      },
+      {
+        "id": "kifos",
+        "name": "Kinezioloski fakultet Osijek",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Kineziologija",
+          "Sveučilišni diplomski studij Kineziološka edukacija",
+          "Opći profil fakulteta"
+        ]
+      },
+      {
+        "id": "mathos",
+        "name": "Fakultet primijenjene matematike i informatike (Osijek)",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Matematika",
+          "Sveučilišni prijediplomski studij Matematika i računarstvo",
+          "Sveučilišni diplomski studij Matematika i računarstvo",
+          "Sveučilišni diplomski studij Financijska matematika i statistika",
+          "Sveučilišni diplomski nastavnički studij matematike i informatike"
+        ]
+      },
+      {
+        "id": "mefos",
+        "name": "Medicinski fakultet Osijek",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski/strucni studiji MEFOS (zavrsni rad)",
+          "Diplomski/integrirani studiji MEFOS"
+        ]
+      },
+      {
+        "id": "pravos",
+        "name": "Pravni fakultet Osijek",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studij Pravo/Socijalni rad (zavrsni rad, Osijek)",
+          "Diplomski/integrirani studij Pravo (Osijek)",
+          "Seminar iz kolegija Radno i socijalno pravo te Osnove radnog i socijalnog prava (Katedra radnopravnih i socijalnih znanosti i socijalnog rada)",
+          "Poslijediplomski sveucilisni (doktorski) studij Pravo"
+        ]
+      },
+      {
+        "id": "ptfos",
+        "name": "Prehrambeno-tehnološki fakultet Osijek",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Diplomski studiji PTFOS"
+        ]
+      },
+      {
+        "id": "uaos",
+        "name": "Akademija za umjetnost i kulturu u Osijeku",
+        "family": "arts",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski studiji AUK Osijek (zavrsni rad)",
+          "Diplomski studiji AUK Osijek",
+          "Odsjek za kulturu, medije i menadžment AUK (seminarski radovi)",
+          "Poslijediplomski specijalistički studij Odnosi s javnošću i komunikologija"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unizd",
+    "name": "Sveučilište u Zadru",
+    "units": [
+      {
+        "id": "unizd",
+        "name": "Sveučilište u Zadru",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Odjel za turizam i komunikacijske znanosti (zavrsni rad, Zadar)",
+          "Odjel za turizam i komunikacijske znanosti (diplomski rad, Zadar)",
+          "Odjel za psihologiju (zavrsni rad, Zadar)",
+          "Odjel za pedagogiju (diplomski rad, Zadar)",
+          "Odjel za povijest umjetnosti (zavrsni rad, Zadar)",
+          "Odjel za kroatistiku (zavrsni rad, Zadar)",
+          "Odjel za kroatistiku (diplomski rad, Zadar)",
+          "Odjel za ekonomiju (zavrsni rad, Zadar)",
+          "Odjel za ekonomiju (diplomski rad, Zadar)",
+          "Odjel za ekologiju, agronomiju i akvakulturu (diplomski rad, Zadar)",
+          "Odjel za ekologiju, agronomiju i akvakulturu (zavrsni rad, Zadar)",
+          "Odjel za etnologiju i antropologiju (diplomski rad, Zadar)",
+          "Odjel za geografiju (diplomski rad, Zadar)",
+          "Odjel za zdravstvene studije (zavrsni rad, Zadar)",
+          "Odjel za zdravstvene studije (diplomski rad, Zadar)",
+          "Odjel za informacijske znanosti (zavrsni rad, Zadar)",
+          "Odjel za informacijske znanosti (diplomski rad, Zadar)",
+          "Odjel za arheologiju (zavrsni rad, Zadar)",
+          "Odjel za arheologiju (diplomski rad, Zadar)",
+          "Odjel za klasicnu filologiju (zavrsni rad, Zadar)",
+          "Odjel za klasicnu filologiju (diplomski rad, Zadar)",
+          "Odjel za filozofiju (zavrsni rad, Zadar)",
+          "Odjel za filozofiju (diplomski rad, Zadar)",
+          "Odjel za anglistiku (zavrsni rad, Zadar)",
+          "Odjel za anglistiku (diplomski rad, Zadar)",
+          "Odjel za germanistiku (zavrsni rad, Zadar)",
+          "Odjel za germanistiku (diplomski rad, Zadar)",
+          "Odjel za hispanistiku i iberske studije (diplomski rad, Zadar)",
+          "Odjel za francuske i frankofonske studije (diplomski rad, Zadar)",
+          "Odjel za povijest (zavrsni rad, Zadar)",
+          "Odjel za povijest (diplomski rad, Zadar)",
+          "Odjel za talijanistiku (diplomski rad, Zadar)",
+          "Odjel za sociologiju (zavrsni rad, Zadar)",
+          "Odjel za sociologiju (diplomski rad, Zadar)",
+          "Odjel za lingvistiku (zavrsni rad, Zadar)",
+          "Odjel za lingvistiku (diplomski rad, Zadar)",
+          "Odjel za rusistiku (diplomski rad, Zadar)",
+          "Pomorski odjel (zavrsni rad, Zadar)",
+          "Pomorski odjel (diplomski rad, Zadar)",
+          "Odjel za izobrazbu ucitelja i odgojitelja (diplomski rad, Zadar)",
+          "Odjel za psihologiju (diplomski rad, Zadar)",
+          "Odjel za povijest umjetnosti (diplomski rad, Zadar)",
+          "Teolosko-katehetski odjel (diplomski rad, Zadar)",
+          "Odjel za francuske i frankofonske studije (seminarski rad, Zadar)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unipu",
+    "name": "Sveučilište Jurja Dobrile u Puli",
+    "units": [
+      {
+        "id": "fetpu",
+        "name": "Fakultet ekonomije i turizma Dr. Mijo Mirković, Pula",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Primijenjena ekonomija",
+          "Sveučilišni prijediplomski studij Kultura i turizam",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Financije i računovodstvo)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Financijski management)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Management i poduzetništvo)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Marketinško upravljanje)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Informatički menadžment)",
+          "Sveučilišni prijediplomski studij Poslovna ekonomija (smjer Turizam)",
+          "Sveučilišni diplomski studij Primijenjena ekonomija",
+          "Sveučilišni diplomski studij Kultura i turizam",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Financije i računovodstvo)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Financijski management)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Management i poduzetništvo)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Marketinško upravljanje)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Informatički menadžment)",
+          "Sveučilišni diplomski studij Poslovna ekonomija (smjer Turizam i razvoj)",
+          "Studiji FET Pula (seminarski rad)"
+        ]
+      },
+      {
+        "id": "foozpu",
+        "name": "Fakultet za odgojne i obrazovne znanosti, Pula",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Rani i predškolski odgoj i obrazovanje (na hrvatskom jeziku)",
+          "Sveučilišni prijediplomski studij Rani i predškolski odgoj i obrazovanje (na talijanskom jeziku)",
+          "Sveučilišni integrirani prijediplomski i diplomski Učiteljski studij (na hrvatskom jeziku)",
+          "Sveučilišni integrirani prijediplomski i diplomski Učiteljski studij (na talijanskom jeziku)",
+          "Sveučilišni diplomski studij Rani i predškolski odgoj i obrazovanje (na hrvatskom jeziku)",
+          "Sveučilišni diplomski studij Rani i predškolski odgoj i obrazovanje (na talijanskom jeziku)",
+          "Studiji FOOZ Pula (seminarski rad)"
+        ]
+      },
+      {
+        "id": "tfpu",
+        "name": "Tehnicki fakultet u Puli",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski sveučilišni studij Računarstvo",
+          "Prijediplomski stručni studij Proizvodno strojarstvo",
+          "Diplomski sveučilišni studij Računarstvo",
+          "Diplomski sveučilišni studij Strojarstvo"
+        ]
+      },
+      {
+        "id": "fpzpu",
+        "name": "Fakultet prirodnih znanosti u Puli",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Znanost o moru",
+          "Sveučilišni diplomski studij Znanost o moru"
+        ]
+      },
+      {
+        "id": "ffpu",
+        "name": "Filozofski fakultet u Puli",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Hrvatski jezik i književnost",
+          "Sveučilišni prijediplomski studij Engleski jezik i književnost",
+          "Sveučilišni prijediplomski studij Talijanski jezik i književnost",
+          "Sveučilišni prijediplomski studij Japanski jezik i kultura",
+          "Sveučilišni prijediplomski studij Povijest",
+          "Sveučilišni prijediplomski studij Arheologija",
+          "Sveučilišni prijediplomski studij Latinski jezik i rimska književnost",
+          "Sveučilišni prijediplomski studij Jezična i interkulturalna medijacija",
+          "Sveučilišni diplomski studij Hrvatski jezik i književnost",
+          "Sveučilišni diplomski studij Talijanski jezik i književnost",
+          "Sveučilišni diplomski studij Povijest",
+          "Sveučilišni diplomski studij Japanologija"
+        ]
+      },
+      {
+        "id": "mapu",
+        "name": "Muzička akademija u Puli",
+        "family": "arts",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni diplomski studij Glazbena pedagogija",
+          "Sveučilišni diplomski studij Klavir",
+          "Sveučilišni diplomski studij Klasična harmonika",
+          "Sveučilišni diplomski studij Solo pjevanje",
+          "Sveučilišni prijediplomski studij Glazbena pedagogija"
+        ]
+      },
+      {
+        "id": "fipu",
+        "name": "Fakultet informatike u Puli",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Sveučilišni prijediplomski studij Informatika",
+          "Diplomski sveučilišni studij Informatika",
+          "Diplomski sveučilišni studij Informatika - nastavni smjer"
+        ]
+      },
+      {
+        "id": "mfpu",
+        "name": "Medicinski fakultet u Puli",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski stručni studij Sestrinstvo",
+          "Diplomski sveučilišni studij Sestrinstvo"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unidu",
+    "name": "Sveučilište u Dubrovniku",
+    "units": [
+      {
+        "id": "unidu",
+        "name": "Sveučilište u Dubrovniku",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Povijest Jadrana i Mediterana (zavrsni rad, Dubrovnik)",
+          "Odjel za komunikologiju (diplomski rad, Dubrovnik)",
+          "Odjel za ekonomiju i poslovnu ekonomiju (zavrsni rad, Dubrovnik)",
+          "Odjel za ekonomiju i poslovnu ekonomiju (diplomski rad, Dubrovnik)",
+          "Odjel za umjetnost i restauraciju (diplomski rad, Dubrovnik)",
+          "Diplomski studij Marikultura (Dubrovnik)",
+          "Strucni prijediplomski studij Sestrinstvo (zavrsni rad, Dubrovnik)",
+          "Odjel za komunikologiju (zavrsni rad, Dubrovnik)",
+          "Odjel za umjetnost i restauraciju (zavrsni rad, Dubrovnik)",
+          "Fakultet elektrotehnike i primijenjenog racunarstva (zavrsni rad, Dubrovnik)",
+          "Fakultet elektrotehnike i primijenjenog racunarstva (diplomski rad, Dubrovnik)",
+          "Nautika (zavrsni rad, Dubrovnik)",
+          "Brodostrojarstvo (zavrsni rad, Dubrovnik)",
+          "Pomorske tehnologije jahta i marina (zavrsni rad, Dubrovnik)",
+          "Diplomski studij Pomorstvo (Dubrovnik)",
+          "Prijediplomski studij Primijenjena ekologija mora (zavrsni rad, Dubrovnik)",
+          "Strucni diplomski studij Klinicko sestrinstvo (Dubrovnik)",
+          "Fakultet elektrotehnike i primijenjenog racunarstva (seminarski rad, Dubrovnik)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unin",
+    "name": "Sveučilište Sjever",
+    "units": [
+      {
+        "id": "unin",
+        "name": "Sveučilište Sjever",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Odjel za tehničke i gospodarske studije (završni rad, Sveučilište Sjever)",
+          "Odjel za tehničke i gospodarske studije (diplomski rad, Sveučilište Sjever)",
+          "Odjel za biomedicinske znanosti (završni rad, Sveučilište Sjever)",
+          "Odjel za biomedicinske znanosti (diplomski rad, Sveučilište Sjever)",
+          "Odjeli društvenih znanosti - ekonomija, novinarstvo, komunikologija (završni rad, Sveučilište Sjever)",
+          "Odjeli društvenih znanosti - ekonomija, novinarstvo, komunikologija (diplomski rad, Sveučilište Sjever)",
+          "Poslijediplomski sveucilisni doktorski studij Mediji i komunikacija"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "veleri",
+    "name": "Veleučilište u Rijeci",
+    "units": [
+      {
+        "id": "veleri",
+        "name": "Veleučilište u Rijeci",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski stručni studiji (završni rad, Veleučilište u Rijeci)",
+          "Specijalistički diplomski stručni studiji (Veleučilište u Rijeci)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vub",
+    "name": "Veleučilište u Bjelovaru",
+    "units": [
+      {
+        "id": "vub",
+        "name": "Veleučilište u Bjelovaru",
+        "family": "biomed",
+        "status": "partial",
+        "programs": [
+          "Specijalistički diplomski stručni studiji (Veleučilište u Bjelovaru)",
+          "Stručni prijediplomski studiji Mehatronika i Računarstvo (završni rad, Veleučilište u Bjelovaru)",
+          "Stručni prijediplomski studij Sestrinstvo (završni rad, Veleučilište u Bjelovaru)",
+          "Stručni prijediplomski studij Sestrinstvo (seminarski rad)",
+          "Stručni diplomski studij Sestrinstvo (seminarski rad)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mev",
+    "name": "Međimursko veleučilište u Čakovcu",
+    "units": [
+      {
+        "id": "mev",
+        "name": "Međimursko veleučilište u Čakovcu",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studiji Računarstvo i Održivi razvoj (završni rad, Međimursko veleučilište)",
+          "Stručni prijediplomski studij Menadžment turizma i sporta (završni rad, Međimursko veleučilište)",
+          "Specijalistički diplomski stručni studij Menadžment turizma i sporta (Međimursko veleučilište)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vvg",
+    "name": "Veleučilište Velika Gorica",
+    "units": [
+      {
+        "id": "vvg",
+        "name": "Veleučilište Velika Gorica",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studiji (završni rad, Veleučilište Velika Gorica)",
+          "Stručni diplomski studiji (Veleučilište Velika Gorica)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vevu",
+    "name": "Veleučilište Lavoslav Ružička u Vukovaru",
+    "units": [
+      {
+        "id": "vevu",
+        "name": "Veleučilište Lavoslav Ružička u Vukovaru",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studiji (završni rad, Veleučilište u Vukovaru)",
+          "Stručni diplomski studiji (Veleučilište u Vukovaru)",
+          "Studij fizioterapije (seminarski rad)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vuv",
+    "name": "Veleučilište u Virovitici",
+    "units": [
+      {
+        "id": "vuv",
+        "name": "Veleučilište u Virovitici",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski stručni studiji (završni rad, Veleučilište u Virovitici)",
+          "Diplomski stručni studiji (Veleučilište u Virovitici)",
+          "Stručni prijediplomski i stručni diplomski studiji (Veleučilište u Virovitici, seminarski rad)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "veleknin",
+    "name": "Veleučilište Marko Marulić u Kninu",
+    "units": [
+      {
+        "id": "veleknin",
+        "name": "Veleučilište Marko Marulić u Kninu",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studiji (završni rad, Veleučilište u Kninu)",
+          "Stručni diplomski studiji (Veleučilište u Kninu)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vhzk",
+    "name": "Veleučilište Hrvatsko zagorje Krapina",
+    "units": [
+      {
+        "id": "vhzk",
+        "name": "Veleučilište Hrvatsko zagorje Krapina",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studiji (završni rad, Veleučilište Hrvatsko zagorje Krapina)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vus",
+    "name": "Veleučilište u Šibeniku",
+    "units": [
+      {
+        "id": "vus",
+        "name": "Veleučilište u Šibeniku",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Strucni prijediplomski studiji (Veleuciliste u Sibeniku)",
+          "Strucni diplomski studiji (Veleuciliste u Sibeniku)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vuka",
+    "name": "Veleučilište u Karlovcu",
+    "units": [
+      {
+        "id": "vuka",
+        "name": "Veleučilište u Karlovcu",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Poslovni odjel (zavrsni rad, Karlovac)",
+          "Poslovni odjel (diplomski rad, Karlovac)",
+          "Strojarski odjel (zavrsni rad, Karlovac)",
+          "Strojarski odjel (diplomski rad, Karlovac)",
+          "Odjel sigurnosti i zastite (zavrsni rad, Karlovac)",
+          "Odjel sigurnosti i zastite (diplomski rad, Karlovac)",
+          "Odjel prehrambene tehnologije (zavrsni rad, Karlovac)",
+          "Odjel lovstva i zastite prirode (zavrsni rad, Karlovac)",
+          "Studij lovstva i zaštite prirode (seminarski rad)",
+          "Poslovni odjel (specijalisticki diplomski rad, Karlovac)",
+          "Specijalisticki diplomski strucni studij Poslovno upravljanje (Karlovac)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "bak",
+    "name": "Veleučilište Baltazar Zaprešić",
+    "units": [
+      {
+        "id": "bak",
+        "name": "Veleučilište Baltazar Zaprešić",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Strucni prijediplomski studiji (Veleuciliste Baltazar Zapresic)",
+          "Strucni diplomski studiji (Veleuciliste Baltazar Zapresic)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vguk",
+    "name": "Veleučilište u Križevcima",
+    "units": [
+      {
+        "id": "vguk",
+        "name": "Veleučilište u Križevcima",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Strucni prijediplomski studij Poljoprivreda (Veleuciliste u Krizevcima)",
+          "Strucni diplomski studiji (Veleuciliste u Krizevcima)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "aspira",
+    "name": "Veleučilište Aspira",
+    "units": [
+      {
+        "id": "aspira",
+        "name": "Veleučilište Aspira",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Strucni prijediplomski studiji (Veleuciliste Aspira)",
+          "Strucni diplomski studiji (Veleuciliste Aspira)",
+          "Management in Hospitality and Tourism (engleski)",
+          "Sports Management (engleski)",
+          "Computer Engineering (engleski)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "par",
+    "name": "Veleučilište PAR",
+    "units": [
+      {
+        "id": "par",
+        "name": "Veleučilište PAR",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Strucni prijediplomski studiji (Veleuciliste PAR)",
+          "Strucni diplomski studij Poslovno upravljanje (Veleuciliste PAR)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vss",
+    "name": "Veleučilište studija sigurnosti",
+    "units": [
+      {
+        "id": "vss",
+        "name": "Veleučilište studija sigurnosti",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Strucni prijediplomski studij sigurnosti (Veleuciliste studija sigurnosti)",
+          "Strucni diplomski studij sigurnosti (Veleuciliste studija sigurnosti)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unisb",
+    "name": "Sveučilište u Slavonskom Brodu",
+    "units": [
+      {
+        "id": "sfsb",
+        "name": "Strojarski fakultet u Slavonskom Brodu",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Strojarski fakultet u Slavonskom Brodu (zavrsni rad, Slavonski Brod)",
+          "Strojarski fakultet u Slavonskom Brodu (diplomski rad, Slavonski Brod)"
+        ]
+      },
+      {
+        "id": "teho",
+        "name": "Tehnicki odjel (UNISB)",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Tehnicki odjel (zavrsni rad, Slavonski Brod)",
+          "Tehnicki odjel (diplomski rad, Slavonski Brod)"
+        ]
+      },
+      {
+        "id": "btho",
+        "name": "Biotehnicki odjel (UNISB)",
+        "family": "stem",
+        "status": "partial",
+        "programs": [
+          "Biotehnicki odjel (zavrsni rad, Slavonski Brod)",
+          "Biotehnicki odjel (diplomski rad, Slavonski Brod)"
+        ]
+      },
+      {
+        "id": "odhz",
+        "name": "Odjel društveno-humanističkih znanosti (UNISB)",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Odjel drustveno-humanistickih znanosti (zavrsni rad, Slavonski Brod)",
+          "Odjel drustveno-humanistickih znanosti (diplomski rad, Slavonski Brod)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vnt",
+    "name": "Veleučilište Nikola Tesla u Gospiću",
+    "units": [
+      {
+        "id": "vnt",
+        "name": "Veleučilište Nikola Tesla u Gospiću",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studij (Veleučilište „Nikola Tesla” u Gospiću)",
+          "Stručni diplomski studij (Veleučilište „Nikola Tesla” u Gospiću)",
+          "Stručni prijediplomski studij (Veleučilište „Nikola Tesla” u Gospiću, seminarski rad)",
+          "Opći profil fakulteta"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "iv",
+    "name": "Istarsko veleučilište (Universita Istriana), Pula",
+    "units": [
+      {
+        "id": "iv",
+        "name": "Istarsko veleučilište (Universita Istriana), Pula",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Istarsko veleučilište – prijediplomski / stručni studiji (završni rad)",
+          "Istarsko veleučilište – diplomski studiji (diplomski rad)",
+          "Opći profil fakulteta"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "vsig",
+    "name": "Veleučilište Ivanić-Grad",
+    "units": [
+      {
+        "id": "vsig",
+        "name": "Veleučilište Ivanić-Grad",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Stručni prijediplomski studij (završni rad)",
+          "Stručni diplomski studij (diplomski rad)",
+          "Opći profil fakulteta"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "arca",
+    "name": "Veleučilište Arca (Split)",
+    "units": [
+      {
+        "id": "arca",
+        "name": "Veleučilište Arca (Split)",
+        "family": "mixed",
+        "status": "partial",
+        "programs": [
+          "Prijediplomski stručni studij (završni rad)",
+          "Prijediplomski stručni studij Inspekcijskog i kadrovskog menadžmenta u pomorstvu (seminarski rad)",
+          "Opći profil fakulteta"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "securus",
+    "name": "Veleučilište menadžmenta i sigurnosti Securus (Pula)",
+    "units": [
+      {
+        "id": "securus",
+        "name": "Veleučilište menadžmenta i sigurnosti Securus (Pula)",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Stručni studij (završni rad) - Veleučilište menadžmenta i sigurnosti Securus",
+          "Opći profil fakulteta"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "evtos",
+    "name": "Evanđeosko teološko veleučilište (Osijek)",
+    "units": [
+      {
+        "id": "evtos",
+        "name": "Evanđeosko teološko veleučilište (Osijek)",
+        "family": "social",
+        "status": "partial",
+        "programs": [
+          "Stručni studij teologije (stručni završni rad)",
+          "Specijalistički diplomski stručni studij teologije (specijalistički diplomski rad)",
+          "Opći profil fakulteta"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "sois-ft",
+    "name": "Sveuciliste obrane i sigurnosti \"Dr. Franjo Tudjman\"",
+    "units": [
+      {
+        "id": "sois-ft",
+        "name": "Sveuciliste obrane i sigurnosti \"Dr. Franjo Tudjman\"",
+        "family": "mixed",
+        "programs": [
+          "Vojno inzenjerstvo (prijediplomski)",
+          "Vojno inzenjerstvo (diplomski)",
+          "Vojno vodjenje i upravljanje (prijediplomski)",
+          "Vojno vodjenje i upravljanje (diplomski)",
+          "Vojno pomorstvo (integrirani prijediplomski i diplomski)",
+          "Domovinska sigurnost (poslijediplomski specijalisticki, zajednicki sa Sveucilistem u Zagrebu)"
+        ],
+        "status": "partial"
+      }
+    ]
+  },
+  {
+    "id": "ebus",
+    "name": "Europska poslovna skola Zagreb",
+    "units": [
+      {
+        "id": "ebus",
+        "name": "Europska poslovna skola Zagreb",
+        "family": "mixed",
+        "status": "research",
+        "programs": [
+          "Prijediplomski strucni studij Ekonomija poduzetnistva (zavrsni rad)",
+          "Specijalisticki diplomski strucni studij Management malih i srednjih poduzeca"
+        ]
+      }
+    ]
+  }
+]

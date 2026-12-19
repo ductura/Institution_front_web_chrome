@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Card, Tag, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
@@ -16,7 +16,7 @@ const position = ({ position, heading }: ReviewPosition) => `${heading || text.n
  * route, and the work counts as reviewed only once the server confirmed it; the list is then read
  * again from the server, never changed on the client's own guess.
  */
-export default function ChangesSinceReview({ documentId, port }: { documentId: string; port: ChangesPort }) {
+export default function ChangesSinceReview({ documentId, port, triggerContent }: { documentId: string; port: ChangesPort; triggerContent?: ReactNode }) {
   const [shown, setShown] = useState(false);
   const [read, setRead] = useState<ChangesRead | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -26,16 +26,6 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
   const list = useRef<HTMLOListElement>(null);
 
   useEffect(() => {
-    // r.503: "Sljedeća promjena" moves focus through the changed blocks of the list, wrapping at the end.
-  const nextChange = () => {
-    const changed = [...(list.current?.querySelectorAll<HTMLElement>(`li:not([data-change="unchanged"])`) ?? [])];
-    if (changed.length === 0) { setNote(text.noChangeLeft); return; }
-    const at = changed.indexOf(document.activeElement as HTMLElement);
-    const target = changed[(at + 1) % changed.length]!;
-    target.focus();
-    target.scrollIntoView?.({ block: "center" });
-  };
-
   if (!shown) return;
     let active = true;
     void port.read(documentId)
@@ -63,13 +53,16 @@ export default function ChangesSinceReview({ documentId, port }: { documentId: s
     target.scrollIntoView?.({ block: "center" });
   };
 
-  if (!shown) return <Button onClick={() => setShown(true)}>{text.open}</Button>;
+  if (!shown) return triggerContent
+    ? <button type="button" onClick={() => setShown(true)}>{triggerContent}</button>
+    : <Button onClick={() => setShown(true)}>{text.open}</Button>;
 
   const items = read?.kind === "ready" ? changeItems(read.snapshot) : [];
   const moves = read?.kind === "ready" ? otherMoves(read.snapshot, items) : [];
 
   return (
     <Card title={text.title} busy={read === null}>
+      {triggerContent && <Button size="dense" tone="quiet" onClick={() => setShown(false)}>Zatvori pregled promjena</Button>}
       {read?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p>
         : read?.kind === "unavailable" ? (
           <>

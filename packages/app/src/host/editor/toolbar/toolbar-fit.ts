@@ -3,13 +3,29 @@
 
 /** How much a tool is needed on the bar: the lower, the sooner it goes to "Više". */
 export const FIT_WEIGHT: Readonly<Record<string, number>> = {
-  redo: 20, numberedList: 23, quote: 24, bulletList: 25, marker: 43, italic: 44, bold: 45, undo: 60,
+  redo: 20, numberedList: 23, quote: 24, bulletList: 25, underline: 42, marker: 43, italic: 44, bold: 45, undo: 60,
   // ED-CIJELI: the rest of the row folds too, as every `.tb[data-tid]` of the prototype's #tools (toolbar2.js TL,
   // more2.js olist, rich.js menu-hl). The row's tools are keyed `row:<data-tool>` and `row:counter:<id>`.
   "row:cite": 90, "row:comment": 85, "row:insert": 70, "row:send": 68, "row:convert": 65,
   "row:counter:cntHole": 58, "row:counter:cntCmt": 57, "row:counter:cntSrc": 56, "row:find": 55, "row:hole": 50,
   "row:commands": 40, "row:marks": 35, "row:view": 30, "row:export": 28, "row:focus": 15,
 };
+
+/**
+ * ED-TRAKA-GORE (Daniel 12. 12.): the one top bar is always one row. Everything else goes to "Više" first; the editing
+ * group (Poništi, Ponovi, B, I, marker, lists, Umetni, Navod, Komentar) folds last, only where the width leaves no room.
+ * A tool not named here folds before all of them.
+ */
+export const BAR_FIT_WEIGHT: Readonly<Record<string, number>> = {
+  // STUD-3 (package toolbar): Navod, Umetni, B I, lists and the quote stay longest; the marker and Komentar are not in the
+  // package's row, so they fold into Više before the rest.
+  "row:cite": 90, "row:comment": 31, bold: 80, italic: 79, underline: 76, undo: 78, redo: 77, "row:insert": 70,
+  marker: 32, bulletList: 65, numberedList: 64, quote: 40,
+  "row:send": 30, "row:convert": 29, "row:hole": 28, "row:find": 27, "row:marks": 26,
+  "row:counter:cntHole": 25, "row:counter:cntCmt": 24, "row:counter:cntSrc": 23,
+  "row:commands": 20, "row:view": 19, "row:export": 18, "row:focus": 35,
+};
+const BAR_DEFAULT_WEIGHT = 10;
 
 /** The row's own tools that can fold: the buttons and menus after the formatting tools, and the counters. */
 export const ROW_TOOLS = ":scope > [data-tool], :scope > [data-counters] > [data-counter], :scope > [data-counters] > [data-tool]";
@@ -32,10 +48,10 @@ export function anchorBox(tool: Element): DOMRect {
 const DEFAULT_WEIGHT = 50;
 
 /** The next tool to fold, among those on the bar and not yet folded; null when none is left. */
-export function nextToFold(onBar: readonly string[], folded: readonly string[]): string | null {
+export function nextToFold(onBar: readonly string[], folded: readonly string[], inBar = false): string | null {
   const left = onBar.filter((id) => !folded.includes(id));
   if (left.length === 0) return null;
-  const weight = (id: string) => FIT_WEIGHT[id] ?? DEFAULT_WEIGHT;
+  const weight = inBar ? (id: string) => BAR_FIT_WEIGHT[id] ?? BAR_DEFAULT_WEIGHT : (id: string) => FIT_WEIGHT[id] ?? DEFAULT_WEIGHT;
   return left.reduce((least, id) => (weight(id) < weight(least) ? id : least));
 }
 
@@ -48,4 +64,9 @@ export function spansRows(tops: readonly number[]): boolean {
 export function wrapsToSecondRow(tops: readonly number[]): boolean {
   const first = tops[0];
   return first !== undefined && tops.some((y) => y > first + 2);
+}
+
+/** The student package's mobile.css drops Ponovi at 382 px. Fold it into Više so redo stays reachable. */
+export function phoneToolbarActions(viewportWidth: number): readonly string[] {
+  return viewportWidth <= 382 ? ["undo", "bold", "italic", "row:focus"] : ["undo", "redo", "bold", "italic", "row:focus"];
 }

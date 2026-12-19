@@ -30,7 +30,7 @@ const EMPTY: ProcessSummaryV1 = {
   gaps: { evidenceKind: "observed", items: [] },
   recordState: "complete",
 };
-const NOTE: SubmissionNote = { id: "note-1", text: "Izmišljena napomena uz predaju.", createdAt: "2026-11-10T10:05:00.000Z" };
+const NOTE: SubmissionNote = { id: "note-1", text: "Ogledna napomena uz predaju.", createdAt: "2026-11-10T10:05:00.000Z" };
 const ASSIGNMENT = "00000000-0000-4000-8000-000000000025";
 const nothing = () => undefined;
 
@@ -178,10 +178,10 @@ function fakeNotes(): LocalCall {
 describe("notes (PD-4)", () => {
   it("a note added is there after a refresh (a new read)", async () => {
     const local = fakeNotes();
-    const added = await saveNote(local, ASSIGNMENT, "Izmišljena napomena.");
+    const added = await saveNote(local, ASSIGNMENT, "Ogledna napomena.");
     expect(added.kind).toBe("added");
     expect(await loadNotes(local, ASSIGNMENT)).toEqual<NotesRead>({
-      kind: "ready", notes: [{ id: "note-1", text: "Izmišljena napomena.", createdAt: "2026-11-19T12:00:00.000Z" }],
+      kind: "ready", notes: [{ id: "note-1", text: "Ogledna napomena.", createdAt: "2026-11-19T12:00:00.000Z" }],
     });
   });
 
@@ -198,7 +198,7 @@ describe("notes (PD-4)", () => {
 
   it("without the route the notes are unavailable and nothing is said to be added", async () => {
     expect(await loadNotes(undefined, ASSIGNMENT)).toEqual<NotesRead>({ kind: "unavailable" });
-    const result = await saveNote(undefined, ASSIGNMENT, "Izmišljena napomena.");
+    const result = await saveNote(undefined, ASSIGNMENT, "Ogledna napomena.");
     expect(result.kind).toBe("nepoznato");
     expect(noteFailure(result)).toContain("Nije potvrđeno je li napomena dodana.");
   });
@@ -210,11 +210,11 @@ describe("notes (PD-4)", () => {
 
 describe("the flow's addresses and the declaration hand-off (flow.ts)", () => {
   it("each button of step 3 leads to its step's page", () => {
-    expect(stepHref(ASSIGNMENT, "slanje")).toBe(`/rad/${ASSIGNMENT}/predaja/slanje`);
-    expect(stepHref(ASSIGNMENT, "izjava")).toBe(`/rad/${ASSIGNMENT}/predaja/izjava`);
-    expect(stepHref(ASSIGNMENT, "potvrda")).toBe(`/rad/${ASSIGNMENT}/predaja/potvrda`);
-    expect(stepHref(ASSIGNMENT, "tekst")).toBe(`/rad/${ASSIGNMENT}`);
-    expect(stepHref(ASSIGNMENT, "pregled", "sim tag/1")).toBe(`/rad/${ASSIGNMENT}/predaja/pregled?izjava=sim%20tag%2F1`);
+    expect(stepHref(ASSIGNMENT, "slanje")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/slanje`);
+    expect(stepHref(ASSIGNMENT, "izjava")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/izjava`);
+    expect(stepHref(ASSIGNMENT, "potvrda")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/potvrda`);
+    expect(stepHref(ASSIGNMENT, "tekst")).toBe(`/student/radni-prostor/${ASSIGNMENT}`);
+    expect(stepHref(ASSIGNMENT, "pregled", "sim tag/1")).toBe(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled?izjava=sim%20tag%2F1`);
   });
 
   it("refused storage does not lose the confirmation: the hand-off of this sign-in counts", () => {

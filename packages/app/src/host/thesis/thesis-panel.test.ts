@@ -21,7 +21,7 @@ describe("orderSections", () => {
 
 describe("readSafely", () => {
   it("a throwing read is unavailable, not empty", async () => {
-    expect(await readSafely(async () => { throw new Error("izmišljena greška"); })).toEqual({ kind: "unavailable" });
+    expect(await readSafely(async () => { throw new Error("ogledna greška"); })).toEqual({ kind: "unavailable" });
   });
   it("passes a normal answer through", async () => {
     const ready: SectionRead<number> = { kind: "ready", value: 1 };

@@ -1,0 +1,311 @@
+"use client";
+
+import type { LiveTextDocument } from "@/components/teacher/comment-place";
+import { ReviewTextProvider } from "../comments/CommentChange";
+import SubmittedOverview from "../../submitted/SubmittedOverview";
+import { commentReturn, pinReplay } from "../n09/entry";
+import { defenceRound } from "../../defence";
+import VersionsDialog from "./VersionsDialog";
+import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { SummaryOutcome } from "@/client/process-summary";
+import type { RevisionDraft } from "../revision/RevisionSection";
+import { useSheetTheme } from "@/components/shell/useSheetTheme";
+import type { PlacedThread } from "@/components/teacher/TeacherComments";
+import type { TextAnchor } from "@/domain/collaboration";
+import { useNarrow } from "../work/review/CardTable";
+import type { Context } from "../work/review/model";
+import type { OutlineEntry } from "./outline-model";
+import { isSubmitted, type Facts } from "./model";
+import { workFrameMessages as t } from "./messages.hr";
+import { BrandMark, Icon } from "./StudioIcons";
+import StudioPaper from "./StudioPaper";
+import StudioRail from "./StudioRail";
+import StudioDialog from "./StudioDialog";
+import { PlanContext } from "./PlanContext";
+import type { StudioSource } from "./studio-sources";
+import StudioWorkspace from "./StudioWorkspace";
+import { studioReturn } from "./StudioReplay";
+import type { N11Version } from "../n11/model";
+import MarginMap from "./MarginMap";
+import s from "./studio.module.css";
+
+export type StudioSlots = {
+  comments?: ReactNode; connection?: ReactNode; changes?: ReactNode;
+  reviewDocument?: LiveTextDocument | null;
+  readable?: boolean; emptyDraft?: boolean; versions?: readonly N11Version[];
+  studioEdition?: number | "live" | null;
+  sources?: readonly StudioSource[];
+  shownSubmission?: { revision: number; paragraphWords: number };
+  placed?: readonly PlacedThread[]; selection?: TextAnchor | null;
+  onStudioComment?: (id: string, quote: string, body: string, start?: number) => boolean;
+};
+
+type Props = StudioSlots & {
+  prepareRevision?: (draft: RevisionDraft) => void;
+  documentId: string; facts: Facts; context: Context | null; outline: readonly OutlineEntry[]; summary: SummaryOutcome | null;
+  workHref: string; backHref: string; details: ReactNode; banners: ReactNode; aside: ReactNode;
+  below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
+};
+
+type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts";
+const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
+
+/** The same document and forms stay mounted across all reading modes, including on a phone. */
+export default function StudioFrame({ documentId, prepareRevision, facts, context, outline, summary, workHref, backHref, details, banners,
+  aside, below, status, timeline, children, reviewDocument, comments, changes, connection, readable, emptyDraft, versions = [], sources, studioEdition = "live", shownSubmission, placed = [], selection, onStudioComment }: Props) {
+  const root = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const manuscript = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | "versions" | null>(null);
+  const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
+  const [collapsed, setCollapsed] = useState(false);
+  const [host, setHost] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [scale, setScale] = useState(100);
+  const narrow = useNarrow("(max-width: 1050px)");
+  const paper = useSheetTheme();
+  const submitted = isSubmitted(facts);
+  const receipt = submitted ? facts.receipt : null;
+  const studioAvailable = studioEdition !== null && (readable ||
+    (emptyDraft && studioEdition === "live" && facts.state === "nije_predano" && !facts.receipt));
+  // The reader can open a live draft while a receipt for an earlier submission still exists.
+  const replayRevision = studioEdition === "live" ? undefined : studioEdition ?? receipt?.version;
+  const separate = receipt && typeof studioEdition === "number" && studioEdition !== receipt.version;
+  const open = placed.filter(({ thread }) => thread.state !== "resolved" && thread.comments[0]?.body?.trim());
+  // A finished defence stays readable as a discussion. Include it only by explicit choice.
+  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread]));
+  const included = (number: number) => {
+    const thread = byNumber.get(number);
+    return thread ? choices.get(thread.id) ?? (thread.comments[0]?.role === "teacher" && !defenceRound(thread)?.closed) : false;
+  };
+  const plan = open.filter(({ thread }) => included(thread.number));
+  const omitCreated = (id: string) => setChoices(list => new Map(list).set(id, false));
+  const toggle = (number: number) => {
+    const thread = byNumber.get(number);
+    if (thread) setChoices(list => new Map(list).set(thread.id, !included(number)));
+  };
+  const cameBack = useRef(false);
+  const [replayParagraph, setReplayParagraph] = useState("");
+  useEffect(() => {
+    if (cameBack.current || !readable || studioEdition === null) return;
+    cameBack.current = true;
+    const id = studioReturn(window.location.search, workHref);
+    if (id === null) return;
+    setReplayParagraph(id);
+    setDialog("studio");
+  }, [readable, studioEdition, workHref]);
+  const close = () => { setReplayParagraph(""); setDialog(null); };
+  const hide = () => setDrawer(null);
+
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector("dialog[open]")) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setDialog("search");
+      } else if (event.key === "Escape") {
+        if (drawer) hide();
+        else { setPreview(false); setFocus(false); }
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [drawer]);
+
+  useEffect(() => {
+    if (!narrow) hide();
+  }, [narrow]);
+
+  function reveal(tool: Tool, number?: number) {
+    hide();
+    if (tool === "studio" && !studioAvailable) return setDialog("native");
+    if (tool === "studio" || tool === "appearance" || tool === "search") return setDialog(tool);
+    close();
+    setFocus(false);
+    setPreview(false);
+    if (narrow && ["comments", "mentor", "tools", "sources"].includes(tool)) setDrawer("right");
+    requestAnimationFrame(() => {
+      const area = root.current?.querySelector<HTMLElement>(`[data-tool="${tool}"]`);
+      if (!area) return;
+      if (tool === "changes") area.querySelector<HTMLButtonElement>(":scope > button")?.click();
+      if (tool === "tools") area.querySelector("details")?.setAttribute("open", "");
+      area.scrollIntoView({ block: "start" });
+      area.focus({ preventScroll: true });
+      if (tool === "comments" && number !== undefined) {
+        area.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: number }));
+      }
+    });
+  }
+
+  useEffect(() => {
+    if (!selection || preview || focus) return;
+    if (narrow) setDrawer("right");
+    panel.current?.querySelector("form[aria-labelledby]")?.scrollIntoView?.({ block: "nearest" });
+  }, [selection, narrow, preview, focus]);
+
+  const restoredThread = useRef(false);
+  useEffect(() => {
+    if (restoredThread.current || submitted || !readable || studioEdition !== "live") return;
+    const note = commentReturn(window.location.search);
+    if (!note) return;
+    const hit = placed.find(({ thread, range, pending }) =>
+      thread.id === note.thread && !pending && range?.nodeId === note.paragraph && thread.anchor?.nodeId === note.paragraph);
+    if (!hit) return;
+    restoredThread.current = true;
+    reveal("comments", hit.thread.number);
+  });
+
+  const focusComment = useRef(false);
+  useEffect(() => {
+    if (!focusComment.current || dialog !== null || !selection) return;
+    const target = panel.current?.querySelector<HTMLTextAreaElement>('[data-tool="comments"] form[aria-labelledby] textarea');
+    if (!target) return;
+    focusComment.current = false;
+    target.focus();
+  }, [dialog, selection]);
+
+  function openComment(id: string, quote: string, body: string, start?: number) {
+    if (!onStudioComment?.(id, quote, body, start)) return false;
+    close();
+    setFocus(false);
+    setPreview(false);
+    if (narrow) setDrawer("right");
+    focusComment.current = true;
+    return true;
+  }
+
+  const moveComment = (step: number) => {
+    const cards = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-thread-number]") ?? []);
+    const index = cards.findIndex((card) => card.dataset.active === "true");
+    const next = cards[(Math.max(0, index) + step + cards.length) % cards.length];
+    if (next) reveal("comments", Number(next.dataset.threadNumber));
+  };
+  const zoom = <div className={s.zoom}>
+    <button aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
+    <button aria-label="Vrati na 100 %" onClick={() => setScale(100)}>{scale} %</button>
+    <button aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
+  </div>;
+  const reading = focus || preview;
+  const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
+  const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
+  return (
+    <ReviewTextProvider documentId={documentId} doc={reviewDocument} edition={studioEdition}>
+    <div ref={root} className={s.frame} data-focus={reading} data-preview={preview} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
+      <header className={s.header}>
+        <div className={s.identity}>
+          <button className={s.mobile} aria-label="Sadržaj i alati" onClick={() => { setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
+          <button className={s.brand} aria-label="Ductura, glavna navigacija" aria-expanded={host} onClick={() => setHost(!host)}>
+            <BrandMark /><span>Ductura</span>
+          </button>
+        </div>
+        <nav className={s.tabs} aria-label={t.linksLabel}>
+          <button aria-current="page" onClick={() => { hide(); scroll.current?.scrollTo(0, 0); }}><Icon name="file" />Pregled</button>
+          {submitted && <a aria-label={t.linkCompare} href={workHref + "/usporedba"}><Icon name="compare" />Usporedba</a>}
+          <a className={s.playAction} href={pinReplay(workHref + "/reprodukcija", replayRevision)}><Icon name="play" />{t.linkReplay}</a>
+        </nav>
+        <div className={s.actions}>
+          <button className={s.studio} onClick={() => reveal("studio")}><Icon name="studio" />Studio</button>
+          <button className={s.preview} aria-label={preview ? "Nastavnički prikaz" : "Prikaz studenta"} aria-pressed={preview}
+            onClick={() => { setFocus(false); setPreview(!preview); hide(); }}>
+            <Icon name="eye" /><span>{preview ? "Nastavnički prikaz" : "Prikaz studenta"}</span>
+          </button>
+          <button className={s.plan} onClick={() => setDialog("plan")}><Icon name="plan" />Plan <span>dorade</span>
+            {plan.length > 0 && <b>{plan.length}</b>}</button>
+        </div>
+      </header>
+      <div className={s.workspace}>
+        <div className={s.rail}>
+          <StudioRail receipt={receipt} versions={versions} studentName={facts.studentName} context={context} outline={outline} workHref={workHref}
+            summary={summary} placed={placed} backHref={backHref} onTool={reveal} onClose={hide} search={dialog === "search"}
+            closeSearch={close} manuscript={manuscript} />
+        </div>
+        <div className={s.stage} inert={narrow && drawer !== null}>
+          <div className={s.toolbar}>
+            <button className={s.desktop} disabled={reading} aria-label={collapsed ? "Pokaži sadržaj" : "Sakrij sadržaj"}
+              onClick={() => setCollapsed(!collapsed)}><Icon name="panel" /></button>
+            <button className={s.version} aria-haspopup={receipt ? "dialog" : undefined} onClick={() => receipt ? setDialog("versions") : reveal("facts")}>
+              <i />{receipt ? "Verzija " + (separate ? studioEdition : receipt.version) : submitted ? t.submittedAt : facts.state === "ceka" ? "Na čekanju" : t.stampLive}
+              {receipt && <small>{separate ? "Potvrda V" + receipt.version : studioEdition === "live" && readable
+                ? "Otvoren nacrt" : "Predano " + shortDate.format(new Date(receipt.submittedAt))}</small>}<Icon name="down" size={15} />
+            </button>
+            <div className={s.spacer} />
+            {submitted && <a className={s.prior} aria-label="Usporedi s ranijom verzijom" href={workHref + "/usporedba"}>
+              <Icon name="layers" /><span>Usporedi</span>
+            </a>}
+            <button className={s.mobile} aria-label="Pronađi u radu" onClick={() => reveal("search")}><Icon name="find" /></button>
+            {!narrow && zoom}
+            <button aria-label="Izgled lista i sučelja" onClick={() => reveal("appearance")}><Icon name="theme" /></button>
+            <button aria-label={focusLabel} title={focusLabel} onClick={toggleReading}>
+              <Icon name={reading ? "shrink" : "focus"} />
+            </button>
+          </div>
+          <div className={s.scroll} ref={scroll} role="region" aria-label={t.sheetLabel} tabIndex={0}
+            aria-description="Pritisni Enter za odabir teksta." aria-keyshortcuts="Enter" onKeyDown={(event) => {
+              if (event.key === "Enter" && event.target === event.currentTarget) {
+                manuscript.current?.querySelector<HTMLElement>('[role="textbox"][aria-readonly="true"]')?.focus({ preventScroll: true });
+              }
+            }}>
+            {banners}
+            {preview && <p className={s.notice}>Prikaz teksta bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.</p>}
+            {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
+            <div ref={manuscript}>
+              <StudioPaper context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
+                {!reading && readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version &&
+                  <SubmittedOverview key={documentId + ":" + receipt.version} role="teacher" revision={receipt.version} submittedAt={receipt.submittedAt}
+                    sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
+                    <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
+                    <a href={workHref + "/usporedba"}>Usporedi verzije</a>
+                    <a href={workHref + "/sazetak"}>Sažetak procesa</a>
+                    <button type="button" onClick={() => setDialog("plan")}>Plan dorade</button>
+                  </SubmittedOverview>}
+                {children}
+              </StudioPaper>
+            </div>
+            <div className={s.info} hidden={preview}>
+              <div data-tool="facts" tabIndex={-1}>{connection}{details}{status}</div>
+              <div data-tool="timeline" tabIndex={-1}>{timeline}</div>
+            </div>
+          </div>
+          {!reading && <MarginMap scroll={scroll} manuscript={manuscript} placed={placed} onSelect={(n) => reveal("comments", n)} />}
+        </div>
+        {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={hide} />}
+        <div className={s.panel} ref={panel} inert={narrow && drawer !== "right"}>
+          <aside aria-label="Alati pregleda">
+            {narrow && <button className={s.close} onClick={hide} aria-label="Zatvori ploču"><Icon name="close" /></button>}
+            <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>
+            <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{aside}</div>
+          </aside>
+          {below != null && <div data-tool="sources" tabIndex={-1} className={s.sources}>{below}</div>}
+        </div>
+      </div>
+      {!reading && <div className={s.dock}>
+        <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
+        <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" /></button>
+        <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" /></button>
+        <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
+        <button className={s.mobileComment} aria-label="Novi komentar" onClick={() => {
+          reveal("comments");
+          panel.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-new-comment"));
+        }}><Icon name="plus" /></button>
+      </div>}
+      {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
+        edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
+        receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
+      {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
+      <PlanDialog placed={placed} key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
+        chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
+        follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
+      {studioAvailable && <StudioWorkspace workHref={workHref} replayParagraph={replayParagraph} documentId={documentId} assignmentId={facts.assignmentId} key={"studio:" + workHref + ":" + studioEdition} visible={dialog === "studio"}
+        wheelEnabled={!!readable && !preview && !selection && !drawer && !dialog} onWheel={() => reveal("studio")}
+        manuscript={manuscript} title={context?.title} version={replayRevision} sources={sources} versions={versions}
+        selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
+      {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
+        version={replayRevision} onClose={close} onTool={reveal} />}
+    </div>
+    </ReviewTextProvider>
+  );
+}

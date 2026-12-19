@@ -19,8 +19,8 @@ const PRIMARY = {
 const LEGACY = { name: "Stari zapis", startsOn: "2027-02-01", endsOn: null, kind: null, state: "upcoming", sourceUrl: SOURCE, scopeNote: null, writtenWindows: [] };
 
 async function student(page: Page, terms: unknown | number) {
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } }));
-  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [{ id: ID, title: "Izmišljeni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }] } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } }));
+  await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [{ id: ID, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false }] }] } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } }));
   await page.route("**/api/v1/institution/faculty-exam-terms-v2/student", (route) => typeof terms === "number" ? route.fulfill({ status: terms, json: { error: "x", code: "x" } }) : route.fulfill({ json: terms }));
 }
@@ -29,17 +29,29 @@ const axe = async (page: Page, within: string) => {
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 };
 
+async function openDeadlines(page: Page, width: number) {
+  // The phone opens the rail as a drawer, and its row "Struktura rada" opens the structure window with the sections. On desktop they sit in the rail.
+  if (width === 400) {
+    await page.getByRole("button", { name: "Struktura rada" }).click();
+    await page.getByRole("dialog", { name: "Struktura rada" }).getByRole("button", { name: "Struktura rada", exact: true }).click();
+    // The sample work's structure window holds the sections as disclosures; Rokovi is one of them.
+    await page.locator('details[data-rail-section="deadlines"] > summary', { hasText: /^Rokovi/ }).click();
+    return;
+  }
+  const structure = page.locator('details[data-rail-group="structure"]');
+  await structure.locator("> summary").click();
+  await structure.locator('details[data-rail-section="deadlines"] > summary', { hasText: /^Rokovi$/ }).click();
+}
+
 for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as const) {
   test(`student: ispitni rok u Rokovima, ${width} px, ${colorScheme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.emulateMedia({ colorScheme });
     await student(page, { primary: PRIMARY, alsoCurrent: [LEGACY] });
-    await page.goto(`/aplikacija/rad/${ID}`);
+    await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    // At 400 px the left panel is the drawer „Struktura rada”.
-    if (width < 800) await page.getByRole("button", { name: "Struktura rada" }).click();
-    await page.getByText("Rokovi", { exact: true }).first().click();
+    await openDeadlines(page, width);
     const block = page.locator("[data-faculty-exam-terms]");
     await expect(block).toContainText("Zimski ispitni predrok, 18.–22. 1. 2027.");
     await expect(block).toContainText("U tijeku");
@@ -55,11 +67,13 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
 }
 
 test("student: nedostupan odgovor se kaže kao nedostupan, ne kao prazno", async ({ page }) => {
+  // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await student(page, 503);
-  await page.goto(`/aplikacija/rad/${ID}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.getByText("Rokovi", { exact: true }).first().click();
+  await openDeadlines(page, 1440);
   await expect(page.locator("[data-faculty-exam-terms]")).toContainText("Ispitni rokovi nisu dostupni.");
   await expect(page.locator("[data-faculty-exam-terms]")).not.toContainText("Nema ispitnog roka");
 });
@@ -69,7 +83,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
     await page.setViewportSize({ width, height: 1200 });
     await page.emulateMedia({ colorScheme });
     const posts: unknown[] = [];
-    await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Ana Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } } }));
+    await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } } }));
     await page.route("**/api/v1/institution/faculty-rules", (route) => route.fulfill({ json: { rules: [] } }));
     await page.route("**/api/v1/institution/origin-thresholds", (route) => route.fulfill({ json: { thresholds: [] } }));
     await page.route("**/api/v1/institution/retention", (route) => route.fulfill({ json: { classes: [] } }));
@@ -79,7 +93,7 @@ for (const width of [1440, 400]) for (const colorScheme of ["light", "dark"] as 
       if (route.request().method() === "POST") { posts.push(JSON.parse(route.request().postData() ?? "{}")); return route.fulfill({ status: 201, json: { termId: "00000000-0000-4000-8000-000000000001" } }); }
       return route.fulfill({ json: { terms: [{ termId: "00000000-0000-4000-8000-000000000002", parentTermId: null, name: "Zimski ispitni rok", startsOn: "2027-02-01", endsOn: "2027-02-26", kind: "regular", granularity: "period", sourceUrl: SOURCE, scopeNote: null, addedAt: "2026-12-01T10:00:00.000Z" }] } });
     });
-    await page.goto("/aplikacija/ustanova/postavke");
+    await page.goto("/aplikacija/ustanova/postavke-fakulteta");
     const card = page.locator("[data-faculty-exam-term-form]");
     await expect(card).toContainText("Zimski ispitni rok, 1.–26. 2. 2027., Redovni rok");
     // An inverted range is refused on the page and nothing is sent.

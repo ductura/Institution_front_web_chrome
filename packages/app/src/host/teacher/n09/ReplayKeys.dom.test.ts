@@ -2,7 +2,7 @@
 // N-09 keyboard shortcuts over the mounted player (F4-NAS-R17). Synthetic record: invented filler text only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildReplayPlayer } from "@/client/replay-record/replay-player";
 import { createBrowserReplayStepsV3 } from "@/client/replay-record/replay-steps";
@@ -15,10 +15,19 @@ import { n09Messages as m } from "./messages.hr";
 vi.mock("@/client/replay", async (original) => ({ ...(await original<typeof import("@/client/replay")>()), loadReplay: vi.fn(() => new Promise(() => {})) }));
 
 let root: Root | null = null;
-afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; });
+// A key that moves the replay opens its window; jsdom has neither of the two things the window's sheet asks when it follows the place.
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  Object.defineProperty(Element.prototype, "scrollTo", { configurable: true, value: () => undefined });
+});
+afterEach(() => {
+  act(() => root?.unmount()); root = null; document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
+});
 
 async function mount(): Promise<HTMLElement> {
-  const r = await buildRecordV3([[citeAndFootnote, typeAt(3, " Izmišljena rečenica.")]]);
+  const r = await buildRecordV3([[citeAndFootnote, typeAt(3, " Sintetična rečenica.")]]);
   const player = await buildReplayPlayer({ startDocument: V3_START_JCS, segments: r.segments, head: r.head, resumeDocuments: {} }, createBrowserReplayStepsV3());
   if (!player.ok) throw new Error(player.reason);
   const host = document.body.appendChild(document.createElement("div"));
@@ -34,7 +43,8 @@ describe("N09Player shortcuts", () => {
     const host = await mount();
     const total = Number(/od (\d+)/.exec(shown(host)!)![1]);
     expect(total).toBeGreaterThan(1);
-    const region = host.querySelector("[role=group]")!;
+    // A group that stays mounted while the sheet is redrawn (the footnotes group of the sheet comes and goes with the change shown).
+    const region = host.querySelector(`[role=group][aria-label="${m.transportLabel}"]`)!;
     press(region, "Home");
     expect(shown(host)).toBe(m.sliderValue(1, total));
     press(region, "ArrowRight");
@@ -44,9 +54,9 @@ describe("N09Player shortcuts", () => {
     press(region, "End");
     expect(shown(host)).toBe(m.sliderValue(total, total));
     press(region, " ");
-    expect(host.querySelector("button[aria-pressed=true]")?.textContent).toBe(m.stop);
+    expect(host.querySelector("button[data-play][aria-pressed=true]")?.getAttribute("aria-label")).toBe(m.stop);
     press(region, " ");
-    expect(host.querySelector("button")?.textContent).toBe(m.play);
+    expect(host.querySelector("button[data-play]")?.getAttribute("aria-label")).toBe(m.play);
   });
   it("leaves the arrows to the speed select", async () => {
     const host = await mount();

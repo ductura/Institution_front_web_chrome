@@ -9,9 +9,9 @@ import GroupOverview from "./GroupOverview";
 import { groupOverviewMessages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
-const w = (assignmentId: string, status: "submitted" | "writing" | "not_submitted") => ({ assignmentId, title: "Izmišljeni zadatak", workType: "essay", status });
-const ready: RosterRead = { kind: "ready", data: { courseName: "Izmišljeni kolegij", students: [
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
+const w = (assignmentId: string, status: "submitted" | "writing" | "not_submitted") => ({ assignmentId, title: "Ogledni zadatak", workType: "essay", status });
+const ready: RosterRead = { kind: "ready", data: { courseName: "Ogledni kolegij", students: [
   { studentId: "1", name: "Ana Šarić", group: "A", works: [w("a", "submitted")] },
   { studentId: "2", name: "Ivan Babić", group: "A", works: [w("a", "not_submitted")] },
 ] } };
@@ -28,6 +28,20 @@ describe("GroupOverview", () => {
     return host;
   };
 
+  it("draws the announcements slot of the group (NF-N-OBJAVA-WEB) only when the group is found", async () => {
+    const withSlot = async (group: string) => {
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      const port: CourseStudentsPort = { read: async () => ready };
+      await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(GroupOverview, { courseId: "c1", group, port, announcements: h("div", { "data-testid": "slot-objave" }, "Nova objava") }))); });
+      return host;
+    };
+    expect((await withSlot("A")).querySelectorAll('[data-testid="slot-objave"]')).toHaveLength(1);
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    expect((await withSlot("Nema")).querySelector('[data-testid="slot-objave"]')).toBeNull();
+  });
   it("shows counts, who has not submitted and each student's state", async () => {
     const host = await render(async () => ready, "A");
     expect(host.querySelector("h1")?.textContent).toBe(t.title("A"));
@@ -60,7 +74,7 @@ describe("GroupOverview", () => {
     const port: CourseStudentsPort = { read: async () => ({ kind: "signedOut" }) };
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(GroupOverview, { courseId: "c1", group: "Grupa A 1", port, leave: (href: string) => { left.push(href); } }))); });
     expect(left).toHaveLength(1);
-    expect(decodeURIComponent(left[0] ?? "")).toContain("/nastavnik/kolegiji/c1/grupe/Grupa%20A%201");
+    expect(decodeURIComponent(left[0] ?? "")).toContain("/nastavnik/moji-kolegiji/c1/grupe/Grupa%20A%201");
   });
   it("says unavailable with a button when the read fails, never an empty list", async () => {
     const host = await render(async () => { throw new Error("x"); }, "A");

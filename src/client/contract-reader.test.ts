@@ -2,7 +2,7 @@
 // When the server changes a contract, the extract and its vectors are regenerated and this file fails in
 // CI before the merge, not in the app. For each vector with a JSON answer the reader (createApi in api.ts)
 // must accept the valid answer, refuse a field of the wrong type and refuse an answer that lacks a required
-// field. Negative checks use the outer schema and any uniquely discriminated union branch. Every vector
+// field. Negative checks cover the outer schema and union branches distinguished by a tag or sole key. Every vector
 // with an object answer needs at least one negative check or an explicit entry in NO_MUTABLE_FIELDS.
 import { describe, expect, it } from "vitest";
 import { createApi, RESPONSES, type ApiOperationId, type Input } from "./api";
@@ -45,12 +45,6 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "student.practice-feedback.post in-progress",
   "student.practice-feedback.post provider-failed",
   "student.practice-feedback.post request-outcome-unknown",
-  "collaboration.comments.post created",
-  "collaboration.comments.post created-general",
-  "collaboration.comments.post created-general-without-revision",
-  "collaboration.comments.post created-with-suggestion",
-  "collaboration.comments.post listed",
-  "collaboration.comments.post replied",
   "collaboration.revision-requests.post accepted-without-range",
   "collaboration.revision-requests.post applied",
   "collaboration.revision-requests.post created",
@@ -59,11 +53,6 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "collaboration.revision-requests.post listed-with-due",
   "live.document.get state",
   "live.document.get submitted",
-  // mentorship.working-style.get (MEN-R09): the answer is anyOf (text or nulls), so no single properties list to mutate.
-  "mentorship.working-style.get not-written",
-  "mentorship.working-style.get written",
-  "ops.events.get empty",
-  "ops.events.get page",
   "student.assistant-request.post ai-disabled",
   "student.assistant-request.post budget-exceeded",
   "student.assistant-request.post completed",
@@ -77,12 +66,13 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "teacher.merlin-package.get failed",
   "teacher.merlin-package.get queued",
   "teacher.merlin-package.get ready",
-  "work.comment-drafts.post reply-created",
-  "work.comment-drafts.post thread-created",
   // work.restore.post (INT-21 C): recorded/already_recorded with a revision, or no_matching_revision alone.
   "work.restore.post already-recorded",
   "work.restore.post no-matching-revision",
   "work.restore.post recorded",
+  "work.restore.post recorded-exact-revision",
+  "work.restore.post already-recorded-exact-revision",
+  "work.restore.post no-matching-exact-revision",
   // work.checkpoints.post (ED-CIJELI): saved/already_saved with a revision, or no_saved_revision alone; the first
   // branch's `outcome` is itself a union of two consts, so the vector has no unique discriminator to mutate.
   "work.checkpoints.post already-saved",
@@ -102,7 +92,54 @@ function requiredOf(schema: Json | undefined): string[] {
   return Array.isArray(schema?.required) ? (schema.required as string[]) : [];
 }
 
+/**
+ * A union whose branches carry no const at all and share one shape: the same required fields and the same
+ * properties, differing only in bounds or types (a page: fewer entries and no cursor, or a full page and one).
+ */
+function sameShapeUnion(branches: unknown): Json[] | undefined {
+  if (!Array.isArray(branches) || branches.length < 2 || !branches.every(isObject)) return undefined;
+  const [first] = branches;
+  if (!first) return undefined;
+  const shape = (schema: Json) => JSON.stringify([[...requiredOf(schema)].sort(), Object.keys(propertiesOf(schema)).sort()]);
+  const untagged = (schema: Json) => Object.values(propertiesOf(schema)).every((property) => !isObject(property) || !Object.hasOwn(property, "const"));
+  const same = branches.every((schema) => untagged(schema) && requiredOf(schema).length > 0 && shape(schema) === shape(first));
+  return same ? branches : undefined;
+}
+
+/** The replacement for a field that every branch declares a type for and none of those types allows. */
+function wrongEverywhere(branches: Json[], key: string, value: unknown): unknown {
+  const replacements = branches.map((schema) => {
+    const property = propertiesOf(schema)[key];
+    const typed = isObject(property) && (typeof property.type === "string" || Array.isArray(property.type));
+    return typed ? wrongBranchValue(property, value) : undefined;
+  });
+  return replacements.every((wrong) => wrong !== undefined) ? replacements[0] : undefined;
+}
+
 type CheckSource = { schema: Json | undefined; matchesSibling?: (answer: Json) => boolean };
+
+/**
+ * Some results are closed single-key objects, e.g. { id } for a new comment
+ * or { comments } for a list. A changed value or missing key can never supply
+ * the other branch's required key. Do not select ambiguous or open shapes.
+ */
+function soleKeyBranch(branches: unknown, body: Json): CheckSource | undefined {
+  if (!Array.isArray(branches) || branches.length < 2 || !branches.every(isObject)) return undefined;
+  const [key] = Object.keys(body);
+  if (!key || Object.keys(body).length !== 1) return undefined;
+  const keys = new Set<string>();
+  let selected: Json | undefined;
+  for (const branch of branches) {
+    const [required] = requiredOf(branch);
+    const fields = propertiesOf(branch);
+    if (branch.type !== "object" || branch.additionalProperties !== false || !required
+      || requiredOf(branch).length !== 1 || Object.keys(fields).length !== 1
+      || !Object.hasOwn(fields, required) || keys.has(required)) return undefined;
+    keys.add(required);
+    if (required === key) selected = branch;
+  }
+  return selected ? { schema: selected, matchesSibling: () => false } : undefined;
+}
 
 /** Select a branch using only fields that every branch requires to have a JSON const. */
 function selectBranch(branches: unknown, body: Json): CheckSource | undefined {
@@ -146,13 +183,25 @@ function wrongBranchValue(property: Json, value: unknown): unknown {
 /** Collect single-field mutations while retaining the outer schema's existing checks. */
 function negativeChecks(schema: Json | undefined, body: Json) {
   const sources: CheckSource[] = [{ schema }];
+  const untagged: Json[][] = [];
   for (const keyword of ["anyOf", "oneOf"] as const) {
-    const selected = selectBranch(schema?.[keyword], body);
+    const selected = selectBranch(schema?.[keyword], body) ?? soleKeyBranch(schema?.[keyword], body);
+    const branches = selected ? undefined : sameShapeUnion(schema?.[keyword]);
     if (selected) sources.push(selected);
+    else if (branches) untagged.push(branches);
   }
 
   const wrongType = new Map<string, unknown>();
   const missing = new Set<string>();
+  // No branch can be singled out in a same-shape union, so the checks come from the schemas alone: a field that
+  // every branch requires, and a replacement that no branch's declared type allows. The reader then tests them.
+  for (const branches of untagged) {
+    for (const key of requiredOf(branches[0])) missing.add(key);
+    for (const key of Object.keys(body)) {
+      const wrong = wrongEverywhere(branches, key, body[key]);
+      if (wrong !== undefined) wrongType.set(key, wrong);
+    }
+  }
   for (const { schema: source, matchesSibling } of sources) {
     const properties = propertiesOf(source);
     for (const key of Object.keys(body)) {
@@ -224,6 +273,55 @@ describe.each(["anyOf", "oneOf"] as const)("response mutations for %s", (keyword
     { name: "a branch with no object schema", variants: [branch("ready"), true], answer: body },
   ])("adds no branch checks for $name", ({ variants, answer }) => {
     expect(negativeChecks({ [keyword]: variants }, answer)).toEqual(empty);
+  });
+
+  describe("a same-shape union without a const", () => {
+    const page = (entries: Json, next: Json) => ({
+      type: "object", additionalProperties: false, required: ["entries", "next"],
+      properties: { entries: { type: "array", ...entries }, next },
+    });
+    const pages = [page({ maxItems: 1 }, { type: "null" }), page({ minItems: 2, maxItems: 2 }, { type: "integer" })];
+
+    it("mutates what no branch accepts", () => {
+      const checks = negativeChecks({ [keyword]: pages }, { entries: [], next: null });
+      expect(checks.wrongType).toEqual(new Map<string, unknown>([["entries", { wrong: true }], ["next", { wrong: true }]]));
+      expect(checks.missing).toEqual(new Set(["entries", "next"]));
+    });
+
+    it("skips a replacement that another branch accepts", () => {
+      const lenient = [pages[0], page({ minItems: 2, maxItems: 2 }, { type: "object" })];
+      const checks = negativeChecks({ [keyword]: lenient }, { entries: [], next: null });
+      expect(checks.wrongType).toEqual(new Map<string, unknown>([["entries", { wrong: true }]]));
+      expect(checks.missing).toEqual(new Set(["entries", "next"]));
+    });
+
+    it("skips a field that a branch leaves untyped", () => {
+      const loose = [pages[0], page({ minItems: 2, maxItems: 2 }, { anyOf: [{ type: "integer" }, { type: "object" }] })];
+      expect(negativeChecks({ [keyword]: loose }, { entries: [], next: null }).wrongType.has("next")).toBe(false);
+    });
+
+    it.each([
+      { name: "branches of different shapes", variants: [pages[0], { ...pages[1], required: ["entries"] }] },
+      { name: "a branch with a const", variants: [pages[0], page({ minItems: 2 }, { const: 7 })] },
+      { name: "a single branch", variants: [pages[0]] },
+    ])("adds no checks for $name", ({ variants }) => {
+      expect(negativeChecks({ [keyword]: variants }, { entries: [], next: null })).toEqual(empty);
+    });
+  });
+
+  it("mutates both alternatives of a closed union with unique sole keys", () => {
+    const id = { type: "object", required: ["id"], properties: { id: { type: "string" } }, additionalProperties: false };
+    const list = { type: "object", required: ["comments"], properties: { comments: { type: "array" } }, additionalProperties: false };
+    const schema = { [keyword]: [id, list] };
+    expect(negativeChecks(schema, { id: "created" })).toEqual({
+      wrongType: new Map([["id", 12345]]), missing: new Set(["id"]),
+    });
+    expect(negativeChecks(schema, { comments: [] })).toEqual({
+      wrongType: new Map([["comments", { wrong: true }]]), missing: new Set(["comments"]),
+    });
+    expect(negativeChecks({ [keyword]: [id, { ...list, required: [] }] }, { id: "created" })).toEqual(empty);
+    expect(negativeChecks({ [keyword]: [id, { ...list, additionalProperties: true }] }, { id: "created" })).toEqual(empty);
+    expect(negativeChecks(schema, { id: "created", comments: [] })).toEqual(empty);
   });
 
   it("uses all shared tags together", () => {

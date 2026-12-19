@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
+import { ISSUER } from "./e2e/fixtures/issuer";
+import { BLOCK_SHELL_WORKER } from "./e2e/fixtures/shell-worker";
+
 // The host of the institution front on `next start` (#2028 c.6993786629 §1,
 // §3.3). The institution server is faked per test with page.route, so no
 // request leaves the browser; the port is its own, apart from the root e2e.
@@ -9,6 +12,9 @@ const ci = Boolean(process.env.CI);
 // when the app is built (src/rewrites.ts), so the CI step Build sets the same.
 const institutionServer = "http://127.0.0.1:9";
 const start = `pnpm exec next start --hostname 127.0.0.1 -p ${port}`;
+// Local only: E2E_SKIP_BUILD=1 reuses the build already in .next instead of
+// building again (about 10 min). CI never reads it: the step Build has built.
+const skipBuild = !ci && process.env.E2E_SKIP_BUILD === "1";
 export default defineConfig({
   // e2e: the flows; tests/mobile: the 360 px view of the main screens (WEB-1806).
   testDir: ".",
@@ -29,6 +35,8 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: "retain-on-failure",
+    // NF-S-OFFLINE-WEB-1: no shell worker under page.route fakes (e2e/fixtures/shell-worker.ts).
+    ...BLOCK_SHELL_WORKER,
     // The first-visit guide of the student home (Guide.tsx) covers the page until it is closed; a spec that is
     // not about it starts as a student who has closed it. Guide.dom.test.ts covers the guide itself.
     storageState: {
@@ -38,11 +46,15 @@ export default defineConfig({
   },
   webServer: {
     // In CI the step Build has built the app (with the same server URL), so
-    // the server only starts it; locally the build stays in the command.
-    command: ci ? start : `pnpm run build && ${start}`,
-    env: { INSTITUTION_SERVER_URL: institutionServer },
+    // the server only starts it; locally the build stays in the command, unless
+    // E2E_SKIP_BUILD=1 says the build is current (it must exist, see docs/ci).
+    command: ci || skipBuild ? start : `pnpm run build && ${start}`,
+    env: { INSTITUTION_SERVER_URL: institutionServer, OIDC_ISSUER: ISSUER },
     url: `http://127.0.0.1:${port}/aplikacija/`,
     reuseExistingServer: !ci,
+    // Locally the command builds the app first, which takes longer than the
+    // default 60 s; in CI it only starts the built app, so CI keeps 60 s.
+    timeout: ci || skipBuild ? 60_000 : 600_000,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });

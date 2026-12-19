@@ -29,7 +29,7 @@ function stub(handlers: { get: () => Response; put?: (body: unknown) => Response
   return calls;
 }
 async function mount() {
-  const page = PAGES.find((p) => p.path === "/ustanova/etape") as Page;
+  const page = PAGES.find((p) => p.path === "/ustanova/predlozak-etapa") as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);

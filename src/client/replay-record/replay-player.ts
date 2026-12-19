@@ -1,9 +1,11 @@
+import type { RestoreMark, SuggestionMark } from "../replay-marks";
 import type { EvidenceChainHeadV2 } from "@/domain/forensics/evidence-chain-v2";
 import type { EvidenceSegmentV2, EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import type { JcsJsonValue } from "@/domain/forensics/jcs";
 
 import {
   buildReplayTimeline,
+  type ReplayAnnotation,
   type ReplayChangeKind,
   type ReplayResolution,
   type ReplayStepReplayer,
@@ -40,7 +42,7 @@ export type ReplayGap =
   | "not_resumed";
 
 /** One change, as the player shows it: no time of any kind. */
-export type ReplayPlayerChange = {
+export type ReplayPlayerChange = ReplayAnnotation & {
   /** 1 to N, in chain order. */
   index: number;
   kind: ReplayChangeKind;
@@ -64,7 +66,7 @@ export type ReplayPlayerEntry =
   | { entry: "gap"; gap: ReplayGap; beforeIndex: number };
 
 export type ParagraphHistoryEntry =
-  | {
+  | (ReplayAnnotation & {
       entry: "change";
       index: number;
       kind: ReplayChangeKind;
@@ -73,7 +75,7 @@ export type ParagraphHistoryEntry =
       after: string | null;
       removed: string;
       inserted: string;
-    }
+    })
   | { entry: "gap"; gap: ReplayGap; beforeIndex: number };
 
 export type ReplayPlayer =
@@ -87,6 +89,8 @@ export type ReplayPlayer =
       end: "complete" | "stopped";
       /** The editor's JSON of the document after change `index`; 0 is the start. */
       documentAt(index: number): JcsJsonValue;
+      /** The verified document before change 1..N, including its resume checkpoint after a gap. */
+      documentBefore(index: number): JcsJsonValue;
       /** The changes that touched one paragraph, in order, with every gap of the record at its place. */
       paragraphHistory(blockId: string): readonly ParagraphHistoryEntry[];
     }
@@ -94,6 +98,8 @@ export type ReplayPlayer =
 
 /** The whole record as the replay pages gave it; no time, no reader. */
 export type ReplayRecord = {
+  restores?: Readonly<Record<string, RestoreMark>>;
+  suggestions?: Readonly<Record<string, SuggestionMark>>;
   startDocument: string | null;
   segments: readonly string[];
   head: EvidenceChainHeadV2 | null;
@@ -153,7 +159,7 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, restore, suggestion }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -162,6 +168,8 @@ export async function buildReplayPlayer<TDocument>(
       evidenceKind: "observed" as const,
       blockIds: [...blockIds],
       segment,
+      ...(restore && { restore }),
+      ...(suggestion && { suggestion }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
     };
   });
@@ -177,13 +185,18 @@ export async function buildReplayPlayer<TDocument>(
     entries,
     end: timeline.end,
     documentAt: (index) => timeline.documentAt(index),
+    documentBefore: (index) => timeline.documentBefore(index),
     paragraphHistory: (blockId) =>
       interleave<ParagraphHistoryEntry>(
         timeline.blockHistory(blockId).map(({ index, before, after, removed, inserted }) => {
           const change = kindAt.get(index) as ReplayPlayerChange;
           return {
             index,
-            item: { entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted },
+            item: {
+              entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
+              ...(change.restore && { restore: change.restore }),
+              ...(change.suggestion && { suggestion: change.suggestion }),
+            },
           };
         }),
         gaps,

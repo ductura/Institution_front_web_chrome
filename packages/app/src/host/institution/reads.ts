@@ -59,6 +59,7 @@ export async function readAdminCourses(year: string, options: ApiOptions = {}): 
 
 export type RoleAction = "confirm" | "revoke";
 export type RoleOutcome = {
+  pendingTransfer?: Extract<ApiResult<"institution.role-revocation.post">, { ok: true }>["body"]["pendingTransfer"];
   kind:
     | "confirmed" // 200 {confirmed: true}
     | "revoked" // 200 {revoked: true}
@@ -84,7 +85,8 @@ export async function changeTeacherRole(action: RoleAction, personId: string, op
       return { kind: statusKind(result.status, true) };
     }
     const result = await api("institution.role-revocation.post", input);
-    if (result.ok) return { kind: result.body.revoked ? "revoked" : "notConfirmed" };
+    if (result.ok) return { kind: result.body.revoked ? "revoked" : "notConfirmed",
+      ...(result.body.pendingTransfer === undefined ? {} : { pendingTransfer: result.body.pendingTransfer }) };
     return { kind: statusKind(result.status, false) };
   } catch {
     return { kind: "unknown" };

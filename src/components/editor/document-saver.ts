@@ -1,5 +1,5 @@
 /**
- * F-8 3d-2c2b: which saver writes the sheet of `/rad`. With an assignment the
+ * F-8 3d-2c2b: which saver writes the sheet of `/student/nastavi-pisati`. With an assignment the
  * evidence session records, chains and sends (3d-2c2); without one the local
  * saver writes the journal and nothing goes to `/api/evidence/*` (W6, D8).
  */
@@ -129,9 +129,9 @@ export function createDocumentSaver(input: {
   /**
    * PIL-K-SPREMANJE-V3: 3 only for a sheet built with the v3 schema, which
    * the page does only for a work the server confirmed as v3, and only with
-   * an assignment; anything else is the v1 saver as before.
+   * an assignment; anything else is the v1 saver as before. 4 and 5 (ED-OGL-POPISI) the same way.
    */
-  schemaVersion?: 3 | 4;
+  schemaVersion?: 3 | 4 | 5;
 }): { saver: DocumentSaver; evidence: EvidenceSession | null } {
   const { journal, documentId, assignmentId, current } = input;
   if (!assignmentId) return { saver: new LocalDocumentSaver(journal, documentId), evidence: null };
@@ -139,7 +139,7 @@ export function createDocumentSaver(input: {
     journal, documentId, assignmentId, current,
     ...(input.fetchImpl ? { fetchImpl: input.fetchImpl } : {}),
     ...(input.source ? { source: input.source } : {}),
-    ...(input.schemaVersion === 3 || input.schemaVersion === 4 ? { schemaVersion: input.schemaVersion } : {}),
+    ...(input.schemaVersion === 3 || input.schemaVersion === 4 || input.schemaVersion === 5 ? { schemaVersion: input.schemaVersion } : {}),
   }));
   return { saver: evidence, evidence };
 }

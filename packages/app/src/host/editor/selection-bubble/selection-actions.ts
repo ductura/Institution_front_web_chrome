@@ -5,6 +5,8 @@
 import type { Editor } from "@tiptap/core";
 import { useCallback } from "react";
 
+import { changeSelectionCase } from "@/components/editor/commands/case-transform";
+import { moveParagraphInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { insertAcademicAtom } from "@/components/editor/footnotes/inline-atoms";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { convertBlock, insertHole } from "@/components/editor/toolbar-menu";
@@ -82,6 +84,17 @@ export function useSelectionActions(editor: Editor | null, workId: string, versi
         return;
       case "italic":
         editor.chain().focus().toggleItalic().run();
+        return;
+      case "caseUp":
+      case "caseLow":
+      case "caseFirst":
+        // ED-OGL-3 "Promijeni odabir": the letters change, the marks stay.
+        if (!changeSelectionCase(editor, id === "caseUp" ? "upper" : id === "caseLow" ? "lower" : "first")) toast(t.caseNothing, "error");
+        return;
+      case "moveParagraphUp":
+      case "moveParagraphDown":
+        // ED-OGL-3 "Pomakni odlomak": one cut and insert that keeps the block's id.
+        if (!moveParagraphInEditor(editor, id === "moveParagraphUp" ? "up" : "down")) toast(t.paragraphEdge, "error");
         return;
       case "cut":
       case "copy":

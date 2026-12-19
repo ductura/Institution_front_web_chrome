@@ -163,12 +163,12 @@
 }
 
 /*
- * The halo breathes and the bubble settles in. The veil's cut and the ring move in one step: a
+ * The halo lights once (300 ms, DIZ-POKRET-3: no endless loops) and the bubble settles in. The veil's cut and the ring move in one step: a
  * clip-path transition under backdrop-filter leaves part of the screen sharp while it runs.
  */
 @media (prefers-reduced-motion: no-preference) {
   .hole {
-    animation: halo 2.4s ease-in-out infinite;
+    animation: halo 300ms cubic-bezier(0.2, 0.8, 0.2, 1) 1;
   }
 
   .bubble {

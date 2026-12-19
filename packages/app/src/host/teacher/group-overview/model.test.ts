@@ -75,7 +75,7 @@ describe("group overview model", () => {
     expect([stateWords("notStarted"), stateWords("started"), stateWords("submitted")]).toEqual(["Nije započeto", "U tijeku", "Predano"]);
   });
   it("encodes and decodes the group name in the path", () => {
-    expect(groupPath("k 1", "Grupa A/1")).toBe("/nastavnik/kolegiji/k%201/grupe/Grupa%20A%2F1");
+    expect(groupPath("k 1", "Grupa A/1")).toBe("/nastavnik/moji-kolegiji/k%201/grupe/Grupa%20A%2F1");
     expect(groupFromSegment("Grupa%20A%2F1")).toBe("Grupa A/1");
     expect(groupFromSegment("%E0%A4%A")).toBe("");
   });

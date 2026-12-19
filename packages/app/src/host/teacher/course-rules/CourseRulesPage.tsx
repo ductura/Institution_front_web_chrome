@@ -44,7 +44,7 @@ export default function CourseRulesPage({ courseId, port = courseRulesPort }: { 
       {loaded.kind === "forbidden" ? <p role="alert">{t.request.forbidden}</p>
         : loaded.kind === "missing" ? <p role="alert">{t.request.missing}</p>
         : <RulesForm courseId={courseId} loaded={loaded} port={port} showSignedOut={() => setRead({ kind: "signedOut" })} />}
-      <p><a href={href("/nastavnik")}>{t.back}</a></p>
+      <p><a href={href("/nastavnik/moji-kolegiji")}>{t.back}</a></p>
     </>} />;
 }
 

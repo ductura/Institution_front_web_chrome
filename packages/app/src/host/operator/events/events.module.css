@@ -1,0 +1,56 @@
+/* OP-EKRAN-DOGADAJI: tiles, events per hour and the timeline as cards in the centred frame. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-4, 16px);
+}
+
+.chart {
+  display: grid;
+  gap: var(--space-2, 8px);
+  margin-block: var(--space-4, 16px);
+}
+
+.note,
+.empty {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+/* One event per row, newest first; a hairline between rows, no coloured edge. */
+.timeline {
+  list-style: none;
+  margin: var(--space-4, 16px) 0;
+  padding: 0;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: minmax(11rem, max-content) minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: var(--space-1, 4px) var(--space-4, 16px);
+  padding-block: var(--space-3, 12px);
+  border-block-end: 1px solid var(--rule);
+}
+
+.timeline li:last-child { border-block-end: 0; }
+
+.timeline time {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.kind {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.account {
+  color: var(--ink-3);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 640px) {
+  .timeline li { grid-template-columns: minmax(0, 1fr); }
+}

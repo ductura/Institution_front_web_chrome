@@ -7,8 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const outline = vi.hoisted(() => ({
   entries: [
-    { key: "00000000-0000-4000-8000-000000000001", number: "1", title: "Izmišljeni uvod", level: 1 },
-    { key: "00000000-0000-4000-8000-000000000002", number: "2", title: "Izmišljena razrada", level: 1 },
+    { key: "00000000-0000-4000-8000-000000000001", number: "1", title: "Ogledni uvod", level: 1 },
+    { key: "00000000-0000-4000-8000-000000000002", number: "2", title: "Ogledna razrada", level: 1 },
   ],
   moves: [] as [string, string][],
 }));
@@ -72,7 +72,7 @@ const addTerm = async (el: HTMLElement, term: string, definition: string) => {
   await click(button(el, "Dodaj u pojmovnik"));
 };
 const leaving = () => { const e = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
-const terms = (n: number, from = 0): PlanTerm[] => Array.from({ length: n }, (_, i) => ({ term: `Pojam ${from + i + 1}`, definition: "izmišljeno", kind: "term" }));
+const terms = (n: number, from = 0): PlanTerm[] => Array.from({ length: n }, (_, i) => ({ term: `Pojam ${from + i + 1}`, definition: "ogledno", kind: "term" }));
 
 function server(initial: DraftPlan) {
   const state = { plan: initial, writes: [] as DraftPlan[], answer: "saved" as PlanWrite };
@@ -88,8 +88,8 @@ describe("a merged plan beyond the server's 200 (P2 draft-model.ts:176)", () => 
     const { state, plans } = server({ ...EMPTY_PLAN, terms: terms(199) });
     const m = await mount(plans);
     // Another tab saved the 200th term after this panel read the plan.
-    state.plan = { ...state.plan, terms: [...state.plan.terms, { term: "Iz druge kartice", definition: "izmišljeno", kind: "term" }] };
-    await addTerm(m.el, "Odavde", "izmišljeno");
+    state.plan = { ...state.plan, terms: [...state.plan.terms, { term: "Iz druge kartice", definition: "ogledno", kind: "term" }] };
+    await addTerm(m.el, "Odavde", "ogledno");
     expect(state.writes).toHaveLength(0);
     expect(m.el.textContent).toContain("više od 200 unosa");
     expect(m.el.textContent).toContain("Iz druge kartice");
@@ -118,10 +118,10 @@ async function twoTabs(locks: (() => { request: (name: string, task: () => Promi
   };
   const a = await mount(plans, createWriteQueue(locks ?? (() => null)));
   const b = await mount(plans, createWriteQueue(locks ?? (() => null)));
-  await type(field(a.el, "Glavna tvrdnja rada"), "Izmišljeno pitanje iz kartice A");
+  await type(field(a.el, "Glavna tvrdnja rada"), "Ogledno pitanje iz kartice A");
   await act(async () => { field(a.el, "Glavna tvrdnja rada").dispatchEvent(new FocusEvent("focusout", { bubbles: true })); });
   await settle();
-  await addTerm(b.el, "Iz kartice B", "izmišljeno");
+  await addTerm(b.el, "Iz kartice B", "ogledno");
   await settle();
   const waiting = gates.length;
   while (gates.length > 0) { const open = gates.splice(0); for (const g of open) await act(async () => { g(); }); await settle(); }
@@ -145,7 +145,7 @@ describe("two tabs save at once (P2 DraftPanelHost.tsx:129)", () => {
     // Tab B waited for the lock: it had not read the plan, let alone written it, while A's PUT was pending.
     expect(waiting).toBe(1);
     expect(locks.names).toEqual(["ductura.draft-plan.doc-1", "ductura.draft-plan.doc-1"]);
-    expect(state.plan.question).toBe("Izmišljeno pitanje iz kartice A");
+    expect(state.plan.question).toBe("Ogledno pitanje iz kartice A");
     expect(state.plan.terms.map((x) => x.term)).toEqual(["Iz kartice B"]);
   });
   it("control: without a lock shared by the tabs, the later PUT undoes the other tab's saved change", async () => {
@@ -170,7 +170,7 @@ describe("leaving the page after the dialog closed (P2 DraftPanelHost.tsx:177)",
     const { state, plans } = server(EMPTY_PLAN);
     state.answer = "unavailable";
     const m = await mount(plans);
-    await addTerm(m.el, "Izvanmrežno", "izmišljeno");
+    await addTerm(m.el, "Izvanmrežno", "ogledno");
     expect(m.el.textContent).toContain("Plan nije zapisan uz rad");
     await unmount(m);
     expect(leaving()).toBe(true);
@@ -187,7 +187,7 @@ describe("leaving the page after the dialog closed (P2 DraftPanelHost.tsx:177)",
       write: () => new Promise<PlanWrite>((resolve) => { release = resolve; }),
     };
     const m = await mount(plans);
-    await addTerm(m.el, "Na putu", "izmišljeno");
+    await addTerm(m.el, "Na putu", "ogledno");
     await unmount(m);
     expect(leaving()).toBe(true);
     await act(async () => { release("saved"); });
@@ -198,7 +198,7 @@ describe("leaving the page after the dialog closed (P2 DraftPanelHost.tsx:177)",
     const { state, plans } = server(EMPTY_PLAN);
     state.answer = "unavailable";
     const m = await mount(plans);
-    await addTerm(m.el, "Natrag na mreži", "izmišljeno");
+    await addTerm(m.el, "Natrag na mreži", "ogledno");
     state.answer = "saved";
     await act(async () => { window.dispatchEvent(new Event("online")); });
     await settle();
@@ -213,8 +213,8 @@ describe("the plan cannot be read (P2 DraftPanelHost.tsx:236)", () => {
     const plans: PlanApi = { read: async () => answer, write: async () => "saved" };
     const m = await mount(plans, undefined, {});
     expect(m.el.textContent).toContain("Plan rada trenutačno nije dostupan");
-    expect(m.el.textContent).toContain("1. Izmišljeni uvod");
-    expect(m.el.textContent).toContain("2. Izmišljena razrada");
+    expect(m.el.textContent).toContain("1. Ogledni uvod");
+    expect(m.el.textContent).toContain("2. Ogledna razrada");
     expect(m.el.querySelector("textarea, input")).toBeNull();
     expect(m.el.querySelector("[data-draft-glossary]")).toBeNull();
     await click(m.el.querySelector(`[data-chapter="${outline.entries[0]!.key}"]`)!.querySelector("button[aria-keyshortcuts='Alt+Shift+ArrowDown']")!);

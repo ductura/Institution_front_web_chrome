@@ -8,8 +8,8 @@ import { DOKUMENT_T1 } from "../test-fakes/viz-predaja";
 import { generatedServer } from "./viz/server";
 import { workMessagesHr as m } from "../../../src/components/editor/mentor/messages/messages.hr";
 
-const STUDENT_SAID = { id: "00000000-0000-4000-8000-00000000f401", senderRole: "student", text: "Izmišljeno pitanje o metodi.", createdAt: "2026-11-24T09:00:00.000Z" };
-const REPLY = { id: "00000000-0000-4000-8000-00000000f402", senderRole: "teacher", text: "Izmišljeni odgovor mentora.", createdAt: "2026-11-24T10:00:00.000Z" };
+const STUDENT_SAID = { id: "00000000-0000-4000-8000-00000000f401", senderRole: "student", text: "Ogledno pitanje o metodi.", createdAt: "2026-11-24T09:00:00.000Z" };
+const REPLY = { id: "00000000-0000-4000-8000-00000000f402", senderRole: "teacher", text: "Ogledni odgovor mentora.", createdAt: "2026-11-24T10:00:00.000Z" };
 
 type Sent = { path: string; body: unknown };
 
@@ -36,31 +36,33 @@ for (const width of [1280, 390]) {
   test(`F4-MEN-R02: the mentor reads the student's message and replies by keyboard (${width} px)`, async ({ page }, info) => {
     const sent = await serve(page, { status: 201, json: REPLY });
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/aplikacija/nastavnik/mentorstva");
-    const plan = page.getByTestId("mentor-work-plan").filter({ has: page.getByText(/Izmišljeno pitanje o metodi\./) });
+    await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+    await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
+    const plan = page.getByTestId("mentor-work-plan").filter({ has: page.getByText(/Ogledno pitanje o metodi\./) });
     await expect(plan).toHaveCount(1);
     await plan.getByText(m.count.replace("{total}", "1")).click();
-    await expect(plan.getByText("Izmišljeno pitanje o metodi.")).toBeVisible();
+    await expect(plan.getByText("Ogledno pitanje o metodi.")).toBeVisible();
     for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
       await axe(page, info, `mentorstva-poruke-${width}-${theme}`);
     }
-    await plan.getByLabel(m.label.teacher).fill("Izmišljeni odgovor mentora.");
+    await plan.getByLabel(m.label.teacher).fill("Ogledni odgovor mentora.");
     await plan.getByRole("button", { name: m.send }).focus();
     await page.keyboard.press("Enter");
-    await expect(plan.getByText("Izmišljeni odgovor mentora.")).toBeVisible();
-    expect(sent).toEqual([{ path: `/api/v1/works/${DOKUMENT_T1}/messages`, body: { text: "Izmišljeni odgovor mentora." } }]);
+    await expect(plan.getByText("Ogledni odgovor mentora.")).toBeVisible();
+    expect(sent).toEqual([{ path: `/api/v1/works/${DOKUMENT_T1}/messages`, body: { text: "Ogledni odgovor mentora." } }]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 }
 
 test("F4-MEN-R02: a refused message is said as refused and the draft stays", async ({ page }) => {
   await serve(page, { status: 422, json: { error: "validation_failed", code: "validation_failed" } });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
-  const plan = page.getByTestId("mentor-work-plan").filter({ has: page.getByText(/Izmišljeno pitanje o metodi\./) });
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
+  const plan = page.getByTestId("mentor-work-plan").filter({ has: page.getByText(/Ogledno pitanje o metodi\./) });
   await plan.getByText(m.count.replace("{total}", "1")).click();
-  await plan.getByLabel(m.label.teacher).fill("Izmišljeni odgovor.");
+  await plan.getByLabel(m.label.teacher).fill("Ogledni odgovor.");
   await plan.getByRole("button", { name: m.send }).click();
   await expect(plan.getByText(m.rejected)).toBeVisible();
-  await expect(plan.getByLabel(m.label.teacher)).toHaveValue("Izmišljeni odgovor.");
+  await expect(plan.getByLabel(m.label.teacher)).toHaveValue("Ogledni odgovor.");
 });

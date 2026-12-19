@@ -9,7 +9,7 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c13";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d13";
 const SCOPE = "d".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0013";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 const MESSAGE = "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e13";
 const FINDING = {
   segmentRef: "izmisljeni-odlomak-1", conversationId: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d13", messageId: MESSAGE,
@@ -17,18 +17,18 @@ const FINDING = {
 };
 const TITLE = "Dio teksta podudara se s odgovorom pomoćnika.";
 const NEUTRAL = "Ovo je obična usporedba teksta i ništa ne govori o autorstvu.";
-const TEXT = "Izmišljeno objašnjenje: definiciju sam provjerio/la u udžbeniku.";
+const TEXT = "Ogledno objašnjenje: definiciju sam provjerio/la u udžbeniku.";
 
 type Options = { findings?: unknown[]; explain?: { status: number; body?: unknown } };
 
 async function server(page: Page, opts: Options = {}) {
   const sent: unknown[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -129,7 +129,7 @@ test.describe("ED-13 Podudaranje: Objasni, ako želiš", () => {
     await opener(page).focus();
     await page.keyboard.press("Enter");
     await expect(dialog(page).getByRole("textbox", { name: "Objašnjenje" })).toBeFocused();
-    await page.keyboard.type("Izmišljeno.");
+    await page.keyboard.type("Ogledno.");
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await expect(opener(page)).toBeFocused();

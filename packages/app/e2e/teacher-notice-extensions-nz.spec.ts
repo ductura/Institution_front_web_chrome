@@ -6,7 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 import { AI_PURPOSES } from "../../../src/components/teacher/assignment-create";
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
-import { BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
+import { settle, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const labels = messagesHr.facultyRuleVersions.purposeLabels;
@@ -20,16 +20,16 @@ const OTHER_TEACHER = "6c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c32";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 const VERSION = {
-  assignmentId: A1, courseId: K1, versionNo: 2, title: "Izmišljeni seminar o obavijesti", instructions: "Upute za izmišljeni zadatak.",
+  assignmentId: A1, courseId: K1, versionNo: 2, title: "Ogledni seminar o obavijesti", instructions: "Upute za ogledni zadatak.",
   workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: [...AI_PURPOSES].reverse(), evidenceProfile: "basic", importAllowed: false, wordMin: 2000, wordMax: 2500,
 };
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij obavijesti", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  id: K1, name: "Ogledni kolegij obavijesti", academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [{ id: A1, title: VERSION.title, workType: "seminar_paper", opensAt: VERSION.opensAt, dueAt: VERSION.dueAt, currentVersion: 2, enrolledStudents: 3 }],
 };
 const student = (studentId: string, givenName: string) => ({
-  studentId, givenName, familyName: "Izmišljenić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
+  studentId, givenName, familyName: "Oglednić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
 });
 const EXTENSIONS = [
   { id: "6c4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41", scope: "one", studentId: S2, previousDueAt: "2099-12-15T22:59:00.000Z",
@@ -40,7 +40,7 @@ const EXTENSIONS = [
 
 async function teacher(page: Page, version: Record<string, unknown> = VERSION) {
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.request().method() === "GET" ? route.fulfill(json(version)) : route.fallback());
@@ -52,6 +52,7 @@ async function teacher(page: Page, version: Record<string, unknown> = VERSION) {
 }
 
 async function axe(page: Page) {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
@@ -71,7 +72,7 @@ test("NZ-7a: the preview allows all five real purposes, in the order of the arti
     "2",
   ]);
   await expect(block).not.toContainText("Asistent nije dopušten");
-  await expect(block).not.toContainText(/Ana|Iva Izmišljenić|Luka/);
+  await expect(block).not.toContainText(/Ana|Iva Oglednić|Luka/);
 });
 
 for (const purpose of AI_PURPOSES) {
@@ -101,7 +102,7 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   await expect(filter).toBeFocused();
   await page.keyboard.type("ana");
   await page.keyboard.press("Enter");
-  await expect(filter).toHaveValue("Ana Izmišljenić");
+  await expect(filter).toHaveValue("Ana Oglednić");
   await expect(rows).toHaveCount(1);
   await expect(rows.nth(0)).toContainText("Svi studenti zadatka");
   await page.keyboard.press("Escape");
@@ -110,9 +111,9 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   await page.keyboard.type("iva");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(filter).toHaveValue("Iva Izmišljenić");
+  await expect(filter).toHaveValue("Iva Oglednić");
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText("Iva Izmišljenić");
+  await expect(rows.nth(0)).toContainText("Iva Oglednić");
   await page.keyboard.press("Escape");
   await expect(filter).toHaveValue("");
   await expect(rows).toHaveCount(2);

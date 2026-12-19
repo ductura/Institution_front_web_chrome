@@ -3,6 +3,7 @@
 // Invented assignment, invented server.
 import type { Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { skipGuide } from "./fixtures/guide";
@@ -13,15 +14,15 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c25";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d25";
 const SCOPE = "c".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0025";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o obalnim svjetionicima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o obalnim svjetionicima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -58,8 +59,9 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   // ED-CIJELI: the phone bar folds by weight into Više as the prototype's fit() at every width; what stays is one row.
   const row = page.locator("[data-student-tools]");
   const bar = await sizes(row.locator("button, select"));
-  expect(bar.length).toBeGreaterThan(2);
+  // The format selector, Više and Fokus remain available even when history moves into Više.
   expect(bar.map((b) => b.name)).toEqual(expect.arrayContaining(["Stil odlomka", "Više"]));
+  await expect(row.locator('button[data-tool="focus"]')).toBeVisible();
   await expect.poll(() => row.evaluate((el) => {
     const buttons = [...el.querySelectorAll("button, select")].filter((b) => b.getClientRects().length > 0);
     const boxes = buttons.map((b) => b.getBoundingClientRect());
@@ -72,6 +74,8 @@ test("at 390 px every toolbar target is at least 44 × 44 px", async ({ page }) 
   await row.getByRole("button", { name: "Više", exact: true }).click();
   const menu = page.getByRole("menu", { name: "Više", exact: true });
   await expect(menu).toBeVisible();
+  // A folded tool of the editing group is still there to use.
+  if (!bar.some((b) => b.name === "Poništi")) await expect(menu.getByRole("menuitem", { name: /^Poništi/u })).toBeVisible();
   // Izvezi is folded on a phone and opens its own menu from Više.
   await menu.getByRole("menuitem", { name: /^Izvezi\b/u }).click();
   await expect(page.getByRole("menu", { name: "Izvezi", exact: true })).toBeVisible();
@@ -125,11 +129,11 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await openEditor(page, 660);
   const toolbar = page.getByRole("toolbar").first();
   const more = toolbar.getByRole("button", { name: "Više", exact: true });
-  // ED-CIJELI: Fokus is the least needed tool of the prototype's row (TL weight 15): the first to fold.
-  await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeHidden();
+  await expect(page.locator("[data-student-tools] button[data-tool=focus]")).toBeVisible();
+  await expect(page.locator('header button[data-tool-bar="focus"]')).toHaveCount(0);
   const folded = await page.locator("[data-student-tools] [data-folded]").evaluateAll((tools) => tools.map((t) => t.getAttribute("data-tool")));
-  // Izvezi (28) folds right after the lists and before any writing tool, so at this width it is in Više too.
-  expect(folded).toEqual(expect.arrayContaining(["focus", "export"]));
+  // Izvezi (28) folds before any writing tool, so at this width it is in Više.
+  expect(folded).toEqual(expect.arrayContaining(["export"]));
   await more.click();
   await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Izvezi\b/u }).click();
   const view = page.getByRole("menu", { name: "Izvezi", exact: true });
@@ -143,8 +147,8 @@ test("a row tool folded into Više still opens from there, under Više", async (
   await expect(view).toBeHidden();
   // A plain button folded into Više does what it does on the bar.
   await more.click();
-  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Fokus\b/u }).click();
-  await expect(page.locator('[data-focus="true"]')).toBeVisible();
+  await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Traži\b/u }).click();
+  await expect(page.getByRole("searchbox", { name: "Traži…" })).toBeVisible();
 });
 
 test("Pomoć folded into Više opens its own menu under Više, and its items work", async ({ page }) => {
@@ -211,37 +215,61 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await openEditor(page, 1912);
 
   const surface = page.locator("[data-student-tools]");
-  const row = surface.locator("xpath=ancestor::*[@data-editor-chrome][1]");
-  // ED-DIZ (alatna traka, Daniel 9. 12.): the student's bar is one square glass strip (gradient fill, inset sheen), not the flat chrome.
-  await expect(row).toHaveCSS("background-image", /linear-gradient/);
-  await expect(row).toHaveCSS("box-shadow", /inset/);
-  await expect(row).toHaveCSS("border-radius", "0px");
+  // The sheet has a single toolbar of its own below the header.
+  const bar = page.locator("header[data-one-bar]");
+  await expect(bar).toHaveCount(1);
+  await expect(bar.locator("[data-student-tools]")).toHaveCount(0);
+  await expect(page.locator("[data-above-sheet] [data-student-tools]")).toHaveCount(1);
+  await expect(bar).toHaveCSS("border-radius", "0px");
+  await expect(page.locator("[data-above-sheet]")).toHaveCSS("border-radius", "0px");
+  const barBox = (await bar.boundingBox())!;
+  const rowBox = (await page.locator("[data-above-sheet]").boundingBox())!;
+  const sheetBox = (await page.locator("main .sheet").first().boundingBox())!;
+  expect(rowBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height - 1);
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(sheetBox.y + 1);
   const core = surface.getByRole("toolbar");
-  await expect(core.locator("[data-toolbar-action]:visible")).toHaveCount(8);
-  expect(await core.locator("[data-toolbar-action]:visible").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-toolbar-action"))))
-    .toEqual(["undo", "redo", "bold", "italic", "marker", "bulletList", "numberedList", "quote"]);
-  const visibleTools = surface.locator('button[data-tool]:visible');
-  expect(await visibleTools.evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-tool"))))
-    .toEqual(["cite", "comment", "hole", "marks", "insert", "convert", "send", "find", "view", "export", "focus", "commands"]);
+  const focus = surface.locator('button[data-tool="focus"]');
+  await expect(focus).toBeVisible();
+  await expect(bar.locator('button[data-tool-bar="focus"]')).toHaveCount(0);
+  await expect(surface.locator('button[data-tool="comment"]')).toHaveAttribute("data-folded", "");
+  // Više belongs to the formatting toolbar in the DOM but sits beside Fokus on the screen.
   const extent = await surface.evaluate((element) => {
-    const visible = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
-      .filter((button) => button.getClientRects().length > 0);
-    const first = visible[0]!.getBoundingClientRect();
-    const last = visible.at(-1)!.getBoundingClientRect();
-    return { center: (first.left + last.right) / 2, viewportCenter: window.innerWidth / 2 };
+    const tools = [...element.querySelectorAll('button[data-tool], [data-toolbar-action], select')]
+      .filter((button) => button.getClientRects().length > 0)
+      .map((button) => ({
+        id: button.getAttribute("data-tool") ?? button.getAttribute("data-toolbar-action") ?? "style",
+        box: button.getBoundingClientRect(),
+      })).sort((a, b) => a.box.left - b.box.left);
+    const centres = tools.map(({ box }) => box.top + box.height / 2);
+    return {
+      ids: tools.map(({ id }) => id),
+      left: tools[0]!.box.left, right: tools.at(-1)!.box.right,
+      heightDifference: Math.max(...centres) - Math.min(...centres),
+      overlap: tools.some(({ box }, i) => i > 0 && tools[i - 1]!.box.right > box.left + 1),
+    };
   });
-  expect(Math.abs(extent.center - extent.viewportCenter)).toBeLessThan(12);
-  await row.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
-
+  expect(extent.ids).toEqual(["undo", "redo", "style", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  expect(extent.heightDifference).toBeLessThanOrEqual(1);
+  expect(extent.overlap).toBe(false);
+  const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;
+  expect(extent.left).toBeGreaterThanOrEqual(Math.max(mark.x + mark.width, rowBox.x));
+  expect(extent.right).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+  await page.locator("[data-above-sheet]").screenshot({ path: testInfo.outputPath("alati-tamni.png") });
+  await bar.screenshot({ path: testInfo.outputPath("traka-tamna.png") });
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await editor.getByText("„Primjer citata”", { exact: true }).click();
   await page.keyboard.press("Home");
   await page.keyboard.press("Shift+End");
-  await core.getByRole("button", { name: "Marker" }).click();
+  await core.getByRole("button", { name: "Više", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Više", exact: true });
+  await expect(menu.getByRole("menuitem", { name: /^Komentar\b/u })).toBeEnabled();
+  await expect(menu.getByRole("menuitem", { name: /^Numerirani popis\b/u })).toBeEnabled();
+  await menu.getByRole("menuitem", { name: /^Marker\b/u }).click();
   await page.getByRole("dialog", { name: "Marker" }).getByRole("button", { name: /^Marker:/u }).first().click();
   await expect(editor.locator("mark").first()).toHaveText("„Primjer citata”");
 
-  const edit = surface.getByRole("button", { name: /^Uredi\b/u });
+  // The bar refits as the block style changes: Uredi is taken from the bar or from Više, as a student would.
+  const edit = { click: () => clickBarTool(page, "convert", /^Uredi\b/u) };
   await edit.click();
   await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
   const quote = editor.locator('[data-block="quote"]');
@@ -254,7 +282,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await editor.getByText("„Primjer citata”").click();
   await surface.getByRole("button", { name: /^Umetni\b/u }).click();
-  await page.getByRole("menuitem", { name: /inačic/iu }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Varijante odlomka/u }).click();
   await expect(editor.locator("[data-variant-group]")).toHaveCount(2);
   await edit.click();
   await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
@@ -266,22 +294,32 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Enter");
   await expect(editor).toBeFocused();
 
-  const focusMode = surface.getByRole("button", { name: "Fokus", exact: true });
-  await focusMode.click();
+  await focus.click();
   await expect(page.locator('[data-focus="true"]')).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(focusMode).toBeFocused();
+  await expect(focus).toBeFocused();
 
-  await surface.getByRole("button", { name: "Naredbe", exact: true }).click();
-  const search = page.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" });
-  await expect(search).toHaveAttribute("placeholder", "Upišite naredbu, poglavlje ili izvor");
-  await search.fill("Word");
-  await expect(page.getByRole("option", { name: /Word \(\.docx\)/u })).toBeEnabled();
+  await clickBarTool(page, "commands", /^Naredbe\b/u);
+  const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
+  await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
+  await search.fill("docx");
+  // The Word download is listed under the sample's own name.
+  await expect(page.getByRole("option", { name: /Preuzmi DOCX/u })).toBeEnabled();
   await page.keyboard.press("Escape");
 
-  await surface.getByRole("button", { name: /^Prikaz\b/u }).click();
+  const paper = () => bar.evaluate((element) => {
+    // The bar itself is see-through; the colour behind it is the first painted ancestor's.
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const colour = getComputedStyle(node).backgroundColor;
+      if (colour !== "rgba(0, 0, 0, 0)" && colour !== "transparent") return colour;
+    }
+    return "";
+  });
+  const darkBar = await paper();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: /Svijetla/u }).click();
-  // ED-DIZ (alatna traka): the light glass is the same paper colour, a little see-through.
-  await expect(row).toHaveCSS("background-color", /rgba?\(250, 249, 246|srgb 0\.98039\d* 0\.97647\d* 0\.96470\d*/);
-  await row.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
+  // The light top bar follows the theme and is paper, never pure white (Daniel).
+  await expect.poll(paper).not.toBe(darkBar);
+  expect(await paper()).not.toMatch(/^rgba?\(255, 255, 255(, 1)?\)$/u);
+  await bar.screenshot({ path: testInfo.outputPath("traka-svijetla.png") });
 });

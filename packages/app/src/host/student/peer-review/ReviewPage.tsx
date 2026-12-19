@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Button, Card, Dialog, TextArea } from "@ductura/ui";
+import { Button, Card, Dialog, Select, TextArea } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
-import { Marks, Denied, notAnswer, PeerFrame } from "./Frame";
+import { Marks, Denied, Lines, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
+import styles from "./moderation.module.css";
 import { buildReview, EMPTY_DRAFT, grouped, MAX_TEXT, type Draft, type TextError } from "./model";
 import { readWork, sendReview, type Read, type SendOutcome, type WorkView } from "./read";
 
@@ -15,21 +16,27 @@ type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
 
 const FAILURE: Readonly<Record<Exclude<SendOutcome["kind"], "done" | "signedOut">, string>> = {
-  closed: t.errors.closed, alreadyReviewed: t.errors.alreadyReviewed, notFound: t.errors.notFound, invalid: t.errors.invalid, unknown: t.errors.unknown,
+  conflict: t.moderation.conflict, closed: t.errors.closed, alreadyReviewed: t.errors.alreadyReviewed, notFound: t.errors.notFound, invalid: t.errors.invalid, unknown: t.errors.unknown,
 };
 
 /**
  * Student: "Recenzija rada" (WEB-V19-RECENZIJA-STUDENT, over student.peer-review-work.get and
  * student.peer-review.post). The anonymised text of the allocated work and one field per rubric of the teacher,
  * and an optional general comment. The page has no field, link or text that leads to the author. A review is sent
- * once, after a confirmation, and cannot be changed (the server records it append-only); a note of success
+ * after a confirmation. A returned review starts a revision tied to the previous id. A note of success
  * follows only the server's answer. On an unknown outcome the draft stays and the student is told to check the
  * list before trying again. `call` is for tests.
  */
-export default function ReviewPage({ assignmentId, taskId, call = defaultCall }: { assignmentId: string; taskId: string; call?: () => Api }) {
+type Props = { assignmentId: string; taskId: string; call?: () => Api };
+
+export default function ReviewPage(props: Props) {
+  return <ReviewWork key={props.taskId} {...props} />;
+}
+
+function ReviewWork({ assignmentId, taskId, call = defaultCall }: Props) {
   const { base } = useHost();
-  const here = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija/rad/${encodeURIComponent(taskId)}`);
-  const list = appHref(base, `/zadatak/${encodeURIComponent(assignmentId)}/recenzija`);
+  const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/rad/${encodeURIComponent(taskId)}`);
+  const list = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova`);
   const [read, setRead] = useState<Read<WorkView> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -38,12 +45,19 @@ export default function ReviewPage({ assignmentId, taskId, call = defaultCall }:
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [sent, setSent] = useState(false);
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
     let live = true;
     void readWork(call(), taskId).then((result) => {
       if (!live) return;
       if (result.kind === "signedOut") goToSignIn(here);
+      if (result.kind === "ok" && result.view.moderated && result.view.moderation === "returned") {
+        setDraft({
+          byRubric: Object.fromEntries((result.view.byRubric ?? []).map(r => [r.key, r.text])),
+          general: result.view.general ?? "",
+        });
+      }
       setRead(result);
     });
     return () => { live = false; };
@@ -58,13 +72,32 @@ export default function ReviewPage({ assignmentId, taskId, call = defaultCall }:
   const pending = notAnswer(read, t.work.textTitle, retry);
   if (pending !== null || read === null || read.kind !== "ok") return frame(pending);
   const work = read.view;
+  const m = t.moderation;
+  const returned = work.moderated && work.moderation === "returned";
+  const waiting = work.moderated && (work.moderation === "awaiting" || work.moderation === "approved");
+  const paragraphs = work.moderated ? work.document.blocks.filter(b => b.kind === "paragraph").map((_, i) => {
+    const label = m.paragraph.replace("{n}", String(i + 1));
+    return { value: label, label };
+  }) : [];
+  // The number is visible and editable in the general comment. No excerpt or author data is copied.
+  const current = paragraphs.find(p => draft.general === p.value || draft.general.startsWith(p.value + "\n"))?.value;
+  function selectPassage(value: string) {
+    const rest = current ? draft.general.slice(current.length).replace(/^\n/, "") : draft.general;
+    setDraft({ ...draft, general: value ? value + "\n" + rest : rest });
+  }
+  let paragraph = 0;
 
   function ask() {
+    if (busy || stale || waiting) return;
     setNote(null);
     const built = buildReview(work.rubrics, draft);
     if (!built.ok) {
       setFields(built.fields);
-      setNote({ tone: "alert", text: built.error === "empty" ? t.errors.empty : t.errors.invalid });
+      setNote({ tone: "alert", text: built.error === "empty" ? (work.moderated ? m.required : t.errors.empty) : t.errors.invalid });
+      return;
+    }
+    if (work.moderated && built.body.byRubric.length !== work.rubrics.length) {
+      setNote({ tone: "alert", text: m.required });
       return;
     }
     setFields({});
@@ -72,15 +105,17 @@ export default function ReviewPage({ assignmentId, taskId, call = defaultCall }:
   }
 
   async function send() {
-    if (busy) return;
+    if (busy || stale || waiting || !confirming) return;
     const built = buildReview(work.rubrics, draft);
     if (!built.ok) { setConfirming(false); return; }
     setBusy(true);
-    const outcome = await sendReview(call(), taskId, built.body);
+    const body = returned && work.reviewId ? { ...built.body, previousReviewId: work.reviewId } : built.body;
+    const outcome = await sendReview(call(), taskId, body);
     setBusy(false);
     setConfirming(false);
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
-    if (outcome.kind === "done") { setSent(true); setNote({ tone: "status", text: t.work.sent }); return; }
+    if (outcome.kind === "done") { setSent(true); setNote({ tone: "status", text: work.moderated ? m.submitted : t.work.sent }); return; }
+    if (outcome.kind === "conflict") setStale(true);
     setNote({ tone: "alert", text: FAILURE[outcome.kind] });
   }
 
@@ -89,11 +124,11 @@ export default function ReviewPage({ assignmentId, taskId, call = defaultCall }:
     return e === undefined ? undefined : t.errors[e];
   };
 
-  return frame(
+  const content = (
     <>
-      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       <Card level={2} title={t.work.textTitle}>
         <Marks />
+        {work.moderated && <p>{m.info}</p>}
         <div data-testid="anonymous-work">
           {work.document.blocks.length === 0 && <p>{t.work.emptyDocument}</p>}
           {grouped(work.document.blocks).map((item, i) => {
@@ -101,34 +136,55 @@ export default function ReviewPage({ assignmentId, taskId, call = defaultCall }:
             const { kind, text } = item.block;
             if (kind === "heading") return <h3 key={i}>{text}</h3>;
             if (kind === "quote") return <blockquote key={i}><p>{text}</p></blockquote>;
+            if (work.moderated) {
+              const number = ++paragraph;
+              return <p key={i} className={styles.passage} data-current={paragraphs[number - 1]?.value === current || undefined}>
+                <span>{String(number).padStart(2, "0")}</span><span>{text}</span>
+              </p>;
+            }
             return <p key={i}>{text}</p>;
           })}
         </div>
       </Card>
-      {sent ? (
+      {sent || waiting || (returned && !work.reviewId) ? (
         <p><a className="btn" href={list} data-testid="back-to-list">{t.backToList}</a></p>
       ) : (
-        <Card level={2} title={t.work.formTitle}>
+        <Card level={2} title={work.moderated ? returned ? m.revise : m.title : t.work.formTitle}>
+          {returned && work.reason && <aside className={styles.reason}>
+            <strong>{m.reason}</strong>
+            <Lines text={work.reason} />
+            <p>{m.reasonNote}</p>
+          </aside>}
           <form noValidate onSubmit={(event) => { event.preventDefault(); ask(); }}>
+            {paragraphs.length > 0 && <Select label={m.passage} placeholder={m.whole} hint={m.passageHint}
+              value={current ?? ""} options={paragraphs} onChange={(e) => selectPassage(e.target.value)} disabled={busy} />}
             {work.rubrics.map((rubric) => (
-              <TextArea key={rubric.key} label={rubric.label} hint={t.work.rubricHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.byRubric[rubric.key] ?? ""}
+              <TextArea key={rubric.key} label={rubric.label} hint={work.moderated ? m.hint : t.work.rubricHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.byRubric[rubric.key] ?? ""}
                 error={errorOf(rubric.key)} onChange={(e) => setDraft({ ...draft, byRubric: { ...draft.byRubric, [rubric.key]: e.target.value } })} />
             ))}
             <TextArea label={t.work.general} hint={t.work.generalHint} busy={busy} maxLength={MAX_TEXT * 2} value={draft.general}
               error={errorOf("general")} onChange={(e) => setDraft({ ...draft, general: e.target.value })} />
-            <p><Button type="submit" busy={busy} disabled={busy}>{busy ? t.work.sending : t.work.send}</Button></p>
+            <p><Button type="submit" busy={busy} disabled={busy || stale}>{busy ? t.work.sending : work.moderated ? m.submit : t.work.send}</Button></p>
           </form>
-          <Dialog open={confirming} title={t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
+          <Dialog open={confirming} title={work.moderated ? m.confirm : t.work.confirmTitle} onClose={() => { if (!busy) setConfirming(false); }} dismissible={!busy}
             actions={(
               <>
                 <Button tone="quiet" disabled={busy} onClick={() => setConfirming(false)}>{t.work.confirmNo}</Button>
                 <Button busy={busy} disabled={busy} onClick={() => void send()}>{busy ? t.work.sending : t.work.confirmYes}</Button>
               </>
             )}>
-            <p>{t.work.confirmBody}</p>
+            <p>{work.moderated ? m.confirmBody : t.work.confirmBody}</p>
           </Dialog>
         </Card>
       )}
+    </>
+  );
+  return frame(
+    <>
+      {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
+      {waiting && <p role="status">{work.moderation === "awaiting" ? m.submitted : m.approved}</p>}
+      {returned && !work.reviewId && <p role="alert">{m.conflict}</p>}
+      {work.moderated ? <div className={styles.split}>{content}</div> : content}
     </>,
   );
 }

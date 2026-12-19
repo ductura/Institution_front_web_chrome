@@ -2,21 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import { PAGES, resolve } from "../routes";
 import { cataloguesFor } from "./catalogue";
+import { roleName } from "./page-names";
 import { navLabel } from "./shell";
 
 const page = (path: string) => PAGES.find((p) => p.path === path)!;
 
 describe("page labels in the interface language", () => {
   it("take the navigation's label in English", () => {
-    expect(navLabel(page("/zadaci/kolegiji"), "student", cataloguesFor("en"))).toBe(cataloguesFor("en").t.shell.nav.courses);
-    expect(navLabel(page("/zadaci/kolegiji"), "student", cataloguesFor("hr"))).toBe(page("/zadaci/kolegiji").label);
+    expect(navLabel(page("/student/moji-kolegiji"), "student", cataloguesFor("en"))).toBe(cataloguesFor("en").t.shell.nav.courses);
+    expect(navLabel(page("/student/moji-kolegiji"), "student", cataloguesFor("hr"))).toBe(page("/student/moji-kolegiji").label);
   });
 
   it("give every page its Croatian label from routes.ts in Croatian", () => {
     const hr = cataloguesFor("hr");
     for (const p of PAGES) {
       const role = p.roles[0] ?? "student";
-      expect(navLabel(p, role, hr), p.path).toBe(p.label);
+      expect(navLabel(p, role, hr), p.path).toBe(roleName(p.path, role, hr) ?? p.label);
     }
   });
 

@@ -5,11 +5,12 @@
 // the goal, and "Završi" opens the summary by chapter with the last sessions. Kept on this device, per person.
 import { useEffect, useRef, useState } from "react";
 import { Button, Dialog, SegmentedControl } from "@ductura/ui";
-import type { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalEditor, useLocalSignedOut, useLocalSubmitted } from "@/components/editor/LocalDocument";
 
 import { readReviewDoc } from "../../../../../../src/components/editor/review/model";
 import { momentHr } from "../../student/work/frame";
 import { WRITING_SESSION_EVENT } from "./session-request";
+import { publishSessionGoal } from "./session-goal";
 import { writingSessionHr as t } from "./messages.hr";
 import {
   appendLog, DEFAULT_GOAL, loadLog, loadSession, MINUTE_GOALS, minutesOf, recentSessions, saveSession, startSession,
@@ -48,8 +49,10 @@ function useNow(live: boolean): number {
   return now;
 }
 
-export function WritingSessionHost({ editor, scope, workId, readOnly }: {
+export function WritingSessionHost({ editor, scope, workId, readOnly, quiet = false }: {
   editor: Editor | null | undefined;
+  /** No row of its own: only the dialogs, asked by "Pronađi alat". */
+  quiet?: boolean;
   /** The person's journal scope: what is kept on this device is kept under it. */
   scope: string;
   workId: string;
@@ -75,6 +78,12 @@ export function WritingSessionHost({ editor, scope, workId, readOnly }: {
   }, []);
   const words = useWords(editor, session !== null);
   const now = useNow(session !== null);
+  // STUD-2: the rail's meter reads the words written in the session against its goal ("Današnji cilj").
+  const written = session && words !== null ? words - session.startWords : null;
+  useEffect(() => {
+    publishSessionGoal(!readOnly && session && written !== null ? { written, goal: session.goalWords } : null);
+  }, [readOnly, session, written]);
+  useEffect(() => () => publishSessionGoal(null), []);
   if (readOnly) return null;
 
   const begin = () => {
@@ -100,20 +109,7 @@ export function WritingSessionHost({ editor, scope, workId, readOnly }: {
     if (kind === "end" && session) finish();
   };
 
-  return (
-    <div data-writing-session="" role="group" aria-label={t.footer}
-      style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", width: "100%" }}>
-      {session === null ? <>
-        <Button tone="quiet" onClick={() => setAsking(true)} disabled={!editor}>{t.start}</Button>
-        <span style={{ color: "var(--ink-3)" }}>{t.startHint}</span>
-      </> : <>
-        <span data-session-progress="" role="status">
-          <b style={{ fontWeight: 600, marginRight: 4 }}>{t.label}</b>
-          {t.running((words ?? session.startWords) - session.startWords, session.goalWords, minutesOf(session, now), session.goalMinutes)}
-        </span>
-        <span style={{ flex: 1 }} />
-        <Button onClick={finish}>{t.end}</Button>
-      </>}
+  const dialogs = <>
       <Dialog open={asking} title={t.dialogTitle} onClose={() => setAsking(false)}
         actions={<><Button tone="quiet" onClick={() => setAsking(false)}>{t.cancel}</Button><Button tone="primary" onClick={begin}>{t.confirm}</Button></>}>
         <p>{t.dialogIntro}</p>
@@ -147,6 +143,37 @@ export function WritingSessionHost({ editor, scope, workId, readOnly }: {
           <p>{t.private}</p>
         </>}
       </Dialog>
+  </>;
+  // The sample has no session row at the foot of the right panel: "Pronađi alat" starts and ends the session, and the
+  // rail's "Današnji cilj" shows its words against the goal. Only the two dialogs are drawn then.
+  if (quiet) return dialogs;
+
+  return (
+    <div data-writing-session="" role="group" aria-label={t.footer}
+      style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", width: "100%" }}>
+      {session === null ? <>
+        <Button tone="quiet" onClick={() => setAsking(true)} disabled={!editor}>{t.start}</Button>
+        <span style={{ color: "var(--ink-3)" }}>{t.startHint}</span>
+      </> : <>
+        <span data-session-progress="" role="status">
+          <b style={{ fontWeight: 600, marginRight: 4 }}>{t.label}</b>
+          {t.running((words ?? session.startWords) - session.startWords, session.goalWords, minutesOf(session, now), session.goalMinutes)}
+        </span>
+        <span style={{ flex: 1 }} />
+        <Button onClick={finish}>{t.end}</Button>
+      </>}
+      {dialogs}
     </div>
   );
+}
+
+/**
+ * ED-OGL: the session without a row of its own, mounted beside the page's other quiet hosts. It reads the open editor
+ * from the page's document provider; a submitted work or a signed-out session has no session.
+ */
+export function QuietWritingSession({ scope, workId }: { scope: string; workId: string }) {
+  const editor = useLocalEditor();
+  const signedOut = useLocalSignedOut();
+  const submitted = useLocalSubmitted();
+  return <WritingSessionHost editor={editor} scope={scope} workId={workId} readOnly={signedOut || submitted} quiet />;
 }

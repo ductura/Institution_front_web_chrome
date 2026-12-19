@@ -7,6 +7,7 @@
 // A second tab, a missing sign-in, a sticky state and an unreadable kind each have their own card; none of them is
 // shown as an empty sheet.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SavedVersions } from "../../shared/revision-playback/SavedVersions";
 import { Button, Card } from "@ductura/ui";
 
 import { browserTransport } from "../../../../../../src/client/api.ts";
@@ -31,6 +32,7 @@ import type { SyncState } from "../../../../../editor-core/src/sync/states.ts";
 import { LoadAlert } from "../../states/States";
 import { tabCommitProtocol } from "../evidence-protocol";
 import SheetExport from "../sheet-export/SheetExport";
+import SheetImport from "../sheet-import/SheetImport";
 import { SheetGrid } from "./SheetGrid";
 import { sheetPageHr as t } from "./messages.hr";
 
@@ -491,7 +493,14 @@ function Body({ session, retry, assignmentId, title }: { session: SheetSession; 
             setRefusal(!ok);
             return ok;
           }} />
-        <SheetExport documentId={session.documentId} title={title} here={`/rad/${assignmentId}`} />
+        <SavedVersions key={session.documentId} documentId={session.documentId} path={`/student/radni-prostor/${assignmentId}`} kind="spreadsheet" />
+        <SheetImport getDocument={session.getWorkingDocument} readOnly={session.readOnly || session.journalHalted || session.recordingFailed}
+          onChange={(next) => {
+            const ok = session.onChange(next);
+            setRefusal(!ok);
+            return ok;
+          }} />
+        <SheetExport documentId={session.documentId} title={title} here={`/student/radni-prostor/${assignmentId}`} />
       </>
     );
   }

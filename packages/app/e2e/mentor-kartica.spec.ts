@@ -6,10 +6,10 @@ import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
-const MESSAGES = { messages: [{ id: "00000000-0000-4000-8000-0000000000a1", senderRole: "teacher", text: "Izmišljena poruka mentora.", createdAt: "2026-11-04T10:00:00.000Z" }] };
+const MESSAGES = { messages: [{ id: "00000000-0000-4000-8000-0000000000a1", senderRole: "teacher", text: "Ogledna poruka mentora.", createdAt: "2026-11-04T10:00:00.000Z" }] };
 const MILESTONES = { milestones: [
-  { id: "00000000-0000-4000-8000-0000000000b1", title: "Izmišljena etapa: plan rada", description: "", dueAt: "2026-11-02T10:00:00.000Z", state: "approved" },
-  { id: "00000000-0000-4000-8000-0000000000b2", title: "Izmišljena etapa: prvo poglavlje", description: "", dueAt: "2026-11-09T10:00:00.000Z", state: "open" },
+  { id: "00000000-0000-4000-8000-0000000000b1", title: "Ogledna etapa: plan rada", description: "", dueAt: "2026-11-02T10:00:00.000Z", state: "approved" },
+  { id: "00000000-0000-4000-8000-0000000000b2", title: "Ogledna etapa: prvo poglavlje", description: "", dueAt: "2026-11-09T10:00:00.000Z", state: "open" },
 ] };
 
 type Answers = { requests?: unknown; failMessages?: boolean; consent?: "none" | "given" };
@@ -48,7 +48,7 @@ async function openMentor(page: Page, width: number) {
     await drawer.focus();
     await page.keyboard.press("Enter");
   }
-  const tab = page.getByRole("tab", { name: "Mentor" });
+  const tab = page.getByRole("tab", { name: /^Rad/ });
   await tab.focus();
   await expect(tab).toBeFocused();
   await page.keyboard.press("Enter");
@@ -60,14 +60,14 @@ for (const width of [390, 1280]) {
     test(`MK-1: the whole Mentor card in the editor's Mentor tab (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T1}`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
       await setTheme(page, theme);
       await skipGuide(page);
       const card = await openMentor(page, width);
       await expect(card.getByRole("heading", { name: "Mentor", exact: true })).toBeVisible();
       // Stanje rada: no request ever, so the work is with the student; the next stage from the server.
       await expect(card.getByText("Rad je kod Vas", { exact: true })).toBeVisible();
-      await expect(card.getByText("Sljedeća etapa: Izmišljena etapa: prvo poglavlje", { exact: false })).toBeVisible();
+      await expect(card.getByText("Sljedeća etapa: Ogledna etapa: prvo poglavlje", { exact: false })).toBeVisible();
       // The mentor's message after the student's last one is new.
       await expect(card.getByText("Mentor: 1 novo", { exact: true })).toBeVisible();
       // The consultations live inside the card; what the server does not give says so.
@@ -84,24 +84,24 @@ test("MK-1: an open revision request says dorada with the mentor's instruction",
     "closed_as", "closed_is_own", "closed_window", "accepted_revision", "accepted_range_hash"].map((k) => [k, null]));
   const row = {
     ...nulls, request_id: "00000000-0000-4000-8000-0000000000c1", request_state: "open", request_version: 1, request_row_seq: 1,
-    version: 1, instruction: "Izmišljena uputa: dopunite prvo poglavlje.", requested_revision: 1, opened_is_own: false,
+    version: 1, instruction: "Ogledna uputa: dopunite prvo poglavlje.", requested_revision: 1, opened_is_own: false,
     opened_window: "2026-11-03T10:00:00.000Z",
-    anchor: { nodeId: "00000000-0000-4000-8000-0000000000d1", quote: "izmišljeni", prefix: "", suffix: "", startHint: 0, endHint: 10 },
+    anchor: { nodeId: "00000000-0000-4000-8000-0000000000d1", quote: "ogledni", prefix: "", suffix: "", startHint: 0, endHint: 10 },
   };
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { requests: { requests: [row] } });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const card = await openMentor(page, 1280);
   await expect(card.getByText("Rad je kod Vas: dorada", { exact: true })).toBeVisible();
-  await expect(card.getByText("Izmišljena uputa: dopunite prvo poglavlje.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Ogledna uputa: dopunite prvo poglavlje.", { exact: true })).toBeVisible();
   await expect(card.getByText(/1 obvezni komentar otvoren/)).toBeVisible();
 });
 
 test("MK-1: a revision list the client cannot read says the state is unavailable, never a guess", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { requests: { requests: [{ request_id: "nije-ispravno" }] } });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const card = await openMentor(page, 1280);
   await expect(card.getByText("Stanje rada trenutačno nije dostupno.", { exact: true })).toBeVisible();
@@ -110,7 +110,7 @@ test("MK-1: a revision list the client cannot read says the state is unavailable
 test("MK-1: a message read that fails leaves no badge and keeps the rest of the card", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { failMessages: true });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const card = await openMentor(page, 1280);
   await expect(card.getByText("Rad je kod Vas", { exact: true })).toBeVisible();
@@ -120,7 +120,7 @@ test("MK-1: a message read that fails leaves no badge and keeps the rest of the 
 test("MEN-R08: the mentor's consent in force shows the work as accepted", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { consent: "given" });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   const card = await openMentor(page, 1280);
   await expect(card.getByText("Mentor je prihvatio rad", { exact: true })).toBeVisible();

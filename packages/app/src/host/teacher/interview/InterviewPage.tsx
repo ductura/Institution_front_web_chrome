@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, DataTable, Dialog, PageFrame, PageState, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, DataTable, Dialog, LinkArrow, PageFrame, PageState, TextArea, TextField } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
@@ -8,6 +8,7 @@ import { NotFoundState } from "../../states/States";
 import stack from "../work/card-stack.module.css";
 import { interviewMessages as text } from "./messages.hr";
 import { appointmentLine, dateHr, failureMessage, isInvited, momentHr, orderedQuestions, paragraphLabel, paragraphRefOf, pdfBytes, questionError, zagrebToIso } from "./model";
+import SuggestQuestions from "./SuggestQuestions";
 import type { InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewTeacherPort } from "./port";
 
 type Fault = "unavailable" | "notFound" | "signedOut";
@@ -125,8 +126,8 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
       <Card level={2} title={text.summaryTitle}>
         <div className={stack.stack}>
           <p>{text.summaryNote}</p>
-          <p><a href={summaryHref}>{text.summaryLink}</a></p>
-          {originHref !== undefined && <p><a href={originHref}>{text.originLink}</a></p>}
+          <p><a href={summaryHref}>{text.summaryLink}<LinkArrow /></a></p>
+          {originHref !== undefined && <p><a href={originHref}>{text.originLink}<LinkArrow /></a></p>}
         </div>
       </Card>
 
@@ -170,6 +171,12 @@ export default function InterviewPage({ port, documentId, workHref, summaryHref,
             </div>
           ) : <div className={stack.acts}><Button tone="quiet" onClick={() => setAdding(true)}>{text.addQuestion}</Button></div>}
           <Message notice={notice} scope="question" />
+          <SuggestQuestions port={port} documentId={documentId}
+            keep={async (questionText) => {
+              const out = await port.addQuestion(documentId, { paragraphRef: null, questionText });
+              if (out.kind === "ok") setAttempt((n) => n + 1);
+              return out;
+            }} />
         </div>
       </Card>
 

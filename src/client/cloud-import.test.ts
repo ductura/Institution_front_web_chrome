@@ -16,7 +16,7 @@ const text = (t: string) => ({ type: "text", text: t, marks: [] });
 const BODY = {
   importId: I, manifestSha256: "a".repeat(64), source: "import", evidenceKind: "imported", importKind: "cloud-version", fileFormat: "docx",
   content: { schemaVersion: 2, sources: [], nodes: [
-    { type: "paragraph", id: "p1", children: [text("Izmišljeni odlomak verzije.")] },
+    { type: "paragraph", id: "p1", children: [text("Ogledni odlomak verzije.")] },
     { type: "paragraph", id: "p2", children: [text("   ")] },
   ] },
   traces: [], rawByteLength: 10, fileName: "rad.docx", savedAt: "2026-11-20T10:05:00.000Z", baseRevision: 2, expiresAt: "2026-11-25T12:00:00.000Z",
@@ -37,11 +37,11 @@ describe("cloudProviders", () => {
 describe("connectCloud and disconnectCloud", () => {
   it("asks for the consent page of the work and provider", async () => {
     const { api, calls } = fake({ ok: true, status: 200, body: { authorizationUrl: "https://prijava.example/odobrenje", expiresAt: "2026-11-25T12:00:00.000Z" } });
-    expect(await connectCloud(D, "google", "/rad/1", api)).toEqual({ kind: "consent", authorizationUrl: "https://prijava.example/odobrenje", expiresAt: "2026-11-25T12:00:00.000Z" });
-    expect(calls[0]).toEqual({ id: "work.cloud-imports.connect.post", input: { params: { documentId: D, provider: "google" }, query: undefined, body: { returnPath: "/rad/1" } } });
+    expect(await connectCloud(D, "google", "/student/radni-prostor/1", api)).toEqual({ kind: "consent", authorizationUrl: "https://prijava.example/odobrenje", expiresAt: "2026-11-25T12:00:00.000Z" });
+    expect(calls[0]).toEqual({ id: "work.cloud-imports.connect.post", input: { params: { documentId: D, provider: "google" }, query: undefined, body: { returnPath: "/student/radni-prostor/1" } } });
   });
   it("maps the server's refusals", async () => {
-    const answer = (status: number, code: string) => connectCloud(D, "microsoft", "/rad", fake({ ok: false, status, code }).api);
+    const answer = (status: number, code: string) => connectCloud(D, "microsoft", "/student/nastavi-pisati", fake({ ok: false, status, code }).api);
     expect(await answer(403, "import_not_allowed")).toEqual({ kind: "notAllowed" });
     expect(await answer(404, "not_found")).toEqual({ kind: "notFound" });
     expect(await answer(503, "cloud_import_disabled")).toEqual({ kind: "disabled" });
@@ -92,7 +92,7 @@ describe("previewCloudVersion", () => {
     expect(calls[0]).toEqual({ id: "work.cloud-imports.versions.post", input: { params: { documentId: D, provider: "microsoft" }, query: undefined, body: { fileRef: REF, versionId: "v1" } } });
     expect(r).toEqual({ kind: "preview", preview: {
       importId: I, manifestSha256: "a".repeat(64), format: "docx", fileName: "rad.docx", words: 3, expiresAt: BODY.expiresAt,
-      blocks: [{ type: "paragraph", children: [text("Izmišljeni odlomak verzije.")] }],
+      blocks: [{ type: "paragraph", children: [text("Ogledni odlomak verzije.")] }],
     } });
   });
   it("says empty when no text is left, and maps refusals", async () => {

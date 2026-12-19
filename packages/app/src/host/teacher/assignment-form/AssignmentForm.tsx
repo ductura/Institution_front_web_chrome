@@ -1,6 +1,6 @@
 "use client";
 
-import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
+import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, LinkArrow, OptionGroup, Select, SummaryList, TextArea, TextField } from "@ductura/ui";
 import { useContext, useEffect, useRef, useState } from "react";
 
 import {
@@ -71,7 +71,7 @@ const initialDraft: FormDraft = {
  * NAS-19: after the server confirmed, and every follow-up switch was set, the teacher goes back to /nastavnik,
  * where the toast says the assignment is published (3200 ms). A follow-up that failed keeps this screen with its alert.
  */
-export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient }: {
+export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient }: {
   course: Course; publish?: Publish; cancelHref?: string; doneHref?: string; navigate?: Navigate; loadGroups?: LoadGroups; setRules?: ApplyRules; setRubricFor?: SaveRubric;
   setTemplateFor?: SaveTemplate; setQuestionFor?: SaveQuestion; loadOutline?: LoadOutline;
   /** Client for the "take over a rubric" action; injectable for tests. */
@@ -282,9 +282,9 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <Notice tone="warn">
             <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
             <ActionRow>
-              <a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji?" + new URLSearchParams({
+              <a className="btn secondary" href={appHref(host.base, "/nastavnik/kolegiji-i-kodovi?" + new URLSearchParams({
                 objava: "prekinuta", kolegij: course.id, pokusaj: uncertain.id,
-              }))}>{publishHr.checkList}</a>
+              }))}>{publishHr.checkList}<LinkArrow /></a>
             </ActionRow>
           </Notice>
         )}

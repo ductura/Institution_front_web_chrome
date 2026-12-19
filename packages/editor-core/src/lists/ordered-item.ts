@@ -96,25 +96,41 @@ export function orderedItemBackspace(editor: Editor): boolean {
   return editor.commands.setNode("paragraph");
 }
 
-const STYLE_ID = "ductura-ordered-item-style";
 /** Left indent and the number before the text; also printed (the number is in `data-number`). */
 const NUMBER_STYLE = `
 .ProseMirror p.ordered-item { position: relative; padding-left: 2.25em; margin: 0.15em 0; }
 .ProseMirror p.ordered-item::before { content: attr(data-number); position: absolute; left: 0; width: 2.25em; text-align: right; padding-right: 0.5em; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ProseMirror p[data-level="1"] { margin-inline-start: 1.55em; }
+.ProseMirror p[data-level="2"] { margin-inline-start: 3.1em; }
+.ProseMirror p[data-align="center"] { text-align: center; }
+.ProseMirror p[data-align="right"] { text-align: right; }
+.ProseMirror p[data-align="justify"] { text-align: justify; }
+.ProseMirror p[data-indent="1"] { margin-inline-start: 1.55em; }
+.ProseMirror p[data-indent="2"] { margin-inline-start: 3.1em; }
+.ProseMirror p[data-indent="3"] { margin-inline-start: 4.65em; }
+.ProseMirror p[data-indent="4"] { margin-inline-start: 6.2em; }
 `;
-function installNumberStyle(): void {
-  if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
-  const style = document.createElement("style");
-  style.id = STYLE_ID;
-  style.textContent = NUMBER_STYLE;
-  document.head.appendChild(style);
+const adopted = new WeakSet<Document>();
+/**
+ * EDITOR-CORE-CSP-STIL: the rules go in once per document as a constructed stylesheet (CSSOM); the page policy
+ * (style-src 'self') refuses a <style> element. Without constructed sheets (a test DOM) nothing is added.
+ */
+export function installNumberStyle(doc: Document | undefined = globalThis.document): void {
+  const Sheet = doc?.defaultView?.CSSStyleSheet;
+  if (!doc || !Sheet || !("adoptedStyleSheets" in doc) || adopted.has(doc)) return;
+  const sheet = new Sheet();
+  sheet.replaceSync(NUMBER_STYLE);
+  doc.adoptedStyleSheets = [...doc.adoptedStyleSheets, sheet];
+  adopted.add(doc);
 }
 
 /** The numbers of a document's top-level blocks, by position. */
 export function numberLabels(doc: PmNode): { pos: number; label: string }[] {
-  const blocks: { type: string; pos: number }[] = [];
-  doc.forEach((node, offset) => blocks.push({ type: node.type.name, pos: offset }));
-  const labels = orderedListNumbers(blocks);
+  const blocks: { type: string; level: unknown; pos: number }[] = [];
+  doc.forEach((node, offset) => blocks.push({ type: node.type.name, level: node.attrs.level, pos: offset }));
+  // Only the v5 editor's item has a `level` (extensions-v5.ts); v1 to v4 number as before.
+  const levels = doc.type.schema.nodes[ORDERED_ITEM]?.spec.attrs?.level !== undefined;
+  const labels = orderedListNumbers(blocks, { levels });
   return blocks.flatMap((block, i) => (labels[i] === null ? [] : [{ pos: block.pos, label: labels[i]! }]));
 }
 
@@ -130,8 +146,8 @@ function numbersPlugin(): Plugin<DecorationSet> {
     key: numbersKey,
     state: { init: (_config, state) => build(state.doc), apply: (tr, old) => (!tr.docChanged ? old : changesPlainTextOnly(tr) ? old.map(tr.mapping, tr.doc) : build(tr.doc)) },
     props: { decorations: (state) => numbersKey.getState(state) },
-    view: () => {
-      installNumberStyle();
+    view: (view) => {
+      installNumberStyle(view.dom.ownerDocument);
       return {};
     },
   });

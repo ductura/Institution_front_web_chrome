@@ -29,7 +29,7 @@ export type GroupOverview =
 
 /** The page of one group; `group` is the decoded group name. */
 export function groupPath(courseId: string, group: string): string {
-  return `/nastavnik/kolegiji/${encodeURIComponent(courseId)}/grupe/${encodeURIComponent(group)}`;
+  return `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}/grupe/${encodeURIComponent(group)}`;
 }
 
 /** The route segment back to a group name; a malformed escape is no group. */

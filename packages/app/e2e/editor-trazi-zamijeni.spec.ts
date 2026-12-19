@@ -11,6 +11,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -25,7 +26,7 @@ for (const node of manuscript.nodes) {
 const jcs = canonicalizeJcs(manuscript);
 
 const BODY = "Mlin melje. Mlin stoji.";
-const NOTE = "Izmišljena napomena o mlinu: Mlin je star.";
+const NOTE = "Ogledna napomena o mlinu: Mlin je star.";
 
 async function openWork(page: Page) {
   const fake = generatedServer("puno");
@@ -66,7 +67,7 @@ async function typeBody(page: Page, text: string) {
 
 /** Opens the find row from the toolbar and returns its parts. */
 async function openFind(page: Page) {
-  await page.locator("[data-editor-chrome]").getByRole("button", { name: "Traži", exact: true }).click();
+  await clickBarTool(page, "find", /^Traži/u);
   const row = page.locator("[data-find-replace]");
   await expect(row).toBeVisible();
   return {
@@ -126,7 +127,7 @@ test("a match inside a footnote is found and replaced, and Ctrl+Z gives the note
   await typeBody(page, BODY);
   await page.keyboard.press("End");
   await page.locator('[data-editor-chrome] button[data-tool="insert"]').click();
-  await page.getByRole("menuitem", { name: /^Fusnota/u }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Fusnota/u }).click();
   const dialog = page.getByRole("dialog", { name: "Fusnota" });
   await dialog.getByLabel("Tekst fusnote").fill(NOTE);
   await dialog.getByRole("button", { name: "Umetni" }).click();
@@ -157,8 +158,8 @@ test("a match inside a footnote is found and replaced, and Ctrl+Z gives the note
 
 test("a match inside a table cell is found and replaced", async ({ page }) => {
   await openWork(page);
-  await expect(cellOf(page, 1, 0)).toContainText("Izmišljeni Grad");
-  await typeBody(page, "Izmišljeni Grad raste.");
+  await expect(cellOf(page, 1, 0)).toContainText("Sintetični Grad");
+  await typeBody(page, "Sintetični Grad raste.");
   const find = await openFind(page);
 
   // "Drugi Grad" stands only in a cell of the fixture table.
@@ -170,7 +171,7 @@ test("a match inside a table cell is found and replaced", async ({ page }) => {
   await expect(cellOf(page, 2, 0)).toHaveText("Treći Grad");
 
   // The table stands before the typed paragraph, so its cell is the first match.
-  await find.query.fill("Izmišljeni Grad");
+  await find.query.fill("Sintetični Grad");
   await expect(find.status).toHaveText("1 od 2");
   await find.replacement.fill("Novi Grad");
   await find.replaceAll.click();

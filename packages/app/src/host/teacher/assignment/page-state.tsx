@@ -65,14 +65,14 @@ export function AssignmentPage<T>({ title, read, retry, unavailable, missing, fr
     else if (read.kind === "notFound") state = <PageState kind="empty" text={missing ?? unavailable} />;
     else if (read.kind === "unavailable") state = <PageState kind="error" text={unavailable} retryLabel={messagesHr.teacherCourses.retry} onRetry={retry} />;
     return (
-      <PageFrame title={title} back={{ href: href("/nastavnik"), label: messagesHr.teacher.backCourses }}>
+      <PageFrame title={title} back={{ href: href("/nastavnik/moji-kolegiji"), label: messagesHr.teacher.backCourses }}>
         {read !== null && read.kind === "ready" ? body : state}
       </PageFrame>
     );
   }
 
   return (
-    <PageFrame title={title} back={{ href: href("/nastavnik"), label: messagesHr.teacher.backCourses }}>
+    <PageFrame title={title} back={{ href: href("/nastavnik/moji-kolegiji"), label: messagesHr.teacher.backCourses }}>
       <div aria-busy={busy ? "true" : undefined}>{body}</div>
     </PageFrame>
   );

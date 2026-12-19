@@ -21,7 +21,7 @@ function useSignIn(): () => void {
   return useCallback(() => {
     if (leaving) return;
     leaving = true;
-    goToSignIn(appHref(base, "/nastavnik"));
+    goToSignIn(appHref(base, "/nastavnik/moji-kolegiji"));
   }, [base]);
 }
 

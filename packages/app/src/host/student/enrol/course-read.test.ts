@@ -30,15 +30,15 @@ describe("WEB-11 the course after the enrollment", () => {
 
   it("goes to the notice of the course's open assignment", async () => {
     const api = apiWith(() => json({ courses: [
-      { id: OTHER, name: "Drugi izmišljeni kolegij", assignments: [assignment(Z, "2026-12-02T12:00:00.000Z")] },
-      { id: COURSE, name: "Izmišljeni seminar iz ekologije grada", assignments: [assignment(K, "2026-12-15T12:00:00.000Z")] },
+      { id: OTHER, name: "Drugi ogledni kolegij", assignments: [assignment(Z, "2026-12-02T12:00:00.000Z")] },
+      { id: COURSE, name: "Ogledni seminar iz ekologije grada", assignments: [assignment(K, "2026-12-15T12:00:00.000Z")] },
     ] }));
-    expect(await readCourse(api, COURSE, NOW)).toEqual({ kind: "assignment", assignmentId: K, courseName: "Izmišljeni seminar iz ekologije grada" });
+    expect(await readCourse(api, COURSE, NOW)).toEqual({ kind: "assignment", assignmentId: K, courseName: "Ogledni seminar iz ekologije grada" });
   });
 
   it("tells a course without an open assignment from one the student is not in", async () => {
-    const api = apiWith(() => json({ courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [] }] }));
-    expect(await readCourse(api, COURSE, NOW)).toEqual({ kind: "none", courseName: "Izmišljeni kolegij" });
+    const api = apiWith(() => json({ courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [] }] }));
+    expect(await readCourse(api, COURSE, NOW)).toEqual({ kind: "none", courseName: "Ogledni kolegij" });
     expect(await readCourse(api, OTHER, NOW)).toEqual({ kind: "notFound" });
   });
 
@@ -51,7 +51,7 @@ describe("WEB-11 the course after the enrollment", () => {
   });
 
   it("encodes the paths it builds", () => {
-    expect(courseHref("a/b")).toBe("/upis/kolegij/a%2Fb");
-    expect(noticeHref("a?b")).toBe("/zadatak/a%3Fb");
+    expect(courseHref("a/b")).toBe("/student/upis-u-kolegij/a%2Fb");
+    expect(noticeHref("a?b")).toBe("/student/zadatak/a%3Fb");
   });
 });

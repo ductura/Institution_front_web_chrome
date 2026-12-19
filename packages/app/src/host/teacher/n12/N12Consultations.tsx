@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card, PageFrame, PageState, Select, TaskCard, TaskCardLink, TaskCardList, TextArea, TextField } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, Card, PageFrame, PageState, Select, TaskCardLink, TextArea, TextField } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
@@ -10,7 +10,7 @@ import {
   type ConsultationRecord, type VersionsPage,
 } from "../../../../../../src/client/consultation-records";
 import { ConsultSlots } from "../../editor/work/consult/ConsultSlots";
-import { leafOf } from "../../student/home/taskCard";
+import { todayLine } from "../../student/home/format";
 import stack from "../work/card-stack.module.css";
 import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { n12Messages as t } from "./messages.hr";
@@ -38,6 +38,9 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   const recordHref = (id: string) => `${appPath}?zapis=${encodeURIComponent(id)}`;
   const [records, setRecords] = useState<ConsultationRecord[] | null | undefined>();
   const [attempt, setAttempt] = useState(0);
+  // DIZ-MIRNO-KONZULTACIJE: the calm header with today's date, set after mount so the server page and the first paint agree.
+  const [today, setToday] = useState("");
+  useEffect(() => { setToday(todayLine(Date.now())); }, []);
 
   useEffect(() => {
     let live = true;
@@ -49,7 +52,7 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   const toList = () => router.push(appPath);
   const toNew = () => router.push(`${appPath}?novi=1`);
   const frame = (title: string, body: ReactNode) => (
-    <PageFrame title={title} back={{ href: workHref, label: t.backToWork }}>
+    <PageFrame title={title} lede={title === t.title ? today : undefined} align="start" back={{ href: workHref, label: t.backToWork }}>
       {body}
       <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
     </PageFrame>
@@ -96,37 +99,31 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   return frame(t.title, (
     <>
       {slots}
-      <div className={styles.records}>
-        <TaskCardList label={t.list}>
-          {sortRecords(records).map((item) => (
-            <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`} />
-          ))}
-        </TaskCardList>
-      </div>
-      <Card level={2} title={t.newTitle}>
-        <div className={stack.stack}>
-          <p className="meta">{t.listNote}</p>
-          <div className={stack.acts}><Button onClick={toNew}>{t.new}</Button></div>
-        </div>
-      </Card>
+      <CalmRows label={t.list}>
+        {sortRecords(records).map((item) => (
+          <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`} />
+        ))}
+      </CalmRows>
+      <p className="meta">{t.listNote}</p>
+      <div className={styles.acts}><Button onClick={toNew}>{t.new}</Button></div>
     </>
   ));
 }
 
 /**
- * DIZ-KARTICE-KONZULTACIJE: one record as the app's task card: its date as the title, the topic and the version of
- * the work on the line under it, and the record as its one link.
+ * DIZ-MIRNO-KONZULTACIJE: one record as a calm row: its date as the title, the topic and the version of the work
+ * on the line under it, and the record as its one link. No filters and no highlighted surface: every record is
+ * a past consultation, so there is no real group and no one most important record.
  */
 function RecordCard({ record, href }: { record: ConsultationRecord; href: string }) {
   const title = recordTitle(dateHr(record.heldOn));
-  const id = `zapis-${record.id}`;
   return (
-    <TaskCard as="li" leaf={leafOf(`${record.heldOn}T12:00:00Z`)} title={title} metaId={id}
+    <CalmRow title={title}
       meta={<>
         <span>{`${t.topic}: ${record.topic}`}</span>
         <span>{revisionLabel(record.revision)}</span>
       </>}
-      action={<TaskCardLink href={href} tone="secondary" aria-label={t.openFor(title)} aria-describedby={id}>{t.open}</TaskCardLink>} />
+      actions={<TaskCardLink href={href} tone="secondary" aria-label={t.openFor(title)}>{t.open}</TaskCardLink>} />
   );
 }
 

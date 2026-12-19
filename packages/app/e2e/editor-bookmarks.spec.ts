@@ -13,7 +13,7 @@ for (const width of [1440, 400]) {
       await otvori(page, work, "puno");
       await skipGuide(page);
       const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
-      const text = "Označeni izmišljeni odlomak.";
+      const text = "Označeni ogledni odlomak.";
       await sheet.focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.press("Enter");
@@ -21,7 +21,8 @@ for (const width of [1440, 400]) {
       const paragraph = sheet.locator("p").filter({ hasText: text });
       await expect(paragraph).toBeVisible();
       const tool = page.locator('button[data-tool="marks"]');
-      if (width === 1440) await expect(tool).toBeVisible();
+      // ED-TRAKA-GORE: in the one top bar Oznake folds into Više before the editing group; openMenu reaches it either way.
+      await expect(tool).toBeAttached();
       const menu = page.getByRole("dialog", { name: "Oznake", exact: true });
       const openMenu = async () => {
         if (await tool.isVisible()) return tool.click();
@@ -60,7 +61,7 @@ test.describe("DAN-1513: mobile bookmarks hand focus to Quick Source", () => {
       await skipGuide(page);
 
       const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
-      const title = "Izmišljeni odlomak za Brzi izvor";
+      const title = "Ogledni odlomak za Brzi izvor";
       await editor.focus();
       await page.keyboard.press("Control+End");
       await page.keyboard.press("Enter");

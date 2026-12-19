@@ -1,11 +1,11 @@
-.chart {
-  margin-block-start: 1.5rem;
-}
+.measures { display: grid; gap: var(--space-3, 12px); }
+.measures h2 { margin: 0; color: var(--ink); font-family: var(--ff-display); font-size: 1.25rem; }
+.note { margin: 0; color: var(--ink-3); font-size: 0.875rem; }
 
-.chart ul {
+.chart {
   display: grid;
   gap: 0.65rem;
-  margin: 0;
+  margin: 0 0 1.5rem;
   padding: 0;
   list-style: none;
 }

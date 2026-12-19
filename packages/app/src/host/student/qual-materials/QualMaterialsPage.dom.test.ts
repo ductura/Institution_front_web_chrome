@@ -19,7 +19,7 @@ HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const ROW_A = { id: "11111111-1111-4111-8111-111111111111", title: "Intervju A", kind: "interview", createdOn: "2026-04-01", charCount: 31, segmentCount: 2, locked: true };
 const ROW_B = { id: "22222222-2222-4222-8222-222222222222", title: "Bilješka A", kind: "note", createdOn: "2026-04-02", charCount: 12, segmentCount: 0, locked: false };
-const ONE_A = { id: ROW_A.id, title: "Intervju A", kind: "interview", text: "Prvi izmišljeni redak.\n\nDrugi izmišljeni redak.", createdOn: "2026-04-01", segmentCount: 2, locked: true };
+const ONE_A = { id: ROW_A.id, title: "Intervju A", kind: "interview", text: "Prvi ogledni redak.\n\nDrugi ogledni redak.", createdOn: "2026-04-01", segmentCount: 2, locked: true };
 const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body });
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
 
@@ -72,7 +72,7 @@ describe("QualMaterialsPage in the browser", () => {
 
   it("goes to sign-in when the session is gone", async () => {
     await render(apiOf({ "student.qual-materials.get": () => fail(401, "unauthorized") }).call);
-    expect(signIn).toHaveBeenCalledWith("/aplikacija/zadaci/gradivo-kodiranja");
+    expect(signIn).toHaveBeenCalledWith("/aplikacija/student/gradivo-za-kodiranje");
   });
 
   it("refuses a bad material without calling the server, and says success only after the server answers", async () => {
@@ -85,9 +85,9 @@ describe("QualMaterialsPage in the browser", () => {
     await type(host.querySelector("input")!, "Intervju A");
     await submit();
     expect(text()).toContain(t.errors.textRequired);
-    await type(host.querySelector("textarea")!, "Izmišljeni tekst.");
+    await type(host.querySelector("textarea")!, "Ogledni tekst.");
     await submit();
-    expect(d.calls.find((c) => c.id === "student.qual-materials.post")!.input.body).toEqual({ title: "Intervju A", kind: "interview", text: "Izmišljeni tekst." });
+    expect(d.calls.find((c) => c.id === "student.qual-materials.post")!.input.body).toEqual({ title: "Intervju A", kind: "interview", text: "Ogledni tekst." });
     expect(text()).toContain(t.saved);
   });
 
@@ -132,7 +132,7 @@ describe("QualMaterialsPage in the browser", () => {
     await render(d.call);
     await act(async () => { button(t.openAria.replace("{title}", "Intervju A")).click(); });
     expect(d.calls.find((c) => c.id === "student.qual-material.get")!.input.params).toEqual({ id: ROW_A.id });
-    expect([...host.querySelectorAll("[data-testid=material-text] p")].map((p) => p.textContent)).toEqual(["Prvi izmišljeni redak.", "Drugi izmišljeni redak."]);
+    expect([...host.querySelectorAll("[data-testid=material-text] p")].map((p) => p.textContent)).toEqual(["Prvi ogledni redak.", "Drugi ogledni redak."]);
     expect(host.querySelector<HTMLElement>("[data-testid=material-text] p")!.style.whiteSpace).toBe("pre-wrap");
   });
 

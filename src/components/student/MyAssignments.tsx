@@ -63,11 +63,11 @@ type ListProps = { courses: readonly MyCourse[]; level?: 2 | 3; assignmentHref?:
  */
 export type AssignmentAction = (assignment: MyAssignment) => ReactNode;
 
-/** Where an assignment opens. Each host routes its own: the Vite host keeps `/rad?zadatak=`. */
+/** Where an assignment opens. Each host routes its own: the Vite host keeps `/student/nastavi-pisati?zadatak=`. */
 export type AssignmentHref = (assignmentId: string) => string;
 
-/** The address the Vite host (packages/app) routes; the Next page passes `/rad/<id>` (WEB-09). */
-export const legacyAssignmentHref: AssignmentHref = (id) => `/rad?zadatak=${id}`;
+/** The address the Vite host (packages/app) routes; the Next page passes `/student/radni-prostor/<id>` (WEB-09). */
+export const legacyAssignmentHref: AssignmentHref = (id) => `/student/nastavi-pisati?zadatak=${id}`;
 /**
  * DAN-876: the S02 page body over student.assignments.get. `read` is
  * readMyAssignments(createApi()), made once by the page, outside render; it

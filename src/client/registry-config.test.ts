@@ -28,10 +28,39 @@ const TARBALLS: Record<string, string> = {
 };
 const TOKEN_USE = /NODE_AUTH_TOKEN|GITHUB_TOKEN|github\.token|secrets\./;
 const STAGING_SMOKE = ".github/workflows/staging-smoke.yml";
-/** The staging smoke's address secret is not a token; only that exact expression in that workflow is set aside. */
+const STAGING_KEEP_WARM = ".github/workflows/staging-keep-warm.yml";
+/**
+ * WEB-CI-BRZINA: the job `changes` (contents: read, actions: read, nothing else) gives its read-only token to
+ * one step, which runs scripts/ci/vec-zeleno.mjs to read the markers, runs and jobs of other CI runs. That step
+ * installs nothing; only this exact line in it is set aside, and the test below holds the rest.
+ */
+const GREEN_STEP = "node scripts/ci/vec-zeleno.mjs";
+const GREEN_TOKEN = "GH_TOKEN: ${{ github.token }}";
+const MOBILE = ".github/workflows/browserstack.yml";
+const MOBILE_ENV = [
+  GREEN_TOKEN,
+  "STAGING_URL: ${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}",
+  "BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}",
+  "BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}",
+];
 function withoutStagingAddress(file: string, text: string): string {
-  return file === STAGING_SMOKE ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
+  if (file === MOBILE) return MOBILE_ENV.reduce((rest, line) => rest.replace(line, ""), text);
+  if (file === DEPLOY_STAGING) return DEPLOY_STAGING_ENV.reduce((rest, line) => rest.replaceAll(line, ""), text);
+  return file === STAGING_SMOKE || file === STAGING_KEEP_WARM ? text.replace("STAGING_URL: ${{ secrets.STAGING_URL }}", "") : text;
 }
+/**
+ * CD-STAGING-AUTO: the staging deploy installs nothing and checks out nothing;
+ * its read-only job token (gate and deploy) and the deploy secrets reach only
+ * these exact env lines, counted in the test below.
+ */
+const DEPLOY_STAGING = ".github/workflows/deploy-staging.yml";
+const DEPLOY_STAGING_ENV = [
+  "GH_TOKEN: ${{ github.token }}",
+  "STAGING_URL: ${{ secrets.STAGING_URL }}",
+  "VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}",
+  "VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}",
+  "VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}",
+];
 
 /** Anything that looks like a credential or a place for one. */
 export const SECRET = /_authToken|_auth\s*=|_password|\bgh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|\bnpm_[A-Za-z0-9]{30,}|\/\/npm\.pkg\.github\.com\/:/;
@@ -103,14 +132,47 @@ describe("registry configuration", () => {
     expect(WORKFLOWS.filter((file) => /packages:\s*["']?read/.test(read(file)))).toEqual([".github/workflows/ci.yml"]);
   });
 
+  it("keeps the BrowserStack settings in the mobile step and the job token in the gate", () => {
+    const [gate, mobile] = read(MOBILE).split("\n  mobile:\n");
+    expect(gate).toContain(GREEN_TOKEN);
+    expect(gate).not.toMatch(/secrets\./);
+    expect(mobile).not.toContain(GREEN_TOKEN);
+    expect(mobile).toContain(MOBILE_ENV.slice(1).join("\n          "));
+    expect(mobile).toContain("persist-credentials: false");
+  });
+
   it("the job token reaches the client install step only", () => {
     const ci = read(".github/workflows/ci.yml");
     const steps = ci.split(/\n(?=\s*- )/);
-    const withToken = steps.filter((step) => TOKEN_USE.test(step));
+    const green = steps.filter((step) => step.includes(GREEN_STEP));
+    expect(green).toHaveLength(1);
+    const [greenStep = ""] = green;
+    expect(greenStep.split(GREEN_TOKEN)).toHaveLength(2);
+    expect(greenStep.replace(GREEN_TOKEN, "")).not.toMatch(TOKEN_USE);
+    expect(greenStep).not.toMatch(/install|pnpm|npm|npx/);
+    const changesJob = ci.slice(ci.indexOf("\n  changes:\n"), ci.indexOf("\n  build:\n"));
+    expect(changesJob).toContain(greenStep);
+    expect(changesJob).toMatch(/\n {4}permissions:\n {6}contents: read\n {6}actions: read\n {4}#/);
+    const withToken = steps.filter((step) => step !== greenStep && TOKEN_USE.test(step));
     expect(withToken).toHaveLength(1);
     expect(withToken[0]).toMatch(/run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts\n/);
     expect(withToken[0]).toMatch(/NODE_AUTH_TOKEN: \$\{\{ secrets\.GITHUB_TOKEN \}\}$/);
     for (const file of WORKFLOWS.filter((f) => f !== ".github/workflows/ci.yml")) expect(withoutStagingAddress(file, read(file))).not.toMatch(TOKEN_USE);
+  });
+
+  it("the staging deploy's token and secrets sit only in its two steps' env, each line counted", () => {
+    const text = read(DEPLOY_STAGING);
+    const count = (line: string) => text.split(line).length - 1;
+    expect(DEPLOY_STAGING_ENV.map(count)).toEqual([2, 1, 1, 1, 1]);
+    expect(text.match(/secrets\.[A-Za-z_]+/g)?.sort()).toEqual([
+      "secrets.STAGING_URL",
+      "secrets.VERCEL_ORG_ID",
+      "secrets.VERCEL_PROJECT_ID",
+      "secrets.VERCEL_TOKEN",
+    ]);
+    expect(text).not.toMatch(/^\s*-?\s*uses:|pnpm install|NODE_AUTH_TOKEN|GITHUB_TOKEN/m);
+    expect(text).toMatch(/\n {6}- name: Gate\n {8}id: gate\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
+    expect(text).toMatch(/\n {6}- name: Deploy\n {8}shell: bash\n {8}env:\n {10}GH_TOKEN: \$\{\{ github\.token \}\}\n/);
   });
 
   // STG-SMOKE: the staging smoke reads the staging address, not a credential,
@@ -121,6 +183,14 @@ describe("registry configuration", () => {
     const text = read(STAGING_SMOKE);
     expect(text.match(/secrets\.[A-Za-z_]+/g)).toEqual(["secrets.STAGING_URL"]);
     expect(text).toMatch(/\n {6}- name: Smoke\n {8}env:\n {10}STAGING_URL: \$\{\{ secrets\.STAGING_URL \}\}\n {8}run: /);
+  });
+
+  // STG-TOPLO: the staging keep-warm reads the same address the same way; only that one expression, only as
+  // its Ping step's env, is set aside, and any other secret or token there still fails above.
+  it("the staging keep-warm's one secret is the staging address, in its Ping step's env", () => {
+    const text = read(STAGING_KEEP_WARM);
+    expect(text.match(/secrets\.[A-Za-z_]+/g)).toEqual(["secrets.STAGING_URL"]);
+    expect(text).toMatch(/\n {6}- name: Ping\n {8}env:\n {10}STAGING_URL: \$\{\{ secrets\.STAGING_URL \}\}\n {8}run: /);
   });
 
   // ZEL-CI-RED: the client checks run in the part `checks` of the job ui,

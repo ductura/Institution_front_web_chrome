@@ -1,0 +1,443 @@
+import { extractBodyParagraphs } from './typography-structure.ts';
+import { anchorTextOfXml } from '../repair/anchor-text.ts';
+
+// Lokalna kopija iz heading-structure.ts: taj modul uvozi bez .ts nastavka pa ga Edge (Deno)
+// funkcija repair-docx ne moze ucitati (build-gate check:edge, TS2307).
+const TOC_ENTRY_TAIL = /\t[.\s…]*\d+\s*$/;
+
+export type RequiredSectionKind =
+  | 'summary-hr'
+  | 'abstract'
+  | 'keywords-hr'
+  | 'keywords-en'
+  | 'originality-statement'
+  | 'abbreviation-list'
+  | 'figure-list'
+  | 'table-list'
+  | 'appendices';
+
+export type RequiredSectionConfidence = 'high' | 'medium' | 'low';
+export type RequiredSectionContentPolicy = 'none' | 'placeholder' | 'verified-statement';
+
+export interface RequiredSectionRules {
+  order: RequiredSectionKind[];
+  labels: Partial<Record<RequiredSectionKind, string>>;
+  aliases?: Partial<Record<RequiredSectionKind, string[]>>;
+  headingLevel?: Partial<Record<RequiredSectionKind, number>>;
+  numbered?: Partial<Record<RequiredSectionKind, boolean>>;
+  styleId?: Partial<Record<RequiredSectionKind, string>>;
+  contentPolicy?: Partial<Record<RequiredSectionKind, RequiredSectionContentPolicy>>;
+  statementText?: Partial<Record<RequiredSectionKind, string>>;
+  placeholderText?: Partial<Record<RequiredSectionKind, string>>;
+  addComment?: boolean;
+}
+
+export interface RequiredSectionProfileEntry {
+  key?: string;
+  label: string;
+  terms?: string[];
+  aliases?: string[];
+  required?: boolean;
+}
+
+export interface RequiredSectionCandidate {
+  id: string;
+  kind: RequiredSectionKind;
+  label: string;
+  aliases: string[];
+  confidence: RequiredSectionConfidence;
+  present: boolean;
+  insertionAnchor?: { paragraphIndex: number; anchorFingerprint: string; anchorText?: string; position: 'before' | 'after' };
+  headingLevel: number;
+  styleId?: string;
+  numbered: boolean;
+  contentPolicy: RequiredSectionContentPolicy;
+  verifiedStatement?: string;
+  evidence: string[];
+  warnings: string[];
+}
+
+export interface RequiredSectionsStructure {
+  version: 1;
+  candidates: RequiredSectionCandidate[];
+  warnings: string[];
+  skipped: Array<{ part: string; paragraphIndex?: number; reason: string }>;
+  summary: { required: number; present: number; missing: number; high: number; medium: number; low: number; text: string };
+}
+
+interface ParagraphLike { index: number; text: string; headingLevel?: number | null; }
+interface ElementLists { lists?: { table?: boolean; figure?: boolean; chart?: boolean } }
+
+const BUILTIN: Record<RequiredSectionKind, { label: string; aliases: string[] }> = {
+  'summary-hr': { label: 'Sažetak', aliases: ['sažetak', 'sazetak', 'summary'] },
+  abstract: { label: 'Abstract', aliases: ['abstract'] },
+  'keywords-hr': { label: 'Ključne riječi', aliases: ['ključne riječi', 'kljucne rijeci', 'ključne rijeci'] },
+  'keywords-en': { label: 'Keywords', aliases: ['keywords', 'key words'] },
+  'originality-statement': { label: 'Izjava o izvornosti', aliases: ['izjava o izvornosti', 'izjava o akademskoj čestitosti', 'akademska čestitost'] },
+  'abbreviation-list': { label: 'Popis kratica', aliases: ['popis kratica', 'list of abbreviations', 'abbreviations'] },
+  'figure-list': { label: 'Popis slika', aliases: ['popis slika', 'list of figures', 'figures'] },
+  'table-list': { label: 'Popis tablica', aliases: ['popis tablica', 'list of tables', 'tables'] },
+  appendices: { label: 'Prilozi', aliases: ['prilozi', 'prilog', 'appendices', 'appendix', 'dodatak', 'dodaci', 'privitak'] },
+};
+
+function normalize(value: string): string {
+  return value.toLocaleLowerCase('hr-HR').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2013\u2014]/g, '-').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ');
+}
+
+/**
+ * JEDINI matcher naslova prema aliasima. Koriste ga i analiza i `missingRequiredSectionLabels`.
+ *
+ * Postoji jer je prva izvedba "jednog izvora istine" bila neistinita: izraz je bio PREPISAN na dva
+ * mjesta, a analiza pomocnu funkciju nikad nije ni zvala. Dva prepisa se onda mogu razici a da to
+ * nitko ne primijeti, sto je i bio izvorni kvar.
+ *
+ * Prima SIROV tekst, jer skidanje numeracije mora vidjeti interpunkciju (vidi
+ * `normalizedWithoutLeadingNumber`).
+ */
+function matchesAlias(rawText: string, normalizedAliases: readonly string[]): boolean {
+  const text = normalize(rawText);
+  const bare = normalizedWithoutLeadingNumber(rawText);
+  return normalizedAliases.some((alias) => text === alias || text.startsWith(`${alias} `) || bare === alias || bare.startsWith(`${alias} `));
+}
+
+/**
+ * Gruba procjena "je li ovo naslov" iz SAMOG TEKSTA, bez XML-a.
+ *
+ * Zrcali tekstualnu granu `isHeading`, da pozivatelj koji nema XML (generator krsenja) hrani
+ * `missingRequiredSectionLabels` istom populacijom kao analiza. Bez toga su dva pozivatelja
+ * davala suprotne presude nad istim dokumentom: dugi odlomak koji POCINJE rijecju `Sazetak`
+ * analiza ne broji kao naslov, a generator jest.
+ */
+export function isHeadingLikeText(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && trimmed.length < 100 && !/[.!?]$/.test(trimmed);
+}
+
+/** Je li `styleId` Wordov stil naslova (`Heading1`, `Naslov2`, ...)? */
+export function isHeadingStyleId(styleId: string | undefined): boolean {
+  return typeof styleId === 'string' && /^(?:Heading|Naslov)[1-9]$/i.test(styleId.trim());
+}
+
+/**
+ * SVE TRI grane po kojima analiza odlomak smatra naslovom, izrazene i za pozivatelja bez XML-a.
+ *
+ * `isHeading` je DISJUNKCIJA: razina naslova, stil naslova, ili tekstualna heuristika. Prva
+ * izvedba dijeljene populacije zrcalila je samo trecu granu, pa je tvrdnja "populacija je
+ * izjednacena" bila netocna na isti nacin kao ranija tvrdnja "jedan izvor istine".
+ *
+ * IZMJERENO 2026-08-31 (treci krug pregleda): naslov sa stilom `Heading1`, dug 127 znakova i sa
+ * zavrsnom tockom, analiza proglasava naslovom (`present: true`), a tekstualna heuristika ga
+ * odbija; generator je isti dokument prijavljivao kao da dio NEDOSTAJE.
+ */
+export function isHeadingParagraph(input: { text: string; styleId?: string; headingLevel?: number | null }): boolean {
+  if (typeof input.headingLevel === 'number' && input.headingLevel >= 1) return true;
+  if (isHeadingStyleId(input.styleId)) return true;
+  return isHeadingLikeText(input.text);
+}
+
+function hash(value: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return `required-${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/**
+ * Kljuc profila -> vrsta dijela. Kljuc u camelCase obliku ("keywordsEn") se razdvaja prije
+ * normalizacije: do 2026-12-09 je postajao "keywordsen", nije se prepoznavao, pa dio nije ulazio ni
+ * u redoslijed ni u provjeru (profili pravo-socijalni-rad-*, simet-zavrsni: engleske kljucne
+ * rijeci se nikad nisu trazile).
+ */
+function kindForKey(value: string): RequiredSectionKind | undefined {
+  const key = normalize(value.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')).replace(/ /g, '-');
+  const aliases: Record<string, RequiredSectionKind> = {
+    sazetak: 'summary-hr', summary: 'summary-hr', 'summary-hr': 'summary-hr', abstract: 'abstract',
+    'kljucne-rijeci': 'keywords-hr', keywords: 'keywords-en', 'keywords-en': 'keywords-en',
+    'izjava-o-izvornosti': 'originality-statement', 'originality-statement': 'originality-statement', 'popis-kratica': 'abbreviation-list', 'abbreviation-list': 'abbreviation-list',
+    'popis-slika': 'figure-list', 'figure-list': 'figure-list', 'popis-tablica': 'table-list', 'table-list': 'table-list', prilozi: 'appendices', appendices: 'appendices',
+  };
+  return aliases[key];
+}
+
+function isHeading(xml: string, paragraph: ParagraphLike): boolean {
+  // Stil se ovdje cita iz XML-a, ostale dvije grane dijele se s pozivateljima bez XML-a.
+  const styleId = xml.match(/<w:pStyle\b[^>]*w:val=["']((?:Heading|Naslov)[1-9])["']/i)?.[1];
+  return isHeadingParagraph({ text: paragraph.text, styleId, headingLevel: paragraph.headingLevel ?? null });
+}
+
+/**
+ * Naslov bez vodece numeracije ("1.", "1.2", "2)", "IV.").
+ *
+ * DVIJE ISPRAVKE 2026-08-31 (drugi krug pregleda), obje na mojoj prvoj izvedbi:
+ *
+ * 1. Strip ide nad SIROVIM tekstom, prije `normalize`. `normalize` brise svu interpunkciju, pa su
+ *    u prvoj izvedbi `[.]` i `[.)]` bili MRTVI: `2.1 Sazetak` je postajao `2 1 sazetak`, skidalo
+ *    se samo `2 `, i ostajalo `1 sazetak`. Viserazinska numeracija je i dalje davala duplikat.
+ * 2. Rimska grana trazi VELIKA SLOVA, ne interpunkciju. Bez ikakvog uvjeta `[ivxlcdm]+` pogada
+ *    obicne rijeci (`Vidi prilog 3`, `Ili prilozi`, `Civil appendices` proglasavali su `Prilozi`
+ *    POSTOJECIM: dio koji nedostaje nikad se ne bi ponudio). Ali zahtjev za interpunkcijom, kako
+ *    je stajalo u drugom krugu, bio je REGRESIJA: `I UVOD` i `II PREGLED LITERATURE`, standardni
+ *    hrvatski oblik naslova, prestali su se prepoznavati i davali DUPLIKAT.
+ *
+ *    Razlikovni kriterij je velicina slova: rimski broj u naslovu pise se velikim (`I`, `II`,
+ *    `IV`), a obicna rijec nije (`Ili`, `Vidi`, `Cl.`, `Div.`). Zastavica `/i` je zato uklonjena,
+ *    cime se uvjet dobiva bez dodatne provjere. Dodani su i oblici koje je pregled nabrojao:
+ *    slovna oznaka (`A.`, `B.`) i rijec ispred broja (`Poglavlje 2.`).
+ *
+ *    PRESTROGO skidanje je sigurniji smjer od preslobodnog: `matchesAlias` provjerava I neskraceni
+ *    tekst, pa krivo skidanje moze samo DODATI podudaranje, dok propusteno skidanje ga uklanja.
+ *
+ * IZMJERENO 2026-08-31, prvi krug: dokument s naslovom `1. SAZETAK` uz propisanu
+ * oznaku `Sazetak` normalizira se u `1 sazetak`, sto nije ni jednako `sazetak` ni pocinje s
+ * `sazetak `. Dio je time proglasen NEDOSTAJUCIM, a popravak je umetao DUPLIKAT naslova u rad
+ * koji ga vec ima. `hasExistingLabel` u fixeru to ne spasava, jer usporedjuje cijeli odlomak
+ * doslovno.
+ */
+function normalizedWithoutLeadingNumber(raw: string): string {
+  return normalize(raw.replace(/^(?:(?:Poglavlje|POGLAVLJE|Chapter|CHAPTER|Dio|DIO|Part|PART)\s+)?(?:[0-9]+(?:[.][0-9]+)*[.)]?|[IVXLCDM]+[.)]?|[A-ZČĆŽŠĐ][.)])\s+/, ''));
+}
+
+function defaultOrder(profile: RequiredSectionProfileEntry[] | undefined): RequiredSectionKind[] {
+  const fromProfile = (profile ?? []).filter((x) => x.required !== false).map((x) => kindForKey(x.key ?? x.label)).filter((x): x is RequiredSectionKind => !!x);
+  return [...new Set(fromProfile)];
+}
+
+function labelAliases(kind: RequiredSectionKind, rules?: RequiredSectionRules, profile?: RequiredSectionProfileEntry): { label: string; aliases: string[] } {
+  const base = BUILTIN[kind];
+  const label = rules?.labels?.[kind] ?? profile?.label ?? base.label;
+  const aliases = [...new Set([...(base.aliases ?? []), ...(profile?.terms ?? []), ...(profile?.aliases ?? []), ...(rules?.aliases?.[kind] ?? []), label])];
+  return { label, aliases };
+}
+
+/**
+ * Vidljivi tekst odlomka iz njegova XML-a.
+ *
+ * Sluzi kao DRUGO sidro, uz otisak. Otisak se racuna nad cijelim XML-om odlomka, pa ga promijeni
+ * svaki zahvat koji dira oblikovanje, i onda kad odlomak ostane isti: `heading-style-fixer` dodaje
+ * `pStyle`, a `final-document-inspector-fixer` brise `w:rsid*` atribute iz svakog dijela paketa.
+ *
+ * IZMJERENO 2026-08-30: `required-section-fixer` je zbog toga u punom lancu odbijao 7 od 7 puta uz
+ * `stale-anchor`, dok je SAM primjenjivao 5 od 7. Tekst oba ta zahvata prezivi, pa je pouzdaniji
+ * pokazatelj "je li ovo jos uvijek isti odlomak".
+ */
+/**
+ * `paragraphIndex` iz analize -> raspon odlomka. JEDAN indeksni prostor umjesto dva.
+ *
+ * `extractBodyParagraphs` vraca SAMO body-level odlomke, dok `paragraphs` iz analize broji SVE
+ * `<w:p>`, ukljucujuci celije tablica. Kod je te dvije liste indeksirao istim brojem
+ * (`ranges[p.index - 1]`), pa se od PRVE TABLICE nadalje razilaze.
+ *
+ * IZMJERENO 2026-08-31 (treci krug pregleda) na dokumentu s jednom dvocelijskom tablicom:
+ *   extractBodyParagraphs  3 odlomka  ("Naslov rada", "Uvod", "Tijelo rada.")
+ *   analiza                5 odlomaka (izmedju njih i "Celija A", "Celija B")
+ * Naslov "Uvod" je `ranges[1]`, ali mu je `p.index` 4.
+ *
+ * Zasto je to tiho: `isHeading` tada gleda XML DRUGOG odlomka, a `findAnchor` racuna otisak i
+ * sidreni tekst iz krivog odlomka. Sidro se pritom SAMO-POTVRDJUJE, jer obje strane citaju isti
+ * krivi raspon, pa se obvezni naslov umetne na krivo mjesto BEZ ijednog upozorenja. To je umetanje
+ * vidljivog teksta u studentov rad, dakle najosjetljivija granica alata.
+ *
+ * Indeks se izvodi iz same pozicije: raspon nosi `start`, pa je njegov redni broj medju svim
+ * `<w:p>` tocno onaj koji analiza koristi. Pozivatelj se ne mijenja.
+ */
+export function rangesByParagraphIndex(
+  documentXml: string,
+  ranges: ReturnType<typeof extractBodyParagraphs>,
+): Map<number, ReturnType<typeof extractBodyParagraphs>[number]> {
+  const opens = [...documentXml.matchAll(/<w:p\b[^>]*>/g)].map((match) => match.index ?? 0);
+  const byIndex = new Map<number, ReturnType<typeof extractBodyParagraphs>[number]>();
+  let cursor = 0;
+  for (const range of ranges) {
+    while (cursor < opens.length && opens[cursor] < range.start) cursor += 1;
+    byIndex.set(cursor + 1, range);
+  }
+  return byIndex;
+}
+
+/** Vodilica sadrzaja: tri ili vise tocaka ili trotocki, pa najvise broj stranice do kraja. */
+const TOC_LEADER = /[.…]{3,}[\s.…]*\d{0,4}\s*$/u;
+/** "Naslov 3": tekst sa slovom, razmak i broj stranice na kraju (oblik nakon zamjene tabulatora). */
+const TOC_PAGE_TAIL = /^(.*\p{L}.*?)\s+\d{1,4}\s*$/u;
+
+/**
+ * Indeksi odlomaka koji su STAVKE SADRZAJA, rucnog ili Wordova polja. Takav odlomak nije naslov
+ * dijela, nije trazeni "Uvod" i nikad nije sidro za umetanje.
+ *
+ * IZMJERENO 2026-12-09 (audit placenog popravka): na `fpzg--final--prijediplomski--neuredan` i
+ * `manual-toc` sidro obveznog dijela bilo je stavka rucnog sadrzaja ("1 uvod 3", "1 uvod 1").
+ * Trazenje uvoda uzimalo je PRVI odlomak s rijeci "uvod", a u radu s rucnim sadrzajem to je
+ * njegova stavka, ne naslov; zadnja mogucnost u `findAnchor` je zatim potvrdila bas taj odlomak.
+ * `required-section-fixer` bi naslov umetnuo usred sadrzaja.
+ *
+ * Razredi:
+ *   - Wordov stil stavke sadrzaja (`TOC1` ... `TOC9`);
+ *   - tabulator pa broj stranice (`TOC_ENTRY_TAIL`; parser emitira `\t` za `<w:tab/>`);
+ *   - vodilica od tocaka;
+ *   - "Naslov 3" kad isti naslov (bez vodece numeracije) postoji kao zaseban odlomak. To je oblik
+ *     nakon sto `croatian-typography-fixer` tabulator pretvori u razmak, pa bez ovoga drugi prolaz
+ *     popravka opet sidri na stavku. Naslov koji sam zavrsava brojem ("Agenda 2030") ostaje, jer
+ *     u dokumentu nema odlomka "Agenda".
+ *
+ * Namjerno lokalno u analizi: istu klasu za `heading-style-fixer` drzi zaseban modul popravka
+ * (jedan vlasnik po datoteci). Kljuc usporedbe je `normalizedWithoutLeadingNumber`, isti kojim
+ * analiza prepoznaje naslove.
+ */
+export function tocEntryParagraphIndices(paragraphs: readonly ParagraphLike[], xmlOf: (index: number) => string): Set<number> {
+  const keys = new Set(paragraphs.map((p) => normalizedWithoutLeadingNumber(p.text)).filter((key) => /\p{L}/u.test(key)));
+  const out = new Set<number>();
+  for (const paragraph of paragraphs) {
+    const text = paragraph.text;
+    if (/<w:pStyle\b[^>]*w:val=["']TOC[1-9]["']/i.test(xmlOf(paragraph.index)) || TOC_ENTRY_TAIL.test(text) || TOC_LEADER.test(text)) { out.add(paragraph.index); continue; }
+    // Odlomak s razinom ili stilom naslova je naslov, ne stavka: "Sažetak" i "Sažetak 3" kao dva
+    // naslova moraju ostati DVOJBA (test "pregazena oznaka ne smije ugasiti zastitu ...").
+    if (typeof paragraph.headingLevel === 'number' && paragraph.headingLevel >= 1) continue;
+    if (/<w:pStyle\b[^>]*w:val=["'](?:Heading|Naslov)[1-9]["']/i.test(xmlOf(paragraph.index))) continue;
+    const tail = text.match(TOC_PAGE_TAIL);
+    if (tail && keys.has(normalizedWithoutLeadingNumber(tail[1]))) out.add(paragraph.index);
+  }
+  return out;
+}
+
+function findAnchor(neighbor: { index: number; position: 'before' | 'after' } | undefined, index: number, paragraphs: ParagraphLike[], byIndex: Map<number, ReturnType<typeof extractBodyParagraphs>[number]>, tocEntries: ReadonlySet<number>, atEnd: boolean): RequiredSectionCandidate['insertionAnchor'] | undefined {
+  const neighborRange = neighbor === undefined ? undefined : byIndex.get(neighbor.index);
+  if (neighbor !== undefined && neighborRange) return { paragraphIndex: neighbor.index, anchorFingerprint: neighborRange.fingerprint, anchorText: anchorTextOfXml(neighborRange.xml), position: neighbor.position };
+  /**
+   * Sidro bez teksta se NE proizvodi.
+   *
+   * Zadnja mogucnost je dosad bila "prvi odlomak od `index` nadalje, inace zadnji u dokumentu", a
+   * to je u pravim Wordovim dokumentima cesto PRAZAN odlomak (Word ih ostavlja na kraju). Prazno
+   * sidro je po ugovoru neupotrebljivo: `required-section-fixer` i `link-doi-fixer` ga odbijaju,
+   * jer bi odgovaralo svakom praznom odlomku. Rezultat je bio da fixer odustane
+   * (`unsupported-structure` sam, `stale-anchor` u lancu) na dokumentima s tablicom.
+   *
+   * IZMJERENO 2026-08-31 na dvije Wordove fixture: sidro `paragraphIndex 11` odnosno `10`, u oba
+   * slucaja `anchorText: ""`.
+   */
+  // Stavka sadrzaja nije sidro ni kao zadnja mogucnost (vidi `tocEntryParagraphIndices`).
+  const hasText = (candidate: ParagraphLike): boolean => !tocEntries.has(candidate.index) && anchorTextOfXml(byIndex.get(candidate.index)?.xml ?? '').length > 0;
+  const backward = [...paragraphs].reverse().find((p) => hasText(p));
+  // Kraj rada: iza zadnjeg odlomka s tekstom. "Ispred zadnjeg" je umetao priloge ispred zadnjeg zapisa literature.
+  const forward = atEnd ? undefined : paragraphs.find((p) => p.index >= index && hasText(p));
+  const fallback = forward ?? backward;
+  const range = fallback ? byIndex.get(fallback.index) : undefined;
+  return range ? { paragraphIndex: fallback!.index, anchorFingerprint: range.fingerprint, anchorText: anchorTextOfXml(range.xml), position: forward ? 'before' : 'after' } : undefined;
+}
+
+/**
+ * Postojeci susjed po REDU PROFILA: prvi pronadjeni dio iza `kind` (umece se ispred njega), inace
+ * zadnji pronadjeni dio ispred `kind` (umece se iza njegova odjeljka).
+ *
+ * Do 2026-12-09 susjed se trazio po POLOZAJU u dokumentu (`existing.find((x) => x > index)`), uz
+ * dva izmjerena kvara:
+ *   - kad je `index` bio bas naslov sljedeceg dijela, stroga usporedba ga je preskakala i birala
+ *     dio iza njega: "Abstract" je zavrsavao ispred "Prilozi", iza "Kljucne rijeci";
+ *   - polozaj `after` uz prvi raniji postojeci dio u dokumentu: "Prilozi" su se umetali iza
+ *     sazetka, na pocetak rada.
+ * Prilozi nemaju susjeda: idu na kraj rada (vidi `findAnchor`).
+ */
+function orderNeighbor(kind: RequiredSectionKind, order: readonly RequiredSectionKind[], found: ReadonlyMap<RequiredSectionKind, number>): { index: number; position: 'before' | 'after' } | undefined {
+  if (kind === 'appendices') return undefined;
+  const at = order.indexOf(kind);
+  const later = order.slice(at + 1).map((k) => found.get(k)).find((i): i is number => i !== undefined);
+  if (later !== undefined) return { index: later, position: 'before' };
+  const earlier = order.slice(0, at).reverse().map((k) => found.get(k)).find((i): i is number => i !== undefined);
+  return earlier === undefined ? undefined : { index: earlier, position: 'after' };
+}
+
+/**
+ * Propisani dijelovi kojih NEMA medju zadanim naslovima.
+ *
+ * Postoji da bi generator krsenja i analiza koristili ISTU logiku. Do 2026-08-31 je generator imao
+ * vlastitu usporedbu (doslovna jednakost cijelog odlomka), pa je os `required-section` prijavljivao
+ * i kad dio postoji. Neovisni pregled je nabrojao cetiri smjera razilazenja: nije se filtriralo
+ * `required: false`, oznaka se nije mapirala u `kind` (pa su prolazile i oznake koje analiza ne
+ * poznaje), zanemarivali su se `terms`/`aliases`, i ignorirala se oznaka pregazena preko
+ * `rules.labels`. Rezultat je bila os koja PREKOMJERNO prijavljuje prekrsaj prema putu koji
+ * proizvod stvarno izvodi.
+ *
+ * Vraca oznake radi dijagnostike; pozivatelju je obicno dovoljna duljina.
+ */
+export function missingRequiredSectionLabels(
+  headingTexts: readonly string[],
+  profileRequiredSections: RequiredSectionProfileEntry[] | undefined,
+  rules?: RequiredSectionRules,
+): string[] {
+  const profileMap = new Map<RequiredSectionKind, RequiredSectionProfileEntry>();
+  for (const entry of profileRequiredSections ?? []) {
+    const kind = kindForKey(entry.key ?? entry.label);
+    if (kind && !profileMap.has(kind)) profileMap.set(kind, entry);
+  }
+  const missing: string[] = [];
+  for (const kind of defaultOrder(profileRequiredSections)) {
+    const { label, aliases } = labelAliases(kind, rules, profileMap.get(kind));
+    const normalized = aliases.map(normalize);
+    // Ista presuda kao u analizi: dva ili vise podudaranja NIJE nalaz, nego dvojba.
+    const found = headingTexts.filter((text) => matchesAlias(text, normalized)).length;
+    if (found !== 1) missing.push(label);
+  }
+  return missing;
+}
+
+export function analyzeRequiredSectionsStructure(input: {
+  documentXml: string;
+  paragraphs: ParagraphLike[];
+  profileRequiredSections?: RequiredSectionProfileEntry[];
+  rules?: RequiredSectionRules;
+  elementStructure?: ElementLists;
+}): RequiredSectionsStructure {
+  const ranges = extractBodyParagraphs(input.documentXml);
+  const paragraphs = input.paragraphs.filter((p) => Number.isInteger(p.index)).map((p) => ({ ...p, text: String(p.text ?? '') }));
+  const profileMap = new Map((input.profileRequiredSections ?? []).map((x) => [kindForKey(x.key ?? x.label) ?? kindForKey(x.label), x]));
+  const order = input.rules?.order?.length ? input.rules.order : defaultOrder(input.profileRequiredSections);
+  const byIndex = rangesByParagraphIndex(input.documentXml, ranges);
+  const tocEntries = tocEntryParagraphIndices(paragraphs, (index) => byIndex.get(index)?.xml ?? '');
+  const headings = paragraphs.filter((p) => !tocEntries.has(p.index) && isHeading(byIndex.get(p.index)?.xml ?? '', p));
+  const foundKinds = new Map<RequiredSectionKind, number>();
+  const warnings: string[] = [];
+  const skipped: RequiredSectionsStructure['skipped'] = [];
+  for (const kind of order) {
+    const { aliases } = labelAliases(kind, input.rules, profileMap.get(kind));
+    const normalized = aliases.map(normalize);
+    const matches = headings.filter((p) => matchesAlias(p.text, normalized));
+    if (matches.length === 1) foundKinds.set(kind, matches[0].index);
+    else if (matches.length > 1) warnings.push(`${BUILTIN[kind].label}: pronađeno je više mogućih naslova`);
+  }
+  const candidates: RequiredSectionCandidate[] = [];
+  for (const kind of order) {
+    const profile = profileMap.get(kind);
+    const { label, aliases } = labelAliases(kind, input.rules, profile);
+    const existingIndex = foundKinds.get(kind);
+    const present = existingIndex !== undefined || (kind === 'figure-list' && input.elementStructure?.lists?.figure === true && headings.some((p) => normalize(p.text).includes('popis slika')))
+      || (kind === 'table-list' && input.elementStructure?.lists?.table === true && headings.some((p) => normalize(p.text).includes('popis tablica')));
+    const headingLevel = input.rules?.headingLevel?.[kind] ?? 1;
+    const styleId = input.rules?.styleId?.[kind];
+    const numbered = input.rules?.numbered?.[kind] ?? false;
+    const contentPolicy = input.rules?.contentPolicy?.[kind] ?? ((kind === 'originality-statement' && input.rules?.statementText?.[kind]) ? 'verified-statement' : 'none');
+    const verifiedStatement = contentPolicy === 'verified-statement' ? input.rules?.statementText?.[kind] : undefined;
+    let confidence: RequiredSectionConfidence = present ? 'high' : 'medium';
+    let insertionAnchor: RequiredSectionCandidate['insertionAnchor'];
+    const evidence: string[] = present ? ['pronađen je jedinstveni naslov ili postojeća struktura'] : ['dio nije pronađen među body-level naslovima'];
+    const candidateWarnings: string[] = [];
+    if (!present) {
+      const anchorIndex = kind === 'appendices' ? (paragraphs.at(-1)?.index ?? 1) : (paragraphs.find((p) => !tocEntries.has(p.index) && /\b(?:uvod|introduction)\b/i.test(normalize(p.text)))?.index ?? paragraphs.at(-1)?.index ?? 1);
+      insertionAnchor = findAnchor(orderNeighbor(kind, order, foundKinds), anchorIndex, paragraphs, byIndex, tocEntries, kind === 'appendices');
+      if (!insertionAnchor) { confidence = 'low'; candidateWarnings.push('nije pronađeno sigurno body-level sidro za umetanje'); }
+      /**
+       * Upozorenje se pise UGRADJENOM oznakom (`BUILTIN[kind].label`), a ovdje je `label`
+       * EFEKTIVNA (profil ju smije pregaziti preko `rules.labels`). Kad se razlikuju, zastita od
+       * dvosmislenosti nikad ne bi opalila: analiza je nasla dva moguca naslova, a alat bi
+       * svejedno predodabrao umetanje treceg. Zato se provjeravaju obje.
+       */
+      const builtinLabel = BUILTIN[kind].label;
+      if (warnings.some((w) => w.startsWith(label) || w.startsWith(builtinLabel))) { confidence = 'low'; insertionAnchor = undefined; candidateWarnings.push('više mogućih sidara'); }
+    }
+    candidates.push({ id: hash(`${kind}:${label}`), kind, label, aliases, confidence, present, ...(insertionAnchor ? { insertionAnchor } : {}), headingLevel, ...(styleId ? { styleId } : {}), numbered, contentPolicy, ...(verifiedStatement ? { verifiedStatement } : {}), evidence, warnings: candidateWarnings });
+  }
+  const complex = input.documentXml.match(/<w:(?:txbxContent|customXml)\b/gi)?.length ?? 0;
+  if (complex) skipped.push({ part: 'word/document.xml', reason: 'dokument sadrži tekstualne okvire ili customXml strukture; analizirana su samo izravna body-level sidra' });
+  const present = candidates.filter((x) => x.present).length;
+  const missing = candidates.length - present;
+  const high = candidates.filter((x) => x.confidence === 'high').length;
+  const medium = candidates.filter((x) => x.confidence === 'medium').length;
+  const low = candidates.length - high - medium;
+  return { version: 1, candidates, warnings, skipped, summary: { required: candidates.length, present, missing, high, medium, low, text: missing ? `Nedostaju ${candidates.filter((x) => !x.present).map((x) => x.label).join(', ')}.` : 'Svi profilno obvezni dijelovi su pronađeni.' } };
+}

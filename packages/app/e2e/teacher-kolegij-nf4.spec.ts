@@ -5,7 +5,7 @@
 // server is faked per test (page.route over the contract defaults); invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, setTheme, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, setTheme, settle, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const K1 = "7c1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
@@ -18,15 +18,15 @@ const TEACHER = "7c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c31";
 const ASSISTANT = "7c3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c32";
 const GROUP = "7c4b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c41";
 const PACKAGE = "7c5b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c51";
-const COURSE_NAME = "Izmišljeni kolegij upisa";
+const COURSE_NAME = "Ogledni kolegij upisa";
 const CODE = "A1B2-C3D4-E5F6-0789";
 const SHA = "c".repeat(64);
 
 const COURSE = {
   id: K1, name: COURSE_NAME, academicYear: "2026/2027", aiPolicy: "partially_allowed",
   assignments: [
-    { id: A1, title: "Izmišljeni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
-    { id: A2, title: "Izmišljeni završni rad", workType: "bachelor_thesis", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
+    { id: A1, title: "Ogledni seminar", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2026-11-04T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
+    { id: A2, title: "Ogledni završni rad", workType: "bachelor_thesis", opensAt: "2026-10-01T08:00:00.000Z", dueAt: "2099-06-30T21:59:00.000Z", currentVersion: 1, enrolledStudents: 3 },
   ],
 };
 // Ana submitted after the deadline, Iva is writing, Luka has not started (the same state in both assignments).
@@ -44,11 +44,11 @@ async function teacher(page: Page, { role = "holder" as Role, code = "valid" as 
   const calls: Calls = { codeState: 0, revocations: 0, issued: [], team: [], packages: [] };
   let assistantIds: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json(role === "holder" ? {
-    role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Izmišljeni" }],
+    role: "holder", holderId: TEACHER, assistants: [{ id: ASSISTANT, name: "Marko Ogledni" }],
     students: PEOPLE.map((p) => ({ id: p.studentId, name: `${p.givenName} ${p.familyName}`, groupId: GROUP })),
     groups: [{ id: GROUP, name: "Grupa 2", assistantIds: [] }],
   } : {
@@ -128,13 +128,16 @@ async function teacher(page: Page, { role = "holder" as Role, code = "valid" as 
 }
 
 async function axe(page: Page) {
+  // A dialog fades in over 200 ms (Dialog.module.css); a scan during the fade measures the half-transparent
+  // button against the page and reports a contrast the finished dialog does not have (ZEL-WEB-KOLEGIJ-KONTRAST).
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
 /** The course page (Daniel 9. 12.); the rest of the course sits behind "Više za kolegij" and is opened by openMore. */
 async function openCourse(page: Page) {
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
 }
 async function openMore(page: Page) {
   await page.getByText("Više za kolegij", { exact: true }).click();
@@ -146,7 +149,7 @@ for (const width of [320, 390, 1280]) {
   test(`VIZ-POLIR-3: both task pickers show the full title and deadline at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await teacher(page);
-    const longTitle = "Izmišljeni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
+    const longTitle = "Ogledni završni rad o istraživanju lokalnih medija i izbornih kampanja u manjim gradovima";
     await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [{
       ...COURSE,
       assignments: COURSE.assignments.map((task) => task.id === A2 ? { ...task, title: longTitle } : task),
@@ -201,7 +204,7 @@ for (const width of [320, 390, 1280]) {
 
 test("NZ-11: the roster filters by state, orders by surname or by state and counts who has not started", async ({ page }) => {
   await teacher(page);
-  await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+  await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
   await expect(page.getByText(/poredan po prezimenu ili po stanju rada, nikad po brojevima/)).toBeVisible();
   await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
   await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2", "Iva Horvat, Grupa 2", "Luka Zorić, Grupa 2"]);
@@ -217,7 +220,8 @@ test("NZ-11: the roster filters by state, orders by surname or by state and coun
   await state.selectOption("revision");
   await expect(page.getByText("Nijedan student ne odgovara odabranom prikazu.")).toBeVisible();
   await state.selectOption("");
-  await page.getByLabel("Poredak").selectOption("state");
+  await page.getByRole("button", { name: /^Poredak: / }).click();
+  await page.getByRole("group", { name: "Poredak", exact: true }).getByRole("button", { name: /^Po stanju/ }).click();
   await expect(shown(page)).toHaveText(["Luka Zorić, Grupa 2", "Iva Horvat, Grupa 2", "Ana Babić, Grupa 2"]);
   await expect(page.getByTestId("n04-not-started")).toHaveText("Nije započelo: 1");
 });
@@ -289,9 +293,9 @@ test("NZ-14: the card leads to the roles and the teaching team, and the holder a
   await expect(roles.getByRole("listitem")).toHaveText([
     /^Nositelj: vodi kolegij/, /^Suradnik: samo čita i komentira/, /^Mentor: prati radove studenata.*Radovi uz mentora$/,
   ]);
-  await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/mentorstva");
+  await expect(roles.getByRole("link", { name: "Radovi uz mentora" })).toHaveAttribute("href", "/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(roles).toContainText("Nastavnika kojeg nema na popisu dodaje administrator ustanove");
-  const member = page.getByRole("checkbox", { name: "Marko Izmišljeni" }).first();
+  const member = page.getByRole("checkbox", { name: "Marko Ogledni" }).first();
   await member.focus();
   await page.keyboard.press("Space");
   await expect(member).toBeChecked();
@@ -317,7 +321,7 @@ test("NZ-16: the package is prepared, becomes ready and is downloaded; the list 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/merlin`);
   const chooser = page.getByLabel("Zadatak");
   await expect(chooser.locator("option")).toHaveText([
-    "Izmišljeni seminar, Seminarski rad, rok je prošao", "Izmišljeni završni rad, Završni rad",
+    "Ogledni seminar, Seminarski rad, rok je prošao", "Ogledni završni rad, Završni rad",
   ]);
   await expect(page.getByTestId("merlin-personal-data")).toHaveText("Datoteka sadrži imena studenata; čuvajte je prema pravilima fakulteta.");
   const roster = page.getByRole("list", { name: "CSV popis" });
@@ -372,7 +376,7 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
 
-      await page.goto(`/aplikacija/nastavnik/kolegiji/${K1}/studenti`);
+      await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
       await setTheme();
       await page.getByLabel("Stanje").selectOption("late");
       await expect(shown(page)).toHaveText(["Ana Babić, Grupa 2"]);

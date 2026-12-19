@@ -32,7 +32,7 @@ test("kako Ductura radi: says what is recorded, what is not and who sees what, a
 
 test("prijavi problem: the form says the work's content is not sent, and sends no more than six keys", async ({ page }) => {
   await page.setViewportSize({ width: WIDTH, height: 740 });
-  await open(page, { name: "moji zadaci", path: "/zadaci", role: "student" });
+  await open(page, { name: "moji zadaci", path: "/student/moji-zadaci", role: "student" });
   const sent: unknown[] = [];
   // The route is not in the contract yet (TODO(ugovor)), so the client refuses before any request.
   page.on("request", (request) => {
@@ -46,7 +46,7 @@ test("prijavi problem: the form says the work's content is not sent, and sends n
   await expect(dialog.getByText("Sadržaj Vašeg rada se ne šalje.")).toBeVisible();
   await expect(dialog.getByRole("textbox")).toHaveCount(1);
   await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
-  await dialog.getByRole("textbox", { name: "Opis" }).fill("Izmišljeni opis: gumb za spremanje ne reagira.");
+  await dialog.getByRole("textbox", { name: "Opis" }).fill("Ogledni opis: gumb za spremanje ne reagira.");
   await dialog.getByRole("button", { name: "Pošalji prijavu" }).click();
   for (const body of sent) expect(Object.keys(body as object).sort()).toEqual(["appVersion", "browser", "category", "description", "route", "syncState"]);
   // Whatever the answer, the description stays in the form unless the report was received.

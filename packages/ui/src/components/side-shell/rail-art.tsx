@@ -173,6 +173,11 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <path d="M12 8a4 4 0 0 1 0 8z" fill={f} />
     <path d="M12 8a4 4 0 0 0 0 8z" fill={b} />
   </> },
+  search: { tone: "indigo", draw: (b, f) => <>
+    <circle cx="10.5" cy="10.5" r="7.5" fill={b} />
+    <path d="m16 16 5 5" fill="none" stroke={f} strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M7 10a3.5 3.5 0 0 1 3.5-3.5" fill="none" stroke="#fff" strokeOpacity=".8" strokeWidth="1.6" strokeLinecap="round" />
+  </> },
   help: { tone: "indigo", draw: (b, f) => <>
     <path d="M3 7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4h-5l-5 3.5V18a4 4 0 0 1-4-4z" fill={b} />
     <path d="M9.7 8.4a2.3 2.3 0 1 1 3.3 2.1c-.6.3-1 .8-1 1.5" fill="none" stroke={f} strokeWidth="2.1" strokeLinecap="round" />
@@ -202,6 +207,14 @@ const ART: Partial<Record<RailIconName, Art>> = {
     <rect x="7" y="2" width="2.4" height="5" rx="1.2" fill={f} />
     <rect x="14.6" y="2" width="2.4" height="5" rx="1.2" fill={f} />
     <circle cx="12" cy="15.5" r="2.4" fill={f} />
+  </> },
+  // "Moj tjedan": a calendar of days, the light back, the deep head and the day marks in white.
+  week: { tone: "teal", draw: (b, f) => <>
+    <rect x="3" y="4.5" width="18" height="16.5" rx="4" fill={b} />
+    <path d="M3 8.5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4V10H3z" fill={f} />
+    <rect x="7" y="2" width="2.4" height="5" rx="1.2" fill={f} />
+    <rect x="14.6" y="2" width="2.4" height="5" rx="1.2" fill={f} />
+    <path d="M7.5 13.5h.01M12 13.5h.01M16.5 13.5h.01M7.5 17.5h.01M12 17.5h.01" stroke="#fff" strokeOpacity=".9" strokeWidth="2.4" strokeLinecap="round" />
   </> },
   comment: { tone: "indigo", draw: (b, f) => <>
     <path d="M3 6.5A3.5 3.5 0 0 1 6.5 3h11A3.5 3.5 0 0 1 21 6.5v8a3.5 3.5 0 0 1-3.5 3.5H12l-5 4v-4h-.5A3.5 3.5 0 0 1 3 14.5z" fill={b} />

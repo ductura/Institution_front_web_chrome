@@ -31,13 +31,22 @@ describe("key dates", () => {
       { id: id(1), kind: "consultation", at: "2026-12-01T10:00:00.000Z", state: "requested" },
       { id: id(2), kind: "deadline", at: "2026-12-01T10:00:00.000Z" },
       { id: id(2), kind: "deadline", at: "2027-01-01T10:00:00.000Z" },
-      { id: id(3), kind: "milestone", at: "nije datum", title: "Izmišljena etapa" },
+      { id: id(3), kind: "milestone", at: "nije datum", title: "Ogledna etapa" },
       { id: id(4), kind: "milestone", at: "2026-12-02T10:00:00.000Z", title: "  " },
       { id: id(5), kind: "opens", at: "2026-12-03T10:00:00.000Z" } as unknown as KeyDateEntry,
       { id: id(6), kind: "consultation", at: "2026-12-04T10:00:00.000Z", state: "cancelled" } as unknown as KeyDateEntry,
     ] });
     expect(v.kind === "ready" && v.rows.map((r) => [r.kind, r.id])).toEqual([["deadline", id(2)], ["consultation", id(1)]]);
     expect(v.kind === "ready" && v.rows[1]!.label).toBe("Konzultacije (zatražene)");
+  });
+
+  it("keeps a valid leap day when other entries have impossible calendar values", () => {
+    const v = keyDatesView({ kind: "ready", dates: [
+      { id: id(1), kind: "deadline", at: "2026-04-31T12:00:00.000Z" },
+      { id: id(2), kind: "deadline", at: "2026-12-01T24:00:00.000Z" },
+      { id: id(3), kind: "deadline", at: "2028-02-29T10:00:00.000Z" },
+    ] });
+    expect(v.kind === "ready" && v.rows.map(row => row.when)).toEqual(["29. 2. 2028. u 11:00"]);
   });
 
   it("shows no duration, no count and no time left anywhere", () => {
@@ -66,7 +75,7 @@ describe("MK-13: days to go or gone, by Zagreb calendar day", () => {
   it("puts today's dates ahead, never among the missed ones", () => {
     const view = keyDatesView({ kind: "ready", dates: [
       { id: "a", kind: "deadline", at: "2026-12-01T08:00:00.000Z" },
-      { id: "b", kind: "milestone", at: "2026-11-30T08:00:00.000Z", title: "Izmišljena etapa" },
+      { id: "b", kind: "milestone", at: "2026-11-30T08:00:00.000Z", title: "Ogledna etapa" },
     ] });
     if (view.kind !== "ready") throw new Error("ready expected");
     const line = timelineOf(view.rows, noon);

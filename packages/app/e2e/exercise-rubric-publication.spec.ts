@@ -5,13 +5,14 @@ import { skipGuide } from "./fixtures/guide";
 import { openWorkFolds } from "./fixtures/folds";
 import { exercisePublicationHr as teacher } from "../src/host/teacher/work/rubric/messages.hr";
 import { publishedExerciseRubricHr as student } from "../src/host/student/rubric/messages.hr";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const ASSIGNMENT = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c5a";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d5a";
 const DOCUMENT = "dokument-izmisljene-vjezbe-1";
 const definitionPath = "/rubric-publication/definition";
 const DUE = "2099-12-15T22:59:00.000Z";
-const NOTE = "Izmišljena privatna bilješka.";
+const NOTE = "Ogledna privatna bilješka.";
 const FEEDBACK = "Dopuni opis svojeg postupka.";
 const criteria = [{
   id: "tema", title: "Tema vježbe", levels: [
@@ -33,12 +34,12 @@ async function teacherRoutes(page: Page, isPractice: boolean) {
   await page.route("**/api/v1/profile/interface-locale", (route) => route.fulfill({ json: { locale: null } }));
   await page.route("**/api/v1/teacher/access", (route) => route.fulfill({ json: { access: "allowed", scope: "a".repeat(64) } }));
   await page.route("**/api/v1/teacher/works/*", (route) => route.fulfill({ json: {
-    documentId: new URL(route.request().url()).pathname.split("/").at(-1), studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Izmišljena",
+    documentId: new URL(route.request().url()).pathname.split("/").at(-1), studentId: "aaaaaaaa-0000-4000-8000-000000000001", studentName: "Ivana Ogledna",
     assignmentId: ASSIGNMENT, state: "predano", prevDocumentId: null, nextDocumentId: null,
   } }));
   await page.route("**/api/v1/institution/assignments/" + ASSIGNMENT, (route) => route.fulfill({ json: {
-    assignmentId: ASSIGNMENT, courseId: COURSE, versionNo: 2, title: "Izmišljena vježba",
-    instructions: "Izmišljena uputa za vježbu.", workType: "seminar_paper",
+    assignmentId: ASSIGNMENT, courseId: COURSE, versionNo: 2, title: "Ogledna vježba",
+    instructions: "Ogledna uputa za vježbu.", workType: "seminar_paper",
     opensAt: "2026-10-01T06:00:00.000Z", dueAt: DUE, isPractice,
     aiPolicy: "prohibited", aiPurposes: [], evidenceProfile: "basic", importAllowed: false, wordMin: null, wordMax: null,
   } }));
@@ -177,12 +178,12 @@ test("nastavnik seminarske grupe objavljuje za rad iz svoje grupe", async ({ pag
 async function studentRoutes(page: Page, workKind: "text" | "spreadsheet" | "slides",
   assignmentId = ASSIGNMENT, workState: "in_progress" | "submitted" = "in_progress") {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
-    role: "student", institution: { displayName: "Izmišljeni fakultet" },
+    role: "student", institution: { displayName: "Ogledni fakultet" },
     journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-vjezba",
   } }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses: [{
-    id: COURSE, name: "Izmišljeni kolegij", assignments: [{
-      id: assignmentId, title: "Izmišljeni rad", dueAt: DUE, noticeFirst: false,
+    id: COURSE, name: "Ogledni kolegij", assignments: [{
+      id: assignmentId, title: "Ogledni rad", dueAt: DUE, noticeFirst: false,
       documentKind: workKind === "slides" ? "slides" : "text", workKind,
     }],
   }] } }));
@@ -215,7 +216,7 @@ test("student provjerava objavu po identifikatoru rada, uz ponovni pokušaj i pr
       publication: state === "empty" ? null : { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, publishedAt, criteria },
     } });
   });
-  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.getByText(student.unavailable, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: student.heading })).toHaveCount(0);
   state = "ready";
@@ -251,10 +252,10 @@ test("student vidi objavljenu povratnu informaciju uz upute tekstualnog rada", a
     return route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels: [], feedback: FEEDBACK, criteria, publishedAt } } });
   });
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+  await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
@@ -273,12 +274,12 @@ test("student vidi povratnu informaciju za prezentaciju bez zastavice u popisu z
   } }));
   await page.route("**/api/v1/works/" + DOCUMENT + "/rubric-publication", (route) =>
     route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
-  await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+  await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
   await expect(page.getByLabel("Uređivač slajdova").first()).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });
 
-test("student čita povratnu informaciju za dokument iz potvrde predaje", async ({ page }) => {
+for (const width of [1280, 400]) test(`student čita povratnu informaciju za dokument iz potvrde predaje (${width}px)`, async ({ page }) => {
   const confirmedAssignment = "00000000-0000-4000-8000-0000000000a1";
   const confirmedDocument = "izmisljeni-rad-predaje-0001";
   const receipt = vectors.find(({ route, name }) => route === "student.submission.get" && name === "potvrdeno")?.response?.body;
@@ -288,7 +289,10 @@ test("student čita povratnu informaciju za dokument iz potvrde predaje", async 
     route.fulfill({ json: receipt }));
   await page.route("**/api/v1/works/" + confirmedDocument + "/rubric-publication", (route) =>
     route.fulfill({ json: { publication: { rubricVersion: 3, selectedLevels, feedback: FEEDBACK, criteria, publishedAt } } }));
-  await page.goto("/aplikacija/rad/" + confirmedAssignment);
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto("/aplikacija/student/radni-prostor/" + confirmedAssignment);
+  // The shared submitted workspace keeps published feedback in Pregled; Provjera opens it at both widths.
+  await page.getByRole("button", { name: "Provjera", exact: true }).click();
   await expect(page.getByRole("heading", { name: student.heading })).toBeVisible();
   await expect(page.getByText(FEEDBACK, { exact: true })).toBeVisible();
 });
@@ -321,7 +325,7 @@ for (const locale of ["hr", "en"] as const) {
         rubricVersion: 0, criteria: null, selectedLevels: [{ criterionId: "topic", level: 0 }],
         feedback: FEEDBACK, publishedAt,
       } } }));
-    await page.goto("/aplikacija/rad/" + ASSIGNMENT);
+    await page.goto("/aplikacija/student/radni-prostor/" + ASSIGNMENT);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     const card = page.getByRole("region", { name: copy.student, exact: true });
     await expect(card.getByText(copy.criterion, { exact: true })).toBeVisible();

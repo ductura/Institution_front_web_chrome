@@ -9,7 +9,7 @@ import { publishHr } from "../src/host/teacher/publish/messages.hr";
 const { courses: [course, otherCourse] } = JSON.parse(
   readFileSync(new URL("./fixtures/teacher.json", import.meta.url), "utf8"),
 )["teacher.courses.get"];
-const title = "Izmišljena prekinuta objava";
+const title = "Ogledna prekinuta objava";
 const otherKey = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c10";
 const savedId = "3a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c02";
 const coursesPath = "/api/v1/teacher/courses";
@@ -18,7 +18,7 @@ const post = "POST " + postPath;
 
 const teacherSession = {
   roles: ["teacher"],
-  institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+  institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
   displayName: null,
   journalScope: "a".repeat(64),
   sessionTag: "b".repeat(64),
@@ -42,6 +42,12 @@ function writesOf(page: Page) {
   const writes: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
+    // This batch lookup is read-only. Count any other payload or method as a write.
+    if (path === "/api/v1/teacher/assignment-submissions" && request.method() === "POST") {
+      const query = request.postDataJSON();
+      if (query && Object.keys(query).length === 1 && Array.isArray(query.assignmentIds) &&
+          query.assignmentIds.length > 0 && query.assignmentIds.every((id: unknown) => typeof id === "string")) return;
+    }
     if (path.startsWith("/api/v1/") && ["POST", "PUT", "PATCH", "DELETE"].includes(request.method())) {
       writes.push(request.method() + " " + path);
     }
@@ -155,6 +161,8 @@ for (const interruption of ["lost reply", "reload before reply"] as const) {
 
 for (const navigation of ["update query", "change recovery ID", "leave the page"] as const) {
   test("a delayed recovery check respects navigation: " + navigation, async ({ page }) => {
+    // Keep this sample open while testing navigation. The real timers for the delayed request still run.
+    await page.clock.setFixedTime(new Date("2026-11-06T12:00:00Z"));
     const recoveryId = "delayed-recovery";
     const assignment = { ...course.assignments[0], id: savedId, title, requestKey: otherKey };
     const storageKey = "ductura.nastavnik.prekinuta-objava." + JSON.stringify([
@@ -177,12 +185,14 @@ for (const navigation of ["update query", "change recovery ID", "leave the page"
       await route.fulfill({ json: { courses: [{ ...course, assignments: [assignment] }, otherCourse] } });
     });
 
-    const listPath = "/aplikacija/nastavnik";
+    const listPath = "/aplikacija/nastavnik/moji-kolegiji";
     const recoveryQuery = new URLSearchParams({
       objava: "prekinuta", kolegij: course.id, pokusaj: recoveryId, zadatak: title, prikaz: "stari",
     });
     const recoveryPath = listPath + "?" + recoveryQuery + "#staro";
     await page.goto(recoveryPath);
+    await page.getByText("Upravljanje kolegijima", { exact: true }).click();
+    await page.getByRole("button", { name: "Proširi sve" }).click();
     // The home lists compact course cards (Daniel 9. 12.): the task shows as its course's next deadline.
     await expect(page.getByText("Sljedeći rok: " + assignment.title, { exact: true })).toBeVisible();
 
@@ -359,7 +369,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
     await expect(settings).toHaveCount(0);
 
     const query = new URLSearchParams({ objava: "prekinuta", kolegij: course.id, pokusaj: attemptId, zadatak: title });
-    await page.goto("/aplikacija/nastavnik?" + query);
+    await page.goto("/aplikacija/nastavnik/moji-kolegiji?" + query);
     await page.getByRole("button", { name: facts.check, exact: true }).click();
     await expect(page.getByText(facts.checkedUnknown, { exact: true })).toBeVisible();
     await expect(page.getByText(facts.interruptedTitle(title), { exact: true })).toHaveCount(0);
@@ -390,6 +400,7 @@ test("recovery requires the same confirmed account and sign-in after switching a
 test("publish waits for a verified session before sending POST", async ({ page }) => {
   const writes = writesOf(page);
   await page.route("**" + coursesPath, (route) => route.fulfill({ json: { courses: [course, otherCourse] } }));
+  await page.route(`**/api/v1/teacher/assignments/${savedId}/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   await page.route("**" + postPath, (route) => route.fulfill({ status: 201, json: { id: savedId } }));
   await fillForm(page);
   await page.getByRole("button", { name: "Pregled i objava" }).click();
@@ -413,8 +424,8 @@ test("publish waits for a verified session before sending POST", async ({ page }
 
   profile = "verified";
   await button.click();
-  await expect(page).toHaveURL("/aplikacija/nastavnik");
-  expect(writes).toEqual([post]);
+  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
+  expect(writes).toEqual([post, `PUT /api/v1/teacher/assignments/${savedId}/declaration-required`]);
   console.log("NAS session fail-safe: 503 and unverified session sent zero POSTs; verified retry sent one");
 });
 

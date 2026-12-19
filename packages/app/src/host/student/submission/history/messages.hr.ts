@@ -1,6 +1,8 @@
 // NF-3 PR-15 (E-11c): "Moje predaje", in the words of the prototype (INVENTAR-student §E-11c).
 export const historyText = {
   title: "Moje predaje",
+  version: "Verzija teksta V{n}",
+  empty: "U povijesti još nema zabilježenih predaja.",
   attempt: "Predaja {n}, {at}",
   afterDeadline: ", nakon roka",
   current: "Trenutno važeća predaja.",

@@ -1,17 +1,19 @@
 "use client";
 
-import { Button, Card, DataTable, Select, PageFrame, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, PageFrame, SegmentedControl, Select, StatTile, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { useHost } from "../../context";
+import pageStyles from "../operator-page.module.css";
 import { liveSessionsMessages as t } from "./messages.hr";
 import { createPoller, type Poller } from "./poller";
 import { readLiveSessions, scopeOf, type LiveRole, type LiveSessionsData, type LiveState, type Scope } from "./read";
 import styles from "./sessions-live.module.css";
-import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleCounts, ROLES, sessionRows, visibleSessions, type Filter, type SessionRow } from "./view";
+import { ALL, announcement, effectiveFilter, institutionChoice, noMatchText, roleBars, roleChoices, sessionRows, sessionTiles, visibleSessions, type Filter, type SessionRow } from "./view";
 
 const number = new Intl.NumberFormat("hr-HR");
 const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
+const clock = new Intl.DateTimeFormat("hr-HR", { timeStyle: "medium", timeZone: "Europe/Zagreb" });
 const at = (iso: string) => <time dateTime={iso}>{date.format(new Date(iso))}</time>;
 
 const columns: DataTableColumn<SessionRow>[] = [
@@ -22,33 +24,58 @@ const columns: DataTableColumn<SessionRow>[] = [
   { id: "lastSeenAt", header: t.lastSeenAt, cell: (row) => at(row.lastSeenAt) },
   { id: "duration", header: t.duration, cell: (row) => row.duration },
 ];
-const institutionColumns = columns.filter((column) => column.id !== "institution");const roleOptions = [{ value: ALL, label: t.allRoles }, ...ROLES.map((role) => ({ value: role, label: t.roles[role] }))];
+const institutionColumns = columns.filter((column) => column.id !== "institution");
+
+/**
+ * Sessions by role as level bars: six roles with long names read best side by side on every width,
+ * a phone included. Each row says its name and number in text; the bar only repeats the number.
+ */
+function RoleBars({ data }: { data: LiveSessionsData }) {
+  const bars = roleBars(data);
+  const top = Math.max(1, ...bars.map((bar) => bar.value));
+  return (
+    <Card title={t.barsTitle} level={2}>
+      <ul className={styles.bars}>
+        {bars.map((bar) => (
+          <li key={bar.id} className={styles.bar}>
+            <span className={styles.barName}>{bar.label}</span>
+            <span className={styles.track} aria-hidden="true">
+              {bar.value > 0 && <span className={styles.fill} data-role={bar.id} style={{ inlineSize: `${(bar.value / top) * 100}%` }} />}
+            </span>
+            <span className={styles.barValue}>{number.format(bar.value)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
 
 function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: LiveSessionsData; filter: Filter; setFilter: (next: Filter) => void }) {
   const institution = institutionChoice(scope, data, filter.institution);
   const rows = visibleSessions(data.sessions, effectiveFilter(scope, { role: filter.role, institution: institution.value }));
   return (
     <>
-      <Card title={t.countsTitle} level={2}>
-        <dl className={styles.counts}>
-          <div><dt>{t.total}</dt><dd>{number.format(data.total)}</dd></div>
-          {roleCounts(data).map((entry) => <div key={entry.role}><dt>{entry.label}</dt><dd>{number.format(entry.sessions)}</dd></div>)}
-        </dl>
-      </Card>
+      <div className={pageStyles.tiles}>
+        {sessionTiles(scope, data).map((tile) => <StatTile key={tile.id} level={2} title={tile.title} value={number.format(tile.value)} detail={tile.detail} />)}
+      </div>
+      <RoleBars data={data} />
       {data.total === 0 && data.sessions.length === 0
         ? <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />
         : (
           <Card title={t.sessionsTitle} level={2}>
             <div className={styles.filters}>
-              <Select label={t.filterRole} options={roleOptions} value={filter.role}
-                onChange={(event) => setFilter({ ...filter, role: event.target.value as LiveRole | typeof ALL })} />
-              <Select label={t.filterInstitution} options={institution.options} value={institution.value} disabled={institution.locked}
-                hint={institution.locked ? t.lockedHint : undefined}
-                onChange={(event) => setFilter({ ...filter, institution: event.target.value })} />
+              <div className={styles.capsule}>
+                <SegmentedControl slide label={t.filterRole} options={roleChoices(data, filter.role)} value={filter.role}
+                  onChange={(value) => setFilter({ ...filter, role: value as LiveRole | typeof ALL })} />
+              </div>
+              {!institution.locked && (
+                <Select label={t.filterInstitution} options={institution.options} value={institution.value}
+                  onChange={(event) => setFilter({ ...filter, institution: event.target.value })} />
+              )}
             </div>
-            <p>{t.shown.replace("{shown}", String(rows.length)).replace("{loaded}", String(data.sessions.length))}</p>
+            <p className={styles.muted}>{t.shown.replace("{shown}", String(rows.length)).replace("{loaded}", String(data.sessions.length))}</p>
             <DataTable caption={t.table} columns={scope === "institution" ? institutionColumns : columns} rows={sessionRows(rows, data)} rowKey={(row) => row.key} empty={noMatchText(data)} />
-            {data.next !== null && <p>{t.truncated.replace("{count}", String(data.sessions.length))}</p>}
+            {data.next !== null && <p className={styles.muted}>{t.truncated.replace("{count}", String(data.sessions.length))}</p>}
           </Card>
         )}
     </>
@@ -56,10 +83,11 @@ function Sessions({ scope, data, filter, setFilter }: { scope: Scope; data: Live
 }
 
 /**
- * WEB-OP-SESIJE-UZIVO: the live sessions for the operator (every institution, ops.sessions-live.get)
- * and the faculty's administrator (their own, institution.sessions-live.get). The page reads again
- * every 15 seconds while the tab is visible, one read at a time, and says a changed total once through
- * a polite live region. Who may read what is the server's; the page only picks the door by the role.
+ * WEB-OP-SESIJE-UZIVO, OP-EKRAN-SESIJE: the live sessions for the operator (every institution,
+ * ops.sessions-live.get) and the faculty's administrator (their own, institution.sessions-live.get).
+ * The page reads again every 15 seconds while the tab is visible, one read at a time, and says a
+ * changed total once through a polite live region. Who may read what is the server's; the page only
+ * picks the door by the role.
  */
 export default function LiveSessionsPage() {
   const { role } = useHost();
@@ -92,18 +120,20 @@ export default function LiveSessionsPage() {
   const refresh = () => { void poller.current?.refresh(); };
 
   return (
-    <section className="page" data-role={role ?? undefined} data-e2="live-sessions" data-scope={scope}>
+    <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="live-sessions" data-scope={scope}>
       <PageFrame title={t.title} lede={<>{t.lead}{scope === "institution" ? ` ${t.leadInstitution}` : ""}</>}>
         <div role="status" aria-live="polite" aria-atomic="true" className="visually-hidden">{said}</div>
-        <div className={styles.toolbar}>
-          <Button tone="secondary" onClick={refresh} busy={busy} busyLabel={t.refreshing}>{t.refresh}</Button>
-          {view.kind === "ready" && <p>{t.asOf} {at(view.data.asOf)}</p>}
-        </div>
-        <p>{view.kind === "denied" ? t.autoRefreshStopped : t.autoRefresh}</p>
         {view.kind === "loading" && <Card title={t.countsTitle} level={2} busy />}
         {view.kind === "denied" && <Card title={t.countsTitle} level={2} error={t.denied} />}
         {view.kind === "unavailable" && <Card title={t.countsTitle} level={2} error={t.unavailable} />}
         {view.kind === "ready" && <Sessions scope={scope} data={view.data} filter={filter} setFilter={setFilter} />}
+        <div className={styles.actions}>
+          <Button tone="secondary" onClick={refresh} busy={busy} busyLabel={t.refreshing}>{t.refresh}</Button>
+          <p className={styles.muted}>
+            {view.kind === "ready" && <>{t.asOf} <time dateTime={view.data.asOf}>{clock.format(new Date(view.data.asOf))}</time>. </>}
+            {view.kind === "denied" ? t.autoRefreshStopped : t.autoRefresh}
+          </p>
+        </div>
       </PageFrame>
     </section>
   );

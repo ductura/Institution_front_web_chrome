@@ -1,0 +1,58 @@
+/* The search's place in the rail: the same row as the bell beside it (NotificationBell.module.css). */
+.button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: var(--jc, flex-start);
+  gap: var(--gap, 10px);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--row, var(--target, 44px));
+  padding: var(--space-1, 4px) var(--pad-x, 10px);
+  border: 0;
+  border-radius: var(--radius-control, 10px);
+  background: transparent;
+  color: var(--ink-2);
+  font: 400 var(--fs-ui, 14px) / 1.2 var(--ff-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.art {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.label {
+  display: block;
+  min-width: 0;
+  max-width: var(--lab-max, 100%);
+  overflow: hidden;
+  opacity: var(--lab-op, 1);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Narrow screens: the top row holds the search as an icon, like the bell beside it. */
+@media (max-width: 640.98px) {
+  .button {
+    width: auto;
+    min-width: var(--target, 44px);
+    justify-content: center;
+  }
+
+  .label {
+    display: none;
+  }
+}

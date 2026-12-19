@@ -2,6 +2,8 @@
 // that the shared catalogue does not carry; everything else is read from it.
 export const enrolText = {
   cardTitle: "Upis kodom",
+  // STU-UPIS-GRESKE: the field's example, the same as on the home page's code form.
+  codePlaceholder: "KOD-KOLEGIJA",
   sendingStatus: "Upisivanje u kolegij…",
   alreadyEnrolled: "Već ste upisani u ovaj kolegij.",
   openAssignment: "Otvori zadatak",
@@ -11,6 +13,13 @@ export const enrolText = {
 
 export const noticeText = {
   ruleByTeacher: "Pravilo je postavio nastavnik kolegija.",
+  // AI-RAZINA-OBAVIJEST-IME: the notice names the version's tool rule itself, not only its purposes; words as the editor's
+  // "Pravila za ovaj zadatak" card (editor/assistant-rules), so the student reads the same rule before and while writing.
+  level: {
+    prohibited: "Razina: alati nisu dopušteni.",
+    partially_allowed: "Razina: alati su djelomično dopušteni.",
+    encouraged: "Razina: alati su dopušteni.",
+  },
   ruleByMentor: "Pravilo je postavio {mentor}.",
   course: "Kolegij: {course}.",
   differsFromFaculty: "Razlikuje se od pravila fakulteta.",

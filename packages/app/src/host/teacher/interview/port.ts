@@ -1,11 +1,11 @@
 // The teacher's port of the interview preparation (WEB-1530). The page talks only to this port;
 // the real one answers through src/client, the fake one through memory.
-import type { InterviewAppointmentInput, InterviewOutcome, InterviewPreparation, InterviewQuestion } from "../../../../../../src/client/work-interview";
+import type { InterviewAppointmentInput, InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewSuggestions } from "../../../../../../src/client/work-interview";
 import {
-  addInterviewQuestion, inviteToInterview, markInterviewHeld, readInterview, readInterviewPdf, removeInterviewQuestion, setInterviewAppointment,
+  addInterviewQuestion, inviteToInterview, markInterviewHeld, readInterview, readInterviewPdf, removeInterviewQuestion, setInterviewAppointment, suggestInterviewQuestions,
 } from "../../../../../../src/client/work-interview";
 
-export type { InterviewAppointmentInput, InterviewOutcome, InterviewPreparation, InterviewQuestion };
+export type { InterviewAppointmentInput, InterviewOutcome, InterviewPreparation, InterviewQuestion, InterviewSuggestions };
 export type InterviewPdfFile = { readonly filename: string; readonly pdfBase64: string };
 
 export interface InterviewTeacherPort {
@@ -16,6 +16,8 @@ export interface InterviewTeacherPort {
   setAppointment(documentId: string, input: InterviewAppointmentInput): Promise<InterviewOutcome<InterviewPreparation>>;
   markHeld(documentId: string, date: string): Promise<InterviewOutcome<InterviewPreparation>>;
   pdf(documentId: string): Promise<InterviewOutcome<InterviewPdfFile>>;
+  /** The assistant's suggestion; the server stores nothing (PROC-RAZGOVOR-SRV). */
+  suggest(documentId: string): Promise<InterviewOutcome<InterviewSuggestions>>;
 }
 
 export const interviewPort: InterviewTeacherPort = {
@@ -26,4 +28,5 @@ export const interviewPort: InterviewTeacherPort = {
   setAppointment: (id, input) => setInterviewAppointment(id, input),
   markHeld: (id, date) => markInterviewHeld(id, date),
   pdf: (id) => readInterviewPdf(id),
+  suggest: (id) => suggestInterviewQuestions(id),
 };

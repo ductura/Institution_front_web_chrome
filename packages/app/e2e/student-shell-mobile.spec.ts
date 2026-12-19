@@ -9,16 +9,16 @@ const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 });
-  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } } }));
+  await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "student", institution: { displayName: "Ogledni fakultet" } } }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f", name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f", name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
     json: { assignments: [{ assignmentId: ID, workState: "not_started" }] },
   }));
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
 }
 
 test("at 700 px the rail has the bell and Odjava under the avatar, with no drawer", async ({ page }) => {
@@ -39,13 +39,44 @@ test("at 390 px one row: the bell, the page's name and ⋯; Odjava under ⋯; a 
   await expect(page.getByRole("link", { name: "Kako Ductura radi" })).toBeHidden();
   const bar = await page.locator("aside").boundingBox();
   expect(bar?.height).toBeLessThanOrEqual(57);
-  const row = page.getByRole("listitem").filter({ hasText: "Izmišljeni seminar" });
+  const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" });
   await expect(row.getByRole("link")).toHaveCount(1);
-  // Besides the one link a row has only its instructions toggle and the pin (Daniel 4. 12.).
   await expect(row.getByRole("button")).toHaveCount(2);
-  await expect(row.getByRole("button", { name: /^Upute zadatka/ })).toHaveCount(1);
+  const instructions = row.getByRole("button", { name: /^Upute i plan zadatka/ });
+  const title = row.getByText("Ogledni seminar", { exact: true });
+  await title.click();
+  await expect(instructions).toHaveAttribute("aria-expanded", "true");
+  await expect(row.getByLabel("Novi korak")).toBeVisible();
+  await instructions.click();
+  await expect(row.getByLabel("Novi korak")).toHaveCount(0);
+  await instructions.press("Enter");
+  await expect(row.getByLabel("Novi korak")).toBeVisible();
+  await title.click();
+  await expect(instructions).toHaveAttribute("aria-expanded", "false");
+  await expect(row.getByLabel("Novi korak")).toHaveCount(0);
   await menu.click();
   // Inside the open drawer the person sits at the foot and opens the account menu with Odjava.
   await openAccountMenu(page);
   await expect(page.getByRole("button", { name: "Odjava", exact: true })).toBeVisible();
+});
+
+test("a long plan step leaves the date and remove controls accessible on a small phone", async ({ page }) => {
+  await open(page, 320);
+  const row = page.getByRole("listitem").filter({ hasText: "Ogledni seminar" }).first();
+  await row.getByText("Ogledni seminar", { exact: true }).click();
+  const input = row.getByLabel("Novi korak");
+  const task = "Provjeriti sve bilješke i izvore za završni dio seminara";
+  await input.fill(task);
+  await input.press("Enter");
+  const label = row.getByText(task, { exact: true });
+  const date = row.getByLabel("Dan rada za korak: " + task);
+  const remove = row.getByRole("button", { name: "Ukloni korak: " + task });
+  await expect(date).toBeVisible();
+  const [textBox, dateBox, removeBox] = await Promise.all([label.boundingBox(), date.boundingBox(), remove.boundingBox()]);
+  expect(textBox!.y + textBox!.height).toBeLessThanOrEqual(dateBox!.y);
+  expect(dateBox!.x + dateBox!.width).toBeLessThanOrEqual(removeBox!.x);
+  expect(removeBox!.x + removeBox!.width).toBeLessThanOrEqual(320);
+  expect(Math.min(dateBox!.height, removeBox!.height)).toBeGreaterThanOrEqual(44);
+  await remove.click();
+  await expect(input).toBeFocused();
 });

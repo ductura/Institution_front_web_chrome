@@ -33,12 +33,6 @@
 }
 
 /* Buttons that close a page, under the cards. */
-.centre {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
 
 /* Several cards one under the other (a tab of the review). */
 .cards {

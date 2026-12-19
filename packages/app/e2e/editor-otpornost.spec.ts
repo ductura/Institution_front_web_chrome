@@ -25,7 +25,7 @@ for (const node of manuscript.nodes) {
 
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
-type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour };
+type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -96,7 +96,7 @@ async function serve(page: Page, server: Server) {
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
-    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
+    if (path === "/api/v1/me") return route.fulfill({ json: { role: "student", displayName: server.displayName, institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG } });
     const response = fake.answer("student", request.method(), path, request.postData());
     if (response === "hang") return;
     if (path !== "/api/v1/evidence/open") return route.fulfill(response);
@@ -140,13 +140,37 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
 
+test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
+  const server = newServer();
+  const author = "Iva Ogledna";
+  const sentence = "Sintetična rečenica za provjeru potpisa rada.";
+  server.displayName = author;
+  await serve(page, server);
+  const editor = await open(page);
+  const sheet = page.locator("main > .sheet");
+  await expect(sheet.getByText(author, { exact: true })).toBeVisible();
+  await expect(editor).not.toContainText(author);
+  await typeAtEnd(page, sentence);
+  await expect.poll(received(server, sentence), { timeout: 30_000 }).toBe(true);
+  expect(server.commits.some((bytes) => textOf(bytes).includes(author))).toBe(false);
+
+  // The account no longer supplies a display name. The text is still there after reopening.
+  server.displayName = null;
+  await page.reload();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(editor).toContainText(sentence, { timeout: 15_000 });
+  await expect(sheet).not.toContainText(author);
+  await expect(sheet).toContainText("Ogledni fakultet");
+});
+
 test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const BEFORE = "Izmišljena rečenica prije prekida veze";
-  const DURING = "Izmišljena rečenica tijekom prekida veze";
-  const AFTER = "Izmišljena rečenica nakon povratka veze";
+  const BEFORE = "Sintetična rečenica prije prekida veze";
+  const DURING = "Sintetična rečenica tijekom prekida veze";
+  const AFTER = "Sintetična rečenica nakon povratka veze";
 
   await typeAtEnd(page, BEFORE);
   await expect.poll(received(server, BEFORE), { timeout: 30_000 }).toBe(true);
@@ -177,8 +201,8 @@ test("the sign-in ends while typing: the text stays on the page and on the devic
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const FIRST = "Izmišljena prva rečenica prije isteka prijave";
-  const LATER = "Izmišljena rečenica nakon isteka prijave";
+  const FIRST = "Sintetična prva rečenica prije isteka prijave";
+  const LATER = "Sintetična rečenica nakon isteka prijave";
 
   await typeAtEnd(page, FIRST);
   await expect.poll(received(server, FIRST), { timeout: 30_000 }).toBe(true);
@@ -211,15 +235,15 @@ test("the sign-in ends while typing: the text stays on the page and on the devic
   await expect(signedIn).toContainText(LATER, { timeout: 15_000 });
   await signedIn.focus();
   await page.keyboard.press("Control+End");
-  await page.keyboard.type(" Izmišljena završna rečenica.");
-  await expect.poll(received(server, FIRST, LATER, "Izmišljena završna rečenica."), { timeout: 30_000 }).toBe(true);
+  await page.keyboard.type(" Sintetična završna rečenica.");
+  await expect.poll(received(server, FIRST, LATER, "Sintetična završna rečenica."), { timeout: 30_000 }).toBe(true);
 });
 
 test("a reload while the server has not answered brings the text back from the device, and it is not doubled", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
   const editor = await open(page);
-  const SENTENCE = "Izmišljena rečenica koja preživi ponovno učitavanje";
+  const SENTENCE = "Sintetična rečenica koja preživi ponovno učitavanje";
 
   // The server is unreachable for this page: the text is only on the device when the reload comes.
   await context.setOffline(true);
@@ -229,6 +253,16 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   expect(server.commits.some((d) => textOf(d).includes(SENTENCE))).toBe(false);
 
+  // Reconnecting can otherwise let the old page finish the commit during
+  // navigation. Only the new page should receive a receipt in this scenario.
+  let navigated = false;
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) navigated = true;
+  });
+  await page.route("**/api/v1/evidence/commit", (route) => {
+    if (navigated) return route.fallback();
+    // An unanswered request from the old page is cancelled on reload.
+  });
   await context.setOffline(false);
   await page.reload();
   const reopened = page.locator('.ProseMirror[contenteditable="true"]').first();
@@ -237,6 +271,7 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(reopened).toContainText(SENTENCE, { timeout: 15_000 });
   // The waiting change goes out now, once.
   await expect.poll(received(server, SENTENCE), { timeout: 30_000 }).toBe(true);
+  expect(server.commits.filter((d) => textOf(d).includes(SENTENCE))).toHaveLength(1);
   await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
   expect((await reopened.innerText()).split(SENTENCE)).toHaveLength(2);
 
@@ -252,7 +287,7 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   const server = newServer();
   await serve(page, server);
   const first = await open(page);
-  const IN_FIRST = "Izmišljena rečenica iz prve kartice";
+  const IN_FIRST = "Sintetična rečenica iz prve kartice";
   await typeAtEnd(page, IN_FIRST);
   await expect.poll(received(server, IN_FIRST), { timeout: 30_000 }).toBe(true);
   const sent = server.commits.length;
@@ -261,20 +296,20 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   const second = await context.newPage();
   await serve(second, server);
   await second.goto(`/aplikacija${work.path}`);
-  await expect(second.getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
+  await expect(second.locator("header[data-one-bar]").getByText("Otvoreno u drugoj kartici, samo čitanje")).toBeVisible({ timeout: 20_000 });
   await expect(second.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/)).toBeVisible();
   await skipGuide(second);
   const other = second.locator('.ProseMirror').first();
   await expect(other).toHaveAttribute("contenteditable", "false");
   await expect(second.getByText(/Zadnje spremanje na poslužitelju:/)).toBeVisible();
   await other.click();
-  await second.keyboard.type(" Izmišljena rečenica koja se ne smije spremiti");
+  await second.keyboard.type(" Sintetična rečenica koja se ne smije spremiti");
   await second.waitForTimeout(3_000);
   expect(server.commits).toHaveLength(sent);
   await expect(other).not.toContainText("koja se ne smije spremiti");
 
   // The first tab is untouched and keeps working; closing the second changes nothing in the text.
-  const MORE = "Izmišljena daljnja rečenica prve kartice";
+  const MORE = "Sintetična daljnja rečenica prve kartice";
   await first.focus();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(` ${MORE}`);

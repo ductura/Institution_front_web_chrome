@@ -17,6 +17,17 @@ describe("VIZ scenarios of the fake server", () => {
     expect(() => imeScenarija("nepoznat")).toThrow(/VIZ_SCENARIJ/);
   });
 
+  it("OPER-PREKIDAC: every scenario's app runs, so the entry screen leaves every screen", () => {
+    for (const scenarij of SCENARIJI) {
+      for (const role of [null, "student", "network_engineer"] as const) {
+        const r = generatedServer(scenarij).answer(role, "GET", "/api/v1/app-state");
+        expect(r, `${scenarij} ${role}`).not.toBe("hang");
+        expect((r as Answer).status, `${scenarij} ${role}`).toBe(200);
+        expect(body(r), `${scenarij} ${role}`).toMatchObject({ state: "running" });
+      }
+    }
+  });
+
   it("the date is fixed to the prototype's today, 5. 11. 2026.", () => {
     expect(new Date(FIKSNI_DATUM).toISOString()).toBe("2026-11-05T22:59:00.000Z");
   });
@@ -113,4 +124,23 @@ describe("the assignment's rhythm switch", () => {
     const r = body(generatedServer("puno").answer("teacher", "GET", `/api/v1/teacher/assignments/${T1}/input-rhythm`));
     expect(r.source).toBe("course");
   });
+});
+
+it("remembers course rhythm changes, isolates courses and respects task overrides until reset", () => {
+  const demo = generatedServer("puno");
+  const [a, b] = body(demo.answer("teacher", "GET", "/api/v1/teacher/courses")).courses;
+  const course = (id: string) => `/api/v1/teacher/courses/${id}/input-rhythm`;
+  const task = `/api/v1/teacher/assignments/${T1}/input-rhythm`;
+  const read = (url: string) => body(demo.answer("teacher", "GET", url));
+  const set = (url: string, enabled: boolean) => body(demo.answer("teacher", "PUT", url, JSON.stringify({ enabled })));
+  expect(set(course(a.id), true).enabled).toBe(true);
+  expect(read(task)).toMatchObject({ enabled: true, source: "course" });
+  expect(read(course(b.id)).enabled).toBe(false);
+  expect(set(task, false)).toMatchObject({ enabled: false, source: "assignment" });
+  set(course(a.id), false);
+  set(course(a.id), true);
+  expect(read(task).enabled).toBe(false);
+  expect(body(demo.answer("teacher", "DELETE", task))).toMatchObject({ enabled: true, source: "course" });
+  expect(set(course(a.id), false).enabled).toBe(false);
+  expect(read(task).enabled).toBe(false);
 });

@@ -1,0 +1,118 @@
+import { test, expect } from "./fixtures/test";
+import { settle } from "./a11y/check";
+import { serveReplay } from "./fixtures/replay-annotations";
+import { buildRecordV4, type V4Edit, V4_DOCUMENT_ID, V4_START_JCS } from "../../../src/client/replay-record/replay-record-v4.fixture";
+
+// One segment per writing session, supplied by the replay API fixture.
+// 300 words per paragraph approximates a printed page, not an actual page count.
+function section(number: number): V4Edit {
+  return state => {
+    const tr = state.tr;
+    if (number > 1) tr.split(state.doc.content.size - 1, 1, [{
+      type: state.schema.nodes.paragraph!, attrs: { nodeId: "cccccccc-cccc-4ccc-8ccc-" + String(number).padStart(12, "0") },
+    }]);
+    const heading = "Poglavlje" + String(number).padStart(3, "0");
+    return tr.insertText(heading + " " + "vrt ".repeat(299), tr.doc.content.size - 1);
+  };
+}
+
+for (const count of [100, 300]) {
+  test("reconstructs " + count * 300 + " words across " + count + " sessions", async ({ page }) => {
+    test.setTimeout(300_000);
+    const started = Date.now();
+    const record = await buildRecordV4(Array.from({ length: count }, (_, i) => [section(i + 1)]));
+    expect(record.ends.at(-1)!.textContent.trim().split(/\s+/)).toHaveLength(count * 300);
+    // One insertion, then a paragraph split, its identity and the text of each subsequent section.
+    const total = 1 + (count - 1) * 3;
+    const { path, seen } = await serveReplay(page, "teacher", { workId: V4_DOCUMENT_ID, total, record: {
+      startDocument: V4_START_JCS, segments: record.segments, head: record.head, resumeDocuments: {},
+    } });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const load = Date.now();
+    console.log("Prepared fixture (ms)", load - started);
+    await page.goto(path);
+    const tracks = page.locator("[data-tracks]");
+    await expect(tracks).toBeVisible({ timeout: 120_000 });
+    expect(seen.pages).toEqual(Array.from({ length: count / 2 }, (_, i) => i * 2));
+    const ready = Date.now();
+    console.log("Tracks ready (ms)", ready - load);
+    if (count === 100) {
+      // These are diagnostics, not timing thresholds. Keep the final change
+      // assertion independent of browser or machine speed.
+      const cdp = await page.context().newCDPSession(page);
+      const heapMiB = async () => {
+        await cdp.send("HeapProfiler.collectGarbage");
+        return Math.round((await cdp.send("Runtime.getHeapUsage")).usedSize / (1024 * 1024) * 10) / 10;
+      };
+      const before = await heapMiB();
+      await page.getByRole("button", { name: "Reproduciraj cijeli rad", exact: true }).click();
+      const modal = page.locator("[data-rp-window]");
+      await modal.getByLabel("Brzina", { exact: true }).selectOption("16");
+      const timing = await modal.evaluate(async (el, end) => {
+        const slider = el.querySelector<HTMLInputElement>('input[aria-label="Pomak kroz cijeli rad"]')!;
+        const start = performance.now(), intervals: number[] = [];
+        let last = start;
+        while (Number(slider.value) < end && last - start < 120000) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          const now = performance.now();
+          intervals.push(now - last);
+          last = now;
+        }
+        intervals.sort((a, b) => a - b);
+        return { elapsedMs: Math.round(last - start), frames: intervals.length,
+          over50ms: intervals.filter(f => f > 50).length,
+          p95ms: Math.round(intervals[Math.floor(intervals.length * .95)] ?? 0), step: Number(slider.value) };
+      }, total);
+      console.log({ ...timing, beforeMiB: before, afterMiB: await heapMiB() });
+      await cdp.detach();
+      expect(timing.step).toBe(total);
+      await page.keyboard.press("Escape");
+      await expect(modal).toBeHidden();
+    }
+    // Only the nearby tapes should be laid out. Scroll to a distant session
+    // and prove that its words become usable without losing keyboard focus.
+    const rows = tracks.locator("section");
+    await expect(rows).toHaveCount(count);
+    expect(await tracks.locator("button[data-i]").count()).toBeLessThan(count * 50);
+    const lastRow = rows.last();
+    await lastRow.scrollIntoViewIfNeeded();
+    const firstWord = lastRow.locator("button[data-i='0']");
+    await expect(firstWord).toHaveText("Poglavlje" + count);
+    await firstWord.focus();
+    await firstWord.press("End");
+    const lastWord = lastRow.locator("button[data-i='299']");
+    await expect(lastWord).toBeFocused();
+    await rows.first().scrollIntoViewIfNeeded();
+    await expect(lastWord).toBeFocused();
+    await tracks.getByRole("button", { name: "Istraži promjene" }).click();
+    const view = page.locator("[data-explore]");
+    await expect(view.getByLabel("Filtriraj po sesiji").locator("option")).toHaveCount(count + 1);
+    await expect(view.getByText("Sesija 1, promjena 1", { exact: true })).toBeVisible();
+    const search = view.getByRole("searchbox");
+    const query = "Poglavlje" + count;
+    const beforeSearch = Date.now();
+    await search.fill(query);
+    await expect(view.getByText("Sesija " + count + ", promjena " + total, { exact: true })).toBeVisible();
+    const found = Date.now();
+    await view.getByRole("button", { name: "Otvori u reprodukciji" }).click();
+    const player = page.locator("[data-rp-window]");
+    const slider = player.getByLabel("Pomak kroz cijeli rad");
+    await expect(slider).toHaveValue(String(total));
+    const sheet = player.getByRole("document");
+    await expect(sheet).toContainText(query);
+    const opened = Date.now();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(slider).toHaveValue(String(total));
+    await slider.press("Home");
+    await expect(sheet).toContainText("Poglavlje001");
+    await expect(sheet).not.toContainText(query);
+    await slider.press("End");
+    await expect(sheet).toContainText(query);
+    await expect(slider).toHaveValue(String(total));
+    await page.keyboard.press("Escape");
+    await expect(search).toHaveValue(query);
+    await settle(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    console.log({ count, total, searchMs: found - beforeSearch, openMs: opened - found, totalMs: Date.now() - started });
+  });
+}

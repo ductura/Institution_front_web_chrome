@@ -7,15 +7,15 @@ import { resolve } from "../../../routes";
 // WEB-V19-RECENZIJA-STUDENT: the screens are reachable: the notice of the assignment links to the list, the
 // route table opens the three paths for a student only, and each Next page mounts its screen and refuses a
 // malformed id as not found.
-const next = (rel: string) => readFileSync(join(import.meta.dirname, "../../../../app/(host)/zadatak/[id]/recenzija", rel), "utf8");
+const next = (rel: string) => readFileSync(join(import.meta.dirname, "../../../../app/(host)/student/zadatak/[id]/recenzija-radova", rel), "utf8");
 
 describe("the student's peer review is mounted", () => {
-  it("the notice links to /zadatak/<id>/recenzija", () => {
+  it("the notice links to /student/zadatak/<id>/recenzija-radova", () => {
     const source = readFileSync(join(import.meta.dirname, "../notice/NoticePage.tsx"), "utf8");
-    expect(source).toContain("/recenzija`");
+    expect(source).toContain("/recenzija-radova`");
     expect(source).toContain("peer-review-link");
   });
-  it.each(["/zadatak/a1/recenzija", "/zadatak/a1/recenzija/primljene", "/zadatak/a1/recenzija/rad/t1"])("%s opens for a student only", (path) => {
+  it.each(["/student/zadatak/a1/recenzija-radova", "/student/zadatak/a1/recenzija-radova/primljene", "/student/zadatak/a1/recenzija-radova/rad/t1"])("%s opens for a student only", (path) => {
     expect(resolve(path, "student")).toMatchObject({ kind: "page" });
     expect(resolve(path, "teacher")).not.toMatchObject({ kind: "page" });
     expect(resolve(path, null)).not.toMatchObject({ kind: "page" });

@@ -39,6 +39,8 @@ export const rehearsalMessagesHr = {
   beforeCount: "{count} {word} prije predaje",
   /** "Predaja rada" up to 640 px (INVENTAR-editor §1.2, NF2-P17). */
   submitShort: "Predaja",
+  /** The phone's button in the student package (mobile): the verb with the send icon. */
+  submitPhone: "Predaj rad",
   thing: "stvar",
   things: "stvari",
   comments: "Komentari mentora",
@@ -63,6 +65,6 @@ export const rehearsalMessagesHr = {
   thesisFormsUnavailable: "Obrasci završnog rada se trenutačno ne mogu pročitati.",
   close: "Zatvori",
   open: "Otvori",
-  print: "Kako će izgledati ispis",
+  print: "Pregledaj izvoz",
   backToRehearsal: "Natrag na probu predaje",
 } as const;

@@ -31,7 +31,7 @@ import { dismissGuide, openDemoAssignment, signInThroughPreloader } from './sist
 const ASSIGNMENT_TITLE = 'Seminarski rad: kućno kompostiranje';
 const FORMULA = String.raw`\frac{a}{b}`;
 const CODE = 'function solve(n) { return n * 2; }';
-const CAPTION = 'Udvostručenje (izmišljeni primjer)';
+const CAPTION = 'Udvostručenje (ogledni primjer)';
 // Invented tests: the first passes with CODE, the second fails (CODE returns 6, not 7).
 const TESTS = [
   { id: 'dvostruko', title: 'Dvostruko od 2', input: 2, expected: 4 },
@@ -42,11 +42,11 @@ const NOTEBOOK = {
   nbformat_minor: 5,
   metadata: { kernelspec: { name: 'javascript', display_name: 'JavaScript', language: 'javascript' } },
   cells: [
-    { cell_type: 'markdown', metadata: {}, source: ['Izmišljena bilježnica o kompostu <script>alert(1)</script>'] },
+    { cell_type: 'markdown', metadata: {}, source: ['Ogledna bilježnica o kompostu <script>alert(1)</script>'] },
     {
       cell_type: 'code', metadata: {}, execution_count: 1, source: ['const kompost = 3;\n', 'kompost * 2'],
       outputs: [
-        { output_type: 'stream', name: 'stdout', text: ['Izmišljeni ispis\n'] },
+        { output_type: 'stream', name: 'stdout', text: ['Ogledni ispis\n'] },
         { output_type: 'display_data', data: { 'text/html': ['<b>HTML izlaz se odbacuje</b>'] }, metadata: {} },
       ],
     },
@@ -70,7 +70,9 @@ async function signedInPage(browser, account) {
 /** Opens a menu of the toolbar ("Umetni") and chooses an item. */
 async function chooseFromMenu(page, menu, item) {
   await toolbarOf(page).getByRole('button', { name: menu, exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
+  // ED-OGL-4: Umetni is the sample's palette dialog, its commands are buttons.
+  if (menu === 'Umetni') await page.getByRole('dialog', { name: 'Umetni', exact: true }).getByRole('button', { name: item }).click();
+  else await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
 /**
@@ -92,7 +94,7 @@ async function chooseTechnicalProfile(page) {
 }
 
 async function openWork(page, id) {
-  await page.goto(app(`/rad/${id}`));
+  await page.goto(app(`/student/radni-prostor/${id}`));
   await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
   await dismissGuide(page);
 }
@@ -107,7 +109,7 @@ if (process.env.DUCTURA_STOG === '1') {
     test.beforeAll(async ({ browser }) => {
       const { context, page } = await signedInPage(browser, 'demo-student');
       try {
-        await expect(page).toHaveURL(new RegExp(`^${webOrigin}${app('/zadaci')}`));
+        await expect(page).toHaveURL(new RegExp(`^${webOrigin}${app('/student/moji-zadaci')}`));
         assignmentId = (await openDemoAssignment(page)).assignmentId;
       } finally {
         await context.close();
@@ -202,7 +204,7 @@ if (process.env.DUCTURA_STOG === '1') {
       }
     });
 
-    test('student uvozi izmišljenu bilježnicu: HTML izlaz je odbačen, kod se ne izvršava', async ({ page }) => {
+    test('student uvozi oglednu bilježnicu: HTML izlaz je odbačen, kod se ne izvršava', async ({ page }) => {
       test.setTimeout(120_000);
       await signInThroughPreloader(page, 'demo-student');
       await openWork(page, assignmentId);
@@ -219,7 +221,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await expect(dialog).toBeHidden();
 
       const editor = editorOf(page);
-      await expect(editor).toContainText('Izmišljeni ispis');
+      await expect(editor).toContainText('Ogledni ispis');
       await expect(editor, 'tekst <script> ostaje običan tekst').toContainText('<script>alert(1)</script>');
       await expect(editor).not.toContainText('HTML izlaz se odbacuje');
       await expect(editor.locator('script')).toHaveCount(0);
@@ -261,7 +263,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await signInThroughPreloader(page, 'demo-student');
       await openWork(page, assignmentId);
       await expect(saveChipOf(page)).toHaveText(SAVED_ON_SERVER, { timeout: 30_000 });
-      const submissionPath = app(`/rad/${assignmentId}/predaja`);
+      const submissionPath = app(`/student/radni-prostor/${assignmentId}/predaja`);
       // As in the system tests: the toolbar covers the top bar's link at small heights, so it is opened by keyboard.
       await page.getByRole('link', { name: 'Predaja rada', exact: true }).focus();
       await page.keyboard.press('Enter');

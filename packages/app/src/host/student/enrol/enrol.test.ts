@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { codeFromQuery, editorPath, enrolError, enrolErrorPlace } from "./model";
 import { enrolText, noticeText } from "./messages.hr";
+import { homeText } from "../home/messages.hr";
 
 describe("WEB-2104 upis i obavijest", () => {
   it("reads the code of ?kod as R-10 stores it", () => {
@@ -13,8 +14,8 @@ describe("WEB-2104 upis i obavijest", () => {
   });
 
   it("opens the editor of the assignment, not the pending /rad page", () => {
-    expect(editorPath("a1")).toBe("/rad/a1");
-    expect(editorPath("a/b")).toBe("/rad/a%2Fb");
+    expect(editorPath("a1")).toBe("/student/radni-prostor/a1");
+    expect(editorPath("a/b")).toBe("/student/radni-prostor/a%2Fb");
   });
 
   it("keeps the prototype wording", () => {
@@ -22,6 +23,11 @@ describe("WEB-2104 upis i obavijest", () => {
     expect(enrolText.openAssignment).toBe("Otvori zadatak");
     expect(enrolText.another).toBe("Upiši drugi kolegij");
     expect(noticeText.facultyRule).toBe("Pravilo fakulteta (FPZG čl. 8)");
+  });
+
+  it("reads the field's example from the texts, the same as the home page's code form (STU-UPIS-GRESKE)", () => {
+    expect(enrolText.codePlaceholder).toBe("KOD-KOLEGIJA");
+    expect(enrolText.codePlaceholder).toBe(homeText.codePlaceholder);
   });
 
   it("says the prototype's text under the field", () => {
@@ -58,7 +64,7 @@ describe("P-10 previše pokušaja (E-5a)", () => {
 describe("P-B1 toast s imenom kolegija (R-17)", () => {
   it("names the course and keeps the plain sentence without a name", async () => {
     const { enrolledToast } = await import("../toast/messages.hr");
-    expect(enrolledToast("Izmišljeni seminar iz ekologije grada")).toBe("Upisani ste u kolegij Izmišljeni seminar iz ekologije grada.");
+    expect(enrolledToast("Ogledni seminar iz ekologije grada")).toBe("Upisani ste u kolegij Ogledni seminar iz ekologije grada.");
     expect(enrolledToast("  ")).toBe("Upisani ste u kolegij.");
     expect(enrolledToast()).toBe("Upisani ste u kolegij.");
   });

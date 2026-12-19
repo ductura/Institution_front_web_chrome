@@ -1,15 +1,12 @@
 "use client";
 
 // HOST-S5 (graditelj, 21. 11. 2026.): the student's other pages in the host:
-// the access log (/rad/<id>/dnevnik-pristupa) and the replay (/rad/<id>/reprodukcija), read only through src/client.
+// the access log (/student/radni-prostor/<id>/dnevnik-pristupa) and the replay (.../reprodukcija), read only through src/client.
 //
-// The access log and the replay want the work (documentId); the contract has
-// no read-only route from the assignment to it, and evidence.open.post opens
-// the document, so it is never used for this (#87 c.7010793472). A submitted
-// work names its document in the signed receipt (student submission read), so
-// for it both pages read for real; a work in progress reads as unavailable,
-// a work not started as not started. Never an empty log or player in place of
-// a state.
+// Submitted work stays bound to its receipt. Replay and text origin find a draft via
+// the authenticated own-works list. Never open a document to discover its id,
+// and never use an id from a query parameter for a read.
+import { publishedDocumentIdOf } from "./published-document";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -19,7 +16,8 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf, editorWorkRead } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
-import ReplayView from "../../../../../../src/components/replay/ReplayView.tsx";
+import { useReplayEntry } from "../../teacher/n09/useReplayEntry";
+import StudentReplay from "../../teacher/n09/StudentReplay";
 import { pageHref, readAccessLogPage, type AccessLogCursor, type AccessLogRead } from "../access-log/read.ts";
 import { AccessLogDays, AccessLogUnavailable } from "../access-log/AccessLogView.tsx";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -28,15 +26,15 @@ import { studentHostHr as t } from "../i18n/messages.hr.ts";
 import { StudentDenied } from "../read/denied";
 
 import { nextPath } from "../../../bases";
+import { workPagePath, workPath, type WorkDocumentPage } from "./work-pages";
 import { hostText } from "../../../text";
 import { useHost } from "../../context";
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
 
-const workPath = (assignmentId: string) => `/rad/${encodeURIComponent(assignmentId)}`;
 
-/** What the assignment and its work allow the two pages to read. */
+/** What the assignment and its work allow each page to read. */
 export type WorkDocument =
   | { readonly kind: "invalid" }
   | { readonly kind: "notFound" }
@@ -48,20 +46,21 @@ export type WorkDocument =
 
 /**
  * The work's document, as far as the contract gives it read-only. Signed out
- * goes to AAI@EduHr back to `suffix`; a notice not yet acknowledged comes first.
+ * goes to AAI@EduHr back to `page` of this work; a notice not yet acknowledged comes first.
  */
-export function useWorkDocument(raw: string, suffix: string): WorkDocument | null {
+export function useWorkDocument(raw: string, page: WorkDocumentPage): WorkDocument | null {
   const { base } = useHost();
   const router = useRouter();
-  const [shown, setShown] = useState<WorkDocument | null>(null);
+  const [shown, setResult] = useState<{ raw: string; page: WorkDocumentPage; value: WorkDocument } | null>(null);
   useEffect(() => {
     let live = true;
+    const setShown = (value: WorkDocument) => setResult({ raw, page, value });
     const assignmentId = assignmentIdOf(raw);
     if (assignmentId === null) {
       setShown({ kind: "invalid" });
       return;
     }
-    const here = appHref(base, `${workPath(assignmentId)}/${suffix}`);
+    const here = appHref(base, workPagePath(assignmentId, page));
     void (async () => {
       const client = withMentoredAssignments(createApi());
       const [assignments, work] = await Promise.all([
@@ -71,9 +70,25 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
       if (!live) return;
       const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
       if (read.kind === "signedOut") return goToSignIn(here);
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind !== "ready") return setShown({ kind: read.kind });
       if (read.workState === "not_started") return setShown({ kind: "notStarted" });
+      if ((page === "reprodukcija" || page === "podrijetlo-teksta") && read.workState === "in_progress") {
+        const list = await client("student-work.works.get", NONE).catch(() => UNREACHED);
+        if (!live) return;
+        if (!list.ok) {
+          if (list.status === 401) return goToSignIn(here);
+          return setShown({ kind: list.status === 403 ? "denied" : "unavailable" });
+        }
+        const own = list.body.works.filter(w => w.assignmentId === assignmentId);
+        const row = own.length === 1 ? own[0] : undefined;
+        if (!row || row.state !== "in_progress" || row.submittedAt !== null || row.noticeChangedSinceSeen) {
+          return setShown({ kind: "unavailable" });
+        }
+        const documentId = publishedDocumentIdOf(assignmentId, own);
+        if (!documentId) return setShown({ kind: "unavailable" });
+        return setShown({ kind: "document", assignmentId, documentId });
+      }
       if (read.workState !== "submitted") return setShown({ kind: "unavailable" });
       const submission = await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         .catch(() => ({ kind: "nepoznato" as const }));
@@ -85,8 +100,8 @@ export function useWorkDocument(raw: string, suffix: string): WorkDocument | nul
     return () => {
       live = false;
     };
-  }, [raw, base, suffix]);
-  return shown;
+  }, [raw, base, page]);
+  return shown?.raw === raw && shown.page === page ? shown.value : null;
 }
 
 /** A3, 403: the heading and the way back to one's own space, no further text. */
@@ -125,7 +140,7 @@ export function AccessLogPage({ assignmentId: raw, cursor }: { assignmentId: str
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
   const id = assignmentIdOf(raw);
-  const here = id === null ? "" : appHref(base, `${workPath(id)}/dnevnik-pristupa`);
+  const here = id === null ? "" : appHref(base, workPagePath(id, "dnevnik-pristupa"));
   if (log?.kind === "signedOut") goToSignIn(here);
   if (log?.kind === "notFound") notFound();
   const back = id === null ? null : { href: appHref(base, workPath(id)), label: t.accessLog.backToWork };
@@ -175,10 +190,11 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   const { base } = useHost();
   const work = useWorkDocument(raw, "reprodukcija");
   const session = useSessionMark();
+  const id = assignmentIdOf(raw);
+  const entry = useReplayEntry(id === null ? "" : appHref(base, workPath(id)), "student");
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;
-  const id = assignmentIdOf(raw);
-  const back = id === null ? null : { href: appHref(base, workPath(id)), label: t.replay.backToWork };
+  const back = id === null ? null : { href: entry.backHref, label: entry.label ?? t.replay.backToWork };
 
   let body: ReactNode;
   if (work === null || (work.kind === "document" && session === undefined)) {
@@ -190,7 +206,8 @@ export function ReplayPage({ assignmentId: raw }: { assignmentId: string }) {
   } else if (work.kind !== "document") {
     body = <Card level={2} title={t.replay.cardTitle}><p role="alert">{t.replay.unavailable}</p><p>{t.replay.unavailableStudent}</p></Card>;
   } else {
-    body = <ReplayView documentId={work.documentId} session={session ?? null} student />;
+    body = <StudentReplay documentId={work.documentId} session={session ?? null} target={entry.target}
+      submitted={entry.submittedRevision === undefined ? undefined : { assignmentId: id ?? "", revision: entry.submittedRevision }} />;
   }
   return <Page title={t.replay.titleStudent} back={back}>{body}</Page>;
 }

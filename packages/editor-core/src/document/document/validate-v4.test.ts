@@ -44,6 +44,7 @@ describe("marks in text blocks (§3, class 50)", () => {
   const all = [
     "bold",
     "italic",
+    "underline",
     "sup",
     { color: "#f2d24b", type: "highlight" },
     { lang: "en", type: "lang" },
@@ -53,7 +54,7 @@ describe("marks in text blocks (§3, class 50)", () => {
   ];
 
   it("accepts every mark but sub together, in canonical order", () => {
-    accepts(para(text("Izmišljeni tekst", all)));
+    accepts(para(text("Ogledni tekst", all)));
     accepts(para(text("H", ["sub"])));
     accepts(para(text("x", [{ href: "mailto:netko@primjer.invalid", type: "link" }])));
     accepts(para(text("x", [{ pasteId: A, type: "paste" }])));
@@ -156,6 +157,7 @@ describe("code block (§4.2, class 53)", () => {
   it("refuses a formatting mark, an atom, an unknown language and a long caption", () => {
     for (const marks of [
       ["bold"],
+      ["underline"],
       ["sup"],
       [{ lang: "en", type: "lang" }],
       ["italic", "imported"],
@@ -182,7 +184,7 @@ describe("box (§4.3, class 54)", () => {
   const inner = (id: string) => ({
     type: "paragraph",
     id,
-    children: [text("Izmišljena tvrdnja.")],
+    children: [text("Ogledna tvrdnja.")],
   });
 
   it("accepts every kind and two boxes of one kind in a row", () => {
@@ -244,8 +246,8 @@ describe("page break (§4.4, class 55) and v3 atoms in v4", () => {
   it("keeps the v3 atoms and their rules", () => {
     accepts(
       para(
-        { type: "citation", sourceId: A, locator: "str. 12", via: "Izmišljeni, 1973" },
-        { type: "footnote", text: "Izmišljena bilješka." },
+        { type: "citation", sourceId: A, locator: "str. 12", via: "Ogledni, 1973" },
+        { type: "footnote", text: "Ogledna bilješka." },
         { type: "crossReference", targetId: B },
       ),
     );

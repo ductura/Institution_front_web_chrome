@@ -20,7 +20,7 @@ const settle = () => act(async () => { await new Promise((done) => setTimeout(do
 type Call = { method: string; path: string; query: string };
 type Handler = (call: Call) => Response | undefined;
 
-const ownCourses = { academicYear: "2026/2027", courses: [{ courseId: COURSE, name: "Izmišljeni kolegij", students: 0, holder: null, team: [], groups: [] }] };
+const ownCourses = { academicYear: "2026/2027", courses: [{ courseId: COURSE, name: "Ogledni kolegij", students: 0, holder: null, team: [], groups: [] }] };
 const sourceCourses = { mode: "mock", courses: [{ sourceCourseKey: "K1", name: "Probni kolegij", academicYear: "2026/2027", enrolledCount: 2 }] };
 const row = (line: number, status: string, reason: string | null, id: string) => ({ line, identifier: id, givenName: "Ivo", familyName: `Student${line}`, status, reason });
 const preview = (rows: unknown[]) => ({ importId: IMPORT, source: "isvu", expiresAt: "2026-11-26T10:00:00.000Z", counts: { new: 1, alreadyEnrolled: 0, unsuitable: 1 }, rows });
@@ -66,7 +66,7 @@ describe("Povezivanje s ISVU-om", () => {
     stub(() => undefined);
     await mount();
     expect(host!.querySelector("h1")?.textContent).toBe("Povezivanje s ISVU-om (probni izvor)");
-    expect(text()).toContain("Probni izvor, izmišljeni podaci; nije povezano sa stvarnim ISVU-om.");
+    expect(text()).toContain("Probni izvor, ogledni podaci; nije povezano sa stvarnim ISVU-om.");
     expect(text()).toContain("Probni kolegij (2)");
   });
 
@@ -221,7 +221,7 @@ describe("Povezivanje s ISVU-om", () => {
     expect(host!.querySelector("h1")?.textContent).toBe("Nemate pristup ovom prikazu");
     const back = host!.querySelector("a") as HTMLAnchorElement;
     expect(back.textContent).toBe("Natrag na moj prostor");
-    expect(back.getAttribute("href")).toBe("/aplikacija/ustanova");
+    expect(back.getAttribute("href")).toBe("/aplikacija/ustanova/pregled");
     expect(text()).not.toContain("administrator");
     expect(host!.querySelector("select")).toBeNull();
   });

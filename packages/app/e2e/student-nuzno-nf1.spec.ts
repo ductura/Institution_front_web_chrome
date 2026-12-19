@@ -24,12 +24,12 @@ async function axe(page: Page) {
 async function student(page: Page) {
   const seen = { reads: [] as string[], enrolments: [] as unknown[] };
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij medija", assignments: [
-      { id: LATE, title: "Sažetak izmišljenog članka", dueAt: "2026-01-10T10:00:00.000Z", noticeFirst: false },
-      { id: EXTENDED, title: "Esej o izmišljenom gradu", dueAt: "2026-01-12T10:00:00.000Z", noticeFirst: false, extendedDueAt: "2099-12-31T22:59:00.000Z" },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij medija", assignments: [
+      { id: LATE, title: "Sažetak oglednog članka", dueAt: "2026-01-10T10:00:00.000Z", noticeFirst: false },
+      { id: EXTENDED, title: "Esej o oglednom gradu", dueAt: "2026-01-12T10:00:00.000Z", noticeFirst: false, extendedDueAt: "2099-12-31T22:59:00.000Z" },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: [] } }));
@@ -65,15 +65,15 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
       await student(page);
-      await page.goto("/aplikacija/zadaci");
-      const late = page.getByRole("listitem").filter({ hasText: "Sažetak izmišljenog članka" });
+      await page.goto("/aplikacija/student/moji-zadaci");
+      const late = page.getByRole("listitem").filter({ hasText: "Sažetak oglednog članka" });
       await expect(late.getByText("Rok je prošao 10. siječnja 2026.")).toBeVisible();
-      const extended = page.getByRole("listitem").filter({ hasText: "Esej o izmišljenom gradu" });
+      const extended = page.getByRole("listitem").filter({ hasText: "Esej o oglednom gradu" });
       await expect(extended.getByText("Produljeni rok: 31. prosinca 2099. u 23:59")).toBeVisible();
       await expect(extended.getByText("Izvorni rok je prošao 12. siječnja 2026.")).toBeVisible();
       await expect(extended.getByText(/^Rok je prošao/)).toHaveCount(0);
       // E-2h: the row's link is described by its deadline line, so the tag is read with it.
-      const open = late.getByRole("link", { name: "Otvori zadatak: Sažetak izmišljenog članka" });
+      const open = late.getByRole("link", { name: "Otvori zadatak: Sažetak oglednog članka" });
       await expect(open).toHaveAccessibleDescription(/Rok je prošao 10\. siječnja 2026\./);
       await axe(page);
     });
@@ -82,17 +82,17 @@ for (const width of [390, 1280]) {
 
 test("P-1: the bell counts only known unread kinds, opens the list, and marks an entry read on the way", async ({ page }) => {
   const seen = await student(page);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   const bell = page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" });
   await expect(bell).toBeVisible();
   await bell.click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
   await expect(list.getByRole("link")).toHaveCount(2);
   await expect(list.getByRole("link", { name: /Nova verzija zadatka/ })).toBeVisible();
-  await expect(list.getByRole("link", { name: /Rok za zadatak Esej o izmišljenom gradu: / })).toBeVisible();
+  await expect(list.getByRole("link", { name: /Rok za zadatak Esej o oglednom gradu: / })).toBeVisible();
   await axe(page);
   await list.getByRole("link", { name: /Nova verzija zadatka/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/zadatak/${LATE}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/zadatak/${LATE}$`));
   await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N1}/read`]);
 });
 
@@ -101,28 +101,28 @@ test("VIZ-OBAVIJESTI: an opened questionnaire is a line of the bell, leads to th
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({
     json: { notifications: [{ id: N4, kind: "questionnaire_opened", targetId: QUESTIONNAIRE, courseId: COURSE, createdAt: "2026-11-21T08:00:00.000Z", readAt: null }], nextBefore: null },
   }));
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 2" }).click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
   await list.getByRole("link", { name: /Otvoren je novi upitnik/ }).click();
-  await expect(page).toHaveURL(/\/aplikacija\/zadaci\/upitnici$/);
+  await expect(page).toHaveURL(/\/aplikacija\/student\/upitnici$/);
   await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N4}/read`]);
 });
 
 test("P-1: an unavailable inbox says so and does not claim there are none", async ({ page }) => {
   await student(page);
   await page.route("**/api/v1/notifications", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await page.getByRole("button", { name: "Obavijesti" }).click();
   await expect(page.getByRole("dialog", { name: "Popis obavijesti" })).toContainText("Obavijesti trenutačno nisu dostupne. To ne znači da ih nema.");
 });
 
 test("P-11 and P-10: the home has no code card (Daniel 6. 12.); E-5 cleans a carried code; too many attempts has its own text, apart from the field", async ({ page }) => {
   const seen = await student(page);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("heading", { name: "Moji zadaci" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Imate kod novog kolegija?" })).toHaveCount(0);
-  await page.goto("/aplikacija/upis?kod=kol-d%202026");
+  await page.goto("/aplikacija/student/upis-u-kolegij?kod=kol-d%202026");
   const field = page.getByRole("textbox");
   await expect(field).toHaveValue("KOLD2026");
   await expect(field).toHaveAttribute("maxlength", "32");
@@ -157,7 +157,7 @@ test("P-15: a refused sign-in has its own text, names the faculty administrator 
 
 test("P-1: the bell works from the keyboard: Enter opens the list, Tab reaches an entry, Escape closes it", async ({ page }) => {
   const seen = await student(page);
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   const bell = page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" });
   await bell.focus();
   await page.keyboard.press("Enter");
@@ -169,13 +169,13 @@ test("P-1: the bell works from the keyboard: Enter opens the list, Tab reaches a
   await page.keyboard.press("Enter");
   await expect(list).toBeVisible();
   let reached = false;
-  // The focus enters at the heading: the head's buttons, the views "Sve" to "Arhivirano" and the kinds come before this link.
-  for (let i = 0; i < 20 && !reached; i += 1) {
+  // The focus enters at the heading: the head's buttons, the views "Sve" to "Arhivirano", the kinds and each earlier line's own buttons (open, mark read, snooze, archive) come before this link.
+  for (let i = 0; i < 40 && !reached; i += 1) {
     await page.keyboard.press("Tab");
-    reached = await list.getByRole("link", { name: /Rok za zadatak Esej o izmišljenom gradu: / }).evaluate((el) => el === document.activeElement);
+    reached = await list.getByRole("link", { name: /Rok za zadatak Esej o oglednom gradu: / }).evaluate((el) => el === document.activeElement);
   }
   expect(reached).toBe(true);
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/zadatak/${EXTENDED}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/zadatak/${EXTENDED}$`));
   await expect.poll(() => seen.reads).toEqual([`/api/v1/notifications/${N3}/read`]);
 });

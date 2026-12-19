@@ -3,6 +3,33 @@ import type { NotificationBellLabels } from "@ductura/ui";
 import type { AnyInboxKind } from "./inbox";
 
 /**
+ * What a teacher is told (NF-N-OBAV-WEB). Plain lines: no ranking, no colour, no claim about behaviour or time (PRODUCT §5).
+ * A name follows only when the server returned one.
+ */
+export const teacherKindText = {
+  submission_received: "Student je predao rad",
+  revision_sent: "Stigla je dorada",
+  mentorship_requested: "Novi zahtjev za mentorstvo",
+} as const;
+
+export const teacherLine = (kind: keyof typeof teacherKindText, studentName: string | null): string =>
+  (studentName === null ? teacherKindText[kind] : `${teacherKindText[kind]}: ${studentName}`);
+
+/** The settings of the muted kinds for a teacher: one switch per kind, on = the lines are shown. */
+export const teacherSettings = {
+  heading: "Obavijesti nastavniku",
+  hint: "Isključena vrsta se više ne prikazuje u zvonu. Vrati se kad je ponovno uključite.",
+  loading: "Učitavanje postavki obavijesti nastavniku",
+  unavailable: "Postavke obavijesti nastavniku trenutačno nisu dostupne.",
+  failed: "Promjena nije spremljena. Pokušajte ponovno.",
+  kinds: {
+    submission_received: "Predaje studenata",
+    revision_sent: "Dorade studenata",
+    mentorship_requested: "Zahtjevi za mentorstvo",
+  },
+} as const;
+
+/**
  * Croatian text of the bell (WEB-1702, P-1/P-2 of NF-1, PD-9). Kept beside the
  * component: the catalogue sections are other lanes'. The contract's item has
  * no title of the assignment, so a line names only what happened.
@@ -15,6 +42,8 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   course_handover: "Promjena na kolegiju",
   questionnaire_opened: "Otvoren je novi upitnik",
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
+  course_announcement: "Nova obavijest kolegija",
+  ...teacherKindText,
 };
 
 /** A recorded submission whose latest state is a withdrawal: the line must not claim it is recorded. */
@@ -54,13 +83,21 @@ export const bellLabels: NotificationBellLabels = {
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
-  hideOne: "Arhiviraj obavijest",
-  snooze: "Podsjeti me sutra ujutro",
+  hideOne: "Arhiviraj",
+  snooze: "Odgodi 1 h",
+  markWord: "Pročitano",
+  rowAction: (word, text) => `${word}: ${text}`,
+  filterSnoozed: (n) => (n === 0 ? "Odgođeno" : `Odgođeno (${n})`),
+  noneSnoozed: "Nema odgođenih obavijesti.",
+  returnsAt: (time) => `Vraća se u ${time}`,
+  snoozedSaid: (time) => `Obavijest je odgođena, vraća se u ${time}.`,
+  readSaid: "Označeno kao pročitano.",
+  returnedSaid: "Odgođena obavijest se vratila.",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike", mentorship: "Ne prikazuj mentorstvo",
   },
-  restore: "Vrati iz arhive",
+  restore: "Vrati",
   hiddenCount: (n) => `Arhivirano: ${n}`,
   archived: "Premješteno u arhivu.",
   undo: "Poništi",

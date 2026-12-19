@@ -6,7 +6,7 @@
 // is not drawn. States: skeleton, expired session, denied, not the caller's course (one answer), unavailable.
 import { useCallback, useEffect, useState } from "react";
 
-import { Button, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
+import { Button, LinkArrow, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -20,6 +20,10 @@ import { protoDateTime, protoToday } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
+import { AnnouncementList } from "./AnnouncementList";
+import RequestPanel from "./extension-request/RequestPanel";
+import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
+import { Syllabus } from "./syllabus/Syllabus";
 import { daysUntil, isNearDays, yearLabel } from "./model";
 import own from "./courses.module.css";
 import page from "./coursePage.module.css";
@@ -79,7 +83,7 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
   const done = a.workState === "submitted" || a.workState === "returned";
   const days = done ? null : daysUntil(a.dueAt, now);
   const late = days !== null && Date.parse(a.dueAt) < now.getTime();
-  const route = a.workState === "submitted" ? `/rad/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/rad/${encodeURIComponent(a.assignmentId)}`;
+  const route = a.workState === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
   const action = t.open[a.workState];
   const whenId = `rok-${a.assignmentId}`;
   const tone = late ? "late" : days !== null && isNearDays(days) ? "near" : undefined;
@@ -95,6 +99,9 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
           aria-label={t.openNamed.replace("{action}", action).replace("{title}", a.title)} aria-describedby={whenId}>{action}</TaskCardLink>
       }
       time={done ? null : timeLeftOf(a.dueAt, now.getTime(), timeLabels)}
+      // NF-S-PRODULJ-WEB: "Zatraži produljenje" opens in place under a task that is still open.
+      details={done ? undefined : <RequestPanel assignmentId={a.assignmentId} kind="extension" dueAt={a.dueAt} />}
+      detailsLabel={done ? undefined : t.requestDetails.replace("{title}", a.title)} detailsId={done ? undefined : `zahtjev-${a.assignmentId}`}
     />
   );
 }
@@ -104,7 +111,7 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
   return (
     <section className={page.tasks} aria-labelledby="kolegij-zadaci">
       <div className={page.head}>
-        <h2 id="kolegij-zadaci">{t.tasks}</h2>
+        <h2 tabIndex={-1} className={page.target} id="kolegij-zadaci">{t.tasks}</h2>
         {assignments.length === 0 ? null : <span className={page.muted}>{t.tasksDone.replace("{n}", String(done)).replace("{total}", String(assignments.length))}</span>}
       </div>
       {assignments.length === 0 ? <p className={own.note}>{t.noTasks}</p> : (
@@ -150,7 +157,7 @@ function Passing({ rules, slot }: { rules: PassingRules; slot: number }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-polaganje">
       <div className={page.head}>
-        <h2 id="kolegij-polaganje">{t.passing}</h2>
+        <h2 tabIndex={-1} className={page.target} id="kolegij-polaganje">{t.passing}</h2>
         {entered === null ? null : <span className={page.muted}>{entered}</span>}
       </div>
       {rules.elements.length === 0 ? null : (
@@ -181,7 +188,7 @@ function Passing({ rules, slot }: { rules: PassingRules; slot: number }) {
 function PassingEmpty() {
   return (
     <section className={own.course} aria-labelledby="kolegij-polaganje">
-      <h2 id="kolegij-polaganje">{t.passing}</h2>
+      <h2 tabIndex={-1} className={page.target} id="kolegij-polaganje">{t.passing}</h2>
       <p className={own.note}>{t.passingEmpty}</p>
     </section>
   );
@@ -192,7 +199,7 @@ function Literature({ items }: { items: LiteratureItem[] }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-literatura">
       <div className={page.head}>
-        <h2 id="kolegij-literatura">{t.literature}</h2>
+        <h2 tabIndex={-1} className={page.target} id="kolegij-literatura">{t.literature}</h2>
         <span className={page.muted}>{t.literatureCount.replace("{n}", String(items.length)).replace("{unit}", unit)}</span>
       </div>
       <ol className={page.lit}>
@@ -205,9 +212,9 @@ function Literature({ items }: { items: LiteratureItem[] }) {
 function Links({ shown, links }: { shown: LinkKey[]; links: CourseHeader["links"] }) {
   return (
     <section className={own.course} aria-labelledby="kolegij-vise">
-      <h2 id="kolegij-vise">{t.more}</h2>
+      <h2 tabIndex={-1} className={page.target} id="kolegij-vise">{t.more}</h2>
       <ul className={page.links}>
-        {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} rel="noopener noreferrer">{t.links[k]}</a><span className={page.muted}>{t.linkNotes[k]}</span></li>)}
+        {shown.map((k) => <li key={k}><a href={links[k] ?? undefined} target="_blank" rel="noopener noreferrer">{t.links[k]}<LinkArrow external /></a><span className={page.muted}>{t.linkNotes[k]}</span></li>)}
       </ul>
     </section>
   );
@@ -242,13 +249,13 @@ function useLiterature(courseId: string, ready: boolean): LiteratureItem[] {
 export function CoursePage({ courseId }: { courseId: string }) {
   const { base } = useHost();
   const [read, retry] = useCoursePage(courseId);
-  const here = `/zadaci/kolegiji/${encodeURIComponent(courseId)}`;
+  const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
   const now = new Date();
   const slot = ready === null ? 0 : courseSlot(ready.course.name);
   return (
-    <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/zadaci/kolegiji"), label: t.back }}>
+    <PageFrame title={ready?.course.name ?? t.title} back={{ href: appHref(base, "/student/moji-kolegiji"), label: t.back }}>
       {read === null ? <PageState kind="loading" label={coursesText.loading} /> : null}
       {read?.kind === "signedOut" ? (
         <div className={`${own.card} ${own.center}`}>
@@ -262,7 +269,18 @@ export function CoursePage({ courseId }: { courseId: string }) {
       {ready === null ? null : (
         <>
           <Header c={ready.course} />
+          {ready.assignments.length === 0 ? null : (
+            <nav className={page.jumps} aria-label={ready.course.name}>
+              <a href="#kolegij-zadaci">{t.tasks}</a>
+              <a href="#kolegij-polaganje">{t.passing}</a>
+              {literature.length > 0 ? <a href="#kolegij-literatura">{t.literature}</a> : null}
+              {Object.values(ready.course.links).some((link) => link !== null) ? <a href="#kolegij-vise">{t.more}</a> : null}
+            </nav>
+          )}
+          <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} />
+          <WeeklyPlan courseId={courseId} role="student" />
+          <Syllabus courseId={courseId} />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />
         </>

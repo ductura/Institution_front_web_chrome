@@ -13,7 +13,7 @@ import { assignmentFactsMessages as text } from "./messages.hr";
 // jsdom has no modal dialog: opening only sets the attribute.
 HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
-const HOST = { base: "/aplikacija", page: { path: "/nastavnik" }, role: "teacher" } as unknown as HostValue;
+const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 const NOW = Date.parse("2027-02-01T10:00:00Z");
 
 describe("LateException (NZ-5)", () => {
@@ -26,7 +26,7 @@ describe("LateException (NZ-5)", () => {
     root = createRoot(host);
     await act(async () => {
       root?.render(h(HostContext.Provider, { value: HOST },
-        h(LateException, { assignmentId: "a1", studentId: "s1", name: "Ana Izmišljena", now: () => NOW, onResult: (r: LateResult) => results.push(r), record: record as never })));
+        h(LateException, { assignmentId: "a1", studentId: "s1", name: "Ana Ogledna", now: () => NOW, onResult: (r: LateResult) => results.push(r), record: record as never })));
     });
     await act(async () => { host.querySelector<HTMLButtonElement>("button.btn")!.click(); });
     return host;

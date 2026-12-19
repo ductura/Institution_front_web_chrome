@@ -17,7 +17,7 @@ const formPath = `/aplikacija/nastavnik/zadatak/novi?kolegij=${course.id}`;
 async function teacherWithCourses(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: {
     roles: ["teacher"], displayName: null,
-    institution: { slug: "izmisljeni-fakultet", displayName: "Izmišljeni fakultet" },
+    institution: { slug: "izmisljeni-fakultet", displayName: "Ogledni fakultet" },
     journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
   } }));
   await page.route("**/api/v1/auth/login?*", (route) => route.fulfill({ body: "Lažni AAI@EduHr" }));
@@ -26,7 +26,7 @@ async function teacherWithCourses(page: Page) {
 
 async function fillAndReview(page: Page) {
   await page.goto(formPath);
-  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Izmišljeni zadatak NAS-19");
+  await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni zadatak NAS-19");
   await page.getByLabel("Otvaranje", { exact: true }).fill("10. 1. 2027. 10:00");
   await page.getByLabel("Rok", { exact: true }).fill("30. 1. 2027. 16:00");
   await page.getByRole("button", { name: "Pregled i objava" }).click();
@@ -34,6 +34,7 @@ async function fillAndReview(page: Page) {
 
 test("confirmed publish: loading text, then back to /nastavnik with a toast that leaves after 3200 ms", async ({ page }, info) => {
   await teacherWithCourses(page);
+  await page.route(`**/api/v1/teacher/assignments/12345678-0000-4000-8000-000000000013/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   let confirm!: () => void;
   const confirmed = new Promise<void>((resolve) => { confirm = resolve; });
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, async (route) => {
@@ -54,7 +55,7 @@ test("confirmed publish: loading text, then back to /nastavnik with a toast that
     confirm();
   }
 
-  await expect(page).toHaveURL("/aplikacija/nastavnik");
+  await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   await expect(toast).toBeVisible();
   await axe(page, info, "nas-r13-toast");
   // TEACHER_TOAST_MS: the neutral toast leaves by itself.
@@ -77,7 +78,7 @@ test("refused publish stays on the review with the alert and leaves no toast for
   await expect(page).toHaveURL(formPath);
   await axe(page, info, "nas-r13-odbijeno");
 
-  await page.goto("/aplikacija/nastavnik");
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(publishHr.published)).toHaveCount(0);
 });

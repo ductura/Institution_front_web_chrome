@@ -43,12 +43,12 @@ const removeAtoms: V3Edit = (state) => state.tr.delete(1, 3);
 
 describe("ReplayPlayerView over a work of document v3 (INT-23)", () => {
   it("shows the final text with its citation and footnote, and the controls", async () => {
-    const player = await playerOf([[citeAndFootnote, typeAt(3, " Izmišljena rečenica.")]]);
+    const player = await playerOf([[citeAndFootnote, typeAt(3, " Sintetična rečenica.")]]);
     const shown = text(renderToStaticMarkup(h(ReplayPlayerView, { player })));
     expect(shown).not.toContain(t.unavailable);
-    expect(shown).toContain("[Izmišljenić 2021, 7]");
-    expect(shown).toContain("[fusnota: Izmišljena bilješka.]");
-    expect(shown).toContain("Izmišljena rečenica.");
+    expect(shown).toContain("[Sintetičnić 2021, 7]");
+    expect(shown).toContain("[fusnota: Sintetična bilješka.]");
+    expect(shown).toContain("Sintetična rečenica.");
     expect(shown).toContain(`Korak ${player.total} od ${player.total}`);
   });
 
@@ -65,8 +65,8 @@ describe("ReplayPlayerView over a work of document v3 (INT-23)", () => {
         if (label !== null) labels.push(label);
       }
     }
-    expect(labels).toContain("[Izmišljenić 2021, 7]");
-    expect(labels).toContain("[fusnota: Izmišljena bilješka.]");
+    expect(labels).toContain("[Sintetičnić 2021, 7]");
+    expect(labels).toContain("[fusnota: Sintetična bilješka.]");
     const last = replayBlocks(player.documentAt(player.total))!;
     expect(last.flatMap((node) => node.children).every((child) => child.type === "text")).toBe(true);
     expect(nodeText(last[0]!)).toBe(" Tekst.");

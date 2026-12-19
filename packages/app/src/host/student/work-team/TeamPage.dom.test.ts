@@ -56,7 +56,7 @@ describe("TeamPage in the browser", () => {
     const { call } = apiOf({ "student.work-team.get": () => ok(MEMBER_VIEW), "student.work-team-contribution.get": () => ok(READY) });
     await render(call);
     expect([...host.querySelectorAll("[data-testid=team-member]")].map((e) => e.textContent)).toEqual(["Ivo Babić", "Zora Vukić"]);
-    expect(host.querySelector<HTMLAnchorElement>("a.btn")!.getAttribute("href")).toContain(`/rad/${A}`);
+    expect(host.querySelector<HTMLAnchorElement>("a.btn")!.getAttribute("href")).toContain(`/student/radni-prostor/${A}`);
     expect(host.querySelector("[data-testid=contribution-notice]")!.textContent).toBe(t.contribution.notice);
     // By name, not by amount: Babić (12) comes before Vukić (9 000).
     expect([...host.querySelectorAll("[data-testid=contribution-member] strong")].map((e) => e.textContent)).toEqual(["Ivo Babić", "Zora Vukić"]);
@@ -67,6 +67,18 @@ describe("TeamPage in the browser", () => {
     await render(call);
     expect(host.querySelector("[data-testid=contribution-table]")!.textContent).not.toMatch(/%|postotak|udio|rang|prosjek|visok|nizak|najviše|najmanje/i);
     expect(host.querySelectorAll("[data-testid=contribution-table] [style], [data-testid=contribution-table] button")).toHaveLength(0);
+  });
+  it("explains shared-document visibility before joining and after joining", async () => {
+    for (const view of [NONE_CHOICE, MEMBER_VIEW]) {
+      const { call } = apiOf({
+        "student.work-team.get": () => ok({ ...view, documentMode: "shared_document", documentNotice: "shared_document_members_see_changes" }),
+        "student.work-team-contribution.get": () => ok({ state: "none" }),
+      });
+      await render(call);
+      expect(text()).toContain("Članovi tima vide sadržaj i promjene zajedničkog rada.");
+      expect(text()).not.toContain("Svaki član piše vlastiti dio rada");
+      if (view.state === "member") expect(host.querySelector("a.btn")?.textContent).toBe("Otvori zajednički rad");
+    }
   });
 
   it("says loading, unavailable, not found and 'not in a team' as different things", async () => {

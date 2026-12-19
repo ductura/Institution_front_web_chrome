@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-15 (NF2-P8, P2-10b): the proofs the mentor asked for, at the top of the Izvori card, read from
 // student.source-proof-requests.get. Invented assignment, invented server: loading, an error with
 // "Pokušaj ponovno", none asked, all attached and open requests with their deadline.
@@ -7,16 +8,16 @@ import { expect, test, type Page } from "./fixtures/test";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c15";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d15";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 const notice = {
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni esej o starim kartama",
-  instructions: "Opišite izmišljenu kartu.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni esej o starim kartama",
+  instructions: "Opišite oglednu kartu.", workType: "essay", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "not_allowed", aiPurposes: [], evidenceProfile: "basic",
   wordMin: 500, wordMax: 1500, readAt: null, acknowledgedAt: "2025-11-03T09:20:00.000Z",
 };
 
-const request = (n: number, closedAt: string | null, dueAt: string, instruction = `Izmišljena uputa ${n}: priložite stranicu s navodom.`) => ({
+const request = (n: number, closedAt: string | null, dueAt: string, instruction = `Ogledna uputa ${n}: priložite stranicu s navodom.`) => ({
   id: `0000000${n}-1111-4222-8333-444455556666`, sourceId: `0000000${n}-aaaa-4bbb-8ccc-ddddeeeeffff`,
   instruction, dueAt, createdAt: "2026-11-20T09:00:00.000Z", closedAt,
 });
@@ -28,10 +29,10 @@ type Answer = { now: Reply };
 async function server(page: Page, answer: Answer) {
   const asked: string[] = [];
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "f".repeat(64), sessionTag: "izmisljena-oznaka-0015" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "f".repeat(64), sessionTag: "izmisljena-oznaka-0015" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
       { id: ID, title: notice.title, dueAt: notice.dueAt, noticeFirst: false },
     ] }] },
   }));
@@ -85,8 +86,8 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(block.locator("> b")).toHaveText("Mentor traži potvrdu");
       await expect(block.getByText("2 navoda čekaju potvrdu, priloženo 1.")).toBeVisible();
       const text = await block.innerText();
-      expect(text.indexOf("Izmišljena uputa 3")).toBeGreaterThan(-1);
-      expect(text.indexOf("Izmišljena uputa 3")).toBeLessThan(text.indexOf("Izmišljena uputa 1"));
+      expect(text.indexOf("Ogledna uputa 3")).toBeGreaterThan(-1);
+      expect(text.indexOf("Ogledna uputa 3")).toBeLessThan(text.indexOf("Ogledna uputa 1"));
       await expect(block.getByText("rok 28. 11. 2099.")).toBeVisible();
       await axe(page, info, `proof-requests-open-${width}-${theme}`);
       expect(await hiddenFocus(page)).toEqual([]);

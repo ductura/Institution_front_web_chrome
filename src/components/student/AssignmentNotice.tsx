@@ -29,7 +29,7 @@ function Confirmed({ text, editor, assignmentId }: { text: string; editor: boole
   return (
     <div className={styles.done}>
       <p role="status">{text}</p>
-      {editor ? <p><a className="btn" href={`/rad?zadatak=${encodeURIComponent(assignmentId)}`}>{s.openEditor}</a></p> : null}
+      {editor ? <p><a className="btn" href={`/student/nastavi-pisati?zadatak=${encodeURIComponent(assignmentId)}`}>{s.openEditor}</a></p> : null}
     </div>
   );
 }

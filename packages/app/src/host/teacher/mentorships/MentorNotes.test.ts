@@ -15,7 +15,7 @@ const OTHER = "00000000-0000-4000-8000-0000000000ff";
 const note = (n: number, body: string) => ({ id: `00000000-0000-4000-8000-00000000010${n}`, body, createdAt: "2026-12-01T10:00:00.000Z" });
 
 let root: Root | null = null;
-const stored = new Map<string, ReturnType<typeof note>[]>([[MENTORSHIP, [note(1, "Izmišljena bilješka o dogovoru.")]]]);
+const stored = new Map<string, ReturnType<typeof note>[]>([[MENTORSHIP, [note(1, "Ogledna bilješka o dogovoru.")]]]);
 const calls: string[] = [];
 function server(over: Partial<Record<"get" | "post", { ok: false; status: number; code?: string } | { ok: true; status: number; body: unknown }>> = {}): () => NotesCall {
   return () => async (op, input) => {
@@ -49,35 +49,35 @@ afterEach(() => {
   act(() => root?.unmount());
   root = null;
   calls.length = 0;
-  stored.set(MENTORSHIP, [note(1, "Izmišljena bilješka o dogovoru.")]);
+  stored.set(MENTORSHIP, [note(1, "Ogledna bilješka o dogovoru.")]);
   document.body.innerHTML = "";
 });
 
 describe("MentorNotes (MEN-R14)", () => {
   it("shows the mentor's notes the server holds", async () => {
     const host = await show(server());
-    expect(host.textContent).toContain("Izmišljena bilješka o dogovoru.");
+    expect(host.textContent).toContain("Ogledna bilješka o dogovoru.");
     expect(host.textContent).toContain(t.lead);
   });
 
   it("adds a note through the server and reads the list again", async () => {
     const host = await show(server());
-    await type(host, "Nova izmišljena bilješka.");
+    await type(host, "Nova ogledna bilješka.");
     await press(host);
     expect(calls).toEqual(["mentorship.notes.get", "mentorship.notes.post", "mentorship.notes.get"]);
-    expect(host.textContent).toContain("Nova izmišljena bilješka.");
+    expect(host.textContent).toContain("Nova ogledna bilješka.");
     expect(host.textContent).toContain(t.saved);
     expect(host.querySelector("textarea")!.value).toBe("");
   });
 
   it("offers a refresh that keeps the draft after an uncertain write, and reads the list again", async () => {
     const host = await show(server({ post: { ok: true, status: 200, body: {} } }));
-    await type(host, "Izmišljena bilješka.");
+    await type(host, "Ogledna bilješka.");
     await press(host);
     const refresh = [...host.querySelectorAll("button")].find((b) => b.textContent === t.refresh)!;
     await act(async () => { refresh.click(); });
     expect(calls).toEqual(["mentorship.notes.get", "mentorship.notes.post", "mentorship.notes.get"]);
-    expect(host.querySelector("textarea")!.value).toBe("Izmišljena bilješka.");
+    expect(host.querySelector("textarea")!.value).toBe("Ogledna bilješka.");
   });
 
   it("shows the date in Zagreb time and keeps line breaks of a note", async () => {
@@ -124,10 +124,10 @@ describe("MentorNotes (MEN-R14)", () => {
 
   it("keeps what was typed and says it is not known when the write answer is not the contract's", async () => {
     const host = await show(server({ post: { ok: true, status: 200, body: {} } }));
-    await type(host, "Izmišljena bilješka.");
+    await type(host, "Ogledna bilješka.");
     await press(host);
     expect(host.textContent).toContain(t.unknown);
-    expect(host.querySelector("textarea")!.value).toBe("Izmišljena bilješka.");
+    expect(host.querySelector("textarea")!.value).toBe("Ogledna bilješka.");
     expect(calls).toEqual(["mentorship.notes.get", "mentorship.notes.post"]);
   });
 

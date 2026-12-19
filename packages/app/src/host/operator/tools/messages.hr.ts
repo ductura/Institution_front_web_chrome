@@ -9,7 +9,7 @@ export const toolsMessages = {
   unavailable: "Alate trenutačno nije moguće učitati. Pokušajte ponovno.",
   notOffered: "Poslužitelj još ne nudi alate za dijagnostiku i popravak. Kad ih ponudi, pojavit će se ovdje.",
   forbidden: "Ovaj račun nema pravo pokretati alate za dijagnostiku i popravak.",
-  retry: "Pokušaj ponovno",
+  retry: "Pokušajte ponovno",
   kinds: { diagnostic: "Samo provjerava, ništa ne mijenja", repair: "Mijenja stanje poslužitelja" },
   notRunnable: "Poslužitelj ovaj alat još ne može sigurno pokrenuti.",
   tools: {

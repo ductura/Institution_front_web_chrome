@@ -66,9 +66,18 @@ describe("Aktivne sesije: operater", () => {
     expect(text()).toContain(t.roles.student);
     expect(rows()).toBe(3);
     expect(host!.querySelector("table")!.textContent).not.toMatch(/@/);
-    const [role, institution] = selects();
+    // Tiles carry the per-role numbers; the bars list every role with its number in text.
+    expect(text()).toContain(t.tiles.student);
+    const bars = [...host!.querySelectorAll("li")].map((li) => li.textContent);
+    expect(bars).toEqual(expect.arrayContaining([`${t.barLabels.student}2`, `${t.barLabels.teacher}1`, `${t.barLabels.mentor}0`]));
+    // The role capsule offers all plus only the roles with a session; the press is announced by aria-pressed.
+    const capsule = [...host!.querySelectorAll("button[aria-pressed]")].map((b) => b.textContent);
+    expect(capsule).toEqual([t.allRoles, t.barLabels.teacher, t.barLabels.student]);
+    const [institution] = selects();
     expect(institution!.disabled).toBe(false);
-    await act(async () => { role!.value = "student"; role!.dispatchEvent(new Event("change", { bubbles: true })); });
+    const student = [...host!.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")].find((b) => b.textContent === t.barLabels.student)!;
+    await act(async () => { student.click(); });
+    expect(student.getAttribute("aria-pressed")).toBe("true");
     expect(rows()).toBe(2);
     await act(async () => { institution!.value = INSTITUTION_B; institution!.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(rows()).toBe(1);
@@ -117,7 +126,7 @@ describe("Aktivne sesije: odrezan popis i stupci", () => {
     await mount(null);
     expect([...host!.querySelectorAll("thead th")].map((th) => th.textContent)).toContain(t.issuedAt);
     expect(t.issuedAt).toBe("Početak sesije");
-    const institution = selects()[1]!;
+    const institution = selects()[0]!;
     await act(async () => { institution.value = INSTITUTION_B; institution.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(host!.querySelectorAll("tbody th")).toHaveLength(0);
     expect(text()).toContain(t.noMatchTruncated);
@@ -127,7 +136,7 @@ describe("Aktivne sesije: odrezan popis i stupci", () => {
 });
 
 describe("Aktivne sesije: administrator ustanove", () => {
-  it("čita samo /institution, nikad /ops, a filtar ustanove je zaključan", async () => {
+  it("čita samo /institution, nikad /ops, i ne nudi izbor ustanove", async () => {
     const urls = stub(() => Response.json(answer([session(1, "student"), session(2, "mentor")])));
     await mount("admin");
     await act(async () => { button(t.refresh).click(); });
@@ -135,11 +144,11 @@ describe("Aktivne sesije: administrator ustanove", () => {
     const paths = urls.map((u) => new URL(u).pathname);
     expect(paths.every((p) => p === "/api/v1/institution/sessions/live")).toBe(true);
     expect(paths.some((p) => p.includes("/ops/"))).toBe(false);
-    const institution = selects()[1]!;
-    expect(institution.disabled).toBe(true);
-    expect(institution.textContent).toBe(t.ownInstitution);
-    expect(text()).toContain(t.lockedHint);
+    // The administrator sees only their own institution, so there is nothing to choose: no institution
+    // select at all, and the lead says whose sessions these are.
+    expect(selects()).toHaveLength(0);
     expect(text()).toContain(t.leadInstitution);
+    expect(text()).not.toContain(t.institutions.replace("{count}", ""));
     expect(rows()).toBe(2);
     await audit();
   });

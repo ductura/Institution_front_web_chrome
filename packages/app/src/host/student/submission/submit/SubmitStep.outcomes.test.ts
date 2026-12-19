@@ -25,7 +25,7 @@ vi.mock("../../../ProblemReportHelp", () => ({ default: () => h("button", { type
 vi.mock("./local-hold", () => ({ deviceHasNewer: (id: string) => hasNewer(id), sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Izmišljen tekst rada.", marks: [] }] }] }),
+  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] }),
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({
   ...(await actual<object>()),
@@ -50,7 +50,7 @@ async function mount(options: { gate?: unknown; timing?: Timing } = {}) {
   root = createRoot(host);
   const gate = gateServer(() => options.gate ?? CONFIRMED).read;
   await act(async () => {
-    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: DUE, timing: options.timing, declarationGate: gate }));
+    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: DUE, timing: options.timing, declarationGate: gate }));
   });
   await settle();
   return host;
@@ -69,7 +69,7 @@ describe("PR-7 the dialog 'Predati rad?'", () => {
   it("says 's izjavom' only when the server holds a confirmed declaration, with the word count", async () => {
     const host = await mount();
     await openDialog(host);
-    expect(document.querySelector("dialog")?.textContent).toContain("Predaje se tekst rada „Izmišljeni rad” spremljen na poslužitelju, s izjavom. Riječi: 3.");
+    expect(document.querySelector("dialog")?.textContent).toContain("Predaje se tekst rada „Ogledni rad” spremljen na poslužitelju, s izjavom. Riječi: 3.");
     expect(document.activeElement).toBe(dialogSubmit());
   });
 
@@ -164,7 +164,7 @@ describe("PR-8 a refused submission is a panel of its own", () => {
     expect(host.textContent).toContain("Rok je bio 12. 11. 2026. u 23:59.");
     expect(pageSubmit(host)).toBeUndefined();
     await act(async () => { byText(host, t.back)?.click(); });
-    expect(push).toHaveBeenCalledWith(expect.stringContaining(`/rad/${ASSIGNMENT}/predaja/pregled`));
+    expect(push).toHaveBeenCalledWith(expect.stringContaining(`/student/radni-prostor/${ASSIGNMENT}/predaja/pregled`));
   });
 
   // Review #590, 1: before the deadline the server's not_open names no deadline and no rule on late submission.

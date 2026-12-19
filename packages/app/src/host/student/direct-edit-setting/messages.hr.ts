@@ -1,7 +1,5 @@
 export const directEditSettingMessages = {
   title: "Izravne izmjene nastavnika",
-  description:
-    "Možete dopustiti nastavniku da izravno uređuje vaš rad. Njegov je tekst u radu označen, a dopuštenje možete opozvati kad god želite.",
   enable: "Dopusti izravne izmjene",
   revoke: "Opozovi dopuštenje",
   badgeOn: "Izravne izmjene nastavnika dopuštene",

@@ -1,6 +1,7 @@
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
+export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps } from "./components/calm";
 export { TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, timeLeftOf, type TaskCardProps, type TimeLeft, type TimeLeftLabels } from "./components/task-card";
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
 export { PageFrame, type PageFrameProps } from "./components/page-frame";
@@ -15,6 +16,7 @@ export { Details, type DetailsProps } from "./components/Details";
 export { Dialog, type DialogProps } from "./components/Dialog";
 export { DiffView, type DiffPart, type DiffViewProps } from "./components/diff-view/DiffView";
 export { Drawer, type DrawerProps, type DrawerSide } from "./components/drawer";
+export { EntryScreen, type EntryPhase, type EntryScreenProps } from "./components/entry/EntryScreen";
 export { ErrorScreen, type ErrorScreenProps } from "./components/ErrorScreen";
 export { PanelTabs, TabCount, type PanelTab, type PanelTabsProps } from "./components/PanelTabs";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/segmented/SegmentedControl";
@@ -25,6 +27,7 @@ export { type SourceAuthor, type SourceDraft, type SourcePerson, type SourceType
 export { RouteLoading } from "./components/RouteLoading";
 export { PlaceArt } from "./components/place-art/PlaceArt";
 export { DucturaMark, RailArt, SideShell, type RailIconName, type SideShellItem, type SideShellProps } from "./components/side-shell";
+export { cssZoomOf } from "./components/side-shell/page-scale";
 export { SaveState, type SaveStateProps } from "./components/SaveState";
 export { BLOCKED_TEXT, SAVE_STATES, saveStateContent, type SaveStateName, type SaveTone } from "./components/save-state";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
@@ -39,7 +42,13 @@ export { Timeline, type TimelineProps } from "./components/timeline/Timeline";
 export { ToastRegion, useToasts, type ToastRegionProps } from "./components/Toast";
 export { MAX_TOASTS, TOAST_TIMEOUT_MS, type ToastItem, type ToastTone } from "./components/toast-queue";
 export { readTheme, saveTheme, THEME_KEY, themeOf, toggleTheme, type ShellTheme } from "./theme/theme";
+export { ThemeSwitch, type ThemeSwitchProps, type ThemeSwitchText } from "./theme/ThemeSwitch";
+export {
+  applyDisplay, browserStorage, CONTRASTS, DEFAULT_DISPLAY, DISPLAY_KEY, MOTIONS, onDisplayChange, parseDisplay, readDisplay,
+  reducedMotion, saveDisplay, SPACINGS, TEXT_SIZES, textScale, type DisplayPrefs,
+} from "./theme/display";
 export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons/icons";
+export { LinkArrow, type LinkArrowProps } from "./components/link-arrow";
 export { ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, type EntryData, type OptionChoice, type OptionGroupProps, type SummaryRowData } from "./components/form-parts";
 export { Fingerprint, type FingerprintProps } from "./fingerprint";
 export { KeyValueList, type KeyValueItem, type KeyValueListProps } from "./key-value";
@@ -57,6 +66,7 @@ export { useContextMenu } from "./components/context-menu/useContextMenu";
 export { type MenuEntry, type Point as MenuPoint } from "./components/context-menu/menu-logic";
 export { SearchableList, type SearchableListProps } from "./components/searchable-list/SearchableList";
 export { type SearchableListItem } from "./components/searchable-list/search";
+export { foldSearch, searchMatcher } from "./search";
 export { SearchField, type SearchFieldGroup, type SearchFieldItem, type SearchFieldProps, type SearchFieldSize } from "./components/search-field/SearchField";
 export { foldDiacritics, highlightMatch, hrCount, hrPlural, matchesIgnoringDiacritics } from "./components/search-field/search-field-logic";
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";
@@ -108,3 +118,4 @@ export { EventDispute, codePointCount, counterText, type EventDisputeKind, type 
 export { FileInput, HR_FILE_LABELS, type FileInputLabels, type FileInputProps } from "./components/FileInput";
 export { DateTimeInput, HR_DATE_TIME_LABELS, type DateTimeInputLabels, type DateTimeInputProps } from "./components/DateTimeInput";
 export { formatHrValue, parseHrValue, type DateTimeKind } from "./components/hr-datetime";
+export { BarChart, Gauge, StatTile, StatusMark, TimeChart, binned, levelOfShare, niceMax, summaryOf, type Bar, type BarChartProps, type GaugeProps, type Reading, type StatTileProps, type Status, type StatusMarkProps, type Summary, type TimeChartLabels, type TimeChartProps, type TimeSeries, type Tone } from "./components/charts";

@@ -1,6 +1,6 @@
 // DAN-886: razvojni editor nakon HTTP uspjeha memorijskog API-ja ne tvrdi
 // „Spremljeno”. Memorijski poslužitelj tekst drži samo do ponovnog pokretanja.
-// Negativni slučaj ide prvi. Tekst je izmišljen.
+// Negativni slučaj ide prvi. Tekst je ogledni.
 import { test, expect } from '@playwright/test';
 
 const RECEIVED = 'Razvojni poslužitelj primio je tekst · ne čuva se nakon ponovnog pokretanja';
@@ -24,7 +24,7 @@ test('negativno: odbijen PUT nikad ne prikazuje stanje primitka', async ({ page 
       ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       : route.fallback());
   await page.goto('/#/doc/demo-1');
-  await page.getByLabel('Sadržaj').fill(`Izmišljeni tekst ${Date.now()}`);
+  await page.getByLabel('Sadržaj').fill(`Ogledni tekst ${Date.now()}`);
   await expect(page.getByRole('status')).toHaveText('Greška pri spremanju');
   expect(await seen(page)).not.toContain(RECEIVED);
 });
@@ -33,7 +33,7 @@ test('nakon HTTP uspjeha status ne sadrži „Spremljeno”', async ({ page }) =
   await recordStatus(page);
   await page.goto('/#/doc/demo-1');
   const ok = page.waitForResponse((r) => r.request().method() === 'PUT' && r.status() === 200);
-  await page.getByLabel('Sadržaj').fill(`Izmišljeni tekst ${test.info().project.name} ${Date.now()}`);
+  await page.getByLabel('Sadržaj').fill(`Ogledni tekst ${test.info().project.name} ${Date.now()}`);
   await ok;
   const status = page.getByRole('status');
   await expect(status).toHaveText(RECEIVED);

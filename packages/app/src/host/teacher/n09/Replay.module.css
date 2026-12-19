@@ -1,4 +1,46 @@
-/* N-09 (WEB-2159): the controls row of the prototype (.rp-ctl, .rp-range); the rest reuses the replay view's module. */
+/* N-09 (WEB-2159) as the replay prototype (ED-REPRODUKCIJA-VIDEO C, Daniel 10. 12.): the sheet in the middle and the player
+   bar under it, the mark's facts above the bar; the rest reuses the replay view's module. The prototype's colours are local custom properties. */
+.video {
+  --history-bg: #2b2c29;
+  --history-edge: #ffffff21;
+  --history-ink: #f8f7f1;
+  --history-muted: #c3c4bb;
+  --history-gold: #e2c283;
+  --rp-paste-line: #d19a2a;
+  --rp-paste-big: #d0473a;
+  --rp-del-mark: #c55147;
+  --rp-del-line: #e68a7e;
+  /* The ground under the bar and the marks' ring: the page's own dark. */
+  --rp-ground: #242422;
+  --rp-ui: var(--font-ui-latin, "Ductura UI"), var(--ff-ui);
+  --rp-display: var(--font-display-latin, "Ductura Display"), Georgia, serif;
+}
+
+/* Above the replay: what it is, and the sheet's theme as the app's capsule (DIZAJN-PRAVILA §0, Izbor prikaza). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 20px;
+}
+
+.head > p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+/* The page frame is an 832 px column; the replay reaches past it on a wide screen, so the editor's paper fits with room
+   for the mark's card at its side. 300 px keeps clear of the side rail of the shell. */
+@media (min-width: 1100px) {
+  .video {
+    --rp-w: max(100%, min(1180px, calc(100vw - 300px)));
+    width: var(--rp-w);
+    margin-inline: calc((100% - var(--rp-w)) / 2);
+  }
+}
+
 .ctl {
   display: flex;
   flex-wrap: wrap;
@@ -6,117 +48,809 @@
   gap: 8px 12px;
 }
 
-.field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-2);
+/* Daniel 10. 12.: the sheet is a page as in Word and the editor's paged view, standing on the page's own ground (no frame
+   around it), always in the middle. The mark's card is a row of the bar, so the page never moves for it. */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 820px);
+  justify-content: center;
 }
 
-.range {
+.sheetCol {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* An A4 page: 21 x 29.7 cm, 2.5 cm margins all round (a percentage padding is a share of the page's width), the page's
+   lift as in the editor and the small corner of its paged view. A longer text grows the page downwards. */
+.sheetCol :global(.sheet) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 820px;
+  aspect-ratio: 210 / 297;
+  margin: 0;
+  padding: 11.9%;
+  border-radius: 2px;
+  box-shadow: var(--lift, 0 1px 1px #0007, 0 12px 34px -10px #000a);
+}
+
+/* The record's gap at this place, in the right panel. */
+.barGaps {
+  display: grid;
+  gap: 8px;
+  font-family: var(--rp-ui);
+  font-size: 14px;
+}
+
+.sideCard {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.sideTitle {
+  margin: 0 0 10px;
+  font-family: var(--rp-display);
+  font-size: calc(18px * var(--tz, 1));
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* The mark's note: the kind in the heading face, tinted with the mark's colour on the timeline; the count; the facts; one
+   action. It is a row of the bar's own surface, with no frame of its own (Daniel 10. 12.: no frames inside frames). */
+.event {
+  --rp-tone: var(--rp-paste-line);
+  color: var(--ink);
+  font-family: var(--rp-ui);
+}
+
+.eventDelete {
+  --rp-tone: var(--rp-del-line);
+}
+
+.eventKind {
+  margin: 0;
+  color: color-mix(in srgb, var(--rp-tone) 55%, var(--ink));
+  font-family: var(--rp-display);
+  font-size: calc(22px * var(--tz, 1));
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.eventFact {
+  margin: 6px 0 0;
+  font-size: calc(15px * var(--tz, 1));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.eventNote {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: calc(14px * var(--tz, 1));
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+/* "Nastavi" is a quiet pill: the one filled control of the bar is the play button. */
+.event :global(.btn) {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 12%);
+  box-shadow: none;
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.event :global(.btn):focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
+.event :global(.btn):hover {
+  background: rgb(250 249 245 / 20%);
+}
+
+/* In the bar on a wide screen the card reads across: the kind and the count, the facts, then the action. */
+@media (min-width: 901px) {
+  .event {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    align-items: center;
+    gap: 2px 28px;
+  }
+
+  .eventKind {
+    grid-area: 1 / 1;
+  }
+
+  .eventFact {
+    grid-area: 2 / 1;
+    margin: 0;
+  }
+
+  .eventNote {
+    grid-area: 1 / 2 / 3 / 3;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .event :global(.btn) {
+    grid-area: 1 / 3 / 3 / 4;
+    width: auto;
+    min-width: 128px;
+    margin: 0;
+    padding-inline: 22px;
+  }
+}
+
+/* The totals and the sessions, side by side under the bar. */
+.summary {
+  display: grid;
+  /* One under the other (Daniel 10. 12.): the totals as a slim strip, then the sessions across the whole width. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* The controls, notes and tables under the sessions (Daniel 10. 12.): each a card that stays closed, one row tall, until its
+   title is clicked, so they take no room until asked for. */
+.folds {
+  display: grid;
   gap: 10px;
 }
 
-.range input {
-  flex: 1 1 auto;
+.fold {
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--raised-rule) 28%, transparent);
+}
+
+.fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 14px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The sign that the card opens: a chevron that turns when it is open. */
+.fold summary::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 1.5px solid var(--ink-2);
+  border-bottom: 1.5px solid var(--ink-2);
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.fold details[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold summary::after {
+    transition: transform 160ms ease-out;
+  }
+}
+
+.fold summary:hover .foldTitle {
+  color: var(--ink);
+}
+
+.fold summary:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: -3px;
+}
+
+.foldTitle {
+  margin: 0;
+  color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.fold details[open] .foldTitle {
+  color: var(--ink);
+}
+
+.foldBody {
+  display: grid;
+  gap: 12px;
   min-width: 0;
-  min-height: 44px;
-  accent-color: var(--accent);
+  padding: 4px 22px 22px;
 }
 
-/* ED-REPRODUKCIJA-VIDEO: the track with its marks; the native slider stays the control, the marks sit over it. */
-.track {
-  position: relative;
-  flex: 1 1 auto;
+/* The sessions as words (Daniel 10. 12.): one region a session, its words on one line that follows the replay. The marks are
+   set as an editor sets them, one sign each: a rule through what was taken out, a rule under what was pasted, a doubled rule
+   under a large paste (so the two pastes differ by more than colour). */
+.lanesCard {
+  --rp-words: "Ductura Editor Serif", Georgia, serif;
+  /* Toward the ink a little, so the rules hold on the dark card and on the light one. */
+  --rp-tone-paste: color-mix(in srgb, var(--rp-paste-line) 88%, var(--ink));
+  --rp-tone-big: color-mix(in srgb, var(--rp-paste-big) 82%, var(--ink));
+  --rp-tone-del: color-mix(in srgb, var(--rp-del-line) 88%, var(--ink));
   min-width: 0;
-  padding-top: 26px;
+  padding: 26px 28px 28px;
 }
 
-.track input {
-  width: 100%;
+/* The card's head: what it is at the left, the key to the marks at the right (under it on a narrow screen). */
+.lanesTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 28px;
+  margin-bottom: 22px;
 }
 
-.tick {
-  position: absolute;
-  top: 26px;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink-3);
-  pointer-events: none;
+.lanesTop > div {
+  min-width: 0;
 }
 
-.markList {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 24px;
+.lanesTop .sideTitle {
+  margin: 0;
+}
+
+.lanesNote {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: 13.5px;
+}
+
+/* The key, in the bar with the slider: each mark once as it is set in the words (a sample of the words' own face) and as it
+   stands on the rail, its name beside it in the interface's face. */
+.keys {
+  --rp-words: "Ductura Editor Serif", Georgia, serif;
+  --rp-tone-paste: color-mix(in srgb, var(--rp-paste-line) 88%, var(--ink));
+  --rp-tone-big: color-mix(in srgb, var(--rp-paste-big) 82%, var(--ink));
+  --rp-tone-del: color-mix(in srgb, var(--rp-del-line) 88%, var(--ink));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.legend .keyItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.keySample {
+  color: var(--ink);
+  font-family: var(--rp-words);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.laneList {
+  display: grid;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.markList li {
-  position: absolute;
-  top: 0;
-  transform: translateX(-50%);
+/* A session as a region of a multitrack (Daniel 10. 12.): each its own colour, quiet until the replay is in it. */
+.lane {
+  /* The highlight follows the caret. */
+  --rp-needle: 20px;
+  position: relative;
+  overflow: hidden;
+  /* A filled block with no outline (Daniel 10. 12.): the session's colour alone says whose it is. */
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--lane-hue) 8%, var(--card));
 }
 
-.markPaste,
-.markDelete {
+/* The session the replay is in: deeper in its colour, with a light on the place the words are written at. */
+.lane[data-here] {
+  background:
+    radial-gradient(260px 120px at var(--rp-needle) 100%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    color-mix(in srgb, var(--lane-hue) 17%, var(--card));
+}
+
+@media (max-width: 560px) {
+  .lane {
+    --rp-needle: 16px;
+  }
+}
+
+/* Hidden future words leave no baseline. Reserve the same row before the first
+   character, including a session that starts with a paste or deletion. */
+.written { display:inline-block; vertical-align:middle; height:2em; line-height:2em; white-space:pre; }
+.laneTail { display:inline-block; width:42%; height:1px; }
+.laneText .playhead { margin-inline:0; }
+
+.laneText [hidden] { display:none; }
+.laneText .noWords { color:var(--ink-2); font:400 15px var(--rp-ui); }
+/* A session's head: its name (the jump to its start) and, at the right, its own play button. */
+.laneTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+}
+
+/* The session's own play button (Daniel 10. 12.): a ring in the session's colour, filled while that session plays. */
+.lanePlay {
+  position: relative;
   display: grid;
+  flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+  width: 44px;
+  height: 44px;
+  margin-top: 10px;
+  padding: 0 0 0 2px;
   border: 0;
+  border-radius: 50%;
   background: none;
+  color: var(--ink);
   cursor: pointer;
 }
 
-.markPaste::before,
-.markDelete::before {
+.lanePlay::before {
   content: "";
-  width: 12px;
-  height: 12px;
-  border: 2px solid var(--ink);
-  background: var(--card);
-}
-
-.markPaste::before {
+  position: absolute;
+  inset: 4px;
   border-radius: 50%;
+  background: color-mix(in srgb, var(--lane-hue) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lane-hue) 70%, var(--ink));
 }
 
-.markDelete::before {
-  border-color: var(--ink-2);
-  background: var(--accent-soft);
+@media (prefers-reduced-motion: no-preference) {
+  .lanePlay::before {
+    transition: background-color 150ms, transform 120ms cubic-bezier(.2, .8, .2, 1);
+  }
+
+  .play {
+    transition: transform 120ms cubic-bezier(.2, .8, .2, 1), background-color 150ms;
+  }
 }
 
-.markPaste[aria-current]::before,
-.markDelete[aria-current]::before {
-  transform: scale(1.35);
+.lanePlay svg {
+  position: relative;
 }
 
-.markPaste:focus-visible,
-.markDelete:focus-visible {
+.lanePlay:hover::before {
+  background: color-mix(in srgb, var(--lane-hue) 34%, transparent);
+}
+
+.lanePlay:active::before {
+  transform: scale(0.94);
+}
+
+.lanePlay[data-on] {
+  padding-left: 0;
+  color: #1d1c1a;
+}
+
+.lanePlay[data-on]::before {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.lanePlay:focus-visible {
   outline: var(--focus-width) solid var(--accent);
-  outline-offset: 0;
-  border-radius: 4px;
+  outline-offset: -1px;
 }
 
+.laneHead {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 22px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-family: var(--rp-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.laneLabel {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.laneName {
+  font-family: var(--rp-display);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+
+.laneHead small {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+
+/* The session's number in a ring that fills as the replay goes through the session. */
+.laneRing {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+}
+
+.laneRing svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 3;
+}
+
+.ringTrack {
+  stroke: color-mix(in srgb, var(--raised-rule) 50%, transparent);
+}
+
+.ringFill {
+  stroke: var(--lane-hue);
+  stroke-linecap: round;
+}
+
+.laneRing span {
+  position: relative;
+  font-family: var(--rp-ui);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.laneHead:hover .laneRing span,
+.laneHead[aria-current] .laneName {
+  font-weight: 600;
+}
+
+.laneHead:hover .ringTrack {
+  stroke: color-mix(in srgb, var(--lane-hue) 55%, transparent);
+}
+
+.laneHead:focus-visible,
+.laneText:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: -3px;
+  border-radius: 12px;
+}
+
+/* A session's words in the face of the paper above, set under the session's name. One line per session, like karaoke: it
+   slides with the replay and by hand, with no scrollbar shown; its edges fade where words go on out of view. */
+.laneText {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  white-space: nowrap;
+  cursor: grab;
+  padding: 12px 20px 18px;
+  overflow-anchor: none;
+  scroll-behavior: auto;
+  color: var(--ink);
+  font-family: var(--rp-words);
+  font-size: 18px;
+  line-height: 2;
+}
+
+@media (max-width: 560px) {
+  .laneText {
+    padding-left: 16px;
+  }
+}
+
+/* The line's edges fade only where words go on out of view. */
+.laneText[data-edge="start"] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent);
+}
+
+.laneText[data-edge="middle"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
+
+.laneText[data-edge="end"] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px);
+  mask-image: linear-gradient(90deg, transparent, #000 56px);
+}
+
+.laneText::-webkit-scrollbar {
+  display: none;
+}
+
+.laneDragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* Taken out: the words stay readable (toward the ink, axe), one rule drawn through them. The rule is a background so it can
+   be drawn across as the replay reaches it. */
+.pieceDelete {
+  background: linear-gradient(var(--rp-tone-del), var(--rp-tone-del)) no-repeat 0 57% / 100% 1.5px;
+  color: color-mix(in srgb, var(--rp-del-mark) 45%, var(--ink));
+  text-decoration: none;
+}
+
+/* Pasted: one rule under the words, the text in the ink. */
+.piecePaste {
+  padding-bottom: 3px;
+  background: linear-gradient(var(--rp-tone-paste), var(--rp-tone-paste)) no-repeat 0 100% / 100% 2px;
+  color: inherit;
+}
+
+/* A large paste (more at once than the faculty's threshold in the process summary; D-321, Daniel 10. 12., the one exception to D-128): the rule doubled and in red, on a faint wash of it. */
+.piecePaste.piecePasteBig {
+  padding-bottom: 6px;
+  border-radius: 3px 3px 0 0;
+  background:
+    linear-gradient(var(--rp-tone-big), var(--rp-tone-big)) no-repeat 0 100% / 100% 2px,
+    linear-gradient(var(--rp-tone-big), var(--rp-tone-big)) no-repeat 0 calc(100% - 4px) / 100% 2px,
+    linear-gradient(color-mix(in srgb, var(--rp-paste-big) 13%, transparent), color-mix(in srgb, var(--rp-paste-big) 13%, transparent)) no-repeat 0 0 / 100% 100%;
+}
+
+/* Where colours are forced the backgrounds go, so the marks fall back to the text's own decorations. */
+@media (forced-colors: active) {
+  .pieceDelete {
+    text-decoration: line-through;
+  }
+
+  .piecePaste {
+    text-decoration: underline;
+  }
+
+  .piecePaste.piecePasteBig {
+    text-decoration: underline double;
+  }
+}
+
+/* A gap of the record, as a small tag in the line. */
+.pieceGap {
+  display: inline-block;
+  padding: 1px 9px;
+  border: 1px dashed color-mix(in srgb, var(--raised-rule) 80%, transparent);
+  border-radius: 7px;
+  color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: 12px;
+  line-height: 1.6;
+  vertical-align: 2px;
+}
+
+/* The playhead after the change shown (as in GarageBand): a line through the region's body with a round head; it moves on
+   through the words as the replay plays. */
+.playhead {
+  position: relative;
+  display: inline-block;
+  width: 2px;
+  /* Through the line's whole body: the negative margins give back the padding above and below the words. */
+  height: calc(2em + 24px);
+  margin: -12px 3px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
+  vertical-align: middle;
+}
+
+.playhead::before {
+  position: absolute;
+  top: 2px;
+  left: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: "";
+}
+
+/* As karaoke: the words ahead of the replay in the secondary ink (still readable, axe) with their marks only hinted, the
+   change shown lit. */
+.pieceAhead {
+  color: var(--ink-2);
+}
+
+.pieceAhead.pieceDelete {
+  background-size: 100% 1px;
+  color: var(--ink-2);
+}
+
+.pieceAhead.piecePaste {
+  background-size: 100% 1px;
+}
+
+.pieceAhead.piecePaste.piecePasteBig {
+  background-size: 100% 1px, 100% 1px, 0 0;
+}
+
+/* The change shown: a soft light behind it in the ink's own tone; a mark keeps its rule under it. */
+.pieceNow {
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--ink);
+}
+
+/* Motion (Daniel 10. 12.), only where the reader has not asked for less: the change shown comes in as written, a mark's rule
+   is drawn across, the ring and the region ease. At the faster speeds a change lasts less than these do, so the list turns
+   them off there (data-motion). Every animation ends on the resting look; nothing rests dimmed. */
+@media (prefers-reduced-motion: no-preference) {
+  .lane {
+    transition: background-color 320ms ease;
+  }
+
+  .ringFill {
+    transition: stroke-dashoffset 260ms ease-out, opacity 200ms ease;
+  }
+
+  .ringTrack {
+    transition: stroke 200ms ease;
+  }
+
+  /* Standing still, the playhead breathes like a caret that waits. */
+  .laneList[data-playing="false"] .playhead {
+    animation: rp-breathe 1.8s ease-in-out infinite;
+  }
+
+
+}
+
+@keyframes rp-breathe {
+  50% {
+    box-shadow: 0 0 14px 1px color-mix(in srgb, var(--accent) 85%, transparent);
+  }
+}
+
+/* The player bar floats at the bottom of the window while the sheet scrolls: a glass panel (DIZAJN-PRAVILA §0, staklo). */
+.bar {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 2;
+  margin-top: 24px;
+  border-radius: 22px;
+  /* One surface, with no line round it and none inside it: the bar is told from the page by its tone and its shadow. */
+  background: rgb(30 30 28 / 90%);
+  backdrop-filter: blur(22px) saturate(1.2);
+  box-shadow: 0 1px 0 rgb(250 249 245 / 6%) inset, 0 24px 48px -20px rgb(0 0 0 / 80%), 0 4px 12px -6px rgb(0 0 0 / 50%);
+  color: var(--ink);
+  font-family: var(--rp-ui);
+}
+
+.play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0 0 0 2px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #1d1c1a;
+  cursor: pointer;
+}
+
+.play[aria-pressed="true"] {
+  padding-left: 0;
+}
+
+.play:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 82%, #faf9f5);
+}
+
+.play:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.play:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.play:focus-visible,
+.speed:focus-visible {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The overlay is inset by half the knob, so a mark at 0 % and 100 % sits where the knob does. */
+.overlay {
+  position: absolute;
+  inset: 0 9px;
+  pointer-events: none;
+}
+
+/* The speed as the capsule's surface (DIZAJN-PRAVILA §0). */
+.speed {
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 8%);
+  color: var(--ink);
+  font: inherit;
+  font-size: calc(14px * var(--tz, 1));
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* The legend starts under the rail: past the play button (48 px) and the gap (18 px). */
 .legend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 16px;
+  gap: 6px 22px;
+  padding: 0 22px 14px;
   color: var(--ink-2);
+  font-size: calc(12.5px * var(--tz, 1));
 }
 
-.legend span {
+.speed:hover {
+  background: rgb(250 249 245 / 14%);
+}
+
+/* The work's totals, first in the row under the rail: each figure in the display face, its name after it. */
+.barTotals {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin: 0;
+  padding-right: 10px;
+  white-space: nowrap;
+}
+
+.barTotals > span:not(:global(.visually-hidden)) {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
+}
+
+.barTotals b {
+  color: var(--ink);
+  font-family: var(--rp-display);
+  font-size: calc(19px * var(--tz, 1));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
 .keyPaste,
@@ -125,48 +859,92 @@
   display: inline-block;
   width: 10px;
   height: 10px;
-  border: 2px solid var(--ink);
-  background: var(--card);
-}
-
-.keyPaste {
   border-radius: 50%;
+  background: var(--rp-paste-line);
 }
 
 .keyDelete {
-  border-color: var(--ink-2);
-  background: var(--accent-soft);
+  border-radius: 2px;
+  background: var(--rp-del-mark);
 }
 
 .keySession {
   width: 2px;
-  height: 14px;
-  border: 0;
-  background: var(--ink-3);
+  border-radius: 1px;
+  background: rgb(250 249 245 / 45%);
 }
 
-.pause {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin-left: auto;
-  cursor: pointer;
+/* Where the key no longer fits beside the totals, the totals and the pause setting share the first row and the key
+   takes the row under them, so the bar stays two rows high. */
+@media (max-width: 1340px) {
+  .barTotals { padding-right: 0; }
+  .keys { order: 1; flex-basis: 100%; }
 }
 
-.pause input {
-  width: 20px;
-  height: 20px;
-  accent-color: var(--accent);
-}
+@media (max-width: 900px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.marks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  .sheetCol :global(.sheet) {
+    aspect-ratio: auto;
+  }
+
+  /* On a phone a floating card would cover the whole sheet, so it opens under the controls inside the bar. */
+  .bar {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sheetCol :global(.sheet) {
+    padding: 26px 20px 34px;
+  }
+
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lanesCard {
+    padding-inline: 14px;
+  }
+
+  .laneText {
+    font-size: 16px;
+  }
+
+  .play {
+    width: 46px;
+    height: 46px;
+  }
+
+  .legend {
+    padding: 0 12px 12px;
+  }
+
+  /* The bar stays in view while the page scrolls, so on a phone it is kept low: the totals and the pause setting share
+     one row, the key takes the rows under them in a smaller size. */
+  .legend {
+    gap: 4px 14px;
+    font-size: calc(12px * var(--tz, 1));
+  }
+
+  .barTotals {
+    padding-right: 0;
+  }
+
+  .keys {
+    order: 1;
+    flex-basis: 100%;
+    gap: 2px 12px;
+  }
+
+  .legend .keyItem {
+    gap: 5px;
+  }
+
+  .keySample {
+    font-size: 13.5px;
+  }
 }
 
 /* ED-REPRODUKCIJA-VIDEO B: the sheet of the replay prototype (Daniel 10. 12.: exactly as the prototype). Each colour pair
@@ -175,28 +953,83 @@
   --rp-paste: #f6e3b8;
   --rp-paste-ink: #6b4a06;
   --rp-paste-line: #d19a2a;
-  --rp-del: #e3ecf7;
-  --rp-del-ink: #1f4f86;
+  --rp-del: #fce6e1;
+  --rp-del-ink: #8b3029;
 }
 
+/* Daniel 10. 12.: the text exactly as in the editor. Its serif (editor-fonts.css, loaded by the page), the sheet's 16.5 px
+   and 1.7 times the "Veći tekst" factor (--tz, text-size.css), paragraphs 0.9em apart, the chapter h2 and the subchapter h3
+   of prototype-look.css, lists and quotes as there. */
 :global(.manuscript).sheet {
-  font: 16px/1.85 Georgia, "Times New Roman", serif;
+  /* REP-5: the replay's sheet is set in Literata, its titles in Newsreader (the editor's own typography is left as it is). */
+  font-family: var(--rp-book, "Ductura Literata", "Ductura Editor Serif", Georgia, serif);
+  font-size: calc(16.5px * var(--tz, 1));
+  line-height: 1.7;
 }
 
 :global(.manuscript).sheet p {
-  margin: 0 0 14px;
+  margin: 0 0 0.9em;
   text-align: justify;
+  hyphens: auto;
 }
 
-:global(.manuscript).sheet h2,
+:global(.manuscript).sheet h2 {
+  margin: 1.7em 0 0.6em;
+  font-family: var(--rp-serif, "Ductura Display", Georgia, serif);
+  font-size: calc(21px * var(--tz, 1));
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 :global(.manuscript).sheet h3,
 :global(.manuscript).sheet h4 {
-  margin: 0 0 14px;
-  font-size: 19px;
+  margin: 1.3em 0 0.5em;
+  font-family: var(--rp-serif, "Ductura Display", Georgia, serif);
+  font-size: calc(17.5px * var(--tz, 1));
   font-weight: 600;
+  font-style: italic;
+  line-height: 1.7;
+}
+
+:global(.manuscript).sheet ul {
+  margin: 0 0 0.9em;
+  padding: 0;
+  list-style: none;
+}
+
+:global(.manuscript).sheet ul > * {
+  margin: 0 0 0.2em 1.3em;
+}
+
+:global(.manuscript).sheet blockquote {
+  margin: 0 0 0.9em 1.6em;
+  padding: 0;
+  border: 0;
+  font-size: calc(15.5px * var(--tz, 1));
+}
+
+:global(.manuscript).sheet > :first-child {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  :global(.manuscript).sheet p {
+    text-align: left;
+    hyphens: manual;
+  }
 }
 
 /* What the change typed is plain text with the caret after it, as in the prototype. */
+.pop[data-tint="on"] .typed, .replaced {
+  background: #d7f0de;
+  color: #155336;
+  text-decoration: none;
+  border-radius: 2px;
+}
+
+.play { touch-action: manipulation; user-select: none; }
+.play svg { pointer-events: none; }
+
 .typed {
   background: none;
   color: inherit;
@@ -240,4 +1073,762 @@
   .caret {
     animation: none;
   }
+}
+
+/* ED-REPRODUKCIJA-RED: one session at a time, chosen by tabs. */
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 7%);
+  font-family: var(--rp-ui);
+}
+
+.tab {
+  min-height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: calc(13.5px * var(--tz, 1));
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--ink);
+}
+
+.tab[aria-current="true"] {
+  background: rgb(250 249 245 / 16%);
+  color: var(--ink);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.video .lanesTop {
+  align-items: center;
+}
+
+.video .lanesTop .keys {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-family: var(--rp-ui);
+  font-size: calc(12.5px * var(--tz, 1));
+}
+
+/* The bar is the player alone (play, rail, speed, totals); the key sits with the words it explains. One face for the
+   interface: titles in the interface's face, the serif only for the student's words. */
+.video .sideTitle,
+.video .eventKind {
+  font-family: var(--rp-ui);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.video .head > p {
+  font-family: var(--rp-ui);
+}
+
+.video .lanesCard .keyItem {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+/* The replay in its own window over the whole screen, opened from a card on the page (Daniel 11. 12.). */
+
+.popCard {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-bottom: 20px;
+  padding: 20px 24px;
+  border-radius: 22px;
+  background: rgb(30 30 28 / 90%);
+  font-family: var(--rp-ui);
+}
+
+/* In the light theme the card is light, so its dark text keeps its contrast (WCAG 1.4.3). */
+:global(html[data-theme="light"]) .popCard {
+  background: rgb(255 255 255 / 72%);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+:global(html[data-theme="light"]) .popCard .resumePosition {
+  color: #704b12;
+}
+
+.popCard p {
+  margin: 4px 0 0;
+}
+
+/* The window is the prototype's page: top bar, the stage with the sheet and "Tijek pisanja", the deck. The default frame is the
+   dark "Grafit"; its colours are custom properties of the window only, so a light frame is a second set of values. */
+.pop {
+  /* The surrounding student and faculty pages use different paragraph spacing.
+     Match the standalone player regardless of the page that opened it. */
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: normal;
+  color-scheme: dark;
+  --rp-bg: #222321;
+  --rp-bar: #252624;
+  --rp-surface: #2b2c29;
+  --rp-raised: #333430;
+  --rp-hover: #383935;
+  --rp-border: #ffffff20;
+  --rp-weak: #ffffff13;
+  --rp-dim: #bcbcb4;
+  --rp-ink: #f8f7f1;
+  --rp-mid: #e1e0da;
+  --rp-accent: #d9b979;
+  --rp-line: #5e6059;
+  --rp-paper: #fcfbf7;
+  --rp-play1: #eacd90;
+  --rp-play2: #ccac6e;
+  --rp-playInk: #252620;
+  --rp-r: 8px;
+  --rp-stage: 1216px;
+  --rp-gutter: clamp(24px, 4vw, 82px);
+  --rp-gap: clamp(30px, 3.8vw, 60px);
+  --rp-aside: clamp(320px, 26vw, 360px);
+  --rp-serif: "Ductura Display", Georgia, serif;
+  --rp-book: "Ductura Literata", Georgia, serif;
+  --rp-mono: "Ductura Mono", ui-monospace, monospace;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-rows: auto minmax(min(12rem, 40dvh), 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  /* On a short window (a laptop at 200 % zoom) the head and an opened mark card can be taller than the window: the
+     sheet keeps a readable height and the window itself scrolls, so the card's end is never cut off. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--rp-surface) 70%, var(--rp-bg)), var(--rp-bg) 60%);
+  color: var(--rp-ink);
+  font-family: var(--rp-ui);
+}
+
+/* While the window has room, the sheet's region is the only thing that scrolls; the top bar stays on top and the deck at
+   the bottom. */
+.pop .stage {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 0 24px;
+  scrollbar-width: thin;
+}
+
+/* The deck: the prototype's bar under the stage, full width, one line above it. */
+.pop .bar {
+  position: relative;
+  bottom: auto;
+  margin: 0;
+  padding: clamp(12px, 1.9vh, 23px) 0 max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rp-border);
+  border-radius: 0;
+  background: var(--rp-bar);
+  backdrop-filter: none;
+  box-shadow: none;
+  color: var(--rp-ink);
+}
+
+/* The strip under the rail: totals and the key. */
+.pop .legend {
+  width: min(100% - 2 * var(--rp-gutter), var(--rp-stage));
+  margin: 0 auto;
+  padding: 8px 0 0;
+  color: var(--rp-dim);
+}
+
+/* The 56 px gold play button of the prototype. */
+.pop .play {
+  width: 56px;
+  height: 56px;
+  margin: 0 6px;
+  padding: 0 0 0 2px;
+  background: linear-gradient(145deg, var(--rp-play1), var(--rp-play2));
+  color: var(--rp-playInk);
+  box-shadow: inset 0 1px 3px #ffffff57, 0 4px 16px #0002, 0 0 24px #dcb6690d;
+}
+
+.pop .play[aria-pressed="true"] {
+  padding-left: 0;
+}
+
+.pop .play:hover:not(:disabled) {
+  background: linear-gradient(145deg, var(--rp-play1), var(--rp-play2));
+  scale: 1.04;
+}
+
+@media (max-width: 1110px) {
+  .pop {
+    --rp-aside: 305px;
+    --rp-gutter: 26px;
+    --rp-gap: 26px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pop .play {
+    width: 50px;
+    height: 50px;
+  }
+}
+
+@media (max-width: 620px) {
+  .pop {
+    --rp-gutter: 14px;
+  }
+
+  .pop .play {
+    width: 46px;
+    height: 46px;
+  }
+}
+
+/* A phone held sideways: the window does not scroll; the sheet and the panel share what is left above the bar. */
+@media (max-height: 500px) and (min-width: 640px) and (orientation: landscape) {
+  .pop {
+    overflow-y: hidden;
+    --rp-gutter: 12px;
+    --rp-gap: 12px;
+    --rp-aside: minmax(200px, 260px);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .pop .stage {
+    min-height: 0;
+    padding-bottom: 12px;
+  }
+
+  .pop .bar {
+    padding-top: 6px;
+  }
+
+  .pop .play {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* As in the prototype: sideways the strip under the rail already names the marks, so the row with the totals
+     and the key gives its height to the sheet. */
+  .pop .legend {
+    display: none;
+  }
+}
+
+/* In the window the line under the bar is kept for screen readers only: the bar already says where the replay is
+   (Daniel 11. 12.). */
+.pop .status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Footnotes as on the editor's sheet: a raised number in the text, the note's words at the foot of the page. */
+.pop .sheetCol :global(.sheet) {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheetNotes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.sheetBody {
+  margin-bottom: 2em;
+}
+
+.noteRef {
+  font-size: 0.7em;
+  line-height: 0;
+}
+
+.footNotes {
+  margin-top: auto;
+  padding-top: 0.8em;
+  border-top: 1px solid var(--rule);
+  font-family: var(--ff-display);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.footNotes p {
+  margin: 0 0 0.3em;
+}
+
+.legendOpen {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(250 249 245 / 8%);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.legendOpen:hover,
+.legendOpen[aria-expanded="true"] {
+  background: rgb(250 249 245 / 16%);
+}
+
+.legendOpen:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The key opens in the middle of the screen and the rest of the window blurs behind it (Daniel 11. 12.). */
+.legendVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(12 12 11 / 45%);
+  backdrop-filter: blur(8px);
+}
+
+/* The list of speeds opens in the bar's own dark, not as a white sheet. */
+.pop .speed {
+  height: 39px;
+  padding: 0 10px;
+  border: 1px solid var(--rp-border);
+  border-radius: 9px;
+  background: var(--rp-surface);
+  color: var(--rp-mid);
+  font-family: var(--rp-mono);
+  font-size: 0.84rem;
+}
+
+.pop .speed:hover {
+  background: var(--rp-hover);
+}
+
+.pop .legendOpen {
+  border: 1px solid var(--rp-border);
+  border-radius: 9px;
+  background: var(--rp-surface);
+  color: var(--rp-mid);
+  font: 500 0.84rem/1 var(--rp-ui);
+}
+
+.pop .legendOpen:hover,
+.pop .legendOpen[aria-expanded="true"] {
+  background: var(--rp-hover);
+}
+
+.pop .speed option {
+  background: var(--rp-surface);
+  color: var(--rp-ink);
+}
+
+.pop .speed option:checked {
+  background: var(--rp-accent);
+  color: var(--rp-playInk);
+}
+
+.legendCard {
+  max-height: 100%;
+  overflow: auto;
+  width: min(460px, 100%);
+  padding: 20px 22px;
+  border-radius: 22px;
+  background: rgb(30 30 28 / 97%);
+  box-shadow: 0 24px 48px -20px rgb(0 0 0 / 80%), 0 4px 12px -6px rgb(0 0 0 / 50%);
+}
+
+.legendHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.legendList {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.legendList > div {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.legendList dt {
+  display: grid;
+  place-items: center;
+  min-height: 22px;
+}
+
+.legendList dd {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.legendList dd b {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.pop[hidden] {
+  display: none;
+}
+
+
+@media (max-width: 620px) {
+  .pop .stage { padding-bottom: 5px; }
+  .pop .sheetCol :global(.sheet) {
+    min-height: 100%;
+    border-radius: var(--rp-r);
+    padding: 20px clamp(16px, 6.66vw, 26px);
+  }
+
+  .pop .bar { padding: 0 0 env(safe-area-inset-bottom); }
+  .pop .play { margin: 0; }
+  .pop .speed {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+  }
+
+}
+@media (max-width: 639px) and (max-height: 500px) and (orientation: landscape) {
+  .pop { grid-template-rows: auto minmax(5rem, 1fr) auto; }
+}
+
+/* Keep the key next to the legend and the warning about the writing rhythm.
+   The original totals are also available in the key itself. */
+.pop .bar { padding-bottom: env(safe-area-inset-bottom); }
+.pop .legend {
+  position: absolute;
+  right: max(var(--rp-gutter), (100% - var(--rp-stage)) / 2);
+  bottom: env(safe-area-inset-bottom);
+  display: flex;
+  padding: 0;
+  width: 44px;
+}
+.pop .legend .barTotals {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pop .legendOpen {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  font-size: 0;
+}
+.pop .legendOpen::before { content: "ⓘ"; font-size: 1rem; }
+.pop .legendCard { background: var(--rp-bar); color: var(--rp-ink); }
+.pop .legendCard dd { color: var(--rp-mid); }
+.options { display: grid; gap: 6px; }
+.options button, .options label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  color: var(--rp-ink);
+  background: var(--rp-raised);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+}
+.options input { width: 20px; height: 20px; accent-color: var(--rp-accent); }
+.options button:disabled { opacity: .5; cursor: default; }
+.options button:focus-visible { outline: 2px solid var(--rp-accent); }
+
+@media (min-width: 621px) {
+  .pop .stage { padding-bottom: 5px; }
+  .pop .sheetCol :global(.sheet) {
+    aspect-ratio: auto;
+    min-height: 100%;
+    border-radius: var(--rp-r);
+    padding: clamp(30px, 5.3vh, 69px) 9% 54px;
+  }
+}
+@media (min-width: 901px) {
+  .pop .sheetCol :global(.manuscript).sheet {
+    font-size: calc(1.17rem * var(--tz, 1));
+    line-height: 1.77;
+  }
+}
+@media (max-width: 900px) {
+  .pop .speed { height: 44px; }
+}
+@media (max-width: 720px) {
+  .pop .legend { left: 8px; right: auto; }
+}
+@media (max-width: 620px) {
+  .pop .sheetCol :global(.manuscript).sheet { font-size: calc(1rem * var(--tz, 1)); line-height: 1.54; }
+}
+@media (max-width: 900px) and (max-height: 500px) and (orientation: landscape) {
+  .pop .bar { padding-top: 0; }
+  .pop .sheetCol :global(.sheet) { padding: 13px 6%; }
+  .pop .sheetBody { margin-bottom: 0; }
+}
+
+@media (min-width: 901px) and (max-height: 820px) {
+  .pop .play { width: 50px; height: 50px; }
+}
+@media (max-height: 680px) {
+  .pop .play { width: 44px; height: 44px; }
+}
+
+/* Keep the transport in the same palette as the writing history. */
+.pop .bar:has([data-rp-v5]) {
+  min-width: 0;
+  padding-top: 0;
+  box-shadow: 0 -4px 24px #12110f0a;
+}
+
+.pop .bar:has([data-rp-v5]) .play {
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(var(--rp-play1), var(--rp-play2));
+  color: var(--rp-playInk);
+  border-radius: 50%;
+  box-shadow: none;
+  padding: 0;
+}
+
+.pop .bar:has([data-rp-v5]) .play:hover:not(:disabled) {
+  background: var(--rp-play1);
+  scale: 1;
+}
+
+.pop .bar:has([data-rp-v5]) .speed {
+  background: var(--rp-surface);
+  border-radius: 8px;
+  color: var(--rp-ink);
+  appearance:none;
+  -webkit-appearance:none;
+  padding-inline:0;
+  min-width: 48px;
+  text-align:center;
+  text-align-last:center;
+}
+
+.pop .bar:has([data-rp-v5]) .speed:hover { background: var(--rp-hover); }
+.pop .bar:has([data-rp-v5]) :focus-visible { outline: 2px solid var(--rp-accent); outline-offset: 1px; }
+.pop .bar:has([data-rp-v5]) .legend { right: 8px; }
+
+/* Use the player's existing embedded typefaces and its user-selected text scale. */
+.pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+  font-size: calc(clamp(1.125rem, 1.42vw, 1.4375rem) * var(--tz, 1));
+  line-height: 1.78;
+}
+.pop:has([data-rp-v5]) .sheet p { text-align: start; margin-bottom: .85em; }
+.pop:has([data-rp-v5]) .sheet h2 { font-size: 1.28em; line-height: 1.2; }
+.pop:has([data-rp-v5]) .sheet h3,
+.pop:has([data-rp-v5]) .sheet h4 { font-size: 1.08em; }
+
+@media (max-width: 720px) {
+  .pop:has([data-rp-v5]) .sheetCol :global(.manuscript).sheet {
+    font-size: calc(1rem * var(--tz, 1));
+    line-height: 1.72;
+  }
+  .pop .bar:has([data-rp-v5]) .legend { right: auto; }
+}
+
+/* In a short landscape window, preserve a scrollable reading area above the tracks. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .pop:has([data-rp-v5]) {
+    overflow-y: auto;
+    grid-template-rows: auto minmax(9rem, 1fr) auto;
+  }
+}
+
+/* Keep the key outside the active clips, including when the device rotates. */
+.pop .bar:has([data-rp-v5]) .legend { top: 0; bottom: auto; right: 0; left: auto; }
+.pop .bar:has([data-rp-v5]) .legendOpen { height: 36px; min-height: 36px; }
+
+.popCard .resumePosition {
+  display: block;
+  min-height: 44px;
+  padding: 6px 0;
+  background: transparent;
+  color: #eacd90;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The detail view follows one session and its recorded paragraph versions. */
+.video .journal > summary {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  list-style:none;
+  gap:20px;
+  padding:22px 0;
+  font:460 26px/1.2 var(--rp-display);
+  letter-spacing:-.02em;
+}
+.journal > summary::-webkit-details-marker { display:none; }
+.journal > summary::after {
+  content:"";
+  flex:none;
+  width:9px;
+  height:9px;
+  border:solid currentColor;
+  border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg);
+  margin-right:12px;
+}
+.journal[open] > summary::after { transform:rotate(225deg); }
+.journal .lanesCard { background:none; padding:0; border:0; box-shadow:none; }
+.journal .lanesTop { margin-bottom:16px; }
+.journal .lanesTop > div:first-child {
+  position:absolute;
+  width:1px;
+  height:1px;
+  overflow:hidden;
+  clip-path:inset(50%);
+}
+.journal .tabs {
+  display:grid;
+  width:100%;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,112px),1fr));
+  padding:0;
+  gap:4px;
+  border-radius:0;
+  background:none;
+}
+.journal .tab {
+  min-height:46px;
+  border-radius:5px 5px 0 0;
+  border-bottom:2px solid color-mix(in srgb,var(--tone) 34%,transparent);
+  padding:0 6px;
+  font-size:15px;
+}
+.journal .tab[aria-current],.journal .tab:hover {
+  border-color:var(--tone);
+  background:color-mix(in srgb,var(--tone) 12%,transparent);
+  color:var(--ink);
+}
+.journal .tab[aria-current] { font-weight:650; }
+.journal .lane { border-radius:9px; }
+.journal .keys { margin:2px 0 20px; font-size:13px; }
+.sessionScrub {
+  display:flex;
+  gap:14px;
+  align-items:center;
+  font:500 14px/1.4 var(--rp-ui);
+  font-variant-numeric:tabular-nums;
+  color:var(--ink-2);
+  margin:8px 0;
+}
+.sessionScrub input { min-width:0; flex:1; height:44px; margin:0; accent-color:var(--accent); cursor:pointer; }
+.journal .folds { gap:0; }
+.journal .fold { background:none; border-radius:0; border-top:1px solid var(--rule); box-shadow:none; }
+.journal .fold summary { border-radius:0; padding:0 8px 0 0; min-height:58px; }
+.journal .foldBody { padding:0 0 20px; }
+.journal .fold[aria-labelledby="replay-history"] .foldTitle { font:460 23px/1.25 var(--rp-display); }
+.journal .versions {
+  color:var(--history-ink);
+  background:var(--history-bg);
+  border:1px solid var(--history-edge);
+  list-style:none;
+  padding:0 22px;
+  border-radius:12px;
+  margin:0;
+}
+.versions li {
+  display:grid;
+  grid-template-columns:minmax(155px,26%) minmax(0,1fr);
+  gap:18px;
+  padding:22px 0;
+  overflow-wrap:anywhere;
+}
+.versions li + li { border-top:1px solid var(--history-edge); }
+.versions .breakNote { display:block; font-size:15px; }
+.versions .stamp { display:flex; flex-direction:column; gap:5px; font:500 14px/1.45 var(--rp-ui); }
+.versions .stamp strong { font-weight:550; color:var(--history-ink); }
+.versions li:first-child .stamp strong { color:var(--history-gold); }
+.versions .stamp > span,.versions small { color:var(--history-muted); font:400 14px/1.4 var(--rp-ui); }
+.versions p { color:var(--history-ink); margin:0 0 6px; font:400 21px/1.4 var(--rp-display); }
+.journal .versions + p { margin:0; font-size:14px; line-height:1.55; }
+@media(max-width:680px) {
+  .video .journal > summary { font-size:22px; }
+  .journal .tabs { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .journal .tab { font-size:14px; }
+  .journal .versions { padding:0 16px; }
+  .versions li { grid-template-columns:1fr; gap:9px; padding:16px 0; }
+  .versions .stamp { flex-direction:row; justify-content:space-between; flex-wrap:wrap; }
+  .versions p { font-size:19px; }
+  .journal .keys { gap:8px 14px; }
+}
+
+.sessionScrub .bounds { order:1; font-variant-numeric:tabular-nums; }
+.journal .keys .keyItem { align-items:center; }
+.journal .keySession { background:currentColor; opacity:.65; }
+.journal .laneHead[aria-current] .laneName { color:var(--ink); }
+@media(max-width:450px) {
+  .journal .keys { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 6px; }
+  .sessionScrub { gap:8px; }
+}
+
+/* In comparison mode removals live on the earlier sheet. */
+.pop[data-compare="on"] .gone { display: none; }
+.pop[data-compare="on"] :is(.typed, .replaced) { background: transparent; color: inherit; }
+.pop[data-compare="on"] [data-diff] {
+  border-radius: 3px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.pop[data-compare="on"] [data-diff="added"] {
+  background: #d7ecdf;
+  color: #15563c;
+  text-decoration: underline;
+  text-decoration-color: #428268;
+  text-underline-offset: 0.16em;
+}
+.pop[data-compare="on"] [data-diff="removed"] {
+  background: #f5dfda;
+  color: #883a31;
+  text-decoration: line-through;
+}
+.pop[data-compare="on"] :global(.sheet[data-sheet-theme="dark"]) [data-diff="added"] {
+  background: #234b3d;
+  color: #ccf8df;
+  text-decoration-color: #83cba3;
+}
+.pop[data-compare="on"] :global(.sheet[data-sheet-theme="dark"]) [data-diff="removed"] {
+  background: #582e2c;
+  color: #ffd2c9;
 }

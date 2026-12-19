@@ -16,9 +16,9 @@ function item(n: number, over: Partial<StudentWorkspaceItem> = {}): StudentWorks
   return {
     assignmentId: `10000000-0000-4000-8000-00000000000${n}`,
     courseId: "00000000-0000-4000-8000-00000000000a",
-    courseName: "Izmišljeni kolegij A",
+    courseName: "Sintetični kolegij A",
     academicYear: "2026/2027",
-    title: `Izmišljeni esej ${n}`,
+    title: `Sintetični esej ${n}`,
     opensAt: "2026-10-01T08:00:00.000Z",
     dueAt: "2026-11-30T22:59:00.000Z",
     currentVersion: 1,
@@ -35,7 +35,7 @@ function item(n: number, over: Partial<StudentWorkspaceItem> = {}): StudentWorks
 const started = { documentId: "doc-1", serverRevision: 4 };
 const ITEMS = [
   item(1, { title: "Čitanje naglas", acknowledged: false, currentVersion: 2 }),
-  item(2, { courseName: "Izmišljeni kolegij B", academicYear: "2025/2026", ...started }),
+  item(2, { courseName: "Sintetični kolegij B", academicYear: "2025/2026", ...started }),
   item(3, { ...started, submittedRevision: 4, submittedAt: "2026-11-02T10:15:00.000Z", afterDeadline: false }),
 ];
 
@@ -76,7 +76,7 @@ describe("workState (DAN-309)", () => {
   });
 
   it("leads every item through /rad", () => {
-    expect(itemHref(ITEMS[0]!)).toBe("/rad?zadatak=10000000-0000-4000-8000-000000000001");
+    expect(itemHref(ITEMS[0]!)).toBe("/student/nastavi-pisati?zadatak=10000000-0000-4000-8000-000000000001");
   });
 });
 
@@ -92,7 +92,7 @@ describe("StudentWorkspace (DAN-309)", () => {
     expect(html).toContain(t.state.inProgress);
     expect(html).toContain("Predano 2. studenoga 2026. u 11:15");
     expect(html).toContain("Rok 30. studenoga 2026. u 23:59");
-    expect(html).toContain('href="/rad?zadatak=10000000-0000-4000-8000-000000000001"');
+    expect(html).toContain('href="/student/nastavi-pisati?zadatak=10000000-0000-4000-8000-000000000001"');
     expect(html).toContain('method="get"');
     expect(html).toContain('<option value="2025/2026">');
     expect(html).not.toContain(t.reset);
@@ -109,14 +109,14 @@ describe("StudentWorkspace (DAN-309)", () => {
   it("keeps an empty list, an unavailable read and no session apart", () => {
     const empty = render({ kind: "ok", items: [] });
     expect(empty).toContain(t.emptyHeading);
-    expect(empty).toContain('href="/upis"');
+    expect(empty).toContain('href="/student/upis-u-kolegij"');
     expect(empty).not.toContain("<form");
     const unavailable = render({ kind: "unavailable" });
     expect(unavailable).toContain('role="alert"');
     expect(unavailable).not.toContain(t.emptyHeading);
-    expect(unavailable).toContain('href="/zadaci/radovi"');
+    expect(unavailable).toContain('href="/student/moji-radovi"');
     const signedOut = render({ kind: "unauthorized" });
-    expect(signedOut).toContain('href="/api/auth/login?returnTo=%2Fzadaci%2Fradovi"');
+    expect(signedOut).toContain('href="/api/auth/login?returnTo=%2Fstudent%2Fmoji-radovi"');
     expect(signedOut).not.toContain("<article");
   });
 

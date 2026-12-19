@@ -51,7 +51,11 @@ const needsOf = (job) => (typeof job.needs === 'string' ? [job.needs] : job.need
 // that never run on a pull request. Anything else (pull_request, push,
 // merge_group, pull_request_review, ...) would run jobs ci-ok cannot see.
 const ALLOWED = new Set(['workflow_call', 'workflow_dispatch', 'schedule', 'pull_request_target', 'issue_comment']);
-const strayEvents = (text) => eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e));
+// workflow_run runs on the default branch after a workflow has ended and puts
+// no check on a pull request; only the post-deploy mobile check uses it.
+const ALLOWED_IN = { 'browserstack.yml': new Set(['workflow_run']) };
+const strayEvents = (text, file) =>
+  eventsOf(workflowOf(text)).filter((e) => !ALLOWED.has(e) && !(Object.hasOwn(ALLOWED_IN, file ?? '') && ALLOWED_IN[file].has(e)));
 
 const workflow = workflowOf(readFileSync(new URL('ci.yml', dir), 'utf8'));
 const ciOk = jobsOf(workflow)['ci-ok'];
@@ -192,9 +196,43 @@ test('ci.yml itself runs on pull requests', () => {
 
 // needs cannot see another workflow, so ci.yml is the only one that runs on a
 // pull request, push or merge queue.
+test('workflow_run is limited to the post-deploy mobile check', () => {
+  const text = 'on: { workflow_run: { workflows: [CI], types: [completed] } }\njobs: { x: { runs-on: u } }\n';
+  assert.deepEqual(strayEvents(text, 'deploy-staging.yml'), ['workflow_run']);
+  const mobile = workflowOf(readFileSync(new URL('browserstack.yml', dir), 'utf8'));
+  assert.deepEqual(mobile.on.workflow_run, { workflows: ['Deploy staging'], branches: ['main'], types: ['completed'] });
+  assert.deepEqual(Object.keys(mobile.on).sort(), ['workflow_dispatch', 'workflow_run']);
+  assert.ok(mobile.jobs.gate.if.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(mobile.jobs.gate.if.includes("vars.BROWSERSTACK_AFTER_DEPLOY == 'true'"));
+  assert.ok(mobile.jobs.gate.steps[0].run.includes('.name == "Deploy to staging" and .conclusion == "success"'));
+  assert.deepEqual(mobile.jobs.mobile.needs, ['gate', 'player']);
+  assert.equal(mobile.jobs.player.needs, 'gate');
+  assert.equal(mobile.jobs.player.environment, undefined);
+  assert.ok(!JSON.stringify(mobile.jobs.player).includes('secrets.'));
+  assert.ok(mobile.jobs.gate.steps[0].run.includes('.head.repo.full_name == $repo'));
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-replay'));
+  const device = mobile.jobs.mobile.steps.at(-1);
+  assert.equal(device.env.REPLAY_ONLY, "${{ inputs.device == 'iphone-replay' }}");
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('iphone-editor'));
+  assert.ok(mobile.on.workflow_dispatch.inputs.device.options.includes('samsung-editor'));
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes(`(inputs.device == 'samsung' || inputs.device == 'samsung-editor') && '["samsung"]'`));
+  assert.equal(mobile.jobs.mobile.steps.at(-2).if, "matrix.phone == 'iphone' || inputs.device == 'samsung-editor'");
+  assert.ok(mobile.jobs.player.steps.some(step => step.run?.includes("inputs.device == 'samsung-editor'") && step.run.includes('build.mjs editor')));
+  assert.equal(device.env.EDITOR_ONLY, "${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}");
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-editor'"));
+  assert.ok(mobile.jobs.gate.steps[0].run.includes('$DEVICE" == iphone-replay'));
+  assert.equal(device.env.STAGING_URL, "${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}");
+  assert.equal(mobile.jobs.mobile.steps[0].with.ref, '${{ github.sha }}');
+  assert.ok(mobile.jobs.mobile.strategy.matrix.phone.includes("inputs.device == 'iphone-replay'"));
+  assert.equal(mobile.jobs.mobile.if, "needs.gate.outputs.run == 'true'");
+  assert.equal(mobile.jobs.mobile.environment, 'browserstack');
+  for (const file of ['other.yml', 'staging-smoke.yml', undefined, '__proto__', 'constructor'])
+    assert.deepEqual(strayEvents(text, file), ['workflow_run'], String(file));
+});
+
 test('no other workflow runs jobs that ci-ok cannot see', () => {
   for (const file of readdirSync(dir).filter((f) => /\.ya?ml$/i.test(f) && f !== 'ci.yml')) {
-    assert.deepEqual(strayEvents(readFileSync(new URL(file, dir), 'utf8')), [], file);
+    assert.deepEqual(strayEvents(readFileSync(new URL(file, dir), 'utf8'), file), [], file);
   }
 });
 
@@ -301,9 +339,8 @@ test('changes: app-build equals app and client implies ui, for every case', () =
 });
 
 // sistem runs on a pull request that changes the editor host, e2e/sistem/,
-// its config or the contract extract (ZEL-WEB-SISTEM-2711: a stale extract
-// refused the server's answer and only sistem saw it); other client files
-// leave it off.
+// its config, real server callers, and public authentication. A logout-only
+// change must exercise the actual stack, not only mocked browser APIs.
 const sistemCases = [
   [['src/client/migration-contracts.generated.json'], 'true'],
   [['src/client/migration-contract-types.generated.ts'], 'true'],
@@ -311,12 +348,30 @@ const sistemCases = [
   [['e2e/sistem/a.sistem.ts'], 'true'],
   [['playwright.sistem.config.ts'], 'true'],
   [['packages/app/src/host/editor/a.tsx'], 'true'],
-  [['src/client/api.ts'], 'false'],
+  [['src/client/api.ts'], 'true'],
+  [['src/client/logout-request.ts'], 'true'],
+  [['src/client/session.ts'], 'true'],
+  [['src/components/auth/SignInScreen.tsx'], 'true'],
+  [['src/components/shell/sign-in-state.ts'], 'true'],
+  [['src/middleware.ts'], 'true'],
+  [['src/lib/security/content-security-policy.ts'], 'true'],
+  [['packages/app/src/host/SignOut.tsx'], 'true'],
+  [['packages/app/src/host/public/landing/edge.ts'], 'true'],
+  [['packages/app/src/app/api/v1/[...path]/route.ts'], 'true'],
+  [['packages/app/src/host/teacher/work-team/read.ts'], 'true'],
+  [['packages/app/src/host/teacher/changes-since-review/port.ts'], 'true'],
+  [['e2e/staging-smoke/staging.ts'], 'true'],
+  [['e2e/contracts/canonical-server.test.ts'], 'true'],
+  [['e2e/contracts/fixtures/response.json'], 'true'],
+  [['src/client/vitest.config.ts'], 'true'],
+  [['src/components/public-verification/verify-receipt.ts'], 'false'],
   [['docs/x.md'], 'false'],
 ];
 for (const [files, expected] of sistemCases) {
   test(`changes: sistem ${expected === 'true' ? 'on' : 'off'} for ${files.join(', ')}`, () => {
-    assert.equal(changesFor(files).sistem, expected);
+    const selected = changesFor(files);
+    assert.equal(selected.sistem, expected);
+    if (expected === 'true') assert.equal(selected.build, 'true', 'Sistem needs the exact frontend build');
   });
 }
 
@@ -493,16 +548,16 @@ test('ui runs typecheck and unit tests in two blocking parts of its matrix', () 
   assert.ok(needsOf(ciOk).includes('ui'), 'ci-ok needs ui');
   assert.equal(ui.strategy['fail-fast'], false);
   const [typecheck] = uiStep(/^pnpm -r run typecheck --incremental --tsBuildInfoFile \.tsbuildinfo$/);
-  const units = uiStep(/^pnpm -r --filter "\$PACKAGES" --filter "!\{\.\}" run test$/);
-  // CI-WEB-UNIT-NOGE: the unit tests are two parallel legs of the part
-  // `unit`, packages/app and its complement, so every package still runs in
-  // exactly one leg.
-  assert.deepEqual(units.map((s) => s.env?.PACKAGES), ['./packages/app', '!./packages/app'], 'leg 1 runs packages/app, leg 2 its complement');
+  const units = uiStep(/# unit-legs:begin/);
+  // CI-WEB-UNIT-NOGE, CI-BRZ-WEB-5MIN: the unit tests are three parallel legs
+  // of the part `unit` in one step; leg 3 is the negation of legs 1 and 2, so
+  // every package still runs in exactly one leg (ci-unit-legs.test.js runs it).
+  assert.equal(units.length, 1, 'one step runs every unit leg');
+  assert.match(units[0].run, /pnpm -r "\$\{filters\[@\]\}" --filter "!\{\.\}" run test$/m);
   assert.ok(ui.strategy.matrix.include.every((p) => p.packages === undefined), 'no matrix entry carries a package filter any more');
-  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 2], [2, 2]], 'two unit legs');
+  assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part === 'unit').map((p) => [p.leg, p.of]), [[1, 3], [2, 3], [3, 3]], 'three unit legs');
   assert.equal(typecheck?.if, "matrix.part == 'checks'");
-  assert.equal(units[0].if, "matrix.part == 'unit' && matrix.leg == 1");
-  assert.equal(units[1].if, "matrix.part == 'unit' && matrix.leg == 2");
+  assert.equal(units[0].if, "matrix.part == 'unit'");
   // CI-BRZINA: both axe shells run in one part; the light shell runs also
   // when the dark one failed, and nothing else may skip them.
   assert.deepEqual(ui.strategy.matrix.include.filter((p) => p.part.startsWith('axe')).map((p) => p.part), ['axe']);

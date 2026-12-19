@@ -70,8 +70,6 @@ export function afterAttach(read: Extract<InterviewRead, { kind: "ready" }>, res
   return { read, message: result.kind === "rejected" ? text.noteRejected : text.noteFailed, saved: false };
 }
 
-export function isInvited(read: InterviewRead): boolean { return read.kind === "ready"; }
-
 /**
  * The page after a send: an explanation counts as sent only with the server's confirmation, and then it is
  * the server's copy that is listed. Any other answer leaves the read as it was and keeps the draft.

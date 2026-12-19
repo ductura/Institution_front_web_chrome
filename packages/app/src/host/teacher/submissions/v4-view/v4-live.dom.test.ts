@@ -10,6 +10,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { FIXTURE_V4, nid } from "../../../../../../editor-core/src/document/document/fixture-v4";
 import type { CanonicalDocumentV4 } from "../../../../../../editor-core/src/document/document/schema";
 import V4Blocks from "./V4Blocks";
+import { studioIndex } from "../../n06/studio-index";
 
 const paragraphId = nid("aaaaaaaa-aaaa-4aaa-8aaa-000000000022");
 const run = (text: string) => ({ type: "text" as const, text, marks: [] });
@@ -36,6 +37,17 @@ describe("submitted v4 live text and comment positions", () => {
     expect(item.querySelector("[data-atom=list-label]")?.textContent).toContain("1.");
     expect(item.querySelector("[data-atom=inlineFormula] math")).not.toBeNull();
     expect(root.querySelector("table")).not.toBeNull();
+    const items = studioIndex(root, new Set(documentV4.nodes.filter(n => n.type === "heading").map(n => n.id)));
+    expect(items.map(i => i.kind)).toEqual(["formula", "table", "figure"]);
+    expect(items.map(i => i.caption)).toEqual([
+      documentV4.nodes.find(n => n.type === "formula")!.tex, "Kućno kompostiranje po gradovima", "Kompostište u dvorištu",
+    ]);
+    for (const item of items) {
+      expect(root.querySelector(`[data-node-id="${item.id}"]`)).toBeNull();
+      expect(root.querySelector(`[data-studio-item="${item.id}"]`)).not.toBeNull();
+    }
+    expect(JSON.stringify(items)).not.toContain("Sintetični Grad");
+    expect(JSON.stringify(items)).not.toContain("ffffffff-ffff");
     expect(root.querySelector("[data-image]")).not.toBeNull();
     const start = item.childNodes[1]!;
     const end = item.querySelector("mark")!.firstChild!;

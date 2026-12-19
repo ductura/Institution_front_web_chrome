@@ -6,7 +6,7 @@
 import { deriveFootnoteNotes, type FootnoteNote } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type { CitationStyle } from "../../../../../../editor-core/src/document/citation/index.ts";
 import { tiptapToCanonicalV3 } from "../../../../../../editor-core/src/editor/interop-v3.ts";
-import { tiptapToCanonicalV4 } from "../../../../../../editor-core/src/editor/interop-v4.ts";
+import { tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../../../../editor-core/src/editor/interop-v4.ts";
 
 export type FootnoteList = { readonly kind: "notes"; readonly notes: readonly FootnoteNote[] } | { readonly kind: "unavailable" };
 
@@ -18,7 +18,8 @@ export function footnoteList(json: unknown, style: CitationStyle): FootnoteList 
     // A v4 work holds blocks that v3 does not know (table, image, formula ...): project it as v4. Notes read only
     // `sources` and the inline children of each block, which v4 keeps unchanged. A box ("Okvir") holds paragraphs,
     // so its paragraphs are read in its place (Codex review of 1724e833): the numbers in the text count them too.
-    const v4 = tiptapToCanonicalV4(json);
+    // ED-OGL-POPISI: a v5 work (list levels, strike, align) projects as v5; the notes read the same fields.
+    const v4 = ((read) => read.ok ? read : tiptapToCanonicalV5(json))(tiptapToCanonicalV4(json));
     if (!v4.ok) return { kind: "unavailable" };
     const doc = { ...v4.doc, nodes: v4.doc.nodes.flatMap((node) => node.type === "box" ? node.children : [node]) };
     return { kind: "notes", notes: deriveFootnoteNotes(doc as unknown as Parameters<typeof deriveFootnoteNotes>[0], style) };

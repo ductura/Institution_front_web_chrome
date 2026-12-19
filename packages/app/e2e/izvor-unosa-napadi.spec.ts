@@ -12,18 +12,18 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 const SCOPE = "b".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0003";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 type Event = { source: string; [key: string]: unknown };
 type Seen = { source: string; json: string };
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -116,7 +116,7 @@ async function open(page: Page) {
   await page.goto(PATH);
   const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(editor).toBeVisible({ timeout: 20_000 });
-  // The "Prvi koraci" guide opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
+  // The "Vodič" tour opens 700 ms after the work, over the sheet: an Escape sent before it opens closes nothing.
   await skipGuide(page);
   await editor.click();
   await page.keyboard.press("Control+End");

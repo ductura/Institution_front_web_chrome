@@ -18,8 +18,8 @@ const NONE = { submittedMinute: null, afterDeadline: null, pdfName: null, pdfSha
 const ROWS: MerlinRow[] = [
   { familyName: "Anić", givenName: "Demo", submitted: true, submittedMinute: "2026-12-20T21:14:00.000Z", afterDeadline: false,
     pdfName: "anic-demo-000000e1.pdf", pdfSha256: "a".repeat(64), docxName: "anic-demo-000000e1.docx", docxSha256: "b".repeat(64) },
-  { familyName: "Čolić", givenName: "Izmišljeni", submitted: false, ...NONE },
-  { familyName: "Šimić", givenName: "Izmišljena", submitted: false, ...NONE },
+  { familyName: "Čolić", givenName: "Ogledni", submitted: false, ...NONE },
+  { familyName: "Šimić", givenName: "Ogledna", submitted: false, ...NONE },
   { familyName: null, givenName: null, submitted: true, submittedMinute: "2026-12-28T08:02:00.000Z", afterDeadline: true,
     pdfName: "student-000000e3.pdf", pdfSha256: "c".repeat(64), docxName: "student-000000e3.docx", docxSha256: "d".repeat(64) },
 ];

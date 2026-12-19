@@ -19,7 +19,7 @@ for (const proto of [Range.prototype, Element.prototype] as { getClientRects: un
 }
 
 const WORK = "00000000-0000-4000-8000-0000000000e7";
-const TEXT = "Izmišljena rečenica o vrtu.";
+const TEXT = "Sintetična rečenica o vrtu.";
 let editor: Editor | null = null;
 let root: Root | null = null;
 afterEach(() => {
@@ -27,7 +27,7 @@ afterEach(() => {
   document.body.innerHTML = ""; localStorage.clear();
 });
 
-async function mount(version: number | undefined = 3) {
+async function mount(version: number | undefined = 3, replayHref?: string) {
   const place = document.createElement("div");
   document.body.append(place);
   editor = new Editor({ element: place, extensions: createEditorExtensionsV3(), content: { type: "doc", content: [{
@@ -35,62 +35,99 @@ async function mount(version: number | undefined = 3) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(createElement(SelectionBubble, { editor: editor!, workId: WORK, version, delay: 0 })); });
+  await act(async () => { root?.render(createElement(SelectionBubble, { editor: editor!, workId: WORK, version, replayHref, delay: 0 })); });
 }
 
 /** Selects "rečenica" (positions 12..20 in the paragraph) and lets the bubble settle. */
-async function select(from = 12, to = 20) {
+async function select(from = 12, to = 20, settle = from !== to) {
   await act(async () => {
     editor!.view.focus();
     editor!.view.dispatch(editor!.state.tr.setSelection(TextSelection.create(editor!.state.doc, from, to)));
     await new Promise((r) => setTimeout(r, 20));
   });
-  if (from !== to) await vi.waitFor(() => expect(bubble()).not.toBeNull());
+  if (settle) await vi.waitFor(() => expect(bubble()).not.toBeNull());
 }
 const bubble = () => document.querySelector<HTMLElement>('[role="toolbar"][aria-label="Radnje za označeni tekst"]');
 const button = (name: string) => [...(bubble()?.querySelectorAll("button") ?? [])].find((b) => b.textContent === name)!;
 
 describe("SelectionBubble", () => {
-  it("shows the prototype's buttons over a selection and nothing over a caret", async () => {
+  it("shows the sample's buttons in its order over a selection and nothing over a caret", async () => {
     await mount();
     await select(5, 5);
     expect(bubble()).toBeNull();
     await select();
     expect([...bubble()!.querySelectorAll("button")].map((b) => b.textContent))
-      .toEqual(["Komentar", "Navod", "U blok-citat", "U fusnotu", "Odloži"]);
+      .toEqual(["Podebljano", "Kurziv", "Navod", "Odloži", "U međuspremnik", "Komentar", "Više"]);
   });
 
-  it("leaves out U fusnotu before schema 3 is confirmed", async () => {
-    await mount(2);
-    await select();
-    expect(button("U fusnotu")).toBeUndefined();
-  });
-
-  it("moves the selection into a footnote", async () => {
+  it("shows over one letter, over two, and over a selection made backwards (ED-ODABIR-KRATKI)", async () => {
     await mount();
-    await select();
-    await act(async () => { button("U fusnotu").click(); });
-    const notes: string[] = [];
-    editor!.state.doc.descendants((n) => { if (n.type.name === "footnote") notes.push(n.attrs.text as string); });
-    expect(notes).toEqual(["rečenica"]);
+    await select(12, 13);
+    expect(bubble()).not.toBeNull();
+    await select(5, 5);
+    await select(18, 16);
+    expect(bubble()).not.toBeNull();
+  });
+
+  it("stays away over spaces alone", async () => {
+    await mount();
+    await select(11, 12, false);
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     expect(bubble()).toBeNull();
+  });
+
+  it("waits while the mouse button is down and comes on release", async () => {
+    await mount();
+    await act(async () => { editor!.view.dom.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    await act(async () => {
+      editor!.view.focus();
+      editor!.view.dispatch(editor!.state.tr.setSelection(TextSelection.create(editor!.state.doc, 12, 20)));
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(bubble()).toBeNull();
+    await act(async () => { document.dispatchEvent(new Event("pointerup")); await new Promise((r) => setTimeout(r, 20)); });
+    expect(bubble()).not.toBeNull();
+  });
+
+  it("widens the selection to the sentence or the paragraph through Više", async () => {
+    await mount();
+    await select(12, 13);
+    await act(async () => { button("Više").click(); });
+    await act(async () => { document.querySelector<HTMLElement>('[data-more-pop] [data-unit="sentence"]')!.click(); });
+    const { from, to } = editor!.state.selection;
+    expect(editor!.state.doc.textBetween(from, to)).toBe(TEXT);
+  });
+
+  it("links only the selected paragraph ID to the student's own record", async () => {
+    const href = `/aplikacija/student/radni-prostor/${WORK}/reprodukcija`;
+    await mount(3, href);
+    await select();
+    const link = bubble()?.querySelector('a[data-student-replay="paragraph"]');
+    expect(link?.getAttribute("href")).toBe(href + "?odlomak=00000000-0000-4000-8000-000000000001");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(editor!.getText()).toBe(TEXT);
   });
 
   it("stashes the selection on this device and takes it out of the text", async () => {
     await mount();
     await select();
     await act(async () => { button("Odloži").click(); });
-    expect(editor!.state.doc.textContent).toBe("Izmišljena  o vrtu.");
+    expect(editor!.state.doc.textContent).toBe("Sintetična  o vrtu.");
     expect(JSON.stringify(Object.values({ ...localStorage }))).toContain("rečenica");
   });
 
-  it("turns a part of the paragraph into a quote", async () => {
+  it("makes the selection bold and italic from the bubble (ED-OGL-3)", async () => {
+    await mount(4);
+    await select();
+    await act(async () => { button("Podebljano").click(); });
+    expect(editor!.getHTML()).toContain("<strong>rečenica</strong>");
+  });
+
+  it("does not offer quote or footnote any more, they live in the right-click menu", async () => {
     await mount();
     await select();
-    await act(async () => { button("U blok-citat").click(); });
-    const quotes: string[] = [];
-    editor!.state.doc.descendants((n) => { if (n.type.name === "quote") quotes.push(n.textContent); });
-    expect(quotes).toEqual(["rečenica"]);
+    expect(button("U blok-citat")).toBeUndefined();
+    expect(button("U fusnotu")).toBeUndefined();
   });
 
   it("offers Marker only where the schema has the highlight, and paints the selection with a chosen colour", async () => {

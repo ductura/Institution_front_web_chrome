@@ -1,6 +1,6 @@
 "use client";
 
-import { Popover } from "@ductura/ui";
+import { cssZoomOf, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useRef, useState } from "react";
 
@@ -36,7 +36,9 @@ export function SpellingPopover({ editor, controller, onMessage }: Props) {
   useEffect(() => {
     const a = anchor.current;
     if (!a || !open) return;
-    Object.assign(a.style, { top: `${open.rect.top}px`, left: `${open.rect.left}px`, width: `${open.rect.width}px`, height: `${open.rect.height}px` });
+    // The rect is viewport px; inside the editor's zoom the anchor's own px are divided by it.
+    const z = cssZoomOf(a);
+    Object.assign(a.style, { top: `${open.rect.top / z}px`, left: `${open.rect.left / z}px`, width: `${open.rect.width / z}px`, height: `${open.rect.height / z}px` });
   }, [open]);
 
   const close = () => { setOpen(null); editor?.view.focus(); };

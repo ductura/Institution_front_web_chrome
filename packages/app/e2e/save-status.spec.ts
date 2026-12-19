@@ -6,7 +6,7 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
 import { skipGuide } from "./fixtures/guide";
-import { expect, test, type Page } from "./fixtures/test";
+import { expect, installDefaultRoutes, test, type Page } from "./fixtures/test";
 
 import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 
@@ -15,16 +15,16 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 const SCOPE = "b".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0002";
-const PATH = `/aplikacija/rad/${ID}`;
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 /** The invented server: the contract's opened work; a commit is never answered, so every change keeps waiting. */
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -57,7 +57,7 @@ async function typeOffline(page: Page, context: BrowserContext) {
   await skipGuide(page);
   await editor.click();
   await page.keyboard.press("End");
-  await page.keyboard.type(" Izmišljena druga rečenica.");
+  await page.keyboard.type(" Ogledna druga rečenica.");
   await expect(chip(page)).toContainText(/čeka slanje: \d+ izmjen/, { timeout: 15_000 });
 }
 
@@ -93,9 +93,30 @@ test("a commit that left before the network went never holds the chip on Sprema 
   // Typing offline stays on the device; the old request still waits.
   await editor.click();
   await page.keyboard.press("End");
-  await page.keyboard.type(" Izmišljena rečenica nakon prekida.");
+  await page.keyboard.type(" Ogledna rečenica nakon prekida.");
   await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
   await expect(said(page)).toHaveText(t.saveLevel.offline);
+});
+
+test("a locally saved edit survives a closed tab before the server acknowledges it", async ({ page, context }) => {
+  const marker = "Ogledna bilješka spremljena samo na uređaju.";
+  const editor = await openEditor(page);
+  await context.setOffline(true);
+  await expect(chip(page)).toContainText("Izvan mreže");
+  await skipGuide(page);
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(marker);
+  await expect(editor).toContainText(marker);
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+  await page.close();
+  await context.setOffline(false);
+  // A fresh tab has no editor state. The server still returns its original snapshot.
+  const reopened = await context.newPage();
+  await installDefaultRoutes(reopened);
+  const restored = await openEditor(reopened);
+  await expect(restored).toContainText(marker);
+  await expect(chip(reopened)).not.toContainText("Spremljeno na poslužitelju");
 });
 
 test("network back: Veza je vraćena stays while changes wait and never says the server", async ({ page, context }) => {
@@ -119,8 +140,24 @@ for (const width of [390, 1280]) {
       await typeOffline(page, context);
       await setTheme(page, theme);
       await axe(page, info, `save-status-${width}-${theme}`);
-      const box = await bar(page).boundingBox();
-      expect(box && box.x + box.width).toBeLessThanOrEqual(width);
+      const header = page.locator("header[data-one-bar]");
+      const cloud = header.locator("[data-cloud]");
+      const dock = page.locator('[data-student-dock=""]');
+      if (width === 390) {
+        // The mobile header mirrors the full save message in the cloud's accessible name.
+        await expect(bar(page)).toBeHidden();
+        await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+        await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
+      }
+      const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];
+      for (const element of visible) {
+        await expect(element).toBeVisible();
+        await expect(element).toBeInViewport({ ratio: 0.99 });
+        const box = (await element.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect(await hiddenFocus(page)).toEqual([]);
     });
   }

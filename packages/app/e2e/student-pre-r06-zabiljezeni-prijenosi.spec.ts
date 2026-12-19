@@ -10,7 +10,7 @@ import { generatedServer } from "./viz/server";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const DRAFT = {
-  submitted: false, currentRevision: 2, formText: "Izmišljeni obrazac.", currentForm: { ...FORM, text: "Izmišljeni obrazac." },
+  submitted: false, currentRevision: 2, formText: "Ogledni obrazac.", currentForm: { ...FORM, text: "Ogledni obrazac." },
   uploads: [], state: "draft", version: 1, payload: null, declarationSha256: null,
   draft: {
     baseVersion: 0, revision: 2, form: FORM, ownWork: { confirmed: false }, humanHelp: { received: false, entries: [] },
@@ -45,7 +45,7 @@ for (const width of [390, 1280]) {
     test(`PRE-R06: nothing recorded is said, with no "Obrazac izjave" menu and no "Dodaj objašnjenje" (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T1}/predaja/izjava`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/izjava`);
       await setTheme(page, theme);
       await expect(main(page).getByText("U ovom radu nije zabilježen razgovor s Asistentom.", { exact: true })).toBeVisible();
       await expect(main(page).getByRole("button", { name: "Pregledaj razgovor" })).toHaveCount(1);

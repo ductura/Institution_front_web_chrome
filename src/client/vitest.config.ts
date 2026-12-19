@@ -20,5 +20,13 @@ export default defineConfig({
     alias: [{ find: /^@tiptap\/pm(?=\/|$)/, replacement: editorCorePm }, ...copiedFrontAliases],
     dedupe: ["dexie", "fake-indexeddb"],
   },
-  test: { environment: "node" },
+  test: {
+    environment: "node",
+    // ZEL-WEB-VITEST-CACHE-ENOENT: Vitest keeps one transformed-module cache for the whole pnpm workspace
+    // (node_modules/.vitest-cache at its root) and clears it whenever the lockfile hash it finds differs from the
+    // one stored there. This package has its own install and lockfile, so its run found another hash and cleared
+    // the shared cache while editor-core and ui, started by the same `pnpm -r run test`, were reading it: a test
+    // file then failed to load with ENOENT. Its own cache, inside its own install, ends the race.
+    fsModuleCachePath: "node_modules/.vitest-cache",
+  },
 });

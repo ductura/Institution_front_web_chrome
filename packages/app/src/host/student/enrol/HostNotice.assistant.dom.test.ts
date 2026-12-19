@@ -10,7 +10,7 @@ import HostNotice from "./HostNotice";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const base = {
-  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 1, title: "Izmišljeni zadatak", instructions: "Upute.",
+  assignmentId: "00000000-0000-4000-8000-000000000001", versionNo: 1, title: "Ogledni zadatak", instructions: "Upute.",
   workType: "essay", evidenceProfile: "basic", opensAt: "2020-01-01T00:00:00.000Z", dueAt: "2099-01-01T00:00:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["proofreading"], wordMin: null, wordMax: null, acknowledgedAt: null,
 } as const;
@@ -44,7 +44,7 @@ describe("HostNotice E-6 prototype parity", () => {
   afterEach(() => { document.body.innerHTML = ""; });
   it("shows the course eyebrow above the title only when the course is known", async () => {
     const lead = (view: Record<string, unknown>) => render(view, (host) => host.querySelector("section[aria-label] > :first-child")?.tagName ?? "");
-    expect(await lead({ ...base, courseName: "Izmišljeni kolegij" })).toBe("P");
+    expect(await lead({ ...base, courseName: "Ogledni kolegij" })).toBe("P");
     expect(await lead({ ...base })).toBe("H2");
   });
   it("says the no-verdict line as a note paragraph, not a list item", async () => {
@@ -59,9 +59,9 @@ describe("HostNotice E-6 prototype parity", () => {
 describe("HostNotice rule source (F4-STU-R08)", () => {
   afterEach(() => { document.body.innerHTML = ""; });
   it("names the mentor and course and says the rule differs only when the server says so", async () => {
-    const full = await textOf({ ...base, courseName: "Izmišljeni kolegij", mentorName: "Izmišljena Mentorica", differsFromFacultyRules: true });
-    expect(full).toContain("Pravilo je postavio Izmišljena Mentorica.");
-    expect(full).toContain("Kolegij: Izmišljeni kolegij.");
+    const full = await textOf({ ...base, courseName: "Ogledni kolegij", mentorName: "Ogledna Mentorica", differsFromFacultyRules: true });
+    expect(full).toContain("Pravilo je postavio Ogledna Mentorica.");
+    expect(full).toContain("Kolegij: Ogledni kolegij.");
     expect(full).toContain("Razlikuje se od pravila fakulteta.");
   });
   it("claims nothing about the faculty rule when the field is false, null or absent", async () => {
@@ -83,5 +83,22 @@ describe("HostNotice purpose reasons (ED-D-SVRHE)", () => {
       return [line?.querySelector("[aria-hidden]")?.textContent ?? "", host.textContent?.includes("ne prikazuje se") ? "shown" : "hidden"].join("|");
     });
     expect(found).toBe("×|hidden");
+  });
+});
+
+describe("HostNotice names the tool rule (AI-RAZINA-OBAVIJEST-IME)", () => {
+  afterEach(() => { document.body.innerHTML = ""; });
+  const level = (view: Record<string, unknown>) =>
+    render(view, (host) => `${host.querySelector("[data-ai-level]")?.textContent ?? ""}|${host.querySelectorAll("[data-ai-level]").length}`);
+  it("names each rule in its own words, inside the tools section, so partly allowed and allowed no longer look alike", async () => {
+    expect(await level({ ...base, aiPolicy: "prohibited", aiPurposes: [] })).toBe("Razina: alati nisu dopušteni.|1");
+    expect(await level({ ...base })).toBe("Razina: alati su djelomično dopušteni.|1");
+    expect(await level({ ...base, aiPolicy: "encouraged" })).toBe("Razina: alati su dopušteni.|1");
+    const inTools = await render({ ...base }, (host) => String(host.querySelector("[data-ai-level]")?.closest("section")?.getAttribute("aria-labelledby")));
+    expect(inTools).toBe("alati");
+  });
+  it("names nothing for a rule this app does not know", async () => {
+    expect(await level({ ...base, aiPolicy: "experimental" })).toBe("|0");
+    expect(await level({ ...base, aiPolicy: "toString" })).toBe("|0");
   });
 });

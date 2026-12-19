@@ -1,6 +1,6 @@
 "use client";
 
-import { Popover } from "@ductura/ui";
+import { cssZoomOf, Popover } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -12,7 +12,7 @@ import styles from "./TriggerPopover.module.css";
 type Menu = { trigger: Trigger; items: readonly Item[]; active: number };
 type Props = { editor: Editor | null; sources?: readonly Source[]; actions?: Actions };
 const emptySources: readonly Source[] = [];
-const CITE_REQUEST = "ductura:editor-cite";
+export const CITE_REQUEST = "ductura:editor-cite";
 
 /** ED-82: asks the open editor's source list at the caret; false when no list took it. */
 export function requestCiteAtCaret(editor: Editor, target: EventTarget = document): boolean {
@@ -45,8 +45,10 @@ export function TriggerPopover({ editor, sources = emptySources, actions = noAct
   const placeAnchor = () => {
     if (!editor || editor.isDestroyed || !anchor.current || !latest.current) return;
     const caret = editor.view.coordsAtPos(latest.current.trigger.to);
+    // coordsAtPos gives screen px; the fixed anchor sits under the editor's CSS zoom, so its CSS px are screen px / zoom.
+    const z = cssZoomOf(anchor.current);
     Object.assign(anchor.current.style, {
-      left: `${caret.left}px`, insetBlockStart: `${caret.top}px`, height: `${caret.bottom - caret.top}px`,
+      left: `${caret.left / z}px`, insetBlockStart: `${caret.top / z}px`, height: `${(caret.bottom - caret.top) / z}px`,
     });
   };
 

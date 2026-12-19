@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#1e201f">
+<title>Ductura · Ogledni nacrt</title>
+<link rel="icon" type="image/svg+xml" href="./swallow.svg">
+<link rel="preload" href="./fonts/Newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/InstrumentSans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+
+<script defer src="./content.js"></script>
+<script defer src="./ui.js"></script>
+<!-- STUDIO60 -->
+<link rel="stylesheet" href="studio/core.css">
+<link rel="stylesheet" href="studio/assessment.css">
+<link rel="stylesheet" href="studio/coaching.css">
+<link rel="stylesheet" href="studio/creative.css">
+<link rel="stylesheet" href="studio/evidence.css">
+<link rel="stylesheet" href="studio/reasoning.css">
+<link rel="stylesheet" href="studio/sources.css">
+<link rel="stylesheet" href="studio/writing.css">
+<link rel="stylesheet" href="studio/drafting.css">
+<link rel="stylesheet" href="studio/literature.css">
+<link rel="stylesheet" href="studio/science.css">
+<link rel="stylesheet" href="studio/mentoring.css">
+<link rel="stylesheet" href="studio/committee.css">
+<link rel="stylesheet" href="studio/worktable.css">
+<script defer data-studio-script src="studio/icons.js"></script>
+<script defer data-studio-script src="studio/core.js"></script>
+<script defer data-studio-script src="studio/review-examples.js"></script>
+<script defer data-studio-script src="studio/sample-research.js"></script>
+<script defer data-studio-script src="studio/home.js"></script>
+<script defer data-studio-script src="studio/portable.js"></script>
+<script defer data-studio-script src="studio/assessment.js"></script>
+<script defer data-studio-script src="studio/coaching.js"></script>
+<script defer data-studio-script src="studio/creative.js"></script>
+<script defer data-studio-script src="studio/evidence.js"></script>
+<script defer data-studio-script src="studio/reasoning.js"></script>
+<script defer data-studio-script src="studio/sources.js"></script>
+<script defer data-studio-script src="studio/draft-host.js"></script>
+<script defer data-studio-script src="studio/writing.js"></script>
+<script defer data-studio-script src="studio/drafting.js"></script>
+<script defer data-studio-script src="studio/literature.js"></script>
+<script defer data-studio-script src="studio/science.js"></script>
+<script defer data-studio-script src="studio/mentoring.js"></script>
+<script defer data-studio-script src="studio/committee.js"></script>
+<script defer data-studio-script src="studio/worktable.js"></script>
+<script defer data-studio-script src="studio/boot.js"></script>
+<!-- /STUDIO60 -->
+<link rel="stylesheet" href="studio/draft.css">
+</head>
+<body>
+<div id="app">
+  <header id="head">
+    <a class="brand" href="./index.html" aria-label="Natrag na ogledni mentorski pregled"><img width="34" height="31" alt="" src="./swallow.svg"><span>Ductura</span></a>
+    <div class="head-actions">
+      <button id="undo">Poništi</button>
+      <button id="reset">Vrati izvornik</button>
+    </div>
+  </header>
+  <div id="draft-bar">
+    <span id="edition"></span><span id="saved" role="status"></span>
+    <button id="add">+ Odlomak</button><button id="table">+ Tablica</button>
+  </div>
+  <main id="scroll"><article id="paper"><div id="mast"></div><div id="writing" aria-label="Ogledni nacrt"></div></article></main>
+  <nav id="dock" aria-label="Brzi alati"></nav>
+</div>
+<dialog id="restore" aria-labelledby="restore-label">
+  <h2 id="restore-label">Vrati izvorni tekst?</h2>
+  <p>Izmjene teksta u ovom oglednom nacrtu zamijenit će izvorna verzija. Predani rad ostaje sačuvan.</p>
+  <button id="cancel">Odustani</button><button id="confirm" class="primary">Vrati tekst</button>
+</dialog>
+</body></html>

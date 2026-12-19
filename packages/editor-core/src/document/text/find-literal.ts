@@ -15,7 +15,21 @@
 
 export const MAX_SEARCH_TEXT_LENGTH = 200;
 
-export type LiteralQuery = Readonly<{ text: string; matchCase: boolean }>;
+/** With `wholeWord`, a match counts only when no letter, digit or "_" stands right before or after it. */
+export type LiteralQuery = Readonly<{ text: string; matchCase: boolean; wholeWord?: boolean }>;
+
+const WORD_CHAR = /[\p{L}\p{N}_]/u;
+
+/** Whether the code point ending just before `index` / starting at `index` is a word character. */
+function wordBefore(text: string, index: number): boolean {
+  if (index <= 0) return false;
+  const low = text.charCodeAt(index - 1);
+  const start = isLow(low) && index > 1 && isHigh(text.charCodeAt(index - 2)) ? index - 2 : index - 1;
+  return WORD_CHAR.test(String.fromCodePoint(text.codePointAt(start)!));
+}
+function wordAt(text: string, index: number): boolean {
+  return index < text.length && WORD_CHAR.test(String.fromCodePoint(text.codePointAt(index)!));
+}
 export type TextRange = Readonly<{ from: number; to: number }>;
 
 // With the `u` flag a valid pair is one code point outside the surrogate
@@ -54,7 +68,7 @@ export function findLiteral(text: string, query: LiteralQuery, limit = Number.PO
     const cuts =
       (isLow(text.charCodeAt(at)) && at > 0 && isHigh(text.charCodeAt(at - 1))) ||
       (isHigh(text.charCodeAt(to - 1)) && isLow(text.charCodeAt(to)));
-    if (cuts) {
+    if (cuts || (query.wholeWord === true && (wordBefore(text, at) || wordAt(text, to)))) {
       at = haystack.indexOf(needle, at + 1);
       continue;
     }

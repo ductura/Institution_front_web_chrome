@@ -34,7 +34,7 @@ const receipt = (over: Partial<SubmissionReceipt["payload"]> = {}): SubmissionRe
 });
 
 const render = (read: ReceiptRead) => renderToStaticMarkup(
-  <ReceiptPanel read={read} retryHref="/rad/x/predaja/potvrda" summaryHref="/rad/x/predaja/pregled" submitHref="/rad/x/predaja" />,
+  <ReceiptPanel read={read} retryHref="/student/radni-prostor/x/predaja/potvrda" summaryHref="/student/radni-prostor/x/predaja/pregled" submitHref="/student/radni-prostor/x/predaja" />,
 );
 const text = (markup: string) => markup.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
 const SAYS_SUBMITTED = /\bPredano\b|Rad je predan/;
@@ -65,7 +65,7 @@ describe("ReceiptPanel (WEB-27, S: E-11)", () => {
     expect(markup.match(/<code[^>]*>(<span>[0-9a-f]{4}<\/span>){16}<\/code>/)).toBeNull();
     expect(shown).toContain("Otisak u međuspremnik");
     expect(shown).toContain(t.fingerprintNote);
-    expect(markup).toContain(`href="/rad/x/predaja/pregled">${t.summary}`);
+    expect(markup).toContain(`href="/student/radni-prostor/x/predaja/pregled">${t.summary}`);
     expect(shown).toContain(t.signatureNote);
     expect(shown).not.toContain(t.late);
   });
@@ -94,18 +94,18 @@ describe("ReceiptPanel (WEB-27, S: E-11)", () => {
     expect(shown).toContain("Predaja je zabilježena 19. studenoga 2026. u 14:05. Potpis potvrde još se izdaje; vrijeme predaje se time ne mijenja.");
     expect(shown).toContain(`${t.signingStarted} ${t.notYetRecorded}`);
     expect(markup).toContain(`<time dateTime="${PAYLOAD.requestedAt}">19. studenoga 2026. u 14:05</time>`);
-    expect(markup).toContain(`href="/rad/x/predaja/potvrda">${t.check}`);
+    expect(markup).toContain(`href="/student/radni-prostor/x/predaja/potvrda">${t.check}`);
     expect(markup).not.toContain("Otisak u međuspremnik");
   });
 
   it("variants prazno, ucitavanje and greska show no receipt and never say predano", () => {
     const empty = render({ kind: "none" });
     expect(empty).toContain(t.empty);
-    expect(empty).toContain(`href="/rad/x/predaja">${t.toSubmit}`);
+    expect(empty).toContain(`href="/student/radni-prostor/x/predaja">${t.toSubmit}`);
     expect(render({ kind: "loading" })).toContain(`<p role="status">${t.loading}</p>`);
     const error = render({ kind: "error" });
     expect(error).toMatch(new RegExp(`<p role="alert"[^>]*>${t.error.replace(/[.()]/g, "\\$&")}</p>`));
-    expect(error).toContain(`href="/rad/x/predaja/potvrda">${t.retry}`);
+    expect(error).toContain(`href="/student/radni-prostor/x/predaja/potvrda">${t.retry}`);
     for (const markup of [empty, render({ kind: "loading" }), error]) {
       expect(text(markup)).not.toMatch(SAYS_SUBMITTED);
       expect(markup).not.toContain(DIGEST.slice(0, 4));

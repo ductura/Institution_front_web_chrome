@@ -10,6 +10,7 @@ import type { WithdrawCall } from "../withdraw/contract";
 import { readStudentHistory, type HistoryCall, type HistoryRead } from "./contract";
 import { lastIsWithdrawal } from "./model";
 import MySubmissions from "./MySubmissions";
+import styles from "./history.module.css";
 
 const defaultHistory = () => createApi() as unknown as HistoryCall;
 
@@ -41,6 +42,10 @@ export default function AfterSubmission({ assignmentId, deadline, workHref, rece
     // `historyCall` and `here` are stable per mount; the attempt is what asks again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignmentId, attempt]);
+  function refresh() {
+    setRead(null);
+    setAttempt((n) => n + 1);
+  }
   const history = read?.kind === "ready" ? read.history : null;
   const context = {
     allowed: history === null ? null : history.withdrawalAllowed,
@@ -51,8 +56,10 @@ export default function AfterSubmission({ assignmentId, deadline, workHref, rece
   return (
     <>
       <WithdrawSubmission assignmentId={assignmentId} call={withdrawCall} context={context} workHref={workHref}
-        onWithdrawn={() => setAttempt((n) => n + 1)} />
-      <MySubmissions read={read} receiptHref={receiptHref} onRetry={() => { setRead(null); setAttempt((n) => n + 1); }} />
+        onWithdrawn={refresh} />
+      <div className={styles.history} id="povijest-predaja" tabIndex={-1}>
+        <MySubmissions read={read} receiptHref={receiptHref} onRetry={refresh} />
+      </div>
     </>
   );
 }

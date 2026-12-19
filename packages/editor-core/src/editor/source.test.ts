@@ -14,7 +14,7 @@ import { createEditStepsV1Replayer } from "../document/forensics/replay/edit-ste
 import { changeOf, EvidenceRecorder, type BuiltSegment, type SegmentContext } from "./capture";
 import { tiptapToCanonical } from "./interop";
 import { createEditorExtensions } from "./schema";
-import { CITATION_FORM_META, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
+import { asCitationForm, NO_OBSERVATION, recordWithSource, SourceObserver, sourceOfChange, type SourceObservation } from "./source";
 
 /**
  * F-8 step 3d-1c (Q1, DAN-287; contract #476 issuecomment-6385376486 with
@@ -440,11 +440,18 @@ describe("citation-form", () => {
   it("the mark next to a clipboard event never gives citation-form", () => {
     const t = setup();
     for (const clipboard of [null, "paste"] as const) {
-      const tr = t.editor.state.tr.insertText("a", 9).setMeta(CITATION_FORM_META, true).setMeta("uiEvent", "paste");
+      const tr = asCitationForm(t.editor.state.tr.insertText("a", 9)).setMeta("uiEvent", "paste");
       expect(sourceOfChange([tr], { ...NO_OBSERVATION, clipboard })).toBe(clipboard ?? "unattributed");
     }
     const plain = t.editor.state.tr.insertText("a", 9);
     expect(sourceOfChange([plain], NO_OBSERVATION)).toBe("unattributed");
+  });
+
+  it("ORIG-REGISTAR-WEB: the old meta key is not the Literatura form", () => {
+    const t = setup();
+    const forged = t.editor.state.tr.insertText("a", 9).setMeta("citationForm$", true);
+    expect(sourceOfChange([forged], NO_OBSERVATION)).toBe("unattributed");
+    expect(sourceOfChange([asCitationForm(t.editor.state.tr.insertText("a", 9))], NO_OBSERVATION)).toBe("citation-form");
   });
 });
 
@@ -551,6 +558,43 @@ describe("3d-1c QA t. 8: the rest of the table", () => {
     t.select(9);
     t.typeChar("a", { key: false });
     expect((await check(t)).sources).toEqual(["keyless-input"]);
+  });
+
+  it("ED-KEYLESS-FRAZA-WEB: dictated phrases that land shifted before a no-break space are keyless-input", async () => {
+    // Chromium lands a dictated phrase's last space as U+00A0 before the caret; the next phrase reads to the DOM
+    // diff as " phrase" before that space, not "phrase " after it (S05 run 50393356536).
+    const t = setup(["Prva fraza\u00a0"]);
+    t.select(11);
+    t.beforeinput("insertText", "druga fraza ");
+    t.view.dispatch(t.editor.state.tr.insertText(" druga fraza", 11, 11));
+    await endTask();
+    t.select(23);
+    t.beforeinput("insertText", "„Gradski vrtovi” – susjedstvo ");
+    t.view.dispatch(t.editor.state.tr.insertText(" „Gradski vrtovi” – susjedstvo", 23, 23));
+    await endTask();
+    t.select(53);
+    t.beforeinput("insertText", "kraj.");
+    t.view.dispatch(t.editor.state.tr.insertText(" kraj.", 53, 54));
+    expect(t.sources).toEqual(["keyless-input", "keyless-input", "keyless-input"]);
+    expect(t.editor.state.doc.firstChild!.textContent).toBe("Prva fraza druga fraza „Gradski vrtovi” – susjedstvo kraj.");
+    // The recorder joins consecutive keyless edits into one evidence event.
+    const replayed = (await check(t)).sources;
+    expect(replayed.length).toBeGreaterThan(0);
+    expect(new Set(replayed)).toEqual(new Set(["keyless-input"]));
+  });
+
+  it.each([
+    ["text beyond the phrase", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga frazax", 11, 11))],
+    ["a removed letter", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga fraz", 10, 11))],
+    ["another phrase", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga riječ", 11, 11))],
+    ["a second replace", (t: Setup) => t.view.dispatch(t.editor.state.tr.insertText(" druga fraza", 11, 11).insertText("z", 1))],
+    ["a change in two blocks", (t: Setup) => t.view.dispatch(t.editor.state.tr.replaceWith(11, 15, t.editor.schema.text(" druga fraza")))],
+  ])("ED-KEYLESS-FRAZA-WEB: a dictated phrase whose change also brings %s is unattributed", async (_name, act) => {
+    const t = setup(["Prva fraza\u00a0", "Drugi odlomak"]);
+    t.select(11);
+    t.beforeinput("insertText", "druga fraza ");
+    act(t);
+    expect(t.sources).toEqual(["unattributed"]);
   });
 
   it("insertText after an untrusted keydown, or of another character than the key, is keyless-input", async () => {

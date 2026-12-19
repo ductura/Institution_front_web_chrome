@@ -13,7 +13,7 @@ const payload = (over: Partial<Record<string, unknown>> = {}) => ({
   dueAt: "2026-11-05T22:59:59.000Z", afterDeadline: false, signedAt: "2026-11-05T20:14:09.106Z", ...over,
 });
 const ready = (submission: unknown, state = "predano"): ReceiptInput =>
-  ({ kind: "ready", state, studentName: "Iva Izmišljena", submission } as ReceiptInput);
+  ({ kind: "ready", state, studentName: "Iva Ogledna", submission } as ReceiptInput);
 const signed = (over?: Partial<Record<string, unknown>>) =>
   ready({ kind: "potvrdeno", receipt: { payload: payload(over), payloadDigestSha256: "x", signature: {} } });
 

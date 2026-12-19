@@ -60,10 +60,14 @@ export const coursesText = {
   cardDaysIn: "{n} {unit}",
   cardLaterIn: "za {n} {unit}",
   cardLaterToday: "danas",
+  // DIZ-ROK-PROSAO: the folded group of work whose deadline has passed says how many it holds.
+  workForms: ["rad", "rada", "radova"] as readonly [string, string, string],
+  worksStateUnavailable: "Stanje nekih radova nije dostupno. Pokušajte ponovno ili poništite odabir za prikaz svih radova.",
   filterState: "Stanje",
   filterStates: {
     sve: "Sve",
     zapredati: "Za predati",
+    prosao: "Rok prošao",
     predano: "Predano",
     obavijest: "Čeka potvrdu uputa",
   },
@@ -115,6 +119,7 @@ export const coursePageText = {
   returned: "vraćeno",
   open: { not_started: "Otvori zadatak", in_progress: "Nastavi pisati", submitted: "Pogledaj", returned: "Pogledaj" },
   openNamed: "{action}: {title}",
+  requestDetails: "Zahtjev za produljenje roka: {title}",
   passing: "Kako se polaže",
   enteredBy: { holder: "nositelj kolegija", teacher: "nastavnik" },
   entered: "Izvor: {who}",

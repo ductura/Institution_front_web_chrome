@@ -24,56 +24,56 @@ test("ED-77: a writing session counts the words written and sums them up", async
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
 
   const sheet = page.locator('.ProseMirror[contenteditable="true"]').first();
   await expect(sheet).toBeVisible({ timeout: 20_000 });
-  const footer = page.locator("[data-writing-session]");
-  await expect(footer).toContainText("cilj za danas");
+  // ED-OGL: as in the sample, no session row in the right panel; "Pronađi alat" asks it, the rail's goal shows it.
+  await expect(page.locator("[data-writing-session]")).toHaveCount(0);
+  const palette = async (name: string) => {
+    await page.keyboard.press("Control+k");
+    await page.getByRole("dialog").getByRole("combobox").fill(name);
+    await page.keyboard.press("Enter");
+  };
 
-  await footer.getByRole("button", { name: "Započni sesiju pisanja" }).click();
+  await palette("Sesija pisanja: započni");
   const start = page.getByRole("dialog", { name: "Sesija pisanja" });
   await expect(start).toContainText("Sesije vidite samo Vi.");
   await start.getByRole("button", { name: "150", exact: true }).click();
   await start.getByRole("button", { name: "25 min", exact: true }).click();
   await start.getByRole("button", { name: "Započni", exact: true }).click();
-  await expect(footer.getByRole("status")).toHaveText(/^Sesija\s*\+0 \/ 150 riječi, 0 \/ 25 min$/);
+  const goal = page.locator("[data-rail-foot]");
+  await expect(goal).toHaveAttribute("data-foot-kind", "today");
+  await expect(goal.locator("[data-foot-words]")).toHaveText("0 od 150 riječi");
 
   await sheet.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.press("Enter");
   await page.keyboard.insertText("Zamišljena rečenica od pet riječi.");
-  await expect(footer.getByRole("status")).toContainText("+5 / 150 riječi");
+  await expect(goal.locator("[data-foot-words]")).toHaveText("5 od 150 riječi");
 
-  await footer.getByRole("button", { name: "Završi", exact: true }).click();
+  await palette("Sesija pisanja: završi");
   const done = page.getByRole("dialog", { name: "Sesija je gotova" });
   await expect(done).toContainText("Napisano 5 riječi u 0 min.");
   await expect(done).toContainText("Do cilja je ostalo 145 riječi.");
   await expect(done.getByRole("heading", { name: "Prethodne sesije" })).toBeVisible();
   await expect(done).toContainText("+5 riječi, 0 min");
   await done.getByRole("button", { name: "Zatvori" }).click();
-  await expect(footer.getByRole("button", { name: "Započni sesiju pisanja" })).toBeVisible();
+  await expect(goal.locator("[data-foot-words]")).not.toHaveText(/od 150 riječi$/);
 });
 
-test("ED-77: the panel's foot row stands below the scrolling area, never over its content", async ({ page }) => {
+test("ED-OGL: the right panel has no foot row of its own, and its last control is not covered", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page);
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await skipGuide(page);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
 
-  const footer = page.locator("[data-panel-footer]");
+  await expect(page.locator("[data-panel-footer]")).toHaveCount(0);
   const scroller = page.locator("[data-panel-scroll]");
-  await expect(footer).toBeVisible();
-  const [f, s] = await Promise.all([footer.boundingBox(), scroller.boundingBox()]);
-  expect(f).not.toBeNull();
-  expect(s).not.toBeNull();
-  expect(s!.y + s!.height).toBeLessThanOrEqual(f!.y + 1);
-
-  // The last control in the scrolling area, scrolled into view, is not covered by the foot row.
-  // Only a drawn control counts (a hidden tab's controls are never scrolled to).
+  // The last drawn control in the scrolling area, scrolled into view, is the one hit there.
   const result = await scroller.evaluate((area) => {
     const drawn = [...area.querySelectorAll<HTMLElement>("button, a[href], input, textarea, select, [tabindex='0']")]
       .filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden");
@@ -82,7 +82,7 @@ test("ED-77: the panel's foot row stands below the scrolling area, never over it
     last.scrollIntoView({ block: "end" });
     const r = last.getBoundingClientRect();
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    return { found: true, covered: hit !== null && hit.closest("[data-panel-footer]") !== null };
+    return { found: true, covered: hit === null || !last.contains(hit) && !hit.contains(last) };
   });
   expect(result.found).toBe(true);
   expect(result.covered).toBe(false);

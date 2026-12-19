@@ -21,11 +21,12 @@ export const NOTICE_FINGERPRINT_FORMAT_V1 = "ductus-notice-fingerprint-v1" as co
 
 /**
  * The version of the static notice text (src/lib/i18n/messages.hr, the parts
- * AssignmentNotice shows). Any change of that text is a new version. In
- * Ductus the pin in tests/unit/notice-template-pin.test.ts guards it; the
- * copy has no such pin yet.
+ * AssignmentNotice shows). Any change of that text is a new version.
+ * assignment-notice-copy.test.ts pins the grading copy to this version.
+ * Ship with Institution_server's matching template version; stored
+ * acknowledgments of the same assignment version remain valid.
  */
-export const NOTICE_TEMPLATE_VERSION = 1 as const;
+export const NOTICE_TEMPLATE_VERSION = 2 as const;
 
 /** What the notice shows of an assignment version, and nothing else. */
 export type NoticeFingerprintInput = {

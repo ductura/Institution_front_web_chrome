@@ -3,6 +3,7 @@ import path from "node:path";
 import type { NextConfig } from "next";
 
 import { BASE_PATH } from "./src/bases.ts";
+import { addressRedirects } from "./src/host/addresses.ts";
 import {
   institutionRedirects,
   institutionRewrites,
@@ -73,6 +74,15 @@ export const FLOOR_CSP_SOURCES = ["/_next/static/:path*", "/favicon.ico"] as con
 export const WORKER_LOADER_CSP = "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 export const WORKER_LOADER_SOURCE = "/_next/static/chunks/turbopack-worker-:file";
 
+// NF-S-OFFLINE-WEB-1: the shell service worker (public/sw.js, registered by src/client/shell-cache.ts). Its script is
+// always revalidated, so a changed worker reaches the browser; Service-Worker-Allowed lets its scope be the bare base
+// "/aplikacija" (one level above the script's own "/aplikacija/"), never wider. Its policy stays the page middleware's.
+export const SHELL_WORKER_SOURCE = "/sw.js";
+export const SHELL_WORKER_HEADERS = [
+  { key: "Cache-Control", value: "no-cache" },
+  { key: "Service-Worker-Allowed", value: BASE_PATH },
+] as const;
+
 const nextConfig: NextConfig = {
   basePath: BASE_PATH,
   poweredByHeader: false,
@@ -93,6 +103,8 @@ const nextConfig: NextConfig = {
       ...institutionRedirects(standaloneDeployment(process.env.VERCEL)),
       ...legacyAuthRedirects(),
       securityTxtRedirect(),
+      // NAZ-ULOGE-ADRESE: every old address of one role's page, permanently (308) to its new one under the basePath.
+      ...addressRedirects(),
     ];
   },
   async headers() {
@@ -101,8 +113,11 @@ const nextConfig: NextConfig = {
     // basePath stays on: the server's API path and the root belong to the institution server and the preloader.
     return [
       { source: "/:path*", headers: [...SECURITY_HEADERS] },
+      { source: "/studio60/fonts/:font", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
+      { source: "/studio60/studio/sources.js", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] },
       ...FLOOR_CSP_SOURCES.map((source) => ({ source, headers: [{ key: "Content-Security-Policy", value: FLOOR_CSP }] })),
       { source: WORKER_LOADER_SOURCE, headers: [{ key: "Content-Security-Policy", value: WORKER_LOADER_CSP }] },
+      { source: SHELL_WORKER_SOURCE, headers: [...SHELL_WORKER_HEADERS] },
       {
         source: "/code-run/:path*",
         headers: [

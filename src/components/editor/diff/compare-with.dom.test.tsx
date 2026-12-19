@@ -20,7 +20,7 @@ const client = (async (id: string, input: { query?: { from: string; to: string }
   }
   const { from, to } = input.query!;
   asked.push(`${from}-${to}`);
-  return { ok: true, body: { from: Number(from), to: Number(to), blocks: [{ kind: "paragraph", change: "added", text: "Izmišljeni dodatak." }] } };
+  return { ok: true, body: { from: Number(from), to: Number(to), blocks: [{ kind: "paragraph", change: "added", text: "Ogledni dodatak." }] } };
 }) as unknown as ComparisonApi;
 
 let root: Root | undefined;

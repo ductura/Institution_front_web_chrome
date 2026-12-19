@@ -30,16 +30,20 @@ import WorkFrame from "./WorkFrame";
 let root: Root | null = null;
 let el: HTMLElement | null = null;
 
-async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null) {
-  frame.facts = { ...facts, state };
-  courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Izmišljeni seminar", workType: "seminar_paper", dueAt });
+async function show(dueAt: string | null, state: Facts["state"] = "nije_predano", below: ReactNode = null, resumeReturnedWork?: (round: number) => void, edition?: number | "live") {
+  frame.facts = { ...facts, state, receipt: edition === undefined ? null : {
+    version: 3, submittedAt: "2026-11-02T10:00:00.000Z", dueAt: "2026-11-03T10:00:00.000Z", afterDeadline: false, record: "continuous",
+  } };
+  courses.read.mockResolvedValue(dueAt === null ? null : { course: "Kolegij", title: "Ogledni seminar", workType: "seminar_paper", dueAt });
   el = document.createElement("div");
   document.body.append(el);
   root = createRoot(el);
   await act(async () => {
     root!.render(
       h(HostContext.Provider, { value: { base: "" } as never },
-        h(WorkFrame, { documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
+        h(WorkFrame, { ...(edition === undefined ? {} : { readable: true, studioEdition: edition,
+          shownSubmission: typeof edition === "number" ? { revision: edition, paragraphWords: 20 } : undefined }),
+          liveSubmitted: !!resumeReturnedWork, resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;
@@ -64,7 +68,7 @@ describe("WorkFrame deadline (NAS-R05)", () => {
 describe("WorkFrame heading (F4-NAS-R12)", () => {
   it("names the student, the kind of work and the assignment's title from the course list", async () => {
     const view = await show("2999-01-01T10:00:00.000Z");
-    expect(view.querySelector("h1")?.textContent).toBe("Student A, Seminarski rad „Izmišljeni seminar”");
+    expect(view.querySelector("h1")?.textContent).toBe("Student A, Seminarski rad „Ogledni seminar”");
     expect(courses.read).toHaveBeenCalledTimes(1);
     expect(courses.read).toHaveBeenCalledWith("a1");
   });
@@ -73,12 +77,24 @@ describe("WorkFrame heading (F4-NAS-R12)", () => {
   });
   it("shows no not-submitted banner for a submitted work even after the deadline", async () => {
     const view = await show("2020-01-01T10:00:00.000Z", "predano");
-    expect(view.querySelector("h1")?.textContent).toContain("„Izmišljeni seminar”");
+    expect(view.querySelector("h1")?.textContent).toContain("„Ogledni seminar”");
     expect(view.textContent).not.toContain(text.notSubmittedBanner);
   });
 });
 
 describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
+  it("only releases a submitted reader after work status and an active return agree", async () => {
+    const resume = vi.fn();
+    await show(null, "predano", null, resume);
+    frame.facts = { ...facts, state: "predano", revisionDue: { round: 1, dueAt: null } };
+    await act(async () => { frame.onChanged!(); });
+    frame.facts = { ...facts, revisionDue: null };
+    await act(async () => { frame.onChanged!(); });
+    expect(resume).not.toHaveBeenCalled();
+    frame.facts = { ...facts, revisionDue: { round: 2, dueAt: null } };
+    await act(async () => { frame.onChanged!(); });
+    expect(resume).toHaveBeenCalledExactlyOnceWith(2);
+  });
   it("re-reads the facts and shows the new deadline in the sequence without a reload", async () => {
     frame.reads = 0;
     const view = await show(null, "predano");
@@ -111,4 +127,16 @@ describe("WorkFrame late mark (N-06 variant nakon-roka)", () => {
   it("shows no tag for a work submitted in time", async () => {
     expect((await show("2999-01-01T10:00:00.000Z", "predano")).textContent).not.toContain("Nakon roka");
   });
+});
+
+it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edition, open %s", async (edition) => {
+  // jsdom does not implement the native close method used by the mounted Studio.
+  HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+  const view = await show(null, "predano", null, undefined, edition);
+  const overview = view.querySelector('[aria-label="Pregled predanog rada"]');
+  expect(!!overview).toBe(edition === 3);
+  const replay = view.querySelector(`nav[aria-label="${text.linksLabel}"] a[href*="/reprodukcija"]`);
+  expect(replay?.getAttribute("href")).toBe("/nastavnik/rad/d1/reprodukcija" +
+    (edition === "live" ? "" : "?predano=" + edition));
+  if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
 });

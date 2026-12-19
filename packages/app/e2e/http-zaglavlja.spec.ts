@@ -3,6 +3,7 @@
 import { expect, test } from "./fixtures/test";
 
 import { CODE_RUN_FRAME_CSP, FLOOR_CSP, SECURITY_HEADERS } from "../next.config";
+import { ISSUER } from "./fixtures/issuer";
 
 function expectFloor(headers: Record<string, string>, frame = false) {
   for (const { key, value } of SECURITY_HEADERS) {
@@ -30,11 +31,22 @@ test("a page carries the hardening floor and still runs its scripts", async ({ p
   expect(refused).toEqual([]);
 });
 
+test("the page policy of the built host carries the configured issuer's origin in form-action", async ({ page }) => {
+  for (const path of ["/aplikacija/nema-ovlasti?kind=denied", "/aplikacija/prijava"]) {
+    const response = await page.request.get(path, { maxRedirects: 0 });
+    const policies = response.headersArray().filter((h) => h.name.toLowerCase() === "content-security-policy");
+    expect(policies, path).toHaveLength(1);
+    const formAction = policies[0]!.value.split("; ").find((part) => part.startsWith("form-action "));
+    // OIDC_ISSUER reaches the middleware of the build at start: the origin only, never the path, and nothing wider.
+    expect(formAction, path).toBe(`form-action 'self' ${new URL(ISSUER).origin}`);
+  }
+});
+
 test("the bare home carries the floor and the page's nonce policy, and still runs its scripts", async ({ page }) => {
   const refused: string[] = [];
   page.on("console", (message) => { if (/Content Security Policy|Permissions policy/i.test(message.text())) refused.push(message.text()); });
   await page.route("**/api/v1/me", (route) => route.fulfill({ status: 401, json: {} }));
-  await page.route("**/api/v1/auth/login**", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "izmišljena prijava" }));
+  await page.route("**/api/v1/auth/login**", (route) => route.fulfill({ status: 200, contentType: "text/plain", body: "ogledna prijava" }));
   const response = await page.goto("/aplikacija");
   expectFloor(response!.headers());
   // SIG-CSP-WEB: the middleware reaches the bare base too, so the home has exactly the nonce policy of every page.

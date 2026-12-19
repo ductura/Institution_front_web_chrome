@@ -1,3 +1,4 @@
+import { searchMatcher } from "@ductura/ui";
 import type { TaskRow } from "./model";
 
 // VIZ-MOJI-ZADACI: the logic of the glass list of the home, over the rows the home already builds.
@@ -14,38 +15,54 @@ export function courseSlot(name: string): number {
   return hash % COURSE_SLOTS;
 }
 
-export type DeskFilter = "all" | "week" | "submitted";
+export type DeskFilter = "all" | "week" | "late" | "submitted";
 
 const WEEK_MS = 7 * 86_400_000;
 
-const plain = (text: string): string => text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-/** Search in the title, the course and the kind of work; case and diacritics do not matter. */
-export function matchesQuery(row: Pick<TaskRow, "title" | "course" | "typeLabel">, query: string): boolean {
-  const needle = plain(query.trim());
-  if (needle === "") return true;
-  return plain(`${row.title} ${row.course} ${row.typeLabel}`).includes(needle);
+/** Search across title, course and kind, regardless of word order. */
+export function taskMatcher(query: string) {
+  const match = searchMatcher(query);
+  return (row: Pick<TaskRow, "title" | "course" | "typeLabel">) =>
+    match(`${row.title} ${row.course} ${row.typeLabel}`);
 }
 
-/** "Ovaj tjedan": not submitted, deadline within seven days or already passed. A deadline that does not parse is not this week. */
+/**
+ * "Ovaj tjedan": not submitted, deadline from now to seven days ahead. A passed deadline is not this week
+ * (STU-TJEDAN-ISTI: the filter and the summary above it count the same week). A deadline that does not
+ * parse is not this week.
+ */
 export function inWeek(row: Pick<TaskRow, "kind" | "dueAt">, now: number): boolean {
   if (row.kind === "predano") return false;
   const due = Date.parse(row.dueAt);
-  return !Number.isNaN(due) && due <= now + WEEK_MS;
+  return !Number.isNaN(due) && due >= now && due <= now + WEEK_MS;
 }
 
-export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt">, filter: DeskFilter, now: number): boolean {
+/** DIZ-ROK-PROSAO: "Rok prošao": not submitted and the deadline has passed. A deadline that does not parse has not. */
+export function isLate(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, now: number): boolean {
+  // DIZ-ZADACI-STATUS: a work whose state is not known may well be submitted, so it is not called late.
+  if (row.kind === "predano" || row.unknown === true) return false;
+  const due = Date.parse(row.dueAt);
+  return !Number.isNaN(due) && due < now;
+}
+
+export function matchesFilter(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, filter: DeskFilter, now: number): boolean {
   if (filter === "week") return inWeek(row, now);
+  if (filter === "late") return isLate(row, now);
   if (filter === "submitted") return row.kind === "predano";
   return true;
 }
 
-export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt">[], now: number): Record<DeskFilter, number> {
-  return {
-    all: rows.length,
-    week: rows.filter((row) => inWeek(row, now)).length,
-    submitted: rows.filter((row) => row.kind === "predano").length,
-  };
+export function counts(rows: readonly Pick<TaskRow, "kind" | "dueAt" | "unknown">[], now: number): Record<DeskFilter, number> {
+  const result = { all: rows.length, week: 0, late: 0, submitted: 0 };
+  for (const row of rows) {
+    if (row.kind === "predano") result.submitted++;
+    else {
+      const tag = urgency(row, now);
+      if (tag === "late") result.late++;
+      else if (tag === "near" || tag === "week") result.week++;
+    }
+  }
+  return result;
 }
 
 /**
@@ -56,11 +73,12 @@ export type Urgency = "late" | "near" | "week";
 
 const NEAR_MS = 2 * 86_400_000;
 
-export function urgency(row: Pick<TaskRow, "kind" | "dueAt">, now: number): Urgency | null {
+export function urgency(row: Pick<TaskRow, "kind" | "dueAt" | "unknown">, now: number): Urgency | null {
   if (row.kind === "predano") return null;
   const due = Date.parse(row.dueAt);
   if (Number.isNaN(due)) return null;
-  if (due < now) return "late";
+  // DIZ-ZADACI-STATUS: a passed deadline of a work whose state is not known is not coloured as late.
+  if (due < now) return row.unknown === true ? null : "late";
   if (due <= now + NEAR_MS) return "near";
   return due <= now + WEEK_MS ? "week" : null;
 }

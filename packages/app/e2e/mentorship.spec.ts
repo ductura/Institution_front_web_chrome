@@ -9,11 +9,11 @@ import { messagesHr } from "../../../src/lib/i18n/messages.hr";
 // over the invented server (fake-port.ts).
 async function session(page: Page, role: "student" | "teacher") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role, roles: [role], institution: { displayName: "Izmišljeni fakultet" }, institutionName: "Izmišljeni fakultet" },
+    json: { role, roles: [role], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" },
   }));
 }
 
-const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Izmišljeni" }, department: null };
+const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Ogledni" }, department: null };
 const REQUEST = {
   requestId: "00000000-0000-4000-8000-000000000001", workType: "bachelor_thesis", teacherId: TEACHER.teacherId,
   teacherName: TEACHER.name, state: "requested", requestedAt: "2026-11-21T10:00:00.000Z", endedAt: null, mentorshipId: null,
@@ -36,7 +36,7 @@ test("the student picks a teacher, sends a request, sees a declined one as decli
     rows[0] = { ...REQUEST, state: "withdrawn", endedAt: "2026-11-21T12:00:00.000Z" };
     return route.fulfill({ json: { requestId: REQUEST.requestId, state: "withdrawn" } });
   });
-  await page.goto("/aplikacija/zadaci/mentorstvo");
+  await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
   await expect(page.getByRole("heading", { name: s.title })).toBeVisible();
   await expect(page.getByText(s.unavailable)).toHaveCount(0);
   await expect(page.getByText(s.status.declined, { exact: true })).toBeVisible();
@@ -57,7 +57,7 @@ test("when the routes fail the page says unavailable, never an empty list", asyn
   await session(page, "student");
   await page.route("**/api/v1/student/**", (route) => route.fulfill({ status: 503, json: { code: "internal" } }));
   await page.route("**/api/v1/mentorship-requests/**", (route) => route.fulfill({ status: 503, json: { code: "internal" } }));
-  await page.goto("/aplikacija/zadaci/mentorstvo");
+  await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
   await expect(page.getByText(s.unavailable)).toBeVisible();
   await expect(page.getByText(s.empty)).toHaveCount(0);
 });
@@ -66,7 +66,7 @@ test("the teacher's page says the requests are unavailable and shows no success"
   await session(page, "teacher");
   await page.route("**/api/v1/teacher/mentorships", (route) => route.fulfill({ json: { works: [] } }));
   await page.route("**/api/v1/teacher/mentorship-requests", (route) => route.fulfill({ status: 503, json: { code: "unavailable" } }));
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
   await expect(page.getByRole("heading", { name: "Radovi uz mentora" })).toBeVisible();
   await expect(page.getByText(messagesHr.mentorshipRequests.unavailable)).toBeVisible();
   await expect(page.getByText("Nemate mentorstava")).toBeVisible();

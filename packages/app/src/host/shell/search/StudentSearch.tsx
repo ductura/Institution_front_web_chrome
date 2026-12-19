@@ -1,0 +1,165 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { CommandPalette, RailArt, usePaletteShortcut } from "@ductura/ui";
+
+import { createApi } from "../../../../../../src/client/api";
+import { readMyAssignments, type MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
+import { contractInbox, readAnnouncementInbox, readInbox, readMentorshipInbox, readQuestionnaireInbox, type InboxItem, type InboxRead, type InboxTransport } from "../notifications/inbox";
+import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
+import { lastIsWithdrawal } from "../../student/submission/history/model";
+import { targetRoleItem } from "./role-target";
+import { searchIndex, type SearchIndex } from "./search-model";
+import { searchText } from "./messages.hr";
+import styles from "./StudentSearch.module.css";
+
+/** How the search reads; the contract by default, stand-ins in tests. */
+export type SearchReads = {
+  readonly works?: () => Promise<ReadonlyMap<string, string>>;
+  readonly assignments: () => Promise<MyAssignmentsRead>;
+  readonly inbox: InboxTransport;
+  /** The submission history, read for recorded submissions to tell a withdrawn one; a stand-in may leave it out. */
+  readonly history?: () => HistoryCall;
+};
+
+/** As many histories as the bell reads, the newest recorded submissions first. */
+const HISTORY_LIMIT = 5;
+
+const contractReads = (): SearchReads => ({
+  assignments: () => readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]),
+  inbox: contractInbox(),
+  works: async () => {
+    const reply = await createApi()("student.assignment-work.get", { params: undefined, query: undefined, body: undefined });
+    return new Map(reply.ok ? reply.body.assignments.map(a => [a.assignmentId, a.workState] as const) : []);
+  },
+  history: () => createApi() as unknown as HistoryCall,
+});
+
+type Status = { kind: "idle" | "loading" | "unavailable" } | { kind: "ready"; data: SearchIndex };
+
+const itemsOf = (read: InboxRead): readonly InboxItem[] => (read.kind === "available" ? read.items : []);
+
+/** Tasks whose recorded submission was withdrawn since, as the bell tells them; an unreadable history leaves the line as it is. */
+async function withdrawnOf(items: readonly InboxItem[], history: (() => HistoryCall) | undefined): Promise<ReadonlySet<string>> {
+  if (history === undefined) return new Set();
+  const ids = [...new Set(items.filter((n) => n.kind === "submission_recorded").map((n) => n.targetId))].slice(0, HISTORY_LIMIT);
+  const found = await Promise.all(ids.map(async (id) => {
+    try {
+      const read = await readStudentHistory(history(), id);
+      return read.kind === "ready" && lastIsWithdrawal(read.history.events) ? id : null;
+    } catch {
+      return null;
+    }
+  }));
+  return new Set(found.filter((id): id is string => id !== null));
+}
+
+async function readStudent(source: SearchReads): Promise<SearchIndex> {
+  const unavailable = (): InboxRead => ({ kind: "unavailable" });
+  const [assignments, works, ...pages] = await Promise.all([
+    source.assignments(),
+    source.works?.().catch(() => undefined),
+    readInbox(source.inbox).catch(unavailable),
+    readAnnouncementInbox(source.inbox).catch(unavailable),
+    readQuestionnaireInbox(source.inbox).catch(unavailable),
+    readMentorshipInbox(source.inbox).catch(unavailable),
+  ]);
+  if (assignments.kind !== "ready") throw new Error("assignments unavailable");
+  const notifications = pages.flatMap(itemsOf)
+    .filter((n) => n.archivedAt === null)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const withdrawn = await withdrawnOf(notifications, source.history);
+  return searchIndex({ courses: assignments.courses, notifications, withdrawn, works }, Date.now());
+}
+
+type Props = {
+  navigate: (to: string) => void;
+  pages?: readonly { href: string; label: string }[];
+  role?: "teacher" | "admin" | "operator" | "student";
+  reads?: SearchReads;
+};
+
+/** The shell remounts this palette when the person or role changes. The editor has its own shortcuts. */
+export function StudentSearch({ navigate, reads, pages, role = "student" }: Props) {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<Status>({ kind: "idle" });
+  const busy = useRef(false);
+  const show = useCallback((next: boolean) => {
+    setOpen(next);
+    if (!next) {
+      setQuery("");
+      setPeople({ kind: "idle" });
+    }
+    if (!next || busy.current || role === "operator" || (role === "student" && status.kind === "ready")) return;
+    busy.current = true;
+    setPeople({ kind: "idle" });
+    setStatus({ kind: "loading" });
+    const data = role === "student"
+      ? readStudent(reads ?? contractReads())
+      : import("./role-items").then(m => m.readRoleItems(role));
+    void data.then(
+      result => setStatus({ kind: "ready", data: result }),
+      () => setStatus({ kind: "unavailable" }),
+    ).finally(() => { busy.current = false; });
+  }, [role, reads, status.kind]);
+  usePaletteShortcut(useCallback(() => show(!open), [show, open]));
+
+  // Delay rosters until there is a real query. Read them only once per search.
+  const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
+  const peopleReady = people.kind === "ready";
+  useEffect(() => {
+    if (!includePeople || peopleReady || status.kind !== "ready" || (role !== "teacher" && role !== "admin")) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      setPeople({ kind: "loading" });
+      void import("./role-items").then(m => m.readPeople(role, status.data, () => live)).then(
+        data => { if (live) setPeople({ kind: "ready", data }); },
+        () => { if (live) setPeople({ kind: "unavailable" }); },
+      );
+    }, 180);
+    return () => { live = false; clearTimeout(timer); };
+  }, [includePeople, peopleReady, role, status]);
+
+  const index = useMemo(() => {
+    const source = includePeople && people.kind === "ready" ? people.data : status.kind === "ready" ? status.data : undefined;
+    const commands = [...(source?.commands ?? [])];
+    const routes = new Map(source?.routes);
+    for (const { href, label } of pages ?? []) {
+      const id = "page:" + href;
+      if (routes.has(id)) continue;
+      routes.set(id, href);
+      commands.push({ id, label, group: searchText.pages });
+    }
+    return { commands, routes };
+  }, [status, pages, includePeople, people]);
+  const message = status.kind === "unavailable" ? searchText.unavailable
+    : status.kind === "loading" ? searchText.loading
+    : includePeople && people.kind === "unavailable" ? searchText.peopleUnavailable
+    : includePeople && people.kind === "ready" && people.data.incompleteRosters ? searchText.incompleteRosters
+    : includePeople && !peopleReady ? searchText.loading : undefined;
+  const label = searchText.labels[role];
+
+  return (
+    <>
+      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
+        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
+          // A pointer click need not focus a button. Give Dialog the right return target.
+          event.currentTarget.focus({ preventScroll: true });
+          show(true);
+        }}>
+        <RailArt name="search" className={styles.art} />
+        <span className={styles.label} aria-hidden="true">{searchText.button}</span>
+      </button>
+      <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
+        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
+        onRun={(id) => {
+          const route = index.routes.get(id);
+          if (role === "teacher" || role === "admin") targetRoleItem(id);
+          if (route !== undefined) navigate(route);
+        }} />
+    </>
+  );
+}

@@ -1,5 +1,6 @@
 import { healthMessages as t } from "./messages.hr";
 import type { SystemHealth } from "./read";
+import { WEB_VERSION } from "./versions";
 
 /** Daniel 9. 12.: "ok" is shown light blue, "bad" red, with a mark and the word; a fact with no tone stays plain. */
 export type HealthTone = "ok" | "bad";
@@ -26,6 +27,7 @@ export function healthRows(data: SystemHealth): HealthRow[] {
     stateRow("database", t.database, health.state),
     { id: "apiVersion", label: t.apiVersion, value: health.apiVersion ?? t.notReported },
     { id: "serverVersion", label: t.serverVersion, value: health.serverVersion ?? t.notReported },
+    { id: "webVersion", label: t.webVersion, value: WEB_VERSION },
     { id: "minClientVersion", label: t.minClientVersion, value: health.minClientVersion ?? t.notReported },
   ];
   for (const key of ["database", "storage", "signing", "queue"] as const) {

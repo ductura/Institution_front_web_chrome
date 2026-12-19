@@ -4,31 +4,50 @@
 // text editor as before.
 import { createElement, act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { DEFAULT_PREFERENCES, readPreferences, writePreferences } from "../../../../../src/components/editor/layout-prefs/preferences";
+import { messagesHr } from "../../../../../src/lib/i18n/messages.hr";
 
 const ID = "11111111-1111-4111-8111-111111111111";
-const kinds: { documentKind?: unknown } = {};
+const kinds: { documentKind?: unknown; noticeFirst?: unknown } = {};
 const calls: string[] = [];
-const mounted: { startContent?: (id: string) => Promise<readonly unknown[] | null> } = {};
+const mounted: { noticeAcknowledged?: boolean; startContent?: (id: string) => Promise<readonly unknown[] | null> } = {};
 const template: { answer: { ok: boolean; status: number; body?: unknown } } = { answer: { ok: false, status: 404 } };
+const lifecycle: { workState: "not_started" | "in_progress"; completeStart: (() => void) | null } = { workState: "in_progress", completeStart: null };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => {}, push: () => {} }), notFound: () => { throw new Error("notFound"); } }));
-vi.mock("../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
+// The real top bar (below) reads the host context further down, so the module stays real and only useHost is stood in for.
+vi.mock("../context", async (importOriginal) => ({ ...(await importOriginal<object>()), useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   browserTransport: async () => new Response("{}"),
   goToSignIn: () => {},
+  startWorkCall: () => () => {
+    calls.push("student-work.start.post");
+    return new Promise((resolve) => {
+      lifecycle.completeStart = () => {
+        lifecycle.workState = "in_progress";
+        resolve({ ok: true, status: 200, body: { workId: "izmisljeni-novi-rad", rulesVersion: null, language: "hr" } });
+      };
+    });
+  },
   createApi: () => async (op: string) => {
     calls.push(op);
     if (op === "student.assignments.get") {
       return { ok: true, status: 200, body: { courses: [{ name: "Kolegij A", assignments: [{ id: ID, title: "Prezentacija", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false, ...kinds }] }] } };
     }
-    if (op === "student.assignment-work.get") return { ok: true, status: 200, body: { assignments: [{ assignmentId: ID, workState: "in_progress" }] } };
+    if (op === "student.assignment-work.get") return { ok: true, status: 200, body: { assignments: [{ assignmentId: ID, workState: lifecycle.workState }] } };
     if (op === "student.assignment-template.get") return template.answer;
     return { ok: false, status: 404, code: "not_found" };
   },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, startContent }: { topBar?: unknown; startContent?: typeof mounted.startContent }) => { mounted.startContent = startContent; return createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")); } }));
+// The real page's EditorPanelLayout fills the top bar's centre (the tools), which makes it the one bar of the package
+// (with the "Mentor" switch); the stand-in does the same so the bar under test is the one the student sees.
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", async () => {
+  const { TopBarCenterSlot } = await import("../../../../../src/components/editor/WorkspaceTopBar.tsx");
+  return { default: ({ topBar, startContent, noticeAcknowledged }: { topBar?: unknown } & typeof mounted) => { mounted.startContent = startContent; mounted.noticeAcknowledged = noticeAcknowledged; return createElement("div", null, createElement(TopBarCenterSlot.Provider, { value: createElement("div", null, "alati") }, topBar as never), createElement("p", null, "TEKSTNI-UREDNIK")); } };
+});
 // WEB-V13-DNEVNIK-SINKRONIZACIJA: the slides page now opens a journal session (Web Locks, IndexedDB, the open
 // route), which jsdom has none of; the session is stood in for here (it has its own tests in slides/sync) so
 // that this test keeps checking what it always checked: which editor the kind of work mounts.
@@ -49,6 +68,13 @@ vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+beforeAll(() => {
+  window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {},
+    addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+});
+
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 afterEach(() => {
@@ -56,6 +82,10 @@ afterEach(() => {
   host?.remove();
   root = host = null;
   for (const key of Object.keys(kinds)) delete (kinds as Record<string, unknown>)[key];
+  lifecycle.workState = "in_progress";
+  lifecycle.completeStart = null;
+  calls.length = 0;
+  localStorage.clear();
 });
 
 async function open() {
@@ -65,13 +95,51 @@ async function open() {
   root = createRoot(host);
   await act(async () => root!.render(createElement(WorkEditorPage, { assignmentId: ID })));
   // The page reads asynchronously: wait until it shows an editor, an error or the text editor.
-  for (let n = 0; n < 100 && !/Uređivač slajdova|ne mogu otvoriti|TEKSTNI-UREDNIK/.test(host.innerHTML); n += 1) {
+  for (let n = 0; n < 100 && !/Uređivač slajdova|ne mogu otvoriti|TEKSTNI-UREDNIK|Započni rad/.test(host.innerHTML); n += 1) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
   }
   return host;
 }
 
-describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
+describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
+  it.each(["a", "b", "c"] as const)("keeps saved layout %s around a new text work without mounting a document or requiring its provider", async (layout) => {
+    lifecycle.workState = "not_started";
+    const prefs = { left: { ...DEFAULT_PREFERENCES.left, layout }, right: { ...DEFAULT_PREFERENCES.right, layout } };
+    writePreferences(prefs);
+    const el = await open();
+    expect(el.querySelector("main article")).not.toBeNull();
+    expect(el.querySelector("[data-student-replay]")).toBeNull();
+    expect(el.querySelector("[data-student-tools] [role=toolbar]")).not.toBeNull();
+    expect(el.querySelector(`aside[aria-label="${messagesHr.workspace.structureLabel}"]`)).not.toBeNull();
+    expect(el.querySelector(`aside[aria-label="${messagesHr.workspace.panelTabs}"]`)).not.toBeNull();
+    expect(el.querySelector('[contenteditable="true"]')).toBeNull();
+    expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
+    expect(calls).not.toContain("student-work.start.post");
+    expect(readPreferences()).toEqual(prefs);
+    for (const ask of el.querySelectorAll<HTMLButtonElement>(".mentor-tab__write, .mentor-tab__ask")) expect(ask.disabled).toBe(true);
+  });
+
+  it("opens the same real text host only after the explicit start is confirmed, keeping the in-flight start unique", async () => {
+    lifecycle.workState = "not_started";
+    const el = await open();
+    const start = [...el.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Započni rad")!;
+    expect(start).toBeDefined();
+    await act(async () => { start.click(); start.click(); });
+    expect(calls.filter((op) => op === "student-work.start.post")).toHaveLength(1);
+    expect(el.textContent).not.toContain("TEKSTNI-UREDNIK");
+    expect(el.querySelector('[contenteditable="true"]')).toBeNull();
+    expect(start.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => { lifecycle.completeStart!(); });
+    for (let n = 0; n < 50 && !el.textContent?.includes("TEKSTNI-UREDNIK"); n += 1) {
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    }
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+    expect(el.textContent).not.toContain("Započni rad");
+    expect(mounted.noticeAcknowledged).toBe(true);
+    expect(mounted.startContent).toBeTypeOf("function");
+    expect(calls.filter((op) => op === "student-work.start.post")).toHaveLength(1);
+  });
+
   it("documentKind slides mounts the slides editor", async () => {
     kinds.documentKind = "slides";
     const el = await open();
@@ -107,9 +175,24 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     expect(el.querySelector("[aria-label='Uređivač slajdova']")).toBeNull();
     expect([...el.querySelectorAll("button")].some((b) => b.textContent === "Pokušaj ponovno")).toBe(true);
   });
+  it("does not grant live publishing when the assignment lacks an explicit notice answer", async () => {
+    kinds.noticeFirst = undefined;
+    expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
+    expect(mounted.noticeAcknowledged).toBe(false);
+  });
+  it("opens the assignment's replay in a separate tab and keeps the editor mounted", async () => {
+    kinds.documentKind = "text";
+    const el = await open();
+    const link = el.querySelector('header a[data-student-replay="work"]');
+    expect(link?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${ID}/reprodukcija?promjena=0`);
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener");
+    expect(el.textContent).toContain("TEKSTNI-UREDNIK");
+  });
   it("text, and an answer without the field, keep the text editor", async () => {
     kinds.documentKind = "text";
     expect((await open()).textContent).toContain("TEKSTNI-UREDNIK");
+    expect(mounted.noticeAcknowledged).toBe(true);
     act(() => root?.unmount());
     host?.remove();
     delete kinds.documentKind;
@@ -129,9 +212,13 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     template.answer = { ok: false, status: 500 };
     expect(await mounted.startContent!(ID)).toBeNull();
   });
-  it("the text editor's shell links \"Kako vidi nastavnik\" to the student's own read-only view (F4-EDI-R14)", async () => {
-    const link = (await open()).querySelector("a[href$='/rad/" + ID + "/nastavnik']");
-    expect(link).not.toBeNull();
+  // ED-MENTOR-POGLED (replaces F4-EDI-R14's link): the mentor's view is a switch on this page, not a separate route.
+  it("the text editor offers the mentor's view as a switch on the same page, with no link to a separate teacher page", async () => {
+    const el = await open();
+    expect(el.querySelector("a[href*='kako-vidi-nastavnik']")).toBeNull();
+    const sw = el.querySelector<HTMLButtonElement>("button[data-mentor-switch]");
+    expect(sw?.textContent).toContain("Mentor");
+    expect(sw?.getAttribute("aria-pressed")).toBe("false");
   });
   it("F4-V13-R03: the slides editor offers .pptx and PDF, off with the reason until the server confirmed", async () => {
     kinds.documentKind = "slides";
@@ -168,5 +255,6 @@ describe("WorkEditorPage by kind of work", { timeout: 30000 }, () => {
     kinds.documentKind = "slides";
     const el = await open();
     expect(el.textContent).not.toContain("Samo naslovi");
+    expect(el.querySelector("[data-student-replay]")).toBeNull();
   });
 });

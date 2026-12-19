@@ -128,6 +128,8 @@
     radial-gradient(38vw 38vw at 45% 110%, #c8aa6e1a, transparent 70%);
 }
 
+/* TEMA-1: the sign-in and public home page take the light frame too (globals.css). */
+:root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),
 :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
   --p-typed: #4f7d4e;
   --p-ai: #a8642a;
@@ -150,6 +152,7 @@
  */
 @media (prefers-reduced-transparency: reduce) {
   :root,
+  :root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov),
   :root[data-theme="light"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
     --glass-fill: linear-gradient(transparent, transparent);
     --glass-blur: none;
@@ -160,6 +163,51 @@
     --glass-card: var(--card);
     --ambient: linear-gradient(transparent, transparent);
   }
+}
+
+/*
+ * STU-POSTAVKE-PRIKAZA, higher contrast (theme/display.ts): every quieter ink is the full ink, rules
+ * and field edges are the strong ones of their theme, and glass is opaque with nothing behind it.
+ * The sign-in and public home screens keep their own look, as with the theme.
+ */
+:root[data-display-contrast="more"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --ink-2: var(--ink);
+  --ink-3: var(--ink);
+  --ink-muted: var(--ink);
+  --field-placeholder: var(--ink-2);
+  --rule: #b3aea3;
+  --rule-2: #8c887f;
+  --field-rule: #c9c5bb;
+  --raised-rule: #c9c5bb;
+  --link-rule: currentColor;
+  --glass-fill: linear-gradient(transparent, transparent);
+  --glass-blur: none;
+  --glass-scrim-blur: none;
+  --glass-bar: var(--chrome);
+  --glass-panel: var(--chrome);
+  --glass-raised: var(--raised);
+  --glass-card: var(--card);
+  --ambient: linear-gradient(transparent, transparent);
+}
+
+:root[data-theme="light"][data-display-contrast="more"]:not(:has(#prijava-kartica, #pocetna-naslov)) {
+  --rule: #85827a;
+  --rule-2: #a19d94;
+  --field-rule: #55534d;
+  --raised-rule: #55534d;
+}
+
+/* STU-POSTAVKE-PRIKAZA, wider spacing: lines and letters of the shell's pages; the editor keeps its own. */
+:root[data-display-spacing="wide"] [data-shell-role] {
+  --lh-ui: 1.8;
+  line-height: 1.8;
+  letter-spacing: 0.03em;
+  word-spacing: 0.1em;
+}
+
+:root[data-display-spacing="wide"] [data-shell-role] .editor-surface {
+  letter-spacing: normal;
+  word-spacing: normal;
 }
 
 /* VIZ-POLIR-1: one page frame for every role (880); the teacher keeps the error mark and the dialog width. */
@@ -289,6 +337,20 @@ input[type="radio"] {
   box-shadow: var(--glass-sheen);
 }
 
+/* On a page a bare group has no panel either (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): its title above, the fields
+   below. Glass and dialogs keep the panel. */
+html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]):not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:not([data-look="Glass"]) [data-page="true"] fieldset:not([class]) > legend:not([class]):not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+}
+
 /* A group inside a group stays plain, so panels do not stack. */
 :where(fieldset:not([class]) fieldset:not([class])) {
   padding: 0;
@@ -312,6 +374,15 @@ input[type="radio"] {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* STU-POSTAVKE-PRIKAZA: the same stillness when the person asks for it in the profile. */
+:root[data-display-motion="reduce"] *,
+:root[data-display-motion="reduce"] *::before,
+:root[data-display-motion="reduce"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 /* Daniel 9. 12.: a <details> unfolds downward in 240 ms instead of snapping open, and folds back in 160.
@@ -390,11 +461,29 @@ input[type="radio"] {
 /* A press sinks the button to 0.97 for 100 ms, so the click is felt (Daniel 9. 12.); never in the editor's look. */
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-editor-look]) .btn {
-    transition: scale 0.1s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1), translate 0.12s cubic-bezier(0.2, 0.8, 0.2, 1),
+      background-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.12s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   :root:not([data-editor-look]) .btn:active:not(:disabled, [aria-disabled="true"]) {
     scale: 0.97;
+  }
+
+  /* Daniel 17. 12.: a light lift under the pointer, at most 2 px and only where hover exists (01_POKRET). */
+  @media (hover: hover) {
+    :root:not([data-editor-look]) .btn:hover:not(:active, :disabled, [aria-disabled="true"]) {
+      translate: 0 -1px;
+    }
+  }
+
+  /* Daniel 17. 12.: every other button in the app also sinks a little on press. Zero specificity,
+     so a component's own press (0.99 for a large card, none) always wins. */
+  :where(:root:not([data-editor-look]) :is(button, [role="button"]):not(:disabled, [aria-disabled="true"]):active) {
+    scale: 0.97;
+  }
+
+  :where(:root:not([data-editor-look]) :is(button, [role="button"])) {
+    transition: scale 0.09s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 }
 
@@ -552,6 +641,17 @@ textarea.input {
 .card.center {
   justify-items: center;
   text-align: center;
+}
+
+/* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule, as the
+   Card component. Only the Glass look keeps the panel; dialogs, sheets and the writing surface keep their own. */
+html:not([data-look="Glass"]) [data-page="true"] .card:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-bottom: 1px solid var(--rule-2);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .list {
@@ -738,9 +838,26 @@ textarea.input {
   font-weight: 600;
 }
 
+/* A group of choices on a page has no frame either (DIZAJN-PRAVILA §5/3, Daniel 18. 12., teacher pages):
+   its legend reads as the field's title. Glass and dialogs keep the frame. */
+html:not([data-look="Glass"]) [data-page="true"] .card fieldset:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html:not([data-look="Glass"]) [data-page="true"] .card legend:not(.sheet *, .editor-surface *, dialog *, [role=dialog] *) {
+  padding-inline: 0;
+}
+
 /* A choice that reads like the fields beside it: its title above, as a field's label, and no frame for it to sit on. */
-.card fieldset.plain {
+fieldset.plain {
+  display: grid;
   gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -758,7 +875,7 @@ textarea.input {
   color: var(--ink-3);
 }
 
-.card fieldset.plain > legend {
+fieldset.plain > legend {
   float: left;
   inline-size: 100%;
   padding: 0;
@@ -1149,10 +1266,10 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
   padding-left: 0;
   list-style: none;
 }
-[data-shell-role] .page ul:not([class]) > li { padding-left: 1.1em; text-indent: -1.1em; }
-[data-shell-role] .page ul:not([class]) > li::before { content: "– " / ""; }
-/* At 13.5 px a list of links needs its own spacing to keep the 24 px target (WCAG 2.5.8). */
-[data-shell-role] .page ul:not([class]) > li:has(> a) { padding-block: 0.25em; }
+/* Daniel 18. 12.: no dashes; a plain list reads as rows under a hairline, like every other list. */
+[data-shell-role] .page ul:not([class]) > li { padding-block: 8px; border-bottom: 1px solid var(--rule-2); }
+[data-shell-role] .page ul:not([class]) > li:last-child { border-bottom: 0; }
+/* The 8 px rows above already keep a list of links at the 24 px target (WCAG 2.5.8). */
 
 /* DIZ-TRAKA-TABLET (Daniel 8. 12.): from 641 px the shell keeps its rail, so the workspace stays framed as on a
    computer; globals.css (byte for byte the Ductus source) makes it edge to edge below 800 px. */
@@ -1162,5 +1279,57 @@ body:not(:has(#prijava-kartica, #pocetna-naslov)) {
     margin: 0 24px 24px;
     border: 1px solid var(--rule);
     border-radius: var(--radius);
+  }
+}
+
+/* DIZ-PRESKOCI-MOB: on a phone the shell's bar starts at the top left with the back link, and the skip link of
+   globals.css (byte for byte the Ductus source) would float over it (axe target-size, WEB#1674). There the
+   focused link takes its own row above the bar, in the bar's glass, plain UI face, rim and height, so it reads
+   as the bar's first row and not a loose box. */
+@media (max-width: 640px) {
+  .skip-link:focus {
+    position: static;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--target);
+    padding: 0 var(--gutter-r) 0 var(--gutter-l);
+    font-family: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--glass-fill), var(--glass-bar);
+    border: 0;
+    border-bottom: 1px solid var(--glass-rim);
+    border-radius: 0;
+    box-shadow: var(--glass-sheen);
+    outline-offset: -4px;
+  }
+}
+
+/* DIZ-PRESKOCI-DESK: from the tablet width up the shell's side bar holds the top left, with the brand and the
+   handle that sets the bar's width, so the skip link of globals.css would float over both. Beside a side bar
+   the focused link opens in the top right corner of the content instead, as a glass chip of the bar's face and
+   height; pages without the shell keep the corner of globals.css. */
+@media (min-width: 641px) {
+  body:has([data-mode]:not([data-mode="mobile"])) .skip-link:focus {
+    top: 12px;
+    right: 12px;
+    left: auto;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--target);
+    padding: 0 var(--space-4, 16px);
+    font-family: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--glass-fill), var(--glass-bar);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-rim);
+    border-radius: var(--radius-glass);
+    box-shadow: var(--glass-sheen);
   }
 }

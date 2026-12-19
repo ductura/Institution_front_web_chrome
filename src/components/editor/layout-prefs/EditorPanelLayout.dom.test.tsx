@@ -1,20 +1,22 @@
 // @vitest-environment jsdom
 // ED-112: the layout answers Ctrl+\ and the palette's request, wide (the rail) and narrow (its drawer).
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { EditorPanelLayout } from "./EditorPanelLayout";
 
-// The sides' contents read the local document; this test is about the frame around them.
-vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Izmišljena struktura</nav> }));
-vi.mock("./RightPanel", () => ({ RightPanel: () => <div>Izmišljena ploča</div> }));
+// The outline is independent of panel visibility. Keep the real right panel so
+// these checks also catch a hidden group's contents being unmounted.
+vi.mock("./LeftPanel", () => ({ LeftPanel: () => <nav>Ogledna struktura</nav> }));
+import { requestPanel } from "./open-panel";
+import { DEFAULT_PREFERENCES, readPreferences, writePreferences, type LayoutPreferences } from "./preferences";
 import { onRevealSection, requestRevealSection } from "./reveal-section";
 import { requestStructureRail } from "./structure-rail";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let width = 1400;
+let width = 1440;
 beforeAll(() => {
   window.matchMedia = ((query: string) => {
     const max = Number(/max-width:\s*(\d+)px/.exec(query)?.[1] ?? Infinity);
@@ -29,16 +31,23 @@ const roots: Root[] = [];
 afterEach(() => {
   act(() => { while (roots.length) roots.pop()!.unmount(); });
   document.body.innerHTML = "";
+  localStorage.clear();
 });
 
-function mount(headerNote?: ReactNode) {
+function DraftReply() {
+  const [draft, setDraft] = useState("");
+  return <textarea aria-label="Ogledni odgovor" value={draft} onChange={(event) => setDraft(event.currentTarget.value)} />;
+}
+
+function mount(headerNote?: ReactNode, student = false) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<EditorPanelLayout header={<span>Izmišljeni kolegij</span>} headerNote={headerNote} tools={<span>Izmišljeni alati</span>} status={null}
-    title="Izmišljeni seminar">
-    <p>Izmišljen tekst.</p>
+  act(() => root.render(<EditorPanelLayout header={<span>Ogledni kolegij</span>} headerNote={headerNote} tools={<span>Ogledni alati</span>} status={null}
+    title="Ogledni seminar" toolsInHeader={student} leftSections={student ? { workTitle: "Ogledni seminar" } : undefined}
+    rightSections={{ comments: <DraftReply /> }}>
+    <p>Ogledni tekst.</p>
   </EditorPanelLayout>));
 }
 
@@ -48,13 +57,68 @@ const press = (init: KeyboardEventInit) => act(() => {
   document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
 });
 
+describe("EditorPanelLayout: requested hidden groups", () => {
+  const savedHidden: LayoutPreferences = {
+    left: { ...DEFAULT_PREFERENCES.left },
+    right: { ...DEFAULT_PREFERENCES.right, hideGroups: ["sources", "comments"] },
+  };
+  const tab = (group: string) => document.querySelector<HTMLButtonElement>(`[role="tab"][data-group="${group}"]`);
+  const panelToggle = () => document.querySelector<HTMLButtonElement>('button[data-side-toggle="right"]')!;
+
+  it("starts on a visible group without revealing saved-hidden Sources or Comments", () => {
+    width = 1440;
+    writePreferences(savedHidden);
+    mount(undefined, true);
+    expect(tab("sources")).toBeNull();
+    expect(tab("comments")).toBeNull();
+    expect(tab("work")?.getAttribute("aria-selected")).toBe("true");
+    expect(readPreferences()).toEqual(savedHidden);
+  });
+
+  it("retains an unsent reply in requested hidden Comments across closing and changing tabs", () => {
+    width = 1440;
+    writePreferences(savedHidden);
+    mount(undefined, true);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBeNull();
+
+    act(() => requestPanel("comments"));
+    expect(tab("comments")?.getAttribute("aria-selected")).toBe("true");
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!;
+    const text = "Ogledni odgovor koji još nije poslan";
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(reply, text);
+      reply.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
+    act(() => panelToggle().click());
+    expect(reply.isConnected).toBe(true);
+    expect(reply.closest("aside")?.hidden).toBe(true);
+    act(() => panelToggle().click());
+    expect(reply.closest("aside")?.hidden).toBe(false);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
+    expect(reply.value).toBe(text);
+
+    act(() => tab("work")!.click());
+    expect(document.getElementById("right-panel-comments")?.hidden).toBe(true);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
+    act(() => panelToggle().click());
+    act(() => panelToggle().click());
+    act(() => tab("comments")!.click());
+    expect(document.getElementById("right-panel-comments")?.hidden).toBe(false);
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
+    expect(reply.value).toBe(text);
+    expect(tab("sources")).toBeNull();
+    expect(readPreferences()).toEqual(savedHidden);
+  });
+});
+
 it("keeps a header note in its own chrome row at a narrow width", () => {
   width = 390;
-  mount(<p data-test-note="">Izmišljena napomena.</p>);
+  mount(<p data-test-note="">Ogledna napomena.</p>);
   const note = document.querySelector("[data-test-note]")!.parentElement!;
   expect(note.hasAttribute("data-editor-chrome")).toBe(true);
-  expect(note.previousElementSibling?.textContent).toContain("Izmišljeni kolegij");
-  expect(note.nextElementSibling?.textContent).toContain("Izmišljeni alati");
+  expect(note.previousElementSibling?.textContent).toContain("Ogledni kolegij");
+  expect(note.nextElementSibling?.textContent).toContain("Ogledni alati");
   press({ key: ".", ctrlKey: true });
   expect(note.parentElement?.getAttribute("data-focus")).toBe("true");
   press({ key: "Escape" });
@@ -63,7 +127,7 @@ it("keeps a header note in its own chrome row at a narrow width", () => {
 
 describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
   it("has the sheet area the root layout's one skip link leads to, and no second link", () => {
-    width = 1400;
+    width = 1440;
     mount();
     expect(document.querySelector("main#sadrzaj")).not.toBeNull();
     expect(document.querySelector('a[href="#sadrzaj"]')).toBeNull();
@@ -72,7 +136,7 @@ describe("EditorPanelLayout: skip target (ED-CIJELI)", () => {
 
 describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   it("Ctrl+\\ hides the rail and shows it again; the button says so and names its keys", () => {
-    width = 1400;
+    width = 1440;
     mount();
     expect(toggle().getAttribute("aria-keyshortcuts")).toBe("Control+\\ Meta+\\");
     expect(rail()).not.toBeNull();
@@ -85,7 +149,7 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   });
 
   it("a request to reveal a section shows the hidden rail, then repeats the request for the panel that mounts", async () => {
-    width = 1400;
+    width = 1440;
     mount();
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     expect(rail()).toBeNull();
@@ -107,7 +171,7 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   });
 
   it("the palette's request does the same", () => {
-    width = 1400;
+    width = 1440;
     mount();
     act(() => requestStructureRail());
     expect(rail()).toBeNull();
@@ -116,7 +180,7 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
   });
 
   it("in focus mode it leaves focus mode and shows the structure", () => {
-    width = 1400;
+    width = 1440;
     mount();
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     expect(rail()).toBeNull();
@@ -142,5 +206,110 @@ describe("EditorPanelLayout: Struktura rada (ED-112)", () => {
     press({ key: "\\", code: "Backslash", ctrlKey: true });
     // jsdom may not know :modal; where it does, the open dialog keeps the key.
     expect(toggle().getAttribute("aria-expanded")).toBe(modal ? "false" : "true");
+  });
+});
+
+describe("EditorPanelLayout: the pair of side buttons (ED-PANEL-PREKIDAC)", () => {
+  const panelToggle = () => document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
+  // The shown panel: a hidden one stays in the page with `hidden` (see the unsent-reply test below).
+  const panel = () => document.querySelector('aside[aria-label="Bočni panel"]:not([hidden])');
+
+  it("stand at both ends of the bar at every width, mirrored, each naming its keys", () => {
+    for (const at of [1440, 1250, 1050, 400]) {
+      width = at;
+      mount();
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>("button[data-side-toggle]")];
+      expect(buttons.map((button) => button.dataset.sideToggle)).toEqual(["left", "right"]);
+      expect(panelToggle().getAttribute("aria-keyshortcuts")).toBe("Control+Shift+\\ Meta+Shift+\\");
+      act(() => { while (roots.length) roots.pop()!.unmount(); });
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("on a wide window the right button hides the side panel and shows it again", () => {
+    width = 1440;
+    mount();
+    expect(panel()).not.toBeNull();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("true");
+    act(() => panelToggle().click());
+    expect(panel()).toBeNull();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
+    act(() => panelToggle().click());
+    expect(panel()).not.toBeNull();
+  });
+
+  it("hiding the side panel keeps it mounted, so an unsent reply is still there when it is shown again", () => {
+    width = 1440;
+    mount();
+    const reply = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Ogledni odgovor"]')!;
+    reply.value = "Ogledni neposlani odgovor";
+    act(() => panelToggle().click());
+    expect(panel()).toBeNull();
+    expect(reply.isConnected).toBe(true);
+    expect(reply.closest("aside")?.hidden).toBe(true);
+    act(() => panelToggle().click());
+    expect(document.querySelector('textarea[aria-label="Ogledni odgovor"]')).toBe(reply);
+    expect(reply.value).toBe("Ogledni neposlani odgovor");
+  });
+
+  it("Ctrl+Shift+\\ hides and shows the side panel and leaves the structure alone", () => {
+    width = 1440;
+    mount();
+    press({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(panel()).toBeNull();
+    expect(rail()).not.toBeNull();
+    press({ key: "|", code: "Backslash", ctrlKey: true, shiftKey: true });
+    expect(panel()).not.toBeNull();
+  });
+
+  it("the browser keeps what was hidden, so the work opens as the student left it", () => {
+    width = 1440;
+    mount();
+    act(() => toggle().click());
+    act(() => panelToggle().click());
+    act(() => { while (roots.length) roots.pop()!.unmount(); });
+    document.body.innerHTML = "";
+    mount();
+    expect(rail()).toBeNull();
+    expect(panel()).toBeNull();
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("on a narrow screen the right button opens the panel's drawer", () => {
+    width = 1000;
+    mount();
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("false");
+    act(() => panelToggle().click());
+    expect(panelToggle().getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
+
+describe("EditorPanelLayout: shared continuous-work breakpoints", () => {
+  it.each([921, 1050])("keeps the work panel beside the manuscript at %i px", (at) => {
+    width = at;
+    mount(undefined, true);
+    expect(document.querySelector("[data-work-experience]")).not.toBeNull();
+    const panel = document.querySelector<HTMLElement>('aside[aria-label="Bočni panel"]');
+    expect(panel).not.toBeNull();
+    const reply = panel!.querySelector<HTMLTextAreaElement>("textarea")!;
+    reply.value = "Ogledni neposlani odgovor";
+    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
+    act(() => toggle.click());
+    expect(panel!.hidden).toBe(true);
+    act(() => toggle.click());
+    expect(panel!.hidden).toBe(false);
+    expect(panel!.querySelector("textarea")).toBe(reply);
+    expect(reply.value).toBe("Ogledni neposlani odgovor");
+  });
+
+  it("moves the work panel into a drawer at 920 px", () => {
+    width = 920;
+    mount(undefined, true);
+    expect(document.querySelector('aside[aria-label="Bočni panel"]')).toBeNull();
+    const toggle = document.querySelector<HTMLButtonElement>('button[aria-label="Bočni panel"]')!;
+    act(() => toggle.click());
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("dialog[open] textarea")).not.toBeNull();
   });
 });

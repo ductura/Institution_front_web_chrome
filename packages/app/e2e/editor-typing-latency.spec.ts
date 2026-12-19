@@ -58,13 +58,13 @@ const nid = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0"
 /** Invented text: one heading and `paragraphCount` paragraphs of 30 words (500 give about 15 000 words). */
 function longDocument(paragraphCount: number = PARAGRAPHS): CanonicalDocumentV4 {
   const nodes: CanonicalDocumentV4["nodes"] = [
-    { type: "heading", id: nid(1), level: 1, children: [{ type: "text", text: "Izmišljeni dugi rad", marks: [] }] },
+    { type: "heading", id: nid(1), level: 1, children: [{ type: "text", text: "Ogledni dugi rad", marks: [] }] },
   ];
   for (let p = 0; p < paragraphCount; p++) {
     const text = Array.from({ length: WORDS_PER_PARAGRAPH }, (_, w) => WORDS[(p * 7 + w * 3) % WORDS.length]).join(" ");
     nodes.push({ type: "paragraph", id: nid(p + 2), children: [{ type: "text", text: `${text}.`, marks: [] }] });
   }
-  return { schemaVersion: 4, sources: [], cover: { date: "studeni 2026.", place: "Zagreb", study: "Izmišljeni studij" }, nodes };
+  return { schemaVersion: 4, sources: [], cover: { date: "studeni 2026.", place: "Zagreb", study: "Ogledni studij" }, nodes };
 }
 
 async function serve(page: Page, stored: { document: string }, commits: { at: number; length: number }[]) {
@@ -116,6 +116,11 @@ type Probe = {
 };
 
 test.use({ viewport: { width: 1440, height: 900 } });
+// ZEL-WEB-LATENCIJA-STABILNO: the CI runner has four cores and three workers, so a test of another file (or of this one)
+// running at the same time took CPU from the measured page: the same code measured 11-17 ms one run and 20-28 ms the
+// next on the 30 000+ word chapter. The built-in `-exclusive-` lock starts each test of this file only when no other test
+// runs and starts no other test until it ends, so the gates measure the editor and not its neighbours. The limits stay.
+test.describe.configure({ lock: "-exclusive-" });
 
 /** Opens the long document with the caret at the end of the middle paragraph, after the open has settled. */
 async function openLongDocument(page: Page, commits: { at: number; length: number }[], paragraphs: number = PARAGRAPHS) {

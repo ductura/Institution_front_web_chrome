@@ -2,8 +2,9 @@
 // The teacher types every grade; Ductura never proposes, computes, sorts or stores one (PG-10).
 export const isvuGradesMessages = {
   title: "Izvoz ocjena u ISVU (probni izvor)",
-  trialNotice: "Probni izvor, izmišljeni podaci; nije povezano sa stvarnim ISVU-om.",
+  trialNotice: "Probni izvor, ogledni podaci; nije povezano sa stvarnim ISVU-om.",
   lead: "Ocjenu upisujete Vi, uz svakog studenta. Ductura ne predlaže ocjene, ne računa ih i ne sprema. Prazno polje znači da se za tog studenta ništa ne šalje.",
+  workingGradeNotice: "Ocjena u Ducturi je radna, nije konačna. Službena ocjena upisuje se u ISVU, a Vi je i dalje sami potvrđujete.",
   gradeLabel: "Ocjena",
   gradeHint: "Cijeli broj od 1 do 5 ili prazno.",
   gradeNames: { 1: "nedovoljan", 2: "dovoljan", 3: "dobar", 4: "vrlo dobar", 5: "izvrstan" } as Readonly<Record<number, string>>,

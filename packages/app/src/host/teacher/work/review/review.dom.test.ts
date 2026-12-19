@@ -58,8 +58,8 @@ const DECLARATION: DeclarationPort = {
     kind: "ready", confirmedAt: "2026-11-20T10:00:00.000Z", assistantAllowed: true, uses: [], transfers: [], external: [],
     conversations: [{
       conversationId: "00000000-0000-4000-8000-0000000000c1", title: "Razgovor o strukturi", reason: "student_added",
-      assistantName: "Izmišljeni Pružatelj, Model Z", throughSeq: 2,
-      turns: [{ seq: 1, author: "student", text: "Izmišljeno pitanje." }, { seq: 2, author: "assistant", text: "Izmišljeni odgovor." }],
+      assistantName: "Ogledni Pružatelj, Model Z", throughSeq: 2,
+      turns: [{ seq: 1, author: "student", text: "Ogledno pitanje." }, { seq: 2, author: "assistant", text: "Ogledni odgovor." }],
     }],
   }),
 };
@@ -82,8 +82,23 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     return el;
   };
 
+  it("offers the observed session outside the tab panels and keeps the selected tab in replay links", async () => {
+    const item = { from: "2026-11-02T13:00:00.000Z", to: "2026-11-02T14:00:00.000Z" };
+    const el = await mount(reads({ summary: () => ok({
+      ...SUMMARY, sessions: { ...SUMMARY.sessions, count: 1, items: [item] },
+    } as never) }));
+    const lane = el.querySelector<HTMLAnchorElement>('[data-review-sessions] a[href*="sesija="]');
+    expect(lane?.closest("[hidden]")).toBeNull();
+    expect(lane?.querySelector("canvas")).toBeTruthy();
+    expect(lane?.getAttribute("href")).toBe("/aplikacija/nastavnik/rad/rad-izmisljeni-b/reprodukcija?iz=review&kartica=sazetak&sesija=" + encodeURIComponent(item.from));
+    const declaration = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((button) => button.textContent === t.tabDeclaration)!;
+    await act(async () => { declaration.click(); });
+    expect(lane?.getAttribute("href")).toContain("kartica=izjava");
+  });
+
   it("PG-1/PG-10: shows the context header, the grade in Merlin and Studomat and the tab from the address", async () => {
     const el = await mount(reads());
+    expect(el.querySelector("[data-review-sessions] canvas")).toBeNull();
     // The page frame holds the context as the line under the one h1.
     expect(el.querySelector("h1 + p")?.textContent).toBe("Kolegij A, zadatak „Lokalni mediji”");
     expect(el.querySelector("h1")?.textContent).toBe("Student A, Esej „Lokalni mediji”");
@@ -125,7 +140,7 @@ describe("WEB-NUZ-PG Pregled rada", () => {
     await settle();
     const again = el.querySelector('[data-part="pg-match"]')!;
     expect(again.getAttribute("data-state")).toBe("ready");
-    expect(again.textContent).toContain("4 % teksta ove verzije, nije dokaz autorstva");
+    expect(again.textContent).toContain("4 % svih zabilježenih unosa u radu, nije dokaz autorstva");
     expect(el.querySelector('[data-part="pg-assistant"]')?.textContent).toContain(`${t.assistantConversations}1`);
   });
 

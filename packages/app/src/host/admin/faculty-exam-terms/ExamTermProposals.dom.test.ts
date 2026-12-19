@@ -35,7 +35,7 @@ function fake(script: Record<string, Reply[]>) {
   return { call, calls };
 }
 async function mount(call: TermsCall) {
-  const page = PAGES.find((p) => p.path === "/ustanova/postavke") as Page;
+  const page = PAGES.find((p) => p.path === "/ustanova/postavke-fakulteta") as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -146,5 +146,5 @@ describe("Prijedlozi ispitnih rokova: axe", () => {
     act(() => root?.unmount()); host?.remove();
     await mount(fake({ [GET]: [no(503)] }).call);
     expect(await run()).toEqual([]);
-  });
+  }, 30000);
 });

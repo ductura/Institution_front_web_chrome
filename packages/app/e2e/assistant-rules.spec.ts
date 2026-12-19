@@ -1,18 +1,21 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-09 (NF2-P9): "Pravila za ovaj zadatak" under the Asistent card and the assignment's instructions in
 // "Prije prve rečenice". Invented assignment, invented server: the notice route answers with the policy.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
 
 import { expect, test, type Page } from "./fixtures/test";
+import { skipGuide } from "./fixtures/guide";
+import { clickBarTool } from "./fixtures/bar-tool";
 
 const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c59";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d49";
 const SCOPE = "d".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0009";
-const PATH = `/aplikacija/rad/${ID}`;
-const INSTRUCTIONS = "Opišite izmišljeni gradski vrt i navedite tri izvora.";
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
+const INSTRUCTIONS = "Opišite ogledni gradski vrt i navedite tri izvora.";
 
 const noticeBody = (over: Record<string, unknown> = {}) => ({
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni seminar o gradskim vrtovima",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni seminar o gradskim vrtovima",
   instructions: INSTRUCTIONS, workType: "seminar_paper", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["formatting", "proofreading", "literature_search", "translation"], evidenceProfile: "basic",
@@ -21,11 +24,11 @@ const noticeBody = (over: Record<string, unknown> = {}) => ({
 
 async function server(page: Page, notice: { status?: number; json?: unknown }) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -35,24 +38,27 @@ async function server(page: Page, notice: { status?: number; json?: unknown }) {
     notice.status ? route.fulfill({ status: notice.status, json: {} }) : route.fulfill({ json: notice.json }));
 }
 
-async function skipGuide(page: Page) {
-  const skip = page.getByRole("button", { name: "Preskoči vodič" });
-  await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-}
-
 async function openRules(page: Page, notice: { status?: number; json?: unknown } = { json: noticeBody() }) {
   await server(page, notice);
   await page.goto(PATH);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
-  if ((page.viewportSize()?.width ?? 1280) <= 640) {
-    const drawer = page.getByRole("button", { name: "Bočni panel" });
-    await drawer.focus();
+  const mobile = (page.viewportSize()?.width ?? 1280) <= 760;
+  const drawer = page.getByRole("dialog", { name: "Bočni panel" });
+  if (mobile) {
+    const toggle = page.getByRole("button", { name: "Bočni panel" });
+    await toggle.focus();
     await page.keyboard.press("Enter");
+    await expect(drawer).toBeVisible();
   }
-  const tab = page.getByRole("tab", { name: "Asistent" });
+  const tab = (mobile ? drawer : page).getByRole("tab", { name: /^Pomoćnik/ });
+  await expect(tab).toBeVisible();
   await tab.focus();
   await page.keyboard.press("Enter");
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  // ED-OGL-5 (sample `assistPane`): the panel keeps one row; the rules open in their window.
+  await page.locator('[data-entry="assistant-rules"]').click();
+  await expect(page.getByRole("dialog", { name: "Pravila za ovaj zadatak" })).toBeVisible();
   const rules = page.locator("[data-assistant-rules]");
   await expect(rules).toBeVisible({ timeout: 15_000 });
   return rules;
@@ -86,10 +92,10 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
 
   test("the links lead to the notice and to the declaration", async ({ page }) => {
     const rules = await openRules(page);
-    await expect(rules.getByRole("link", { name: "Ponovno otvori obavijest zadatka" })).toHaveAttribute("href", `/aplikacija/zadatak/${ID}`);
+    await expect(rules.getByRole("link", { name: "Ponovno otvori obavijest zadatka" })).toHaveAttribute("href", `/aplikacija/student/zadatak/${ID}`);
     // ED-12: in the editor the declaration opens its dialog in place; the full page stays one link away.
     await expect(rules.getByRole("button", { name: "Izjava o korištenju alata" })).toHaveAttribute("aria-haspopup", "dialog");
-    await expect(rules.getByRole("link", { name: "Uredi izjavu" })).toHaveAttribute("href", `/aplikacija/rad/${ID}/predaja/izjava`);
+    await expect(rules.getByRole("link", { name: "Uredi izjavu" })).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${ID}/predaja/izjava`);
   });
 
   test("Prije prve rečenice shows the assignment's instructions", async ({ page }) => {
@@ -97,7 +103,7 @@ test.describe("ED-09 Pravila za ovaj zadatak", () => {
     await page.goto(PATH);
     await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
     await skipGuide(page);
-    await page.locator('[data-editor-chrome] button[data-tool="view"]').click();
+    await clickBarTool(page, "view", /^Prikaz ›/u);
     await page.getByRole("menuitem", { name: "Prva rečenica" }).click();
     await expect(page.getByRole("dialog")).toContainText(INSTRUCTIONS);
   });

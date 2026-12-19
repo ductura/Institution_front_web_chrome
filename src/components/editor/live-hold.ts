@@ -1,5 +1,5 @@
 /**
- * What a change of the `/rad` view does to the live view's publisher (#882,
+ * What a change of the `/student/nastavi-pisati` view does to the live view's publisher (#882,
  * DAN-215). While the page shows how the teacher sees the work, this tab
  * sends nothing to `/api/live/*`; the editor stays mounted, so the publisher
  * is held, not dropped. Back to writing, it starts again only for a run that

@@ -7,6 +7,7 @@ import { appHref } from "@/components/index";
 import { useHost } from "../context";
 import ConfigPage from "../admin/institution-config/ConfigPage";
 import RulesPage from "../admin/institution-config/RulesPage";
+import PendingSection from "../admin/pending/PendingSection";
 import { CoursesPanel, OverviewPanel, SettingsLinks, UsersPanel } from "./InstitutionPanels";
 import type { messagesHr as t } from "./messages.hr";
 
@@ -16,8 +17,9 @@ export default function InstitutionPage({ view }: { view: keyof typeof t }) {
 
   return (
     <section className="page" data-role={role ?? undefined}>
-      <PageFrame title={page.label}>
+      <PageFrame title={page.label} align={view === "users" || view === "courses" ? "start" : "center"}>
         {view === "overview" && <OverviewPanel />}
+        {view === "overview" && <PendingSection base={base} />}
         {view === "overview" && <SettingsLinks base={base} />}
         {view === "users" && <UsersPanel />}
         {view === "rules" && <RulesPage />}

@@ -2,7 +2,7 @@
 //   projection.process-summary.post          the summary (the same bytes the student gets)
 //   projection.process-summary-details.post  active editing minutes and key events (AI transfers, imports)
 //   work.versions.get                         saved versions; only submissions are shown
-//   work.origin-thresholds.get                faculty rules: one of three labels per origin kind (P-1 rule 12)
+//   work.origin-thresholds.get                faculty rules: one of three labels per origin kind (P-1 rule 12); X and Y are checked, not shown
 // `current()` is asked before each request: once the session has ended nothing is sent (F-093).
 import { createApi, type ApiOptions } from "../../../../../../src/client/api";
 import { fetchProcessSummary, summaryAgrees } from "../../../../../../src/client/process-summary";

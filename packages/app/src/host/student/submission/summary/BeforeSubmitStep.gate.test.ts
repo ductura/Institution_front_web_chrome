@@ -28,7 +28,7 @@ async function mount(read: ReturnType<typeof gateServer>["read"], declaredFor?: 
   root = createRoot(host);
   await act(async () => {
     root?.render(h(BeforeSubmitStep, {
-      assignmentId: ASSIGNMENT, stage: { kind: "open" } as never, declaredFor, hrefOf: (p: string) => p, workHref: "/rad/x",
+      assignmentId: ASSIGNMENT, stage: { kind: "open" } as never, declaredFor, hrefOf: (p: string) => p, workHref: "/student/radni-prostor/x",
       onSignIn: () => undefined, declarationGate: read,
     }));
   });

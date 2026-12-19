@@ -9,14 +9,14 @@ import { declarationPath, forgetNotices, instructionsOf, noticeOnce, noticePath,
 
 const ID = "0f0e0d0c-0b0a-4908-8706-050403020100";
 const view = (over: Partial<NoticeView> = {}): NoticeView => ({
-  assignmentId: ID, versionNo: 1, title: "Esej o izmišljenom gradu", instructions: "Napišite esej.\nNavedite izvore.",
+  assignmentId: ID, versionNo: 1, title: "Esej o oglednom gradu", instructions: "Napišite esej.\nNavedite izvore.",
   workType: "essay", evidenceProfile: "basic", opensAt: "2026-11-01T08:00:00.000Z", dueAt: "2026-12-01T22:00:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["formatting", "proofreading", "literature_search", "translation"],
   wordMin: 1500, wordMax: 2000, acknowledgedAt: null, ...over,
 });
 const available = (over: Partial<NoticeView> = {}): StudentNoticeRead => ({ kind: "available", view: view(over), readAt: null });
 const html = (read: StudentNoticeRead | null) =>
-  renderToStaticMarkup(createElement(AssistantRulesView, { view: rulesViewOf(read), noticeHref: "/zadatak/x", declarationHref: "/rad/x/predaja/izjava" }));
+  renderToStaticMarkup(createElement(AssistantRulesView, { view: rulesViewOf(read), noticeHref: "/student/zadatak/x", declarationHref: "/student/radni-prostor/x/predaja/izjava" }));
 
 afterEach(() => forgetNotices());
 
@@ -59,8 +59,8 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
     for (const read of [null, { kind: "unavailable" } as const, available()]) {
       const out = html(read);
       expect(out).toContain("Alate koje koristite izvan Ducture navedite u izjavi pri predaji.");
-      expect(out).toContain('href="/zadatak/x">Ponovno otvori obavijest zadatka</a>');
-      expect(out).toContain('href="/rad/x/predaja/izjava">Izjava o korištenju alata</a>');
+      expect(out).toContain('href="/student/zadatak/x">Ponovno otvori obavijest zadatka</a>');
+      expect(out).toContain('href="/student/radni-prostor/x/predaja/izjava">Izjava o korištenju alata</a>');
     }
   });
 
@@ -79,19 +79,19 @@ describe("ED-09 Pravila za ovaj zadatak", () => {
   });
 
   it("builds the routes of the notice and the declaration", () => {
-    expect(noticePath(ID)).toBe(`/zadatak/${ID}`);
-    expect(declarationPath(ID)).toBe(`/rad/${ID}/predaja/izjava`);
-    expect(workPath(ID)).toBe(`/rad/${ID}`);
+    expect(noticePath(ID)).toBe(`/student/zadatak/${ID}`);
+    expect(declarationPath(ID)).toBe(`/student/radni-prostor/${ID}/predaja/izjava`);
+    expect(workPath(ID)).toBe(`/student/radni-prostor/${ID}`);
   });
 
   it("ED-12: in the editor the declaration opens its dialog and filling it in stays a link", () => {
     const out = renderToStaticMarkup(createElement(AssistantRulesView, {
-      view: rulesViewOf(available()), noticeHref: "/zadatak/x", declarationHref: "/rad/x/predaja/izjava", onDeclaration: () => undefined,
+      view: rulesViewOf(available()), noticeHref: "/student/zadatak/x", declarationHref: "/student/radni-prostor/x/predaja/izjava", onDeclaration: () => undefined,
     }));
     expect(out).toMatch(/<button type="button"[^>]*aria-haspopup="dialog"[^>]*>Izjava o korištenju alata<\/button>/);
     expect(out).not.toContain(">Izjava o korištenju alata</a>");
-    expect(out).toContain('href="/rad/x/predaja/izjava">Uredi izjavu</a>');
-    expect(out).toContain('href="/zadatak/x">Ponovno otvori obavijest zadatka</a>');
+    expect(out).toContain('href="/student/radni-prostor/x/predaja/izjava">Uredi izjavu</a>');
+    expect(out).toContain('href="/student/zadatak/x">Ponovno otvori obavijest zadatka</a>');
   });
 
   it("reads the notice once per assignment and asks again after a failure", async () => {

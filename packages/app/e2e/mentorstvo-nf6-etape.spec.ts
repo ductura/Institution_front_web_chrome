@@ -12,19 +12,19 @@ import { mentorPlanText as t } from "../src/host/teacher/mentorships/messages.hr
 import { mentorshipRequestText as s } from "../src/host/student/mentorship-request/messages.hr";
 
 const STAGES = { milestones: [
-  { id: "00000000-0000-4000-8000-00000000e601", title: "Izmišljena prijava teme", description: "Izmišljeni opis: naslov i tri rečenice o temi.",
+  { id: "00000000-0000-4000-8000-00000000e601", title: "Ogledna prijava teme", description: "Ogledni opis: naslov i tri rečenice o temi.",
     dueAt: "2026-10-20T10:00:00.000Z", state: "approved", everSubmitted: true, submittedRevisionId: 1, submittedAt: "2026-10-18T10:00:00.000Z",
-    revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: "2026-10-21T10:00:00.000Z", approvalMessage: "Izmišljena poruka: tema je jasna." },
-  { id: "00000000-0000-4000-8000-00000000e602", title: "Izmišljeni nacrt uvoda", description: "",
+    revisionComment: null, revisionDueAt: null, revisionRequestedAt: null, approvedAt: "2026-10-21T10:00:00.000Z", approvalMessage: "Ogledna poruka: tema je jasna." },
+  { id: "00000000-0000-4000-8000-00000000e602", title: "Ogledni nacrt uvoda", description: "",
     dueAt: "2026-12-01T10:00:00.000Z", state: "revision_requested", everSubmitted: true, submittedRevisionId: 3, submittedAt: "2026-11-10T10:00:00.000Z",
-    revisionComment: "Izmišljena napomena: proširiti metodu.", revisionDueAt: "2026-12-05T10:00:00.000Z", revisionRequestedAt: "2026-11-12T10:00:00.000Z",
+    revisionComment: "Ogledna napomena: proširiti metodu.", revisionDueAt: "2026-12-05T10:00:00.000Z", revisionRequestedAt: "2026-11-12T10:00:00.000Z",
     approvedAt: null, approvalMessage: null },
 ] };
 const RECORDS = { records: [{
-  id: "00000000-0000-4000-8000-00000000e6a1", heldOn: "2026-11-14", revision: 3, topic: "Izmišljena tema: metoda",
-  agreement: "Izmišljeni dogovor: dovršiti uvod do idućeg tjedna.", additions: [],
+  id: "00000000-0000-4000-8000-00000000e6a1", heldOn: "2026-11-14", revision: 3, topic: "Ogledna tema: metoda",
+  agreement: "Ogledni dogovor: dovršiti uvod do idućeg tjedna.", additions: [],
 }] };
-const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-00000000e603", position: 3, title: "Izmišljena etapa", dueAt: null, submits: "current_version" }] };
+const PLAN = { milestones: [{ id: "00000000-0000-4000-8000-00000000e603", position: 3, title: "Ogledna etapa", dueAt: null, submits: "current_version" }] };
 
 type Sent = { method: string; path: string; body: unknown };
 
@@ -32,7 +32,7 @@ type Sent = { method: string; path: string; body: unknown };
 const K1 = "00000000-0000-4000-8000-00000000e6c1";
 const S1 = "00000000-0000-4000-8000-00000000e6d1";
 const M1 = "00000000-0000-4000-8000-00000000e6e1";
-const ROSTER = { students: [{ studentId: S1, givenName: "Lana", familyName: "Izmišljena", groupName: null, assignments: [] }] };
+const ROSTER = { students: [{ studentId: S1, givenName: "Lana", familyName: "Ogledna", groupName: null, assignments: [] }] };
 
 async function serveTeacher(page: Page, open: { status: number; json: unknown } = { status: 201, json: { mentorshipId: M1 } }) {
   const server = generatedServer("puno");
@@ -44,7 +44,7 @@ async function serveTeacher(page: Page, open: { status: number; json: unknown } 
     const body = req.postData() ? JSON.parse(req.postData() as string) as unknown : undefined;
     if (path.includes("milestone-plan") || path === "/api/v1/mentorships") sent.push({ method: req.method(), path, body });
     if (req.method() === "GET" && path === "/api/v1/teacher/courses") {
-      return route.fulfill({ json: { courses: [{ id: K1, name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] } });
+      return route.fulfill({ json: { courses: [{ id: K1, name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] }] } });
     }
     if (req.method() === "GET" && path === `/api/v1/teacher/courses/${K1}/students`) return route.fulfill({ json: ROSTER });
     if (req.method() === "POST" && path === "/api/v1/mentorships") return route.fulfill(open);
@@ -62,18 +62,20 @@ async function serveTeacher(page: Page, open: { status: number; json: unknown } 
 test("the mentor sees each work's stages and agreement, adds a stage, and is told a template conflict", async ({ page }, info) => {
   const sent = await serveTeacher(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   const plans = page.getByTestId("mentor-work-plan");
   await expect(plans).toHaveCount(2);
   const first = plans.first();
   await expect(first.getByText("Etape, 1 od 2 odobreno")).toBeVisible();
   await first.getByText("Etape, 1 od 2 odobreno").click();
-  await expect(first.getByText("Izmišljeni opis: naslov i tri rečenice o temi.")).toBeVisible();
-  await expect(first.getByText("Izmišljena napomena: proširiti metodu.")).toBeVisible();
-  await expect(first.getByText("Izmišljeni dogovor: dovršiti uvod do idućeg tjedna.")).toBeVisible();
+  await expect(first.getByText("Ogledni opis: naslov i tri rečenice o temi.")).toBeVisible();
+  await expect(first.getByText("Ogledna napomena: proširiti metodu.")).toBeVisible();
+  await expect(first.getByText("Ogledni dogovor: dovršiti uvod do idućeg tjedna.")).toBeVisible();
   await expect(first.getByRole("heading", { name: t.agreed.taskList.title })).toBeVisible();
+  await page.locator('button[aria-controls="novo-mentorstvo"]').click();
   // F4-MEN-R01: the card offers the students of the teacher's courses; nothing is sent before the click.
-  await expect(page.getByLabel(t.open.student).locator("option", { hasText: "Lana Izmišljena" })).toHaveCount(1);
+  await expect(page.getByLabel(t.open.student).locator("option", { hasText: "Lana Ogledna" })).toHaveCount(1);
   await expect(page.getByRole("button", { name: t.open.button })).toBeEnabled();
   for (const theme of ["dark", "light"] as const) {
     await setTheme(page, theme);
@@ -94,11 +96,11 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
   await dialog.getByRole("button", { name: t.plan.save }).click();
   await expect(dialog.getByText(t.plan.titleNeeded)).toBeVisible();
   expect(sent).toEqual([]);
-  await dialog.getByLabel(t.plan.title).fill("Izmišljena etapa");
+  await dialog.getByLabel(t.plan.title).fill("Ogledna etapa");
   await dialog.getByLabel(t.plan.submits).selectOption("topic_text");
   await dialog.getByRole("button", { name: t.plan.save }).click();
   await expect(first.getByText(t.plan.added)).toBeVisible();
-  expect(sent).toEqual([{ method: "POST", path: `/api/v1/works/${DOKUMENT_T1}/milestone-plan/milestones`, body: { title: "Izmišljena etapa", submits: "topic_text" } }]);
+  expect(sent).toEqual([{ method: "POST", path: `/api/v1/works/${DOKUMENT_T1}/milestone-plan/milestones`, body: { title: "Ogledna etapa", submits: "topic_text" } }]);
 
   await first.getByRole("button", { name: t.plan.template }).click();
   await page.getByRole("dialog", { name: t.plan.templateTitle }).getByRole("button", { name: t.plan.templateConfirm }).click();
@@ -108,19 +110,20 @@ test("the mentor sees each work's stages and agreement, adds a stage, and is tol
 test("F4-MEN-R01: the mentor opens a mentorship by keyboard; only the 201 says opened, a 409 says it is already open", async ({ page }, info) => {
   const sent = await serveTeacher(page);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.locator('button[aria-controls="novo-mentorstvo"]').click();
   const card = page.getByTestId("open-mentorship");
   await card.getByRole("button", { name: t.open.button }).click();
   await expect(page.getByText(t.open.studentRequired)).toBeVisible();
   expect(sent).toEqual([]);
   await card.getByLabel(t.open.student).selectOption(S1);
   await card.getByLabel(t.open.workType).selectOption("master_thesis");
-  await card.getByLabel(t.open.topic).fill("Izmišljena tema rada");
+  await card.getByLabel(t.open.topic).fill("Ogledna tema rada");
   await card.getByRole("button", { name: t.open.button }).focus();
   await page.keyboard.press("Enter");
   // The page reads again so the new mentorship shows; the note stays.
   await expect(page.getByRole("status").filter({ hasText: t.open.opened })).toBeVisible();
-  expect(sent).toEqual([{ method: "POST", path: "/api/v1/mentorships", body: { studentId: S1, workType: "master_thesis", topic: "Izmišljena tema rada" } }]);
+  expect(sent).toEqual([{ method: "POST", path: "/api/v1/mentorships", body: { studentId: S1, workType: "master_thesis", topic: "Ogledna tema rada" } }]);
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ["dark", "light"] as const) {
@@ -132,7 +135,8 @@ test("F4-MEN-R01: the mentor opens a mentorship by keyboard; only the 201 says o
 
 test("F4-MEN-R01: a mentorship of that kind already open is said as the server said it", async ({ page }) => {
   await serveTeacher(page, { status: 409, json: { error: "conflict", code: "conflict" } });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.locator('button[aria-controls="novo-mentorstvo"]').click();
   const card = page.getByTestId("open-mentorship");
   await card.getByLabel(t.open.student).selectOption(S1);
   await card.getByRole("button", { name: t.open.button }).click();
@@ -143,7 +147,8 @@ test("F4-MEN-R01: a mentorship of that kind already open is said as the server s
 test("on a phone the mentor's plan has no sideways scroll and no axe findings", async ({ page }, info) => {
   await serveTeacher(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/aplikacija/nastavnik/mentorstva");
+  await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+  await page.getByText("Etape, dogovori i poruke", { exact: true }).click();
   await expect(page.getByTestId("mentor-work-plan")).toHaveCount(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   for (const theme of ["dark", "light"] as const) {
@@ -152,7 +157,7 @@ test("on a phone the mentor's plan has no sideways scroll and no axe findings", 
   }
 });
 
-const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Izmišljeni" }, department: null };
+const TEACHER = { teacherId: "10000000-0000-4000-8000-000000000001", name: { givenName: "Marko", familyName: "Ogledni" }, department: null };
 const base = { teacherId: TEACHER.teacherId, teacherName: TEACHER.name, requestedAt: "2026-11-01T10:00:00.000Z" };
 const REQUESTS = { requests: [
   { ...base, requestId: "00000000-0000-4000-8000-0000000000b1", workType: "master_thesis", state: "approved", endedAt: "2026-11-03T10:00:00.000Z", mentorshipId: "00000000-0000-4000-8000-0000000000c1" },
@@ -160,8 +165,8 @@ const REQUESTS = { requests: [
 ] };
 
 const OPENED = { nextBefore: null, notifications: [{
-  id: "00000000-0000-4000-8000-00000000e6f1", targetId: M1, workType: "doctoral_thesis", topic: "Izmišljena tema doktorata",
-  mentorName: { givenName: "Vesna", familyName: "Izmišljena" }, createdAt: "2026-11-20T10:00:00.000Z", readAt: null,
+  id: "00000000-0000-4000-8000-00000000e6f1", targetId: M1, workType: "doctoral_thesis", topic: "Ogledna tema doktorata",
+  mentorName: { givenName: "Vesna", familyName: "Ogledna" }, createdAt: "2026-11-20T10:00:00.000Z", readAt: null,
 }] };
 
 for (const width of [1280, 390]) {
@@ -178,11 +183,11 @@ for (const width of [1280, 390]) {
       return route.fulfill(result);
     });
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/aplikacija/zadaci/mentorstvo");
-    await expect(page.getByTestId("my-mentorship")).toHaveText(/Doktorski rad: mentor Vesna Izmišljena/);
+    await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
+    await expect(page.getByTestId("my-mentorship")).toHaveText(/Doktorski rad: mentor Vesna Ogledna/);
     await expect(page.getByTestId("my-mentorship")).toContainText(s.mine.openedNew);
     await expect(page.getByText(s.mine.openedOn.replace("{date}", "20. studenoga 2026."))).toBeVisible();
-    await expect(page.getByText("Tema: Izmišljena tema doktorata")).toBeVisible();
+    await expect(page.getByText("Tema: Ogledna tema doktorata")).toBeVisible();
     await expect(page.getByText(s.mine.empty)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     for (const theme of ["dark", "light"] as const) {
@@ -204,9 +209,9 @@ for (const width of [1280, 390]) {
       return route.fulfill(result);
     });
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/aplikacija/zadaci/mentorstvo");
+    await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
     await expect(page.getByText(s.mine.openedUnavailable)).toBeVisible();
-    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Izmišljeni/);
+    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Ogledni/);
   });
 }
 
@@ -225,9 +230,9 @@ for (const width of [1280, 390]) {
       return route.fulfill(result);
     });
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/aplikacija/zadaci/mentorstvo");
+    await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
     await expect(page.getByRole("heading", { name: s.mine.title })).toBeVisible();
-    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Izmišljeni/);
+    await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Ogledni/);
     await expect(page.getByText(s.mine.openedOn.replace("{date}", "3. studenoga 2026."))).toBeVisible();
     await expect(page.getByText(s.declinedReason)).toBeVisible();
     await page.getByLabel(s.fieldTeacher).selectOption(TEACHER.teacherId);

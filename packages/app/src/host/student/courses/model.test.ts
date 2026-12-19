@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { daysBadge, daysLater, daysUntil, deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, isNearDays, matchCourses, matchesState, mentorLabel, nearTag, openDeadlines, practiceOf, progressOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
+import { daysBadge, daysLater, daysUntil, deadlineTagOf, effectiveDue, extensionOf, extensionText, groupLabels, isNearDays, isPastDue, matchCourses, matchesState, mentorLabel, nearTag, openDeadlines, practiceOf, progressOf, rowKind, stateFilterOf, submittedLine, submittedOf, workMeta, workTypeLabel, yearLabel } from "./model";
 import { coursesText } from "./messages.hr";
 import { homeText } from "../home/messages.hr";
 import { nearTag as homeNearTag } from "../home/model";
@@ -16,14 +16,14 @@ describe("E-3/E-4 model", () => {
   it("names work type and mentor, or nothing", () => {
     expect(workTypeLabel("essay")).toBe("Esej");
     expect(workTypeLabel("nepoznato")).toBeNull();
-    expect(mentorLabel({ id: "m", givenName: "Iva", familyName: "Izmišljenić" })).toBe("Mentor: Iva Izmišljenić");
+    expect(mentorLabel({ id: "m", givenName: "Iva", familyName: "Oglednić" })).toBe("Mentor: Iva Oglednić");
     expect(mentorLabel(null)).toBeNull();
   });
   it("joins work kind and mentor for E-3, and says nothing for what the answer lacks (STU-R14)", () => {
-    const mentor = { id: "m", givenName: "Iva", familyName: "Izmišljenić" };
-    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Izmišljenić");
+    const mentor = { id: "m", givenName: "Iva", familyName: "Oglednić" };
+    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Oglednić");
     expect(workMeta({ workType: "essay", mentor: null })).toBe("Esej");
-    expect(workMeta({ mentor })).toBe("Mentor: Iva Izmišljenić");
+    expect(workMeta({ mentor })).toBe("Mentor: Iva Oglednić");
     expect(workMeta({ workType: "nepoznato" })).toBeNull();
     expect(workMeta({})).toBeNull();
   });
@@ -64,7 +64,7 @@ describe("E-3/E-4 model", () => {
     expect(homeNearTag).toBe(nearTag);
   });
   it("marks practice only when the server says isPractice: true (P-D1)", () => {
-    const base = { id: "a", title: "Izmišljeni probni esej", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false };
+    const base = { id: "a", title: "Ogledni probni esej", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false };
     expect(practiceOf({ ...base, isPractice: true })).toBe(true);
     expect(practiceOf({ ...base, isPractice: false })).toBe(false);
     expect(practiceOf(base)).toBe(false);
@@ -105,6 +105,19 @@ describe("NF-1 P-5: the state filter", () => {
     expect(kinds.filter((k) => matchesState(k, "zapredati"))).toEqual(["work", "task"]);
     expect(kinds.filter((k) => matchesState(k, "predano"))).toEqual(["submitted"]);
     expect(kinds.filter((k) => matchesState(k, "obavijest"))).toEqual(["notice"]);
+  });
+  it("Rok prošao is the open rows whose deadline has passed, the extended one when there is one (DIZ-ROK-PROSAO)", () => {
+    const now = Date.parse("2026-12-04T10:00:00Z");
+    expect(stateFilterOf("prosao")).toBe("prosao");
+    expect(isPastDue("task", "2026-12-01T10:00:00Z", now)).toBe(true);
+    expect(isPastDue("notice", "2026-12-01T10:00:00Z", now)).toBe(true);
+    expect(isPastDue("submitted", "2026-12-01T10:00:00Z", now)).toBe(false);
+    expect(isPastDue("work", effectiveDue("2026-12-01T10:00:00Z", "2026-12-08T10:00:00Z"), now)).toBe(false);
+    expect(isPastDue("work", "nije datum", now)).toBe(false);
+    expect(isPastDue("work", null, now)).toBe(false);
+    expect(matchesState("work", "prosao", true)).toBe(true);
+    expect(matchesState("work", "prosao", false)).toBe(false);
+    expect(matchesState("work", "prosao")).toBe(false);
   });
 });
 
@@ -239,6 +252,7 @@ describe("matchCourses (VIZ-UPIS-MJESTO-3)", () => {
     expect(matchCourses(courses, "FONET").map((c) => c.id)).toEqual(["a"]);
     expect(matchCourses(courses, "casovi").map((c) => c.id)).toEqual(["b"]);
     expect(matchCourses(courses, "dakov").map((c) => c.id)).toEqual(["c"]);
+    expect(matchCourses(courses, "hrvatskoga  casovi").map(c => c.id)).toEqual(["b"]);
   });
   it("a blank query matches nothing, and an unknown one too", () => {
     expect(matchCourses(courses, "")).toEqual([]);

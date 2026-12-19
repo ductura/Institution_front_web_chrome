@@ -67,6 +67,16 @@ describe("TeamsPage in the browser", () => {
     expect(text()).toContain(t.teams.state.submitted);
     expect(host.querySelectorAll("[data-testid=unassigned]")).toHaveLength(1);
   });
+  it("keeps shared-document mode when saving the team's sizes", async () => {
+    const shared = { ...SETTING, documentMode: "shared_document" };
+    const d = apiOf({ ...BASE, "institution.assignment-team-setting.get": () => ok(shared), "institution.assignment-team-setting.put": (body) => ok(body) });
+    await render(d.call);
+    expect(text()).toContain(t.sharedLead);
+    expect(text()).not.toContain("Svaki član piše vlastiti dio rada");
+    await submit();
+    expect(d.calls.find((entry) => entry.id === "institution.assignment-team-setting.put")?.input.body).toEqual(shared);
+    expect(text()).toContain(t.setting.saved);
+  });
 
   it("says unavailable, not found and 'no teams yet' as different things for the setting and for the teams", async () => {
     let d = apiOf({ ...BASE, "institution.assignment-team-setting.get": () => fail(503, "unavailable") });

@@ -9,20 +9,11 @@ const ID = "11111111-1111-4111-8111-111111111111";
 
 // Server rendering runs no effects: every part is in its loading state and no write control is drawn.
 describe("ConsultPanel", () => {
-  it("draws the three parts in their loading state with no write control", () => {
+  it("draws the three parts as rows (the dialogs and their reads wait for a click); the parts themselves are in ConsultPanel.dom.test.ts", () => {
     const html = renderToStaticMarkup(createElement(ConsultPanel, { documentId: ID, role: "collaborator", revision: 1, slotsCall: null, criteriaCall: null }));
-    expect(html).toContain("Učitavanje termina…");
-    expect(html).toContain("Učitavanje zapisnika…");
-    expect(html).toContain("Učitavanje kriterija…");
-    expect(html).not.toContain("<button");
-  });
-
-  it("with a rubric on the assignment says where the criteria are and draws no working criteria", () => {
-    const html = renderToStaticMarkup(createElement(ConsultPanel, { documentId: ID, role: "student", revision: 1, slotsCall: null, criteriaCall: null, byRubric: true }));
-    expect(html).toContain("Za ovaj rad vrijede kriteriji ocjenjivanja iz uputa zadatka.");
-    expect(html).not.toContain("Učitavanje kriterija…");
-    expect(html).not.toContain("Kriteriji ocjene");
-    expect(html).toContain("Učitavanje termina…");
+    expect(html.match(/<button/g)).toHaveLength(3);
+    for (const title of ["Konzultacije", "Zapisnik konzultacija", "Kriteriji ocjene"]) expect(html).toContain(`<b>${title}</b>`);
+    expect(html).not.toContain("Učitavanje");
   });
 
   it("leaves requests to the shared client", () => {

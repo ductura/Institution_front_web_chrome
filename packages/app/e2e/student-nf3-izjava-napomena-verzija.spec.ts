@@ -13,8 +13,8 @@ import { generatedServer } from "./viz/server";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
-  submitted: false, currentRevision: 2, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, uploads: [],
+  submitted: false, currentRevision: 2, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, uploads: [],
 };
 const PAYLOAD = {
   declarationSchema: "ductura-declaration-v1", declarationId: "00000000-0000-4000-8000-0000000000d1", declarationVersion: 5,
@@ -37,7 +37,7 @@ const REDRAFT = {
 const RECONFIRMED = { ...CONFIRMED, currentRevision: 3, version: 7, payload: { ...PAYLOAD, revision: 3, declarationVersion: 7, confirmedAt: "2026-11-05T09:00:00.000000Z" } };
 
 const DOCUMENT = Buffer.from(JSON.stringify({
-  nodes: [{ id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Izmišljeni tekst o mjesnim knjižnicama.", marks: [] }] }],
+  nodes: [{ id: "5f0c1e8a-3b7d-4c2e-9a61-0d4e8b2f7c13", type: "paragraph", children: [{ type: "text", text: "Ogledni tekst o mjesnim knjižnicama.", marks: [] }] }],
   schemaVersion: 1,
 }));
 const OPENED = {
@@ -48,7 +48,7 @@ const OPENED = {
     keyBase64Url: "MCowBQYDK2VwAyEA11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo", evidenceDomainId: "d21fe0a3-103c-42e5-a29e-c102f9030af5",
     purpose: "receipt", validFrom: "2026-01-01T00:00:00.000Z", validTo: null, revokedAt: null }],
 };
-const NOTE = { id: "00000000-0000-4000-8000-00000000b001", text: "Izmišljena napomena uz rad.", createdAt: "2026-11-05T10:15:00.123Z" };
+const NOTE = { id: "00000000-0000-4000-8000-00000000b001", text: "Ogledna napomena uz rad.", createdAt: "2026-11-05T10:15:00.123Z" };
 
 type Answers = {
   /** student.declaration-second.get; after a confirming PUT, `after`. */
@@ -105,7 +105,7 @@ for (const width of [390, 1280]) {
     test(`PR-5: a stale declaration is one sentence on step 3 and is confirmed again in its dialog, by keyboard (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       const { puts } = await student(page, { declaration: STALE, after: RECONFIRMED });
-      await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
       const stale = "Tekst rada se promijenio nakon potvrde. Izjavu treba potvrditi ponovno.";
       await expect(main(page).getByText(stale, { exact: true })).toHaveCount(1);
@@ -132,7 +132,7 @@ for (const width of [390, 1280]) {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       // The student stays on step 3, and the step reads the declaration again: "Dalje" leads on.
-      await expect(page).toHaveURL(new RegExp(`/rad/${T1}/predaja/pregled$`));
+      await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/pregled$`));
       await expect(main(page).getByText(/^Potvrđena 5\. 11\. 2026\. u 10:00\.$/).first()).toBeVisible();
       await expect(next(page)).not.toHaveAttribute("aria-disabled", "true");
     });
@@ -142,7 +142,7 @@ for (const width of [390, 1280]) {
 test("PR-5: step 4 opens the declaration as a dialog and Zatvori returns the focus to the step", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await student(page, { declaration: STALE });
-  await page.goto(`/aplikacija/rad/${T1}/predaja/slanje`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   await expect(main(page).getByRole("button", { name: "Predaj rad", exact: true })).toHaveAttribute("aria-disabled", "true");
   const open = main(page).getByRole("button", { name: "Potvrdi izjavu ponovno" });
   await expect(open).toHaveAttribute("data-tone", "ghost");
@@ -153,7 +153,7 @@ test("PR-5: step 4 opens the declaration as a dialog and Zatvori returns the foc
   await dialog.getByRole("button", { name: "Zatvori" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(open).toBeFocused();
-  await expect(page).toHaveURL(new RegExp(`/rad/${T1}/predaja/slanje$`));
+  await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/slanje$`));
 });
 
 for (const width of [390, 1280]) {
@@ -161,17 +161,17 @@ for (const width of [390, 1280]) {
     test(`PR-6: a note is added only on the server's note and says who reads it (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
-      await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
       await setTheme(page, theme);
-      await main(page).getByRole("link", { name: "Dodaj napomenu (nije obavezna)" }).click();
+      await main(page).getByRole("link", { name: "Napomena (nije obavezna)" }).click();
       const field = page.getByLabel("Napomena uz rad (nije obavezna)");
       await expect(field).toBeFocused();
       await expect(page.getByText("Vidi je nastavnik uz sažetak.", { exact: true })).toBeVisible();
       await axe(page, info, `napomena-obrazac-${width}-${theme}`);
-      await page.keyboard.type("Izmišljena napomena uz rad.");
+      await page.keyboard.type("Ogledna napomena uz rad.");
       await page.getByRole("button", { name: "Dodaj napomenu", exact: true }).click();
       await expect(page.getByText("Napomena je dodana.", { exact: true })).toBeVisible();
-      await expect(page.locator("#sb-notes").getByText(/Izmišljena napomena uz rad\./)).toBeVisible();
+      await expect(page.locator("#sb-notes").getByText(/Ogledna napomena uz rad\./)).toBeVisible();
     });
   }
 }
@@ -179,9 +179,9 @@ for (const width of [390, 1280]) {
 test("PR-6: an answer that does not add the note is an alert, and nothing is shown as added", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await student(page, { addNote: 503 });
-  await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
-  await main(page).getByRole("link", { name: "Dodaj napomenu (nije obavezna)" }).click();
-  await page.keyboard.type("Izmišljena napomena uz rad.");
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
+  await main(page).getByRole("link", { name: "Napomena (nije obavezna)" }).click();
+  await page.keyboard.type("Ogledna napomena uz rad.");
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "Nije potvrđeno je li napomena dodana." })).toBeVisible();
@@ -193,7 +193,7 @@ test("PR-6: an answer that does not add the note is an alert, and nothing is sho
 test("PR-17: after the deadline step 3 says calmly that the submission will be marked late, and names no consequence", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await student(page, { now: "2026-11-10T12:00:00+01:00", lateUnknown: true });
-  await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
   const late = main(page).locator("#sb-late");
   await expect(late).toHaveText(/^Rok je prošao 8\. 11\. 2026\. u 23:59\. Predaja će biti označena kao predaja nakon roka;/);
   await expect(late).not.toContainText(/kazn|bodov|ocjen|sankcij/iu);
@@ -208,11 +208,11 @@ const W_COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 
 async function workspace(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "c".repeat(64), sessionTag: "izmisljena-oznaka-prijave-nf3" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "c".repeat(64), sessionTag: "izmisljena-oznaka-prijave-nf3" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: W_COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: W_ID, title: "Izmišljeni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: W_COURSE, name: "Ogledni kolegij", assignments: [
+      { id: W_ID, title: "Ogledni seminar o mjesnim knjižnicama", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -227,7 +227,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await workspace(page);
     const opened = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/v1/evidence/open");
-    await page.goto(`/aplikacija/rad/${W_ID}`);
+    await page.goto(`/aplikacija/student/radni-prostor/${W_ID}`);
     const { documentId } = await (await opened).json() as { documentId: string };
     const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
     await expect(editor).toBeVisible({ timeout: 20_000 });
@@ -238,12 +238,12 @@ for (const width of [390, 1280]) {
     await context.setOffline(true);
     await editor.focus();
     await page.keyboard.press("End");
-    await page.keyboard.type(" Izmišljena rečenica koja još nije stigla na poslužitelj.");
+    await page.keyboard.type(" Ogledna rečenica koja još nije stigla na poslužitelj.");
     await expect(page.locator('footer[aria-label="Stanje rada"]')).toContainText(/čeka slanje: \d+ izmjen/, { timeout: 15_000 });
     await context.setOffline(false);
     // Step 3: the server has confirmed revision 2 of this document; the device holds the change after it.
     await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: { ...OPENED, documentId } }));
-    await page.goto(`/aplikacija/rad/${W_ID}/predaja/pregled`);
+    await page.goto(`/aplikacija/student/radni-prostor/${W_ID}/predaja/pregled`);
     await expect(main(page).getByText("Na uređaju je novija verzija", { exact: true })).toBeVisible({ timeout: 15_000 });
     await expect(next(page)).toHaveAttribute("aria-disabled", "true");
     await expect(main(page).getByText("Odaberite koju verziju predajete.", { exact: true })).toBeVisible();
@@ -253,6 +253,6 @@ for (const width of [390, 1280]) {
     await page.keyboard.press("Space");
     await expect(next(page)).not.toHaveAttribute("aria-disabled", "true");
     await next(page).click();
-    await expect(page).toHaveURL(new RegExp(`/rad/${W_ID}/predaja/slanje$`));
+    await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${W_ID}/predaja/slanje$`));
   });
 }

@@ -37,6 +37,8 @@
 /* DIZ-KARTICE-RADOVI: a task is the task card of @ductura/ui (TaskCard), which brings its own glass and layout. */
 .filter { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
 .noMatch { margin: 0; color: var(--ink-2); }
+/* DIZ-ROK-PROSAO: the folded group of work whose deadline has passed, below the open list. */
+.lateGroup { margin-block-start: 16px; }
 /* Ink, not accent (Daniel, VIZ-STAKLO 5/5): accent is 4.45 : 1 on dark glass-card over the light fields; the link keeps its underline. */
 .reset { color: var(--ink); }
 @media (max-width: 640px) {
@@ -80,3 +82,38 @@
 .whole .courseLink::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
 .whole:hover .courseLink { text-decoration: underline; text-underline-offset: 4px; }
 /* The link keeps its own focus ring (a11y screens.spec measures the focused element, not ::after). */
+
+/* Moji radovi: the list is grouped by state, each group under its own h2. */
+/* Every h2 on the page is the same: the group of cards and "Tko je gledao moj rad" (works-blocks .section > h2). */
+.groupTitle { margin: var(--space-5) 0 var(--space-3); font: 500 var(--fs-title)/1.15 var(--ff-display); letter-spacing: -0.015em; color: var(--ink); }
+
+/* A page section has no frame (DIZAJN-PRAVILA §5/3, Daniel 18. 12.): heading and rows under a 1 px rule. The glass
+   above stays for the Glass look only. */
+:global(html:not([data-look="Glass"]) [data-page="true"]) :is(.card, .course) {
+  padding-inline: 0; border: 0; border-bottom: 1px solid var(--rule-2); border-radius: 0; background: transparent; box-shadow: none;
+}
+:global(html:not([data-look="Glass"]) [data-page="true"]) :is(.card, .course)::before,
+:global(html:not([data-look="Glass"]) [data-page="true"]) :is(.card, .course)::after { display: none; }
+
+/* "Ogledni diplomski rad" (Daniel 18. 12.): one row like a work row. The title in the display face, two short lines with
+   room between them, and its own button on the right edge, as wide as "Otvori rad". */
+.sample { margin: 0; }
+.sampleRow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-5, 24px); align-items: center;
+  padding-block: var(--space-4, 20px); border-block: 1px solid var(--rule-2);
+}
+.sampleText { display: grid; gap: var(--space-2, 8px); min-width: 0; max-inline-size: 62ch; }
+.sample .sampleRow .sampleText > h3 { margin: 0 0 var(--space-1, 4px); font: 600 1.125rem/1.3 var(--ff-ui); letter-spacing: 0; color: var(--ink); }
+.sampleText > p { margin: 0; color: var(--ink-2); line-height: 1.6; }
+.sampleText > .sampleNote { color: var(--ink-3); font-size: var(--fs-sm); }
+.sampleOpen {
+  display: inline-flex; align-items: center; justify-content: center; min-inline-size: 148px; min-height: 44px; padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--ink); font: 600 14px/1.1 var(--ff-ui); text-decoration: none;
+}
+.sampleOpen:hover { background: var(--hover); color: var(--ink); }
+.sampleOpen:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .sampleRow { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-4, 16px); }
+  .sampleOpen { justify-self: start; }
+}

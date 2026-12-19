@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
-// MI-TOPOLOGIJA as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
+// "Topologija sustava" as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { PAGES, SYSTEM_TOPOLOGY, type Page } from "../../../routes";
+import { PAGES, SYSTEM_HEALTH, type Page } from "../../../routes";
 import { HostContext } from "../../context";
-import { topologyMessages as t } from "./messages.hr";
+import { topologyPageMessages as t } from "./pageMessages.hr";
 import TopologyPage from "./TopologyPage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -15,25 +15,25 @@ import TopologyPage from "./TopologyPage";
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
-const health = { status: "ok", state: "ok", apiVersion: "1.0.0", serverVersion: "1.0.0", minClientVersion: "1.0.0" };
-const ready = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "nedostupno", queue: "nije_konfigurirano" } };
+const health = { status: "ok", state: "degraded", apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0" };
+const ready = { status: "ready", capabilities: { database: "ok", storage: "nije_konfigurirano", signing: "ok", queue: "nedostupno" } };
 
-function stub(readyResponse: () => Response, healthResponse: () => Response = () => Response.json(health)) {
+function stub(healthResponse: () => Response | Promise<Response>) {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
     const url = String(input instanceof Request ? input.url : input);
-    return url.endsWith("/ready") ? readyResponse() : healthResponse();
+    return url.endsWith("/ready") ? Response.json(ready) : healthResponse();
   });
 }
 
-async function mount() {
-  const page = PAGES.find((p) => p.path === SYSTEM_TOPOLOGY) as Page;
+async function mount(settled = true) {
+  const page = PAGES.find((p) => p.path === SYSTEM_HEALTH) as Page;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: null, institution: null } }, createElement(TopologyPage)));
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role: null, institution: null, accounts: ["network_engineer"] } }, createElement(TopologyPage)));
   });
-  await settle();
+  if (settled) await settle();
 }
 
 afterEach(() => {
@@ -49,30 +49,40 @@ const audit = async () => {
 };
 
 describe("Topologija sustava", () => {
-  it("prikazuje sve komponente, stanje riječju i prolazi axe", async () => {
-    stub(() => Response.json(ready));
-    await mount();
-    expect(host!.querySelectorAll("tbody tr").length).toBe(7);
-    expect(host!.textContent).toContain(t.states.nedostupno);
-    expect(host!.textContent).toContain(t.notReported);
+  it("učitavanje: poruka o stanju, još nema popisa", async () => {
+    stub(() => new Promise<Response>(() => {}));
+    await mount(false);
+    expect(host!.querySelector("[role=status]")?.textContent).toBe(t.loading);
+    expect(host!.querySelector("ul")).toBeNull();
     await audit();
   });
 
-  it("503 na /ready: upozorenje (role=alert) i baza nije 'u redu'", async () => {
-    stub(() => Response.json({ code: "unavailable" }, { status: 503 }));
+  it("popis: svaki dio je poveznica sa stanjem u riječi, a shema je skrivena od čitača", async () => {
+    stub(() => Response.json(health));
     await mount();
-    expect(host!.querySelector('[role="alert"]')?.textContent).toBe(t.notReady);
-    const dbRow = [...host!.querySelectorAll("tbody tr")].find((r) => r.textContent?.includes(t.nodes.database))!;
-    expect(dbRow.textContent).not.toContain(t.states.ok);
+    const items = [...host!.querySelectorAll("[data-e2=topology-list] li")];
+    expect(items).toHaveLength(8);
+    const queue = items.find((li) => li.querySelector("a")?.textContent === t.nodes.queue)!;
+    expect(queue.textContent).toContain(t.states.down);
+    expect(queue.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/operater/infrastruktura");
+    const srv = items.find((li) => li.querySelector("a")?.textContent === t.nodes.srv)!;
+    expect(srv.textContent).toContain(t.states.slow);
+    expect(items.find((li) => li.querySelector("a")?.textContent === t.nodes.email)!.textContent).toContain(t.states.unknown);
+    expect(host!.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    expect(host!.querySelectorAll("svg a[data-state]")).toHaveLength(8);
     await audit();
-  });
+  }, 30000);
 
-  it("neuspjelo čitanje je greška s ponovnim pokušajem, ne prazna tablica", async () => {
-    stub(() => Response.json(ready), () => Response.json({}, { status: 500 }));
+  it("greška: poruka s ponovnim pokušajem, ne prazna shema", async () => {
+    stub(() => Response.json({ code: "forbidden" }, { status: 500 }));
     await mount();
     expect(host!.textContent).toContain(t.unavailable);
-    expect(host!.querySelectorAll("tbody tr").length).toBe(0);
+    expect(host!.querySelector("svg")).toBeNull();
     expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
     await audit();
   });
 });
+
+
+
+

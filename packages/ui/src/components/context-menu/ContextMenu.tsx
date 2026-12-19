@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 
+import { cssZoomOf } from "../side-shell/page-scale";
 import styles from "./ContextMenu.module.css";
 import { menuFocusTarget, placeMenu, type MenuEntry, type Point } from "./menu-logic";
 
@@ -25,6 +26,12 @@ function menuStyle(at: Point, hidden: boolean): CSSProperties {
   const style: CSSProperties = { left: at.x, visibility: hidden ? "hidden" : "visible" };
   style["top"] = at.y;
   return style;
+}
+
+/** A point placed in viewport px, in the menu's own px (the shell may be zoomed). */
+function ownPx(at: Point, menu: Element): Point {
+  const zoom = cssZoomOf(menu);
+  return { x: at.x / zoom, y: at.y / zoom };
 }
 
 /**
@@ -57,7 +64,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
       ? { anchor, rect }
       : null;
     const { width, height } = menu.getBoundingClientRect();
-    setPlaced(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
+    setPlaced(ownPx(placeMenu(anchor, { width, height }, { width: window.innerWidth, height: window.innerHeight }), menu));
   }, [open, anchor, followAnchor]);
 
   useEffect(() => {
@@ -87,7 +94,7 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
           y: attachment.anchor.y + rect.top - attachment.rect.top,
         };
         const { width, height } = menu.getBoundingClientRect();
-        setPlaced(placeMenu(point, { width, height }, { width: window.innerWidth, height: window.innerHeight }));
+        setPlaced(ownPx(placeMenu(point, { width, height }, { width: window.innerWidth, height: window.innerHeight }), menu));
         return;
       }
       close.current();
@@ -132,8 +139,9 @@ export function ContextMenu({ anchor, entries, label, followAnchor = false, onSe
     const menu = event.currentTarget;
     const itemRect = item.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
-    if (itemRect.top < menuRect.top) menu.scrollTop += itemRect.top - menuRect.top;
-    else if (itemRect.bottom > menuRect.bottom) menu.scrollTop += itemRect.bottom - menuRect.bottom;
+    const zoom = cssZoomOf(menu);
+    if (itemRect.top < menuRect.top) menu.scrollTop += (itemRect.top - menuRect.top) / zoom;
+    else if (itemRect.bottom > menuRect.bottom) menu.scrollTop += (itemRect.bottom - menuRect.bottom) / zoom;
   };
 
   return (

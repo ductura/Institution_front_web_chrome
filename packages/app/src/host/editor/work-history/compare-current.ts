@@ -3,9 +3,36 @@
 // one longest-common-run pass over blocks and then over words; the server is only asked for the old text.
 import type { DiffPart } from "@ductura/ui";
 
+import { unchangedParagraphs } from "../../../../../../src/components/editor/diff/messages.hr.ts";
 import type { TextBlock } from "../../student/time-machine/model";
 
-export type CurrentComparison = { readonly parts: readonly DiffPart[]; readonly changed: boolean };
+export type CurrentComparison = {
+  readonly parts: readonly DiffPart[];
+  readonly changed: boolean;
+  /** The same text by block, so that the unchanged ones can be left out (`onlyChangedParts`). */
+  readonly blocks: readonly { readonly parts: readonly DiffPart[]; readonly unchanged: boolean }[];
+};
+
+/** The parts with every run of unchanged blocks replaced by one "N nepromijenjenih odlomaka" line; without `onlyChanged` the parts as they are. */
+export function onlyChangedParts(comparison: CurrentComparison, onlyChanged: boolean): readonly DiffPart[] {
+  if (!onlyChanged) return comparison.parts;
+  const out: DiffPart[] = [];
+  let hidden = 0;
+  const flush = () => {
+    if (hidden === 0) return;
+    if (out.length > 0) out.push({ kind: "same", text: "\n" });
+    out.push({ kind: "same", text: unchangedParagraphs(hidden) });
+    hidden = 0;
+  };
+  for (const block of comparison.blocks) {
+    if (block.unchanged) { hidden += 1; continue; }
+    flush();
+    if (out.length > 0) out.push({ kind: "same", text: "\n" });
+    out.push(...block.parts);
+  }
+  flush();
+  return out;
+}
 
 const words = (text: string): string[] => text.split(/\s+/).filter((w) => w !== "");
 
@@ -71,5 +98,5 @@ export function compareWithCurrent(old: readonly TextBlock[], current: readonly 
     if (index > 0) parts.push({ kind: "same", text: "\n" });
     parts.push(...block);
   });
-  return { parts, changed };
+  return { parts, changed, blocks: blocks.map((b) => ({ parts: b, unchanged: b.every((p) => p.kind === "same") })) };
 }

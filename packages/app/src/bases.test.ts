@@ -12,14 +12,14 @@ describe("the base", () => {
 
 describe("routerPath", () => {
   it("drops the basePath of a link's href, so router.push does not add it twice", () => {
-    expect(routerPath("/aplikacija/rad/a1/predaja/pregled?izjava=t")).toBe("/rad/a1/predaja/pregled?izjava=t");
-    expect(routerPath("/aplikacija/zadatak/a1")).toBe("/zadatak/a1");
+    expect(routerPath("/aplikacija/student/radni-prostor/a1/predaja/pregled?izjava=t")).toBe("/student/radni-prostor/a1/predaja/pregled?izjava=t");
+    expect(routerPath("/aplikacija/student/zadatak/a1")).toBe("/student/zadatak/a1");
     expect(routerPath("/aplikacija")).toBe("/");
     expect(routerPath("/aplikacija/")).toBe("/");
-    for (const base of BASES) expect(routerPath(`${base}/rad/a1`)).toBe(nextPath(base, "/rad/a1"));
+    for (const base of BASES) expect(routerPath(`${base}/student/radni-prostor/a1`)).toBe(nextPath(base, "/student/radni-prostor/a1"));
   });
 
   it("leaves an address without the basePath as it is", () => {
-    for (const path of ["/rad/a1", "/aplikacijax/x", "/app", "/app/web/rad/a1", "#izjava"]) expect(routerPath(path)).toBe(path);
+    for (const path of ["/student/radni-prostor/a1", "/aplikacijax/x", "/app", "/app/web/rad/a1", "#izjava"]) expect(routerPath(path)).toBe(path);
   });
 });

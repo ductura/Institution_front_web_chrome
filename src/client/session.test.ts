@@ -21,8 +21,8 @@ function answering(response: () => Response, seen: { url?: string; init?: Reques
 
 describe("parseSession", () => {
   it("reads role, name and the institution's display name and slug", () => {
-    expect(parseSession({ role: "student", displayName: "Iva Izmišljena", institution: { slug: "test", displayName: "Izmišljeni fakultet" } }))
-      .toEqual({ role: "student", roles: ["student"], displayName: "Iva Izmišljena", institution: "Izmišljeni fakultet", institutionSlug: "test" });
+    expect(parseSession({ role: "student", displayName: "Iva Ogledna", institution: { slug: "test", displayName: "Ogledni fakultet" } }))
+      .toEqual({ role: "student", roles: ["student"], displayName: "Iva Ogledna", institution: "Ogledni fakultet", institutionSlug: "test" });
   });
 
   it("picks institution_admin, then teacher, then student from roles", () => {
@@ -37,7 +37,7 @@ describe("parseSession", () => {
   });
 
   it("accepts institutionName and ignores unknown fields", () => {
-    expect(parseSession({ role: "teacher", institutionName: " Izmišljena akademija ", extra: { a: 1 } })?.institution).toBe("Izmišljena akademija");
+    expect(parseSession({ role: "teacher", institutionName: " Ogledna akademija ", extra: { a: 1 } })?.institution).toBe("Ogledna akademija");
   });
 
   it("only keeps an own institution slug in the server's slug format", () => {
@@ -91,8 +91,8 @@ describe("readSession", () => {
 describe("goToSignIn", () => {
   it("leaves for the contract's login route with the app path as returnTo", () => {
     const went: string[] = [];
-    goToSignIn("/aplikacija/zadaci", (href) => went.push(href));
-    expect(went).toEqual(["/api/v1/auth/login?returnTo=%2Faplikacija%2Fzadaci"]);
+    goToSignIn("/aplikacija/student/moji-zadaci", (href) => went.push(href));
+    expect(went).toEqual(["/api/v1/auth/login?returnTo=%2Faplikacija%2Fstudent%2Fmoji-zadaci"]);
   });
 
   it("drops a returnTo the server would refuse", () => {

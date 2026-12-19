@@ -1,21 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, PageFrame, PageState, SearchField, Select, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { Button, CalmGroup, CalmRow, CalmRows, PageFrame, PageState, SearchField, Select, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
+import { decideDeadlineRequest, readDeadlineRequests, type DecisionDraft, type DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { zagrebInstant } from "../../../../../../src/lib/i18n/zagreb";
 import { useHost } from "../../context";
-import { courseSlot } from "../../student/home/desk";
-import { leafOf } from "../../student/home/taskCard";
+import { leafDate } from "../../student/home/format";
 import { readLateExceptions, type LateExceptionRecord } from "../assignment-facts/late-exception";
 import { whenHr } from "../assignment-facts/model";
 import { assignmentFactsMessages as lateText } from "../assignment-facts/messages.hr";
 import { momentHr } from "../n12/model";
 import type { DeadlineExtension } from "../../../../../../src/client/deadline-extensions";
-import { deadlinePassed, detailText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
+import { currentDeadline, deadlinePassed, QUICK_DAYS, shiftDeadline, detailText, existingExtensionText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
 import { n13Messages as text } from "./messages.hr";
+import { RequestsInbox } from "./Requests";
+import { changesLists, decisionNote, type RequestsRead } from "./requests-api";
 
 /**
  * N-13 "Produljenje roka" (WEB-2162): the form (one student or all, the new deadline in Zagreb time, a reason from
@@ -26,6 +28,12 @@ import { n13Messages as text } from "./messages.hr";
  */
 export type LateExceptionsRead = (assignmentId: string) => ReturnType<typeof readLateExceptions>;
 const readLate: LateExceptionsRead = (assignmentId) => readLateExceptions(createApi(), assignmentId);
+
+/** The students' requests of one assignment (NF-S-PRODULJ-NAST-WEB) and the teacher's decision on one. */
+export type RequestsReader = (assignmentId: string) => ReturnType<typeof readDeadlineRequests>;
+export type DecideRequestCall = (assignmentId: string, requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
+const readRequestsList: RequestsReader = (assignmentId) => readDeadlineRequests(createApi(), assignmentId);
+const decideRequestCall: DecideRequestCall = (assignmentId, requestId, draft) => decideDeadlineRequest(createApi(), assignmentId, requestId, draft);
 
 /** Folds case and diacritics, so "dakovic" finds "Đaković". */
 const fold = (value: string): string => value.toLocaleLowerCase("hr").replace(/đ/g, "d").normalize("NFD").replace(/\p{M}/gu, "");
@@ -68,7 +76,9 @@ function StudentPick({ label, placeholder, students, chosen, onChoose }: {
   );
 }
 
-export default function N13Extensions({ assignmentId, port = unavailablePort, readLate: readLateList = readLate }: { assignmentId: string; port?: N13Port; readLate?: LateExceptionsRead }) {
+export default function N13Extensions({ assignmentId, port = unavailablePort, readLate: readLateList = readLate, readRequests = readRequestsList, decideRequest = decideRequestCall }: {
+  assignmentId: string; port?: N13Port; readLate?: LateExceptionsRead; readRequests?: RequestsReader; decideRequest?: DecideRequestCall;
+}) {
   const { base } = useHost();
   const [read, setRead] = useState<N13Read | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -81,6 +91,9 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const [filter, setFilter] = useState("");
   /** null: not read yet; "unavailable": the read failed (said so, never an empty list). */
   const [late, setLate] = useState<readonly LateExceptionRecord[] | "unavailable" | null>(null);
+  /** The students' requests: null until read, "unavailable" when the read failed (never "none"). */
+  const [requests, setRequests] = useState<RequestsRead>(null);
+  const [requestNote, setRequestNote] = useState<Note | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -92,8 +105,13 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
     void readLateList(assignmentId).then((next) => {
       if (live) setLate(next.kind === "ready" ? next.exceptions : "unavailable");
     }, () => { if (live) setLate("unavailable"); });
+    void readRequests(assignmentId).then((next) => {
+      if (!live) return;
+      if (next.kind === "session-expired") return goToSignIn(appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`));
+      setRequests(next.kind === "ready" ? next.requests : "unavailable");
+    }, () => { if (live) setRequests("unavailable"); });
     return () => { live = false; };
-  }, [port, readLateList, assignmentId, attempt, base]);
+  }, [port, readLateList, readRequests, assignmentId, attempt, base]);
 
   const data = read?.kind === "ready" ? read.data : null;
   const students = data?.students ?? null;
@@ -120,10 +138,33 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
     }
   }
 
+  /** One decision; the lists are read again after it, so an approval shows at once in "Produljeni rokovi" and the exceptions. */
+  async function decide(requestId: string, draft: DecisionDraft): Promise<DecisionOutcome> {
+    setRequestNote(null);
+    let outcome: DecisionOutcome;
+    try {
+      outcome = await decideRequest(assignmentId, requestId, draft);
+    } catch {
+      outcome = { kind: "nepoznato" };
+    }
+    if (outcome.kind === "session-expired") {
+      goToSignIn(appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`));
+      return outcome;
+    }
+    setRequestNote(decisionNote(outcome));
+    if (changesLists(outcome)) setAttempt((n) => n + 1);
+    return outcome;
+  }
+  const requestName = (id: string): string => (students ?? []).find((s) => s.studentId === id)?.name ?? text.unnamed;
+
+  const quickBase = data === null ? null : currentDeadline(data.context, data.extensions, effective, studentId);
+  const quickBaseText = quickBase === null ? null : momentHr(quickBase);
+
+  const existingText = data === null ? null : existingExtensionText(studentId, data.extensions);
   const warning = data === null ? null : submissionWarning(effective, studentId, students, data.submissions);
 
   return (
-    <PageFrame title={text.title} lede={data === null ? undefined : leadText(data.context)}>
+    <PageFrame align="start" title={text.title} lede={data === null ? undefined : leadText(data.context)}>
       {(read === null || read.kind === "signedOut") && <PageState kind="loading" label={text.loading} />}
       {read?.kind === "unavailable" && <PageState kind="error" text={text.unavailable} retryLabel={text.retry} onRetry={() => setAttempt((n) => n + 1)} />}
       {data !== null && (
@@ -139,86 +180,113 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               <p><b>{note.bold}</b>{note.rest === null ? null : ` ${note.rest}`}</p>
             </div>
           )}
-          <Card level={2} title={text.formTitle}>
-            <fieldset className="plain">
-              <legend>{text.scope}</legend>
-              {canPickOne && (
-                <label className="opt"><input type="radio" name="za" value="one" checked={effective === "one"} onChange={() => setScope("one")} /> {text.scopeOne}</label>
-              )}
-              <label className="opt"><input type="radio" name="za" value="all" checked={effective === "all"} onChange={() => { setScope("all"); if (reasonId === "all") setReasonId(""); }} /> {text.scopeAll(students === null ? null : students.length)}</label>
-            </fieldset>
-            {students === null && <p className="meta">{text.studentsUnavailable}</p>}
-            {effective === "all" ? <p className="note">{text.allNote}</p> : (
-              <StudentPick label={text.student} placeholder={text.studentPlaceholder} students={students ?? []} chosen={studentId} onChoose={setStudentId} />
-            )}
-            {warning !== null && <div className="banner" role={warning.tone} data-testid="n13-existing-submission"><p><b>{warning.bold}</b>{warning.rest === null ? null : ` ${warning.rest}`}</p></div>}
-            <TextField label={text.due} hint={text.dueHint} type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} />
-            <Select
-              label={text.reason}
-              placeholder={text.reasonPlaceholder}
-              hint={text.reasonHint(effective === "all")}
-              value={reasonId}
-              options={reasonOptions(effective)}
-              onChange={(e) => setReasonId(e.target.value)}
-            />
-            <div className="sb-acts">
-              <Button onClick={() => void submit()} busy={busy}>{busy ? text.saving : text.save}</Button>
-              <a className="btn secondary" href={appHref(base, "/nastavnik")}>{text.cancel}</a>
+          {requestNote !== null && (
+            <div className="banner" role={requestNote.tone} data-testid="n13-request-note">
+              <p><b>{requestNote.bold}</b>{requestNote.rest === null ? null : ` ${requestNote.rest}`}</p>
             </div>
-          </Card>
-          <Card level={2} title={text.listTitle}>
-            {data.extensions === null ? (
-              <>
-                <p className="note" role="alert">{text.listUnavailable}</p>
-                <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
-              </>
-            ) : data.extensions.length === 0 ? <p className="note">{text.empty}</p> : (
-              <>
+          )}
+          <RequestsInbox read={requests} nameOf={requestName} decide={decide} onRetry={() => setAttempt((n) => n + 1)} disabled={busy} />
+          <section aria-label={text.formTitle}>
+            <CalmGroup foldable={false} headingLevel={2} heading={text.formTitle}>
+              <fieldset className="plain">
+                <legend>{text.scope}</legend>
                 {canPickOne && (
-                  <StudentPick label={text.filter} placeholder={text.filterAll} students={students ?? []} chosen={filter} onChoose={setFilter} />
+                  <label className="opt"><input type="radio" name="za" value="one" checked={effective === "one"} onChange={() => setScope("one")} /> {text.scopeOne}</label>
                 )}
-                {filterByStudent(data.extensions, filter).length === 0 ? <p className="note">{text.filterEmpty}</p> : (
-                  <TaskCardList label={text.listTitle}>
-                    {filterByStudent(data.extensions, filter).map((e) => {
-                      const who = whoText(e, students);
-                      return (
-                        <TaskCard key={e.id} as="li" slot={courseSlot(who)} leaf={leafOf(e.dueAt)} marks={{ "data-testid": "n13-extension" }}
-                          title={who} meta={`${text.due} ${momentHr(e.dueAt)}, ${text.wasDue} ${momentHr(e.previousDueAt)}`}
-                          detailsLabel={text.detailsOf(who)} detailsId={`n13-x-${e.id}`}
-                          details={(
-                            <>
-                              <p className="meta">{detailText(e)}</p>
-                              <p className="meta">{studentSeesText(e)}</p>
-                              {e.reasonId === null && <p className="meta">{text.studentSeesHidden}</p>}
-                            </>
-                          )} />
-                      );
-                    })}
-                  </TaskCardList>
+                <label className="opt"><input type="radio" name="za" value="all" checked={effective === "all"} onChange={() => { setScope("all"); if (reasonId === "all") setReasonId(""); }} /> {text.scopeAll(students === null ? null : students.length)}</label>
+              </fieldset>
+              {students === null && <p className="meta">{text.studentsUnavailable}</p>}
+              {effective === "all" ? <p className="note">{text.allNote}</p> : (
+                <StudentPick label={text.student} placeholder={text.studentPlaceholder} students={students ?? []} chosen={studentId} onChoose={setStudentId} />
+              )}
+              {effective === "one" && existingText !== null && <p className="note" data-testid="n13-existing-extension">{existingText}</p>}
+              {warning !== null && <div className="banner" role={warning.tone} data-testid="n13-existing-submission"><p><b>{warning.bold}</b>{warning.rest === null ? null : ` ${warning.rest}`}</p></div>}
+              <TextField label={text.due} hint={text.dueHint} type="datetime-local" value={dueLocal} onChange={(e) => setDueLocal(e.target.value)} />
+              <div className="field-pick" role="group" aria-label={text.quickLabel} data-testid="n13-quick">
+                {quickBase === null || quickBaseText === null ? <p className="meta">{text.quickNone}</p> : (
+                  <>
+                    <p className="meta">{text.quickHint(quickBaseText)}</p>
+                    <div className="sb-acts">
+                      {QUICK_DAYS.map((days) => (
+                        <Button key={days} tone="secondary" aria-label={text.quickStepLabel(days, quickBaseText)} disabled={busy || (effective === "one" && studentId === "")}
+                          onClick={() => setDueLocal(shiftDeadline(quickBase, days) ?? "")}>{text.quickStep(days)}</Button>
+                      ))}
+                    </div>
+                  </>
                 )}
-                <p className="meta">{text.keptNote}</p>
-              </>
-            )}
-          </Card>
-          <Card level={2} title={text.lateTitle}>
-            {late === null ? <p className="note" role="status">{text.loading}</p> : late === "unavailable" ? (
-              <>
-                <p className="note" role="alert">{text.lateUnavailable}</p>
-                <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
-              </>
-            ) : late.length === 0 ? <p className="note">{text.lateEmpty}</p> : (
-              <TaskCardList label={text.lateTitle}>
-                {late.map((e) => {
-                  const name = (students ?? []).find((s) => s.studentId === e.studentId)?.name ?? text.unnamed;
-                  return (
-                    <TaskCard key={e.id} as="li" slot={courseSlot(name)} leaf={leafOf(e.untilAt)}
-                      title={<>{name} <span className="badge">{text.lateMark}</span></>}
-                      meta={`${text.lateUntil} ${whenHr(e.untilAt) ?? e.untilAt}, ${text.reasonLabel}: ${e.reasonId === null ? text.reasonHidden : lateText.late.reasons[e.reasonId]}, ${text.recordedBy} ${e.reasonId === null ? text.byOther : text.byYou}, ${whenHr(e.createdAt) ?? e.createdAt}`} />
-                  );
-                })}
-              </TaskCardList>
-            )}
-          </Card>
+              </div>
+              <Select
+                label={text.reason}
+                placeholder={text.reasonPlaceholder}
+                hint={text.reasonHint(effective === "all")}
+                value={reasonId}
+                options={reasonOptions(effective)}
+                onChange={(e) => setReasonId(e.target.value)}
+              />
+              <div className="sb-acts">
+                <Button onClick={() => void submit()} busy={busy}>{busy ? text.saving : text.save}</Button>
+                <a className="btn secondary" href={appHref(base, "/nastavnik/moji-kolegiji")}>{text.cancel}</a>
+              </div>
+            </CalmGroup>
+          </section>
+          <section aria-label={text.listTitle}>
+            <CalmGroup foldable={false} headingLevel={2} heading={text.listTitle}>
+              {data.extensions === null ? (
+                <>
+                  <p className="note" role="alert">{text.listUnavailable}</p>
+                  <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
+                </>
+              ) : data.extensions.length === 0 ? <p className="note">{text.empty}</p> : (
+                <>
+                  {canPickOne && (
+                    <StudentPick label={text.filter} placeholder={text.filterAll} students={students ?? []} chosen={filter} onChoose={setFilter} />
+                  )}
+                  {filterByStudent(data.extensions, filter).length === 0 ? <p className="note">{text.filterEmpty}</p> : (
+                    <CalmRows label={text.listTitle}>
+                      {filterByStudent(data.extensions, filter).map((e) => {
+                        const who = whoText(e, students);
+                        const leaf = leafDate(e.dueAt);
+                        return (
+                          <CalmRow key={e.id} marks={{ "data-testid": "n13-extension" }} lead={leaf === null ? undefined : <b>{leaf.day}</b>}
+                            title={who} meta={`${text.due} ${momentHr(e.dueAt)}, ${text.wasDue} ${momentHr(e.previousDueAt)}`}
+                            details={(
+                              <>
+                                <p className="meta">{detailText(e)}</p>
+                                <p className="meta">{studentSeesText(e)}</p>
+                                {e.reasonId === null && <p className="meta">{text.studentSeesHidden}</p>}
+                              </>
+                            )} />
+                        );
+                      })}
+                    </CalmRows>
+                  )}
+                  <p className="meta">{text.keptNote}</p>
+                </>
+              )}
+            </CalmGroup>
+          </section>
+          <section aria-label={text.lateTitle}>
+            <CalmGroup foldable={false} headingLevel={2} heading={text.lateTitle}>
+              {late === null ? <p className="note" role="status">{text.loading}</p> : late === "unavailable" ? (
+                <>
+                  <p className="note" role="alert">{text.lateUnavailable}</p>
+                  <div className="sb-acts"><Button tone="secondary" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</Button></div>
+                </>
+              ) : late.length === 0 ? <p className="note">{text.lateEmpty}</p> : (
+                <CalmRows label={text.lateTitle}>
+                  {late.map((e) => {
+                    const name = (students ?? []).find((s) => s.studentId === e.studentId)?.name ?? text.unnamed;
+                    const leaf = leafDate(e.untilAt);
+                    return (
+                      <CalmRow key={e.id} lead={leaf === null ? undefined : <b>{leaf.day}</b>}
+                        title={<>{name} <span className="badge">{text.lateMark}</span></>}
+                        meta={`${text.lateUntil} ${whenHr(e.untilAt) ?? e.untilAt}, ${text.reasonLabel}: ${e.reasonId === null ? text.reasonHidden : lateText.late.reasons[e.reasonId]}, ${text.recordedBy} ${e.reasonId === null ? text.byOther : text.byYou}, ${whenHr(e.createdAt) ?? e.createdAt}`} />
+                    );
+                  })}
+                </CalmRows>
+              )}
+            </CalmGroup>
+          </section>
         </>
       )}
     </PageFrame>

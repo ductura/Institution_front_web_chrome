@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- PROC-DODATAK-LO: one toolbar button in Writer only. It has no image, so its text is
+     the indicator of the link; the extension sets that text through the command's state. -->
+<oor:component-data xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" oor:name="Addons" oor:package="org.openoffice.Office">
+  <node oor:name="AddonUI">
+    <node oor:name="OfficeToolBar">
+      <node oor:name="org.ductura.dodatak.libreoffice" oor:op="replace">
+        <prop oor:name="Title" oor:type="xs:string">
+          <value xml:lang="hr">{{naslov}}</value>
+          <value>{{naslov}}</value>
+        </prop>
+        <node oor:name="m1" oor:op="replace">
+          <prop oor:name="URL" oor:type="xs:string">
+            <value>org.ductura.dodatak:stanje</value>
+          </prop>
+          <prop oor:name="Title" oor:type="xs:string">
+            <value xml:lang="hr">{{stanje.nepovezano}}</value>
+            <value>{{stanje.nepovezano}}</value>
+          </prop>
+          <prop oor:name="Target" oor:type="xs:string">
+            <value>_self</value>
+          </prop>
+          <prop oor:name="Context" oor:type="xs:string">
+            <value>com.sun.star.text.TextDocument</value>
+          </prop>
+        </node>
+      </node>
+    </node>
+  </node>
+</oor:component-data>

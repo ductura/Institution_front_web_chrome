@@ -47,7 +47,7 @@ export type MyWorksProps = {
   here: string;
   /** Where "Prijava" leads for `here` (AAI@EduHr, D-09). */
   signIn: (returnTo: string) => string;
-  /** Where a work opens on this host (`/rad/<id>`). */
+  /** Where a work opens on this host (`/student/radni-prostor/<id>`). */
   workHref: (assignmentId: string) => string;
 };
 
@@ -88,7 +88,7 @@ function body({ read, filter, here, signIn, workHref }: MyWorksProps) {
     return h("section", { className: styles.state, "aria-labelledby": "radovi-prazno" },
       h("h2", { id: "radovi-prazno", className: styles.stateTitle }, t.emptyHeading),
       h("p", { className: styles.stateBody }, t.emptyBody),
-      h("p", null, h("a", { className: styles.secondary, href: "/upis" }, t.enroll)));
+      h("p", null, h("a", { className: styles.secondary, href: "/student/upis-u-kolegij" }, t.enroll)));
   }
   const shown = filterWorks(items, filter);
   const years = yearsOf(items);

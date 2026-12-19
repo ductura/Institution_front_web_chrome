@@ -6,15 +6,15 @@ import { buildVsRun, CLAIMS, table } from './vs-run-model.mjs';
 const sha = (c) => c.repeat(40);
 const env = { SHA_WEB: sha('a'), SHA_SERVER: sha('b'), SHA_PRELOADER: sha('c'), RUN_URL: 'https://example.invalid/run/1' };
 const now = new Date('2026-11-22T12:00:00Z');
-const four = { documentId: 'doc-1', revision: 3, text: 'Izmišljena rečenica.', hash: 'f'.repeat(64) };
+const four = { documentId: 'doc-1', revision: 3, text: 'Ogledna rečenica.', hash: 'f'.repeat(64) };
 
 const spec = (file, status) => ({ file: `e2e/sistem/${file}.sistem.ts`, title: file, tests: [{ status, results: [{ error: { message: 'pad\ndrugi redak' } }] }] });
 const report = (statuses) => ({ suites: [{ specs: Object.entries(statuses).map(([file, status]) => spec(file, status)) }], stats: {} });
 const allPass = report({
   'vs1-prijava-spremi-osvjezi': 'expected',
-  'zavrsna-predaja-studenta': 'expected',
-  'zavrsni-pregled-nastavnika': 'expected',
-  'tok-administrator-ustanove': 'expected',
+  'zlatni-put-1-student': 'expected',
+  'zlatni-put-2-mentor': 'expected',
+  'zlatni-put-3-ustanova': 'expected',
   'editor-val1': 'expected',
 });
 const values = (over = {}) => ({

@@ -114,9 +114,9 @@ const shellOf = async (c: Locator, nav: boolean, crumb: string | null) => {
 const studentNav = async (c: Locator) => {
   // The side bar is a drawer below 800 px, so the items are read from the DOM, not by visibility.
   const items = c.locator(`nav[aria-label="${t.shell.workNav}"] a`);
-  await expect(items).toHaveCount(11);
+  await expect(items).toHaveCount(13);
   await expect(items.first()).toHaveAttribute("aria-current", "page");
-  await expect(items.first()).toHaveAttribute("href", "/zadaci");
+  await expect(items.first()).toHaveAttribute("href", "/student/moji-zadaci");
 };
 const loading = (label: string) => async (c: Locator) => {
   await expect(c.getByRole("main")).toHaveAttribute("aria-busy", "true");
@@ -133,7 +133,7 @@ const errorScreen = (title: string, retry: boolean) => async (c: Locator) => {
 const home = t.student.home;
 // The invented list of catalog/src/entries.tsx: course A with two assignments (the second's notice first), course B empty.
 const studentList = async (c: Locator) => {
-  const links = c.locator('a[href^="/rad?zadatak="]');
+  const links = c.locator('a[href^="/student/nastavi-pisati?zadatak="]');
   await expect(links).toHaveCount(2);
   await expect(links.nth(0)).toContainText(home.open);
   await expect(links.nth(1)).toContainText(home.readNotice);
@@ -145,7 +145,7 @@ const studentList = async (c: Locator) => {
 const unavailable = async (c: Locator) => {
   await expect(c.getByRole("alert")).toContainText(home.unavailableHeading);
   await expect(c.getByRole("alert")).toContainText(home.unavailableBody);
-  await expect(c.locator('a[href^="/rad?zadatak="]')).toHaveCount(0);
+  await expect(c.locator('a[href^="/student/nastavi-pisati?zadatak="]')).toHaveCount(0);
 };
 const firstArrival = async (c: Locator) => {
   await expect(c.getByRole("heading", { name: home.empty.heading })).toBeVisible();
@@ -260,32 +260,32 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     greška: async (c) => {
       await expect(c.getByRole("heading", { level: 1 })).toHaveText(home.heading);
       await unavailable(c);
-      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/zadaci");
+      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/student/moji-zadaci");
       // Negative: the unavailable state keeps its heading at the start (891-1 centres only a list that loaded).
       await headingAt("start")(c);
     },
     puno: async (c) => {
       await expect(c.getByText(home.lede)).toBeVisible();
-      await expect(c.locator('a[href="/upis"]')).toHaveCount(1);
+      await expect(c.locator('a[href="/student/upis-u-kolegij"]')).toHaveCount(1);
       await studentList(c);
       await headingAt("centre")(c);
     },
     onemogućeno: async (c) => {
       await expect(c.getByRole("status")).toHaveText(t.student.assignments.signedOut);
-      await expect(c.getByRole("link", { name: t.student.signIn })).toHaveAttribute("href", "/prijava?returnTo=%2Fzadaci");
-      await expect(c.locator('a[href^="/rad?zadatak="]')).toHaveCount(0);
+      await expect(c.getByRole("link", { name: t.student.signIn })).toHaveAttribute("href", "/prijava?returnTo=%2Fstudent%2Fmoji-zadaci");
+      await expect(c.locator('a[href^="/student/nastavi-pisati?zadatak="]')).toHaveCount(0);
     },
   },
   MyAssignments: {
     prazno: async (c) => {
-      await expect(c.getByRole("heading", { level: 3 })).toHaveText("Izmišljeni kolegij B");
+      await expect(c.getByRole("heading", { level: 3 })).toHaveText("Ogledni kolegij B");
       await expect(c.getByText(t.student.assignments.noAssignments)).toBeVisible();
     },
     učitavanje: loading(t.workspace.panelLoading),
     greška: async (c) => {
       await expect(c.getByRole("heading", { level: 1 })).toHaveText(home.courses);
       await unavailable(c);
-      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/zadaci/kolegiji");
+      await expect(c.getByRole("link", { name: t.auth.retry })).toHaveAttribute("href", "/student/moji-kolegiji");
       await headingAt("start")(c);
     },
     puno: async (c) => {
@@ -323,10 +323,10 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     },
     onemogućeno: async (c) => {
       await expect(c.getByRole("searchbox", { name: OUTLINE_HR.search })).toHaveValue("uzorak");
-      await expect(outlineNav(c).locator("li > span")).toHaveText(["Metoda", "Izmišljeni uzorak"]);
+      await expect(outlineNav(c).locator("li > span")).toHaveText(["Metoda", "Ogledni uzorak"]);
       await expect(c.locator("[data-number]")).toHaveCount(0);
       await expect(outlineNav(c).getByRole("button")).toHaveCount(0);
-      await expect(c.locator("[aria-current=location] > span")).toHaveText("Izmišljeni uzorak");
+      await expect(c.locator("[aria-current=location] > span")).toHaveText("Ogledni uzorak");
       await expect(c.getByRole("status")).toHaveText("");
       await expect(c.getByRole("button", { name: OUTLINE_HR.headingsOnly })).toHaveAttribute("aria-pressed", "true");
     },
@@ -350,7 +350,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
       await ownIds(c);
     },
     puno: async (c) => {
-      await expect(c.getByRole("heading", { level: 2 })).toHaveText(["Izmišljeni kolegij C", "Izmišljeni kolegij D"]);
+      await expect(c.getByRole("heading", { level: 2 })).toHaveText(["Ogledni kolegij C", "Ogledni kolegij D"]);
       await expect(c.getByRole("list", { name: t.teacherCourses.worksLabel }).getByRole("listitem")).toHaveCount(3);
       await expect(c.getByText(t.teacherCourses.accommodation, { exact: false })).toHaveCount(1);
       await expect(c.getByText(t.teacherCourses.countNote)).toBeVisible();
@@ -382,7 +382,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     },
     puno: async (c) => {
       await expect(c.getByRole("heading", { level: 2 })).toHaveText(t.mentoredWorks.listTitle);
-      await expect(c.getByRole("listitem")).toHaveText([/^Borna Crtić/, /^Ante Čvorić/, /^Ana Izmišljenić/, /^Vesna Žbunić/]);
+      await expect(c.getByRole("listitem")).toHaveText([/^Borna Crtić/, /^Ante Čvorić/, /^Ana Oglednić/, /^Vesna Žbunić/]);
       await expect(c.getByRole("link", { name: t.mentoredWorks.open })).toHaveCount(3);
       await expect(c.getByText(t.mentoredWorks.orderNote)).toBeVisible();
       // Every row stays inside the list at every width (as TeacherCourses, 871-1).
@@ -400,7 +400,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
   // WEB-33 (N-17): one assignment's submissions as a table; texts from src/lib/i18n only.
   AssignmentOverview: {
     prazno: async (c) => {
-      await expect(c.locator("caption")).toHaveText("Predaje zadatka Izmišljeni seminar");
+      await expect(c.locator("caption")).toHaveText("Predaje zadatka Ogledni seminar");
       await expect(c.getByRole("cell", { name: lib.teacherSummary.noStudents })).toBeVisible();
     },
     učitavanje: async (c) => {
@@ -410,7 +410,7 @@ const SCREEN_SEMANTICS: Record<Screen, Record<CatalogState, (c: Locator) => Prom
     greška: async (c) => {
       await expect(c.getByRole("alert")).toHaveText(lib.teacherSummary.unavailable);
       await expect(c.getByRole("table")).toHaveCount(0);
-      await expect(c.getByRole("link", { name: lib.teacherSummary.retry })).toHaveAttribute("href", "/nastavnik/zbirni");
+      await expect(c.getByRole("link", { name: lib.teacherSummary.retry })).toHaveAttribute("href", "/nastavnik/zbirni-pregled");
     },
     puno: async (c) => {
       // Design alignment 27. 11. 2026.: the "revision" column stays hidden until wave 8 brings its data.
@@ -523,7 +523,7 @@ test("an outline branch collapses and opens, and the active chapter stays marked
     await act();
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(child).toBeHidden();
-    await expect(c.getByText("Izmišljeni pojam")).toBeHidden();
+    await expect(c.getByText("Ogledni pojam")).toBeHidden();
     await expect(marked).toHaveCount(1);
     await expect(marked.locator(":scope > span [data-number]")).toHaveText("1");
     await expect(toggle).toBeFocused();
@@ -546,7 +546,7 @@ test("an outline search shows the parents of a hit and gives the collapsed state
   const field = c.getByRole("searchbox", { name: OUTLINE_HR.search });
   await field.fill("pojam");
   await expect(outlineNav(c).locator("[data-number]")).toHaveText(["1", "1.1", "1.1.1"]);
-  await expect(c.getByText("Izmišljeni pojam", { exact: true })).toBeVisible();
+  await expect(c.getByText("Ogledni pojam", { exact: true })).toBeVisible();
   await expect(outlineNav(c).getByRole("button")).toHaveCount(0);
   await field.fill("nema takvog");
   await expect(c.getByRole("status")).toHaveText(OUTLINE_HR.noMatch);
@@ -649,8 +649,8 @@ test("panel settings survive a reload", async ({ page }) => {
 });
 
 for (const [name, script] of [
-  ["a throwing localStorage", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("izmišljeno", "SecurityError"); } })],
-  ["a full quota", () => { Storage.prototype.setItem = () => { throw new DOMException("izmišljeno", "QuotaExceededError"); }; }],
+  ["a throwing localStorage", () => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("ogledno", "SecurityError"); } })],
+  ["a full quota", () => { Storage.prototype.setItem = () => { throw new DOMException("ogledno", "QuotaExceededError"); }; }],
 ] as const) {
   test(`without storage (${name}) the panel works with defaults`, async ({ page }) => {
     const errors: string[] = [];
@@ -728,7 +728,7 @@ for (const theme of THEMES) {
       expect(Math.abs(area.x - (rail.x + rail.width))).toBeLessThanOrEqual(0.5);
 
       const links = aside.locator("a");
-      await expect(links).toHaveCount(14); // logo, ten items (F4-V18-22-R01, WEB-ROKOVI-KALENDAR-OSTALO), "Ponovi vodič kroz Ducturu", "Kako Ductura radi", "Izjava o pristupačnosti" (WEB-1805)
+      await expect(links).toHaveCount(16); // logo, twelve items (F4-V18-22-R01, WEB-ROKOVI-KALENDAR-OSTALO, WEB-LEKTA-ALATI, FUN-MOJ-TJEDAN), "Ponovi vodič kroz Ducturu", "Kako Ductura radi", "Izjava o pristupačnosti" (WEB-1805)
       for (const box of await links.evaluateAll((all) => all.map((a) => a.getBoundingClientRect().toJSON() as DOMRect))) {
         expect(box.width).toBeGreaterThanOrEqual(44);
         expect(box.height).toBeGreaterThanOrEqual(44);

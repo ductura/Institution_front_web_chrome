@@ -6,6 +6,7 @@ import { AI_PURPOSES } from "@/components/teacher/assignment-create";
 import type { WorkLanguage } from "@/domain/assignment/work-language";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
+import { Entry, State } from "./panels/parts";
 import styles from "./SidePanels.module.css";
 
 export { EditorPanelLayout, type EditorPanelLayoutProps } from "./layout-prefs/EditorPanelLayout";
@@ -114,13 +115,16 @@ export function InstructionsPanel({
   );
 }
 
+// ED-OGL-5 (sample `entry` rows): the stage's name over the mentor's note, its state at the end.
 function stageItem(stage: WorkStage): ReactNode {
   return h(
     "li",
     { key: stage.id, className: styles.stage },
-    h("span", { className: styles.stageName }, stage.name),
-    h("span", { className: styles.stageState, "data-state": stage.state }, t.rad.stageState[stage.state]),
-    stage.note ? h("p", { className: styles.note }, t.rad.mentorNote.replace("{note}", stage.note)) : null,
+    h(Entry, {
+      title: stage.name,
+      hint: stage.note ? t.rad.mentorNote.replace("{note}", stage.note) : undefined,
+      end: h(State, { state: stage.state, children: t.rad.stageState[stage.state] }),
+    }),
   );
 }
 
@@ -143,8 +147,8 @@ export function WorkPanel({ load }: { load: PanelLoad<WorkOverview> }): ReactNod
       h(
         "ul",
         { className: styles.actions },
-        h("li", null, t.rad.aiStatement, " ", soon()),
-        h("li", null, t.rad.package, " ", soon()),
+        h("li", { key: "ai" }, h(Entry, { title: t.rad.aiStatement, end: soon() })),
+        h("li", { key: "package" }, h(Entry, { title: t.rad.package, end: soon() })),
       ),
     ),
   );

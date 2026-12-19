@@ -10,16 +10,16 @@ const ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c51";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d41";
 const SCOPE = "c".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0008";
-const PATH = `/aplikacija/rad/${ID}`;
-const SENTENCE = "Izmišljena rečenica osam.";
+const PATH = `/aplikacija/student/radni-prostor/${ID}`;
+const SENTENCE = "Ogledna rečenica osam.";
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({

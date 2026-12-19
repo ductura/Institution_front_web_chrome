@@ -15,7 +15,7 @@ import OriginThresholdsPage from "./OriginThresholdsPage";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Answer = Awaited<ReturnType<ThresholdCall>> | "throw" | undefined;
-const page = PAGES.find((p) => p.path === "/ustanova/pragovi") as Page;
+const page = PAGES.find((p) => p.path === "/ustanova/pragovi-podrijetla") as Page;
 let root: Root | null = null;
 let host: HTMLElement | null = null;
 
@@ -110,11 +110,14 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     for (const typed of ["101", "", "1,5"]) {
       await fill("typed", typed, "hard");
       await save();
+      expect(document.activeElement).toBe(card("typed").querySelector("input"));
       expect(card("typed").textContent).toContain(t.percentInvalid);
       expect(card("typed").querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
     }
     expect(srv.ids).toEqual(["institution.origin-thresholds.get"]);
     expect(text()).not.toContain(t.saved(1));
+    await fill("typed", "30", "hard");
+    expect(card("typed").querySelector('[aria-invalid="true"]')).toBeNull();
   });
 
   it("a threshold the server saved (200) is said saved and shown after a new read", async () => {
@@ -124,6 +127,8 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(srv.ids).toEqual(["institution.origin-thresholds.get", "institution.origin-threshold.put", "institution.origin-thresholds.get"]);
     expect(text()).toContain(t.saved(1));
     expect(card("typed").textContent).toContain(t.shown(20, "soft"));
+    await fill("typed", "35", "soft");
+    expect(text()).not.toContain(t.saved(1));
   });
 
   it("removing a threshold leaves the kind without one", async () => {

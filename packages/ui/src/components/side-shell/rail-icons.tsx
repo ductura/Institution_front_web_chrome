@@ -35,6 +35,8 @@ const SHAPES = {
   check: <path d="M20 6 9 17l-5-5" />,
   checks: <><path d="M18 6 7 17l-5-5" /><path d="m22 10-7.5 7.5L13 16" /></>,
   calendar: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /></>,
+  // "Moj tjedan": a week of days, a calendar with its day marks (Lucide calendar-days).
+  week: <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /><path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /><path d="M8 18h.01" /><path d="M12 18h.01" /><path d="M16 18h.01" /></>,
   comment: <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />,
   layers: <><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="m2 12 8.58 3.91a2 2 0 0 0 1.66 0L21 12" /><path d="m2 17 8.58 3.91a2 2 0 0 0 1.66 0L21 17" /></>,
   submitted: <><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>,
@@ -61,47 +63,55 @@ const SHAPES = {
   link: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>,
   // The way from the notifications panel to their settings in the profile (Daniel 3. 12.).
   settings: <><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" /></>,
+  // The student's search of tasks, courses and notifications (STU-PRETRAGA, Ctrl+K).
+  search: <><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></>,
+  // The files of a stage on "Moji radovi" (DIZ-POPIS-RADOVI) and the turn back to revision.
+  files: <><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" /><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" /></>,
+  revise: <><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type RailIconName = keyof typeof SHAPES;
 
 // The place an item leads to, by the end of its path (the app may be served under a prefix).
 const BY_PATH: readonly (readonly [string, RailIconName])[] = [
-  ["/zadaci/kolegiji", "courses"],
-  ["/zadaci/radovi", "works"],
-  ["/zadaci/upitnici", "questionnaire"],
-  ["/zadaci/gradivo-kodiranja", "highlight"],
-  ["/zadaci/kodiranje-izvoz", "download"],
-  ["/zadaci/dnevnik-prakse", "journal"],
-  ["/zadaci/rokovi-kalendar", "calendar"],
-  ["/zadaci/mentorstvo", "mentor"],
-  ["/zadaci", "tasks"],
-  ["/rad", "workspace"],
-  ["/upis", "key"],
+  ["/student/moji-kolegiji", "courses"],
+  ["/student/moji-radovi", "works"],
+  ["/student/upitnici", "questionnaire"],
+  ["/student/gradivo-za-kodiranje", "highlight"],
+  ["/student/izvoz-kodiranja", "download"],
+  ["/student/dnevnik-prakse", "journal"],
+  ["/student/rokovi-u-kalendar", "calendar"],
+  ["/student/zahtjev-za-mentorstvo", "mentor"],
+  ["/student/moj-tjedan", "week"],
+  ["/student/moji-zadaci", "tasks"],
+  ["/student/nastavi-pisati", "workspace"],
+  ["/student/upis-u-kolegij", "key"],
   ["/nastavnik/brz-put", "fast"],
-  ["/nastavnik/mentorstva", "people"],
-  ["/nastavnik/zbirni", "summary"],
-  ["/nastavnik", "courses"],
+  ["/nastavnik/radovi-uz-mentora", "people"],
+  ["/nastavnik/zbirni-pregled", "summary"],
+  ["/nastavnik/kalendar", "calendar"],
+  ["/nastavnik/moji-kolegiji", "courses"],
   ["/ustanova/korisnici", "people"],
   ["/ustanova/kolegiji", "courses"],
-  ["/ustanova/pravila", "rules"],
-  ["/ustanova/cuvanje", "hourglass"],
+  ["/ustanova/pravila-fakulteta", "rules"],
+  ["/ustanova/cuvanje-podataka", "hourglass"],
   ["/ustanova/izvoz-podataka", "personExport"],
   ["/ustanova/isvu", "link"],
-  ["/ustanova/postavke", "settings"],
-  ["/ustanova/etape", "tasks"],
-  ["/ustanova/pragovi", "submitted"],
+  ["/ustanova/postavke-fakulteta", "settings"],
+  ["/ustanova/predlozak-etapa", "tasks"],
+  ["/ustanova/pragovi-podrijetla", "submitted"],
   ["/ustanova/predlozak-rada", "works"],
   ["/ustanova/zavrsni-radovi", "mentor"],
   ["/ustanova/dnevnik-radnji", "journal"],
   ["/ustanova/prijave-problema", "flag"],
-  ["/ustanova", "institution"],
+  ["/ustanova/pregled", "institution"],
   // The operator's bar (Figma 7. 12.).
   ["/operater/mjerila-pilota", "summary"],
   ["/operater/dogadaji", "layers"],
   ["/operater/sigurnosni-kljuc", "key"],
   ["/operater/stanje-sustava", "database"],
   ["/operater/aktivne-sesije", "people"],
+  ["/operater/postavke", "settings"],
   ["/profil", "profile"],
   ["/kako-radi", "help"],
   ["/pristupacnost", "a11y"],
@@ -113,8 +123,8 @@ export function railIconFor(href: string): RailIconName {
   // Daniel 5. 12.: "Ponovi vodič" leads to Moji zadaci with a query, and wears the help icon.
   if (/[?&]vodic=1\b/.test(href)) return "help";
   const path = href.split(/[?#]/)[0] ?? href;
-  // Daniel 3. 12.: a pinned work (/rad/<id>, /nastavnik/rad/<id>) wears the icon of "Moji radovi".
-  if (/\/rad\/[^/]+$/.test(path)) return "works";
+  // Daniel 3. 12.: a pinned work (/student/radni-prostor/<id>, /nastavnik/rad/<id>) wears the icon of "Moji radovi".
+  if (/\/(?:radni-prostor|rad)\/[^/]+$/.test(path)) return "works";
   return BY_PATH.find(([end]) => path.endsWith(end))?.[1] ?? "place";
 }
 

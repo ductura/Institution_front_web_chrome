@@ -19,7 +19,7 @@ const COURSE = "00000000-0000-4000-8000-0000000000c1";
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000a1";
 const COURSES = {
   courses: [{
-    id: COURSE, name: "Izmišljeni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+    id: COURSE, name: "Ogledni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [{ id: ASSIGNMENT, title: "Kućno kompostiranje", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
       dueAt: "2026-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 3 }],
   }],
@@ -46,7 +46,7 @@ describe("N-04 real port (PIL-K-N04)", () => {
     expect(urls.some((u) => u.endsWith(`/api/v1/teacher/courses/${COURSE}/students`))).toBe(true);
     expect(read.kind).toBe("ready");
     if (read.kind !== "ready") return;
-    expect(read.data.courseName).toBe("Izmišljeni seminar iz ekologije grada");
+    expect(read.data.courseName).toBe("Ogledni seminar iz ekologije grada");
     expect(read.data.students.map((s) => [s.name, s.group])).toEqual([["Demo Kompost", "Grupa A"], [null, "Grupa B"], ["Demo Vrt", "Grupa B"]]);
     expect(read.data.students.map((s) => s.works.map((w) => [w.title, w.workType, w.status, w.documentId]))).toEqual([
       [["Kućno kompostiranje", "seminar_paper", "submitted", "izmisljeni-rad-predaje-0001"]],
@@ -119,13 +119,13 @@ describe("N-04 real port (PIL-K-N04)", () => {
     expect(read).toEqual({ kind: "signedOut" });
     const left: string[] = [];
     signInWhenSignedOut(read, "/aplikacija", COURSE, (href) => left.push(href));
-    expect(left).toEqual([signInHref(`/aplikacija/nastavnik/kolegiji/${COURSE}/studenti`)]);
+    expect(left).toEqual([signInHref(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/popis-studenata`)]);
     signInWhenSignedOut({ kind: "unavailable" }, "/aplikacija", COURSE, (href) => left.push(href));
     expect(left).toHaveLength(1);
   });
 
   it("the route mounts the real port, not the default", () => {
-    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/nastavnik/kolegiji/[courseId]/studenti/page.tsx"), "utf8");
+    const page = readFileSync(join(import.meta.dirname, "../../../../app/(host)/nastavnik/moji-kolegiji/[courseId]/popis-studenata/page.tsx"), "utf8");
     expect(page).toMatch(/from "\.\.\/(?:\.\.\/)*src\/host\/teacher\/n04\/CourseStudentsPage"/);
     const wrapper = readFileSync(join(import.meta.dirname, "CourseStudentsPage.tsx"), "utf8");
     expect(wrapper).toMatch(/courseStudentsPort\(\)/);

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CommentsHost } from "./CommentsHost";
 import { commentsHr as t } from "./messages.hr";
+import { moreSelect, openMore, pressMore } from "./more-window.test-utils";
 import { ORIGIN, fakeRoute } from "./fake-route.test";
 import { changedBlocks, type MyChangesSnapshot } from "./my-changes";
 import { readSeen, writeSeen, type SeenStorage } from "./seen-store";
@@ -20,9 +21,9 @@ const ROUND = `/api/v1/works/${DOC}/submitted-round`;
 const KEY = `ductura.comments.seen.${DOC}`;
 const SNAPSHOT: MyChangesSnapshot = {
   fromRevision: 2, toRevision: 5, changed: true, blocks: [
-    { kind: "paragraph", text: "Izmišljeni dodani odlomak.", change: "added" },
-    { kind: "paragraph", text: "Izmišljeni uklonjeni odlomak.", change: "removed" },
-    { kind: "paragraph", text: "Izmišljeni isti odlomak.", change: "unchanged" },
+    { kind: "paragraph", text: "Ogledni dodani odlomak.", change: "added" },
+    { kind: "paragraph", text: "Ogledni uklonjeni odlomak.", change: "removed" },
+    { kind: "paragraph", text: "Ogledni isti odlomak.", change: "unchanged" },
   ],
 };
 
@@ -76,7 +77,7 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
       if (String(url) === ORIGIN + ROUND) return read(url, init);
       return route.fetchImpl(url, init);
     };
-    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/rad/x` });
+    vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/student/radni-prostor/x` });
     vi.stubGlobal("fetch", fetchImpl);
     const host = document.createElement("div");
     document.body.append(host);
@@ -89,12 +90,15 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   it("marks as new only what the mentor wrote after the last visit", async () => {
     // The mentor's two threads are at 10:05 and 10:10; the last visit was at 10:07.
     localStorage.setItem(KEY, String(Date.parse("2026-11-20T10:07:00.000Z")));
-    const host = await mount();
-    expect(host.textContent).toContain(t.filters.fresh(1));
+    await mount();
+    await openMore();
+    const turn = [...moreSelect(t.moreWindow.turn)!.options].map((o) => o.textContent);
+    expect(turn).toContain(t.filters.fresh(1));
   });
 
   it("claims nothing new on the first visit and records the visit when the card closes", async () => {
     const host = await mount();
+    await openMore();
     expect(host.textContent).not.toContain(t.filters.fresh(1));
     expect(host.textContent).not.toContain(t.filters.fresh(2));
     expect(localStorage.getItem(KEY)).toBeNull();
@@ -106,7 +110,7 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
   const readRound = async (result: () => Response | Promise<Response> = () => json(SNAPSHOT)) => {
     const request = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) => result());
     const host = await mount(request);
-    await act(async () => { button(host, t.myChangesMenu)!.click(); });
+    await pressMore(t.myChangesMenu);
     expect(request).toHaveBeenCalledTimes(1);
     expect(String(request.mock.calls[0]?.[0])).toBe(ORIGIN + ROUND);
     expect(request.mock.calls[0]?.[1]?.method).toBe("GET");
@@ -118,9 +122,9 @@ describe("CommentsHost: Novo and Moje izmjene (ED-42)", () => {
     const list = document.querySelector(`ol[aria-label="${t.myChanges}"]`)!;
     expect(list.closest("dialog")?.textContent).toContain(t.myChangesRange(2, 5));
     expect(list.closest("dialog")?.textContent).not.toContain("verzija 9");
-    expect(list.querySelector("ins")?.textContent).toBe("Izmišljeni dodani odlomak.");
-    expect(list.querySelector("del")?.textContent).toBe("Izmišljeni uklonjeni odlomak.");
-    expect(list.textContent).not.toContain("Izmišljeni isti odlomak.");
+    expect(list.querySelector("ins")?.textContent).toBe("Ogledni dodani odlomak.");
+    expect(list.querySelector("del")?.textContent).toBe("Ogledni uklonjeni odlomak.");
+    expect(list.textContent).not.toContain("Ogledni isti odlomak.");
     expect(document.body.textContent).toContain(t.myChangesUnchanged(1));
   });
 

@@ -5,6 +5,7 @@
 // is "unavailable", never empty. A failed assignment read only leaves its part out.
 import type { createApi } from "../../../../../../src/client/api";
 import { readDeadlineExtensions } from "../../../../../../src/client/deadline-extensions";
+import { readDeadlineRequests } from "../../../../../../src/client/deadline-requests";
 import type { AssignmentReads, Extension, StudentWork, SubmissionDetail } from "./model";
 
 export type FactsCall = ReturnType<typeof createApi>;
@@ -48,6 +49,12 @@ export async function details(call: FactsCall, assignmentId: string): Promise<Re
 export async function extensions(call: FactsCall, assignmentId: string): Promise<readonly Extension[] | null> {
   const read = await readDeadlineExtensions(call, assignmentId);
   return read.kind === "ready" ? read.extensions : null;
+}
+
+/** NF-S-PRODULJ-NAST-WEB: how many requests of the assignment wait for the teacher; null when the read fails. */
+export async function openRequestCount(call: FactsCall, assignmentId: string): Promise<number | null> {
+  const read = await readDeadlineRequests(call, assignmentId);
+  return read.kind === "ready" ? read.requests.filter((r) => r.state === "pending").length : null;
 }
 
 /** NAS-R02: what teacher.assignment-follow-up.get says of one student of one assignment. */
@@ -110,8 +117,8 @@ export async function readCourseFacts(call: FactsCall, courseId: string, assignm
     const works: StudentWork[] = students.flatMap((s) => s.assignments.filter((w) => w.assignmentId === a.id).map((w) => ({
       studentId: s.studentId, givenName: s.givenName, familyName: s.familyName, state: w.workState, documentId: w.documentId,
     })));
-    const [d, e] = await Promise.all([details(call, a.id), extensions(call, a.id)]);
-    reads.set(a.id, { dueAt: a.dueAt, works, details: d, extensions: e });
+    const [d, e, requests] = await Promise.all([details(call, a.id), extensions(call, a.id), openRequestCount(call, a.id)]);
+    reads.set(a.id, { dueAt: a.dueAt, works, details: d, extensions: e, openRequests: requests });
   }));
   return { kind: "ready", reads };
 }

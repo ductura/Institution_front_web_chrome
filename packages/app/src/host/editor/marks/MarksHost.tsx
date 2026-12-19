@@ -21,9 +21,12 @@ import { adviceRanges } from "../hints/HintsHost";
 import { allPlaces, gutterDots, hasNext, holeRemoval, nextPlace, placesAt, showGutter, type MarkKind, type Place } from "./marks-model";
 import { marksHr as t } from "./messages.hr";
 import styles from "./Marks.module.css";
+import { cssZoomOf } from "@ductura/ui";
 import { reportAlert } from "../../../../../../src/components/editor/layout-prefs/context-alerts.ts";
 import { GHOST_KEY, ghostPlugin } from "./ghost";
 import { readGutter, watchGutter } from "./gutter-pref";
+import { useMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { PAGED_KEY } from "../paged/paged-plugin";
 import { pageStarts, readPageEstimate, watchPageEstimate } from "./page-estimate";
 import { cardFits, requestCommentCard, requestCommentFocus } from "../comments/comment-card";
 import { askSourceInstead, holeNeedsSource, holeSourceGroups, linkHoleToSource, sourcesOf } from "./hole-source";
@@ -40,7 +43,7 @@ import { plainSources, type PlainSources } from "./plain-source";
 const NEED_ALERT = "marks-need-proof";
 
 /**
- * A click on a comment alone in the text: up to 1050 px its card (ED-98), wider the Komentari group of
+ * A click on a comment alone in the text: up to 1160 px (panel drawer) its card (ED-98), wider the Komentari group of
  * the right panel with that comment in focus (ED-119, prototype app.js `.cmt`).
  */
 export function openComment(pos: number, width = typeof window === "undefined" ? 0 : window.innerWidth): void {
@@ -301,10 +304,19 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   // "Rub lista s oznakama": the gutter shows only when it is wide enough and the choice is on.
   const [gutterOn, setGutterOn] = useState(true);
   useEffect(() => { setGutterOn(readGutter()); return watchGutter(setGutterOn); }, []);
+  // ED-MENTOR-POGLED (engine.js:219, `prefs.gutter||mentor`): the mentor's view always shows the gutter.
+  const mentor = useMentorView();
+  const gutterShown = gutterOn || mentor;
   const [, setTick] = useState(0);
   useEffect(() => {
-    if (!editor || editor.isDestroyed || !pagesOn) return;
-    const bump = (p: { transaction: { docChanged: boolean } }) => { if (p.transaction.docChanged) setTick((n) => n + 1); };
+    if (!editor || editor.isDestroyed) return;
+    const bump = ({ transaction }: { transaction: Transaction }) => {
+      // Gutter dots depend on the final positions after pagination. Do not mix
+      // the continuous view's word-count estimate with measured page numbers.
+      if (transaction.getMeta(PAGED_KEY) || (pagesOn && transaction.docChanged && !PAGED_KEY.getState(editor.state)?.pages)) {
+        setTick((n) => n + 1);
+      }
+    };
     editor.on("transaction", bump);
     return () => { editor.off("transaction", bump); };
   }, [editor, pagesOn]);
@@ -423,10 +435,11 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
   const base = host?.getBoundingClientRect();
   // Not "top": the no-direct-api guard reads a bare `top` as the window alias.
   const topOf = (pos: number) => {
-    try { return editor.view.coordsAtPos(pos).top - base!.top; } catch { return null; }
+    // Screen px to the gutter's CSS px (ED-TECNA-LJESTVICA).
+    try { return (editor.view.coordsAtPos(pos).top - base!.top) / cssZoomOf(host!); } catch { return null; }
   };
-  const dots = !host || !base || !gutterOn || !showGutter(width) ? [] : gutterDots(places, topOf);
-  const pageMarks = !pagesOn || !host || !base || !gutterOn || !showGutter(width) ? []
+  const dots = !host || !base || !gutterShown || !showGutter(width) ? [] : gutterDots(places, topOf);
+  const pageMarks = !pagesOn || PAGED_KEY.getState(editor.state)?.pages || !host || !base || !gutterShown || !showGutter(width) ? []
     : pageStarts(editor.state.doc).map((p) => ({ ...p, y: topOf(p.pos) })).filter((p) => p.y !== null);
 
   // ED-60 (Ductus#2058 c.7187555639): no counter bar under the editor, as in the prototype, whose
@@ -499,9 +512,9 @@ export function MarksHost({ workId = "" }: { workId?: string } = {}) {
           </div>
         </Popover>
       ) : null}
-      {linkEdit ? <LinkDialog initial={linkEdit.href} onClose={() => setLinkEdit(null)}
-        onSave={(href) => {
-          const done = applyLink(editor, href, linkEdit);
+      {linkEdit ? <LinkDialog initial={linkEdit.href} initialText={editor.state.doc.textBetween(linkEdit.from, linkEdit.to, " ")} onClose={() => setLinkEdit(null)}
+        onSave={(href, text) => {
+          const done = applyLink(editor, href, linkEdit, text);
           if (done === "invalid") return false;
           setLinkEdit(null);
           return true;

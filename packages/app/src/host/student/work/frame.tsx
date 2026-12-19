@@ -3,7 +3,7 @@
 // VIZ-S3 (S: E-7): the pieces of the workspace frame that are not the editor:
 // the notes of the prototype's `.ed-banner`, the loading card `.ed-load` and the
 // footer for the variants without an editor. Texts are in messages.hr.ts.
-import { Button, Skeleton } from "@ductura/ui";
+import { Button, LinkArrow, Skeleton } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useOnline } from "../../../../../../src/client/online-status.ts";
@@ -50,13 +50,7 @@ export function courseLine(course: string, dueAt: string, kind?: string): string
   return line.replace("{course}", course).replace("{due}", due);
 }
 
-export function Banner({ lead, children }: { lead?: string; children: ReactNode }) {
-  return (
-    <div className={styles.banner} role="status">
-      <p>{lead ? <b>{lead} </b> : null}{children}</p>
-    </div>
-  );
-}
+export {  OfflineBanner } from "./offline-banner";
 
 /** The withdrawal's state of one work; the server's (student.submission-withdrawal.get) by default. */
 export type WithdrawalRead = (assignmentId: string) => Promise<StateRead>;
@@ -80,22 +74,16 @@ export function SubmittedBanner({ assignmentId, base, lead, read = serverWithdra
     );
     return () => { live = false; };
   }, [assignmentId, read]);
-  const receipt = appHref(base, `/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
+  const receipt = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`);
   return (
     <div className={styles.banner} role="status">
       <p>{lead ? <b>{lead} </b> : null}{workText.submittedBody}</p>
       <div className={styles.actions}>
-        <a href={receipt}>{workText.openReceipt}</a>
+        <a href={receipt}>{workText.openReceipt}<LinkArrow /></a>
         {withdrawable ? <a href={`${receipt}#${WITHDRAW_HASH}`}>{workText.withdraw}</a> : null}
       </div>
     </div>
   );
-}
-
-/** E-7 `bez-mreze`: shown only while the browser reports no network. */
-export function OfflineBanner() {
-  const online = useOnline();
-  return online ? null : <Banner lead={workText.offlineLead}>{workText.offlineBody}</Banner>;
 }
 
 /** E-7 `ucitavanje`: the card of grey bars. */

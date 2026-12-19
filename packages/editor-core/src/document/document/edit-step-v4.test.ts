@@ -29,6 +29,7 @@ describe("ductus-edit-steps-v4 · marks", () => {
     const marks = [
       { type: "bold" },
       { type: "italic" },
+      { type: "underline" },
       { type: "sup" },
       { attrs: { color: "#f2d24b" }, type: "highlight" },
       { attrs: { lang: "en" }, type: "lang" },
@@ -64,10 +65,12 @@ describe("ductus-edit-steps-v4 · marks", () => {
       expect(code([{ stepType, from: 2, to: 5, mark: { attrs: { pasteId: PASTE, sourceId: null }, type: "paste" } }])).toBe("invalid_mark");
       expect(code([{ stepType, from: 2, to: 5, mark: { attrs: { color: "#f2d24b" }, type: "highlight" } }])).toBe("ok");
       expect(code([{ stepType, from: 2, to: 5, mark: { type: "sub" } }])).toBe("ok");
+      expect(code([{ stepType, from: 2, to: 5, mark: { type: "underline" } }])).toBe("ok");
     }
   });
 
   it("v3 refuses everything v4 adds", () => {
+    expect(code([insertText(text("x", [{ type: "underline" }]))], EDIT_STEP_FORMAT_V3)).toBe("invalid_mark");
     expect(code([insertText(text("x", [{ type: "imported" }]))], EDIT_STEP_FORMAT_V3)).toBe("invalid_mark");
     expect(code([insertText({ tex: "x", type: "inlineFormula" })], EDIT_STEP_FORMAT_V3)).toBe("invalid_node");
     expect(code([{ stepType: "coverSet", cover: { place: "Zagreb" } }], EDIT_STEP_FORMAT_V3)).toBe("unknown_step_type");
@@ -162,7 +165,7 @@ describe("ductus-edit-steps-v4 · replaceAround, coverSet", () => {
   it("is a closed format: a time field or a prototype key has nowhere to sit", () => {
     expect(code([{ stepType: "coverSet", cover: { place: "Zagreb" }, at: 1 }])).toBe("unknown_field");
     expect(code([{ stepType: "attr", pos: 1, attr: "nodeId", value: ID, ["__proto__"]: 1 }])).toBe("forbidden_key");
-    expect(parseEditSteps("ductus-edit-steps-v5", [])).toEqual({ ok: false, code: "unsupported_format", path: "$" });
+    expect(parseEditSteps("ductus-edit-steps-v6", [])).toEqual({ ok: false, code: "unsupported_format", path: "$" });
   });
 
   it("keeps the other steps of v3 working under v4", () => {

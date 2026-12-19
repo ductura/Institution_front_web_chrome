@@ -25,7 +25,7 @@ vi.mock("../../../../../src/client/api.ts", async (importOriginal) => ({
   // No network: every read of the page fails before the server answers.
   createApi: () => async () => { throw new TypeError("Failed to fetch"); },
 }));
-vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar }: { topBar?: unknown }) => createElement("div", null, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")) }));
+vi.mock("../../../../../src/components/editor/EditorPageWork.tsx", () => ({ default: ({ topBar, noticeAcknowledged }: { topBar?: unknown; noticeAcknowledged?: boolean }) => createElement("div", { "data-live": String(noticeAcknowledged) }, topBar as never, createElement("p", null, "TEKSTNI-UREDNIK")) }));
 vi.mock("./work/requirements", () => ({ readWordRange: async () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +41,7 @@ beforeEach(() => {
   const deps: OfflineOpenDeps = { store: localStorage, person: () => ANA, jar: null };
   rememberOpen(ID, { scope: ANA, documentId: "dokument-izmisljeni-1", session: SESSION, schemaVersion: 3 }, localStorage);
   rememberFrame(ID, {
-    assignments: { courses: [{ id: "kolegij-1", name: "Izmišljeni kolegij", assignments: [{ id: ID, title: "Izmišljeni rad", dueAt: "2026-12-20T10:00:00Z", noticeFirst: false }] }] },
+    assignments: { courses: [{ id: "kolegij-1", name: "Ogledni kolegij", assignments: [{ id: ID, title: "Ogledni rad", dueAt: "2026-12-20T10:00:00Z", noticeFirst: false }] }] },
     work: { assignments: [{ assignmentId: ID, workState: "in_progress" }] },
   }, deps);
 });
@@ -74,7 +74,9 @@ describe("WorkEditorPage offline", { timeout: 30000 }, () => {
     notePagePerson(ANA);
     const el = await open();
     expect(el.textContent).toContain("TEKSTNI-UREDNIK");
-    expect(el.textContent).toContain("Izmišljeni rad");
+    expect(el.textContent).toContain("Ogledni rad");
+    expect(el.querySelector("[data-student-replay]")).toBeNull();
+    expect(el.querySelector("[data-live]")?.getAttribute("data-live")).toBe("false");
     expect(el.querySelector("[role='alert']")).toBeNull();
   });
 

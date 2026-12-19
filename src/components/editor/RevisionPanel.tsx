@@ -21,6 +21,7 @@ import { openWork } from "@/client/evidence-ingest";
 import { listRevisionRequests, respondRevisionRequest, type RevisionListOutcome } from "@/client/revision-requests";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
+import { watchReviewUpdates } from "@/components/review-updates";
 import type { RevisionKind } from "@/domain/collaboration/revision-input";
 import { formatDateHr } from "@/lib/i18n/hr";
 import { messagesHr } from "@/lib/i18n/messages.hr";
@@ -45,7 +46,7 @@ function without<T>(all: Readonly<Record<string, T>>, id: string): Record<string
 export default function RevisionPanel({ documentId, assignmentId, session = null }: {
   documentId: string; assignmentId: string; session?: SessionMark | null;
 }) {
-  return <SessionRevisionPanel key={session?.tag ?? ""} documentId={documentId} assignmentId={assignmentId} session={session} />;
+  return <SessionRevisionPanel key={JSON.stringify([documentId, session?.tag, session?.at])} documentId={documentId} assignmentId={assignmentId} session={session} />;
 }
 
 function SessionRevisionPanel({ documentId, assignmentId, session }: {
@@ -101,7 +102,8 @@ function SessionRevisionPanel({ documentId, assignmentId, session }: {
     // Asked again once the answer is here: the session may have ended while
     // it was on the way, in a tab whose end only the cookie tells (#1858).
     if (mine !== generation.current || !current()) return;
-    setOutcome(result);
+    if (result.kind === "signedOut") setSessionEnded(true);
+    else setOutcome(result);
   }, [documentId, current]);
   useEffect(() => { void load(); }, [load]);
 
@@ -127,13 +129,31 @@ function SessionRevisionPanel({ documentId, assignmentId, session }: {
   const requests = !stopped && outcome?.kind === "ok" ? outcome.requests : [];
   const status: ListStatus = stopped ? "signedOut" : outcome === null ? "loading" : outcome.kind;
 
+  // Keep the version the student is answering stable. A changed request must go
+  // through the existing conflict path, never receive a draft for an older version.
+  const follow = status === "ok" && sending === null && !Object.values(drafts).some(Boolean);
+  useEffect(() => {
+    if (!follow) return;
+    const mine = generation.current;
+    const subscription = watchReviewUpdates({
+      initial: false,
+      current,
+      read: (valid) => listRevisionRequests(documentId, valid),
+      receive: (result) => {
+        if (result.kind === "signedOut") setSessionEnded(true);
+        else if (result.kind === "forbidden" || (mine === generation.current && result.kind === "ok")) setOutcome(result);
+      },
+    });
+    return subscription.stop;
+  }, [follow, current, documentId]);
+
   const answer = async (id: string, kind: RevisionKind) => {
     const request = requests.find((r) => r.id === id);
     // An unconfirmed text is refused by sendAnswer itself, so the student is told why.
     if (!request || sending !== null) return;
     setSending(id);
     setLive("");
-    const mine = generation.current;
+    const mine = ++generation.current;
     const sent = drafts[id] ?? "";
     const result = await sendAnswer(request, kind, sent, {
       respond: respondRevisionRequest,
@@ -146,6 +166,7 @@ function SessionRevisionPanel({ documentId, assignmentId, session }: {
     // Asked again, as after `list`: an end the cookie alone tells is heard
     // here, and then clears the requests and every typed explanation.
     if (mine !== generation.current || !current()) return;
+    if (result.kind === "error" && result.error === "signedOut") { setSessionEnded(true); return; }
     if (result.kind === "sent") {
       setDrafts((all) => clearSent(all, id, sent));
       setErrors((all) => without(all, id));
@@ -161,7 +182,7 @@ function SessionRevisionPanel({ documentId, assignmentId, session }: {
   return (
     <>
     {!stopped && <MentorWorkState key={documentId} documentId={documentId} role="student" submitted={submitted}
-      receiptHref={`/rad/${encodeURIComponent(assignmentId)}/predaja/potvrda`} />}
+      receiptHref={`/student/radni-prostor/${encodeURIComponent(assignmentId)}/predaja/potvrda`} />}
     <RevisionList
       t={t} formatDate={formatDateHr} status={status} requests={requests} submitted={submitted} unconfirmed={unconfirmed}
       drafts={drafts} numbers={numbers} sending={sending} errors={errors} live={live}

@@ -34,12 +34,12 @@ export function pickOpenAssignment(rows: readonly AssignmentDue[], now: Date): s
 
 /** Where the enrollment form goes with the course from the enrollment reply. */
 export function courseHref(courseId: string): string {
-  return `/upis/kolegij/${encodeURIComponent(courseId)}`;
+  return `/student/upis-u-kolegij/${encodeURIComponent(courseId)}`;
 }
 
 /** The notice of an assignment (E-6, WEB-12). */
 export function noticeHref(assignmentId: string): string {
-  return `/zadatak/${encodeURIComponent(assignmentId)}`;
+  return `/student/zadatak/${encodeURIComponent(assignmentId)}`;
 }
 
 export async function readCourse(call: Api, courseId: string, now: Date = new Date()): Promise<CourseRead> {

@@ -1,6 +1,7 @@
 // WEB-1402 (plan M2.1), ED-01a: "Započni rad" on the assignment card, with an invented /api/v1 that
 // keeps the server's rule: one work per student and assignment, made by the first call.
 import AxeBuilder from "@axe-core/playwright";
+import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 import { startWorkText as s } from "../src/host/student/start-work/messages.hr";
@@ -8,7 +9,7 @@ import { startWorkText as s } from "../src/host/student/start-work/messages.hr";
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f7";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1f";
 const WORK = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-const TITLE = "Izmišljeni seminar o gradskim vrtovima";
+const TITLE = "Ogledni seminar o gradskim vrtovima";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const START = `**/api/v1/assignments/${ID}/start`;
 
@@ -17,10 +18,10 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
   const seen = { starts: 0, made: 0 };
   let started = false;
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
       { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
@@ -40,10 +41,10 @@ async function server(page: Page, options: { startDelayMs?: number } = {}) {
 
 /** STU-R07: the home row has one button, "Otvori zadatak"; "Započni rad" is on the task page it opens. */
 async function openTask(page: Page) {
-  await page.goto("/aplikacija/zadaci");
+  await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("button", { name: s.startFor.replace("{title}", TITLE) })).toHaveCount(0);
   await page.getByRole("link", { name: /^Otvori zadatak/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
 }
 
 const startButton = (page: Page) => page.getByRole("button", { name: s.startFor.replace("{title}", TITLE) });
@@ -56,18 +57,59 @@ test("the student starts the work, refreshes, and the work is there; the row the
   expect(seen.starts).toBe(0);
 
   await startButton(page).click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await page.reload();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await expect(page.getByText(TITLE).first()).toBeVisible();
   await expect(page.getByText("Rad još nije započet.")).toHaveCount(0);
   expect(seen).toEqual({ starts: 1, made: 1 });
 
   // INT-31: a started work no longer offers "Započni rad"; its row opens the same work without a new start.
-  await page.goto("/aplikacija/zadaci");
-  await page.getByRole("link", { name: "Otvori rad" }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await page.goto("/aplikacija/student/moji-zadaci");
+  // DIZ-ZADACI-SREDINA: a started work's row says "Nastavi".
+  await page.getByRole("link", { name: /^Nastavi: / }).first().click();
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await expect(startButton(page)).toHaveCount(0);
+  expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+test("a new text assignment already shows its own cover and waits for Start on a narrow phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const seen = await server(page);
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+  const paper = page.locator("main > article.sheet");
+  await expect(paper.locator(":scope > h1")).toHaveText(TITLE);
+  await expect(paper.locator('svg[viewBox="0 0 405 165"]')).toHaveCount(0);
+  await expect(paper).toContainText("Ogledni fakultet");
+  await expect(startButton(page)).toBeVisible();
+  await expect(paper.locator('[contenteditable="true"]')).toHaveCount(0);
+  await page.screenshot({path: "test-results/editor-roles/new-work-320.jpg", quality: 90, animations: "disabled", caret: "hide"});
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(seen).toEqual({ starts: 0, made: 0 });
+  await startButton(page).click();
+  await expect(startButton(page)).toHaveCount(0);
+  expect(seen).toEqual({ starts: 1, made: 1 });
+});
+
+test("the first start mounts the editable sheet and chapter controls without a reload", async ({ page }) => {
+  const seen = await server(page);
+  await page.route("**/api/v1/me", route => route.fulfill({
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" },
+      journalScope: "d".repeat(64), sessionTag: "izmisljena-oznaka-prijave-1402" },
+  }));
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}`);
+  await startButton(page).click();
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await page.locator("[data-chapter-tail]").getByRole("button", { name: "Dodaj poglavlje" }).click();
+  const dialog = page.getByRole("dialog", { name: "Dodaj poglavlje" });
+  await dialog.getByRole("textbox", { name: "Naslov" }).fill("Plan pokusa u vrtu");
+  await dialog.getByRole("button", { name: "Dodaj", exact: true }).click();
+  await expect(editor.locator("h2").last()).toHaveText("Plan pokusa u vrtu");
+  await expect(editor).toBeFocused();
+  await page.keyboard.type("Prvi odlomak.");
+  await expect(editor).toContainText("Prvi odlomak.");
   expect(seen).toEqual({ starts: 1, made: 1 });
 });
 
@@ -88,7 +130,7 @@ test("after the start the task page leaves the empty state in place, with no sec
   await expect(page.getByText("Rad još nije započet.")).toBeVisible();
   await startButton(page).click();
   await expect(page.getByText("Rad još nije započet.")).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   expect(seen).toEqual({ starts: 1, made: 1 });
 });
 
@@ -97,7 +139,7 @@ test("a 404 leads to the no-access screen of WEB-1401, which does not say whethe
   await page.route(START, (route) => route.fulfill({ status: 404, json: { code: "not_found" } }));
   await openTask(page);
   await startButton(page).click();
-  await expect(page).toHaveURL(/\/aplikacija\/nema-ovlasti\?kind=denied&returnTo=%2Fzadaci$/);
+  await expect(page).toHaveURL(/\/aplikacija\/nema-ovlasti\?kind=denied&returnTo=%2Fstudent%2Fmoji-zadaci$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nemate ovlasti za ovaj prikaz");
 });
 
@@ -106,7 +148,7 @@ test("a 409 conflict (notice not acknowledged or not open yet) leads to the assi
   await page.route(START, (route) => route.fulfill({ status: 409, json: { code: "conflict" } }));
   await openTask(page);
   await startButton(page).click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/zadatak/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/zadatak/${ID}$`));
   await expect(page.getByText(s.unknown)).toHaveCount(0);
 });
 
@@ -120,8 +162,8 @@ test("an unknown answer stays on the card with a note, and the next click opens 
   await openTask(page);
   await startButton(page).click();
   await expect(page.getByRole("alert").filter({ hasText: s.unknown })).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   await startButton(page).click();
-  await expect(page).toHaveURL(new RegExp(`/aplikacija/rad/${ID}$`));
+  await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}$`));
   expect(seen).toEqual({ starts: 1, made: 1 });
 });

@@ -4,14 +4,15 @@
 // contract's vectors, with the declaration, the withdrawal and the mentor's proof requests answered
 // per test. Every person, course, text and identifier is invented.
 import { axe, setTheme } from "./a11y/check";
+import { openAllFolds, openWorkFolds } from "./fixtures/folds";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1, T3 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
 
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
-  submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, declarationSha256: null, uploads: [],
+  submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, declarationSha256: null, uploads: [],
 };
 const DRAFT = {
   ...BASE, state: "draft", payload: null,
@@ -32,7 +33,7 @@ const CONFIRMED = {
 };
 const request = (n: number, closedAt: string | null) => ({
   id: `00000000-0000-4000-8000-00000000c10${n}`, sourceId: `00000000-0000-4000-8000-00000000c20${n}`,
-  instruction: "Izmišljena uputa: priložite stranicu s navodom.", dueAt: "2026-11-20T10:00:00.000Z",
+  instruction: "Ogledna uputa: priložite stranicu s navodom.", dueAt: "2026-11-20T10:00:00.000Z",
   createdAt: "2026-11-01T10:00:00.000Z", closedAt,
 });
 
@@ -74,7 +75,7 @@ const submitLink = (page: Page) => page.getByRole("region", { name: "Predaja rad
 async function openWorkTab(page: Page, width: number) {
   await skipGuide(page);
   if (width <= 640) await page.getByRole("button", { name: "Bočni panel" }).click();
-  await page.getByRole("tab", { name: "Mentor" }).click();
+  await page.getByRole("tab", { name: /^Rad/ }).click();
   // The block comes after the tab's other parts in the scrolling panel: scroll to it as a student does, then it must be whole.
   await submitLink(page).scrollIntoViewIfNeeded();
 }
@@ -84,14 +85,14 @@ for (const width of [390, 1280]) {
     test(`PR-1, P-17: Predaja rada is whole and in view with its count (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { declaration: DRAFT });
-      await page.goto(`/aplikacija/rad/${T1}`);
+      await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
       await setTheme(page, theme);
       await openWorkTab(page, width);
       const link = submitLink(page);
       // The draft is one thing before the submission; the places left in the text add to it.
       await expect(link).toHaveAccessibleName(/^Predaja rada: \d+ stvari? prije predaje$/);
       // ED-81 (NF2-P23): the link itself carries the base the app is served under.
-      await expect(link).toHaveAttribute("href", `/aplikacija/rad/${T1}/predaja`);
+      await expect(link).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${T1}/predaja`);
       await expect(link).toBeInViewport({ ratio: 1 });
       await expect(link).toHaveText(/^Predaja rada\s*\d+$/, { useInnerText: true });
       await link.focus();
@@ -105,7 +106,7 @@ for (const width of [390, 1280]) {
   test(`P-17: with a confirmed declaration the count names no declaration, and the link keeps its name (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { declaration: CONFIRMED });
-    await page.goto(`/aplikacija/rad/${T1}`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await openWorkTab(page, width);
     const link = submitLink(page);
     await expect(link).toBeInViewport({ ratio: 1 });
@@ -119,22 +120,22 @@ for (const width of [390, 1280]) {
   test(`PR-1 (E-7a): the banner of a submitted work leads to the receipt and, while allowed, to the withdrawal (${width} px)`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await student(page, { withdrawable: true });
-    await page.goto(`/aplikacija/rad/${T3}`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
     const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
-    await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toHaveAttribute("href", `/aplikacija/rad/${T3}/predaja/potvrda`);
+    await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
     const withdraw = banner.getByRole("link", { name: "Povuci predaju" });
-    await expect(withdraw).toHaveAttribute("href", `/aplikacija/rad/${T3}/predaja/potvrda#povuci`);
+    await expect(withdraw).toHaveAttribute("href", `/aplikacija/student/radni-prostor/${T3}/predaja/potvrda#povuci`);
     await axe(page, info, `predano-banner-${width}`);
     await withdraw.focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(new RegExp(`/rad/${T3}/predaja/potvrda$`));
+    await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T3}/predaja/potvrda$`));
     await expect(page.getByRole("dialog", { name: "Povući predaju?" })).toBeVisible();
   });
 }
 
 test("PR-1 (E-7a): no withdrawal from the banner when the server says it is closed", async ({ page }) => {
   await student(page, { withdrawable: false });
-  await page.goto(`/aplikacija/rad/${T3}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}`);
   const banner = page.getByRole("status").filter({ hasText: "Tekst je zaključan." });
   await expect(banner.getByRole("link", { name: "Otvori potvrdu o predaji" })).toBeVisible();
   await expect(banner.getByRole("link", { name: "Povuci predaju" })).toHaveCount(0);
@@ -147,15 +148,18 @@ for (const [name, declaration, words, missing] of [
   test(`PR-2: step 3 and the rehearsal say the same for ${name}`, async ({ page }, info) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await student(page, { declaration });
-    await page.goto(`/aplikacija/rad/${T1}/predaja/pregled`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/pregled`);
     await expect(page.getByText(words, { exact: true })).toBeVisible();
     await expect(page.getByText(missing, { exact: true })).toBeVisible();
+    // WEB-PREDAJA-SAZETO: the note is folded under the line that says what is missing (open while something is).
+    await openWorkFolds(page, [missing]);
     await expect(page.getByText("Mjesta za izvor, lijepljenja i pravila oblika ne zaustavljaju predaju.")).toBeVisible();
+    await openAllFolds(page);
     await axe(page, info, `pregled-${name}`);
 
-    await page.goto(`/aplikacija/rad/${T1}`);
+    await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
     await skipGuide(page);
-    await page.getByRole("tab", { name: "Mentor" }).click();
+    await page.getByRole("tab", { name: /^Rad/ }).click();
     await page.getByRole("button", { name: "Proba predaje" }).click();
     const dialog = page.getByRole("dialog", { name: "Proba predaje" });
     await expect(dialog.getByText(words, { exact: true })).toBeVisible();

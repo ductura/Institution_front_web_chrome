@@ -11,9 +11,6 @@ export type Enrollment =
         "offline";
     };
 
-// An API route that starts an OIDC login: a real navigation, not a Link.
-export const SIGN_IN_HREF = `/api/auth/login?returnTo=${encodeURIComponent("/upis")}`;
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The code as `enroll_with_code` compares it: no spaces or hyphens, upper case; null if it can never match. */

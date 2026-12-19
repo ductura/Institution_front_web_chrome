@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-import { toggleTheme } from "../../theme/theme";
+import { ThemeSwitch } from "../../theme/ThemeSwitch";
 import { sideShellHr } from "./messages.hr";
 import {
   DRAWER_WIDTH, HINT_DELAY, RAIL_DEFAULT, RAIL_MARKS, RAIL_MAX, RAIL_MIN, badgeText, clampRail, dragWidth, drawerShouldOpen, flipOffset,
   groupStartsOpen, isSnapped, isWide, keyWidth, markHidden, modeForWidth, nextLastWide, railValueText, readMemory, rowFor, settleWidth,
   startWidth, toggledWidth, widthChange, writeMemory, type RailMode,
 } from "./rail";
+import { pageScale } from "./page-scale";
+import { applyDisplay, browserStorage, onDisplayChange, readDisplay, reducedMotion, textScale, type DisplayPrefs } from "../../theme/display";
 import { RailArt, railTone } from "./rail-art";
 import { DucturaMark, RailIcon, railIconFor, type RailIconName } from "./rail-icons";
 import styles from "./SideShell.module.css";
@@ -64,7 +66,7 @@ export type SideShellProps = {
   current?: string;
   /** The visible word of the button that opens the navigation up to 640 px ("Izbornik"). */
   menuLabel: string;
-  /** Hint on the drawer's theme row, e.g. "Promijeni svijetlu ili tamnu temu". */
+  /** Hint on the drawer's theme row (TEMA-1 "Okvir"), e.g. "Promijeni svijetlu ili tamnu temu". */
   themeLabel: string;
   /** The words of the rail's handle and its fold button; Croatian when absent. */
   railText?: SideShellRailText;
@@ -94,6 +96,8 @@ export type SideShellProps = {
   back?: SideShellItem | null;
   /** The prototype's .main.narrow (640 px; 680 px for the teacher). */
   narrow?: boolean;
+  /** The page keeps the window's scale (1): it scales itself (the work surfaces, until ED-TECNA-LJESTVICA). */
+  fixedScale?: boolean;
   /** The page brings its own `<main id="sadrzaj">` (the workspace). */
   ownMain?: boolean;
   /** Id of the side bar that the menu button controls. */
@@ -105,17 +109,6 @@ export type SideShellProps = {
   frame?: "main" | "div";
   children: ReactNode;
 };
-
-/** Flips the theme on `<html>` itself, so React never holds a copy that could disagree. */
-function flipTheme() {
-  let storage: Storage | undefined;
-  try {
-    storage = window.localStorage;
-  } catch {
-    // Storage blocked: the theme still flips for this page.
-  }
-  toggleTheme(document.documentElement, storage);
-}
 
 function localStore(): Storage | null {
   try {
@@ -191,7 +184,7 @@ function Face({ person, large = false }: { person: SideShellPerson | null; large
  */
 export function SideShell({
   role = null, name, homeHref, homeLabel, brand, sideLabel, navLabel, items, current, menuLabel, themeLabel, railText = sideShellHr.rail,
-  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
+  pins = [], onPinMove, onPinRemove, context = null, person = null, profile = null, links = [], help, tools, account, title = null, back = null, narrow = false, fixedScale = false, ownMain = false, navId = "bocna-navigacija", frame = "main", children,
 }: SideShellProps) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -201,11 +194,11 @@ export function SideShell({
   const [dragging, setDragging] = useState(false);
   const [flyout, setFlyout] = useState<Flyout | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [dark, setDark] = useState(true);
-  // The drawer's theme row reads the page's theme each time the drawer opens.
   useEffect(() => {
-    if (open) setDark(document.documentElement.getAttribute("data-theme") !== "light");
-  }, [open]);
+    const dismiss = () => { setOpen(false); setMenuOpen(false); };
+    window.addEventListener("ductura:appearance", dismiss);
+    return () => window.removeEventListener("ductura:appearance", dismiss);
+  }, []);
   const [hint, setHint] = useState(false);
   const [move, setMove] = useState<"widen" | "narrow">("widen");
   const moreItems = items.filter((item) => item.group === "more");
@@ -221,6 +214,7 @@ export function SideShell({
   const groupId = useId();
   const menuId = useId();
   const menu = useRef<HTMLButtonElement>(null);
+  const focusDrawer = useRef(false);
   const modeRef = useRef<RailMode>("desktop");
   const widthRef = useRef(RAIL_DEFAULT);
   const lastWideRef = useRef(RAIL_DEFAULT);
@@ -247,6 +241,15 @@ export function SideShell({
     const tablet = window.matchMedia("(min-width: 641px)");
     const read = () => {
       const next = modeForWidth(desktop.matches ? 1100 : tablet.matches ? 641 : 0);
+      // Crossing the drawer breakpoint moves the avatar between the drawer and the rail.
+      if ((next === "mobile") !== (modeRef.current === "mobile")) {
+        const active = document.activeElement;
+        if (active && avatarRef.current?.contains(active) && !active.closest('dialog, [role="dialog"]')) {
+          const hiddenAvatar = next === "mobile" && active.closest('aside[data-here="true"]');
+          (hiddenAvatar ? menu : avatarButton).current?.focus({ preventScroll: true });
+        }
+        setMenuOpen(false);
+      }
       if (next !== modeRef.current || !ready) {
         modeRef.current = next;
         setMode(next);
@@ -271,6 +274,27 @@ export function SideShell({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apply]);
 
+  // DIZ-TECNA-LJESTVICA: the window decides the scale of the whole shell (page-scale.ts). Pointer and box
+  // positions arrive in window px; inside the zoomed shell they are divided by the scale (`scaleRef`).
+  const [scale, setScale] = useState(1);
+  const scaleRef = useRef(1);
+  useEffect(() => {
+    const measure = () => setScale(pageScale(window.innerWidth, window.innerHeight));
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  // STU-POSTAVKE-PRIKAZA: the person's text size multiplies that scale; the other display settings go on <html>.
+  const [text, setText] = useState(1);
+  useEffect(() => {
+    const follow = (prefs: DisplayPrefs) => {
+      applyDisplay(document.documentElement, prefs);
+      setText(textScale(prefs));
+    };
+    follow(readDisplay(browserStorage));
+    return onDisplayChange(follow);
+  }, []);
+
   const hideFlyout = useCallback(() => {
     window.clearTimeout(flyoutTimer.current);
     flyoutShown.current = false;
@@ -280,6 +304,15 @@ export function SideShell({
   const closeFloating = useCallback(() => {
     apply(RAIL_MIN);
   }, [apply]);
+
+  // Keyboard activation skips the toolbar and lands on the current visible destination.
+  useEffect(() => {
+    if (!open || !focusDrawer.current) return;
+    focusDrawer.current = false;
+    const links = Array.from(navRef.current?.querySelectorAll<HTMLAnchorElement>("a[href]") ?? [])
+      .filter(link => !link.closest("[inert]"));
+    (links.find(link => link.getAttribute("aria-current") === "page") ?? links[0])?.focus();
+  }, [open]);
 
   // Esc, in the prototype's order: the flyout, the wide rail floating on a tablet, the drawer.
   useEffect(() => {
@@ -375,7 +408,7 @@ export function SideShell({
   };
   const onHandleMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current === null) return;
-    apply(dragWidth(drag.current.start, event.clientX - drag.current.x));
+    apply(dragWidth(drag.current.start, (event.clientX - drag.current.x) / scaleRef.current));
   };
   const onHandleUp = () => {
     if (drag.current === null) return;
@@ -397,7 +430,7 @@ export function SideShell({
     const show = () => {
       const box = element.getBoundingClientRect();
       flyoutShown.current = true;
-      setFlyout({ label, art, y: box.top, height: box.height, num });
+      setFlyout({ label, art, y: box.top / scaleRef.current, height: box.height / scaleRef.current, num });
     };
     if (immediate) show();
     else flyoutTimer.current = window.setTimeout(show, flyoutShown.current ? 60 : 150);
@@ -562,15 +595,10 @@ export function SideShell({
     const before = pageLeft.current;
     pageLeft.current = left;
     if (before === null || dragging || typeof page.animate !== "function") return;
-    const dx = flipOffset(before, left);
+    const dx = flipOffset(before, left) / scaleRef.current;
     if (dx === 0 || Math.abs(dx) > 400) return;
-    let reduce = false;
-    try {
-      reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch {
-      // Without matchMedia the page still glides.
-    }
-    if (reduce) return;
+    // Without matchMedia the page still glides (reducedMotion never throws).
+    if (reducedMotion()) return;
     page.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.4,0,.2,1)" });
   }, [sideNow, dragging]);
 
@@ -639,7 +667,7 @@ export function SideShell({
     if (!nav || event.pointerType === "touch") return;
     const target = (event.target as HTMLElement).closest<HTMLElement>("a, button");
     if (!target || !nav.contains(target) || target.closest("[inert]") !== null) return;
-    const top = target.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop;
+    const top = (target.getBoundingClientRect().top - nav.getBoundingClientRect().top) / scaleRef.current + nav.scrollTop;
     nav.style.setProperty("--pad-y", `${top}px`);
     nav.style.setProperty("--pad-h", `${target.offsetHeight}px`);
     if (nav.dataset.pad === "on") return;
@@ -653,8 +681,19 @@ export function SideShell({
     delete nav.dataset.pad;
     delete nav.dataset.padMoving;
   };
+  // Below the reference the window scale is 1; the narrow rail and the phone meet the zoom only by the text size.
+  // A page that keeps the window scale (the editor) also keeps its own text size.
+  const shellScale = fixedScale ? 1 : Math.round((rail ? scale : 1) * text * 100) / 100;
+  scaleRef.current = shellScale;
+  // What lives on the body (the bell's toast, page portals) reads the same scale from the root.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (shellScale === 1) root.style.removeProperty("--page-scale");
+    else root.style.setProperty("--page-scale", String(shellScale));
+    return () => { root.style.removeProperty("--page-scale"); };
+  }, [shellScale]);
   const shellStyle = rail
-    ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px` } as CSSProperties)
+    ? ({ "--side-w": `${mode === "desktop" ? clampRail(width) : RAIL_MIN}px`, "--rail-w": `${clampRail(width)}px`, "--page-scale": shellScale } as CSSProperties)
     : undefined;
   const wideLabel = wide ? railText.collapse : railText.expand;
   const order = new Map(items.map((item, index) => [item.href, index]));
@@ -718,7 +757,7 @@ export function SideShell({
       <div className={styles.pins} role="group" aria-label={railText.pinned}>
         <span className={styles.pinsTitle} aria-hidden="true">{railText.pinned}</span>
         {pins.map((pin, index) => (
-          <div key={pin.href} className={styles.pinRow} draggable={onPinMove !== undefined}
+          <div key={pin.href} className={styles.pinRow} data-pin-href={pin.href} draggable={onPinMove !== undefined}
             data-dragging={dragPin === index ? "true" : undefined}
             data-drop={dropPin === index && dragPin !== null && dragPin !== index ? (dragPin > index ? "before" : "after") : undefined}
             onDragStart={(event) => {
@@ -755,13 +794,8 @@ export function SideShell({
       </div>
     </>
   ) : null;
-  const flipDark = () => {
-    flipTheme();
-    setDark((was) => !was);
-  };
   const toggleMenu = () => {
     hideFlyout();
-    if (!menuOpen) setDark(document.documentElement.getAttribute("data-theme") !== "light");
     setMenuOpen((was) => !was);
   };
   // ArrowDown or ArrowUp on the closed avatar opens the menu on its first or last row.
@@ -797,7 +831,11 @@ export function SideShell({
           </div>
         ) : null}
         <button ref={menu} type="button" className={styles.menu} aria-expanded={open} aria-controls={navId}
-          onClick={() => { setMenuOpen(false); setOpen((was) => !was); }}>
+          onClick={(event) => {
+            focusDrawer.current = mobile && !open && event.detail === 0;
+            setMenuOpen(false);
+            setOpen((was) => !was);
+          }}>
           {/* DIZ-TRAKA-TABLET (Daniel 8. 12.): three lines in place of the word, which stays the button's name. */}
           <svg className={styles.menuIcon} viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
             <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
@@ -873,11 +911,8 @@ export function SideShell({
                           <span>{profile.label}</span>
                         </a>
                       ) : null}
-                      <button type="button" className={styles.izbItem} onClick={flipDark}>
-                        <RailArt name="theme" className={styles.izbArt} />
-                        <span>{railText.theme}</span>
-                        <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
-                      </button>
+                      {/* TEMA-1: the replay prototype's "Okvir" choice, Grafit or Svijetli, in place of the old "Tema: tamna" row. */}
+                      <ThemeSwitch showLabel text={railText} className={styles.izbTheme} />
                       {links.map((link) => (
                         <a key={link.href} className={styles.izbItem} href={link.href}
                           aria-current={current === link.href ? "page" : undefined}>
@@ -915,11 +950,8 @@ export function SideShell({
                     aria-current={current === link.href ? "page" : undefined}>{link.label}</a>
                 ))}
                 {help?.(styles.quiet ?? "")}
-                {/* Daniel 3. 12.: a row like the links above it, named as in the account menu ("Tema: tamna"). */}
-                <button type="button" className={styles.footButton} title={themeLabel} onClick={flipDark}>
-                  <span>{railText.theme}</span>
-                  <span className={styles.izbValue}><span className={styles.sr}>: </span>{dark ? railText.themeDark : railText.themeLight}</span>
-                </button>
+                {/* TEMA-1: the same "Okvir" choice as the account menu, in the drawer's theme row. */}
+                <ThemeSwitch showLabel text={railText} title={themeLabel} className={`${styles.footButton} ${styles.footTheme}`} />
                 {account !== undefined ? <div className={styles.account}>{accountIn(undefined, null)}</div> : null}
               </>
             )}

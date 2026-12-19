@@ -27,7 +27,7 @@ import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { blockRuns } from "@/components/shell/manuscript-blocks";
 import SheetFrame from "@/components/shell/SheetFrame";
-import type { CanonicalDocumentV4, DocumentNode, DocumentSource } from "@/domain/document";
+import type { CanonicalDocumentV4Plus, DocumentNode, DocumentSource } from "@/domain/document";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import { ageWords, liveAge, withWhen } from "./live-age";
@@ -120,7 +120,8 @@ function Block({ node, ranges, doc }: { node: LiveBlock; ranges: readonly TextRa
 
 /** The live state of `documentId` while mounted; stops for good once the session ends here. */
 export function useLiveView(documentId: string, session: SessionMark | null) {
-  const [view, setView] = useState<LiveView>(INITIAL);
+  type Reading = LiveView & { awaitingPublication?: boolean };
+  const [{ view, round }, setReading] = useState<{ view: Reading; round: number }>({ view: INITIAL, round: 0 });
   const [ended, setEnded] = useState(false);
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
@@ -136,12 +137,32 @@ export function useLiveView(documentId: string, session: SessionMark | null) {
   }, [tag, at]);
   // Asked right before every request: false once the session has ended (F-093).
   const current = useCallback(() => !(watchRef.current?.ended() ?? false), []);
+  // A submitted snapshot is immutable for one reader (#826 A5). Only a server-confirmed
+  // return starts a new round. Keep the verified text under the draft until its first publication.
+  const resumeReturnedWork = useCallback((nextRound: number) => {
+    if (!current()) return;
+    setReading((previous) => {
+      const shown = previous.view;
+      if (!shown.submitted || liveStopped(shown) || nextRound <= previous.round) return previous;
+      return { round: nextRound, view: { ...shown, submitted: false, awaitingPublication: true,
+        connection: "loading", shownAt: null, changedAt: null } };
+    });
+  }, [current]);
   useEffect(() => {
     if (ended) return;
-    return startLiveReader({ documentId, onChange: setView, current });
-  }, [documentId, current, ended]);
+    return startLiveReader({ documentId, current, onChange(next) {
+      setReading((previous) => {
+        if (previous.round !== round) return previous;
+        // A 204, pause or connection failure does not invalidate the prior verified text.
+        if (previous.view.awaitingPublication && !liveStopped(next) && next.document === null)
+          return { round, view: { ...previous.view, connection: next.connection } };
+        return { round, view: next };
+      });
+    } });
+  }, [documentId, current, ended, round]);
   // D-118: once the session has ended in this browser the text is gone from the page.
-  return { view: ended ? { ...INITIAL, connection: "signedOut" as const } : view, current };
+  const shown: Reading = ended ? { ...INITIAL, connection: "signedOut" } : view;
+  return { view: shown, current, resumeReturnedWork };
 }
 
 export type LiveTextProps = {
@@ -154,17 +175,18 @@ export type LiveTextProps = {
   /** The teacher's selection, to comment on it (B-10). Handlers never enter the markup. */
   onSelect?: () => void;
   /** The app host supplies its rich v4 renderer inside the verified live sheet. */
-  renderV4?: (document: CanonicalDocumentV4, marks: readonly TextRange[]) => ReactNode;
+  renderV4?: (document: CanonicalDocumentV4Plus, marks: readonly TextRange[]) => ReactNode;
   /** The app host's read-only editor sheet for a text of any version (dio 0); before `renderV4` and the blocks here. */
   renderText?: (document: LiveTextDocument, marks: readonly TextRange[]) => ReactNode;
   /** The workspace shell already contains the status and the shared sheet theme switch. */
   controlsInShell?: boolean;
+  pendingReturnNote?: string;
   /** The teacher's page only: the age line beside the connection (the student's own view of it never says "student"). */
   showAge?: boolean;
 };
 
 /** The connection line, the sheet with the text, and the note beside a shown text. */
-export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false, showAge = false }: LiveTextProps) {
+export default function LiveText({ view, marks, heading, textRef, onSelect, renderV4, renderText, controlsInShell = false, pendingReturnNote, showAge = false }: LiveTextProps) {
   const stopped = liveStopped(view);
   // DAN-332: the submitted revision is never labelled live, and once shown it
   // keeps its label through this page's own failed requests (#826 A5).
@@ -178,7 +200,7 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
       h(Block, { key: node.id, node, ranges: marks.filter((r) => r.nodeId === node.id), doc });
     // Consecutive bullet items are one list, quote paragraphs one block quote (E1).
     // A v3 block has the same four types; only its children differ, which Block reads.
-    text = renderText ? renderText(doc, marks) : doc.schemaVersion === 4
+    text = renderText ? renderText(doc, marks) : doc.schemaVersion === 4 || doc.schemaVersion === 5
       ? (renderV4 ? renderV4(doc, marks) : commentBlocks(doc).map(block))
       : blockRuns(doc.nodes as readonly DocumentNode[]).map((run) =>
         run.kind === "list" ? h("ul", { key: run.items[0]!.id }, ...run.items.map(block))
@@ -205,6 +227,6 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
         }, text)),
     }),
     // The note speaks about a shown text, so it stands only beside one.
-    !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : t.note) : null,
+    !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : pendingReturnNote ?? t.note) : null,
   );
 }

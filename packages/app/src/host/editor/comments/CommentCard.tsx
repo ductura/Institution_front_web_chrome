@@ -1,17 +1,18 @@
 "use client";
 
-// ED-98 (prototype text2.js `#t2card`, INVENTAR „Kartica komentara”): up to 1050 px a tap on a comment
+// ED-98 (prototype text2.js `#t2card`, INVENTAR „Kartica komentara”): up to the panel drawer (1160 px) a tap on a comment
 // in the text opens a card at the bottom of the screen: who wrote it, its kind, "i od N" or "riješeno",
 // the text with the last two replies, ‹ › through the open comments, "Odgovori" (the Comments card in
 // the panel) and "Riješeno" / "Otvori ponovno" while the work can be written. Esc closes it.
 // The host reads the comments over the same port as the panel and lights their places in the text.
 import { Button, PillTag } from "@ductura/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
+import { watchReviewUpdates } from "@/components/review-updates";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
-import { useLocalEditor } from "@/components/editor/LocalDocument";
+import { useLocalEditor, useLocalSignedOut } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import { anchorRange, commentHighlightKey, commentHighlightPlugin } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 
@@ -19,6 +20,7 @@ import { COMMENT_CARD_EVENT, cardFits, cardPosition, commentAt } from "./comment
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
 import { abilities, type Comment } from "./model";
+import { feedKey, type StudentFeed } from "./student-feed";
 import { commentsPort } from "./port";
 
 /** The open comments placed in the text, in the order of the text. */
@@ -72,9 +74,17 @@ export function CommentCard({ comment, comments, submitted, busy, onClose, onSte
 }
 
 /** Mounted beside the marks host, inside the work's editor: highlights and the card. */
-export function CommentCardHost({ documentId, session }: { documentId: string; session: SessionMark | null }) {
+type CardProps = { feed?: StudentFeed; documentId: string; session: SessionMark | null };
+
+export function CommentCardHost(props: CardProps) {
+  if (useLocalSignedOut()) return null;
+  return <SessionCard key={feedKey(props.documentId, props.session)} {...props} />;
+}
+
+function SessionCard({ feed, documentId, session }: CardProps) {
   const editor = useLocalEditor();
-  const [sourceComments, setSourceComments] = useState<readonly Comment[]>([]);
+  const key = feedKey(documentId, session);
+  const [source, setSource] = useState<{ comments: readonly Comment[]; anchorOf: ReturnType<typeof commentsPort>["anchorOf"] } | null>(null);
   // Once typing pauses: the lit places follow the text by themselves (the plugin maps them), and lighting them again
   // after every letter sent one more transaction per letter (Daniel 7. 12.: letters lagged).
   const doc = useSettledDoc(editor);
@@ -84,32 +94,51 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
-  useEffect(() => {
-    const watch = watchSessionEnd(tag === null ? null : { tag, at }, () => setActiveId(null));
+  const clear = useCallback(() => { setSource(null); setActiveId(null); }, []);
+  useLayoutEffect(() => {
+    const watch = watchSessionEnd(tag === null ? null : { tag, at }, clear);
     watchRef.current = watch;
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
-  }, [tag, at]);
-  const port = useMemo(() => commentsPort({
-    current: () => !(watchRef.current?.ended() ?? false),
-  }), []);
+  }, [tag, at, clear]);
+  const current = useCallback(() => watchRef.current !== null && !watchRef.current.ended(), []);
+  const port = useMemo(() => commentsPort({ current }), [current]);
   // The port remembers anchors by their original place object. Project new places without replacing those keys.
   const comments = useMemo(() => {
-    if (!doc) return sourceComments;
-    return sourceComments.map((comment) => {
-      const anchor = port.anchorOf(comment.place);
+    if (!source || !doc) return [];
+    return source.comments.map((comment) => {
+      const anchor = source.anchorOf(comment.place);
       const range = anchor && anchorRange(doc, anchor);
-      return range ? { ...comment, place: { ...comment.place, ...range, lost: false } } : comment;
+      return range ? { ...comment, place: { ...comment.place, ...range, lost: false } } : { ...comment, place: { ...comment.place, lost: true } };
     });
-  }, [doc, port, sourceComments]);
+  }, [doc, source]);
 
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const read = useCallback(async () => {
-    let out;
-    try { out = await port.read(documentId); } catch { out = null; }
-    if (alive.current && out?.kind === "ready") setSourceComments(out.comments);
-  }, [port, documentId]);
-  useEffect(() => { if (editor && !editor.isDestroyed) void read(); }, [editor, read]);
+  const updates = useRef<ReturnType<typeof watchReviewUpdates> | null>(null);
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    const sync = () => {
+      if (!current()) return;
+      const panel = feed?.snapshot();
+      if (panel?.key === key) {
+        updates.current?.stop();
+        updates.current = null;
+        if (panel.load.kind === "ready") setSource({ comments: panel.load.comments, anchorOf: panel.anchorOf });
+        else if (panel.load.kind === "forbidden" || panel.load.kind === "signedOut") clear();
+        return;
+      }
+      updates.current ??= watchReviewUpdates({
+        current,
+        intervalMs: 15_000,
+        read: () => port.read(documentId),
+        receive: (result) => {
+          if (result.kind === "ready") setSource({ comments: result.comments, anchorOf: port.anchorOf });
+          else if (result.kind !== "unavailable") clear();
+        },
+      });
+    };
+    const unsubscribe = feed?.subscribe(sync);
+    sync();
+    return () => { unsubscribe?.(); updates.current?.stop(); updates.current = null; };
+  }, [editor, port, documentId, current, clear, feed, key]);
 
   // The places of the open comments, lit in the text (the same decoration the marks host reads).
   useEffect(() => {
@@ -121,6 +150,8 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
   useEffect(() => {
     if (!editor || editor.isDestroyed || editor.state.doc !== doc || !commentHighlightKey.get(editor.state)) return;
     const ranges = openInText(comments).map((c) => ({ from: c.place.from, to: c.place.to }));
+    const placed = commentHighlightKey.getState(editor.state)?.find();
+    if (placed?.length === ranges.length && placed.every((item, i) => item.from === ranges[i]!.from && item.to === ranges[i]!.to)) return;
     editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, ranges).setMeta("addToHistory", false));
   }, [editor, doc, comments]);
 
@@ -161,12 +192,23 @@ export function CommentCardHost({ documentId, session }: { documentId: string; s
     }, 60);
   };
   const resolve = async (resolved: boolean) => {
-    if (busy) return;
+    if (busy || !editor.isEditable || !current()) return;
     setBusy(true);
-    try { await port.setResolved(documentId, active.id, resolved); } catch { /* the list read next says what holds */ }
-    if (!alive.current) return;
+    try {
+      const result = await port.setResolved(documentId, active.id, resolved);
+      if (result.kind === "signedOut") {
+        const panel = feed?.snapshot();
+        if (panel?.key === key) panel.onSessionEnd();
+        updates.current?.stop();
+        clear();
+        return;
+      }
+    } catch { /* the list read next says what holds */ }
+    if (!current()) return;
     setBusy(false);
-    await read();
+    const panel = feed?.snapshot();
+    if (panel?.key === key) panel.refresh();
+    else await updates.current?.refresh();
   };
   return <CommentCard comment={active} comments={comments} submitted={!editor.isEditable} busy={busy}
     onClose={close} onStep={step} onReply={reply} onResolve={(r) => void resolve(r)} />;

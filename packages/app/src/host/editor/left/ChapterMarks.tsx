@@ -7,6 +7,8 @@
 import { useState } from "react";
 
 import { loadNotes, notesKey, openTodos, type NoteStorage } from "../assist/work-notes";
+import type { StudentFeed } from "../comments/student-feed";
+import { useChapterComments } from "./chapter-comments";
 import { defaultState, parseStates, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
 import { useDeviceChange, useDeviceValue, useWorkSnapshot } from "./use-left";
@@ -21,9 +23,12 @@ export function chapterMarks(set: ChapterState | undefined, words: number, open:
   return { state: set ?? defaultState(words), fix: Math.max(0, open) };
 }
 
-/** `show` (ED-37) follows "U retku poglavlja": the state dot and "za popraviti" can each be switched off. */
-export function ChapterMarks({ workId, headingId, words, show = { status: true, flags: true } }: {
-  workId: string; headingId: string; words: number; show?: { status: boolean; flags: boolean };
+/**
+ * `show` (ED-37) follows "U retku poglavlja": the state dot and "za popraviti" can each be switched off.
+ * `feed`: the Mentor tab's list; the open comments on the chapter's text count as "za popraviti" too (sample `linked`).
+ */
+export function ChapterMarks({ workId, headingId, words, show = { status: true, flags: true }, feed }: {
+  workId: string; headingId: string; words: number; show?: { status: boolean; flags: boolean }; feed?: StudentFeed;
 }) {
   const [states] = useDeviceValue("states", workId, parseStates, {});
   const [notes, setNotes] = useState(() => loadNotes(noteStorage(), workId));
@@ -31,10 +36,11 @@ export function ChapterMarks({ workId, headingId, words, show = { status: true, 
   // Prototype `flagsOf`: the marks left in the text count as "za popraviti" next to the student's own tasks.
   const snap = useWorkSnapshot();
   const holes = snap.holes[snap.headings.findIndex((h) => h.id === headingId)] ?? 0;
-  const marks = chapterMarks(states[headingId], words, openTodos(notes, headingId).length + holes);
+  const comments = useChapterComments(feed, headingId);
+  const marks = chapterMarks(states[headingId], words, openTodos(notes, headingId).length + holes + comments);
   return (
     <span className={styles.marks} data-chapter-marks="">
-      {show.flags && marks.fix > 0 && <small className={styles.fix}>{t.chapter.toFix(marks.fix)}</small>}
+      {show.flags && marks.fix > 0 && <small className={styles.fix} data-fix={marks.fix}>{t.chapter.toFix(marks.fix)}</small>}
       {show.status && <span className={styles.dot} data-state={marks.state} role="img" aria-label={t.chapter.stateOf(t.chapter.states[marks.state])} title={t.chapter.stateOf(t.chapter.states[marks.state])} />}
     </span>
   );

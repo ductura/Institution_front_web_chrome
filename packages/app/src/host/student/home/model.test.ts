@@ -7,10 +7,10 @@ import type { MyCourse } from "../read/assignments";
 import { normalizeCode as enrollRule } from "../enrol/enroll";
 import { CODE_MAX, cleanCode } from "../enrol/code";
 import { codeFromQuery } from "../enrol/model";
-import { continueRow, coursesWithoutTask, deadlineTag, sections, enrollRoute, flatRows, kindOf, nearTag, normalizeCode, rowAction, rowRoute, extensionLine, submittedText, type TaskRow } from "./model";
+import { continueRow, coursesWithoutTask, deadlineTag, sections, enrollRoute, flatRows, kindOf, nearTag, nextDeadline, normalizeCode, rowAction, rowRoute, extensionLine, submittedText, type TaskRow } from "./model";
 
 const NOW = Date.parse("2026-11-20T10:00:00Z");
-const A = { id: "a1", title: "Esej o izmišljenoj temi", dueAt: "2026-11-23T10:00:00Z", noticeFirst: false };
+const A = { id: "a1", title: "Esej o oglednoj temi", dueAt: "2026-11-23T10:00:00Z", noticeFirst: false };
 const COURSES: MyCourse[] = [
   { id: "c1", name: "Kolegij A", assignments: [
     { ...A, workType: "essay" },
@@ -47,6 +47,12 @@ describe("E-2 rows", () => {
     expect(continueRow(rows)?.id).toBe("a4");
     expect(continueRow(flatRows(COURSES, new Map()))).toBeNull();
   });
+  it("marks a row unknown only when the states read did not answer and the kind is not otherwise known (DIZ-ZADACI-STATUS)", () => {
+    const unknown = flatRows(COURSES, null);
+    expect(unknown.map((r) => [r.id, r.unknown ?? false])).toEqual([["a1", true], ["a2", false], ["a3", true], ["a4", true]]);
+    expect(flatRows(COURSES, new Map()).some((r) => r.unknown === true)).toBe(false);
+    expect("unknown" in flatRows(COURSES, new Map())[0]!).toBe(false);
+  });
 });
 
 describe("deadline tag", () => {
@@ -63,21 +69,39 @@ describe("deadline tag", () => {
 
 describe("routes and code", () => {
   it("opens a row as the prototype's R-9", () => {
-    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/rad/a%2F1");
-    expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/zadatak/a1");
-    expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/rad/a1");
-    expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/rad/a1");
+    expect(rowRoute({ id: "a/1", kind: "predano" })).toBe("/student/radni-prostor/a%2F1/predaja/potvrda");
+    expect(rowRoute({ id: "a1", kind: "obavijest" })).toBe("/student/zadatak/a1");
+    expect(rowRoute({ id: "a1", kind: "rad" })).toBe("/student/radni-prostor/a1");
+    expect(rowRoute({ id: "a1", kind: "zadatak" })).toBe("/student/radni-prostor/a1");
   });
   it("labels the buttons as btn()", () => {
-    expect(rowAction("predano")).toEqual({ label: "Otvori rad", primary: false });
-    expect(rowAction("obavijest")).toEqual({ label: "Pročitaj upute", primary: false });
-    expect(rowAction("rad")).toEqual({ label: "Otvori rad", primary: true });
+    expect(rowAction("predano")).toEqual({ label: "Potvrda", primary: false });
+    expect(rowAction("obavijest")).toEqual({ label: "Pročitaj obavijest", primary: false });
+    expect(rowAction("rad")).toEqual({ label: "Nastavi", primary: true });
     expect(rowAction("zadatak")).toEqual({ label: "Otvori zadatak", primary: true });
+  });
+  it("DIZ-ZADACI-SREDINA: an unknown state promises neither \"Nastavi\" nor \"Potvrda\"", () => {
+    expect(rowAction("rad", true)).toEqual({ label: "Otvori zadatak", primary: true });
+    expect(rowAction("predano", true)).toEqual({ label: "Otvori zadatak", primary: true });
+    expect(rowAction("obavijest", true)).toEqual({ label: "Pročitaj obavijest", primary: false });
+  });
+  it("DIZ-ZADACI-SREDINA: \"Sljedeći rok\" is the nearest deadline still ahead, never a passed or submitted one", () => {
+    const now = Date.parse("2026-12-13T12:00:00Z");
+    const row = (id: string, kind: TaskRow["kind"], dueAt: string, unknown?: boolean) => ({ id, kind, dueAt, unknown } as TaskRow);
+    const rows = [
+      row("late", "rad", "2026-12-12T12:00:00Z", true),
+      row("done", "predano", "2026-12-13T13:00:00Z"),
+      row("far", "zadatak", "2026-12-20T12:00:00Z"),
+      row("near", "obavijest", "2026-12-14T12:00:00Z"),
+      row("bad", "zadatak", "not a date"),
+    ];
+    expect(nextDeadline(rows, now)?.id).toBe("near");
+    expect(nextDeadline([rows[0]!, rows[1]!, rows[4]!], now)).toBeNull();
   });
   it("carries the code to E-5 trimmed and in capitals (R-10)", () => {
     expect(normalizeCode("  ab-12 ")).toBe("AB12");
-    expect(enrollRoute(" abc12345 ")).toBe("/upis?kod=ABC12345");
-    expect(enrollRoute("   ")).toBe("/upis");
+    expect(enrollRoute(" abc12345 ")).toBe("/student/upis-u-kolegij?kod=ABC12345");
+    expect(enrollRoute("   ")).toBe("/student/upis-u-kolegij");
   });
 });
 
@@ -125,8 +149,8 @@ describe("P-11 one code rule (E-5b)", () => {
     }
   });
   it("carries a clean code from the home card to E-5", () => {
-    expect(enrollRoute("kol-d-2026")).toBe("/upis?kod=KOLD2026");
-    expect(enrollRoute(" - ")).toBe("/upis");
+    expect(enrollRoute("kol-d-2026")).toBe("/student/upis-u-kolegij?kod=KOLD2026");
+    expect(enrollRoute(" - ")).toBe("/student/upis-u-kolegij");
     expect(CODE_MAX).toBe(32);
   });
 });
@@ -151,11 +175,21 @@ describe("P-4 urgency and order", () => {
       ["uskoro", ["a1"]], ["kasnije", ["a2", "a3"]], ["predano", ["a4"]],
     ]);
   });
-  it("puts a passed deadline into Uskoro, first, and leaves empty sections out", () => {
+  it("puts a passed deadline into its own first section, Rok prošao (DIZ-ROK-PROSAO), and leaves empty sections out", () => {
+    const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
+    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], new Map()), NOW);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["prosao", ["x"]], ["uskoro", ["a1"]]]);
+  });
+  it("never puts a row whose state is not known among the passed ones (DIZ-ZADACI-STATUS)", () => {
     const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
     const groups = sections(flatRows([{ id: "c", name: "K", assignments: [A, late] }], null), NOW);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]!.rows.map((r) => r.id)).toEqual(["x", "a1"]);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["uskoro", ["x", "a1"]]]);
+  });
+  it("a submitted row with a passed deadline stays in Predano and a broken date stays in Kasnije", () => {
+    const late = { id: "x", title: "Zakašnjeli", dueAt: "2026-11-01T10:00:00Z", noticeFirst: false };
+    const broken = { id: "y", title: "Bez roka", dueAt: "?", noticeFirst: false };
+    const groups = sections(flatRows([{ id: "c", name: "K", assignments: [late, broken] }], new Map([["x", "submitted" as const]])), NOW);
+    expect(groups.map((g) => [g.key, g.rows.map((r) => r.id)])).toEqual([["kasnije", ["y"]], ["predano", ["x"]]]);
   });
   it("order kolegij is the read's own order and nothing is lost or doubled", () => {
     const rows = flatRows(COURSES, new Map([["a1", "submitted" as const]]));
@@ -182,10 +216,10 @@ describe("STU-R07 one primary button per row", () => {
     expect(rowAction("zadatak")).toEqual({ label: "Otvori zadatak", primary: true });
   });
 
-  it("a started work keeps its own \"Otvori rad\"", () => {
+  it("a started work says \"Nastavi\" (DIZ-ZADACI-SREDINA)", () => {
     const rows = flatRows(COURSES, new Map([["a1", "in_progress"]]));
     expect(rows.find((row) => row.id === "a1")?.kind).toBe("rad");
-    expect(rowAction("rad").label).toBe("Otvori rad");
+    expect(rowAction("rad").label).toBe("Nastavi");
   });
 });
 

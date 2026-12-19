@@ -7,6 +7,11 @@ describe("checkSetting", () => {
   it("accepts a setting the contract allows and turns the sizes into numbers", () => {
     expect(checkSetting(draft)).toEqual({ ok: true, value: { enabled: true, minSize: 2, maxSize: 4, formation: "teacher_assigned" } });
   });
+  it.each(["separate_parts", "shared_document"] as const)("keeps the existing %s document mode while editing another setting", (documentMode) => {
+    const current = { ...DEFAULT_SETTING, enabled: true, documentMode };
+    expect(checkSetting({ ...draftOf(current), maxSize: "5" })).toEqual({ ok: true, value: { ...current, maxSize: 5 } });
+    expect(sameSetting(current, { ...current, documentMode: documentMode === "shared_document" ? "separate_parts" : "shared_document" })).toBe(false);
+  });
   it("refuses a minimum above the maximum (the server refuses it too)", () => {
     expect(checkSetting({ ...draft, minSize: "5", maxSize: "3" })).toEqual({ ok: false, field: "minSize", error: "minAboveMax" });
   });

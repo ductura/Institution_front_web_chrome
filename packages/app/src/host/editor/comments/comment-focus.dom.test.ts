@@ -38,7 +38,7 @@ describe("a comment clicked in the text (ED-119)", () => {
     expect(takeCommentFocus(7000)).toBeNull();
   });
 
-  it("opens Komentari on a computer and the card up to 1050 px", () => {
+  it("opens Komentari on a computer and the card up to the panel drawer (1160 px)", () => {
     const seen: string[] = [];
     const panel = (e: Event) => seen.push(`panel:${requestedPanel(e)}`);
     const focus = (e: Event) => seen.push(`focus:${cardPosition(e)}`);

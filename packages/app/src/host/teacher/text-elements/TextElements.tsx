@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import { blockRuns } from "@/components/shell/manuscript-blocks";
-import { buildElements, type Block, type Elements, type Piece } from "./model";
+import type { Block, Elements, Piece } from "./model";
 import { textElementsMessages as text } from "./messages.hr";
 import styles from "./TextElements.module.css";
 
@@ -54,5 +54,3 @@ export function TextElementsView({ elements }: { elements: Elements }) {
     </>
   );
 }
-
-export { buildElements };

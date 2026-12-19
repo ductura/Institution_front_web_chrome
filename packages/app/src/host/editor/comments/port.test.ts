@@ -46,7 +46,7 @@ describe("commentsPort over src/client/comments", () => {
     const route = fakeRoute({ versions: [{ kind: "checkpoint", revision: 1 }, { kind: "submission", revision: 2 }, { kind: "checkpoint", revision: 3 }], due: { round: 2, revisionDueAt: null, returnedAt: "2026-12-01T09:00:00.000Z" } });
     const port = commentsPort({ options: route.options, withRounds: true });
     await port.read("doc-demo-1");
-    const answer = await port.reply("doc-demo-1", T2, "Izmišljeni odgovor.");
+    const answer = await port.reply("doc-demo-1", T2, "Ogledni odgovor.");
     if (answer.kind !== "ok") throw new Error("not ok");
     expect(answer.comment.round).toBe(2);
   });

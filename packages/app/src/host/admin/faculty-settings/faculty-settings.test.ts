@@ -57,11 +57,11 @@ describe("Postavke fakulteta: obrasci i postavka završnih radova", () => {
 
 describe("Postavke fakulteta: rute i tekst", () => {
   it("samo administrator vidi postavke i asistenta, a „Moja prava” svaki prijavljeni račun", () => {
-    for (const path of ["/ustanova/postavke", "/ustanova/postavke/asistent"]) {
+    for (const path of ["/ustanova/postavke-fakulteta", "/ustanova/postavke-fakulteta/asistent"]) {
       const page = PAGES.find((p) => p.path === path)!;
       expect(resolve(path, "admin")).toEqual({ kind: "page", page });
-      expect(resolve(path, "teacher")).toEqual({ kind: "redirect", to: "/nastavnik" });
-      expect(resolve(path, "student")).toEqual({ kind: "redirect", to: "/zadaci" });
+      expect(resolve(path, "teacher")).toEqual({ kind: "redirect", to: "/nastavnik/moji-kolegiji" });
+      expect(resolve(path, "student")).toEqual({ kind: "redirect", to: "/student/moji-zadaci" });
     }
     for (const role of ["admin", "teacher", "student"] as const) expect(resolve("/moja-prava", role).kind).toBe("page");
   });

@@ -25,3 +25,47 @@ describe("orderedListNumbers (contract v4 §2.2)", () => {
     expect(orderedListNumbers([])).toEqual([]);
   });
 });
+
+describe("orderedListNumbers with levels (document v5, ED-OGL-POPISI)", () => {
+  const at = (level: number, type = "orderedItem") => (level === 0 ? { type } : { type, level });
+  const levels = { levels: true };
+
+  it("numbers each level on its own: 1. / a) / i.", () => {
+    expect(orderedListNumbers([at(0), at(1), at(1), at(2), at(2), at(0)], levels)).toEqual([
+      "1.", "a)", "b)", "i.", "ii.", "2.",
+    ]);
+  });
+
+  it("restarts a sublevel when its parent level goes on", () => {
+    expect(orderedListNumbers([at(0), at(1), at(1), at(0), at(1)], levels)).toEqual(["1.", "a)", "b)", "2.", "a)"]);
+    expect(orderedListNumbers([at(0), at(1), at(2), at(1), at(2)], levels)).toEqual(["1.", "a)", "i.", "b)", "i."]);
+  });
+
+  it("numbers a jump from 1, and keeps the outer count across it", () => {
+    expect(orderedListNumbers([at(0), at(2), at(0)], levels)).toEqual(["1.", "i.", "2."]);
+    expect(orderedListNumbers([at(2), at(1)], levels)).toEqual(["i.", "a)"]);
+  });
+
+  it("a bullet item ends the numbered run of its own level only", () => {
+    expect(orderedListNumbers([at(0), at(1, "bulletItem"), at(0)], levels)).toEqual(["1.", null, "2."]);
+    expect(orderedListNumbers([at(0), at(0, "bulletItem"), at(0)], levels)).toEqual(["1.", null, "1."]);
+    expect(orderedListNumbers([at(1), at(1, "bulletItem"), at(1)], levels)).toEqual(["a)", null, "a)"]);
+  });
+
+  it("any other block ends every level", () => {
+    expect(orderedListNumbers([at(0), at(1), para, at(1), at(0)], levels)).toEqual(["1.", "a)", null, "a)", "1."]);
+  });
+
+  it("counts past z and past iii", () => {
+    const deep = orderedListNumbers(Array.from({ length: 28 }, () => at(1)), levels);
+    expect(deep.slice(24)).toEqual(["y)", "z)", "aa)", "ab)"]);
+    const roman = orderedListNumbers(Array.from({ length: 9 }, () => at(2)), levels);
+    expect(roman).toEqual(["i.", "ii.", "iii.", "iv.", "v.", "vi.", "vii.", "viii.", "ix."]);
+  });
+
+  it("a document without levels numbers exactly as v4", () => {
+    const flat = [item, item, para, item, { type: "bulletItem" }, item];
+    expect(orderedListNumbers(flat, levels)).toEqual(orderedListNumbers(flat));
+    expect(orderedListNumbers(flat)).toEqual(["1.", "2.", null, "1.", null, "1."]);
+  });
+});

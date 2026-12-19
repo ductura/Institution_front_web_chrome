@@ -12,7 +12,7 @@ import { WorkPlan } from "./WorkPlan";
 
 const ORIGIN = "https://ductura.example.invalid";
 const DOC = "00000000-0000-4000-8000-00000000f201";
-const STUDENT_SAID = { id: "00000000-0000-4000-8000-00000000f301", senderRole: "student", text: "Izmišljeno pitanje o uvodu.", createdAt: "2026-11-24T09:00:00.000Z" };
+const STUDENT_SAID = { id: "00000000-0000-4000-8000-00000000f301", senderRole: "student", text: "Ogledno pitanje o uvodu.", createdAt: "2026-11-24T09:00:00.000Z" };
 
 type Seen = { method: string; path: string; body: unknown };
 
@@ -21,7 +21,7 @@ function serve(post: { status: number; body?: unknown }) {
   const json = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), {
     status, headers: body === undefined ? {} : { "content-type": "application/json" },
   });
-  vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/aplikacija/nastavnik/mentorstva` });
+  vi.stubGlobal("location", { origin: ORIGIN, href: `${ORIGIN}/aplikacija/nastavnik/radovi-uz-mentora` });
   vi.stubGlobal("fetch", async (url: string | URL | Request, init?: RequestInit) => {
     const path = new URL(String(url), ORIGIN).pathname;
     const method = init?.method ?? "GET";
@@ -39,7 +39,7 @@ async function mount() {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(h(WorkPlan, { documentId: DOC, name: "Lana Izmišljena", title: "Izmišljeni rad", base: "web", onSignedOut: () => {}, records: async () => [] }));
+    root!.render(h(WorkPlan, { documentId: DOC, name: "Lana Ogledna", title: "Ogledni rad", base: "web", onSignedOut: () => {}, records: async () => [] }));
   });
   for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   return host;
@@ -64,15 +64,15 @@ afterEach(() => {
 
 describe("WorkPlan messages (F4-MEN-R02)", () => {
   it("shows the student's message and the mentor's reply only after the server keeps it", async () => {
-    const reply = { id: "00000000-0000-4000-8000-00000000f302", senderRole: "teacher", text: "Izmišljeni odgovor.", createdAt: "2026-11-24T10:00:00.000Z" };
+    const reply = { id: "00000000-0000-4000-8000-00000000f302", senderRole: "teacher", text: "Ogledni odgovor.", createdAt: "2026-11-24T10:00:00.000Z" };
     const seen = serve({ status: 201, body: reply });
     const host = await mount();
     expect(host.textContent).toContain(m.count.replace("{total}", "1"));
-    expect(host.textContent).toContain("Izmišljeno pitanje o uvodu.");
+    expect(host.textContent).toContain("Ogledno pitanje o uvodu.");
     expect(host.textContent).toContain(m.sender.student);
     expect(host.querySelector("textarea")?.labels?.[0]?.textContent).toContain(m.label.teacher);
-    await send(host, "  Izmišljeni odgovor.  ");
-    expect(seen.filter((s) => s.method === "POST")).toEqual([{ method: "POST", path: `/api/v1/works/${DOC}/messages`, body: { text: "Izmišljeni odgovor." } }]);
+    await send(host, "  Ogledni odgovor.  ");
+    expect(seen.filter((s) => s.method === "POST")).toEqual([{ method: "POST", path: `/api/v1/works/${DOC}/messages`, body: { text: "Ogledni odgovor." } }]);
     expect(host.textContent).toContain(m.sender.teacher);
     expect(host.textContent).toContain(m.count.replace("{total}", "2"));
   });
@@ -80,11 +80,11 @@ describe("WorkPlan messages (F4-MEN-R02)", () => {
   it("a refused or unknown answer keeps the draft and adds nothing", async () => {
     const seen = serve({ status: 503, body: { error: "unavailable", code: "unavailable" } });
     const host = await mount();
-    await send(host, "Izmišljeni odgovor.");
+    await send(host, "Ogledni odgovor.");
     expect(seen.filter((s) => s.method === "POST")).toHaveLength(1);
     expect(host.textContent).toContain(m.failed);
     expect(host.textContent).toContain(m.count.replace("{total}", "1"));
-    expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Izmišljeni odgovor.");
+    expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Ogledni odgovor.");
   });
 
   it("a blank message is not sent", async () => {

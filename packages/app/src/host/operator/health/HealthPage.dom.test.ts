@@ -1,0 +1,161 @@
+// @vitest-environment jsdom
+// "Stanje sustava" as it runs in the browser: react-dom/client over a stubbed fetch with invented answers.
+import axe from "axe-core";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { SessionRole } from "../../../../../../src/client/api.ts";
+import { PAGES, SYSTEM_HEALTH, type Page } from "../../../routes";
+import { HostContext } from "../../context";
+import HealthPage from "./HealthPage";
+import { healthMessages as t } from "./messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const health = { status: "ok", state: "ok", apiVersion: "1.154.0", serverVersion: "1.154.0", minClientVersion: "0.1.0" };
+const ready = { status: "ready", capabilities: { database: "ok", storage: "ok", signing: "ok", queue: "ok" } };
+
+function stub(healthResponse: () => Response | Promise<Response>, readyResponse: () => Response = () => Response.json(ready)) {
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    return url.endsWith("/ready") ? readyResponse() : healthResponse();
+  });
+}
+
+async function mount(settled = true, role: "admin" | "teacher" | null = null, accounts: readonly SessionRole[] = ["network_engineer"]) {
+  const page = PAGES.find((p) => p.path === SYSTEM_HEALTH) as Page;
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => {
+    root!.render(createElement(HostContext.Provider, { value: { base: "/aplikacija", page, role, institution: null, accounts } }, createElement(HealthPage)));
+  });
+  if (settled) await settle();
+}
+
+afterEach(() => {
+  act(() => root?.unmount());
+  host?.remove();
+  root = null; host = null;
+  vi.unstubAllGlobals();
+});
+
+const audit = async () => {
+  const r = await axe.run(host!, { rules: { region: { enabled: false }, "color-contrast": { enabled: false } } });
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+};
+
+describe("Stanje sustava, inačice", () => {
+  it("učitavanje: kartica je zauzeta, još nema tablice", async () => {
+    stub(() => new Promise<Response>(() => {}));
+    await mount(false);
+    expect(host!.querySelector("table")).toBeNull();
+    await audit();
+  });
+
+  it("očekivani par: redak aplikacije bez upozorenja, axe bez nalaza", async () => {
+    stub(() => Response.json(health));
+    await mount();
+    expect(host!.textContent).toContain(t.webVersion);
+    expect(host!.textContent).not.toContain(t.versionWarnings.clientTooOld);
+    await audit();
+  });
+
+  it("neočekivani par: upozorenje riječju", async () => {
+    stub(() => Response.json({ ...health, minClientVersion: "9.0.0", apiVersion: "2.0.0" }));
+    await mount();
+    expect(host!.textContent).toContain(t.versionWarnings.clientTooOld);
+    expect(host!.textContent).toContain(t.versionWarnings.apiMajorDiffers);
+    await audit();
+  });
+
+  it("poslužitelj ne javlja inačice: kaže da ne može usporediti, ne tvrdi da je u redu", async () => {
+    stub(() => Response.json({ status: "ok", state: "ok" }));
+    await mount();
+    expect(host!.textContent).toContain(t.versionWarnings.cannotCompare);
+  });
+
+  it("odbijeno (403) i greška: poruka s ponovnim pokušajem, ne prazna tablica", async () => {
+    for (const status of [403, 500]) {
+      stub(() => Response.json({ code: "forbidden" }, { status }));
+      await mount();
+      expect(host!.textContent).toContain(t.unavailable);
+      expect(host!.querySelector("table")).toBeNull();
+      expect([...host!.querySelectorAll("button")].some((b) => b.textContent === t.retry)).toBe(true);
+      await audit();
+      act(() => root?.unmount()); host!.remove();
+    }
+  });
+});
+
+// OP-EKRAN-STANJE: the former topology page is a section here; these replace its checks one for one.
+describe("Stanje sustava, sastavnice", () => {
+  const parts = () => [...host!.querySelectorAll('[data-e2="health-parts"] > li')];
+  const part = (label: string) => parts().find((li) => li.querySelector("p")?.textContent === label)!;
+
+  it("prikazuje svih sedam sastavnica sa stanjem riječju i ovisnostima, prolazi axe", async () => {
+    stub(() => Response.json(health), () => Response.json({ status: "ready", capabilities: { database: "ok", storage: "ok", signing: "nedostupno", queue: "nije_konfigurirano" } }));
+    await mount();
+    expect(parts().length).toBe(7);
+    expect(part(t.parts.signing).textContent).toContain("Nedostupno");
+    expect(part(t.parts.queue).textContent).toContain("Nije postavljeno");
+    expect(part(t.parts.aai).textContent).toContain("Nije provjereno");
+    expect(part(t.parts.srv).textContent).toContain(`Ovisi o: ${t.parts.database}`);
+    expect(host!.textContent).toMatch(/\d od 7/);
+    await audit();
+  });
+
+  it("503 na /ready: upozorenje (role=alert), ukupno „Nije spreman” i baza ne „radi”", async () => {
+    stub(() => Response.json(health), () => Response.json({ code: "unavailable" }, { status: 503 }));
+    await mount();
+    expect(host!.querySelector('[role="alert"]')?.textContent).toContain(t.notReady);
+    expect(host!.textContent).toContain(t.board.notReady);
+    expect(part(t.parts.database).textContent).not.toContain("Radi");
+    await audit();
+  });
+
+  it("neuspjelo čitanje nema kartica sastavnica", async () => {
+    stub(() => Response.json({}, { status: 500 }));
+    await mount();
+    expect(parts().length).toBe(0);
+  });
+});
+
+describe("Stanje sustava, prekidač aplikacije (OPER-PREKIDAC)", () => {
+  const link = () => host!.querySelector('[data-e2="app-switch-link"]');
+  const remount = async (role: "admin" | "teacher" | null, accounts: readonly SessionRole[]) => {
+    act(() => root?.unmount());
+    host?.remove();
+    await mount(true, role, accounts);
+  };
+
+  it("operater ima poveznicu na prekidač i kad čitanje ne uspije; administrator fakulteta je nema", async () => {
+    stub(() => new Response(null, { status: 503 }));
+    await mount();
+    expect(link()?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
+    await remount("admin", ["institution_admin"]);
+    expect(link()).toBeNull();
+  });
+
+  it("poveznica slijedi ovlast računa, ne ulogu ljuske: operater koji je i nastavnik je ima", async () => {
+    stub(() => Response.json(health));
+    // parseSession gives such an account the shell role "teacher"; the switch page still admits it (APP_SWITCH_ACCOUNTS).
+    await remount("teacher", ["teacher", "network_engineer"]);
+    expect(link()?.getAttribute("href")).toBe("/aplikacija/operater/prekidac-aplikacije");
+    await audit();
+  });
+
+  it("bez ovlasti nema poveznice ni kad uloga ljuske izostaje: nastavnik, administrator fakulteta, račun bez vrste", async () => {
+    stub(() => Response.json(health));
+    await remount("teacher", ["teacher"]);
+    expect(link()).toBeNull();
+    await remount("admin", ["institution_admin", "teacher"]);
+    expect(link()).toBeNull();
+    await remount(null, []);
+    expect(link()).toBeNull();
+  });
+});

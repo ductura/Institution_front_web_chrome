@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { announcement, badgeText, bundleEntries, daysUntil, groupEntries, groupOf, NotificationBell } from "./index";
 import { labels } from "./notification-labels.fixture";
 
-const entry = (id: string, read: boolean) => ({ id, text: "Novi komentar na radu", when: "3. 11. 2026.", read, href: `/rad/${id}` });
+const entry = (id: string, read: boolean) => ({ id, text: "Novi komentar na radu", when: "3. 11. 2026.", read, href: `/student/radni-prostor/${id}` });
 
 describe("badgeText", () => {
   it.each([[0, ""], [-1, ""], [Number.NaN, ""], [3, "3"], [99, "99"], [100, "99+"]])("%s -> %j", (n, text) => expect(badgeText(n)).toBe(text));
@@ -33,7 +33,7 @@ describe("NotificationBell", () => {
   it("uses the plain name without unread ones", () => expect(html({})).toContain('aria-label="Obavijesti"'));
   it("lists entries as links, marking unread ones with a word", () => {
     const out = html({ unread: 1, defaultOpen: true, entries: [entry("a", false), entry("b", true)] });
-    expect(out).toContain('href="/rad/a"');
+    expect(out).toContain('href="/student/radni-prostor/a"');
     expect(out.match(/Novo/g)).toHaveLength(1);
   });
   it("says so when empty or unavailable", () => {
@@ -110,10 +110,10 @@ describe("NotificationBell panel", () => {
 describe("bundleEntries (one card per thing)", () => {
   it("puts the lines of the same kind and link together in order, read only when all are", () => {
     const list = [
-      { id: "a", read: false, href: "/rad/1", kind: "comment" },
-      { id: "b", read: true, href: "/rad/2", kind: "comment" },
-      { id: "c", read: true, href: "/rad/1", kind: "comment" },
-      { id: "d", read: true, href: "/rad/1", kind: "submission" },
+      { id: "a", read: false, href: "/student/radni-prostor/1", kind: "comment" },
+      { id: "b", read: true, href: "/student/radni-prostor/2", kind: "comment" },
+      { id: "c", read: true, href: "/student/radni-prostor/1", kind: "comment" },
+      { id: "d", read: true, href: "/student/radni-prostor/1", kind: "submission" },
     ];
     const out = bundleEntries(list);
     expect(out.map((b) => [b.head.id, b.rest.map((e) => e.id), b.read])).toEqual([["a", ["c"], false], ["b", [], true], ["d", [], true]]);
@@ -136,7 +136,7 @@ describe("daysUntil (days to a deadline in Zagreb)", () => {
 
 describe("NotificationBell additions (Daniel 3. 12.)", () => {
   const now = new Date("2026-11-30T10:00:00.000Z");
-  const line = (id: string, read: boolean, kind: "comment" | "deadline" | "submission", href = `/rad/${id}`, extra = {}) =>
+  const line = (id: string, read: boolean, kind: "comment" | "deadline" | "submission", href = `/student/radni-prostor/${id}`, extra = {}) =>
     ({ id, text: `Obavijest ${id}`, when: "30. 11. 2026.", read, href, kind, at: "2026-11-30T09:00:00.000Z", ...extra });
   const html = (props: Partial<Parameters<typeof NotificationBell>[0]>) =>
     renderToStaticMarkup(<NotificationBell entries={[]} unread={0} status="ready" labels={labels} onOpenEntry={() => {}} now={now} defaultOpen {...props} />);
@@ -167,7 +167,7 @@ describe("NotificationBell additions (Daniel 3. 12.)", () => {
     expect(html({})).toMatch(/<button[^>]*aria-keyshortcuts="Alt\+N"/);
   });
   it("draws one card for lines about the same work, with the number and the rest folded", () => {
-    const out = html({ entries: [line("a", false, "comment", "/rad/1"), line("b", false, "comment", "/rad/1"), line("c", false, "comment", "/rad/1")], unread: 3 });
+    const out = html({ entries: [line("a", false, "comment", "/student/radni-prostor/1"), line("b", false, "comment", "/student/radni-prostor/1"), line("c", false, "comment", "/student/radni-prostor/1")], unread: 3 });
     expect(out).toContain("3 obavijesti");
     expect(out).toContain("Prikaži još 2");
     expect(out).toContain('aria-expanded="false"');

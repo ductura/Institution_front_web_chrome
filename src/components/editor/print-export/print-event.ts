@@ -4,6 +4,15 @@
 export const PRINT_PREVIEW_EVENT = "ductura:print-preview";
 export const DOWNLOAD_WORD_EVENT = "ductura:download-word";
 
+let previewHosts = 0;
+/** ED-OGL-6: a page that answers PRINT_PREVIEW_EVENT says so, so an entry without one is not offered (no dead control). */
+export function offerPrintPreview(): () => void {
+  previewHosts += 1;
+  let taken = false;
+  return () => { if (!taken) { taken = true; previewHosts -= 1; } };
+}
+export const printPreviewOffered = () => previewHosts > 0;
+
 /** Asks the page to open its print preview; true when the page answered. */
 export function askPrintPreview(target: EventTarget = document): boolean {
   const event = new Event(PRINT_PREVIEW_EVENT, { cancelable: true });

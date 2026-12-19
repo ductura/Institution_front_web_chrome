@@ -1,5 +1,6 @@
-// ED-98 (prototype text2.js `#t2card`): a tap on a comment in the text, up to 1050 px, asks for the
+// ED-98 (prototype text2.js `#t2card`): a tap on a comment in the text, up to the panel drawer (BREAKPOINTS.panel), asks for the
 // comment card instead of a popover. The marks host knows what was tapped; the card host answers.
+import { BREAKPOINTS } from "../../../../../../src/components/editor/layout/layout-settings.ts";
 import type { Comment } from "./model";
 
 /** The comment at `pos`: an open one first, the shortest place when several cover it. */
@@ -10,7 +11,8 @@ export function commentAt(comments: readonly Comment[], pos: number): Comment | 
 }
 
 export const COMMENT_CARD_EVENT = "ductura:comment-card";
-export const CARD_MAX_WIDTH = 1050;
+/** Up to the panel drawer breakpoint: there the panel is a drawer and the card stands in for it. */
+export const CARD_MAX_WIDTH = BREAKPOINTS.panel;
 
 /** Asks the card for the comment at `pos` in the text. */
 export function requestCommentCard(pos: number, target: EventTarget = document): void {

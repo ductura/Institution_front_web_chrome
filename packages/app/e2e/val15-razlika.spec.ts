@@ -1,4 +1,4 @@
-// WEB-V15-E2E (val 15, "Statistička analiza"): the page /analiza in the host, over a fake institution server
+// WEB-V15-E2E (val 15, "Statistička analiza"): the page /student/statisticka-analiza in the host, over a fake institution server
 // (page.route). The calculation is answered by a small deterministic stand-in written here, from the body the page
 // posts, so the page's request and its show of the answer are both checked. Invented data only (the three invented
 // sets of the page). There is no resource of another person to fetch: the set travels in the body of the request and
@@ -8,8 +8,8 @@ import { createHash } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page, type Route } from "./fixtures/test";
 
-const PAGE = "/aplikacija/analiza";
-const ME = { roles: ["student"], displayName: "Student A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const PAGE = "/aplikacija/student/statisticka-analiza";
+const ME = { roles: ["student"], displayName: "Student A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 const CATALOGUE = {
   limits: { maxRows: 500, maxColumns: 12, maxCellLength: 64, maxBodyBytes: 131072 },
   analyses: [
@@ -103,7 +103,7 @@ const serious = async (page: Page) =>
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
 
-const SAMPLE = "Učitaj primjer: Izmišljeno istraživanje: kućno kompostiranje";
+const SAMPLE = "Učitaj primjer: Ogledno istraživanje: kućno kompostiranje";
 
 async function loadSample(page: Page) {
   await page.getByRole("button", { name: SAMPLE }).click();

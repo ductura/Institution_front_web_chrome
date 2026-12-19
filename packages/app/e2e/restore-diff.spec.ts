@@ -27,8 +27,8 @@ async function openEditor(page: Page) {
     if (req.method() === "GET" && url.pathname.endsWith("/compare")) {
       compares.push(url.search);
       return route.fulfill({ json: { from: Number(url.searchParams.get("from")), to: Number(url.searchParams.get("to")), blocks: [
-        { kind: "paragraph", change: "unchanged", text: "Izmišljeni uvod ostaje." },
-        { kind: "paragraph", change: "added", text: "Izmišljeni odlomak dodan poslije." },
+        { kind: "paragraph", change: "unchanged", text: "Ogledni uvod ostaje." },
+        { kind: "paragraph", change: "added", text: "Ogledni odlomak dodan poslije." },
       ] } });
     }
     if (url.pathname.endsWith("/restore")) restores.push(url.pathname);
@@ -36,11 +36,13 @@ async function openEditor(page: Page) {
     if (result === "hang") return undefined;
     return route.fulfill(result);
   });
-  await page.goto(`/aplikacija/rad/${T1}`);
+  await page.goto(`/aplikacija/student/radni-prostor/${T1}`);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
-  await page.locator("summary", { hasText: "Povijest dokumenta" }).first().click();
+  const history = page.locator('details[data-rail-group="history"]');
+  await history.locator("> summary").click();
+  await history.locator('details[data-rail-section="history"] > summary', { hasText: "Povijest dokumenta" }).click();
   const restore = page.getByRole("region", { name: "Vrati raniju verziju" });
   await expect(restore.getByRole("combobox")).toBeVisible();
   return { compares, restores, restore };
@@ -48,7 +50,8 @@ async function openEditor(page: Page) {
 
 for (const theme of ["dark", "light"] as const) {
   test.describe(`ED-17 Vraćanje s pregledom razlike, ${theme}`, () => {
-    test.use({ viewport: { width: 1280, height: 900 } });
+    // A computer's width with the rail as a column (ED-STUD-LIST-VELICINA: the rail is a drawer up to 1410 px).
+    test.use({ viewport: { width: 1440, height: 900 } });
 
     test("the step shows the change against the newest version before Da, vrati", async ({ page }, info) => {
       const { compares, restores, restore } = await openEditor(page);
@@ -72,7 +75,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 test.describe("ED-17 Vraćanje bez mreže", () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
+  test.use({ viewport: { width: 1440, height: 900 } });
 
   test("without a network Da, vrati is off and says why; it comes back with the network", async ({ page }) => {
     const { restore } = await openEditor(page);

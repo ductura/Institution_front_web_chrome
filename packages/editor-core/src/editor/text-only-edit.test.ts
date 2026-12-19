@@ -19,7 +19,7 @@ function editorOf(): Editor {
       type: "doc",
       content: [
         { type: "heading", attrs: { nodeId: ID(1), level: 1 }, content: [{ type: "text", text: "Uvod" }] },
-        { type: "paragraph", attrs: { nodeId: ID(2) }, content: [{ type: "text", text: "Izmišljeni odlomak." }] },
+        { type: "paragraph", attrs: { nodeId: ID(2) }, content: [{ type: "text", text: "Ogledni odlomak." }] },
         { type: "heading", attrs: { nodeId: ID(3), level: 2 }, content: [{ type: "text", text: "Dio" }] },
         { type: "paragraph", attrs: { nodeId: ID(4) }, content: [{ type: "text", text: "Drugi odlomak." }] },
         { type: "heading", attrs: { nodeId: ID(5), level: 1 }, content: [{ type: "text", text: "Kraj" }] },
