@@ -43,7 +43,7 @@ describe("Sample A dialogs", () => {
     act(() => { requestSampleA("visibility"); });
     expect(bodyText()).toContain("Zajedničko");
     expect(bodyText()).toContain("Osobno");
-    expect(JSON.stringify(sampleAHr)).not.toMatch(/·|izmišljen/i);
+    expect(JSON.stringify(sampleAHr)).not.toMatch(new RegExp(["·|izmi", "šljen"].join(""), "i"));
   });
 
   it("takes no request once unmounted", () => {

@@ -571,10 +571,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   // ED-OGL-3C: the sample's Umetanje and Oblikovanje entries in "Svi alati" run what Umetni and the tool buttons run.
   const pageBreakItem = blocks.items.find((i) => i.id === "pageBreak");
   const tableItem = blocks.items.find((i) => i.id === "table");
+  const openFormula = (kind: "block" | "inline") => formula.open(kind);
   const sampleC = useSampleCAnswers({ editor, writeOk, schemaVersion: confirmedWorkSchemaVersion, coverRules: pageFormat.coverRules,
     link: { run: () => { if (editor) startLink(editor); }, enabled: linkAvailable(editor) },
-    formula: { run: () => formula.open("block"), enabled: addons.formulaOn && formula.availability.enabled },
-    inlineFormula: { run: () => formula.open("inline"), enabled: addons.formulaOn && formula.availability.enabled },
+    formula: { run: () => openFormula("block"), enabled: addons.formulaOn && formula.availability.enabled },
+    inlineFormula: { run: () => openFormula("inline"), enabled: addons.formulaOn && formula.availability.enabled },
     chem: { run: () => formula.openChem(), enabled: addons.formulaOn && workTools.includes("chem") && formula.chem.enabled },
     codeBlock: { run: () => code.open(code.inBlock), enabled: (addons.codeOn || code.inBlock) && code.availability.enabled },
     pageBreak: { run: () => blocks.run("pageBreak"), enabled: !!pageBreakItem && !pageBreakItem.disabled },

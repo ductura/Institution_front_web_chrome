@@ -295,7 +295,7 @@ const REMOVED_AT_SIGN_OUT = [
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
 const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1"];
 
-const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged"];
+const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

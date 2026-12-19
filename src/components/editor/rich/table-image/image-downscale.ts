@@ -87,19 +87,10 @@ async function decodeSource(file: Blob): Promise<Source | null> {
     try {
       const bitmap = await createImageBitmap(file);
       return { source: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
-    } catch { /* the <img> fallback below */ }
+    } catch { return null; }
   }
-  if (typeof document === "undefined" || typeof URL.createObjectURL !== "function") return null;
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    return { source: image, width: image.naturalWidth, height: image.naturalHeight, close: () => URL.revokeObjectURL(url) };
-  } catch {
-    URL.revokeObjectURL(url);
-    return null;
-  }
+  // Every browser the app supports has createImageBitmap; without it the image cannot be read here.
+  return null;
 }
 
 /** True when any pixel is not fully opaque (every fourth byte of the RGBA data is the alpha). */

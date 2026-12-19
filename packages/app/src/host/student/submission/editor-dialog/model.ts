@@ -26,12 +26,12 @@ export type EditorChecks = {
 /** The editor's own checks, read from its document when the dialog opens. */
 export function editorChecksOf(doc: Node, enabledChecks: readonly string[] | null = null): EditorChecks {
   const model = readRehearsal(doc, enabledChecks);
-  const top = model.advice.slice(0, 8);
-  const posOf = new Map(top.map((finding) => [finding.id, finding.pos]));
+  const firstAdvice = model.advice.slice(0, 8);
+  const posOf = new Map(firstAdvice.map((finding) => [finding.id, finding.pos]));
   return {
     places: model.places.map((place) => place.context),
     placePos: model.places.map((place) => place.from),
-    advice: rowsOf(top).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "", pos: posOf.get(id) })),
+    advice: rowsOf(firstAdvice).map(({ id, title, detail }) => ({ id, title, detail: detail ?? "", pos: posOf.get(id) })),
   };
 }
 

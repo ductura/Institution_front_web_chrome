@@ -96,12 +96,12 @@ export function SpotlightTour({ steps: all, onClose }: { steps: readonly TourSte
   return createPortal(
     <div className={styles.tour} onKeyDown={onKey}>
       {/* Four blurred panels around the lit part; they take every click. */}
-      <div className={styles.veil} style={{ left: 0, top: 0, width: vw, height: Math.max(0, b.y) }} />
-      <div className={styles.veil} style={{ left: 0, top: b.y + b.h, width: vw, height: Math.max(0, vh - b.y - b.h) }} />
-      <div className={styles.veil} style={{ left: 0, top: b.y, width: Math.max(0, b.x), height: b.h }} />
-      <div className={styles.veil} style={{ left: b.x + b.w, top: b.y, width: Math.max(0, vw - b.x - b.w), height: b.h }} />
+      <div className={styles.veil} style={{ top: 0, left: 0, width: vw, height: Math.max(0, b.y) }} />
+      <div className={styles.veil} style={{ top: b.y + b.h, left: 0, width: vw, height: Math.max(0, vh - b.y - b.h) }} />
+      <div className={styles.veil} style={{ top: b.y, left: 0, width: Math.max(0, b.x), height: b.h }} />
+      <div className={styles.veil} style={{ top: b.y, left: b.x + b.w, width: Math.max(0, vw - b.x - b.w), height: b.h }} />
       {/* The lit part is visible but not clickable during the tour. */}
-      <div className={styles.ring} style={{ left: b.x, top: b.y, width: b.w, height: b.h }} aria-hidden="true" />
+      <div className={styles.ring} style={{ top: b.y, left: b.x, width: b.w, height: b.h }} aria-hidden="true" />
 
       <div
         ref={card}

@@ -3,6 +3,7 @@
 // ulogu). palette.ts merges them in `sampleActions`; an entry with no door there stays listed disabled with its reason.
 import type { Editor } from "@tiptap/react";
 
+import { leaveFor } from "../../../client/api";
 import { requestRevisionAction } from "../review/revision-action";
 import { requestSelectionAction } from "../../../../packages/app/src/host/editor/selection-bubble/selection-action-event";
 import { requestSampleA, sampleAOffered } from "./sample-a-request";
@@ -24,7 +25,7 @@ export function appBaseOf(pathname: string): string {
 export function goToStudentPage(path: string, suffix: string = path): void {
   const own = link(suffix);
   if (own) { own.click(); return; }
-  window.location.assign(`${appBaseOf(window.location.pathname)}${path}`);
+  leaveFor(`${appBaseOf(window.location.pathname)}${path}`);
 }
 
 /** "Označi mjesto": the selected text, or the whole paragraph the cursor stands in, goes to the stash (Isječci). */

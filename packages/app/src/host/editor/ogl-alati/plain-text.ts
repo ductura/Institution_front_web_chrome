@@ -1,6 +1,8 @@
 // ED-OGL-7: "Običan tekst" and "Kopiraj tekst". The work as plain text: headings as lines, paragraphs separated by an
 // empty line, tables as tab separated rows, footnotes numbered at the end. Comments, personal notes, snippets and
 // history are not part of the document and never enter here.
+import { downloadBlob } from "@/components/editor/EarlierDraft";
+
 import { textOf, type CountNode } from "./word-count";
 
 function blockText(node: CountNode): string {
@@ -30,15 +32,7 @@ export function plainTextFileName(title: string): string {
   return `${clean === "" ? "rad" : clean}.txt`;
 }
 
-/** Saves the text as a UTF-8 file in the browser. */
-export function downloadPlainText(text: string, fileName: string, doc: Document = document): void {
-  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = doc.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  doc.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+/** Saves the text as a UTF-8 file in the browser, through the app's one download helper. */
+export function downloadPlainText(text: string, fileName: string): void {
+  downloadBlob(new Blob([text], { type: "text/plain;charset=utf-8" }), fileName);
 }

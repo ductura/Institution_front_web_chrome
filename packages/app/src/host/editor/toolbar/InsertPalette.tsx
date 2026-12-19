@@ -46,7 +46,7 @@ const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }>
   pageBreak: { icon: "SeparatorHorizontal", label: "Prijelom stranice", order: 15 },
   workParts: { icon: "Blocks", label: "Dijelovi rada", order: 16 },
   importFile: { icon: "FileUp", label: "Uvezi Word ili tekst", order: 20 },
-  // Our paste import (with its declaration) beside the sample's file import: its own name and icon, not a second "Uvezi".
+  // Our paste import, with its declaration, beside the sample's file import: its own name and icon, not a second "Uvezi".
   importText: { icon: "ClipboardPenLine", label: "Zalijepi postojeći tekst", order: 20.5 },
   phrase: { icon: "BookMarked", label: "Vlastite fraze", order: 21 },
   // The sample's variant and chars keys (workspace.js, tools.js).

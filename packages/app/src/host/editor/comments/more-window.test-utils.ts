@@ -1,7 +1,6 @@
 // Test helpers for the card's "⋯" window (MoreWindow): open it, press an entry, pick in a select.
 // Daniel 18. 12.: every extra of the Comments card lives in that window, not in the card itself.
 import { act } from "react";
-import { expect } from "vitest";
 
 import { requestCommentMore } from "./comment-more";
 
@@ -16,8 +15,8 @@ export const moreEntry = (label: string) =>
 export const pressMore = async (label: string) => {
   await openMore();
   const entry = moreEntry(label);
-  expect(entry, label).toBeDefined();
-  await act(async () => { entry!.click(); });
+  if (!entry) throw new Error(`No entry ${label} in the more window`);
+  await act(async () => { entry.click(); });
 };
 
 /** The window's select whose label reads `legend`, or null when the window has none. */
@@ -28,9 +27,9 @@ export const moreSelect = (legend: string) =>
 export const pickMore = async (legend: string, value: string) => {
   await openMore();
   const select = moreSelect(legend);
-  expect(select, legend).not.toBeNull();
+  if (!select) throw new Error(`No select ${legend} in the more window`);
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
-    select!.dispatchEvent(new Event("change", { bubbles: true }));
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
   });
 };

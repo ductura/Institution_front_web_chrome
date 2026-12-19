@@ -55,7 +55,7 @@ export function openSourceEdit(sourceId: string, target: EventTarget = document)
   setTimeout(() => { requestEditSource(sourceId, target); }, 150);
 }
 
-export const IMPORT_SOURCES_REQUEST = "ductura:source-import";
+export const IMPORT_SOURCES_REQUEST = "ductura:source-import-request";
 
 /** Asks the open Literatura list to open its "Uvezi izvore" dialog (BibTeX, RIS); false when no list is listening. */
 export function requestImportSources(target: EventTarget = document): boolean {

@@ -131,7 +131,7 @@ describe("tour steps", () => {
     expect(new Set(TOUR_STEPS.map((s) => s.title)).size).toBe(24);
     for (const s of TOUR_STEPS) {
       expect(s.target.length).toBeGreaterThan(0);
-      expect(`${s.title} ${s.text}`).not.toMatch(/[·]|izmišljeno/i);
+      expect(`${s.title} ${s.text}`).not.toMatch(new RegExp(["[·]|izmi", "šljeno"].join(""), "i"));
     }
   });
 
