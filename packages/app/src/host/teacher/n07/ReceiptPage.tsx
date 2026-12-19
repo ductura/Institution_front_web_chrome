@@ -15,6 +15,7 @@ import { downloadBlob } from "@/components/editor/EarlierDraft";
 import { useHost } from "../../context";
 import AiDeclarationSection from "../ai-declaration/AiDeclarationSection";
 import { MentorAttachments } from "../../editor/attachments";
+import { MentorDrawings } from "../../editor/drawings";
 import { FallbackPanel, PreSubmitPanel } from "../pre-submit/PreSubmitPanel";
 import { showFallback } from "../pre-submit/model";
 import { RevisionSection } from "../revision";
@@ -176,6 +177,9 @@ export default function N07ReceiptPage({ documentId, workHref, current, loadPdf 
       {/* WEB-PRILOZI-ISTR: the research attachments of the work and the package fixed by the submission. */}
       {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
         <MentorAttachments assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
+      {/* WEB-PRILOG-CRTEZ-VERZIJE: the technical drawings of the work with their versions. */}
+      {input?.kind === "ready" && input.assignmentId !== undefined && input.studentId !== undefined &&
+        <MentorDrawings assignmentId={input.assignmentId} studentId={input.studentId} onSignedOut={() => goToSignIn(here)} />}
       {full && (
         <Card level={2} title={text.actions}>
           <div className={stack.acts}>
