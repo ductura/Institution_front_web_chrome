@@ -121,6 +121,7 @@ export const pageLabelsHr = {
   systemTopology: "Topologija sustava",
   workAccess: "Trag pristupa",
   lektaTools: "Lektini alati",
+  studentArchive: "Moja arhiva",
   lektaSources: "Provjera s vlastitim izvorima",
   lektaReport: "Lektin izvještaj o radu",
   lektaRepair: "Lektin popravak oblika rada",
