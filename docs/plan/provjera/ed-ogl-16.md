@@ -18,10 +18,12 @@ Sve tri ćelije po temi koje ovise samo o bojama dijele izvor (tokeni editora), 
 | Izvori: kartica `.sources .source` (gap 13, 15px 16px, radijus 13, h4 margina 6px 0, p .9rem/1.5) | editor.css:152-153,189 | SourceList.module.css `.sources`, `.source` | isto za svih 8 (brojke) |
 | Izvori: "Umetni navod" i "Detalji" u retku | workspace.js:221-225 | SourceList.tsx `QuietButton` x2 | isto za svih 8 (brojke) |
 | Izvori: prazno stanje "Još nema spremljenih izvora." | workspace.js:225 | SourceList.tsx `emptyText` | isto za svih 8 (brojke) |
-| Pregled: početni popis alata (`Provjera`) u `[data-ogl]` | faculties.js checkPane | PregledGroup.tsx, ProvjeraHome.tsx | treba preglednik (izračunati stilovi ne uspoređeni) |
-| Rad: `titleRow`, `.innerTitle`, `entry` retci | workspace.js:226-229 | SidePanels.tsx WorkPanel (`part` + `Entry`) | naslov dijela popravljen; ostalo treba preglednik |
-| Pomoćnik: `titleRow`, infoBox, note, `commandRow` | workspace.js:230-232, tools.js:7 | AssistantGuidance.tsx, AssistCards.tsx | treba preglednik |
+| Pregled: `titleRow('Provjera', Lekta + ikona pravila)`, infoBox, `entry` po provjeri, note, `row('Proba predaje')` | faculties.js:191-195 | ProvjeraHome.tsx (isti redoslijed, helperi iz panels/parts), PregledGroup.tsx `[data-ogl]` | isto dT 1440/1250/1050/400, isto dS 1440/1250/1050/400 (struktura i brojke); piksele treba preglednik |
+| Rad: `titleRow`, `.innerTitle`, `entry` retci | workspace.js:226-229 | SidePanels.tsx WorkPanel: `TitleRow` po dijelu, `Entry` (popravljeno bdb11d35) | popravljeno bdb11d35 za dT i dS, 1440/1250/1050/400; piksele treba preglednik |
+| Upute: naslov zadatka `.innerTitle`, `infoBox` s tekstom, `note`, `Entry` za dopuštene alate | workspace.js:230-232 (infoBox 'Uputa nastavnika'), editor.css:188,195 | SidePanels.tsx InstructionsPanel (popravljeno bdb11d35); font 12px i crte između dijelova uklonjeni | popravljeno bdb11d35 za dT i dS, 1440/1250/1050/400; piksele treba preglednik |
+| Pomoćnik: `titleRow`, infoBox 'Uputa nastavnika', note, infoBox poglavlja, `commandRow` | workspace.js:230-232, tools.js:7 | AssistantHead.tsx `TitleRow`, AssistantGuidance.tsx `InfoBox`, `Note`, `GuidanceEntry` | isto dT i dS, 1440/1250/1050/400 (struktura i brojke) |
+| Mobitel 400 px: `.rightTabs{height:58px}`, `.rightScroll{padding-block:12px 17px}`, inline 16px, `.rightTabs button .72rem` | mobile.css:12,37,39 | right-panel.css (@media 760, 382) | isto dT i dS 400 (brojke); piksele treba preglednik |
 | `.panelFoot` samo u Mentoru | workspace.js:184-193 | `.mentor-tab__foot`; `rightFooter` ostaje samo ako ga domaćin zada | isto (ostala tri panela ga ne crtaju, domaćin ne zadaje podnožje za njih) |
 | Prijelazi `.16s` na gumbima | editor.css:27 | prototype-look.css | treba preglednik |
 
-Otvorena pitanja: Upute (`InstructionsPanel`) i dalje koriste vlastiti `.panel` 12px, a ogledni nema "Upute" panel osim `infoBox` "Uputa nastavnika" u Pomoćniku; nije dirano. Ništa od predaje, evidencije, prava ni sheme nije mijenjano.
+Otvoreno: `editor/SidePanels.test.ts` je u `src/components/vitest.nezaporteno.json`, pa ga lokalni skup ne pokreće (novi test strukture u njemu nije izvršen). Ništa od predaje, evidencije, prava ni sheme nije mijenjano.
