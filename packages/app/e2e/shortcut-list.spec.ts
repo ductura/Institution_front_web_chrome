@@ -459,8 +459,8 @@ test.describe("Numbered lists in a v4 work", () => {
     await page.keyboard.insertText(text);
     const toggle = async () => {
       await page.locator('[data-student-dock=""]').getByRole("button", { name: "Svi alati" }).tap();
-      const palette = page.getByRole("dialog");
-      await palette.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" }).fill("Numerirani popis");
+      const palette = page.getByRole("dialog", { name: "Svi alati", exact: true });
+      await palette.getByRole("combobox", { name: "Pretraži naredbe" }).fill("Numerirani popis");
       const option = palette.getByRole("option", { name: /^Numerirani popis/ });
       await expect(option).toBeInViewport();
       await option.tap();
