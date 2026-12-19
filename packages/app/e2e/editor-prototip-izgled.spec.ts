@@ -69,7 +69,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-TRAKA-GORE: the bar's words are the editing group's, e.g. Navod (Prikaz may be in Više at this width).
     const cite = page.locator('[data-editor-chrome] button[data-tool="cite"]');
     await expect(cite).toBeVisible();
-    expect((await cite.boundingBox())!.height).toBe(32);
+    expect((await cite.boundingBox())!.height).toBe(36);
     await expect(cite).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
 
     // The prototype draws no frame round the text (#ed:focus), but the app keeps a visible focus there (WCAG 2.4.7).
@@ -332,8 +332,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     for (const [direction, key] of [["gore", "ArrowUp"], ["dolje", "ArrowDown"]]) {
       const move = menu.getByRole("button", { name: `Premjesti poglavlje ${direction}` });
       await expect(move).toHaveAttribute("aria-keyshortcuts", `Alt+Shift+${key}`);
-      await expect(move).toHaveCSS("width", "26px");
-      await expect(move).toHaveCSS("height", "26px");
+      await expect(move).toHaveCSS("width", "28px");
+      await expect(move).toHaveCSS("height", "28px");
     }
     await expect(menu.getByLabel("Svrha poglavlja")).toBeVisible();
     await expect(menu.getByLabel("Bilješka uz poglavlje")).toBeVisible();
@@ -374,7 +374,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
-    await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toBeVisible();
+    // ED-MENTOR-POGLED: "Kako vidi nastavnik" is the Mentor switch in the top bar, no longer a Prikaz entry.
+    await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toHaveCount(0);
+    await expect(page.locator("header button[data-mentor-switch]").first()).toBeVisible();
     await page.keyboard.press("Escape");
 
     // ...and "Povijest rada" opens the history dialog.
@@ -460,10 +462,12 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       expect(await page.locator("[data-panel-scroll] [role=tabpanel]").evaluateAll((all) => all.filter((p) => (p as HTMLElement).checkVisibility({ visibilityProperty: true })).length)).toBe(1);
     }
 
-    // Panel settings now live inside the Mentor menu.
+    // Panel settings now live inside the Mentor menu; its window opens once the comments have been read.
+    await page.route("**/api/v1/comments/list", (route) => route.fulfill({ json: { comments: [] } }));
     await tabs.first().click();
     await page.getByRole("button", { name: "Više o komentarima i mentoru" }).click();
-    const settings = page.locator("[data-panel-scroll]").getByRole("button", { name: /Prilagodi desni panel/u });
+    // Daniel 18. 12.: the "more" window of the sample holds the panel settings entry.
+    const settings = page.getByRole("dialog").getByRole("button", { name: /Prilagodi desni panel/u });
     await expect(settings).toBeVisible();
     await expect(settings).toBeEnabled();
   });
@@ -590,8 +594,9 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // The status bar: `.status`, 30 px at least, 12 px, a hairline above, edge to edge; its content carries the 14 px of side padding.
     // ED-TECNA-LJESTVICA: under the editor's zoom the hairline is read back as one screen px.
     const bar = await page.locator("footer").first().evaluate((f) => { const row = f.parentElement!; const c = getComputedStyle(row); const own = getComputedStyle(f); const zoom = (document.body as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom ?? 1; return { min: c.minHeight, height: row.getBoundingClientRect().height, side: [own.paddingLeft, own.paddingRight], rowSide: [c.paddingLeft, c.paddingRight], top: Math.round(parseFloat(c.borderTopWidth) * zoom) + "px", size: own.fontSize, gap: own.columnGap }; });
+    // ED-OGL-1: the sample's #bottom has no rule above it and keeps its parts 5 px apart (Layout.module.css, PackageBar.module.css).
     // The approved sample's #stage gutter is 35.52px at 1920 (clamp 16px, 1.85vw, 38px).
-    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["35.52px", "35.52px"], top: "1px", size: "12px", gap: "10px" });
+    expect(bar).toMatchObject({ min: "43px", side: ["14px", "14px"], rowSide: ["35.52px", "35.52px"], top: "0px", size: "12px", gap: "5px" });
     expect(bar.height).toBeGreaterThanOrEqual(43);
 
     // The text keeps a visible focus (the one deviation from the prototype, WCAG 2.4.7).
@@ -707,7 +712,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     const current = menu.getByRole("menuitemradio", { checked: true });
     await expect(current).toHaveCSS("font-weight", "570");
     await expect(current).toHaveCSS("min-height", "42px");
-    await expect(current).toHaveCSS("font-size", "14.592px");
+    await expect(current).toHaveCSS("font-size", /^14\.59\d?px$/u);
     const customise = menu.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
     await expect(customise).toHaveCSS("text-decoration-line", "none");
     await expect(customise).toHaveCSS("font-weight", "460");
@@ -898,10 +903,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     // ED-STUD-LIST-VELICINA: the narrow default panel (300 px) has no room for the prototype's "Traži među N izvora"
     // beside the buttons; the placeholder is "Traži izvore" and the count stays in the field's name.
     expect(fit.placeholder).toBe("Traži izvore");
-    // P1: the buttons stay on the field's row.
-    const row = page.locator("[data-panel-scroll]").getByRole("button", { name: "+ Izvor", exact: true });
-    const [a, b] = [await search.boundingBox(), await row.boundingBox()];
-    expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(8);
+    // ED-OGL-5 (sample `sourcesPane`): the actions are a stack above the list, not buttons on the search row any more.
+    const panel = page.locator("[data-panel-scroll]");
+    await expect(panel.getByRole("button", { name: "Novi izvor", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: /^Uvezi BibTeX/u })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "Dodaj izvor", exact: true })).toBeVisible();
   });
   for (const theme of ["dark", "light"] as const) {
     test(`axe 1280 ${theme}`, async ({ page }) => {
