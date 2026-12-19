@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { editorToolbarHr } from "@ductura/ui";
 
+import { TOOL_DESCRIPTIONS, TOOL_GROUPS } from "./tool-tip";
 import { currentHeadingId, outlineEntries, progressWords, toolbarGroups, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 
 const state: ToolbarState = { canUndo: true, canRedo: false, block: "heading2", bold: true, italic: false, bulletList: false, numberedList: false, quote: false, editable: true };
@@ -55,6 +56,32 @@ describe("toolbarGroups", () => {
     expect(toggleUnderline).toHaveBeenCalledOnce();
     const locked = toolbarGroups({ ...state, editable: false }, commands);
     expect(locked.flatMap((g) => g.actions).find((a) => a.id === "underline")?.disabled).toBe(true);
+  });
+  it("ED-OGL-17: offers Precrtano, Indeks, Eksponent and Ukloni oblikovanje after underline, only when the host supplies them", () => {
+    const commands = { ...run(), toggleUnderline: vi.fn(), toggleStrike: vi.fn(), toggleSub: vi.fn(), toggleSup: vi.fn(), clearFormatting: vi.fn() };
+    const actions = toolbarGroups({ ...state, strike: true, sub: false, sup: true, formatOff: { sub: true } }, commands).find((g) => g.id === "text")!.actions;
+    expect(actions.map((a) => a.id)).toEqual(["bold", "italic", "underline", "strike", "sub", "sup", "clean"]);
+    const get = (id: string) => actions.find((a) => a.id === id)!;
+    expect(get("strike")).toMatchObject({ label: "Precrtano", pressed: true, disabled: false });
+    expect(get("sub")).toMatchObject({ label: "Indeks", pressed: false, disabled: true });
+    expect(get("sup")).toMatchObject({ label: "Eksponent", pressed: true, disabled: false });
+    // Ukloni oblikovanje is a command, not a state: no aria-pressed, as the sample's updateTools.
+    expect(get("clean")).toMatchObject({ label: "Ukloni oblikovanje", disabled: false });
+    expect(get("clean").pressed).toBeUndefined();
+    // No shortcut of their own: workspace.js binds none.
+    expect(["strike", "sub", "sup", "clean"].map((id) => get(id).shortcut)).toEqual([undefined, undefined, undefined, undefined]);
+    get("strike").onSelect(); get("sup").onSelect(); get("clean").onSelect();
+    expect([commands.toggleStrike, commands.toggleSup, commands.clearFormatting].every((fn) => fn.mock.calls.length === 1)).toBe(true);
+    // Only the commands given: a v4 work without strike gets Indeks and Eksponent.
+    const v4 = toolbarGroups(state, { ...run(), toggleSub: vi.fn(), toggleSup: vi.fn() }).find((g) => g.id === "text")!.actions;
+    expect(v4.map((a) => a.id)).toEqual(["bold", "italic", "sub", "sup"]);
+    const locked = toolbarGroups({ ...state, editable: false }, commands).find((g) => g.id === "text")!.actions;
+    expect(locked.filter((a) => ["strike", "sub", "sup", "clean"].includes(a.id)).every((a) => a.disabled)).toBe(true);
+    // The tool tip and Prilagodi alate have a sentence and a group for each.
+    for (const id of ["strike", "sub", "sup", "clean"]) {
+      expect(TOOL_DESCRIPTIONS[id], id).toBeTruthy();
+      expect(TOOL_GROUPS[id], id).toBe("Pisanje");
+    }
   });
   it("is fully disabled while the work is not editable", () => {
     const groups = toolbarGroups({ ...state, editable: false }, run());
