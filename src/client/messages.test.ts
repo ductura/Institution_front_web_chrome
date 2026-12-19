@@ -147,3 +147,17 @@ describe("text checks", () => {
     expect(normalizeText("a\r\nb\rc")).toBe("a\nb\nc");
   });
 });
+
+describe("403 answers", () => {
+  it("a read the server forbids is the same 'not found' as a conversation of someone else (C-23), never unavailable", async () => {
+    const forbidden = { status: 403, body: { error: "forbidden", code: "forbidden" } };
+    expect(await readMessages(answering(forbidden).call, OTHER)).toEqual({ kind: "notFound" });
+    expect(await readConversations(answering(forbidden).call)).toEqual({ kind: "notFound" });
+  });
+  it("a refused origin on a write is 'refused' (nothing written), not 'unknown'", async () => {
+    const refused = { status: 403, body: { error: "cross_site", code: "cross_site" } };
+    expect(await sendMessage(answering(refused).call, C1, "Pozdrav")).toEqual({ kind: "refused" });
+    expect(await startConversation(answering(refused).call, { participantIds: [OTHER], body: "Pozdrav" })).toEqual({ kind: "refused" });
+    expect(await sendMessage(answering({ status: 503, body: { error: "unavailable", code: "unavailable" } }).call, C1, "Pozdrav")).toEqual({ kind: "unknown" });
+  });
+});

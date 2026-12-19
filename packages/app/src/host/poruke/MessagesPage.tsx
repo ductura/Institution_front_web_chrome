@@ -130,7 +130,7 @@ export function MessagesView({ base, role, call, conversationId, go, onSignedOut
       </div>
       {starting ? (
         <NewConversation id="novi-razgovor" call={call} people={people} conversations={conversations} selfId={selfId} directory={directory}
-          onCancel={closeStart} onSignedOut={onSignedOut}
+          onCancel={closeStart} onSignedOut={onSignedOut} onUnknown={() => void refreshList()}
           onStarted={(conversation, message) => {
             learn(message.senderId);
             setStarting(false);
@@ -278,7 +278,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
             {state.away.filter((a) => Date.parse(a.endsAt) > now && a.userId.toLowerCase() !== selfId).map((a) => (
               <p key={a.messageId} className="note">{t.thread.away(nameOf(a.userId, directory, selfId), stampOf(a.endsAt))}</p>
             ))}
-            <Compose call={call} conversationId={conversationId} onSignedOut={onSignedOut}
+            <Compose call={call} conversationId={conversationId} onSignedOut={onSignedOut} onUnknown={() => { void refresh(); onChanged(); }}
               onSent={(message) => {
                 onLearnSelf(message.senderId);
                 marked.current = message.messageId;
@@ -293,7 +293,7 @@ function Thread({ base, call, conversationId, conversation, directory, selfId, o
 
 const composeProblem = { empty: t.compose.empty, tooLong: t.compose.tooLong, badCharacter: t.compose.badCharacter } as const;
 
-function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; conversationId: string; onSent: (message: Message) => void; onSignedOut: () => void }) {
+function Compose({ call, conversationId, onSent, onUnknown, onSignedOut }: { call: Api; conversationId: string; onSent: (message: Message) => void; onUnknown: () => void; onSignedOut: () => void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(undefined);
@@ -322,6 +322,8 @@ function Compose({ call, conversationId, onSent, onSignedOut }: { call: Api; con
     if (outcome.kind === "signedOut") { setAlert(t.compose.signedOut); onSignedOut(); return; }
     // The text stays in the field in every other case, so nothing the person wrote is lost.
     setAlert(t.compose[outcome.kind]);
+    // The message may have been written: the thread is read again, so the person sees it before sending twice.
+    if (outcome.kind === "unknown") onUnknown();
   };
 
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -358,10 +360,11 @@ type NewConversationProps = {
   readonly selfId: string | null;
   readonly onCancel: () => void;
   readonly onSignedOut: () => void;
+  readonly onUnknown: () => void;
   readonly onStarted: (conversation: Conversation, message: Message) => void;
 };
 
-function NewConversation({ id, call, people, conversations, directory, selfId, onCancel, onSignedOut, onStarted }: NewConversationProps) {
+function NewConversation({ id, call, people, conversations, directory, selfId, onCancel, onSignedOut, onUnknown, onStarted }: NewConversationProps) {
   const [query, setQuery] = useState("");
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [title, setTitle] = useState("");
@@ -404,7 +407,9 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
     setBusy(false);
     if (outcome.kind === "sent") { onStarted(outcome.value.conversation, outcome.value.message); return; }
     if (outcome.kind === "signedOut") { onSignedOut(); return; }
-    setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : t.start.unknown);
+    setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : outcome.kind === "refused" ? t.start.refused : t.start.unknown);
+    // The conversation may have been started: the list is read again, so the person sees it before trying twice.
+    if (outcome.kind === "unknown") onUnknown();
   };
 
   const onKey = (event: KeyboardEvent) => {

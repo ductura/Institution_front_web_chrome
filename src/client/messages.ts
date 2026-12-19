@@ -22,7 +22,7 @@ export const MAX_OTHERS = 99;
 export type PageRead<T> =
   | { readonly kind: "ok"; readonly page: T }
   | { readonly kind: "signedOut" }
-  /** 404: not a member, an unknown id, or a cursor that is not the caller's. */
+  /** 404 or 403: not a member, an unknown id, a cursor that is not the caller's, or a read the server forbids (C-23: no access is no conversation). */
   | { readonly kind: "notFound" }
   | { readonly kind: "unavailable" };
 
@@ -35,7 +35,9 @@ export type SendOutcome<T> =
   | { readonly kind: "invalid" }
   /** 429: more than the server allows in a minute or a day. Nothing was written. */
   | { readonly kind: "tooMany" }
-  /** 503, a refused origin, a timeout, a broken connection: the message may or may not have been written. */
+  /** 403: the server refused the request before reading it (origin_missing, origin_mismatch, cross_site). Nothing was written. */
+  | { readonly kind: "refused" }
+  /** 503, a timeout, a broken connection: the message may or may not have been written. */
   | { readonly kind: "unknown" };
 
 export type ReadMark = { readonly kind: "marked" } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
@@ -43,6 +45,8 @@ export type ReadMark = { readonly kind: "marked" } | { readonly kind: "signedOut
 const SIGNED_OUT: ReadonlySet<string> = new Set(["unauthorized", "session_expired"]);
 const isSignedOut = (r: { readonly status: number; readonly code: string }) => r.status === 401 || SIGNED_OUT.has(r.code);
 const isNotFound = (r: { readonly status: number; readonly code: string }) => r.status === 404 || r.code === "not_found";
+/** A read the server forbids is no access, shown as "not found" (C-23): the page never hints that a conversation exists. */
+const isNoAccess = (r: { readonly status: number; readonly code: string }) => isNotFound(r) || r.status === 403;
 const INVALID: ReadonlySet<number> = new Set([400, 413, 415, 422]);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,7 +65,7 @@ function pageOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: f
   if (r === null) return { kind: "unavailable" };
   if (r.ok) return { kind: "ok", page: r.body };
   if (isSignedOut(r)) return { kind: "signedOut" };
-  return isNotFound(r) ? { kind: "notFound" } : { kind: "unavailable" };
+  return isNoAccess(r) ? { kind: "notFound" } : { kind: "unavailable" };
 }
 
 function sentOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: false; readonly status: number; readonly code: string } | null): SendOutcome<T> {
@@ -70,6 +74,7 @@ function sentOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: f
   if (isSignedOut(r)) return { kind: "signedOut" };
   if (isNotFound(r)) return { kind: "notFound" };
   if (r.status === 429) return { kind: "tooMany" };
+  if (r.status === 403) return { kind: "refused" };
   // A request the client refused before sending it (status 0) broke the contract: nothing left the browser.
   if (INVALID.has(r.status) || r.status === 0) return { kind: "invalid" };
   return { kind: "unknown" };
