@@ -3,7 +3,7 @@
 import type { Node } from "@tiptap/pm/model";
 
 import { documentSources } from "@/components/editor/sources/proofs/proof-sources";
-import type { CoreBlock, CoreBlockKind, CoreCitation, CoreDoc } from "./types";
+import type { CoreBlock, CoreBlockKind, CoreCitation, CoreDoc, CoreFootnote } from "./types";
 
 const KIND: Readonly<Record<string, CoreBlockKind>> = {
   heading: "heading", paragraph: "paragraph", bulletItem: "list", listItem: "list", quote: "quote", blockquote: "quote",
@@ -14,10 +14,12 @@ const KIND: Readonly<Record<string, CoreBlockKind>> = {
 export function coreDocOf(doc: Node): CoreDoc {
   const blocks: CoreBlock[] = [];
   const citations: CoreCitation[] = [];
+  const footnotes: CoreFootnote[] = [];
   doc.forEach((node, _offset, index) => {
     const kind = KIND[node.type.name] ?? (node.isTextblock ? "paragraph" : null);
     if (kind === null) return;
     node.descendants((child) => {
+      if (child.type.name === "footnote") footnotes.push({ id: footnotes.length + 1, text: String(child.attrs.text ?? "") });
       if (child.type.name === "citation" && typeof child.attrs.sourceId === "string") citations.push({ block: index, sourceId: child.attrs.sourceId });
       return !child.isInline;
     });
@@ -27,5 +29,5 @@ export function coreDocOf(doc: Node): CoreDoc {
     blocks.push(level === undefined ? { index, kind, text } : { index, kind, text, level });
   });
   const sources = documentSources({ attrs: { sources: doc.attrs.sources } } as never).map((s) => ({ id: s.id, label: s.label }));
-  return { blocks, citations, sources };
+  return { blocks, citations, sources, footnotes };
 }
