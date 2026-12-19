@@ -32,6 +32,18 @@ export const profileHr = {
     signedOut: "Prijava je istekla. Prijavite se ponovno preko AAI@EduHr pa spremite promjenu.",
     preview: { heading: "Pregled", today: "Danas", week: "Ovaj tjedan", deadline: "Primjer roka", number: "Broj" },
   },
+  views: {
+    heading: "Zadani prikazi",
+    hint: "Ovim se prikazom otvaraju stranica nakon prijave i popisi. Postavke se spremaju na Vašem računu. Poveznica iz obavijesti ili zabilješke uvijek otvara svoju stranicu.",
+    startPage: "Stranica nakon prijave",
+    startPages: { pocetna: "Početna", radovi: "Radovi", obavijesti: "Obavijesti", kalendar: "Kalendar", poruke: "Poruke" },
+    pageSize: "Redaka po stranici popisa",
+    worksSort: "Redoslijed radova",
+    worksSorts: { rok: "Po roku", izmjena: "Po zadnjoj izmjeni", naziv: "Po nazivu" },
+    calendar: "Prikaz kalendara",
+    calendars: { tjedan: "Tjedan", mjesec: "Mjesec", popis: "Popis" },
+    showCompleted: "Prikaži završene radove i zadatke",
+  },
   display: {
     heading: "Izgled",
     hint: "Izgled se pamti samo u ovom pregledniku. Na drugom uređaju postavite ga ponovno.",
