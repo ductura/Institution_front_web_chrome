@@ -4,7 +4,7 @@ import { numberedHeadings } from "@/editor";
 import { messagesHr as t } from "@/lib/i18n/messages.hr";
 
 import { citationRange, insertCitation } from "../citations/citation-document";
-import { requestFocusMode } from "../layout-prefs/focus-mode";
+import { toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestStructureRail } from "../layout-prefs/structure-rail";
 import { documentSources } from "../sources/proofs/proof-sources";
 import { requestWorkHistory, workHistoryOffered } from "./work-history-event";
@@ -155,7 +155,7 @@ export function paletteActions(editor: Editor, showShortcuts: () => void, openFi
     // A comment stands on the selected text, as the selection bubble's Komentar.
     action("comment", text.comment, edit(() => { requestPanel("comments"); askComment(""); }), text.commentHint,
       !state.editable || !selected),
-    action("focus", text.focus, () => requestFocusMode(), "Ctrl+."),
+    action("focus", text.focus, () => toggleFocusMode(), "Ctrl+."),
     action("outline", text.outline, () => requestStructureRail(), "Ctrl+\\"),
     action("docx", t.toolbar.exportItems.docx, later(tools?.docx), text.docxHint),
     action("importText", "Uvoz postojećeg teksta", later(edit(() => { requestImportText(); })), undefined, !state.editable),

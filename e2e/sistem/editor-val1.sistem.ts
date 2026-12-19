@@ -287,18 +287,21 @@ test.describe('editor, val 1 (WEB-14, WEB-15) u isporučenom packages/app', () =
       await expect(tool(page, name)).toHaveAttribute('aria-pressed', 'false');
     }
 
-    // The block style (PIL-K-TRAKA, WEB #527; one select since ED-PROTOTIP-USKLADI, as the prototype's
-    // #blockStyle): the chosen option names the current style, and each heading makes the line a heading.
+    // The block style (PIL-K-TRAKA, WEB #527; since ED-OGL-12 the sample's button opening "Stil odlomka"):
+    // the button names the current style, and each heading card makes the line a heading.
     const STYLES = ['Naslov rada', 'Poglavlje', 'Potpoglavlje', 'Tekst'] as const;
     const heading = editor.locator('h1, h2, h3, h4', { hasText: text });
-    const blockStyle = toolbarOf(page).getByRole('combobox', { name: 'Stil odlomka', exact: true });
+    const blockStyle = toolbarOf(page).locator('[data-toolbar-action="block"]');
     for (const name of STYLES) {
       await selectParagraph(page, text);
-      await blockStyle.selectOption({ label: name });
+      await blockStyle.click();
+      const dialog = page.getByRole('dialog', { name: 'Stil odlomka' });
+      await dialog.getByRole('button', { name, exact: true }).first().click();
+      await expect(dialog).toHaveCount(0);
       await expect(heading).toHaveCount(name === 'Tekst' ? 0 : 1);
-      // The select follows the line: back in it, it still names the style just chosen.
+      // The button follows the line: back in it, it still names the style just chosen.
       await selectParagraph(page, text);
-      await expect(blockStyle.locator('option:checked')).toHaveText(name);
+      await expect(blockStyle).toHaveAccessibleName(name);
     }
 
     // The toggles follow the selection: on in the bold line, off in the plain one.

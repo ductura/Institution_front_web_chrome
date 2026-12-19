@@ -253,3 +253,32 @@ test("a synthetic drop event with a DataTransfer is not editor", async ({ page }
   expect(sources).toEqual(["unattributed"]);
   neverEditor(seen, "ispustenoeta");
 });
+
+// EVID-DROP-NOVI-BLOK: text dropped between two blocks (below the heading) lands as a new paragraph of its own.
+// The evidence format writes no closed block after a block, so capture refused that change and sending stopped;
+// the block and its text must reach evidence/commit like text dropped inside a block, never as typed.
+test("a synthetic drop between two blocks makes a new paragraph and its text still reaches the evidence", async ({ page }) => {
+  const { editor, seen } = await open(page);
+  const where = await editor.evaluate((el) => {
+    const heading = el.querySelector(":scope > h1, :scope > h2, :scope > h3") as HTMLElement | null;
+    const next = heading?.nextElementSibling as HTMLElement | null;
+    if (!heading || !next) return null;
+    const top = heading.getBoundingClientRect();
+    const below = next.getBoundingClientRect();
+    return { x: top.left + 20, y: (top.bottom + below.top) / 2, blocks: el.children.length };
+  });
+  expect(where, "the work opens with a heading followed by another block").not.toBeNull();
+  await editor.evaluate((el, at) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "ispustenonoviblokiota");
+    el.dispatchEvent(new DragEvent("drop", { dataTransfer: data, bubbles: true, cancelable: true, clientX: at.x, clientY: at.y }));
+  }, where!);
+  // The dropped text is a block of its own between the heading and the block that followed it.
+  await expect(editor.locator(":scope > p", { hasText: /^ispustenonoviblokiota$/u })).toHaveCount(1);
+  expect(await editor.evaluate((el) => el.children.length)).toBe(where!.blocks + 1);
+  const sources = await labels(page, seen, "ispustenonoviblokiota");
+  expect(sources).toEqual(["unattributed"]);
+  neverEditor(seen, "ispustenonoviblokiota");
+  // Sending goes on: the student is not told that it stopped.
+  await expect(page.getByText("Slanje na poslužitelj je zaustavljeno.")).toHaveCount(0);
+});

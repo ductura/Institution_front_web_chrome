@@ -33,8 +33,12 @@ function markdownBlocks(source: string): IpynbBlock[] {
   return blocks;
 }
 
+// KOD-JEZICI-WEB: a C++ kernel (xeus-cling) names its language "C++"; the document writes it `cpp`.
+const KERNEL_LANGUAGE: Readonly<Record<string, CodeLanguage>> = { "c++": "cpp" };
+
 export function notebookToBlocks(notebook: Notebook): IpynbConversion {
-  const language: CodeLanguage | null = isCodeLanguage(notebook.language) ? notebook.language : null;
+  const named = notebook.language === null ? null : (KERNEL_LANGUAGE[notebook.language] ?? notebook.language);
+  const language: CodeLanguage | null = isCodeLanguage(named) ? named : null;
   const blocks: IpynbBlock[] = [];
   let discarded = 0;
   for (const cell of notebook.cells) {

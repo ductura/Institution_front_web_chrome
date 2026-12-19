@@ -31,12 +31,23 @@ describe("comments deliberately shared in Studio", () => {
     expect(discussionTopic({ ...thread(first), anchor: null })).toBeNull();
   });
 
+  it("marks a deleted student reply instead of an empty bubble", () => {
+    const topic = discussionTopic(thread(first, entry("student", null), entry("teacher", null, false), entry("student", "Ostaje.")))!;
+    expect(topic.replies).toEqual([
+      { role: "student", body: "Komentar je obrisan.", deleted: true },
+      { role: "student", body: "Ostaje.", deleted: false },
+    ]);
+    // A deleted answer does not unlock the teacher's follow-up.
+    expect(discussionReply(discussionTopic(thread(first, entry("student", null)))!, "Hvala")).toBeNull();
+  });
+
   it("uses server roles and drops metadata even if a student copies the teacher's text", () => {
     const topic = discussionTopic(thread(first, entry("student", null), entry("teacher", "private", false),
       entry("student", "Moje tumačenje\nOdgovor."), entry("teacher", "Hvala.")))!;
     expect(topic).toEqual({ number: 7, count: 5, revision: 3, kind: "understanding", closed: false,
       block: "p1", quote: "Tvrdnja", start: 0, body: prompt,
-      replies: [{ role: "student", body: "Moje tumačenje\nOdgovor." }, { role: "teacher", body: "Hvala." }] });
+      replies: [{ role: "student", body: "Komentar je obrisan.", deleted: true },
+        { role: "student", body: "Moje tumačenje\nOdgovor.", deleted: false }, { role: "teacher", body: "Hvala.", deleted: false }] });
     expect(discussionReply(topic, "  Hvala! ")).toBe("Hvala!");
     expect(discussionReply({ ...topic, closed: true }, "Hvala!")).toBeNull();
     expect(discussionReply(discussionTopic(thread(first, entry("student", null)))!, "Moje tumačenje")).toBeNull();

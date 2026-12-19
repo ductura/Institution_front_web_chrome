@@ -100,7 +100,7 @@ export { EditorToolbar, type EditorToolbarAction, type EditorToolbarChoice, type
 export { EditorOutline, type EditorOutlineProps, type OutlineEntry } from "./components/editor-toolbar";
 export { EditorProgress, type EditorProgressProps } from "./components/editor-toolbar";
 export { bodyWordCount, editorToolbarHr, groupWords, progressOf, rangeText, type Progress, type ProgressBlock, type ProgressStatus, type WordRange } from "./components/editor-toolbar";
-export { DEFAULT_UI_LOCALE, formatDate, formatDateTime, formatNumber, formatTime, htmlLang, isUiLocale, keyGaps, UI_LOCALES, UiLocaleContext, uiMessagesEn, uiMessagesFor, uiMessagesHr, useUiLocale, zagrebWall, ZAGREB, type Gaps, type UiLocale, type UiMessages, type Wall } from "./i18n";
+export { DATE_FORMATS, DEFAULT_UI_LOCALE, formatDate, formatDateTime, formatNumber, formatTime, htmlLang, TIME_FORMATS, weekOf, isUiLocale, keyGaps, UI_LOCALES, UiLocaleContext, uiMessagesEn, uiMessagesFor, uiMessagesHr, useUiLocale, zagrebWall, ZAGREB, type DateFormat, type DateOptions, type Gaps, type TimeFormat, type UiLocale, type UiMessages, type Wall } from "./i18n";
 export { AccessDenied, type AccessDeniedLabels, type AccessDeniedProps, type AccessKind } from "./components/access-denied";
 export { EditorOnboarding, editorOnboardingMessages } from "./components/onboarding/EditorOnboarding";
 export { ShortcutList, ShortcutListDialog, useShortcutListKey, type ShortcutListDialogProps, type ShortcutListProps } from "./components/shortcut-list/ShortcutList";

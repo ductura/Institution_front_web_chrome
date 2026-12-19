@@ -92,6 +92,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/operater/topologija": (c) => c.app.pages.systemTopology,
   "/ustanova/trag-pristupa": (c) => c.app.pages.workAccess,
   "/student/lektini-alati": (c) => c.app.pages.lektaTools,
+  "/student/moji-zadaci/arhiva": (c) => c.app.pages.studentArchive,
   "/student/lektini-alati/izvjestaj": (c) => c.app.pages.lektaReport,
   "/student/lektini-alati/izvori": (c) => c.app.pages.lektaSources,
   "/student/lektini-alati/popravak": (c) => c.app.pages.lektaRepair,

@@ -3,6 +3,7 @@
 import { Button, Details, Dialog, PanelTabs, Select, TextField } from "@ductura/ui";
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { blockPosition, currentHeading, numberedHeadings, type NumberedHeading } from "@/editor";
@@ -131,7 +132,11 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   railTools?: (search: { query: string; onQuery: (query: string) => void }) => ReactNode;
   thesis?: ReactNode;
   /** STUD-2: the faculty card over the panel (the institution, the course; with `href` a link to the student's works); nothing is drawn without a title. */
-  faculty?: { title: string; kind?: string; program?: string; href?: string } | null;
+  faculty?: {
+    title: string; kind?: string; program?: string; href?: string;
+    /** Sample `.institution` ("Moji radovi i novi rad"): when given, the card is a button that opens this dialog; `close` shuts it. */
+    works?: (close: () => void) => ReactNode;
+  } | null;
   /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
   stashCount?: () => number;
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
@@ -321,6 +326,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   // STUD-2 (package `.subhead`): "Sadržaj rada", then quiet icons: the search (it opens "Traži naslov"), ≡ (only the headings),
   // ⧉ (copy the contents) and fold all. ED-RASPORED: the same head and list in every layout; b and c differ only under the list.
   const [findOpen, setFindOpen] = useState(false);
+  const [worksOpen, setWorksOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const showFind = findOpen || searching;
   const foldName = allFolded ? t.expandAll : t.collapseAll;
@@ -483,9 +489,12 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   };
   return <>
     <div data-rail-scroll="" ref={scroll}>
-      {faculty && (faculty.href
+      {faculty && (faculty.works
+        ? <button type="button" data-rail-faculty="" aria-haspopup="dialog" title={leftHr.faculty(faculty.title)} onClick={() => setWorksOpen(true)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></button>
+        : faculty.href
         ? <a data-rail-faculty="" href={faculty.href} title={leftHr.faculty(faculty.title)}>{facultyBody}<span className="visually-hidden">, moji radovi</span><span data-rail-switch="" aria-hidden="true" /></a>
         : <div data-rail-faculty="">{facultyBody}</div>)}
+      {faculty?.works && worksOpen && createPortal(faculty.works(() => setWorksOpen(false)), document.body)}
       {layout === "c" && subPage !== null && groups.includes(subPage)
         // ED-RASPORED (layout c, sample `.subhead` over `.leftRows`): the row's page, a row back to the chapters, then its parts.
         ? <div className={rail.page} data-rail-sections="" data-rail-subpage={subPage}>

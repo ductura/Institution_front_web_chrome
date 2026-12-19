@@ -36,6 +36,8 @@ import { appHref } from "@/components/shell/nav";
 import { InterruptedPublish } from "../assignment-facts/InterruptedPublish";
 import { assignmentFactsMessages as recoveryText } from "../assignment-facts/messages.hr";
 import { forgetPublishAttempt, markPublishCreated, readPublishAttempt, readPublishSession, preparePublishAttempt, type PublishAttempt, type PublishSession } from "../assignment-facts/publish-recovery";
+import { formPrefill, useTeacherDefaults } from "./deadline-defaults";
+import type { PersonalStore } from "../../settings/personal/store";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
@@ -71,11 +73,15 @@ const initialDraft: FormDraft = {
  * NAS-19: after the server confirmed, and every follow-up switch was set, the teacher goes back to /nastavnik,
  * where the toast says the assignment is published (3200 ms). A follow-up that failed keeps this screen with its alert.
  */
-export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient }: {
+export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient, personalStore, now = Date.now }: {
   course: Course; publish?: Publish; cancelHref?: string; doneHref?: string; navigate?: Navigate; loadGroups?: LoadGroups; setRules?: ApplyRules; setRubricFor?: SaveRubric;
   setTemplateFor?: SaveTemplate; setQuestionFor?: SaveQuestion; loadOutline?: LoadOutline;
   /** Client for the "take over a rubric" action; injectable for tests. */
   rubricClient?: Call;
+  /** The teacher's own settings (defaults of "Za nastavu"); injectable for tests. */
+  personalStore?: PersonalStore;
+  /** The clock the predefined deadline counts from; injectable for tests. */
+  now?: () => number;
 }) {
   const host = useContext(HostContext);
   const request = useRef<{ body: string; key: string; recoveryId: string } | null>(null);
@@ -98,6 +104,18 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const [question, setQuestion] = useState("");
   const [questionOutcome, setQuestionOutcome] = useState<QuestionOutcome>("none");
   const [templateOutcome, setTemplateOutcome] = useState<TemplateOutcome>("none");
+  // The defaults of "Za nastavu" fill the deadline and the late rule once, and only a field the teacher has not touched.
+  const defaults = useTeacherDefaults(personalStore);
+  const touched = useRef({ due: false, late: false, done: false });
+  const [duePrefilled, setDuePrefilled] = useState(false);
+  useEffect(() => {
+    if (touched.current.done) return;
+    const fill = formPrefill(defaults, now());
+    if (fill === null) return;
+    touched.current.done = true;
+    if (!touched.current.due) { setDraft((current) => (current.dueAt === "" ? { ...current, dueAt: fill.dueAt } : current)); setDuePrefilled(true); }
+    if (!touched.current.late && fill.lateAllowed !== null) setChoices((current) => ({ ...current, lateAllowed: fill.lateAllowed! }));
+  }, [defaults, now]);
   const courseProhibits = course.aiPolicy === "prohibited";
   const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const allowsHelp = !courseProhibits && draft.aiPurposes.length > 0;
@@ -335,8 +353,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <FieldGrid>
             <TextField label={f.fields.opens} type="datetime-local" value={draft.opensAt} hint={f.fields.opensHint}
               {...invalid("opensAt")} onChange={(event) => set("opensAt", event.target.value)} />
-            <TextField label={f.fields.due} type="datetime-local" value={draft.dueAt} hint={f.fields.dueHint}
-              {...invalid("dueAt")} onChange={(event) => set("dueAt", event.target.value)} />
+            <TextField label={f.fields.due} type="datetime-local" value={draft.dueAt} hint={duePrefilled && draft.dueAt !== "" ? f.fields.duePrefilled : f.fields.dueHint}
+              {...invalid("dueAt")} onChange={(event) => { touched.current.due = true; setDuePrefilled(false); set("dueAt", event.target.value); }} />
             <TextField label={f.fields.wordMin} inputMode="numeric" value={draft.wordMin}
               onChange={(event) => set("wordMin", event.target.value)} />
             <TextField label={f.fields.wordMax} inputMode="numeric" value={draft.wordMax}
@@ -385,7 +403,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
 
         <Section id="zs-5" title={f.sections.submitRules}>
           <p className="note">{f.submitRules.note}</p>
-          <SubmissionRules value={choices} onChange={(next) => setChoices((current) => ({ ...current, ...next }))} />
+          <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
         </Section>
 
         <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
