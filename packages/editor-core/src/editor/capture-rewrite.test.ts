@@ -330,3 +330,71 @@ describe("F-8 3d-1b: what the rewrites write", () => {
     );
   });
 });
+
+/**
+ * EVID-DROP-NOVI-BLOK: text dropped or pasted between two blocks lands as closed blocks of its own, which the
+ * format does not write after a block. The change was refused and evidence stopped; now it is written as a split
+ * at the end of the block before and replays. As prosemirror-view does: the text is parsed into paragraphs open
+ * on both sides and `replaceRange` closes them at a position between blocks.
+ */
+describe("EVID-DROP-NOVI-BLOK: whole new blocks dropped or pasted between blocks", () => {
+  const between = (t: T, i: number) => t.start(i) - 1;
+  const putIn = (t: T, pos: number, texts: string[], source: EvidenceSourceV2) => {
+    t.pause(500, source);
+    const paragraphs = texts.map((text) => t.editor.schema.nodes.paragraph!.create(null, text ? t.editor.schema.text(text) : null));
+    // An empty paragraph has no inline content to open: it goes in closed, as a block put in between.
+    const tr = texts.every(Boolean)
+      ? t.editor.state.tr.replaceRange(pos, pos, Slice.maxOpen(Fragment.from(paragraphs)))
+      : t.editor.state.tr.insert(pos, paragraphs);
+    t.editor.view.dispatch(tr.setMeta("uiEvent", source));
+    t.pause(500);
+  };
+
+  it("a drop below a heading: a new paragraph, written as a split at the end of the heading, then its id", async () => {
+    const t = setup(["h2", "p"]);
+    putIn(t, between(t, 1), ["Ispusteno"], "drop");
+    expect(t.doc.childCount).toBe(3);
+    await t.replays();
+    expect(t.ids()[0]).toBe(IDS[0]);
+    expect(t.ids()[2]).toBe(IDS[1]);
+    expect(IDS).not.toContain(t.ids()[1]);
+    expect(t.doc.child(1).textContent).toBe("Ispusteno");
+    const event = t.built[0]!.segment.events.find((e) => e.source === "drop")!;
+    expect(event.steps).toEqual([
+      { stepType: "replace", from: between(t, 1) - 1, to: between(t, 1) - 1, slice: {
+        content: [{ type: "heading", attrs: { level: 2, nodeId: IDS[0] } }, { type: "paragraph", attrs: { nodeId: null }, content: [{ type: "text", text: "Ispusteno" }] }],
+        openStart: 1, openEnd: 1,
+      } },
+      { stepType: "attr", pos: between(t, 1), attr: "nodeId", value: t.ids()[1] },
+    ]);
+  });
+
+  const cases: [string, Kind[], (t: T) => number, string[], EvidenceSourceV2][] = [
+    ["a drop between two paragraphs", ["p", "p"], (t) => between(t, 1), ["Ispusteno"], "drop"],
+    ["a drop after the last block", ["p", "h2"], (t) => t.doc.content.size, ["Ispusteno na kraju"], "drop"],
+    ["a paste of two paragraphs between a heading and a paragraph", ["h1", "p", "p"], (t) => between(t, 1), ["Prvi umetnuti", "Drugi umetnuti"], "paste"],
+    ["an empty paragraph put in between two blocks", ["p", "p"], (t) => between(t, 1), [""], "paste"],
+    ["a drop at the start of the document (closed blocks were already written there)", ["h2", "p"], () => 0, ["Na pocetku"], "drop"],
+  ];
+  for (const [name, kinds, at, texts, source] of cases) {
+    it(`${name} replays and every old block keeps its id`, async () => {
+      const t = setup(kinds);
+      const before = t.ids();
+      putIn(t, at(t), texts, source);
+      expect(t.doc.childCount).toBe(kinds.length + texts.length);
+      await t.replays();
+      expect(t.ids().filter((id) => before.includes(id))).toEqual(before);
+      for (const text of texts.filter(Boolean)) expect(t.doc.textContent).toContain(text);
+      expect(t.built.flatMap((b): EvidenceEvent[] => b.segment.events).some((e) => e.source === source)).toBe(true);
+    });
+  }
+
+  it("typing goes on after the dropped block, in the same chain", async () => {
+    const t = setup(["h2", "p"]);
+    putIn(t, between(t, 1), ["Ispusteno"], "drop");
+    t.select(t.start(1) + "Ispusteno".length);
+    t.type(" i dopisano");
+    await t.replays();
+    expect(t.doc.child(1).textContent).toBe("Ispusteno i dopisano");
+  });
+});

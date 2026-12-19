@@ -1,0 +1,16 @@
+/* POST-WEB-REGIJA: the region choices sit under the language form, a rule between them, no frame. */
+.choices {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule-2);
+}
+
+/* A sub-heading under the card title: smaller than it, in the interface face. */
+.preview {
+  margin: var(--space-5) 0 var(--space-2);
+  font-family: var(--ff-ui);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  letter-spacing: normal;
+  color: var(--ink-2);
+}

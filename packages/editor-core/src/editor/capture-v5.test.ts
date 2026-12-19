@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { Editor, getSchema } from "@tiptap/core";
+import { Fragment, Slice } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it } from "vitest";
 
@@ -111,6 +112,28 @@ describe("document v5 capture and replay", () => {
     expect(replayed).toMatchObject({ ok: true });
     const doc = JSON.parse(new TextDecoder().decode(built.document));
     expect(doc.nodes[0]).toMatchObject({ align: "center", indent: 2, children: [{ text: "Ogled", marks: ["underline", "strike"] }, { text: "ni tekst" }] });
+    expect(validateDocumentV5(doc).ok).toBe(true);
+  });
+
+  // EVID-DROP-NOVI-BLOK: text dropped below a heading and after the last block lands as paragraphs of their own;
+  // as prosemirror-view does, the parsed paragraph is open on both sides and replaceRange closes it between blocks.
+  it("replays paragraphs dropped between blocks and after the last block", async () => {
+    const dropped = (state: () => EditorState, text: string) =>
+      Slice.maxOpen(Fragment.from(state().schema.nodes.paragraph!.create(null, state().schema.text(text))));
+    const { built, replayed, final } = await run((_editor, state, record) => {
+      record(state().tr.insertText("Uvod", 1));
+      record(state().tr.setBlockType(1, 1, state().schema.nodes.heading!, { level: 2 }));
+      const end = state().doc.content.size;
+      record(state().tr.replaceRange(end, end, dropped(state, "Ispusteno na kraju")));
+      const below = state().doc.child(0).nodeSize;
+      record(state().tr.replaceRange(below, below, dropped(state, "Ispusteno ispod naslova")));
+      expect(state().doc.childCount).toBe(3);
+    });
+    expect(replayed).toMatchObject({ ok: true });
+    expect(final.ok).toBe(true);
+    const doc = JSON.parse(new TextDecoder().decode(built.document));
+    expect(doc).toEqual(final.ok && final.doc);
+    expect(doc.nodes.map((node: { type: string }) => node.type)).toEqual(["heading", "paragraph", "paragraph"]);
     expect(validateDocumentV5(doc).ok).toBe(true);
   });
 
