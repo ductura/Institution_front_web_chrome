@@ -78,7 +78,9 @@ export function PanelSettings({ side, value, onChange, width, onWidth }: {
     setOpen(false);
     requestAnimationFrame(() => {
       const button = opener.current;
-      (button?.closest("details:not([open])")?.querySelector("summary") ?? button)?.focus();
+      const menu = button?.closest<HTMLDetailsElement>("details[data-rail-view]");
+      if (menu) menu.open = false;
+      (menu?.querySelector("summary") ?? button)?.focus();
     });
   };
   const title = t.customize[side];

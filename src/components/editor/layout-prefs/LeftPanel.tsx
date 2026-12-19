@@ -468,6 +468,8 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   const closeViewOnChoice = (event: MouseEvent<HTMLDetailsElement>) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target?.closest("[data-rail-view-menu] button") || target.closest("dialog, [role=\"dialog\"]")) return;
+    // An entry that opens a dialog keeps the menu open: the dialog sits inside it and a closed disclosure would hide it. The dialog closes the menu itself.
+    if (target.closest("[aria-haspopup=\"dialog\"]")) return;
     event.currentTarget.open = false;
   };
   const closeViewMenu = () => { if (viewRef.current) viewRef.current.open = false; viewRef.current?.querySelector("summary")?.focus(); };
