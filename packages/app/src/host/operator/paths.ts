@@ -10,6 +10,8 @@ export const INSTITUTION_BRANDING = "/ustanova/znak-ustanove";
 /** F4-PM2-R16 (E2): the operator's system state, the events of the system and the confirmation of the security key. */
 export const SYSTEM_HEALTH = "/operater/stanje-sustava";
 export const SYSTEM_EVENTS = "/operater/dogadaji";
+/** KONZ-PRIKAZ-WEB: the console's log of actions (ops.action-log.get), for the operator and the network engineer. */
+export const CONSOLE_LOG = "/operater/dnevnik-konzole";
 /** NF-O-DNEVNIK-WEB: the operator's log of the system's actions (ops.action-log.get), with filters by institution, action and period. */
 export const OPERATOR_LOG = "/operater/dnevnik-operatera";
 export const SECURITY_KEY = "/operater/sigurnosni-kljuc";
