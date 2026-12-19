@@ -39,4 +39,9 @@ Rizik: kritično (shema i evidencija), pa pregled na točnom headu prije spajanj
 - Korak 2, tekst BLOK-a za Poslužitelja (šalje ga lab-editor, ne ovaj podagent):
 
   > EDITOR · BLOK ED-OGL-17 (b): (1) Izvozi li `format=docx` iz dokumenta v5 oznake `strike` (`<w:strike/>`), `sup`/`sub` (`<w:vertAlign w:val="superscript|subscript"/>`), poravnanje odlomka (`w:jc` za `center`/`right`/`justify` iz `PARAGRAPH_ALIGNMENTS`), uvlaku (`w:ind`, 0–`MAX_PARAGRAPH_INDENT`) i razinu popisa (`w:numPr`/`w:ilvl` iz `LIST_LEVELS`)? (2) Treba li `strike`, `sup` i `sub` zaglavlje sposobnosti kao `ductura-underline: v4`? (3) Hoće li i kada poslužitelj postojeći v4 rad podići na v5? Do odgovora traka nudi precrtano samo na potvrđenom v5 radu.
-- Korak 3 čeka odgovor na BLOK.
+- Odgovor Poslužitelja (19. 12., stanje SRV maina):
+  - Sheme v5 na poslužitelju još nema; dolazi kroz ED-OGL-POPISI-SRV („v4 + razina stavke popisa”).
+  - Današnji izvoz `docx` iz v4: `sup`/`sub` da (`w:vertAlign`). `strike` ne. `w:jc` samo za naslove i slike. `w:ind` samo fiksno za popise i citate. Razina popisa ide kao uvlaka, ne kao `w:numPr`.
+  - Zaglavlje sposobnosti ne treba, jer to nosi `workSchemaVersion` 5. Poslužitelj traži od orkestratora da `strike`, poravnanje i uvlaku doda u opseg ED-OGL-POPISI-SRV.
+  - v4 rad ostaje v4, bez pretvorbe. Precrtano samo na potvrđenom v5 radu je ispravno.
+- Korak 3 (provjera u Wordu) čeka spajanje ED-OGL-POPISI-SRV s proširenim opsegom.
