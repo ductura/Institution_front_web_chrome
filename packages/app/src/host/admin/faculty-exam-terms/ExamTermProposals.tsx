@@ -9,6 +9,7 @@ import { appHref } from "@/components/index";
 import { rangeText } from "../../editor/left/faculty-exam-terms";
 import { useHost } from "../../context";
 import { KIND_LABEL, type TermsCall } from "./model";
+import styles from "./terms.module.css";
 import { proposalMessages as t } from "./messages.hr";
 import { confirmProposal, readProposals, rejectProposal, groupedHash, hostOf, type Decision, type Proposal, type ProposalList } from "./proposals";
 
@@ -45,22 +46,23 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
   if (list === null) return <p role="status">{t.loading}</p>;
   if (list.kind !== "ready") {
     return (
-      <div data-exam-term-proposals="error">
+      <div data-exam-term-proposals="error" className={styles.form}>
         <Notice tone="warn">{list.kind === "denied" ? t.denied : list.kind === "signedOut" ? t.signedOut : t.unavailable}</Notice>
         {list.kind === "unavailable" && <Button tone="secondary" onClick={() => void load()}>{t.retry}</Button>}
       </div>
     );
   }
   return (
-    <div data-exam-term-proposals={list.proposals.length === 0 ? "empty" : "ready"}>
+    <div data-exam-term-proposals={list.proposals.length === 0 ? "empty" : "ready"} className={styles.form}>
       <p>{t.lead}</p>
       {outcome !== null && <p role="status">{outcome}</p>}
       {list.proposals.length === 0 ? <p>{t.empty}</p> : (
-        <ul>
+        <ul className={styles.rows}>
           {list.proposals.map((p) => (
-            <li key={p.proposalId} data-proposal={p.proposalId}>
-              <p><strong>{p.name}</strong>, {KIND_LABEL.hr[p.kind]}{p.granularity === "written_window" && <>, {t.writtenWindow}</>}</p>
-              <dl>
+            <li key={p.proposalId} data-proposal={p.proposalId} className={styles.row}>
+              <div className={styles.main}>
+              <p className={styles.title}><strong>{p.name}</strong>, {KIND_LABEL.hr[p.kind]}{p.granularity === "written_window" && <>, {t.writtenWindow}</>}</p>
+              <dl className={styles.facts}>
                 <dt>{t.period}</dt><dd>{rangeText(p.startsOn, p.endsOn, "hr")}</dd>
                 {p.partOf !== null && <><dt>{t.partOf}</dt><dd>{p.partOf.name}</dd></>}
                 {p.scopeNote !== null && <><dt>{t.scope}</dt><dd>{p.scopeNote}</dd></>}
@@ -68,9 +70,11 @@ export function ExamTermProposals({ call = realCall }: { call?: () => TermsCall 
                 <dt>{t.sha}</dt><dd><code title={p.sourceSha256}>{groupedHash(p.sourceSha256)}</code></dd>
                 <dt>{t.tool}</dt><dd>{p.tool}</dd>
               </dl>
+              </div>
+              <div className={styles.actions}>
               <Button disabled={busy !== null} aria-label={t.confirmAria(p.name)} onClick={() => void decide(p, confirmProposal, t.confirmed(p.name))}>{t.confirm}</Button>
-              {" "}
               <Button tone="secondary" disabled={busy !== null} aria-label={t.rejectAria(p.name)} onClick={() => { setProblem(undefined); setOutcome(null); setAsking(p); }}>{t.reject}</Button>
+              </div>
             </li>
           ))}
         </ul>

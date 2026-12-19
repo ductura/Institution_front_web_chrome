@@ -4,7 +4,7 @@
 // px. Invented people, courses and text only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
@@ -19,7 +19,9 @@ const announcement = (announcementId: string, title: string, groupId: string | n
   announcementId, groupId, title, body: `Tekst: ${title}`, authorId: AUTHOR, correctsId: null, createdAt: "2026-12-01T09:00:00.000Z",
 });
 
+// The preview unfolds with a 300 ms fade; axe must read the colours the screen keeps, not mid-fade ones.
 async function axe(page: Page) {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
