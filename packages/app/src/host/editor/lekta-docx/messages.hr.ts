@@ -14,6 +14,7 @@ export const lektaDocxHr = {
   severities: { error: "Greška", warning: "Upozorenje", info: "Napomena" },
   outcome: {
     notSaved: "Rad još nije spremljen na poslužitelju. Spremi ga na poslužitelj prije provjere.",
+    pending: "Zadnje izmjene još nisu spremljene na poslužitelju. Pričekaj da se spreme na poslužitelj pa pokreni provjeru.",
     noProfile: "Za ovaj zadatak nema profila fakulteta koji Lekta poznaje, pa provjera nije moguća.",
     signedOut: "Prijava je istekla. Prijavi se ponovno pa pokreni provjeru.",
     unavailable: "Rad spremljen na poslužitelju trenutno nije dostupan. Pokušaj ponovno malo kasnije.",

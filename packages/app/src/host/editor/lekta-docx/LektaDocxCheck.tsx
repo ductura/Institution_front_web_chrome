@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
-import { Empty, InnerTitle, Note } from "@/components/editor/panels/parts";
+import { useLocalSaveRead } from "@/components/editor/LocalDocument";
+import { Empty, InnerTitle, Note, TitleRow } from "@/components/editor/panels/parts";
 import { latestExportVersion } from "@/components/editor/print-export/docx-download/WorkPrintExport";
 import { requestWorkDocx } from "../../../../../../src/client/work-export";
 import { readFormatRules } from "../format-check/format-rules-port";
@@ -61,20 +62,35 @@ function Findings({ editor, findings, paragraphs, onJump }: { editor: Editor; fi
   </>;
 }
 
-export function LektaDocxCheck({ editor, documentId, assignmentId, onJump, steps = STEPS }: {
+// The last result of each work stays while the editor is open: going to a paragraph closes the window this card is in.
+const lastOutcome = new Map<string, Outcome>();
+
+type Props = {
   editor: Editor;
   documentId: string;
   assignmentId?: string | undefined;
   onJump: (pos: number) => void;
+  /** Whether the text on the sheet is on the server (the .docx is made from that); null when not known. */
+  onServer?: boolean | null;
   steps?: Steps;
-}) {
+};
+
+/** The card with the work's save state: the check reads what is on the server, so it waits for the text to get there. */
+export function LektaDocxCheckLive(props: Omit<Props, "onServer">) {
+  const { phase, state } = useLocalSaveRead();
+  return <LektaDocxCheck {...props} onServer={phase === "ready" && state !== null ? state === "SYNCED" : null} />;
+}
+
+export function LektaDocxCheck({ editor, documentId, assignmentId, onJump, onServer = null, steps = STEPS }: Props) {
   const [running, setRunning] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [outcome, setOutcomeState] = useState<Outcome | null>(() => lastOutcome.get(documentId) ?? null);
+  const setOutcome = (next: Outcome) => { lastOutcome.set(documentId, next); setOutcomeState(next); };
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
 
   async function run() {
     if (active.current) return;
+    if (onServer === false) { setOutcome({ kind: "pending" }); return; }
     const controller = new AbortController();
     active.current = controller;
     setRunning(t.running);
@@ -90,7 +106,7 @@ export function LektaDocxCheck({ editor, documentId, assignmentId, onJump, steps
   }
 
   return <section aria-label={t.title} data-lekta-docx="">
-    <h3>{t.title}</h3>
+    <TitleRow title={t.title} />
     <p>{t.intro}</p>
     <Button tone="primary" disabled={running !== null} onClick={() => { void run(); }}>{outcome?.kind === "done" ? t.again : t.run}</Button>
     <p role="status">{running ?? ""}</p>

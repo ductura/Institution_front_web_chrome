@@ -87,4 +87,35 @@ describe("LEKTA-D0 equality", () => {
     expect(onJump).toHaveBeenCalledWith(100);
     expect(sent).toBe(0);
   }, 30_000);
+
+  it("keeps the findings when the window closes for a jump and opens again", async () => {
+    const editor = { state: { doc: { forEach: (f: (n: { textContent: string }, o: number) => void) => WORK.forEach((t, i) => f({ textContent: t }, i * 100)) } } };
+    const analyze = vi.fn(LEKTA.analyze);
+    const once = { ...steps(), lekta: async () => ({ ...LEKTA, analyze }) };
+    const props = { editor: editor as never, documentId: "d-ostaje", assignmentId: "a1", onJump: () => {}, steps: once };
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(LektaDocxCheck, props)); });
+    await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === "Provjeri rad")!.click(); });
+    await vi.waitFor(() => expect(host!.querySelectorAll("[data-lekta-finding]").length).toBeGreaterThan(0), { timeout: 30_000 });
+    expect(host.textContent).toMatch(/Provjereno stanje spremljeno na poslužitelju .*2026.*, profil \S/);
+    const count = host.querySelectorAll("[data-lekta-finding]").length;
+    act(() => root!.unmount());
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(LektaDocxCheck, props)); });
+    expect(host.querySelectorAll("[data-lekta-finding]")).toHaveLength(count);
+    expect(analyze).toHaveBeenCalledTimes(1);
+  }, 30_000);
+
+  it("waits for the last changes to reach the server before it checks", async () => {
+    const latest = vi.fn(steps().latest);
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(LektaDocxCheck, { editor: {} as never, documentId: "d-ceka", assignmentId: "a1", onJump: () => {}, onServer: false, steps: { ...steps(), latest } })); });
+    await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === "Provjeri rad")!.click(); });
+    expect(host.textContent).toContain("Zadnje izmjene još nisu spremljene na poslužitelju");
+    expect(latest).not.toHaveBeenCalled();
+  });
 });

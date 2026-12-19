@@ -16,7 +16,7 @@ export type Steps = {
 };
 
 export type Outcome =
-  | { kind: "notSaved" | "noProfile" | "signedOut" | "unavailable" | "failed" | "tooLong" }
+  | { kind: "notSaved" | "pending" | "noProfile" | "signedOut" | "unavailable" | "failed" | "tooLong" }
   | { kind: "done"; savedAt: string; profile: string; findings: Finding[]; paragraphs: DocxParagraph[] };
 
 /** The profile the assignment names, when Lekta has it; null otherwise (another profile would give other findings). */
