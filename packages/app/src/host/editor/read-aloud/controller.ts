@@ -39,6 +39,8 @@ export function createReadAloud(
   callbacks: ReadAloudCallbacks = {},
   host: ReadAloudHost = globalThis as ReadAloudHost,
   initialRate: number = READ_ALOUD_DEFAULT_RATE,
+  /** The voice the user chose, asked for at every chunk (null: the usual pick). */
+  preferredVoice: () => string | null = () => null,
 ): ReadAloudController {
   const supported = readAloudSupported(host);
   let state: ReadAloudState = supported ? "idle" : "unsupported";
@@ -71,7 +73,7 @@ export function createReadAloud(
     const utterance: SpeechUtteranceLike = new Utterance(chunk.text);
     utterance.lang = READ_ALOUD_LANG;
     utterance.rate = rate;
-    const { voice, fallback } = pickVoice(synth.getVoices());
+    const { voice, fallback } = pickVoice(synth.getVoices(), preferredVoice());
     voiceFallback = fallback;
     if (voice) utterance.voice = voice;
     utterance.onstart = () => { if (mine === generation) callbacks.onChunkStart?.(chunk, index); };

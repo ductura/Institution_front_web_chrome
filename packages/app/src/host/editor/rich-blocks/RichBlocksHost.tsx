@@ -21,7 +21,7 @@ const NEEDS_V4 = "Traži rad u novom obliku dokumenta.";
 export function richBlockSupport(editor: Editor | null, schemaVersion: number | undefined, id: "box" | "language"): { enabled: true } | { enabled: false; reason: string } {
   if (!editor || editor.isDestroyed) return { enabled: false, reason: "" };
   const known = id === "box" ? !!editor.schema.nodes.box : !!editor.schema.marks.lang;
-  if (schemaVersion !== 4 || !known) return { enabled: false, reason: NEEDS_V4 };
+  if ((schemaVersion !== 4 && schemaVersion !== 5) || !known) return { enabled: false, reason: NEEDS_V4 };
   if (!editor.isEditable) return { enabled: false, reason: "Rad se ne može uređivati." };
   return { enabled: true };
 }
@@ -48,7 +48,7 @@ export function useRichBlocks(editor: Editor | null, schemaVersion: number | und
   const live = !!editor && !editor.isDestroyed;
   const active = live ? boxActive(editor) : null;
   const dialog = shown === null || !live ? null : shown === "box" ? (
-    <Dialog open title={m.boxTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
+    <Dialog open sheet title={m.boxTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
       <p>{m.boxHint}</p>
       <div role="group" aria-label={m.boxTitle}>
         {Object.entries(m.boxKinds).map(([kind, label]) => (
@@ -62,7 +62,7 @@ export function useRichBlocks(editor: Editor | null, schemaVersion: number | und
       <p role="status">{notice ?? ""}</p>
     </Dialog>
   ) : (
-    <Dialog open title={m.languageTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
+    <Dialog open sheet title={m.languageTitle} onClose={close} actions={<Button tone="quiet" onClick={close}>{m.cancel}</Button>}>
       <p>{m.languageHint}</p>
       <div role="group" aria-label={m.languageTitle}>
         {LANGUAGE_CODES.map((code) => (

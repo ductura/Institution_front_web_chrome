@@ -5,8 +5,10 @@
 // the line about tools outside Ductura, and the way to the notice and to the declaration.
 // ED-12 (NF2-P12, dio a): "Izjava o korištenju alata" opens the declaration's dialog in place, so the
 // student keeps their place in the text; filling it in stays on its page ("Uredi izjavu").
+import { Dialog } from "@ductura/ui";
 import { useState } from "react";
 
+import { OglEntry, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import DeclarationDialog from "../../student/submission/declaration/DeclarationDialog";
@@ -57,9 +59,20 @@ export function AssistantRulesView({ view, noticeHref, declarationHref, onDeclar
 export function AssistantRules({ assignmentId, base }: { assignmentId: string; base: string }) {
   const read = useAssignmentNotice(assignmentId);
   const [declaring, setDeclaring] = useState(false);
+  const [open, setOpen] = useState(false);
+  // ED-OGL-5: the panel keeps only the sample's row; the rules open as a window in the sample's modal style.
   return <>
-    <AssistantRulesView view={rulesViewOf(read)} noticeHref={appHref(base, noticePath(assignmentId))}
-      declarationHref={appHref(base, declarationPath(assignmentId))} onDeclaration={() => setDeclaring(true)} />
+    <div data-ogl="">
+      <OglEntry icon="FileCheck2" title={t.title} small={t.entrySmall} aria-haspopup="dialog" data-entry="assistant-rules" onClick={() => setOpen(true)} />
+    </div>
+    <Dialog open={open} sheet title={t.title} onClose={() => setOpen(false)}>
+      <OglScope />
+      <AssistantRulesView view={rulesViewOf(read)} noticeHref={appHref(base, noticePath(assignmentId))}
+        declarationHref={appHref(base, declarationPath(assignmentId))} onDeclaration={() => setDeclaring(true)} />
+      <footer className={o.foot}>
+        <button type="button" className={o.quiet} onClick={() => setOpen(false)}>{t.close}</button>
+      </footer>
+    </Dialog>
     {/* The shared Dialog puts the focus back on the button that opened it. */}
     <DeclarationDialog assignmentId={assignmentId} open={declaring} onClose={() => setDeclaring(false)}
       onSignIn={() => goToSignIn(appHref(base, workPath(assignmentId)))} />

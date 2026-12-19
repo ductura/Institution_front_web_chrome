@@ -9,7 +9,7 @@ import { checkSlides, readSlidesWork } from "./requirements.ts";
 // Every document is invented.
 const slide = (n: number) => ({
   id: `00000000-0000-4000-8000-00000000010${n}`, layout: "titleContent" as const,
-  blocks: [{ type: "heading" as const, id: `00000000-0000-4000-8000-00000000020${n}`, slot: "title" as const, text: `Izmišljeni naslov ${n}` }],
+  blocks: [{ type: "heading" as const, id: `00000000-0000-4000-8000-00000000020${n}`, slot: "title" as const, text: `Ogledni naslov ${n}` }],
 });
 const deck = (n: number): SlidesDocument => ({ documentKind: "slides", schemaVersion: 1, slides: Array.from({ length: n }, (_, i) => slide(i)) });
 

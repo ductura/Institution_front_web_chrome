@@ -165,6 +165,21 @@ export function citationToCopy(doc: Json | null | undefined, style: CitationStyl
   return safely(() => formatCitationInText(rest as Source, style, undefined));
 }
 
+/**
+ * ED-OGL-7 (sample `refText`): the reference entry of one source in `style`, also for a source not cited yet, so the
+ * "Uskladi literaturu" window can show every source. The list's own entry (with its number or year letter) wins
+ * where there is one. Null when the source is unknown or cannot be formatted.
+ */
+export function entryOfSource(doc: Json | null | undefined, style: CitationStyle, sourceId: string): string | null {
+  const listed = styledLiterature(doc, style).entries.find((e) => e.sourceId === sourceId);
+  if (listed) return listed.text;
+  const rawSources = Array.isArray(doc?.attrs?.sources) ? (doc.attrs.sources as unknown[]) : [];
+  const raw = rawSources.find((item): item is Record<string, unknown> =>
+    typeof item === "object" && item !== null && (item as Record<string, unknown>).id === sourceId);
+  const source = raw ? toSource(raw) : null;
+  return source ? safely(() => formatBibliographyEntry(source, style)) : null;
+}
+
 /** The list and the in-text citations of a document (ProseMirror JSON) in `style`. */
 export function styledLiterature(doc: Json | null | undefined, style: CitationStyle): StyledLiterature {
   const rawSources = Array.isArray(doc?.attrs?.sources) ? (doc.attrs.sources as unknown[]) : [];

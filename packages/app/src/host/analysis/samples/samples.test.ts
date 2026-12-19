@@ -28,7 +28,7 @@ describe("invented sample sets", () => {
   it("has three sets with distinct ids and a title", () => {
     expect(SAMPLES).toHaveLength(3);
     expect(new Set(SAMPLES.map((sample) => sample.id)).size).toBe(3);
-    for (const sample of SAMPLES) expect(sample.title).toMatch(/^Izmišljen/);
+    for (const sample of SAMPLES) expect(sample.title).toMatch(/^Ogledn/);
   });
 
   it.each(SAMPLES.map((sample) => [sample.id, sample] as const))("%s: text equals its CSV file", (id, sample) => {
@@ -96,7 +96,7 @@ describe("invented sample sets", () => {
       expect(html).toContain(sample.title);
       expect(html).toContain(`${t.load}: ${sample.title}`);
     }
-    expect(html).toContain("izmišljeni");
+    expect(html).toContain("ogledni");
     expect(html.match(/<button/g)).toHaveLength(3);
     expect(html).toMatch(/<ul[^>]*role="list"/);
     expect(html.match(/<li[ >]/g)).toHaveLength(3);

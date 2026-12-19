@@ -45,13 +45,13 @@ describe("time machine model", () => {
     };
 
     it("keeps the words of a footnote and of a citation, in place", () => {
-      const doc = { schemaVersion: 3, sources: [{ id: "s1", authors: [{ kind: "person", family: "Izmišljenić", given: "Ana" }], year: 2020, title: "Primjer" }], nodes: [
+      const doc = { schemaVersion: 3, sources: [{ id: "s1", authors: [{ kind: "person", family: "Oglednić", given: "Ana" }], year: 2020, title: "Primjer" }], nodes: [
         { type: "paragraph", id: "a", children: [
-          ...text("Tvrdnja"), { type: "footnote", text: "Izmišljena napomena." }, ...text(" i navod"),
+          ...text("Tvrdnja"), { type: "footnote", text: "Ogledna napomena." }, ...text(" i navod"),
           { type: "citation", sourceId: "s1", locator: "str. 4" }, ...text("."),
         ] },
       ] };
-      expect(read(doc)).toEqual(["Tvrdnja [fusnota: Izmišljena napomena.] i navod [Izmišljenić 2020, str. 4]."]);
+      expect(read(doc)).toEqual(["Tvrdnja [fusnota: Ogledna napomena.] i navod [Oglednić 2020, str. 4]."]);
     });
 
     it("keeps a citation whose source is not listed, without inventing one", () => {

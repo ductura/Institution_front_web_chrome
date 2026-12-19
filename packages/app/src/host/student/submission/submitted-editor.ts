@@ -3,14 +3,14 @@
 // parsed as any known version (the caller then falls back to the plain renderer in submitted-text.ts).
 import type { Extensions } from "@tiptap/core";
 
-import { validateDocumentV4, validateVersionedDocument } from "@/domain/document";
+import { validateDocumentV4, validateDocumentV5, validateVersionedDocument } from "@/domain/document";
 import { canonicalToTiptap } from "../../../../../editor-core/src/editor/interop";
 import { canonicalToTiptapV2 } from "../../../../../editor-core/src/editor/interop-v2";
 import { canonicalToTiptapV3 } from "../../../../../editor-core/src/editor/interop-v3";
 import { canonicalToTiptapV4 } from "../../../../../editor-core/src/editor/interop-v4";
 import { ChapterNumbers } from "../../../../../editor-core/src/editor/chapter-numbers";
 import {
-  createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4,
+  createEditorExtensions, createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5,
 } from "../../../../../editor-core/src/editor/schema";
 
 // The prototype's locked sheet keeps its heading numbers (#ed h2::before, editor.css:111), so ChapterNumbers (display only,
@@ -19,6 +19,9 @@ export type SubmittedEditorContent = { readonly content: unknown; readonly exten
 
 export function submittedEditorContent(raw: unknown): SubmittedEditorContent | null {
   try {
+    // ED-OGL-POPISI: a v5 text opens in the v5 schema, so its list levels, alignment and strike show as written.
+    const v5 = validateDocumentV5(raw);
+    if (v5.ok) return { content: canonicalToTiptapV4(v5.doc), extensions: [...createEditorExtensionsV5(""), ChapterNumbers] };
     const v4 = validateDocumentV4(raw);
     if (v4.ok) return { content: canonicalToTiptapV4(v4.doc), extensions: [...createEditorExtensionsV4(""), ChapterNumbers] };
     const previous = validateVersionedDocument(raw);

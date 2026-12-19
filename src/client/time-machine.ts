@@ -14,7 +14,7 @@
 import { createApi } from "./api";
 
 /** `name`: the student's own name of a saved point (a checkpoint only), 1 to 80 characters. */
-export type TimeMachineVersion = { kind: "checkpoint" | "submission"; revision: number; savedMinute: string; name?: string };
+export type TimeMachineVersion = { kind: "checkpoint" | "submission"; revision: number; savedMinute: string; name?: string; restoredFromRevision?: number };
 export type TimeMachineBlock = { kind: "paragraph" | "bulletItem" | "quote" | "heading"; level?: number; change: "unchanged" | "removed" | "added"; text: string };
 export type VersionsResult = { kind: "ready"; versions: TimeMachineVersion[]; more?: true } | { kind: "signedOut" | "unavailable" };
 export type VersionResult = { kind: "ready"; revision: number; document: string } | { kind: "signedOut" | "notFound" | "unavailable" };
@@ -24,12 +24,17 @@ export async function readTimeMachineVersions(documentId: string, api = createAp
   try {
     const result = await api("work.versions.get", { params: { documentId }, query: {}, body: undefined });
     if (!result.ok) return { kind: result.status === 401 ? "signedOut" : "unavailable" };
+    if (result.body.versions.some((v) => "restoredFromRevision" in v &&
+        (typeof v.restoredFromRevision !== "number" || !Number.isSafeInteger(v.restoredFromRevision) ||
+          v.restoredFromRevision < 1 || v.restoredFromRevision >= v.revision))) return { kind: "unavailable" };
     return {
       kind: "ready",
       versions: result.body.versions.map((v) => {
         const { kind, revision, savedMinute } = v;
         const name = "name" in v ? (v as { name?: unknown }).name : undefined;
-        return { kind, revision, savedMinute, ...(typeof name === "string" && name.length > 0 && name.length <= 80 ? { name } : {}) };
+        const restoredFromRevision = "restoredFromRevision" in v ? v.restoredFromRevision as number : undefined;
+        return { kind, revision, savedMinute, ...(typeof name === "string" && name.length > 0 && name.length <= 80 ? { name } : {}),
+          ...(restoredFromRevision === undefined ? {} : { restoredFromRevision }) };
       }),
       // One page only: older versions exist when the server names where the next page starts.
       ...(result.body.nextBeforeRevision !== null ? { more: true as const } : {}),

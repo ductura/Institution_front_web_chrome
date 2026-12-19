@@ -13,7 +13,7 @@ HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 const n = messagesHr.teacher.newVersion;
 const CURRENT: CurrentVersion = {
-  assignmentId: "00000000-0000-4000-8000-0000000000a1", versionNo: 3, title: "Izmišljeni esej", instructions: "Izmišljene upute.",
+  assignmentId: "00000000-0000-4000-8000-0000000000a1", versionNo: 3, title: "Ogledni esej", instructions: "Ogledne upute.",
   workType: "essay", evidenceProfile: "basic", importAllowed: false, opensAt: "2026-11-01T08:00:00.000Z", dueAt: "2026-11-30T22:59:00.000Z",
   aiPolicy: "partially_allowed", aiPurposes: ["formatting", "proofreading"], wordMin: 1000, wordMax: 2000,
 };

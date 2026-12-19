@@ -19,7 +19,7 @@ describe("ED-80 personal data in a question", () => {
   });
 
   it("finds nothing in an ordinary sentence, a year or a short number", () => {
-    expect(findPersonalData("Izmišljena rečenica iz 2026. sa 12 primjera i stranicom 345.")).toEqual([]);
+    expect(findPersonalData("Ogledna rečenica iz 2026. sa 12 primjera i stranicom 345.")).toEqual([]);
   });
 
   it("replaces every finding, so the cleaned text has none left", () => {

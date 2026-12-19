@@ -9,12 +9,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PREFERENCES_KEY } from "@/components/editor/layout-prefs/preferences";
 import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { chapterAt, chapterNameAt } from "./chapter-scope";
+import { requestCommentMore } from "./comment-more";
 import { CommentsPanel, type ChapterScope } from "./CommentsPanel";
 import { fakeCommentsPort } from "./fake-port";
 import type { Comment } from "./model";
 import { commentsHr as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };
 
 describe("comments in this chapter (ED-97)", () => {
   let root: Root | undefined;
@@ -31,16 +34,32 @@ describe("comments in this chapter (ED-97)", () => {
   };
   const press = async (label: string) => { await act(async () => { ([...document.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement).click(); }); };
   const ids = (host: HTMLElement) => [...host.querySelectorAll("li[data-cid]")].map((li) => li.getAttribute("data-cid"));
+  // Daniel 18. 12.: the scope and where it points are in the card's "⋯" window (MoreWindow).
+  const openMore = async () => { if (!document.querySelector("dialog")) await act(async () => { requestCommentMore(); }); };
+  const where = async () => { await openMore(); return document.querySelector("dialog [data-more-where]")?.textContent ?? null; };
+  const scopeSelect = async () => {
+    await openMore();
+    const field = [...document.querySelectorAll("dialog label")].find((l) => l.firstElementChild?.textContent === t.scope);
+    return (field?.querySelector("select") ?? null) as HTMLSelectElement | null;
+  };
+  const pickScope = async (value: "chapter" | "work") => {
+    const select = (await scopeSelect())!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(select, value);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
 
   it("shows this chapter first and links to the comments elsewhere", async () => {
     const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
-    expect(host.textContent).toContain("2. Metoda");
+    expect(await where()).toBe("2. Metoda");
     expect(ids(host)).toEqual(["c2"]);
     expect(host.textContent).toContain(t.moreElsewhere(2));
     await press(t.moreElsewhere(2));
     expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-    expect(host.textContent).not.toContain("2. Metoda");
-    await press(t.scopeChapter);
+    expect(await where()).toBeNull();
+    expect((await scopeSelect())!.value).toBe("work");
+    await pickScope("chapter");
     expect(ids(host)).toEqual(["c2"]);
   });
 
@@ -49,7 +68,7 @@ describe("comments in this chapter (ED-97)", () => {
     try {
       const host = await mount({ title: "2. Metoda", from: 50, to: 100 });
       expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-      await press(t.scopeChapter);
+      await pickScope("chapter");
       expect(ids(host)).toEqual(["c2"]);
     } finally {
       window.localStorage.removeItem(PREFERENCES_KEY);
@@ -66,11 +85,12 @@ describe("comments in this chapter (ED-97)", () => {
   it("outside every chapter shows the whole work and says so; without the text there is no scope", async () => {
     const host = await mount(null);
     expect(ids(host)).toEqual(["c1", "c2", "c3"]);
-    expect(host.textContent).toContain(t.noChapter);
+    expect(await where()).toBe(t.noChapter);
     act(() => root?.unmount());
     document.body.innerHTML = "";
     const plain = await mount(undefined);
-    expect(plain.textContent).not.toContain(t.scopeChapter);
+    expect(await scopeSelect()).toBeNull();
+    expect(document.querySelector("dialog")!.textContent).not.toContain(t.scopeChapter);
     expect(ids(plain)).toEqual(["c1", "c2", "c3"]);
   });
 
@@ -94,6 +114,32 @@ describe("comments in this chapter (ED-97)", () => {
     expect(ids(host)).toEqual(["g1", "x1", "a1"]);
     expect(host.querySelectorAll("li[data-cid='g1']")[0]!.textContent).not.toContain(t.textGone);
     expect(host.querySelectorAll("li[data-cid='x1']")[0]!.textContent).toContain(t.textGone);
+  });
+
+  // Sample workspace.js (comment card): a comment on a passage quotes it and offers "Doradi", which goes to the passage;
+  // a general comment has neither.
+  it("quotes the passage and offers Doradi on a comment in the text, not on a general one", async () => {
+    const base = { role: "student", kind: "q", also: [], resolved: false, confirmed: null, round: 1, ts: 1, replies: [], template: null } as const;
+    const place = { from: 60, to: 90, quote: "Izvor kaže drugačije.", lost: false };
+    const seed: Comment[] = [
+      { ...base, id: "g1", text: "Cjelina je dobra.", general: true, place: { from: 0, to: 0, quote: "", lost: true } },
+      { ...base, id: "a1", text: "Pogledaj ovo.", place },
+    ];
+    const jumps: unknown[] = [];
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root?.render(h(CommentsPanel, { workId: "w", role: "student", port: fakeCommentsPort(seed), selection: () => null, docSize: () => 100, onJump: (p) => { jumps.push(p); } }));
+    });
+    const card = (id: string) => host.querySelector(`li[data-cid='${id}']`)!;
+    expect(card("a1").querySelector("[data-card-quote]")?.textContent).toBe("„Izvor kaže drugačije.”");
+    expect(card("g1").querySelector("[data-card-quote]")).toBeNull();
+    expect(card("g1").querySelector("[data-act='rework']")).toBeNull();
+    const rework = card("a1").querySelector<HTMLButtonElement>("[data-act='rework']")!;
+    expect(rework.textContent).toBe(t.rework);
+    await act(async () => { rework.click(); });
+    expect(jumps).toEqual([place]);
   });
 
   // Prototype app.js `plural(n, 'komentar', 'komentara', 'komentara')`: only 1, 21, 31 ... (not 11) take the singular.

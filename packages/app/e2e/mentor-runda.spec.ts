@@ -9,14 +9,14 @@ import { generatedServer } from "./viz/server";
 
 const RETURN = {
   id: "00000000-0000-4000-8000-0000000000e1", targetId: "00000000-0000-4000-8000-0000000000e2", documentId: "",
-  comment: "Izmišljena napomena: dopunite zaključak jednim izvorom.", revisionDueAt: "2026-11-08T22:59:59.000Z",
+  comment: "Ogledna napomena: dopunite zaključak jednim izvorom.", revisionDueAt: "2026-11-08T22:59:59.000Z",
   createdAt: "2026-11-04T10:00:00.000Z", readAt: null,
 };
-const RECORD = { id: "00000000-0000-4000-8000-0000000000f1", heldOn: "2026-11-02", revision: 2, topic: "Izmišljena tema", agreement: "", additions: [] };
+const RECORD = { id: "00000000-0000-4000-8000-0000000000f1", heldOn: "2026-11-02", revision: 2, topic: "Ogledna tema", agreement: "", additions: [] };
 const PLACE = { place: { nodeId: "00000000-0000-4000-8000-0000000000d1", offset: 0 }, updatedAt: "2026-11-03T10:00:00.000Z" };
 
 const TASKS = { tasks: [
-  { id: "00000000-0000-4000-8000-0000000000f2", recordId: RECORD.id, position: 1, text: "Izmišljeno: nova literatura", done: true, markedAt: null, createdAt: "2026-11-02T10:00:00.000Z" },
+  { id: "00000000-0000-4000-8000-0000000000f2", recordId: RECORD.id, position: 1, text: "Ogledno: nova literatura", done: true, markedAt: null, createdAt: "2026-11-02T10:00:00.000Z" },
 ] };
 
 /** `ownReturn`: the return is this work's (its document id is taken from the editor's first work read). */
@@ -52,7 +52,7 @@ async function student(page: Page, posted: unknown[], failReturns = false, ownRe
       return route.fulfill({ json: { versions: [{ kind: "checkpoint", revision: 4, savedMinute: "2026-11-04T10:00:00.000Z" }], nextBeforeRevision: null } });
     }
     if (req.method() === "GET" && path.endsWith("/compare")) {
-      return route.fulfill({ json: { from: 2, to: 4, blocks: [{ kind: "paragraph", change: "added", text: "Izmišljeni novi odlomak." }] } });
+      return route.fulfill({ json: { from: 2, to: 4, blocks: [{ kind: "paragraph", change: "added", text: "Ogledni novi odlomak." }] } });
     }
     if (req.method() === "GET" && path.endsWith("/sealed-self-note")) return route.fulfill({ json: { note: null, readingPlace: reading } });
     const result = server.answer("student", req.method(), path);
@@ -109,11 +109,11 @@ for (const width of [390, 1280]) {
       await page.keyboard.press("Enter");
       const area = prep.getByLabel("Tekst pripreme (možete ga promijeniti prije slanja)");
       await expect(area).toHaveValue(/izmijenjeno odlomaka: 1/);
-      await expect(area).toHaveValue(/✓ Izmišljeno: nova literatura/);
-      await area.fill("Priprema za konzultacije\nIzmišljeno: dopunio sam zaključak.");
+      await expect(area).toHaveValue(/✓ Ogledno: nova literatura/);
+      await area.fill("Priprema za konzultacije\nOgledno: dopunio sam zaključak.");
       await prep.getByRole("button", { name: "Pošalji mentoru" }).click();
       await expect(prep.getByText("Priprema je poslana mentoru kao poruka.")).toBeVisible();
-      expect(posted).toEqual(["Priprema za konzultacije\nIzmišljeno: dopunio sam zaključak."]);
+      expect(posted).toEqual(["Priprema za konzultacije\nOgledno: dopunio sam zaključak."]);
       await axe(page, info, `mentor-runda-${width}-${theme}`);
     });
   }
@@ -144,8 +144,8 @@ test("MK-8: a failed read of the returns says unavailable and reads again on req
 
 const WORK = {
   mentorshipId: "00000000-0000-4000-8000-000000000101", assignmentId: "00000000-0000-4000-8000-000000000102",
-  documentId: "izmisljeni-rad-0001", student: { givenName: "Iva", familyName: "Izmišljena" },
-  title: "Izmišljeni završni rad", workType: "bachelor_thesis", workState: "in_progress",
+  documentId: "izmisljeni-rad-0001", student: { givenName: "Iva", familyName: "Ogledna" },
+  title: "Ogledni završni rad", workType: "bachelor_thesis", workState: "in_progress",
 };
 
 for (const width of [390, 1280]) {
@@ -156,14 +156,14 @@ for (const width of [390, 1280]) {
         const req = route.request();
         const path = new URL(req.url()).pathname;
         if (path.endsWith("/me")) {
-          return route.fulfill({ json: { role: "teacher", roles: ["teacher"], institution: { displayName: "Izmišljeni fakultet" }, institutionName: "Izmišljeni fakultet" } });
+          return route.fulfill({ json: { role: "teacher", roles: ["teacher"], institution: { displayName: "Ogledni fakultet" }, institutionName: "Ogledni fakultet" } });
         }
         if (path.endsWith("/teacher/mentorships")) return route.fulfill({ json: { works: [WORK] } });
         if (path.endsWith("/changes-since-review")) {
           return route.fulfill({ json: { reviewedRevision: 3, currentRevision: 5, changed: true, blocks: [
-            { kind: "paragraph", text: "Izmišljeni dodani odlomak.", change: "added" },
-            { kind: "paragraph", text: "Izmišljeni uklonjeni odlomak.", change: "removed" },
-            { kind: "paragraph", text: "Izmišljeni isti odlomak.", change: "unchanged" },
+            { kind: "paragraph", text: "Ogledni dodani odlomak.", change: "added" },
+            { kind: "paragraph", text: "Ogledni uklonjeni odlomak.", change: "removed" },
+            { kind: "paragraph", text: "Ogledni isti odlomak.", change: "unchanged" },
           ] } });
         }
         if (path.endsWith("/revision-requests/list")) return route.fulfill({ json: { requests: [] } });
@@ -171,9 +171,10 @@ for (const width of [390, 1280]) {
         return route.fulfill({ status: 503, json: { code: "unavailable" } });
       });
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+      await page.getByText("Pregled runde", { exact: true }).click();
       await setTheme(page, theme);
       const round = page.locator("[data-round-review]");
-      await expect(round.getByRole("heading", { name: "Pregled runde: Iva Izmišljena" })).toBeVisible();
+      await expect(round.getByRole("heading", { name: "Pregled runde: Iva Ogledna" })).toBeVisible();
       await expect(round.getByText("Od zadnjeg pregleda: novih ili izmijenjenih odlomaka 1, uklonjenih 1.")).toBeVisible();
       await expect(round.getByText("Nema zahtjeva uz tekst.")).toBeVisible();
       await expect(round.getByText("Je li student vidio vraćanje cijelog rada na doradu, Ductura još ne prikazuje.")).toBeVisible();

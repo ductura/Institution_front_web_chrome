@@ -18,11 +18,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o obalnim svjetionicima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o obalnim svjetionicima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -282,7 +282,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
 
   await editor.getByText("„Primjer citata”").click();
   await surface.getByRole("button", { name: /^Umetni\b/u }).click();
-  await page.getByRole("menuitem", { name: /inačic/iu }).click();
+  await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Varijante odlomka/u }).click();
   await expect(editor.locator("[data-variant-group]")).toHaveCount(2);
   await edit.click();
   await page.getByRole("menuitem", { name: /^Zadrži samo ovu inačicu/u }).click();
@@ -300,10 +300,11 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await expect(focus).toBeFocused();
 
   await clickBarTool(page, "commands", /^Naredbe\b/u);
-  const search = page.getByRole("combobox", { name: "Naredba, poglavlje ili izvor" });
-  await expect(search).toHaveAttribute("placeholder", "Upišite naredbu, poglavlje ili izvor");
-  await search.fill("Word");
-  await expect(page.getByRole("option", { name: /Word \(\.docx\)/u })).toBeEnabled();
+  const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
+  await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
+  await search.fill("docx");
+  // The Word download is listed under the sample's own name.
+  await expect(page.getByRole("option", { name: /Preuzmi DOCX/u })).toBeEnabled();
   await page.keyboard.press("Escape");
 
   const paper = () => bar.evaluate((element) => {

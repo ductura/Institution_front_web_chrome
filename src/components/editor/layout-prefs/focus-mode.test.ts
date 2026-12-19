@@ -50,10 +50,11 @@ describe("focus mode from the palette", () => {
 
   it("is enabled in the palette and listed with its keys, also for a locked work", () => {
     const editor = new Editor({ element: null, extensions: createEditorExtensionsV2(), editable: false,
-      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Izmišljen tekst." }] }] } });
+      content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Ogledni tekst." }] }] } });
     const focus = paletteActions(editor as never, () => {}).find((action) => action.id === "focus");
     expect(focus?.disabled).toBe(false);
     expect(DEFAULT_SHORTCUT_GROUPS.flatMap(({ items }) => items).some(({ keys }) => keys === "Ctrl+.")).toBe(true);
-    expect(shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.keys))).toContain("Ctrl+.");
+    // ED-OGL-3 lists the sample's Alt+F next to ours: "Ctrl+. ili Alt+F".
+    expect(shortcutGroups(false).flatMap(({ items }) => items.map((item) => item.keys)).some((keys) => keys.startsWith("Ctrl+."))).toBe(true);
   });
 });

@@ -19,7 +19,7 @@ export const FORMULA_NODE: Record<FormulaKind, string> = { block: "formula", inl
 export function supportsFormulas(schema: Schema, schemaVersion: number | undefined): boolean {
   const block = schema.nodes[FORMULA_NODE.block];
   const inline = schema.nodes[FORMULA_NODE.inline];
-  return schemaVersion === 4 && !!block?.isAtom && !block.isInline && !!inline?.isAtom && !!inline.isInline;
+  return (schemaVersion === 4 || schemaVersion === 5) && !!block?.isAtom && !block.isInline && !!inline?.isAtom && !!inline.isInline;
 }
 
 /** On only for a v4 work whose field offers the tool, and only while the work can be edited. */

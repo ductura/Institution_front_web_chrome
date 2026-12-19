@@ -22,7 +22,7 @@ export const pagesMessages = {
   marginRight: "desno",
   marginTop: "gore",
   marginBottom: "dolje",
-  coverTitle: "Podaci za naslovnicu",
+  coverTitle: "Naslovnica",
   coverNote: "Naslov i vrsta rada dolaze iz rada, a fakultet iz profila pravila. Ime studenta i mentora dolaze iz prijave i zadatka.",
   student: "Student",
   studentHint: "Ime i prezime",
@@ -37,7 +37,7 @@ export const pagesMessages = {
   coverRuleIs: "Pravilo fakulteta:",
   coverGeneral:"Naslovnica je složena po općem obrascu. Usporedite je sa službenim predloškom fakulteta.",
   cancel: "Odustani",
-  saveCover: "Spremi naslovnicu",
+  saveCover: "Spremi",
   coverRefused: "Podaci nisu upisani na naslovnicu. Provjerite upisano i pokušajte ponovno.",
   mentorLabel: "Mentor:",
   // F4-PM1-R12B: the cover card in the work panel.

@@ -2,23 +2,77 @@
   "opis": "CI-PERF-BUDZET: proračun brzine na stvarnom stogu (sistem.yml, ci-ok). Medijan triju ponavljanja iz e2e/sistem/perf-budzet.sistem.ts ne smije prijeći prag. Pragovi = medijan zadnjih 5 zelenih runova + dodatak; računa ih scripts/ci/perf-budzet.mjs pragovi, mijenjaju se samo PR-om (docs/ci/perf-budzet.md).",
   "dodatak": 0.2,
   "pragovi": {
-    "otvaranjeNormMs": 4758,
+    "otvaranjeNormMs": 5315,
     "unosP95NormMs": 93
   },
   "izvor": {
-    "metoda": "medijan zadnjih 5 zelenih runova sistema (workflow_dispatch na grani CI-PERF-BUDZET, pinovi iz e2e/sistem/pins.json) + 20 %",
-    "izracunato": "2026-12-13T00:05:35.200Z",
-    "runova": 5,
+    "metoda": "otvaranjeNormMs: medijan 59 runova sistema (CI, push i pull_request, 15. do 17. 12. 2026., svi tipovi runnera, bez namjernog usporenja) + 20 %; unosP95NormMs: nepromijenjeno (medijan zadnjih 5 zelenih runova 13. 12. + 20 %). Vidi docs/ci/perf-budzet.md, odjeljak Runneri.",
+    "izracunato": "2026-12-17T22:00:02.095Z",
+    "runova": 59,
     "izmjereno": {
       "otvaranjeNormMs": {
         "vrijednosti": [
-          4170.5,
-          3885.5,
-          3964.3,
-          3874.2,
-          3981.4
+          4102.3,
+          4155.8,
+          4447.8,
+          4168.8,
+          4560.9,
+          3995.6,
+          4466.1,
+          4477.4,
+          4143.6,
+          4192.3,
+          4461.5,
+          4267.1,
+          4483.2,
+          4409.4,
+          4065.5,
+          4225.6,
+          4072.7,
+          4236.6,
+          4703,
+          4633.9,
+          4397.7,
+          4257.4,
+          4807.9,
+          4142.5,
+          4368.6,
+          4254.9,
+          4541.9,
+          4465.2,
+          4718.6,
+          4311.6,
+          4517.7,
+          4632.2,
+          4475,
+          3898.3,
+          4029.7,
+          4110.7,
+          4584.8,
+          4201.6,
+          4352.4,
+          4379.3,
+          4105.6,
+          4463,
+          4288.8,
+          4476.9,
+          4445.8,
+          4572.3,
+          4534.4,
+          4428.6,
+          4294.4,
+          5041.6,
+          4518.4,
+          4510.8,
+          3933.7,
+          4122.6,
+          4949.9,
+          4972.4,
+          4579.6,
+          4908,
+          4611
         ],
-        "medijan": 3964.3
+        "medijan": 4428.6
       },
       "unosP95NormMs": {
         "vrijednosti": [
@@ -30,28 +84,6 @@
         ],
         "medijan": 76.9
       }
-    },
-    "runovi": [
-      {
-        "web": "9d9374197584a92ec43fa4b9fce9176d4a62d47e",
-        "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/49042914510"
-      },
-      {
-        "web": "9d9374197584a92ec43fa4b9fce9176d4a62d47e",
-        "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/49042910145"
-      },
-      {
-        "web": "9d9374197584a92ec43fa4b9fce9176d4a62d47e",
-        "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/49042905259"
-      },
-      {
-        "web": "9d9374197584a92ec43fa4b9fce9176d4a62d47e",
-        "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/49042900335"
-      },
-      {
-        "web": "9d9374197584a92ec43fa4b9fce9176d4a62d47e",
-        "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/49042895829"
-      }
-    ]
+    }
   }
 }

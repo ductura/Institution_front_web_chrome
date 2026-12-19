@@ -1,3 +1,4 @@
+import { NOTICE_TEMPLATE_VERSION } from "../../../src/components/student/obavijest/notice-fingerprint";
 // ED-09 (NF2-P9): "Pravila za ovaj zadatak" under the Asistent card and the assignment's instructions in
 // "Prije prve rečenice". Invented assignment, invented server: the notice route answers with the policy.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
@@ -11,10 +12,10 @@ const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d49";
 const SCOPE = "d".repeat(64);
 const TAG = "izmisljena-oznaka-prijave-0009";
 const PATH = `/aplikacija/student/radni-prostor/${ID}`;
-const INSTRUCTIONS = "Opišite izmišljeni gradski vrt i navedite tri izvora.";
+const INSTRUCTIONS = "Opišite ogledni gradski vrt i navedite tri izvora.";
 
 const noticeBody = (over: Record<string, unknown> = {}) => ({
-  assignmentId: ID, versionNo: 1, templateVersion: 1, title: "Izmišljeni seminar o gradskim vrtovima",
+  assignmentId: ID, versionNo: 1, templateVersion: NOTICE_TEMPLATE_VERSION, title: "Ogledni seminar o gradskim vrtovima",
   instructions: INSTRUCTIONS, workType: "seminar_paper", opensAt: "2025-11-02T08:00:00.000Z",
   dueAt: "2099-12-15T22:59:00.000Z", aiPolicy: "partially_allowed",
   aiPurposes: ["formatting", "proofreading", "literature_search", "translation"], evidenceProfile: "basic",
@@ -23,11 +24,11 @@ const noticeBody = (over: Record<string, unknown> = {}) => ({
 
 async function server(page: Page, notice: { status?: number; json?: unknown }) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -55,6 +56,9 @@ async function openRules(page: Page, notice: { status?: number; json?: unknown }
   await tab.focus();
   await page.keyboard.press("Enter");
   await expect(tab).toHaveAttribute("aria-selected", "true");
+  // ED-OGL-5 (sample `assistPane`): the panel keeps one row; the rules open in their window.
+  await page.locator('[data-entry="assistant-rules"]').click();
+  await expect(page.getByRole("dialog", { name: "Pravila za ovaj zadatak" })).toBeVisible();
   const rules = page.locator("[data-assistant-rules]");
   await expect(rules).toBeVisible({ timeout: 15_000 });
   return rules;

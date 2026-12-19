@@ -4,7 +4,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
-const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } });
+const ME = (roles: string[]) => ({ roles, displayName: "Račun A", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } });
 const SHELL = ["/api/v1/notifications", "/api/v1/notifications/questionnaires", "/api/v1/notifications/mentorship-opened", "/api/v1/notifications/muted-kinds", "/api/v1/profile/interface-locale"];
 const NOT_OFFERED = "Poslužitelj još ne nudi alate za dijagnostiku i popravak. Kad ih ponudi, pojavit će se ovdje.";
 

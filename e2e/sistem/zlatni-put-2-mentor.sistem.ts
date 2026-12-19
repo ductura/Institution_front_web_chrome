@@ -21,7 +21,7 @@ describePageOnFailure();
 // students (Brz put), the work, a comment and a proposal, the comparison of versions and the replay. It is INT-04
 // and INT-15, kept whole, with the proposal, comparison and replay steps added; nothing was removed.
 
-const otherCourse = 'Izmišljeni seminar o gradskim krovovima';
+const otherCourse = 'Ogledni seminar o gradskim krovovima';
 const studentName = /Lucija Đaković/;
 /**
  * How the thread names the revision it belongs to (INT-15). "V1" of the scenario is the version
@@ -108,6 +108,8 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       // N-01 of packages/app lists the teacher's courses without a per-assignment link to "Brz put"
       // (AssignmentFacts links /nastavnik/brz-put without ?zadatak=; open finding in INT-10), so
       // the course is checked on the home page and "Brz put" is opened by its address.
+      // N-01 keeps the course groups under 'Upravljanje kolegijima'.
+      await teacherPage.getByText('Upravljanje kolegijima', { exact: true }).click();
       const group = teacherPage.getByRole('main').getByRole('button').filter({ hasText: course });
       await expect(group).toHaveAttribute('aria-expanded', 'false');
       await group.click();
@@ -129,7 +131,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
       await expect(teacherPage).toHaveURL(workPath);
       await expect(teacherPage.getByRole('status').filter({ hasText: t.liveView.submitted })).toBeVisible();
       const paragraph = teacherPage.getByRole('document', { name: t.liveView.documentLabel })
-        .locator('p[data-node-id]').filter({ hasText: 'U izmišljenom vrtu kompostiramo lišće' });
+        .locator('p[data-node-id]').filter({ hasText: 'U oglednom vrtu kompostiramo lišće' });
       await expect(paragraph).toBeVisible();
       // INT-14: the teacher sees exactly V1, without the student's unconfirmed local V2.
       await expect(teacherPage.getByRole('document', { name: t.liveView.documentLabel })).not.toContainText(UNCONFIRMED_V2);
@@ -303,6 +305,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
     await test.step('Drugi nastavnik iz iste ustanove ne vidi predaju ni kroz popis ni izravnim otvaranjem', async () => {
       const otherPage = await other.newPage();
       await signInTeacher(otherPage, false);
+      await otherPage.getByText('Upravljanje kolegijima', { exact: true }).click();
       await otherPage.getByRole('button', { name: 'Proširi sve', exact: true }).click();
       await expect(otherPage.getByRole('heading', { name: otherCourse, exact: true })).toBeVisible();
       await expect(otherPage.getByText(title, { exact: true })).toHaveCount(0);

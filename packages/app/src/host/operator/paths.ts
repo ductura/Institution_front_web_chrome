@@ -21,7 +21,7 @@ export const ALARMS = "/operater/alarmi";
 export const LIVE_SESSIONS = "/operater/aktivne-sesije";
 /** MI-ALATI-WEB: the audited diagnostic and repair tools, for the network engineer and the faculty's administrator. */
 export const OPERATOR_TOOLS = "/operater/alati";
-/** MI-TOPOLOGIJA: the old address of the topology, now a section of "Stanje sustava" (OP-EKRAN-STANJE); not a page of its own. */
+/** OPR-TOP-1: the system topology, its own page again (a diagram of the parts and how they depend on each other). */
 export const SYSTEM_TOPOLOGY = "/operater/topologija";
 /** DIZ-INFRA: the board of the servers' load, for whoever holds the grant "infrastruktura" (the server decides). */
 export const INFRASTRUCTURE = "/operater/infrastruktura";
@@ -43,7 +43,6 @@ export const MOVED_FROM_OPERATOR: Readonly<Record<string, string>> = {
   "/operater/dnevnik-radnji": ACTION_LOG,
   "/operater/prijave-problema": PROBLEM_REPORTS,
   "/operater/znak-ustanove": INSTITUTION_BRANDING,
-  [SYSTEM_TOPOLOGY]: SYSTEM_HEALTH,
 };
 
 /** The new address of a moved page's old one, else null (own keys only, so no inherited name ever matches). */

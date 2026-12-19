@@ -28,7 +28,7 @@
  *   (`commitRouteFor`); every other segment goes where it always went.
  */
 
-import { REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -77,7 +77,7 @@ export type OpenedWork = {
    * when the server did not state it. 4 only for a text work the server
    * confirmed as v4 with the v4 revision zero hash (KR-V4-WEB, `workSchemaVersion`).
    */
-  schemaVersion?: 1 | 2 | 3 | 4;
+  schemaVersion?: 1 | 2 | 3 | 4 | 5;
   /** The server's hash of the work's revision zero; a v3 work at a later revision is verified with it (PIL-K-SPREMANJE-V3). */
   revisionZeroHash?: string;
   /** WEB-V13-DNEVNIK-SINKRONIZACIJA: "slides" when the work is a slides work by `workKind ?? documentKind ?? "text"`; absent otherwise. */
@@ -325,11 +325,16 @@ function kindOfOpened(value: { workKind?: unknown; documentKind?: unknown }): un
  * `schemaVersion` (which never says 4) and the v4 revision zero hash; any
  * other answer with 4 is refused, as every answer with 4 was before.
  */
-function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | undefined | "refused" {
+function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | 5 | undefined | "refused" {
   const { schemaVersion, workSchemaVersion } = value;
   if (workSchemaVersion === 4) {
     return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V4_SHA256 &&
       kindOfOpened(value) === "text" ? 4 : "refused";
+  }
+  // ED-OGL-POPISI: 5 in the same way, only with the v5 revision zero; the server issues no v5 work yet.
+  if (workSchemaVersion === 5) {
+    return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V5_SHA256 &&
+      kindOfOpened(value) === "text" ? 5 : "refused";
   }
   if (workSchemaVersion !== undefined && workSchemaVersion !== schemaVersion) return "refused";
   return schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? schemaVersion : undefined;
@@ -394,7 +399,7 @@ export async function openWork(
   if (answer.http === 200) {
     const work = openedWorkFrom(answer.body);
     if (!work) return { status: "unavailable" };
-    return underline && work.schemaVersion === 4 && !work.submitted
+    return underline && (work.schemaVersion === 4 || work.schemaVersion === 5) && !work.submitted
       ? { status: "opened", work, underlineAvailable: true }
       : { status: "opened", work };
   }

@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { emptyDocument } from "../../packages/editor-core/src/document/document";
-import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { MAX_EVIDENCE_SEGMENT_BYTES } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import type { EvidenceReceiptPayloadV2, SignedEvidenceReceiptV2 } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -542,6 +542,23 @@ describe("F-8 3c: the open route", () => {
     ["workSchemaVersion as a string", { workSchemaVersion: "4", revisionZeroHash: REVISION_ZERO_V4_SHA256 }],
   ])("an unconfirmed 4 or a contradiction is refused or stays below v4: %s", (_name, over) => {
     expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(4);
+  });
+
+  // ED-OGL-POPISI: the gate for v5 is the gate for v4, with the v5 revision zero; no v5 work opens until the server issues one.
+  it("opens no v5 work until the contract and the server issue one, not even with the v5 revision zero hash", () => {
+    // The open answer's contract (generated from the server) states workSchemaVersion 1 to 4; when it states 5,
+    // confirmedSchemaVersion takes 5 only with no schemaVersion, the v5 revision zero hash and a text work.
+    for (const over of [
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V4_SHA256 },
+      { workSchemaVersion: 5 },
+      { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+    ]) expect(openedWorkFrom(openBody(over))).toBeNull();
+    for (const over of [
+      { workSchemaVersion: "5", revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { schemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+    ]) expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(5);
   });
 
   it("refuses an answer whose 4 is not confirmed, or whose two versions disagree", () => {

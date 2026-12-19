@@ -1,6 +1,7 @@
 // The blocks of a submitted canonical document for the read-only view, keeping what the text carries: headings with
 // their level, bullet items, quotes and the bold, italic, superscript and subscript marks. Anything else is shown as
 // plain text of its block, never dropped silently and never invented.
+import { orderedListNumbers } from "../../../../../editor-core/src/lists/numbering";
 
 export type SubmittedRun = { readonly text: string; readonly bold: boolean; readonly italic: boolean; readonly sup: boolean; readonly sub: boolean };
 export type SubmittedBlock = {
@@ -8,6 +9,9 @@ export type SubmittedBlock = {
   readonly kind: "heading" | "paragraph" | "bullet" | "quote";
   readonly level: number;
   readonly runs: readonly SubmittedRun[];
+  /** v5 only (ED-OGL-POPISI): the list level (1 or 2) of a list item and the number of a numbered one. */
+  readonly listLevel?: 1 | 2;
+  readonly number?: string;
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -25,6 +29,11 @@ function markNames(marks: unknown): ReadonlySet<string> {
 export function submittedBlocksOf(document: unknown): readonly SubmittedBlock[] | null {
   if (!isRecord(document) || !Array.isArray(document.nodes)) return null;
   const out: SubmittedBlock[] = [];
+  const v5 = document.schemaVersion === 5;
+  const top = document.nodes as readonly unknown[];
+  const numbers = v5 ? orderedListNumbers(top.map((node) => (isRecord(node) ? { type: String(node.type), level: node.level } : { type: "" })), { levels: true }) : [];
+  const numberOf = new Map<unknown, string>();
+  top.forEach((node, i) => { if (numbers[i]) numberOf.set(node, numbers[i]!); });
   const walk = (nodes: readonly unknown[]): void => {
     for (const node of nodes) {
       if (!isRecord(node) || !Array.isArray(node.children)) continue;
@@ -39,7 +48,10 @@ export function submittedBlocksOf(document: unknown): readonly SubmittedBlock[] 
       }
       const kind = node.type === "heading" ? "heading" : node.type === "bulletItem" ? "bullet" : node.type === "quote" ? "quote" : "paragraph";
       const level = typeof node.level === "number" && node.level >= 1 && node.level <= 6 ? node.level : 1;
-      out.push({ id: node.id, kind, level, runs });
+      const isItem = node.type === "bulletItem" || node.type === "orderedItem";
+      const listLevel = v5 && isItem && (node.level === 1 || node.level === 2) ? node.level : undefined;
+      const number = numberOf.get(node);
+      out.push({ id: node.id, kind, level, runs, ...(listLevel ? { listLevel } : {}), ...(number ? { number } : {}) });
     }
   };
   walk(document.nodes as readonly unknown[]);

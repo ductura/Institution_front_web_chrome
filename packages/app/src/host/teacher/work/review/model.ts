@@ -8,7 +8,7 @@ import { isSubmitted, stateLine, type Facts } from "../../n06/model";
 import { measuredLine, type ThresholdRow } from "../../n10/model";
 import { reviewMessages as t } from "./messages.hr";
 
-export { TAB_IDS, type TabId, DEFAULT_TAB, TAB_PARAM, tabOf, reviewPath } from "./tabs";
+export {  type TabId, DEFAULT_TAB,  tabOf, reviewPath } from "./tabs";
 
 export const WORK_TYPES = {
   short_paper: "Kratki rad",

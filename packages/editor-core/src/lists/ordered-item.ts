@@ -100,6 +100,15 @@ export function orderedItemBackspace(editor: Editor): boolean {
 const NUMBER_STYLE = `
 .ProseMirror p.ordered-item { position: relative; padding-left: 2.25em; margin: 0.15em 0; }
 .ProseMirror p.ordered-item::before { content: attr(data-number); position: absolute; left: 0; width: 2.25em; text-align: right; padding-right: 0.5em; box-sizing: border-box; font-variant-numeric: tabular-nums; }
+.ProseMirror p[data-level="1"] { margin-inline-start: 1.55em; }
+.ProseMirror p[data-level="2"] { margin-inline-start: 3.1em; }
+.ProseMirror p[data-align="center"] { text-align: center; }
+.ProseMirror p[data-align="right"] { text-align: right; }
+.ProseMirror p[data-align="justify"] { text-align: justify; }
+.ProseMirror p[data-indent="1"] { margin-inline-start: 1.55em; }
+.ProseMirror p[data-indent="2"] { margin-inline-start: 3.1em; }
+.ProseMirror p[data-indent="3"] { margin-inline-start: 4.65em; }
+.ProseMirror p[data-indent="4"] { margin-inline-start: 6.2em; }
 `;
 const adopted = new WeakSet<Document>();
 /**
@@ -117,9 +126,11 @@ export function installNumberStyle(doc: Document | undefined = globalThis.docume
 
 /** The numbers of a document's top-level blocks, by position. */
 export function numberLabels(doc: PmNode): { pos: number; label: string }[] {
-  const blocks: { type: string; pos: number }[] = [];
-  doc.forEach((node, offset) => blocks.push({ type: node.type.name, pos: offset }));
-  const labels = orderedListNumbers(blocks);
+  const blocks: { type: string; level: unknown; pos: number }[] = [];
+  doc.forEach((node, offset) => blocks.push({ type: node.type.name, level: node.attrs.level, pos: offset }));
+  // Only the v5 editor's item has a `level` (extensions-v5.ts); v1 to v4 number as before.
+  const levels = doc.type.schema.nodes[ORDERED_ITEM]?.spec.attrs?.level !== undefined;
+  const labels = orderedListNumbers(blocks, { levels });
   return blocks.flatMap((block, i) => (labels[i] === null ? [] : [{ pos: block.pos, label: labels[i]! }]));
 }
 

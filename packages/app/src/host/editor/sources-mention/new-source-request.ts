@@ -54,3 +54,17 @@ export function openSourceEdit(sourceId: string, target: EventTarget = document)
   requestPanel("sources", target);
   setTimeout(() => { requestEditSource(sourceId, target); }, 150);
 }
+
+export const IMPORT_SOURCES_REQUEST = "ductura:source-import-request";
+
+/** Asks the open Literatura list to open its "Uvezi izvore" dialog (BibTeX, RIS); false when no list is listening. */
+export function requestImportSources(target: EventTarget = document): boolean {
+  return !target.dispatchEvent(new Event(IMPORT_SOURCES_REQUEST, { cancelable: true }));
+}
+
+/** The palette's "Uvoz izvora": opens the Literatura panel first when its list is not on the page yet, then asks again. */
+export function openImportSources(target: EventTarget = document): void {
+  if (requestImportSources(target)) return;
+  requestPanel("sources", target);
+  setTimeout(() => { requestImportSources(target); }, 150);
+}

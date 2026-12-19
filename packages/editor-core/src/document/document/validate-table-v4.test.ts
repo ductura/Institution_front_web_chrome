@@ -16,7 +16,7 @@ const table = (fields: Record<string, unknown> = {}) => ({
       id: P,
       rows: [
         ["Grad", "Kućanstva", "Udio"],
-        ["Izmišljeni Grad", "", "12 %"],
+        ["Ogledni Grad", "", "12 %"],
         ["Drugi Grad", "340", "9 %"],
       ],
       header: true,
@@ -46,7 +46,7 @@ describe("table rows and cells (class 56)", () => {
         merges: [{ column: 1, columnSpan: 2, row: 1, rowSpan: 1 }],
         rows: [
           ["Grad", "Kućanstva", "Udio"],
-          ["Izmišljeni Grad", "12 %", ""],
+          ["Ogledni Grad", "12 %", ""],
           ["Drugi Grad", "340", "9 %"],
         ],
         title: "Kućno kompostiranje po gradovima",

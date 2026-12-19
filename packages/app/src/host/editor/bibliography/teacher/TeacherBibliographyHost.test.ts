@@ -8,7 +8,7 @@ import { LiteratureView, TeacherBibliographyHost, type LiteratureViewProps } fro
 
 const noop = () => {};
 const GUIDANCE = { canWrite: true, seenAt: null,
-  sources: [{ id: "s1", label: "Izmišljeni priručnik", requirement: "recommended" as const, proofCount: 2, createdAt: "2026-11-01T10:00:00.000Z" }],
+  sources: [{ id: "s1", label: "Ogledni priručnik", requirement: "recommended" as const, proofCount: 2, createdAt: "2026-11-01T10:00:00.000Z" }],
   requests: [{ id: "r1", sourceId: "s1", instruction: "Potvrdite stranicu.", dueAt: "2026-11-30T12:00:00.000Z", closedAt: null }] };
 const READY = { kind: "ready", revision: 9, savedMinute: "2026-11-22T10:00:00.000Z", literature: literatureOf(DOC) } as const;
 const draw = (over: Partial<LiteratureViewProps>) => renderToStaticMarkup(createElement(LiteratureView, {
@@ -41,14 +41,14 @@ describe("LiteratureView", () => {
     expect(html).toMatch(/<button[^>]*disabled[^>]*>\+ Preporuči izvor<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled[^>]*>\+ Obvezni izvor<\/button>/);
     expect(html).toContain("1 navod čeka potvrdu.");
-    expect(html).toContain("Izmišljena (2015), str. 14");
+    expect(html).toContain("Ogledna (2015), str. 14");
     expect(html).not.toMatch(/<button[^>]*disabled[^>]*>Pregled literature/);
   });
   it("turns the buttons on and lists guidance, requests and sources", () => {
     const html = draw({ guidance: GUIDANCE });
     expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>\+ Preporuči izvor<\/button>/);
     expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>\+ Obvezni izvor<\/button>/);
-    expect(html).toContain("Izmišljeni priručnik: rok 30. 11. 2026. – Potvrdite stranicu.");
+    expect(html).toContain("Ogledni priručnik: rok 30. 11. 2026. – Potvrdite stranicu.");
     expect(html).toContain("Povuci zahtjev");
     expect(html).toContain("Zatraži potvrdu");
     expect(html).toContain("Potvrde (2)");

@@ -2,7 +2,7 @@
 
 // WEB-2145: the tasks of one N-01 course card with their facts, and the banner of an interrupted publish.
 // Layout only: the classes are those of the course card (assignment-card) and @ductura/ui components.
-import { Skeleton, TaskCardList } from "@ductura/ui";
+import { LinkArrow, Skeleton, TaskCardList } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import { createApi, goToSignIn } from "../../../../../../src/client/api";
@@ -10,6 +10,7 @@ import { appHref } from "../../../../../../src/components/shell/nav";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
 import cardStyles from "../assignment-card/AssignmentCards.module.css";
+import desk from "../../student/home/TasksDesk.module.css";
 import { AssignmentTaskCard } from "../assignment-card/AssignmentCards";
 import { usePractice } from "../assignment-card/practice";
 import { LateException, type LateResult } from "./LateException";
@@ -49,6 +50,7 @@ function Facts({ reads, assignmentId, assignmentTitle, onResult }: { reads: Assi
   if (facts.opened === null) return <p className="note">{text.noStudents}</p>;
   return (
     <>
+      <div className={cardStyles.factsRow}>
       <p className="note">{facts.opened}</p>
       <p className="note">{facts.sum}</p>
       {reads.openRequests === undefined ? null : reads.openRequests === null ? (
@@ -56,17 +58,18 @@ function Facts({ reads, assignmentId, assignmentTitle, onResult }: { reads: Assi
       ) : (
         <p className="note" data-testid="open-requests">
           {text.requests.open(reads.openRequests)}
-          {reads.openRequests > 0 ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`)} aria-label={text.requests.linkOf(assignmentTitle)}>{text.requests.link}</a></> : null}
+          {reads.openRequests > 0 ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`)} aria-label={text.requests.linkOf(assignmentTitle)}>{text.requests.link}<LinkArrow /></a></> : null}
         </p>
       )}
+      </div>
       {facts.rows.map((row) => (
         <div key={row.studentId} className={cardStyles.subRow}>
           <span className={cardStyles.who}>{row.name}</span>
           <span className={cardStyles.factsLine}>{row.line}</span>
           {row.kind === "notOpened" ? <span className="meta">{text.notStarted}</span>
             : row.documentId !== null ? (
-              <a className="btn secondary small" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(row.documentId)}`)}
-                aria-label={`${text.openWork}: ${row.name}`}>{text.openWork}</a>
+              <a className={desk.open} href={appHref(base, `/nastavnik/rad/${encodeURIComponent(row.documentId)}`)}
+                aria-label={`${text.openWork}: ${row.name}`}>{text.openWork}<LinkArrow /></a>
             ) : null}
           {offersLate(row, reads) ? <LateException assignmentId={assignmentId} studentId={row.studentId} name={row.name} onResult={onResult} /> : null}
         </div>
@@ -85,7 +88,7 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
     <>
       {late ? (
         <p className="note" role={late.tone === "alert" ? "alert" : "status"}>
-          {late.text}{late.assignmentId ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(late.assignmentId)}/produljenje`)}>{text.late.list}</a></> : null}
+          {late.text}{late.assignmentId ? <> <a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(late.assignmentId)}/produljenje`)}>{text.late.list}<LinkArrow /></a></> : null}
         </p>
       ) : null}
       <TaskCardList>
@@ -96,18 +99,18 @@ export function CourseTasks({ course }: { course: TeacherCourse }) {
           ) : read.kind === "unavailable" ? (
             <div>
               <p role="alert" className="note">{text.unavailable}</p>
-              <div className="acts"><button type="button" className="btn secondary small" onClick={retry}>{text.retry}</button></div>
+              <div className={cardStyles.taskLinks}><button type="button" className={desk.open} onClick={retry}>{text.retry}</button></div>
             </div>
           ) : read.reads.get(assignment.id) ? <Facts reads={read.reads.get(assignment.id) as AssignmentReads} assignmentId={assignment.id} assignmentTitle={assignment.title} onResult={(result) => { setLate(result); reload(); }} /> : null}
           {/* WEB-V19-GRUPA: the way into the teams of this task. */}
-          <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/timovi`)} data-testid="work-teams-link"
-            aria-label={`${teacherTeamText.title}: ${assignment.title}`}>{teacherTeamText.title}</a></p>
+          <div className={cardStyles.taskLinks}><a className={desk.open} href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/timovi`)} data-testid="work-teams-link"
+            aria-label={`${teacherTeamText.title}: ${assignment.title}`}>{teacherTeamText.title}<LinkArrow /></a>
           {/* WEB-V19-RECENZIJA-NASTAVNIK: the way into the peer-review round of this task. */}
-          <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/recenzija`)} data-testid="peer-review-link"
-            aria-label={`${teacherPeerReviewText.link}: ${assignment.title}`}>{teacherPeerReviewText.link}</a></p>
+          <a className={desk.open} href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/recenzija`)} data-testid="peer-review-link"
+            aria-label={`${teacherPeerReviewText.link}: ${assignment.title}`}>{teacherPeerReviewText.link}<LinkArrow /></a>
           {/* WEB-DIZ-B-V21: the way into the code tests of this task. */}
-          <p className="note"><a href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/testovi`)} data-testid="code-tests-link"
-            aria-label={`${codeTestsText.link}: ${assignment.title}`}>{codeTestsText.link}</a></p>
+          <a className={desk.open} href={appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignment.id)}/testovi`)} data-testid="code-tests-link"
+            aria-label={`${codeTestsText.link}: ${assignment.title}`}>{codeTestsText.link}<LinkArrow /></a></div>
           <AssignmentRhythm courseId={course.id} assignmentId={assignment.id} title={assignment.title} />
         </AssignmentTaskCard>
       ))}

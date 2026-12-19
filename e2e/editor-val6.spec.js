@@ -198,7 +198,7 @@ if (process.env.DUCTURA_STOG === '1') {
       await page.setViewportSize({ width: 640, height: HEIGHT });
       await openWork(page, workUrl);
       const editor = editorOf(page);
-      const palette = dialog(page, 'Naredbe');
+      const palette = dialog(page, 'Svi alati');
       const shortcuts = dialog(page, 'Prečaci');
       const context = page.getByRole('menu', { name: 'Izbornik teksta', exact: true });
       await editor.press('Control+k');

@@ -274,7 +274,9 @@ function useFold(wrap: RefObject<HTMLDivElement | null>, on: boolean, groups: re
     const tops = [...bar.children, ...(row?.children ?? [])]
       .filter((c): c is HTMLElement => c instanceof HTMLElement && c !== wrap.current && c.offsetHeight > 0 && !c.hasAttribute("data-tool-sep")
         && !["fixed", "absolute"].includes(getComputedStyle(c).position))
-      .map((c) => c.getBoundingClientRect().top);
+      // The middle of each box, not its top: the row centres boxes of different heights (a 32 px menu beside a 24 px counter), and
+      // their tops differ by a few pixels in one row; a second row is a whole box lower.
+      .map((c) => { const box = c.getBoundingClientRect(); return box.top + box.height / 2; });
     // The separate student row follows the dock up to 760 px. Keep the compact inline bar's own breakpoint.
     const phone = foldRow && window.matchMedia?.(row?.closest("[data-above-sheet]") ? "(max-width: 760px)" : "(max-width: 640px)").matches;
     if (phone) {

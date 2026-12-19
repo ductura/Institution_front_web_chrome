@@ -4,7 +4,7 @@ import { ALL, categoryOptions, filterReports, NO_FILTER, parseChoice, stateOptio
 import type { Report } from "./read";
 
 const r = (reference: string, category: Report["category"], status: Report["status"]): Report => ({
-  reference, category, routedTo: "network_engineer", courseId: null, description: "Izmišljen opis", route: null, appVersion: "1.2.3",
+  reference, category, routedTo: "network_engineer", courseId: null, description: "Ogledni opis", route: null, appVersion: "1.2.3",
   browser: { family: "chromium", major: 130 }, syncState: null, createdAt: "2026-12-01T09:00:00.000Z", status, statusChangedAt: null, statusChangedByRole: null, statusChangedByMe: false,
 });
 const all = [r("PR-1", "technical", "received"), r("PR-2", "technical", "resolved"), r("PR-3", "account", "received"), r("PR-4", "course", "resolved")];

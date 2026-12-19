@@ -7,8 +7,8 @@ const declaration = `/api/v1/student/assignments/${assignmentId}/declaration`;
 // WEB-NUZ-PREDAJA-1 (PR-2): invented declaration states as student.declaration.get gives them.
 const FORM = { formId: "test-izjava", formVersion: 1, formSha256: "a".repeat(64) };
 const BASE = {
-  submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, declarationSha256: null, uploads: [],
+  submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, declarationSha256: null, uploads: [],
 };
 const DRAFT = {
   ...BASE, state: "draft", payload: null,
@@ -127,6 +127,9 @@ test("keeps the drawer on Escape and leaves it when jumping to the work", async 
   const opener = drawer.getByRole("button", { name: "Proba predaje" });
   const rehearsal = page.getByRole("dialog", { name: "Proba predaje" });
   await opener.click();
+  // ED-OGL-6: the sheet's close X stands first in the dialog, then the first place that blocks.
+  await page.keyboard.press("Tab");
+  await expect(rehearsal.locator(":scope > header").getByRole("button", { name: "Zatvori" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(rehearsal.getByRole("list", { name: "Blokira predaju" }).getByRole("button")).toBeFocused();
   await page.keyboard.press("Escape");

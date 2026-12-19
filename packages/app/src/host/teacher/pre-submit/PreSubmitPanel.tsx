@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { Button, LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
@@ -49,7 +49,7 @@ export function PreSubmitPanel({ outcome, summaryHref, onReload, documentId, rev
           <StateBlock title={text.formHeading}><span>{body.form}</span></StateBlock>
         </>
       )}
-      <a href={summaryHref}>{text.fullSummary}</a>
+      <a href={summaryHref}>{text.fullSummary}<LinkArrow /></a>
     </WorkPanel>
   );
 }

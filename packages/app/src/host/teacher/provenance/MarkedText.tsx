@@ -37,6 +37,7 @@ export default function MarkedText({ state, origin, typed, onRetry }: {
   const sheet = `sheet ${styles.paper} ${origin ? "" : styles.off} ${typed ? styles.typedOn : ""}`;
   const switches = { "data-map-text": "", "data-origin": origin ? "on" : "off", "data-typed": typed ? "on" : "off" };
   if (state.kind === "noRanges") return <div {...switches} className={sheet}><p className="note" role="status">{p.textUnavailable}</p></div>;
+  if (state.kind === "notSubmitted") return <div {...switches} className={sheet}><p className="note" role="status">{p.textNotSubmitted}</p></div>;
   if (state.kind === "notFound") return <p className="note" role="alert">{p.notFound}</p>;
   if (state.kind === "signedOut") return <p className="note" role="alert">{p.signedOut}</p>;
   if (state.kind === "unavailable") {

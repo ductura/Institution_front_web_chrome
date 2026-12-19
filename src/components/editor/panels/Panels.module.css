@@ -1,0 +1,79 @@
+/*
+ * ED-OGL-5: the side panels' building blocks, every rule copied literally from the sample editor's editor.css
+ * (public/ogledni-rad/editor.css), under [data-editor-look]. Tokens of the sample mapped to the app's:
+ * --sub -> --ink-2, --text -> --ink, --muted -> --ink-3, --gold -> --accent, --line/--line2 -> --rule-2,
+ * --exercise-card -> --card, --exercise-hover -> --hover. No coloured left bar, no dots.
+ * Sample lines: 25-27 (button base), 29, 38 (small/note), 39 (.icon), 40-41 (.flex/.between), 45, 49, 50 (quiet),
+ * 82 (.stack/.sources), 146 (h3), 152-153 (.source), 177 (.note), 188-195 (infoBox, stack, entry, innerTitle), 197 (.empty).
+ */
+.icon { display: inline-block; flex: none; vertical-align: middle; }
+
+/* sample 82 + 190 */
+:global(:root[data-editor-look]) .stack { display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); margin: 15px 0; }
+
+:global(:root[data-editor-look]) .titleRow { display: flex; align-items: center; justify-content: space-between; gap: 9px; min-width: 0; }
+:global(:root[data-editor-look]) .titleRow h3 { margin: 0; font: 600 1.18rem/1.2 var(--ff-ui); letter-spacing: -.025em; text-transform: none; color: var(--ink); }
+
+:global(:root[data-editor-look]) .infoBox {
+  padding: 15px 16px; background: var(--card, var(--chrome)); border: 1px solid var(--rule-2); border-radius: 13px;
+  overflow-wrap: anywhere; min-width: 0; margin: 10px 0 14px;
+}
+:global(:root[data-editor-look]) .infoBox b { font-weight: 600; }
+:global(:root[data-editor-look]) .infoBox p { margin: 4px 0; font-size: .9rem; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; }
+
+/* button base of the sample (25-29), reset only as far as a <button> needs it */
+:global(:root[data-editor-look]) button.entry { border: 0; background: none; cursor: pointer; font: inherit; block-size: auto; min-block-size: 0; }
+:global(:root[data-editor-look]) .entry {
+  inline-size: 100%; display: flex; gap: 13px; align-items: center; text-align: start; padding: 13px 6px;
+  border-block-end: 1px solid var(--rule-2); border-radius: 0; line-height: 1.38; color: var(--ink-2); text-decoration: none;
+}
+:global(:root[data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+:global(:root[data-editor-look]) .entry b { color: var(--ink); font-size: .94rem; font-weight: 540; }
+:global(:root[data-editor-look]) .entry:hover b,
+:global(:root[data-editor-look]) .entry.on b,
+:global(:root[data-editor-look]) .entry.on svg { color: var(--accent); }
+:global(:root[data-editor-look]) .entry small { font-weight: 400; line-height: 1.35; color: var(--ink-3); font-size: .855rem; }
+:global(:root[data-editor-look]) button.entry:hover { background-color: var(--hover); }
+:global(:root[data-editor-look]) button.entry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+:global(:root[data-editor-look]) .note { display: block; line-height: 1.52; margin: 10px 0 15px; color: var(--ink-3); font-size: .855rem; }
+:global(:root[data-editor-look]) .note svg { margin-right: 7px; vertical-align: -2px; }
+
+:global(:root[data-editor-look]) .innerTitle { font: 500 1.28rem/1.28 var(--ff-display, Georgia, serif); margin: 17px 0; }
+:global(:root[data-editor-look]) .empty { text-align: center; color: var(--ink-3); padding: 28px 10px; }
+
+/* our own: the state of a stage at the end of its row (the sample has no such control) */
+.state { font-size: .8rem; color: var(--ink-3); white-space: nowrap; }
+.state[data-state="approved"] { color: var(--accent); }
+.state[data-state="returned"] { color: var(--warn); }
+
+/* quiet(a, t, ic): sample 27, 29, 45, 49, 50 */
+:global(:root[data-editor-look]) .quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; line-height: 1.28; border: 0; background: none;
+  border-radius: 8px; min-width: 0; min-height: 39px; padding: 8px 7px; font: inherit; font-size: .86rem; font-weight: 550;
+  color: var(--ink-2); flex-shrink: 0; cursor: pointer;
+}
+:global(:root[data-editor-look]) .quiet svg { width: 16px; height: 16px; }
+:global(:root[data-editor-look]) .quiet:not([aria-disabled="true"]):hover { background-color: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .quiet:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:global(:root[data-editor-look]) .quiet[aria-disabled="true"] { opacity: .42; cursor: default; }
+
+/* row(a, ic, t, small): sample 83, 85, 91 */
+:global(:root[data-editor-look]) .row {
+  display: inline-flex; align-items: center; gap: 10px; inline-size: 100%; text-align: start; justify-content: flex-start;
+  min-height: 42px; padding: 8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: .912rem; font-weight: 460;
+  line-height: 1.28; color: var(--ink-2); min-width: 0;
+}
+:global(:root[data-editor-look]) button.row { cursor: pointer; }
+:global(:root[data-editor-look]) button.row:hover { background-color: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .row > span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; min-width: 0; }
+:global(:root[data-editor-look]) .row .icon { color: var(--ink-3); }
+:global(:root[data-editor-look]) .row small { margin-left: auto; flex-shrink: 0; font: 500 .78rem var(--ff-ui); font-size: .74rem; border: 1px solid var(--rule-2); padding: 2px 5px; border-radius: 5px; color: var(--ink-3); }
+
+/* icon(a, ic, t): `.ib`, sample 27, 29, 42 */
+:global(:root[data-editor-look]) .ib {
+  display: inline-flex; align-items: center; justify-content: center; width: 35px; height: 36px; flex-shrink: 0; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer; min-width: 0;
+}
+:global(:root[data-editor-look]) .ib:hover { background-color: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .ib:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -4,24 +4,26 @@ import { useState } from "react";
 import type { Transaction } from "@tiptap/pm/state";
 import { createEditorExtensions, SourceObserver, sourceOfChange, tiptapToCanonical } from "@/editor";
 import { CompositionWatch } from "../composition-watch";
+import { KeyPaceWatch } from "../key-pace-watch";
 import { canonicalTextBlocks, OriginTracker, originOfChange } from "../origin-tracker";
 
 /**
  * WEB-PODRIJETLO-UNOSA: the sheet's origin path as `LocalDocument` wires it (source observer, composition watch,
- * evidence source, origin tracker), so the spec can drive it with real Chromium input. Invented text only.
+ * key pace watch, evidence source, origin tracker), so the spec can drive it with real Chromium input. Invented text only.
  */
 function Fixture() {
   const [observer] = useState(() => new SourceObserver());
   const [composition] = useState(() => new CompositionWatch());
+  const [pace] = useState(() => new KeyPaceWatch());
   const [tracker] = useState(() => new OriginTracker());
   const editor = useEditor({
-    extensions: [...createEditorExtensions(""), observer.extension, composition.extension],
+    extensions: [...createEditorExtensions(""), observer.extension, composition.extension, pace.extension],
     editorProps: { attributes: { role: "textbox", "aria-multiline": "true", "aria-label": "Tekst rada" } },
     onTransaction: ({ transaction, appendedTransactions }: { transaction: Transaction; appendedTransactions: Transaction[] }) => {
       const all = [transaction, ...appendedTransactions];
       const seen = observer.take(all);
       if (!all.some((tr) => tr.docChanged)) return;
-      tracker.apply(all, originOfChange(all, sourceOfChange(all, seen), composition.composed(seen)));
+      tracker.apply(all, originOfChange(all, sourceOfChange(all, seen), composition.composed(seen), pace.impossible));
     },
   });
   const hooks = window as unknown as Record<string, unknown>;
@@ -39,6 +41,6 @@ function Fixture() {
     editor!.view.dom.dispatchEvent(new CompositionEvent("compositionstart", { data: "" }));
     editor!.commands.insertContent(text);
   };
-  return <main><h1>Izmišljeni rad</h1><EditorContent editor={editor} /></main>;
+  return <main><h1>Ogledni rad</h1><EditorContent editor={editor} /></main>;
 }
 createRoot(document.getElementById("root")!).render(<Fixture />);

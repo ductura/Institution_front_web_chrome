@@ -86,7 +86,7 @@ export const MESSAGES_HR = {
   lead: "Ispitno razdoblje fakulteta s krajem i vrstom. Nije rok predaje rada. Zapis se ne mijenja: ispravak je povlačenje i novi unos.",
   name: "Naziv", startsOn: "Početak", endsOn: "Završetak (uključen)", kind: "Vrsta", kindPlaceholder: "Odaberite vrstu…",
   sourceUrl: "Izvor (https)", scopeNote: "Napomena o primjeni (nije automatsko pravo na ispit)",
-  add: "Dodaj ispitni rok", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
+  add: "Dodaj ispitni rok", cancel: "Odustani", withdraw: "Povuci", empty: "Nema upisanih ispitnih rokova.",
   unknownEnd: "završetak nije evidentiran",
   problems: {
     name: "Upišite naziv do 120 znakova.", startsOn: "Upišite postojeći datum početka.", endsOn: "Upišite postojeći datum završetka.",

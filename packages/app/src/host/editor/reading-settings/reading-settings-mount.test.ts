@@ -7,7 +7,7 @@ import { Schema } from "@tiptap/pm/model";
 import { EditorState } from "@tiptap/pm/state";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null }));
+vi.mock("@/components/editor/LocalDocument", () => ({ useLocalEditor: () => null, useLocalEditorIfAny: () => null }));
 
 import { createEditorReading } from "../read-aloud/ReadAloudHost";
 import type { ReadAloudHost } from "../read-aloud/support";
@@ -35,7 +35,7 @@ describe("reading settings in the student toolbar", () => {
     click(byText(t.menu, "[role=menuitem], [role=menu] button, li, button"));
     const dialog = document.querySelector("dialog[open]");
     expect(dialog?.textContent).toContain(t.intro);
-    expect(dialog?.querySelector(`[role="group"][aria-label="${t.rate.label}"]`)).not.toBeNull();
+    expect([...(dialog?.querySelectorAll("label > span") ?? [])].map((s) => s.textContent)).toContain(t.rate.label);
   });
 
   it("puts the saved settings on <html> as soon as the toolbar is drawn (after a refresh)", async () => {
@@ -52,7 +52,7 @@ describe("reading settings in the student toolbar", () => {
 describe("the speed of the dialog reaches the reader", () => {
   const schema = new Schema({ nodes: { doc: { content: "paragraph+" }, paragraph: { content: "text*", group: "block" }, text: { group: "inline" } } });
   const make = () => {
-    const state = EditorState.create({ doc: schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Izmišljena rečenica.")])]) });
+    const state = EditorState.create({ doc: schema.node("doc", null, [schema.node("paragraph", null, [schema.text("Ogledna rečenica.")])]) });
     const spoken: { rate: number }[] = [];
     class Utterance { lang = ""; rate = 1; voice = null; onstart = null; onend = null; onerror = null; constructor(public text: string) {} }
     const speech: ReadAloudHost = {

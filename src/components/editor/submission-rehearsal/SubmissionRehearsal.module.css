@@ -1,23 +1,46 @@
+/* ED-OGL-6: the sample editor's #modal (public/ogledni-rad editor.css: .entry, .note, .infoBox, .group), whose colours and
+   parts come from ogl-dialog (OglScope, oglStyles). The shared CheckActionList keeps its own look; only its frame is set here. */
+.sheet {
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.sheet > p:focus {
+  outline: none;
+}
+
+.sheet > p:focus-visible {
+  outline: 2px solid var(--gold, var(--focus-ring));
+  outline-offset: 2px;
+}
+
+/* The sample's group heading (#modal h3): a sentence-case title in the dialog's own font. */
+:global([data-editor-look]) .sheet.sheet h3 {
+  font-family: inherit;
+  font-size: 16.48px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--text, inherit);
+}
+
 .rows {
   margin: 0;
+  padding: 0;
+  list-style: none;
   min-width: 0;
 }
 
-.row {
-  padding: 8px 0;
-  border-block-start: 1px solid var(--rule-2);
+/* A row that leads nowhere keeps the sample's .entry look without its pointer and hover. */
+:global([data-editor-look]) .still.still {
+  cursor: default;
 }
 
-.row dt {
-  font-weight: 600;
+.top:focus {
+  outline: none;
 }
 
-.row dd {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px 8px;
-  margin: 0;
-  overflow-wrap: anywhere;
+.top:focus-visible {
+  outline: 2px solid var(--gold, var(--focus-ring));
+  outline-offset: 2px;
 }

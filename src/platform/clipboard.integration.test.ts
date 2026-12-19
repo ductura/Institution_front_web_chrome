@@ -33,15 +33,15 @@ describe("writeClipboard without permission", () => {
   it("uses the Clipboard API when it is allowed", async () => {
     const written: string[] = [];
     const env: PlatformEnv = { navigator: { clipboard: { writeText: async (t) => void written.push(t) } } };
-    await expect(writeClipboard("Izmišljeni odlomak.", env)).resolves.toEqual({ ok: true, via: "async" });
-    expect(written).toEqual(["Izmišljeni odlomak."]);
+    await expect(writeClipboard("Ogledni odlomak.", env)).resolves.toEqual({ ok: true, via: "async" });
+    expect(written).toEqual(["Ogledni odlomak."]);
   });
 
   it("falls back to the copy command when the write is refused (NotAllowedError)", async () => {
     const { doc, attached, copied } = fakeDocument(true);
     const env: PlatformEnv = { navigator: { clipboard: { writeText: () => Promise.reject(notAllowed()) } }, document: doc };
-    await expect(writeClipboard("Izmišljeni odlomak.", env)).resolves.toEqual({ ok: true, via: "exec-command" });
-    expect(copied).toEqual(["Izmišljeni odlomak."]);
+    await expect(writeClipboard("Ogledni odlomak.", env)).resolves.toEqual({ ok: true, via: "exec-command" });
+    expect(copied).toEqual(["Ogledni odlomak."]);
     expect(attached).toEqual([]);
   });
 

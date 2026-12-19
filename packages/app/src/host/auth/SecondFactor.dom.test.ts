@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+// IDE-2FA-WEB-LOGIKA in the browser: the code at sign-in, the gate's states and the extra confirmation, over a fake port; axe on each.
+import axe from "axe-core";
+import { act, createElement, useState, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { CodeEntry } from "./CodeEntry";
+import { secondFactorMessages as t } from "./messages.hr";
+import { SecondFactorScreen, useSecondFactorGate } from "./SecondFactorGate";
+import type { CodeCheck, SecondFactorPort, SecondFactorState, StateRead } from "./second-factor";
+import { useStepUp } from "./StepUp";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// jsdom has no modal dialog; the package's Dialog only needs the open attribute.
+HTMLDialogElement.prototype.showModal ||= function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ||= function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; });
+
+const flush = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+async function mount(node: ReactNode) {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  act(() => root!.render(node));
+  await flush();
+}
+const text = () => document.body.textContent ?? "";
+const button = (name: string) => {
+  const found = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(name));
+  if (found === undefined) throw new Error(`no button ${name}`);
+  return found;
+};
+const click = async (el: HTMLElement) => { act(() => { el.click(); }); await flush(); };
+async function type(value: string) {
+  const input = document.querySelector<HTMLInputElement>("input")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+async function submit() {
+  const form = document.querySelector("form")!;
+  await act(async () => { form.requestSubmit(); });
+  await flush();
+}
+const violations = async () => (await axe.run(host!, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] } })).violations.map((v) => v.id);
+
+const STATE: SecondFactorState = { required: true, totp: "active", webauthn: false, confirmed: false, recoveryCodesLeft: 9, locked: false };
+
+/** A fake server: reads give the states in turn; codes are checked by `answer`. */
+function fakePort(reads: StateRead[], answer: (code: string) => CodeCheck = (code) => code === "123456" || code === "ABCD-EFGH-IJKL-MNOP" ? { kind: "confirmed" } : { kind: "failed", reason: "refused" }) {
+  const sent: { route: "verify" | "recover"; code: string }[] = [];
+  let read = 0;
+  const port: SecondFactorPort = {
+    read: async () => reads[Math.min(read++, reads.length - 1)]!,
+    enrol: async () => ({ kind: "failed", reason: "unavailable" }),
+    confirmEnrolment: async () => ({ kind: "failed", reason: "unavailable" }),
+    verify: async (code) => { sent.push({ route: "verify", code }); return answer(code); },
+    recover: async (code) => { sent.push({ route: "recover", code }); return answer(code); },
+    newRecoveryCodes: async () => ({ kind: "failed", reason: "unavailable" }),
+  };
+  return { port, sent, reads: () => read };
+}
+
+function Gated({ port, active = true }: { port: SecondFactorPort; active?: boolean }) {
+  const { gate, recheck } = useSecondFactorGate(active, port);
+  if (gate === null) return createElement("p", { role: "status" }, "učitavam");
+  if (gate !== "pass") return createElement(SecondFactorScreen, { gate, recheck, port });
+  return createElement("main", null, createElement("h1", null, "Stranica ustanove"));
+}
+
+describe("CodeEntry", () => {
+  it("does not send a code in the wrong form and says what it needs", async () => {
+    const { port, sent } = fakePort([]);
+    let confirmed = 0;
+    await mount(createElement(CodeEntry, { port, onConfirmed: () => { confirmed += 1; } }));
+    await type("12 34");
+    await submit();
+    expect(text()).toContain(t.code.totpFormat);
+    expect(document.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    expect(sent).toEqual([]);
+    expect(confirmed).toBe(0);
+  });
+  it("says a refused code and keeps it for correcting; a right one confirms", async () => {
+    const { port, sent } = fakePort([]);
+    let confirmed = 0;
+    await mount(createElement(CodeEntry, { port, onConfirmed: () => { confirmed += 1; } }));
+    await type("654 321");
+    await submit();
+    expect(text()).toContain(t.failure.refused);
+    expect(document.querySelector("input")!.value).toBe("654 321");
+    expect(confirmed).toBe(0);
+    expect(await violations()).toEqual([]);
+    await type("123456");
+    await submit();
+    expect(confirmed).toBe(1);
+    expect(sent).toEqual([{ route: "verify", code: "654321" }, { route: "verify", code: "123456" }]);
+  });
+  it("takes a recovery code instead, sent to the recovery route in the server's form", async () => {
+    const { port, sent } = fakePort([]);
+    let confirmed = 0;
+    await mount(createElement(CodeEntry, { port, onConfirmed: () => { confirmed += 1; } }));
+    await click(button(t.code.useRecovery));
+    expect(text()).toContain(t.code.recoveryLabel);
+    await type("abcd efgh ijkl mnop");
+    await submit();
+    expect(sent).toEqual([{ route: "recover", code: "ABCD-EFGH-IJKL-MNOP" }]);
+    expect(confirmed).toBe(1);
+  });
+  it("says too many attempts", async () => {
+    const { port } = fakePort([], () => ({ kind: "failed", reason: "tooMany" }));
+    await mount(createElement(CodeEntry, { port, onConfirmed: () => undefined }));
+    await type("123456");
+    await submit();
+    expect(text()).toContain(t.failure.tooMany);
+  });
+});
+
+describe("the gate at sign-in", () => {
+  it("shows the page only after the server says the session is confirmed", async () => {
+    const fake = fakePort([{ kind: "ready", state: STATE }, { kind: "ready", state: { ...STATE, confirmed: true } }]);
+    await mount(createElement(Gated, { port: fake.port }));
+    expect(document.querySelector("h1")!.textContent).toBe(t.gate.title);
+    expect(text()).not.toContain("Stranica ustanove");
+    expect(await violations()).toEqual([]);
+    await type("123456");
+    await submit();
+    await flush();
+    expect(fake.reads()).toBe(2);
+    expect(document.querySelector("h1")!.textContent).toBe("Stranica ustanove");
+  });
+  it("stays on the code when the server still says not confirmed", async () => {
+    const fake = fakePort([{ kind: "ready", state: STATE }]);
+    await mount(createElement(Gated, { port: fake.port }));
+    await type("123456");
+    await submit();
+    await flush();
+    expect(document.querySelector("h1")!.textContent).toBe(t.gate.title);
+  });
+  it("lets a confirmed session, an account without a second factor and a failed read straight through", async () => {
+    for (const read of [
+      { kind: "ready", state: { ...STATE, confirmed: true } },
+      { kind: "ready", state: { ...STATE, required: false, totp: "none" } },
+      { kind: "absent" }, { kind: "unavailable" },
+    ] satisfies StateRead[]) {
+      await mount(createElement(Gated, { port: fakePort([read]).port }));
+      expect(document.querySelector("h1")!.textContent, JSON.stringify(read)).toBe("Stranica ustanove");
+      act(() => root?.unmount()); host?.remove();
+    }
+  });
+  it("reads nothing without a session", async () => {
+    const fake = fakePort([{ kind: "ready", state: STATE }]);
+    await mount(createElement(Gated, { port: fake.port, active: false }));
+    expect(fake.reads()).toBe(0);
+    expect(document.querySelector("h1")!.textContent).toBe("Stranica ustanove");
+  });
+  it("says locked, with no code field, and checks again on request", async () => {
+    const fake = fakePort([{ kind: "ready", state: { ...STATE, locked: true } }, { kind: "ready", state: STATE }]);
+    await mount(createElement(Gated, { port: fake.port }));
+    expect(document.querySelector("h1")!.textContent).toBe(t.gate.lockedTitle);
+    expect(document.querySelector("input")).toBeNull();
+    expect(await violations()).toEqual([]);
+    await click(button(t.gate.checkAgain));
+    await flush();
+    expect(document.querySelector("h1")!.textContent).toBe(t.gate.title);
+  });
+  it("asks to switch it on when the account requires it and has none", async () => {
+    await mount(createElement(Gated, { port: fakePort([{ kind: "ready", state: { ...STATE, totp: "none" } }]).port }));
+    expect(text()).toContain(t.gate.enrolLead);
+    expect(button("Uključi dvostruku potvrdu")).toBeTruthy();
+  });
+});
+
+describe("the extra confirmation before a sensitive action", () => {
+  function Action({ port, done }: { port: SecondFactorPort; done: (confirmed: boolean) => void }) {
+    const stepUp = useStepUp(port);
+    const [ran, setRan] = useState(0);
+    return createElement("div", null, stepUp.dialog,
+      createElement("button", { type: "button", onClick: () => void stepUp.confirm().then((ok) => { done(ok); if (ok) setRan((n) => n + 1); }) }, "Osjetljiva radnja"),
+      createElement("p", null, `izvedeno ${ran}`));
+  }
+  it("runs the action only after a confirmed code", async () => {
+    const { port, sent } = fakePort([]);
+    const answers: boolean[] = [];
+    await mount(createElement(Action, { port, done: (ok) => answers.push(ok) }));
+    await click(button("Osjetljiva radnja"));
+    expect(text()).toContain(t.stepUp.title);
+    expect(await violations()).toEqual([]);
+    await type("000000");
+    await submit();
+    expect(text()).toContain(t.failure.refused);
+    expect(answers).toEqual([]);
+    await type("123456");
+    await submit();
+    expect(answers).toEqual([true]);
+    expect(text()).toContain("izvedeno 1");
+    expect(sent.map((s) => s.code)).toEqual(["000000", "123456"]);
+  });
+  it("does not run the action when the person cancels", async () => {
+    const { port, sent } = fakePort([]);
+    const answers: boolean[] = [];
+    await mount(createElement(Action, { port, done: (ok) => answers.push(ok) }));
+    await click(button("Osjetljiva radnja"));
+    await click(button(t.stepUp.cancel));
+    expect(answers).toEqual([false]);
+    expect(text()).toContain("izvedeno 0");
+    expect(sent).toEqual([]);
+  });
+});

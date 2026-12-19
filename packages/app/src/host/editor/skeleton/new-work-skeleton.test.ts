@@ -11,7 +11,7 @@ import { NO_OBSERVATION, sourceOfChange } from "@/editor";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { PROFILES, profileById, type RuleProfile } from "../rules/profiles";
-import { applyNewWorkSkeleton, chapterTitles, isEmptyWork, newWorkSkeletonAvailability, skeletonHeadings, skeletonParts } from "./new-work-skeleton";
+import { addMissingStructure, missingSections, applyNewWorkSkeleton, chapterTitles, isEmptyWork, newWorkSkeletonAvailability, skeletonHeadings, skeletonParts } from "./new-work-skeleton";
 
 const made: Editor[] = [];
 function v4(content: object[] = [{ type: "paragraph" }], editable = true): Editor {
@@ -20,7 +20,7 @@ function v4(content: object[] = [{ type: "paragraph" }], editable = true): Edito
   return e;
 }
 afterEach(() => { while (made.length) made.pop()!.destroy(); });
-const base: RuleProfile = { id: "x", unitId: "df", label: "Izmišljeni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
+const base: RuleProfile = { id: "x", unitId: "df", label: "Ogledni profil", status: "partial", workType: "seminar", sections: [], manualChecks: [], sources: [] };
 const full = profileById("df-diplomski")!;
 
 describe("chapterTitles", () => {
@@ -129,5 +129,40 @@ describe("what the rest of the editor reads", () => {
     expect(read.summary).toBeDefined();
     expect(read.abstract).toBeDefined();
     expect(read.keywords).toBeDefined();
+  });
+});
+
+describe("addMissingStructure (ED-OGL-4)", () => {
+  const para = (text: string) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const head = (text: string, level = 2) => ({ type: "heading", attrs: { level }, content: [{ type: "text", text }] });
+  const titles = (e: Editor) => { const out: string[] = []; e.state.doc.forEach((n) => { if (n.type.name === "heading") out.push(n.textContent); }); return out; };
+
+  it("adds only the headings a work lacks, in the skeleton's order, and leaves its paragraphs alone", () => {
+    const e = v4([head("Moj naslov", 1), head("Uvod"), para("Ogledni uvodni tekst."), head("Zaključak"), para("Ogledni kraj.")]);
+    const added = addMissingStructure(e, base);
+    expect(added).toBeGreaterThan(0);
+    const heads = titles(e);
+    expect(heads.filter((h) => h === "Uvod")).toHaveLength(1);
+    expect(heads.filter((h) => h === "Zaključak")).toHaveLength(1);
+    expect(heads.indexOf("Razrada")).toBeGreaterThan(heads.indexOf("Uvod"));
+    expect(heads.indexOf("Razrada")).toBeLessThan(heads.indexOf("Zaključak"));
+    expect(heads.at(-1)).toBe("Literatura");
+    expect(e.getText()).toContain("Ogledni uvodni tekst.");
+    expect(e.getText()).toContain("Ogledni kraj.");
+  });
+  it("adds nothing the second time", () => {
+    const e = v4([head("Moj naslov", 1), para("Tekst.")]);
+    expect(addMissingStructure(e, base)).toBeGreaterThan(0);
+    const once = JSON.stringify(e.getJSON());
+    expect(addMissingStructure(e, base)).toBe(0);
+    expect(JSON.stringify(e.getJSON())).toBe(once);
+    expect(missingSections(e.state.doc, base)).toEqual([]);
+  });
+  it("adds only the selected sections and refuses a read-only work", () => {
+    const e = v4([head("Moj naslov", 1), para("Tekst.")]);
+    expect(addMissingStructure(e, base, ["literature"])).toBe(1);
+    expect(titles(e)).toEqual(["Moj naslov", "Literatura"]);
+    const locked = v4([{ type: "paragraph" }], false);
+    expect(addMissingStructure(locked, base)).toBeNull();
   });
 });

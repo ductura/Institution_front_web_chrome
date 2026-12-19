@@ -52,7 +52,7 @@ export function CiteDialog({ editor, sources, recent, writable, onInserted, onNe
 
   // Under <body> (not in the sheet), as the quick source dialog: the dialog follows the shell theme.
   return createPortal(
-    <Dialog open={open !== null} title={t.insert} onClose={close}>
+    <Dialog open={open !== null} sheet title={t.insert} onClose={close}>
       {open && <CitationForm viaSupported={viaSupported} sources={items} recent={recentItems}
         onNewSource={() => { close(); onNewSource(); }}
         onCancel={() => { const e = open.editor; close(); e.commands.focus(); }}

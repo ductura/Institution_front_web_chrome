@@ -51,7 +51,8 @@ describe("context passed to replay", () => {
   it("preserves the selected session in both roles", () => {
     const back = "?sesija=2026-10-28T08%3A30%3A00.000Z#odabrana-sesija";
     expect(replayEntry(query(replayLink("/r", "summary", selected)), work, "teacher").backHref).toBe(work + "/sazetak" + back);
-    expect(replayEntry(query(replayLink("/r", "teacherView", selected)), student, "student").backHref).toBe(student + "/kako-vidi-nastavnik" + back);
+    // ED-MENTOR-POGLED: the separate teacher page is gone; an old "iz=teacherView" link returns to the work.
+    expect(replayEntry("?iz=teacherView&sesija=2026-10-28T08%3A30%3A00.000Z", student, "student").backHref).toBe(student);
     expect(replayEntry(query(replayLink("/r", "receipt", selected)), student, "student").backHref).toBe(student + "/predaja/potvrda" + back);
     expect(replayEntry(query(replayLink("/r", "submitted", selected)), work, "teacher").backHref).toBe(work + back);
     expect(replayEntry("?iz=receipt", work, "teacher").backHref).toBe(work);
@@ -65,7 +66,7 @@ describe("context passed to replay", () => {
     for (const search of ["?iz=studio", "?iz=//other", "?iz=history&iz=history", "?backHref=/other"]) {
       expect(replayEntry(search, student, "student").backHref).toBe(student);
     }
-    expect(replayEntry("?iz=teacherView", work, "teacher").backHref).toBe(work);
+    expect(replayEntry("?iz=teacherView", work, "teacher").backHref).toBe(work); // the removed origin falls back to the work
     for (const search of ["?promjena=-1", "?promjena=1&promjena=1", "?promjena=3&odlomak=p", "?odlomak=%2Fother", "?mjesto=2026-02-31T12:00:00.000Z"]) {
       expect(replayEntry(search, work, "teacher").target).toBeNull();
     }

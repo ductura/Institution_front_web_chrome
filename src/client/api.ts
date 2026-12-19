@@ -87,6 +87,8 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
  * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // The exact committed restore revision is optional in server API 1.356.0; the installed package predates it.
+  "work.restore.post",
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
   // The canonical server accepts optional task details and the existing team document mode.
   "work.consultation-tasks.post", "institution.assignment-team-setting.put",
@@ -509,6 +511,7 @@ export function createApi(options: ApiOptions = {}) {
     let code: string | undefined;
     const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
     let errorBytes: ArrayBuffer | null = null;
+    let sentError: string | undefined;
     let answered = 0;
     const measured: typeof fetch = async (url, init) => {
       const headers = protocol === undefined ? init?.headers : { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
@@ -519,6 +522,7 @@ export function createApi(options: ApiOptions = {}) {
       if (protocol !== undefined && res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) errorBytes = bytes;
       // The same content type test as the generated client: only a body it reads as JSON.
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
+      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) sentError = sentCode(bytes);
       return res;
     };
     let result: Awaited<ReturnType<ReturnType<typeof createClient>>>;
@@ -534,7 +538,12 @@ export function createApi(options: ApiOptions = {}) {
         && code === SESSION_EXPIRED_ENTRY.code && RESPONSES.get(id)?.["401"] !== undefined && !id.startsWith("auth.");
       if (expired) return { ok: false, status: 401, code: "session_expired" };
       const kept = errorBytes === null ? undefined : declaredError(id, result.status, errorBytes);
-      return (kept === undefined ? result : { ...result, body: kept }) as ApiResult<Id>;
+      // The extract is ahead of the package: a code it declares for the status (the 403 "forbidden" of a route the
+      // package knows without that answer) is read as sent, not as a contract break (orchestrator 27. 11., 403 is the general forbidden).
+      const extractDeclares = result.code === "unexpected" && sentError !== undefined
+        && (MIGRATION_ROUTES.get(id)?.errors[String(result.status)] ?? []).includes(sentError);
+      const read = extractDeclares ? { ...result, code: sentError } : result;
+      return (kept === undefined ? read : { ...read, body: kept }) as ApiResult<Id>;
     }
     const { status, body: read } = result as unknown as { status: number; body: unknown };
     // contracts 3.0.0 reads a declared non-JSON answer (the proof image, the exports) as a Blob; this client reads no such bytes.

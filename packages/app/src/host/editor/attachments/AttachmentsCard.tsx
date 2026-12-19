@@ -4,11 +4,12 @@
 // questionnaire or code with its description, edits the description (expectedVersion, 409 conflict reloads), copies
 // the reference for the list of literature and saves the file. Writes wait for the server's answer (DIZAJN-PRAVILA
 // §3/4); once a submission fixes the package (state pending or confirmed) the card only shows it.
-import { ActionRow, Button, Card, Checkbox, FileInput, PageState, Select, TextArea, TextField } from "@ductura/ui";
+import { ActionRow, Button, Checkbox, Dialog, FileInput, PageState, Select, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api.ts";
 
+import { WorkRow } from "../work/review/WorkRow";
 import { AttachmentItem } from "./AttachmentItem";
 import type { Save } from "./download";
 import { attachmentsHr as t } from "./messages.hr";
@@ -47,7 +48,7 @@ const fileText = (p: FileProblem): string => t.errors[p];
 export function AttachmentsCard(props: CardProps) {
   const [ref, shown] = useShown<HTMLDivElement>();
   return <div ref={ref} data-research-attachments={shown ? "shown" : "waiting"}>
-    {shown ? <CardBody {...props} /> : <Card title={t.title}><PageState kind="loading" label={t.loading} /></Card>}
+    {shown ? <CardBody {...props} /> : <WorkRow icon="Paperclip" title={t.title} meta={t.loading} disabled />}
   </div>;
 }
 
@@ -58,6 +59,7 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   const [attempt, setAttempt] = useState(0);
   const [mode, setMode] = useState<Mode>({ kind: "closed" });
   const [notice, setNotice] = useState<string | null>(null);
+  const [dialog, setDialog] = useState(false);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -67,10 +69,15 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   useEffect(() => { if (read?.kind === "signedOut") signedOut(); }, [read, signedOut]);
   const reload = () => setAttempt((n) => n + 1);
 
-  if (read === null) return <Card title={t.title}><PageState kind="loading" label={t.loading} /></Card>;
-  if (read.kind === "unavailable") return <Card title={t.title}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Card>;
-  if (read.kind === "signedOut") return <Card title={t.title}><p className="note" role="status">{t.signedOut}</p></Card>;
-  if (read.kind === "notFound") return <Card title={t.title}><p className="note" role="status">{t.notFound}</p></Card>;
+  // ED-RAD-POPIS: the card is one row of the Rad tab; the list and the form live in the dialog it opens.
+  const row = (meta: string, onClick?: () => void) => <WorkRow icon="Paperclip" title={t.title} meta={meta} disabled={onClick === undefined} onClick={onClick} />;
+  if (read === null) return row(t.loading);
+  if (read.kind === "unavailable") return <>
+    {row(t.unavailable, () => setDialog(true))}
+    {dialog && <Dialog open title={t.title} onClose={() => setDialog(false)}><PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={reload} /></Dialog>}
+  </>;
+  if (read.kind === "signedOut") return row(t.signedOut);
+  if (read.kind === "notFound") return row(t.notFound);
 
   const { listing } = read;
   const open = !readOnly && editable(listing);
@@ -80,8 +87,8 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
   // Every answer that closes the form reads the list again: the server's list is the one shown.
   const done = (text: string) => { setMode({ kind: "closed" }); setNotice(text); reload(); };
 
-  return (
-    <Card title={t.title}>
+  const body = (
+    <>
       <p className="meta">{open ? t.lead : t.package.readOnly}</p>
       {open && <p className="meta">{t.count(listing.attachments.length, LIMITS.files)}</p>}
       {notice !== null && <p className="meta" role="status">{notice}</p>}
@@ -110,8 +117,12 @@ function CardBody({ assignmentId, readOnly = false, port: given, onSignedOut, sa
             return REFUSAL[result.reason];
           }} />
       )}
-    </Card>
+    </>
   );
+  return <>
+    {row(t.count(shown.length, LIMITS.files), () => setDialog(true))}
+    {dialog && <Dialog open title={t.title} onClose={() => { setDialog(false); setMode({ kind: "closed" }); }}>{body}</Dialog>}
+  </>;
 }
 
 type Picked = { readonly kind: Kind; readonly fileName: string; readonly contentBase64: string };

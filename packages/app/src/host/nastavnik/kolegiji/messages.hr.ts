@@ -6,7 +6,7 @@ export const courseCodesMessages = {
   unavailable: "Kolegiji i kodovi trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",
   empty: "Nemate kolegija u kojima predajete.",
-  emptyLead: "Kad Vas administrator fakulteta doda u kolegij, on se pojavljuje ovdje.",
+  emptyLead: "Dodajte kolegij ili pričekajte da Vas administrator doda u postojeći. Ovdje ćete vidjeti stanje koda za upis.",
   listLabel: "Kolegiji i kodovi za upis",
   year: "Akademska godina",
   issueCode: "Izdaj novi kod",

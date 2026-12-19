@@ -17,7 +17,7 @@ vi.mock("./restore-editor", () => ({ useRestoreEditor: () => ({}) }));
 let host: HTMLDivElement | null = null;
 afterEach(() => { host?.remove(); host = null; });
 
-type Receipt = "confirmed" | "signedOut" | "waiting";
+type Receipt = "confirmed" | "signedOut" | "waiting" | "refused";
 
 /** A port whose restore answers `outcome` and whose receipts the test settles one by one. */
 function controlledPort(outcome: RestoreOutcome) {
@@ -94,5 +94,42 @@ describe("restore labels (INT-21)", () => {
     await act(async () => { asks[1]!("signedOut"); });
     expect(asks).toHaveLength(2);
     expect(labels(el)).toEqual([["false", text.restoredPending(1)]]);
+  });
+
+  it("RESTORE-ODBIJENO-PORUKA-WEB: a label the server will never take stops waiting and says so; the other stays pending", async () => {
+    const { port, asks } = controlledPort({ kind: "pending" });
+    const el = await mount(port);
+    await restore(el, 1);
+    await restore(el, 2);
+    await act(async () => { asks[0]!("refused"); });
+    expect(labels(el)).toEqual([["false", text.restoredRefused(1)], ["false", text.restoredPending(2)]]);
+    expect(el.querySelector("li[data-restored-from='1']")?.getAttribute("data-refused")).toBe("true");
+    expect(el.querySelector("[role=status]")?.textContent).toBe(text.refused);
+    expect(el.textContent).not.toContain(text.restoredPending(1));
+    // Nothing more is asked for the refused label: only the second restore's receipt is still open.
+    expect(asks).toHaveLength(2);
+    await act(async () => { asks[1]!("confirmed"); });
+    expect(labels(el)).toEqual([["false", text.restoredRefused(1)], ["true", text.restoredVersion(2)]]);
+  });
+
+  it("confirms each pending restore only through the receipt returned for that operation", async () => {
+    const asks = new Map<number, ((answer: Receipt) => void)[]>();
+    const fallback = vi.fn(async (): Promise<Receipt> => "confirmed");
+    const port: RestorePort = {
+      restore: async (_id, from) => ({ kind: "pending", receipt: () => new Promise<Receipt>((resolve) => {
+        const row = asks.get(from) ?? [];
+        row.push(resolve);
+        asks.set(from, row);
+      }) }),
+      receipt: fallback,
+    };
+    const el = await mount(port);
+    await restore(el, 1);
+    await restore(el, 2);
+    await act(async () => { asks.get(2)![0]!("confirmed"); });
+    expect(labels(el)).toEqual([["false", text.restoredPending(1)], ["true", text.restoredVersion(2)]]);
+    expect(fallback).not.toHaveBeenCalled();
+    await act(async () => { asks.get(1)![0]!("confirmed"); });
+    expect(labels(el)).toEqual([["true", text.restoredVersion(1)], ["true", text.restoredVersion(2)]]);
   });
 });

@@ -5,7 +5,7 @@ import contracts from "../../../../../../src/client/migration-contracts.generate
 import { citationStyleOf, SERVER_STYLE_IDS, STYLE_IDS, styleNameOf } from "./catalog";
 
 // All names are invented.
-const book: Source = { type: "book", authors: [{ kind: "person", family: "Marić", given: "A." }], year: 2003, title: "Atlas izmišljenih općina", place: "Zagreb", publisher: "Izmišljena naklada" };
+const book: Source = { type: "book", authors: [{ kind: "person", family: "Marić", given: "A." }], year: 2003, title: "Atlas oglednih općina", place: "Zagreb", publisher: "Ogledna naklada" };
 
 type Route = { responses: { "200": { content: { "application/json": { schema: { properties: { citationStyle: { anyOf: { const: string }[] } } } } } } } };
 const route = (contracts as unknown as Record<string, Route>)["student.text-check-config.get"]!;

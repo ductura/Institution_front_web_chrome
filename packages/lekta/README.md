@@ -122,3 +122,25 @@ Paket nema `typecheck` skriptu, pa ga `pnpm -r run typecheck` preskače (Lektin 
 LGPL/SISSL license, 2003. Author: delacko@linux.hr (Denis Lackovic).” Daniel je 11. 12. odobrio iznimku za
 hr-dict kao nepromijenjenu datoteku podataka; uvodi se zasebnim zadatkom WEB-LEKTA-HRDICT, ne ovdje. Pogon je
 vlastita JS provjera iz `dict/spell` (LEKTA-PRAVOPIS-PREBACI); `hunspell-asm` više nije ovisnost nijednog paketa.
+
+## Dopune rječniku (`dict/hr-dopune.ts`)
+
+Naše riječi kojih nema u hr-dictu (stručni i akademski nazivi) su u `dict/hr-dopune.ts`, pod licencom
+repozitorija. hr-dict se ne mijenja. Provjera (`createSpeller` u editoru, `stvoriHrDictPogon` u Lekti) učitava
+rječnik pa dopune (`dodajDopune`). Dopuna samo dodaje riječ i nikad ne mijenja presudu za riječ iz hr-dicta:
+`Speller.addRoot` odbija postojeću riječ i svaki oblik koji rječnik već prihvaća, zastavicu bez pravila nastavka i
+unos koji nije NFC.
+
+Kako dodati riječ:
+
+1. Nađi riječ u izvoru: Hrvatski pravopis (pravopis.hr), Hrvatski jezični portal (hjp.znanje.hr), Struna
+   (struna.ihjj.hr) ili službeni naziv iz Narodnih novina. Bez izvora riječ ne ulazi. Ne dodaju se imena
+   stvarnih studenata ni tekst iz stvarnih radova.
+2. Nađi u `dict/hr_HR.dic` riječ iste paradigme (model), npr. `evaluacija/365` za `validacija`, i prepiši
+   njezin broj zastavica.
+3. Dodaj redak `riječ/broj` u `HR_DOPUNE` (abecedno, NFC) i redak `riječ, model, izvor, url` (tabovi) u
+   `dict/hr-dopune-izvori.tsv`.
+4. Dodaj nekoliko ručno zapisanih oblika u `OBLICI` u `ductura/hr-dopune.test.ts` i pokreni
+   `pnpm --dir packages/lekta exec vitest run ductura/hr-dopune.test.ts ductura/hr-dict.test.ts ductura/pravopis.test.ts`.
+   Test odbija riječ koju hr-dict već zna, krivo napisanu inačicu postojeće riječi (č/ć, s/š, z/ž, d/đ,
+   dž/đ, ije/je), model s drugim zastavicama i riječ bez izvora.

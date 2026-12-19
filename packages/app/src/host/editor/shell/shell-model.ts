@@ -6,7 +6,6 @@ import {
   BREAKPOINTS, DEFAULT_SETTINGS, loadSettings, onSettingsChange, PANEL_WIDTHS, RAIL_WIDTHS, saveSettings, type LayoutSettings, type PanelSize, type RailSize,
 } from "../../../../../../src/components/editor/layout/layout-settings.ts";
 
-export type ShellMode = "write" | "teacher";
 export const WIDTH_KEYS = ["narrow", "medium", "wide"] as const;
 export type Side = "rail" | "panel";
 

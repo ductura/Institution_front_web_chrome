@@ -60,8 +60,6 @@ export function attachedOf(chats: readonly Chat[]): number | null {
 
 export type DeclarationReader = (assignmentId: string) => Promise<DeclarationRead>;
 
-export const ANSWER_MAX_LENGTH = 1000;
-
 /** What the page shows: the work's state first, then what was read. */
 export type StepView = "notStarted" | "submitted" | "loading" | "error" | "empty" | "full";
 

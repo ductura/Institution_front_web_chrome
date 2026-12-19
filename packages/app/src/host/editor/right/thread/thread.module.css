@@ -1,0 +1,59 @@
+/* The Mentor panel's thread card (ogledni rad editor.css `.thread`, `.cardLabel`, `.cardFoot`), in editor tokens.
+   Shell rules restyle every button and heading inside the right panel, so the selectors carry the root prefix. */
+.thread {
+  --spot: #e5c487;
+  position: relative; list-style: none; min-inline-size: 0; overflow-wrap: anywhere; scroll-margin-block: 70px;
+  padding: 15px 16px; margin: 0 0 13px; background: var(--raised); border: 1px solid var(--rule-2); border-radius: 13px; color: var(--ink);
+  font: 400 15px/1.48 Instrument, "Segoe UI", sans-serif; counter-increment: thread;
+}
+:global(:root[data-theme="light"]) .thread { --spot: #8b621c; }
+.thread[data-comment-kind="sugg"] { --spot: #a5c8f2; }
+.thread[data-comment-kind="praise"] { --spot: #99d5bd; }
+:global(:root[data-theme="light"]) .thread[data-comment-kind="sugg"] { --spot: #396097; }
+:global(:root[data-theme="light"]) .thread[data-comment-kind="praise"] { --spot: #2a694d; }
+.thread.active { border-color: color-mix(in srgb, var(--spot) 56%, var(--rule-2)); background: color-mix(in srgb, var(--spot) 7%, var(--chrome)); }
+
+.head { display: flex; align-items: center; gap: 8px; position: relative; color: var(--spot); font-size: .84rem; }
+.num {
+  display: inline-grid; place-items: center; flex: none; inline-size: 22px; block-size: 22px; border-radius: 50%;
+  background: color-mix(in srgb, var(--spot) 14%, transparent); color: var(--spot); font: 600 .79rem/1 Instrument, "Segoe UI", sans-serif;
+}
+.num:empty::before { content: counter(thread); }
+.active .num { background: var(--spot); color: #322a1b; }
+:global(:root[data-theme="light"]) .active .num { color: white; }
+.label { display: inline-block; color: var(--spot); font: 500 .84rem/1.28 Instrument, "Segoe UI", sans-serif; }
+/* The sample writes the kind with a capital ("Pitanje"); the words come lower-case from the shared messages. */
+.label::first-letter { text-transform: uppercase; }
+.label[data-tone="warn"] { color: var(--warn); }
+.label[data-tone="err"] { color: var(--error); }
+.chapter { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font: 400 .8rem/1.28 Instrument, "Segoe UI", sans-serif; }
+:global(:root[data-editor-look]) .thread .dots {
+  display: grid; place-items: center; margin-inline-start: auto; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0;
+  border: 0; border-radius: 8px; background: none; color: var(--ink-2); cursor: pointer;
+}
+:global(:root[data-editor-look]) .thread .dots:hover, .thread[data-menu] .dots { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+
+.quote {
+  display: block; inline-size: 100%; margin: 12px 0 10px; padding: 0; border: 0; background: none; text-align: start; cursor: pointer;
+  color: var(--ink-2); font: italic 400 16px/1.36 var(--ff-manuscript);
+}
+.thread :is(p, div):not(.head, .foot, .menu) { overflow-wrap: anywhere; }
+
+.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block-start: 12px; padding-block-start: 7px; border-block-start: 1px solid var(--rule-2); }
+.foot:empty { display: none; }
+:global(:root[data-editor-look]) .thread .foot button {
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 30px; block-size: auto; padding: 4px 1px; border: 0; border-radius: 0; background: none;
+  color: var(--ink-2); font: 500 .86rem/1.28 Instrument, "Segoe UI", sans-serif; text-decoration: none; box-shadow: none;
+}
+:global(:root[data-editor-look]) .thread .foot button:hover { background: none; color: var(--accent); }
+.thread button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.menu { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 8px; }
+.menu[hidden] { display: none; }
+:global(:root[data-editor-look]) .thread .menu button {
+  display: flex; flex-basis: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: var(--well); color: var(--ink);
+  font: 500 14px Instrument, "Segoe UI", sans-serif; text-align: start;
+}
+:global(:root[data-editor-look]) .thread .menu button:hover { color: var(--accent); }
+@media (min-width: 761px) and (max-height: 820px) { .thread { padding: 12px 14px; } }
+@media (max-width: 760px) { .thread { padding: 13px 15px; } }

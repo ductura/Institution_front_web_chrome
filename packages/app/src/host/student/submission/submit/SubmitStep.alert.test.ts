@@ -36,7 +36,7 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { t
 HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const READY = { kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Izmišljen tekst rada.", marks: [] }] }] };
+const READY = { kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] };
 const DUE = "2027-01-12T22:59:00.000Z";
 
 let root: Root | null = null;
@@ -50,7 +50,7 @@ async function mount(stage: SubmitStage = { kind: "open" }, dueAt: string | null
   root = createRoot(host);
   const gate = gateServer(() => CONFIRMED).read;
   await act(async () => {
-    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage, dueAt, declarationGate: gate }));
+    root?.render(h(SubmitStep, { assignmentId: ASSIGNMENT, title: "Ogledni rad", stage, dueAt, declarationGate: gate }));
   });
   await settle();
   return host;

@@ -94,7 +94,7 @@ describe("RubricMarks", () => {
 
   it("handles a criterion whose id is an Object.prototype name", async () => {
     const call = client({
-      "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Izmišljeni", levels: LEVELS }] }),
+      "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Ogledni", levels: LEVELS }] }),
       "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "constructor", level: 2, note: "too-long" }] }),
       "teacher.work-rubric-mark.put": ({ body }) => ok({ criterionId: "constructor", ...(body as object) }),
     });

@@ -8,7 +8,6 @@ export type InterviewPreparation = Body<ApiResult<"work.interview.get">>;
 export type InterviewQuestion = InterviewPreparation["questions"][number];
 export type InterviewAppointmentInput = Input<"work.interview-appointment.put">["body"];
 export type InterviewSuggestions = Body<ApiResult<"work.interview-question-suggestions.post">>;
-export type InterviewPdf = Body<ApiResult<"work.interview-pdf.get">>;
 
 export type InterviewOutcome<T> =
   | { readonly kind: "ok"; readonly value: T }
@@ -74,7 +73,6 @@ export const sendInterviewExplanation = (documentId: string, input: { questionId
 
 // PIL-K-RAZGOVOR-PRILOG (SRV #644): the owning student's note to the preparation, after the invitation.
 export type InterviewNoteInput = Input<"work.interview-notes.post">["body"];
-export type InterviewNote = Body<ApiResult<"work.interview-notes.post">>;
 /** The contract's limit of one note in bytes (work.interview-notes.post, byteSize maximum). */
 export const INTERVIEW_NOTE_MAX_BYTES = 1_048_576;
 

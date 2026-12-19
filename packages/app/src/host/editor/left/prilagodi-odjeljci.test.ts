@@ -42,7 +42,9 @@ describe("ED-70: Donji dijelovi", () => {
     // STUD-2 (decision 13. 12.): the parts sit in the rail's three groups, each in the person's order, Zahtjevi last of
     // the structure and Povijest alone in the history.
     const inGroup = (group: string) => [...el.querySelectorAll(`[data-rail-group="${group}"] details > summary`)].map((x) => x.textContent);
-    expect(inGroup("structure")).toEqual([s.deadlines, `${s.figures} (0)`, s.progress, s.requirements]);
+    expect(inGroup("structure")).toEqual([s.deadlines, s.figures, s.progress, s.requirements]);
+    // ED-RASPORED: the count is the summary's chip (::after), so the shared Details keeps a plain text summary.
+    expect(el.querySelector<HTMLElement>('[data-rail-section="figures"]')!.style.getPropertyValue("--rail-count")).toBe('"0"');
     expect(inGroup("notes")).toEqual([s.thread]);
     expect(inGroup("history")).toEqual([s.history]);
   });
@@ -52,7 +54,9 @@ describe("ED-70: Donji dijelovi", () => {
     const onChange = vi.fn((next: LayoutPreferences["left"]) => { value = next; });
     const el = await mount(createElement(PanelSettings, { side: "left", value, onChange }));
     await act(async () => { byText(el, t.customize.left).click(); });
-    expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters, t.parts]));
+    expect([...el.querySelectorAll("legend")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.parts]));
+    // ED-PRIKAZ: a field is the sample's label over a select, its name in the first span.
+    expect([...el.querySelectorAll("label > span:first-child")].map((l) => l.textContent)).toEqual(expect.arrayContaining([t.subchapters]));
     expect(byLabel(el, t.moveUp(t.leftSections.figures)).disabled).toBe(true);
     expect(byLabel(el, t.moveDown(t.leftSections.thread)).disabled).toBe(true);
     await act(async () => { byLabel(el, t.moveDown(t.leftSections.figures)).click(); });
@@ -60,7 +64,8 @@ describe("ED-70: Donji dijelovi", () => {
     const box = [...el.querySelectorAll("label")].find((l) => l.textContent === t.leftSections.deadlines)?.querySelector("input");
     await act(async () => { box!.click(); });
     expect(value).toEqual({ layout: "a", mobile: "c", hideParts: ["deadlines"] });
-    await act(async () => { byText(el, t.subModes.active).click(); });
+    const subs = [...el.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.textContent === t.subModes.active))!;
+    await act(async () => { subs.value = "active"; subs.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(value).toEqual({ layout: "a", mobile: "c", subs: "active" });
   });
 

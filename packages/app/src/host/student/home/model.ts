@@ -189,3 +189,113 @@ export function extensionLine(row: Pick<TaskRow, "kind" | "extended" | "extensio
   if (row.kind === "predano" || !row.extended || !row.extension) return null;
   return extensionText(row.extension, format);
 }
+
+/**
+ * IDE-F3-WEB-POCETNA-SLJEDECE (idea 19): a teacher's return of a work for revision, by assignment, as
+ * notifications.returned-for-revision.list.get gives it (the newest return of each assignment).
+ */
+export type ReturnedWork = { readonly dueAt: string | null; readonly createdAt: string };
+
+/** An unread line of the student's bell, as much of it as the home needs (shell/notifications/inbox.ts). */
+export type UnreadNotice = {
+  readonly route: string;
+  readonly createdAt: string;
+};
+
+/**
+ * Why the home leads with this step, in the order the rule checks them: an open revision first, then open
+ * work whose deadline has passed, then a deadline within SOON_DAYS, then unread notifications, then a later
+ * deadline. A row whose state is not known never counts as late, nor as an open revision ("nepoznato" when nothing
+ * else leads); a known open row whose deadline does not parse leads last as "otvoreno".
+ */
+export type NextReason = "dorada" | "rokProsao" | "uskoro" | "obavijesti" | "kasnije" | "otvoreno" | "nepoznato" | "svePredano" | "nema";
+
+export type NextStep = {
+  readonly reason: NextReason;
+  /** The assignment the step is about; null for notifications and for the two states without one. */
+  readonly row: TaskRow | null;
+  /** Where the one action leads, relative to the app's base; null when there is nothing to do. */
+  readonly route: string | null;
+  /** The action's label; null when there is nothing to do. */
+  readonly label: string | null;
+  /** The deadline the step is under: the revision's for "dorada", else the row's. */
+  readonly dueAt: string | null;
+  /** For "obavijesti": how many unread lines there are. */
+  readonly count?: number;
+};
+
+export type NextInput = {
+  readonly rows: readonly TaskRow[];
+  readonly now: number;
+  /** null or absent while the returns are not known: no step then claims a revision. */
+  readonly returns?: ReadonlyMap<string, ReturnedWork> | null;
+  /** null or absent while the bell is not known: no step then claims notifications. */
+  readonly unread?: readonly UnreadNotice[] | null;
+};
+
+const instant = (iso: string | null | undefined): number => {
+  const at = iso === null || iso === undefined ? Number.NaN : Date.parse(iso);
+  return Number.isNaN(at) ? Number.POSITIVE_INFINITY : at;
+};
+
+/**
+ * A return is still open while the work has not been handed in after it. A submitted row counts only when
+ * its submission time is known and earlier than the return; an unknown time is not guessed as open, and
+ * neither is a row whose state is not known (DIZ-ZADACI-STATUS: it may have been handed in again).
+ */
+export function openRevision(row: TaskRow, returned: ReturnedWork | undefined): boolean {
+  if (returned === undefined || row.unknown === true) return false;
+  if (row.kind !== "predano") return true;
+  const handedIn = row.submitted?.submittedAt;
+  return typeof handedIn === "string" && Date.parse(handedIn) < Date.parse(returned.createdAt);
+}
+
+/** The row with the smallest key; a tie keeps the read's order. */
+function first<T>(items: readonly T[], key: (item: T) => number): T | null {
+  let best: T | null = null;
+  for (const item of items) if (best === null || key(item) < key(best)) best = item;
+  return best;
+}
+
+const rowStep = (reason: NextReason, row: TaskRow): NextStep =>
+  ({ reason, row, route: rowRoute(row), label: rowAction(row.kind, row.unknown === true).label, dueAt: row.dueAt });
+
+/**
+ * Idea 19, "što mi je sljedeće": the one main action of the home, from the state of the works, their
+ * deadlines, the open revisions and the unread notifications. Pure: the same input gives the same step.
+ */
+export function nextStep({ rows, now, returns, unread }: NextInput): NextStep {
+  const revisions = rows.flatMap((row) => {
+    const returned = returns?.get(row.id.toLowerCase());
+    return returned !== undefined && openRevision(row, returned) ? [{ row, returned }] : [];
+  });
+  // The nearest revision deadline leads; one without a deadline after those with one; on a tie the older return.
+  const soonestDue = first(revisions, ({ returned }) => instant(returned.dueAt));
+  const revision = soonestDue === null ? null
+    : first(revisions.filter(({ returned }) => instant(returned.dueAt) === instant(soonestDue.returned.dueAt)), ({ returned }) => instant(returned.createdAt));
+  if (revision !== null) {
+    const { row, returned } = revision;
+    return { reason: "dorada", row, route: `/student/radni-prostor/${encodeURIComponent(row.id)}`, label: t.next.revise, dueAt: returned.dueAt };
+  }
+  const open = rows.filter((row) => row.kind !== "predano");
+  const known = open.filter((row) => row.unknown !== true);
+  // Of the passed deadlines the most recent leads: the work most likely still to be handed in late.
+  const passed = first(known.filter((row) => dueTime(row) < now), (row) => -dueTime(row));
+  if (passed !== null) return rowStep("rokProsao", passed);
+  const horizon = now + SOON_DAYS * 86_400_000;
+  const ahead = open.filter((row) => Number.isFinite(dueTime(row)) && dueTime(row) >= now);
+  const soon = first(ahead.filter((row) => dueTime(row) <= horizon), dueTime);
+  if (soon !== null) return rowStep("uskoro", soon);
+  const lines = unread ?? [];
+  if (lines.length > 0) {
+    const newest = first(lines, (line) => -instant(line.createdAt)) ?? lines[0]!;
+    return { reason: "obavijesti", row: null, route: newest.route, label: t.next.notifications, dueAt: null, count: lines.length };
+  }
+  const later = first(ahead, dueTime);
+  if (later !== null) return rowStep("kasnije", later);
+  const unknown = open.find((row) => row.unknown === true);
+  if (unknown !== undefined) return rowStep("nepoznato", unknown);
+  const rest = open[0];
+  if (rest !== undefined) return rowStep("otvoreno", rest);
+  return { reason: rows.length > 0 ? "svePredano" : "nema", row: null, route: null, label: null, dueAt: null };
+}

@@ -79,7 +79,10 @@ describe("the student home clock", () => {
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
     expect(nearMidnight()).toContain("Rok je prošao (21. 11.)");
     // STU-TJEDAN-ISTI: a passed deadline leaves „Idućih 7 dana”, and the next one is still beyond the week.
+    act(() => weekButton()?.click());
     expect(weekButton()?.textContent).toBe(t.desk.filterWeek + "0");
+    expect(host.querySelectorAll("li[data-kind]")).toHaveLength(0);
+    expect(host.textContent).toContain(t.desk.noWeek);
     expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Subota, 21. studenoga 2026.");
   });
 

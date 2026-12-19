@@ -17,7 +17,7 @@ import { courseAggregateMessages as text } from "./messages.hr";
 const COURSE = "00000000-0000-4000-8000-0000000000c1";
 const A1 = "00000000-0000-4000-8000-0000000000a1";
 const COURSES = {
-  courses: [{ id: COURSE, name: "Izmišljeni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  courses: [{ id: COURSE, name: "Ogledni seminar iz ekologije grada", academicYear: "2026/2027", aiPolicy: "partially_allowed",
     assignments: [{ id: A1, title: "Kućno kompostiranje", workType: "seminar_paper", opensAt: "2026-10-01T08:00:00.000Z",
       dueAt: "2026-12-15T22:59:00.000Z", currentVersion: 1, enrolledStudents: 20 }] }],
 };
@@ -55,6 +55,12 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
     });
     return { host, left };
   };
+  it("returns to the same course when there are no assignments instead of showing an empty chart", async () => {
+    const { host } = await mount([], { status: 200, body: { courses: [{ ...COURSES.courses[0], assignments: [] }] } });
+    expect(host.textContent).toContain(text.firstAssignment);
+    expect(host.querySelector(`a[href="/aplikacija/nastavnik/moji-kolegiji/${COURSE}"]`)?.textContent).toBe(text.openCourse);
+    expect(host.querySelector("[data-chart]")).toBeNull();
+  });
   const section = (host: HTMLElement) => host.querySelector(`section[aria-label="${text.title}"]`)!;
   /** The measure cards in the list as [title, share, students]: what the table's rows said, card by card. */
   const rows = (host: HTMLElement) => [...section(host).querySelectorAll(`ul[aria-label="${text.chartTitle}"] > li[data-measure]`)]
@@ -79,6 +85,7 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
       [text.measureNotStarted, text.measureHidden, text.measureSuppressedNote],
     ]);
     expect(section(host).querySelector("progress")).toBeNull();
+    expect(section(host).querySelector("[data-stage]")).toBeNull();
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).not.toMatch(/\d/);
     expect(section(host).textContent).not.toMatch(/\d/);
   });
@@ -86,11 +93,13 @@ describe("CourseAggregatePage in the browser (PIL-K-ZBIRNO)", () => {
   it("shows every share with its text alternative when every group reaches the threshold", async () => {
     const { host } = await mount([available(5, 5, 10)]);
     expect(rows(host)[0]).toEqual([text.measureSubmitted, "50 %", text.countOf(10, 20)]);
+    expect([...section(host).querySelectorAll("[data-stage]")].map(r => [r.getAttribute("x"), r.getAttribute("width")]))
+      .toEqual([["0", "10"], ["10", "5"], ["15", "5"]]);
     const bar = section(host).querySelector("progress");
     expect(bar?.getAttribute("value")).toBe("50");
     expect(bar?.getAttribute("aria-label")).toBe(text.chartPart(text.measureSubmitted, 50));
     expect(host.querySelector("[data-chart]")?.getAttribute("aria-label")).toContain(text.chartPart(text.measureNotStarted, 25));
-    expect(host.querySelector("h1")?.textContent).toBe(text.courseTitle("Izmišljeni seminar iz ekologije grada"));
+    expect(host.querySelector("h1")?.textContent).toBe(text.courseTitle("Ogledni seminar iz ekologije grada"));
   });
 
   it("says the aggregate is unavailable on a failure and reads it again on retry", async () => {

@@ -30,7 +30,7 @@ test("an unknown kind shows the screen that reveals the least", async ({ page })
 
 test("an ended session keeps unsent input on the device and offers AAI@EduHr sign-in", async ({ page }) => {
   await noSessionRead(page);
-  await page.addInitScript(() => localStorage.setItem("ductura-unsent:/aplikacija/student/moji-zadaci", "Izmišljeni neposlani tekst"));
+  await page.addInitScript(() => localStorage.setItem("ductura-unsent:/aplikacija/student/moji-zadaci", "Ogledni neposlani tekst"));
   await page.goto("/aplikacija/nema-ovlasti?kind=expired&returnTo=%2Fstudent%2Fmoji-zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prijava je istekla");
   await expect(page.getByText("Neposlani unos ostao je spremljen na uređaju")).toBeVisible();
@@ -38,7 +38,7 @@ test("an ended session keeps unsent input on the device and offers AAI@EduHr sig
   const href = new URL((await signIn.getAttribute("href"))!, "http://x");
   expect(href.pathname).toBe("/api/v1/auth/login");
   expect(href.searchParams.get("returnTo")).toBe("/aplikacija/student/moji-zadaci");
-  expect(await page.evaluate(() => localStorage.getItem("ductura-unsent:/aplikacija/student/moji-zadaci"))).toBe("Izmišljeni neposlani tekst");
+  expect(await page.evaluate(() => localStorage.getItem("ductura-unsent:/aplikacija/student/moji-zadaci"))).toBe("Ogledni neposlani tekst");
   expect((await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations).toEqual([]);
 });
 

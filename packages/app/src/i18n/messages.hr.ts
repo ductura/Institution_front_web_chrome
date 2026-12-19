@@ -59,7 +59,6 @@ export const profileHr = {
 /** Labels of pages whose screens have no English table yet (routes.ts takes them from the screens' own Croatian tables). */
 export const pageLabelsHr = {
   originComposition: "Podrijetlo teksta",
-  studentTeacherView: "Kako vidi nastavnik",
   studentInterview: "Razgovor o radu",
   consultations: "Konzultacije",
   versionComparison: "Usporedba verzija",
@@ -97,6 +96,8 @@ export const pageLabelsHr = {
   operatorTools: "Alati za dijagnostiku i popravak",
   operatorSettings: "Postavke",
   operatorGuide: "Upute",
+  teacherGuide: "Upute za nastavnika",
+  adminGuide: "Upute za administratora",
   appSwitch: "Prekidač aplikacije",
   infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
@@ -107,6 +108,8 @@ export const pageLabelsHr = {
   profileCoverage: "Pokrivenost profila Lekte",
   mentorWorkload: "Opterećenje mentora",
   thesisReport: "Izvješće za dekanat",
+  examTerms: "Ispitni rokovi",
+  systemTopology: "Topologija sustava",
   workAccess: "Trag pristupa",
   lektaTools: "Lektini alati",
   lektaSources: "Provjera s vlastitim izvorima",
@@ -127,6 +130,7 @@ export const pageLabelsHr = {
   infoTerms: "Uvjeti korištenja",
   infoPrivacy: "Privatnost",
   infoImprint: "Impresum",
+  infoSecurityContact: "Sigurnosni kontakt",
   studomatEntry: "Ulaz iz Studomata",
   // NAZ-ULOGE-NASLOVI: names that differ by role (page-names.ts), where the one shared name is not exact for that role.
   myCourse: "Moj kolegij",

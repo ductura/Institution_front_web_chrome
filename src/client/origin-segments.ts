@@ -39,14 +39,15 @@ export type OriginRecordAnswer =
   | { readonly kind: "recorded"; readonly revision: number; readonly recorded: number }
   | { readonly kind: "already" | "notFound" | "rejected" | "signedOut" | "unavailable" | "empty" };
 
-/** The ranges the server keeps for the latest revision of the work, or nothing it could say. */
+/** The ranges the server keeps for the latest (or the asked) revision of the work, or nothing it could say. */
 export type OriginStoredAnswer =
   | { readonly kind: "ready"; readonly revision: number | null; readonly segments: readonly OriginSegment[] }
   | { readonly kind: "unavailable" };
 
 export interface OriginSegmentsPort {
   record(documentId: string, revision: number, segments: readonly OriginSegment[]): Promise<OriginRecordAnswer>;
-  stored(documentId: string): Promise<OriginStoredAnswer>;
+  /** `revision`: that revision's ranges (ORIG-VRACANJE-WEB: the version a restore brings back); none: the latest. */
+  stored(documentId: string, revision?: number): Promise<OriginStoredAnswer>;
 }
 
 type Call = ReturnType<typeof createApi>;
@@ -108,9 +109,11 @@ export function createOriginSegmentsPort(call?: Call): OriginSegmentsPort {
         return { kind: "unavailable" };
       }
     },
-    async stored(documentId) {
+    async stored(documentId, revision) {
+      if (revision !== undefined && (!Number.isSafeInteger(revision) || revision < 0)) return { kind: "unavailable" };
       try {
-        const result = await api()("work.origin-segments.get", { params: { documentId }, query: {}, body: undefined });
+        const query = revision === undefined ? {} : { revision: String(revision) };
+        const result = await api()("work.origin-segments.get", { params: { documentId }, query, body: undefined });
         if (!result.ok) return { kind: "unavailable" };
         const segments = result.body.segments.map(fromWire);
         return { kind: "ready", revision: result.body.revision, segments };

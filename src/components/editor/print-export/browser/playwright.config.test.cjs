@@ -7,7 +7,7 @@ module.exports = defineConfig({
   timeout: 60_000,
   use: {
     baseURL: "http://127.0.0.1:5310",
-    // Chromium reduces a non-ASCII download name ("Izmišljeni rad.docx") to "download" under the C/POSIX locale.
+    // Chromium reduces a non-ASCII download name ("Ogledni rad.docx") to "download" under the C/POSIX locale.
     launchOptions: { env: { ...process.env, LC_ALL: "C.UTF-8", LANG: "C.UTF-8" } },
   },
   webServer: {

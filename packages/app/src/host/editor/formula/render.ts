@@ -14,6 +14,7 @@ import katex from "katex";
 // ED-128: \ce{...} and \pu{...} of mhchem (prototype acad.js "Kemijske formule"); a macro set of the same package.
 import "katex/contrib/mhchem";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import { normalizeUnits } from "./units.ts";
 
 export type RenderedTex = { html: string; ok: boolean };
 
@@ -31,11 +32,11 @@ export function renderTex(tex: string, display: boolean): RenderedTex {
     strict: "ignore", output: "htmlAndMathml", maxSize: 20, maxExpand: 500,
   } as const;
   try {
-    const html = katex.renderToString(source, { ...options, throwOnError: true });
+    const html = katex.renderToString(normalizeUnits(source), { ...options, throwOnError: true });
     return { html, ok: !refused };
   } catch {
     try {
-      return { html: katex.renderToString(source, { ...options, throwOnError: false }), ok: false };
+      return { html: katex.renderToString(normalizeUnits(source), { ...options, throwOnError: false }), ok: false };
     } catch {
       return { html: "", ok: false };
     }

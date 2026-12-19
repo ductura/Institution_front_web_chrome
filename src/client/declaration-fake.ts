@@ -101,7 +101,7 @@ export function createFakeDeclaration(submissions: Readonly<Record<string, FakeS
       const conversations = current.get(submissionId);
       if (!conversations) return;
       current.set(submissionId, conversations.map((c) => (c.conversationId === conversationId
-        ? { ...c, throughSeq: c.throughSeq + 1, messagesSha256, turns: [...c.turns, { seq: c.throughSeq + 1, author: "student" as const, text: "Nova izmišljena poruka." }] }
+        ? { ...c, throughSeq: c.throughSeq + 1, messagesSha256, turns: [...c.turns, { seq: c.throughSeq + 1, author: "student" as const, text: "Nova ogledna poruka." }] }
         : c)));
     },
   };

@@ -4,7 +4,7 @@ import { MAX_SOURCES, paragraphsFromText, problemOf, runCheck, toView, type Door
 
 // WEB-LEKTA-IZVORI: invented text only. The real comparison runs through Lekta (izvori.dom.test.ts, ductura/izvori.test.ts).
 const file = (name: string, text = "x") => new File([text], name);
-const SHARED = "izmišljena rečenica o mjerenju protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrošnje";
+const SHARED = "ogledna rečenica o mjerenju protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrošnje";
 
 describe("problemOf", () => {
   it("asks for the work, then for a source, and lets a pasted work with one source through", () => {
@@ -35,7 +35,7 @@ const RESULT: SourceCrossCheckResult = {
   overlap: {
     version: 1, paragraphsScanned: 3, sourceFilesUsed: 1, flaggedCount: 1,
     findings: [
-      { paragraphIndex: 2, excerpt: "izmišljena rečenica", looksMarked: false, bestMatch: { sourceFileName: "izvjestaj.md", overlapCount: 9, sampleNgram: "a b c" }, flagged: true },
+      { paragraphIndex: 2, excerpt: "ogledna rečenica", looksMarked: false, bestMatch: { sourceFileName: "izvjestaj.md", overlapCount: 9, sampleNgram: "a b c" }, flagged: true },
       { paragraphIndex: 4, excerpt: "„navod” (Horvat, 2020)", looksMarked: true, bestMatch: { sourceFileName: "izvjestaj.md", overlapCount: 3, sampleNgram: "d e f" }, flagged: false },
     ],
   },
@@ -49,7 +49,7 @@ const RESULT: SourceCrossCheckResult = {
 describe("toView", () => {
   it("shows only the paragraphs without a visible quotation, counts the quoted ones and splits the claims", () => {
     const view = toView(RESULT);
-    expect(view.overlap).toEqual([{ paragraph: 2, excerpt: "izmišljena rečenica", fileName: "izvjestaj.md", count: 9, sample: "a b c" }]);
+    expect(view.overlap).toEqual([{ paragraph: 2, excerpt: "ogledna rečenica", fileName: "izvjestaj.md", count: 9, sample: "a b c" }]);
     expect(view.marked).toBe(1);
     expect(view.missing).toEqual([{ paragraph: 3, claim: "310 mm", kind: "number-unit" }]);
     expect(view.found).toEqual([{ paragraph: 3, claim: "42 kW", kind: "number-unit", places: [{ fileName: "izvjestaj.md", context: "Snaga iznosi 42 kW." }] }]);
