@@ -56,6 +56,8 @@ vi.mock("../chapter-length/ChapterLength", () => ({ ChapterLength: () => null })
 vi.mock("../chapter-length/use-chapter-targets", () => ({ useChapterTargets: () => new Map() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) { this.removeAttribute("open"); };
 
 describe("ChapterPanel deadline", () => {
   let root: Root | undefined;
@@ -114,6 +116,38 @@ describe("ChapterPanel deadline", () => {
     expect(fake.set).toHaveBeenCalledWith(KEY, null);
     expect(facts()).toContain(t.chapter.dueChipNone);
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.chapter.dueCleared);
+  });
+
+  it("opens the deadline field in a modal dialog of the sample's look, not inside the panel", async () => {
+    await mount();
+    expect(document.body.querySelector("dialog")).toBeNull();
+    await openDue();
+    const dialog = document.body.querySelector("dialog")!;
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.querySelector("h2")?.textContent).toBe(t.chapter.dueSet);
+    expect(dialog.querySelector("[data-chapter-due] input")).not.toBeNull();
+    expect(dialog.querySelector("button[aria-label='Zatvori']")).not.toBeNull();
+    expect(host.querySelector("[data-chapter-facts] [data-chapter-due]")).toBeNull();
+  });
+
+  it("leaves the deadline as it was on Odustani and on Escape", async () => {
+    await mount();
+    await openDue();
+    await click(button(t.chapter.removeNo));
+    expect(document.body.querySelector("dialog")).toBeNull();
+    expect(fake.set).not.toHaveBeenCalled();
+    await openDue();
+    await act(async () => { document.body.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(document.body.querySelector("dialog")).toBeNull();
+    expect(fake.set).not.toHaveBeenCalled();
+  });
+
+  it("closes the dialog after the deadline is saved", async () => {
+    await mount();
+    await openDue();
+    await typeDay("2026-12-09");
+    await click(button(t.chapter.dueSave));
+    expect(document.body.querySelector("dialog")).toBeNull();
   });
 
   it("offers no deadline field while the plan cannot be read", async () => {
