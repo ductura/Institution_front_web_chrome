@@ -179,6 +179,19 @@ export const homeText = {
       unavailable: "Prijedlog koraka trenutačno nije dostupan.",
     },
   },
+  // STU-OPTERECENJE-WEB: the semester's load by week and the clashes of deadlines; the deadlines never move.
+  load: {
+    heading: "Opterećenje semestra",
+    note: "Rokovi po tjednima, od ovog tjedna do posljednjeg roka. Prikaz ne mijenja nijedan rok.",
+    weeksLabel: "Rokovi po tjednima",
+    week: "{week}: {deadlines}, za predaju {open}.",
+    noDeadline: "bez rokova",
+    crowded: "Gust tjedan.",
+    clashLabel: "Rokovi koji se preklapaju",
+    clashWeek: "U tjednu {week} imate {count}: {titles}.",
+    clashClose: "Rokovi zadataka „{first}” i „{second}” razmaknuti su manje od {hours} sati.",
+    noClash: "Nijedan rok se ne preklapa s drugim.",
+  },
   // FUN-MOJ-TJEDAN: the weekly overview of deadlines and the student's own planned steps.
   week: {
     heading: "Moj tjedan",

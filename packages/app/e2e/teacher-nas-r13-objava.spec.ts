@@ -57,6 +57,9 @@ test("confirmed publish: loading text, then back to /nastavnik with a toast that
 
   await expect(page).toHaveURL("/aplikacija/nastavnik/moji-kolegiji");
   await expect(toast).toBeVisible();
+  // The desk's buttons ease their colours in (.28 s, TeacherDashboard.module.css) once the page arrives by client
+  // navigation; axe reads the settled page, not a frame in the middle of that transition.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))));
   await axe(page, info, "nas-r13-toast");
   // TEACHER_TOAST_MS: the neutral toast leaves by itself.
   await expect(toast).toHaveCount(0, { timeout: 6000 });
