@@ -1,0 +1,23 @@
+export const lektaDocxHr = {
+  title: "Provjera rada u Lekti",
+  intro: "Lekta provjerava stanje rada zadnje spremljeno na poslužitelju prema pravilima fakulteta za ovaj zadatak. Provjera radi u ovom pregledniku.",
+  run: "Provjeri rad",
+  again: "Provjeri ponovno",
+  running: "Provjera traje",
+  progress: "{text} ({percent} %)",
+  checked: "Provjereno stanje spremljeno na poslužitelju {date}, profil {profile}.",
+  none: "Lekta nije pronašla ništa za ispraviti.",
+  byParagraph: "Uz odlomke",
+  wholeWork: "Za cijeli rad",
+  goTo: "Idi na odlomak: {text}",
+  more: "i još {count} odlomaka",
+  severities: { error: "Greška", warning: "Upozorenje", info: "Napomena" },
+  outcome: {
+    notSaved: "Rad još nije spremljen na poslužitelju. Spremi ga na poslužitelj prije provjere.",
+    noProfile: "Za ovaj zadatak nema profila fakulteta koji Lekta poznaje, pa provjera nije moguća.",
+    signedOut: "Prijava je istekla. Prijavi se ponovno pa pokreni provjeru.",
+    unavailable: "Rad spremljen na poslužitelju trenutno nije dostupan. Pokušaj ponovno malo kasnije.",
+    failed: "Lekta nije mogla pročitati rad spremljen na poslužitelju. Pokušaj ponovno.",
+    tooLong: "Provjera je trajala predugo i prekinuta je.",
+  },
+} as const;

@@ -13,7 +13,7 @@ import { downloadSavedDocx, type DocxVersion } from "./DocxDownload";
 import { docxDownloadMessages as word } from "./messages.hr";
 import { DOWNLOAD_WORD_EVENT } from "../print-event";
 
-async function latestExportVersion(documentId: string, title: string): Promise<Exclude<DocxVersion, "loading">> {
+export async function latestExportVersion(documentId: string, title: string): Promise<Exclude<DocxVersion, "loading">> {
   const result = await readTimeMachineVersions(documentId);
   if (result.kind !== "ready") return "unavailable";
   const latest = result.versions[0];
