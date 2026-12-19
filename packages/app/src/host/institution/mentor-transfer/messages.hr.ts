@@ -66,7 +66,7 @@ export const mentorTransferMessages = {
       notFound: "Zahtjev više ne postoji. Popis je ponovno pročitan.",
       settled: "O zahtjevu je već odlučeno ili se o njemu više ne može odlučiti. Popis je ponovno pročitan.",
       invalid: "Poslužitelj nije prihvatio odluku.",
-      unknown: "Nije potvrđeno je li odluka spremljena. Provjerite popis zahtjeva.",
+      unknown: "Nije potvrđeno je li odluka provedena. Provjerite popis zahtjeva.",
     },
   },
 } as const;
