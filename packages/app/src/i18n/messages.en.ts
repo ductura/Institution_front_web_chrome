@@ -490,6 +490,5 @@ export const publishedAssessmentEn = {
   published: "Published: {date}.",
   corrected: "This is a correction: it replaces an assessment published earlier.",
   levelOf: "Level {n} of 3",
-  noDescriptor: "No description.",
   feedbackHeading: "Teacher's explanation",
 } satisfies Record<keyof typeof publishedAssessmentHr, string>;
