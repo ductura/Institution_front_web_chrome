@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
-import { MyWorksPage } from "./WorksPage";
+import { MyWorksPage, arrangeWorks } from "./WorksPage";
 import { ReturnContext } from "../../shared/return-state";
 import { AppearanceProvider } from "../../settings/display/Appearance";
 import { readCourses, type CoursesRead } from "./read";
@@ -96,4 +96,25 @@ it("restores the selected work on Back in Focus, even after reordering", async (
     localStorage.removeItem("ductura.appearance.v1");
     history.replaceState(previous, "");
   }
+});
+
+describe("arrangeWorks (DIZ-POPISI-KONTROLE)", () => {
+  const item = (assignmentId: string, title: string, dueAt: string, extendedDueAt: string | null = null) =>
+    ({ assignmentId, title, dueAt, extendedDueAt }) as Parameters<typeof arrangeWorks>[0][number];
+  const late = item("a", "Analiza", "2099-03-01T00:00:00Z");
+  const soon = item("b", "Čitanje", "2099-01-01T00:00:00Z");
+  const extended = item("c", "Bilješke", "2099-01-02T00:00:00Z", "2099-04-01T00:00:00Z");
+  const kind = (it: { assignmentId: string }) => (it.assignmentId === "b" ? "submitted" : "work") as never;
+
+  it("orders by the deadline that counts, the extended one included", () => {
+    expect(arrangeWorks([late, soon, extended], "rok", true, kind).map((it) => it.assignmentId)).toEqual(["b", "a", "c"]);
+  });
+
+  it("orders by title in Croatian order", () => {
+    expect(arrangeWorks([soon, late, extended], "naziv", true, kind).map((it) => it.title)).toEqual(["Analiza", "Bilješke", "Čitanje"]);
+  });
+
+  it("leaves submitted works out only when they are hidden", () => {
+    expect(arrangeWorks([late, soon], "rok", false, kind).map((it) => it.assignmentId)).toEqual(["a"]);
+  });
 });

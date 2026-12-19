@@ -7,7 +7,7 @@
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
-import { Button, CalmGroup, Details, PageState, SearchField, Select, TaskCardList, hrCount } from "@ductura/ui";
+import { Button, CalmGroup, Details, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -121,7 +121,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
             <PageState kind="empty" text={<span role="status">{w.noMatch}</span>} action={
               <a className={own.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
             } />
-          ) : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} />}
+          ) : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} onlySubmitted={stateFilter === "predano"} />}
         </>
       ) : null}
       {ready && !filtered ? (
@@ -148,15 +148,36 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
 
 type Item = ReturnType<typeof worksOf>[number];
 
+const dueTime = (item: Item) => {
+  const time = Date.parse(effectiveDue(item.dueAt, item.extendedDueAt));
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+};
+
+/** DIZ-POPISI-KONTROLE: the works in the chosen order (the extended deadline counts), without submitted ones when hidden. */
+export function arrangeWorks(list: readonly Item[], order: ListSort, completed: boolean, kindOf: (item: Item) => RowKind): Item[] {
+  const kept = completed ? [...list] : list.filter((item) => kindOf(item) !== "submitted");
+  return order === "naziv"
+    ? kept.sort((a, b) => a.title.localeCompare(b.title, "hr"))
+    : kept.sort((a, b) => dueTime(a) - dueTime(b));
+}
+
 /**
  * DIZ-POPIS-RADOVI (Daniel 12. 12.): one card per work. The work's figures and its stages sit under its card, so the
  * title is said once; they are read once for the page. A row with no work yet (a notice, not started) has no foot.
  */
-function WorkGroups({ current, late, kindOf, card }: {
+function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }: {
   current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
+  /** The state filter asks for submitted works only, so they cannot be hidden. */
+  onlySubmitted: boolean;
 }) {
   useReturnScroll();
   const [mode, setMode] = useReturnState("works:mode", "state");
+  // DIZ-POPISI-KONTROLE: the order and whether submitted works show; the words are those of the view settings.
+  const [order, setOrder] = useReturnState<ListSort>("works:sort", "rok");
+  const [completed, setCompleted] = useReturnState("works:completed", true);
+  const arrange = (list: readonly Item[]) => arrangeWorks(list, order, completed || onlySubmitted, kindOf);
+  const current = arrange(all);
+  const late = arrange(allLate);
   const [picked, pick] = useReturnState("works:focus", "");
   const index = Math.max(0, current.findIndex(item => item.assignmentId === picked));
   const [lateOpen, setLateOpen] = useReturnState("works:late", true);
@@ -180,8 +201,15 @@ function WorkGroups({ current, late, kindOf, card }: {
     <>
       <NumbersStatus read={numbers} />
       <StagesStatus stages={stages} />
-      <InlineChoice<string> label="Grupiranje" value={mode} onChange={setMode}
-        options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
+      <ListControls label={t.listControls}
+        sort={{ label: t.sortLabel, value: order, onChange: setOrder,
+          options: [{ value: "rok", label: t.sortByDue }, { value: "naziv", label: t.sortByTitle }] }}
+        completed={{ label: t.showCompleted, checked: completed || onlySubmitted, onChange: setCompleted,
+          disabled: onlySubmitted, hint: onlySubmitted ? t.completedFixed : undefined }}>
+        <InlineChoice<string> label="Grupiranje" value={mode} onChange={setMode}
+          options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
+      </ListControls>
+      {current.length === 0 && late.length === 0 ? <p role="status" className="meta">{t.allCompletedHidden}</p> : null}
       <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
         : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
