@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { editorToolbarHr } from "@ductura/ui";
 
 import { currentHeadingId, outlineEntries, progressWords, toolbarGroups, type ToolbarCommands, type ToolbarState } from "./toolbar-model";
 
@@ -14,6 +15,21 @@ describe("toolbarGroups", () => {
     expect(ids).toEqual(["undo", "redo", "paragraph", "heading1", "heading2", "heading3", "bold", "italic", "bulletList", "numberedList", "quote"]);
     expect(groups.map((g) => g.id)).toEqual(["history", "block", "text", "blocks"]);
     expect(groups.find((g) => g.id === "block")!.actions).toEqual([]);
+  });
+  it("makes the style control the sample's button opening Stil odlomka when the host can open it (ED-OGL-12)", () => {
+    const commands = { ...run(), openStyle: vi.fn() };
+    const block = toolbarGroups(state, commands).find((g) => g.id === "block")!;
+    expect(block.choice).toBeUndefined();
+    expect(block.actions).toHaveLength(1);
+    const button = block.actions[0]!;
+    expect(button).toMatchObject({ label: editorToolbarHr.heading2, popup: "dialog", disabled: false });
+    expect(button.visual).toBeTruthy();
+    button.onSelect();
+    expect(commands.openStyle).toHaveBeenCalledTimes(1);
+    expect(commands.setBlock).not.toHaveBeenCalled();
+    expect(toolbarGroups({ ...state, block: "paragraph" }, commands).find((g) => g.id === "block")!.actions[0]!.label).toBe(editorToolbarHr.paragraph);
+    expect(toolbarGroups({ ...state, block: null }, commands).find((g) => g.id === "block")!.actions[0]!.label).toBe(editorToolbarHr.blockStyle);
+    expect(toolbarGroups({ ...state, editable: false }, commands).find((g) => g.id === "block")!.actions[0]!.disabled).toBe(true);
   });
   it("follows the selection: pressed, and undo/redo only when there is something to undo", () => {
     const groups = toolbarGroups(state, run());

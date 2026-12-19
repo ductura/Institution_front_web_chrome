@@ -16,5 +16,8 @@ export const linkHr = {
   unavailable: "Poveznica radi u radovima s novim oblikom dokumenta.",
   done: "Poveznica je dodana.",
   removed: "Poveznica je uklonjena, tekst je ostao.",
+  unlinkTitle: "Ukloni poveznicu",
+  none: "Nema običnih poveznica u radu.",
+  keepText: "Zadrži tekst",
   noLink: "Kursor nije u poveznici. Stavite ga u poveznicu koju želite ukloniti.",
 } as const;

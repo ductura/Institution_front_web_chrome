@@ -4,7 +4,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
-import { applyLink, linkActive, linkAvailable, normalizeHref, removeLink } from "./link-commands";
+import { applyLink, linkActive, linkAvailable, listLinks, normalizeHref, removeLink, removeLinkAt } from "./link-commands";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 let editor: Editor | null = null;
@@ -68,6 +68,18 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(applyLink(e, "primjer.invalid", { from: 5, to: 5 }, "poveznica")).toBe("done");
     expect(e.getText()).toContain("poveznica");
     expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
+  });
+  it("ED-OGL-12: lists every link with its text and takes one off by its span, the text stays", () => {
+    const e = make();
+    expect(listLinks(e)).toEqual([]);
+    applyLink(e, "primjer.invalid", { from: 9, to: 14 });
+    applyLink(e, "drugi.invalid", { from: 18, to: 22 });
+    const all = listLinks(e);
+    expect(all.map((l) => l.text)).toEqual(["izvor", "mreži".slice(0, 4)]);
+    expect(removeLinkAt(e, all[0]!)).toBe(true);
+    expect(listLinks(e).map((l) => l.text)).toEqual([all[1]!.text]);
+    expect(e.getText()).toBe("Ogledni izvor na mreži.");
+    expect(listLinks(make(false))).toEqual([]);
   });
   it("ED-OGL-4: a refused address leaves the text untouched", () => {
     const e = make();
