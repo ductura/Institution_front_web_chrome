@@ -26,6 +26,7 @@ import { PlanContext } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
 import { studioReturn } from "./StudioReplay";
+import { focusGrading, gradingTarget } from "./grading-keys";
 import type { N11Version } from "../n11/model";
 import MarginMap from "./MarginMap";
 import s from "./studio.module.css";
@@ -48,7 +49,7 @@ type Props = StudioSlots & {
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
 };
 
-type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts";
+type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
@@ -110,11 +111,17 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       } else if (event.key === "Escape") {
         if (drawer) hide();
         else { setPreview(false); setFocus(false); }
+      } else {
+        // NTE-UPU-2: Alt+K the criteria marks, Alt+G the working grade.
+        const target = gradingTarget(event);
+        if (!target) return;
+        event.preventDefault();
+        reveal(target);
       }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [drawer]);
+  }, [drawer, narrow]);
 
   useEffect(() => {
     if (!narrow) hide();
@@ -122,6 +129,14 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
+    if (tool === "criteria" || tool === "grade") {
+      close();
+      setFocus(false);
+      setPreview(false);
+      if (narrow) setDrawer("right");
+      requestAnimationFrame(() => focusGrading(root.current ?? document, tool));
+      return;
+    }
     if (tool === "studio" && !studioAvailable) return setDialog("native");
     if (tool === "studio" || tool === "appearance" || tool === "search") return setDialog(tool);
     close();

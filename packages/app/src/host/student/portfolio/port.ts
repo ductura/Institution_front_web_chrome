@@ -15,9 +15,10 @@ export type PortfolioDeps = {
   readonly submission: (assignmentId: string) => Promise<SubmissionRead>;
 };
 
-type One = { readonly kind: "entry"; readonly raw: PortfolioRaw } | { readonly kind: "skip" } | { readonly kind: "signedOut" } | { readonly kind: "unavailable" };
+export type PortfolioOne = { readonly kind: "entry"; readonly raw: PortfolioRaw } | { readonly kind: "skip" } | { readonly kind: "signedOut" } | { readonly kind: "unavailable" };
 
-async function entryOf(deps: PortfolioDeps, assignmentId: string, title: string): Promise<One> {
+/** The portfolio entry of one submitted work; "Moja arhiva" asks for it per work. */
+export async function entryOf(deps: Pick<PortfolioDeps, "submission">, assignmentId: string, title: string): Promise<PortfolioOne> {
   let read: SubmissionRead;
   try {
     read = await deps.submission(assignmentId);

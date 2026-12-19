@@ -544,14 +544,25 @@ describe("F-8 3c: the open route", () => {
     expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(4);
   });
 
-  // ED-OGL-POPISI: the gate for v5 is the gate for v4, with the v5 revision zero; no v5 work opens until the server issues one.
-  it("opens no v5 work until the contract and the server issue one, not even with the v5 revision zero hash", () => {
-    // The open answer's contract (generated from the server) states workSchemaVersion 1 to 4; when it states 5,
-    // confirmedSchemaVersion takes 5 only with no schemaVersion, the v5 revision zero hash and a text work.
+  // ED-OGL-POPISI: the gate for v5 is the gate for v4, with the v5 revision zero. The open answer's contract
+  // (generated from the server) now states workSchemaVersion 5, so a confirmed v5 work opens; nothing else with 5 does.
+  it("reads a confirmed v5 work: workSchemaVersion 5, no schemaVersion, the v5 revision zero hash, a text work", () => {
+    for (const kind of [{}, { workKind: "text" }, { documentKind: "text" }]) {
+      const work = openedWorkFrom(openBody({ workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, ...kind }));
+      expect(work?.schemaVersion).toBe(5);
+      expect(work?.revisionZeroHash).toBe(REVISION_ZERO_V5_SHA256);
+      expect(work).not.toHaveProperty("documentKind");
+    }
+  });
+
+  it("refuses every other answer with 5, and the v5 hash beside any other version", () => {
     for (const over of [
-      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
       { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V4_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: "b".repeat(64) },
       { workSchemaVersion: 5 },
+      { workSchemaVersion: 5, schemaVersion: 3, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, workKind: "slides" },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, workKind: "spreadsheet", sheetSchemaVersion: 1 },
       { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
     ]) expect(openedWorkFrom(openBody(over))).toBeNull();
     for (const over of [

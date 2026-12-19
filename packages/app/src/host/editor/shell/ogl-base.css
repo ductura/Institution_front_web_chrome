@@ -55,3 +55,23 @@
   background: var(--well); color: var(--ink); font: 400 .95rem/1.45 var(--ff-ui);
 }
 :where(:root[data-editor-look]) :where(input) { accent-color: var(--accent); }
+
+/* The dialog opening motion (sample editor.css lines 170-171) is in ogl-dialog.module.css (ED-OGL-11, 9a980eaa). */
+
+/* Sample editor.css line 95: the meter fill grows in .2s. */
+:root[data-editor-look] [data-rail-foot] [data-foot-meter] > i { transition: width .2s; }
+
+/* Sample mobile.css line 50: reduced motion switches every transition and animation off. */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-editor-look] *, :root[data-editor-look] *::before, :root[data-editor-look] *::after {
+    transition: none !important; animation: none !important; scroll-behavior: auto !important;
+  }
+}
+
+/* ED-OGL-14: the sample's dialog scrim (editor.css:172 `#modal::backdrop`), one value for both themes and all
+ * widths, for the shared Dialog and Drawer too. Design Studio 19. 12.: set here, packages/ui keeps its global
+ * --scrim. The blur stays off under reduced transparency, more contrast and data-surface="off". */
+:root[data-editor-look] { --scrim: #080b0c85; }
+@media not (prefers-reduced-transparency: reduce) {
+  :root[data-editor-look]:not([data-display-contrast="more"]) { --glass-scrim-blur: blur(4px); }
+}

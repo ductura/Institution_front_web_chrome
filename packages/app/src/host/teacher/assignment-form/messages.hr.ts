@@ -17,6 +17,7 @@ export const assignmentFormHr = {
     title: "Naslov zadatka", titleHint: "Do 160 znakova.", workType: "Vrsta rada", description: "Opis zadatka",
     opens: "Otvaranje", opensHint: "Od tada student može započeti rad. Vrijeme u Zagrebu.",
     due: "Rok", dueHint: "Po zagrebačkom vremenu; mora biti nakon otvaranja.",
+    duePrefilled: "Po zagrebačkom vremenu; mora biti nakon otvaranja. Rok je predpopunjen prema vašim zadanim postavkama, a možete ga promijeniti.",
     wordMin: "Najmanje riječi", wordMax: "Najviše riječi",
   },
   practice: {

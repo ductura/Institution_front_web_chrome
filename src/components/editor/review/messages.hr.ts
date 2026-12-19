@@ -47,6 +47,9 @@ export const reviewMessagesHr = {
     fix: "Sitnica u pisanju",
     ref: "Upućivanje",
     str: "Struktura naslova",
+    lang: "Jezik i stil",
+    numcons: "Ista mjera, drukčija brojka",
+    cite: "Navođenje i literatura",
   },
   detail: {
     hole: "Oznaku riješite prije predaje: dopunite izvor ili je uklonite. Ovdje: {note}",
@@ -64,6 +67,10 @@ export const reviewMessagesHr = {
     first: "„{note}”: upute često traže treće lice.",
     passive: "Najmanje {note} rečenice zaredom u pasivu.",
     short: "Odlomak ima samo {note} riječi.",
+    // WEB-LEKTA-SAVJETI: the note is Lekta's own sentence (grammar-hr, submission-lint) or the quantity and its values.
+    lang: "Savjet: {note}.",
+    numcons: "Ista mjera ima različite vrijednosti ({note}). Ako je razlika objašnjena u tekstu, to je u redu.",
+    cite: "{note}",
     spaces: "Dvostruki razmak.",
     before: "Razmak ispred interpunkcije.",
     after: "Zarez ili dvotočka bez razmaka.",

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 import { ReturnContext } from "../../shared/return-state";
-import { WeekDesk } from "./WeekPage";
+import { WeekDesk, withoutDone } from "./WeekPage";
 import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
 import type { TaskRow } from "./model";
@@ -285,4 +285,22 @@ it("skips empty weeks to the earliest step, then the next Zagreb deadline", asyn
 it("does not offer a jump with only past or invalid dates", async () => {
   const host = await mount([row(A, "Esej", "2026-12-03T10:00:00Z"), row(B, "Drugi rad", "invalid")]);
   expect(host.textContent).not.toContain("Preskoči na");
+});
+
+describe("withoutDone (DIZ-POPISI-KONTROLE)", () => {
+  const done = row(B, "Probni rad", "2026-12-18T10:00:00.000Z", { kind: "predano" });
+  const open = row(A, "Probni esej", "2026-12-17T22:59:00.000Z");
+  const steps = new Map([[A, [{ id: "s1", text: "Prvi korak", day: "2026-12-16", done: true }, { id: "s2", text: "Drugi korak", day: "2026-12-16", done: false }]]]) as never;
+
+  it("keeps everything while what is done is shown", () => {
+    const kept = withoutDone([open, done], steps, true);
+    expect(kept.rows).toHaveLength(2);
+    expect(kept.plans).toBe(steps);
+  });
+
+  it("leaves out submitted works and finished steps when hidden", () => {
+    const kept = withoutDone([open, done], steps, false);
+    expect(kept.rows.map((r) => r.id)).toEqual([A]);
+    expect(kept.plans.get(A)?.map((s) => s.id)).toEqual(["s2"]);
+  });
 });

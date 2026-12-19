@@ -104,7 +104,8 @@ import { useToolbarActionRequest } from "./palette-request";
 import { useSampleCAnswers } from "./sample-c-answers";
 import { listenCommentKey } from "./comment-key";
 import { listenLinkKey } from "./link-key";
-import { applyLink, linkActive, linkAvailable, linkTextOf, removeLink } from "../link/link-commands";
+import { applyLink, linkActive, linkAvailable, linkTextOf, listLinks, removeLink, removeLinkAt } from "../link/link-commands";
+import { UnlinkDialog } from "../link/UnlinkDialog";
 import { LinkDialog } from "../link/LinkDialog";
 import { linkHr } from "../link/messages.hr";
 import { canStep, DEFAULT_ZOOM, saveZoom, snapZoom, stepZoom, subscribeZoom, zoomNow, zoomPercent, zoomToast } from "./text-size";
@@ -112,6 +113,7 @@ import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { InsertPalette } from "./InsertPalette";
 import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
+import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
 import { anchorBox } from "./toolbar-fit";
 import { ToolbarCounters } from "./ToolbarCounters";
@@ -131,7 +133,8 @@ import { editorSpellingHr } from "@/components/editor/spelling/messages.hr";
 import { activeSpelling, spellingVersion, subscribeSpelling } from "../spelling/active-spelling";
 import { setTypingTypography, subscribeTypingTypography, typingTypographyOn } from "../../../../../editor-core/src/typography/typing-switch.ts";
 import { DraftPanelHost } from "../draft-panel/DraftPanelHost";
-import { requestFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { FocusToolButton } from "./FocusToolButton";
 import { requestStructureRail } from "@/components/editor/layout-prefs/structure-rail";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
 import { askComment } from "../comments/ask-comment";
@@ -358,9 +361,10 @@ function Menu({ label, tool, items, onSelect, onOpen }: {
 const TYPING_EVENTS = new Set(["beforeinput", "input", "keydown", "keypress", "textInput", "compositionend"]);
 
 /** The editor's state, read again on every transaction and kept when nothing changed (the host has no @tiptap/react). */
-function useEditorSnapshot(editor: Editor | null) {
+function useEditorSnapshot(editor: Editor | null, version?: number) {
   const snapshot = () => ({
     ...stateOf(editor),
+    ...formatSnapshot(editor, version),
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
@@ -389,7 +393,7 @@ function useEditorSnapshot(editor: Editor | null) {
     };
     editor.on("transaction", onTransaction);
     return () => { editor.off("transaction", onTransaction); if (frame !== null) cancelAnimationFrame(frame); };
-  }, [editor]);
+  }, [editor, version]);
   return state;
 }
 
@@ -400,7 +404,7 @@ function DictationRequest({ toggle }: { toggle?: () => void }) {
 }
 
 /** The student's toolbar, bound to the local document. */
-export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands }: {
+export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion, underlineAvailable, skeletonProfile, trailingTools, openHelp, openCommands, openStyle }: {
   workPartsKey: string; assignmentId?: string; documentId?: string; footnoteDialog?: FootnoteDialogComponent; confirmedWorkSchemaVersion?: number;
   underlineAvailable?: boolean;
   /** Profile whose sections the "Kostur rada" dialog offers; the general academic work when absent. */
@@ -408,13 +412,15 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   trailingTools?: ReactNode;
   openHelp?: (view: EditorHelpView) => void;
   openCommands?: () => void;
+  /** ED-OGL-12: opens "Stil odlomka" where its dialog is mounted; the style control is then the sample's button. */
+  openStyle?: () => void;
 }) {
   // The framed workspace owns the compact toolbar, including Više and Fokus.
   const inBar = useContext(TopBarCenterSlot) !== null;
   const readingMode = useContext(ReadingSlot);
   // ED-OGL-1: a work not started yet has the same bar without a document (no provider, so no editor: every tool that needs one is off).
   const editor = useLocalEditorIfAny();
-  const state = useEditorSnapshot(editor);
+  const state = useEditorSnapshot(editor, confirmedWorkSchemaVersion);
   const theme = useSheetTheme();
   const v3 = useV3EditorDialogs(editor, confirmedWorkSchemaVersion, footnoteDialog);
   // The profile the student chose in "Zahtjevi rada" (WEB-DIZ-B-V21); a profile given by the caller wins.
@@ -443,6 +449,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     return () => { active = false; };
   }, [dialog, editor, documentId]);
   const [markerOpen, setMarkerOpen] = useState(false);
+  const [unlinkOpen, setUnlinkOpen] = useState(false);
   const markerSupported = Boolean(editor && !editor.isDestroyed && editor.schema.marks.highlight);
   const applyMarker = (color: string | null) => {
     setMarkerOpen(false);
@@ -460,10 +467,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [linkAt, setLinkAt] = useState<{ from: number; to: number; href: string; text: string; onLink: boolean } | null>(null);
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
-  const [pageView, setPageView] = useState<PageView>("paper");
+  // ED-PAPIR-WORD: the A4 page as in Word is the default and what pages come back to.
+  const [pageView, setPageView] = useState<PageView>("a4");
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
-  const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
+  const togglePages = () => { keepPageView(paged ? "continuous" : "a4"); toast(paged ? pagedHr.off : pagedHr.on); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
@@ -482,6 +490,13 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   useEffect(() => {
     if (showUnderline && writeOk && editor) return listenUnderlineKey(editor, onUnderline);
   }, [editor, showUnderline, writeOk, onUnderline]);
+  // ED-OGL-17: Precrtano (v5), Indeks and Eksponent (v4, v5) and Ukloni oblikovanje; each checked again at the click.
+  const formatCommands: Partial<ToolbarCommands> = {
+    ...(formatMarkOffered(editor, "strike", confirmedWorkSchemaVersion) ? { toggleStrike: () => { if (writeOk) toggleFormatMark(editor, "strike", confirmedWorkSchemaVersion); } } : {}),
+    ...(formatMarkOffered(editor, "sub", confirmedWorkSchemaVersion) ? { toggleSub: () => { if (writeOk) toggleFormatMark(editor, "sub", confirmedWorkSchemaVersion); } } : {}),
+    ...(formatMarkOffered(editor, "sup", confirmedWorkSchemaVersion) ? { toggleSup: () => { if (writeOk) toggleFormatMark(editor, "sup", confirmedWorkSchemaVersion); } } : {}),
+    ...(cleanOffered(editor) ? { clearFormatting: () => { if (writeOk) clearFormatting(editor); } } : {}),
+  };
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
   const code = useCodeBlockHost(editor, confirmedWorkSchemaVersion, undefined, toast);
@@ -790,8 +805,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         }
         else if (id === "characters" && writeOk) setDialog("characters");
         else if (id === "link" && writeOk && editor) startLink(editor);
-        else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }
+        // ED-OGL-12: as the sample's removeLink, a caret in a link removes it, otherwise the list of the work's links opens.
+        else if (id === "unlink" && writeOk && editor) { if (removeLink(editor)) toast(linkHr.removed); else setUnlinkOpen(true); }
       }} />
+      {unlinkOpen && editor && <UnlinkDialog links={listLinks(editor)} onClose={() => setUnlinkOpen(false)}
+        onPick={(span) => { setUnlinkOpen(false); if (removeLinkAt(editor, span)) toast(linkHr.removed); else toast(linkHr.noLink, "error"); }} />}
       <SpeechControls reading={false} editable={writeOk} getText={() => ""} onPhrase={(phrase) => { insertDictatedPhrase(editor, phrase); }}
         renderDictation={(dictation) => <><DictationRequest toggle={dictation?.toggle} /><Menu label="Uredi" tool="convert"
           items={[
@@ -849,7 +867,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "writing-help") openHelp?.("writing");
         else if (id === "first-sentence-help") openHelp?.("firstSentence");
         else if (id === "recorded-help") openHelp?.("recorded");
-        else if (id === "viewFocus") requestFocusMode();
+        else if (id === "viewFocus") toggleFocusMode();
         else if (id === "customise") document.querySelector("[data-student-tools]")?.dispatchEvent(new Event("ductura:customise-toolbar"));
         else if (id === "guide") requestEditorGuide();
         else if (id === "readingSettings") setDialog("reading");
@@ -902,15 +920,16 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
           else if (id === "copy") void copyWorkText(editor).then((ok) => toast(copyToastText(ok)));
           else if (id === "evidence" && documentId) setDialog("evidence");
         }} />
-      <Button tone="quiet" data-tool="focus" title={toolbarBehaviourHr.barFocusTip} aria-keyshortcuts="Control+Period Meta+Period"
-        aria-label={toolbarBehaviourHr.barFocus} onClick={() => requestFocusMode()}>{toolbarBehaviourHr.barFocus}</Button>
+      <FocusToolButton />
       {trailingTools}
     </>
   );
   return (
     <>
-      <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline }}
-        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}) }}
+      <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline,
+        strike: state.strike, sub: state.sub, sup: state.sup, formatOff: state.formatOff }}
+        commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands,
+          ...(openStyle ? { openStyle } : {}) }}
         label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={omittedTools(editor)}
         marker={{ id: "marker", label: addonsMessages.markerTitle, icon: "paragraph", popup: "dialog",
           disabled: !writeOk || !markerSupported, pressed: state.marker !== undefined,

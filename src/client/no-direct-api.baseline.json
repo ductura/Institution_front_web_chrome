@@ -135,6 +135,10 @@
  "packages/app/src/host/editor/code-run/runner-frame.ts": [
   "image or src"
  ],
+ "packages/app/src/host/editor/pm-devtools/PmDevToolsHost.tsx": [
+  "code from URL",
+  "import prosemirror-dev-tools"
+ ],
  "packages/app/src/rewrites.ts": [
   "API URL"
  ],

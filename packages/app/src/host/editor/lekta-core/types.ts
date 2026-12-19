@@ -12,7 +12,21 @@ export type CoreBlock = {
   readonly level?: number;
 };
 
-export type CoreDoc = { readonly blocks: readonly CoreBlock[] };
+/** A citation atom: the source it points at, in the block that holds it. */
+export type CoreCitation = { readonly block: number; readonly sourceId: string };
+/** One source of the work's list ("Literatura"), with the label the interface shows. */
+export type CoreSource = { readonly id: string; readonly label: string };
+
+/** A footnote of the work, numbered from 1 in the order the editor holds them. */
+export type CoreFootnote = { readonly id: number; readonly text: string };
+
+/** `citations`, `sources` and `footnotes` are absent when the reader did not collect them; they then read as none. */
+export type CoreDoc = {
+  readonly blocks: readonly CoreBlock[];
+  readonly citations?: readonly CoreCitation[];
+  readonly sources?: readonly CoreSource[];
+  readonly footnotes?: readonly CoreFootnote[];
+};
 
 /** What the faculty asks for. `null` or empty means "not asked", never "fine". */
 export type CoreRules = {
@@ -23,7 +37,7 @@ export type CoreRules = {
   readonly maxHeadingLevel?: number;
 };
 
-export type CoreArea = "headings" | "sections" | "scope" | "contents" | "elements" | "consistency";
+export type CoreArea = "headings" | "sections" | "scope" | "contents" | "elements" | "consistency" | "references" | "legal";
 export type CoreStatus = "ok" | "deviation" | "info" | "none";
 
 /** One finding. `id` names the case, `values` fill the sentence in the interface, `block` points at the text. */

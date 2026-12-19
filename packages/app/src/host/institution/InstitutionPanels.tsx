@@ -29,6 +29,8 @@ import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessag
 import { courseSlot } from "../student/home/desk";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
+import { TransferPanel } from "./mentor-transfer/TransferPanel";
+import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
@@ -175,6 +177,8 @@ export function UsersPanel() {
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
+  // The teachers last read: the transfer keeps its choice while the lists are read again after the revocation.
+  const lastConfirmed = useRef<TeacherRoles["confirmed"]>([]);
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -213,7 +217,15 @@ export function UsersPanel() {
       {transferLine !== null && <p role="note">{transferLine}</p>}
     </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}<Waiting title={h.loading} /></div>;
+  // NF-A-MENTOR-PRIJENOS-WEB: what the revoked person still holds, with the choice of who takes it over.
+  if (state.kind === "ok") lastConfirmed.current = state.value.confirmed;
+  const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
+  const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
+  const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
+    <TransferPanel key={revoked.personId} fromId={revoked.personId} fromName={revoked.name} initial={openTransfer}
+      candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
+  ) : null;
+  if (state.kind === "loading") return <div>{feedback}{transferPanel}<Waiting title={h.loading} /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
@@ -233,6 +245,7 @@ export function UsersPanel() {
   return (
     <div>
       {feedback}
+      {transferPanel}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}

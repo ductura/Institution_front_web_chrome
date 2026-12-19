@@ -18,6 +18,7 @@ import { CodeForm } from "./CodeForm";
 import { todayLine } from "./format";
 import { useStoredChoice } from "./stored";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
+import { SemesterLoad } from "./SemesterLoad";
 import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../courses/enrollments";
@@ -180,6 +181,8 @@ export function HomePage() {
       {sideReads < 2 ? null : <Next step={nextStep({ rows, now, returns, unread })} />}
       <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}
         onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
+      {/* STU-OPTERECENJE-WEB: its own region after the task list, from every row (not the search or the filter). */}
+      <SemesterLoad rows={rows} now={now} />
       </>
     );
   }

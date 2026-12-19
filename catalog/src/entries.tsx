@@ -1,6 +1,6 @@
 import {
   AssistantComingSoon, CheckActionList, AppointmentCalendar, Button, Card, Checkbox, Chip, CodeField, CommandPalette, CommentThread, DatePicker, DateTimeInput, FileInput, ContextMenu, DataTable, Details, Dialog, Drawer, EntryScreen, ErrorScreen, FindBar, Fingerprint,
-  EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
+  EditorOnboarding, EditorOutline, ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, EditorProgress, EditorToolbar, Icon, ICON_NAMES, KeyValueList, ListControls, ObjectToolbar, PanelTabs, TabCount, Popover, PreviewDialog, RouteLoading, SaveState, SegmentedControl, SearchableList, SearchField, hrCount, highlightMatch, matchesIgnoringDiacritics, Select, ShortcutList, ShortcutListDialog, ShortcutsDialog,
   PillTag, PlaceArt, RailArt, DucturaMark, SideShell, Skeleton, SourceForm, StateTag, Steps, STATE_TAG_STATES, Tag, TextArea, TextField, ToastRegion,
   type Appointment, type AppointmentCalendarLabels, type CommentThreadData, type CommentThreadLabels, type DatePickerLabels, type Command, type DataTableColumn, type FindBarLabels, type IconName, type MenuEntry, type ShortcutGroup, type ShortcutListGroup,
 } from "@ductura/ui";
@@ -669,6 +669,19 @@ export const ENTRIES = {
     greška: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
     puno: () => <SegmentedControl slide label="Prikaz" value="teacher" options={[{ value: "write", label: "Pisanje" }, { value: "teacher", label: "Kako vidi nastavnik", ariaLabel: "Kako vidi nastavnik" }]} />,
     onemogućeno: () => <SegmentedControl label="Prikaz" value="write" options={[{ value: "write", label: "Pisanje", disabled: true }, { value: "teacher", label: "Kako vidi nastavnik", disabled: true }]} />,
+  },
+  // DIZ-POPISI-KONTROLE: only the controls a list can apply are passed; "prazno" is a list with none of its own.
+  ListControls: {
+    prazno: () => <ListControls label="Prikaz popisa"><span className="meta">Popis nema dodatnih kontrola.</span></ListControls>,
+    učitavanje: () => <ListControls label="Prikaz popisa"
+      completed={{ label: "Prikaži dovršeno", checked: true, disabled: true, onChange: () => undefined }} />,
+    greška: () => <ListControls label="Prikaz popisa"
+      completed={{ label: "Prikaži dovršeno", checked: true, disabled: true, hint: "Stanje radova nije dostupno.", onChange: () => undefined }} />,
+    puno: () => <ListControls label="Prikaz popisa"
+      sort={{ label: "Poredaj", value: "rok", options: [{ value: "rok", label: "Po roku" }, { value: "naziv", label: "Po nazivu" }], onChange: () => undefined }}
+      completed={{ label: "Prikaži dovršeno", checked: false, onChange: () => undefined }} />,
+    onemogućeno: () => <ListControls label="Prikaz popisa"
+      completed={{ label: "Prikaži dovršeno", checked: true, disabled: true, hint: "Odabrano je samo predano.", onChange: () => undefined }} />,
   },
   PanelTabs: {
     prazno: () => <PanelTabs label="Ploče" tabs={[{ id: "komentari", label: "Komentari", content: <p>Još nema komentara.</p> }]} />,

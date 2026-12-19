@@ -189,7 +189,7 @@ describe("role palette", () => {
     act(() => searchButton().click());
     await flush();
     await flush();
-    expect(roles.readRoleItems).toHaveBeenCalledWith("teacher");
+    expect(roles.readRoleItems).toHaveBeenCalledWith("teacher", expect.anything());
     expect(roles.readPeople).not.toHaveBeenCalled();
     const input = document.querySelector<HTMLInputElement>("dialog input")!;
     act(() => {

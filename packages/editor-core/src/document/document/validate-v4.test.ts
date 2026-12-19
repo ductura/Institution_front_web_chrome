@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CODE_LANGUAGES } from "./schema";
 import { validateDocumentV4 } from "./validate-v4";
 
 // Document v4 blocks, part 1 (docs/contracts/document-schema-v4.md §1 to §4;
@@ -140,6 +141,23 @@ describe("code block (§4.2, class 53)", () => {
     accepts(doc({ type: "codeBlock", id: P, children: [] }));
   });
 
+  // KOD-JEZICI-WEB: the same closed list as the server (SHEMA-V4-FORMULA-KOD), so the editor never refuses a
+  // document the server accepts.
+  it("accepts every language of the closed list, the four added ones included", () => {
+    expect([...CODE_LANGUAGES]).toEqual(["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"]);
+    for (const language of CODE_LANGUAGES) {
+      accepts(doc({ type: "codeBlock", id: P, children: [text("x")], language }));
+    }
+  });
+
+  it("refuses a language in another spelling than the list", () => {
+    for (const language of ["C++", "CPP", "Matlab", "VHDL", "systemverilog", "", 1]) {
+      expect(errorsOf(doc({ type: "codeBlock", id: P, children: [], language }))).toEqual([
+        ["$.nodes[0].language", "CODE_LANGUAGE_INVALID"],
+      ]);
+    }
+  });
+
   it("keeps the provenance marks paste and imported on code (§3.1, B-7)", () => {
     accepts(
       doc({
@@ -171,7 +189,7 @@ describe("code block (§4.2, class 53)", () => {
         doc({ type: "codeBlock", id: P, children: [{ type: "footnote", text: "Bilješka." }] }),
       ),
     ).toEqual([["$.nodes[0].children[0]", "CODE_CONTENT_INVALID"]]);
-    expect(errorsOf(doc({ type: "codeBlock", id: P, children: [], language: "cpp" }))).toEqual([
+    expect(errorsOf(doc({ type: "codeBlock", id: P, children: [], language: "C++" }))).toEqual([
       ["$.nodes[0].language", "CODE_LANGUAGE_INVALID"],
     ]);
     expect(
