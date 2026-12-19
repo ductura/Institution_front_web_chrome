@@ -19,11 +19,12 @@
   border-top: 1px solid var(--rule-2);
 }
 
+/* ED-OGL-16: the sample's `.rightScroll h3` (editor.css 146): 600 1.18rem/1.2 in the UI face, -.025em. */
 .label {
   margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
+  font: 600 1.18rem/1.2 var(--ff-ui);
+  letter-spacing: -0.025em;
+  color: var(--ink);
 }
 
 .title {
@@ -273,7 +274,6 @@
 /* #732 item 8: 12 px is the floor for interface text, 13 px on a phone (app/globals.css). */
 @media (max-width: 640px) {
   .panel,
-  .label,
   .meta,
   .actions li,
   .stageName,
