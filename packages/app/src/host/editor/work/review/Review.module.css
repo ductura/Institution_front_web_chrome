@@ -14,7 +14,7 @@
 /* "Predaja rada" is a link row: the same hover, its count beside the name and the note under the row. */
 a.entry:hover { background: var(--well); }
 a.entry:hover svg { color: var(--ink); }
-.count { flex: none; min-inline-size: 20px; padding: 1px 6px; border-radius: 10px; background: var(--well); color: var(--ink); font-size: 12.5px; font-weight: 600; text-align: center; }
+.entry .count { flex: none; min-inline-size: 20px; padding: 1px 6px; border-radius: 10px; background: var(--well); color: var(--ink); font-size: 12.5px; font-weight: 600; text-align: center; }
 .note { display: block; margin: 4px 6px 0; color: var(--ink-2); font-size: 13.68px; line-height: 1.35; }
 .entry:disabled { cursor: default; opacity: 0.62; }
 .entry:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
