@@ -135,7 +135,7 @@ async function compare(version: Version, ops: readonly Op[]) {
   const compute = (): EvidenceCompute => computeInThread(replayerFor(version === 4 ? 4 : undefined));
   const early = new EvidenceRecorder(undefined, version, undefined, compute(), idle.scheduler);
   const late = new EvidenceRecorder(undefined, version, undefined, compute(), null);
-  const editor = editorOf(version, "Odlomak izmišljen");
+  const editor = editorOf(version, "Odlomak probni");
   const clock = { at: T0 };
   feed(editor, [early, late], clock);
   const chains = { early: { sequenceFrom: 1, predecessorSegmentHash: null as string | null }, late: { sequenceFrom: 1, predecessorSegmentHash: null as string | null } };
