@@ -97,3 +97,25 @@ Esc, fokus na X pri otvaranju i povratak fokusa: Dialog.tsx radi isto (dialogSto
 | 74 | v.label+' · '+v.date | review.js:171 | - | nema | treba preglednik |
 
 Zbroj: vidi izvješće. Redovi sa stanjem „razlikuje se” znače par postoji (isti okvir već od ED-OGL-4), sadržaj nije potvrđen bez preglednika.
+
+## Ispravci parova (po funkciji, 19. 12. 2026.)
+
+Prvi popis parova bio je po naslovu pa je dao lažne „nema”. Po funkciji u kodu:
+
+| ogledni dijalog | naš par (po funkciji) | stanje |
+|---|---|---|
+| Svi alati / Umetni (tools.js:15) | toolbar/sample-c-answers.tsx, InsertPalette.tsx | postoji, usporedba polja treba preglednik |
+| Posebni znakovi (tools.js:215) | StudentToolbar.tsx 984 (dialog "characters", SPECIAL_CHARS) | postoji, nije nedostajao |
+| Varijanta odlomka (tools.js:246) | StudentToolbar.tsx 666 (umetak "variant", PENDING_INSERTS) | postoji; dijalog „Druga varijanta odlomka” ovisi o shemi dokumenta v4, pitanje niže |
+| Pomicanje rečenice (tools.js:238) | sentence/sentence-menu (moveSentenceFromMenu), StudentToolbar.tsx 682 | postoji kao naredba; sample dijalog s napomenom nije provjeren |
+| Vlastite fraze (tools.js:243) | phrases/PhrasesDialog.tsx | postoji |
+| Stil odlomka, Redoslijed poglavlja, Podaci o radu, Što vidi mentor | ogl-naredbe-a/SampleADialogs.tsx | postoje; usporedba polja treba preglednik |
+
+Okvir dijaloga na mobitelu sada prati tipkovnicu: `--vvh`, `--vvTop` i `--modalBottom` postavlja `shell/visual-viewport.ts` (kao fitView, app.js:272), a `ogl-dialog.module.css` ih koristi (commit 673b459b, test visual-viewport.test.ts).
+
+## Otvorena pitanja
+
+- Prilagodi alate, Isječak, Predlošci komentara, Umetni sliku, Prilozi i isječci, Sadržaj pri izvozu, Povezani navod, Bilješke mentora, Izmjene i podrijetlo, Poveži novo mjesto: nisu dodani; naslov se ne nalazi u kodu, a za svaki treba najprije potvrditi je li funkcija ikad postojala pod drugim imenom (pretraga po funkciji nije dovršena).
+- Usporedba predaja i Reprodukcija verzija: diraju predaju i verzije, zasebni kritični zadatak.
+- Varijanta odlomka: dijalog mijenja odlomak (shema dokumenta v4), zasebno pitanje.
+- Ostale ćelije ostaju „treba preglednik” (snimke radi lab-editor).

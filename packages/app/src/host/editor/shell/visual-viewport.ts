@@ -8,11 +8,11 @@ export function fitVisualViewport(view: VisualViewport | null | undefined, root:
   }
 }
 
-export function trackVisualViewport(win: Window = window): () => void {
-  const view = win.visualViewport;
+export function trackVisualViewport(): () => void {
+  const view = window.visualViewport;
   if (!view) return () => {};
-  const root = win.document.documentElement;
-  const fit = () => fitVisualViewport(view, root, win.innerHeight);
+  const root = document.documentElement;
+  const fit = () => fitVisualViewport(view, root, innerHeight);
   fit();
   view.addEventListener("resize", fit);
   view.addEventListener("scroll", fit);
