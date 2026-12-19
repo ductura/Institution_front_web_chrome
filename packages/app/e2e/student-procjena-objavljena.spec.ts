@@ -34,7 +34,7 @@ async function open(page: Page, answer: () => unknown) {
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   await page.getByRole("tab", { name: "Pregled" }).click();
-  await page.getByText("Svi alati pregleda", { exact: true }).click();
+  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
   await page.getByRole("button", { name: "Upute", exact: true }).click();
   return () => reads;
 }
