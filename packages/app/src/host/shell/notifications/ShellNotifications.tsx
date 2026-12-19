@@ -10,7 +10,7 @@ import { NotificationBell, type NotificationArchive, type NotificationEntry, typ
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
@@ -111,16 +111,16 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
     active.current = { ticket: start.ticket, started };
-    const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
+    const [read, questionnaires, mentorship, muted, work, announcements, retention] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox), readRetentionInbox(inbox),
     ]);
     if (active.current?.ticket === start.ticket) active.current = null;
     if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
-    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements]);
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention]);
     const changed = answer !== lastAnswer.current;
     lastAnswer.current = answer;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention));
     return changed;
   }, [inbox, update]);
 

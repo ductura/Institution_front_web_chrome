@@ -20,6 +20,8 @@
   font-weight: 400;
 }
 :global(article[data-pages]) .gap { display: block; }
+/* ED-PAPIR-WORD: a cut between two lines of one paragraph, a line-wide inline box at the top of its own line. */
+:global(article[data-pages]) .gap[data-inline] { display: inline-block; vertical-align: top; text-align: start; line-height: normal; }
 .gap > span { display: block; }
 .gap > :global(.ductura-page-gap__f) {
   display: flex;

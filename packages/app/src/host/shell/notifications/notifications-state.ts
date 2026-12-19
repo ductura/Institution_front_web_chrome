@@ -1,7 +1,7 @@
 import { formatDateTime, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { WORK_EVENT_KINDS, type AnyInboxKind, type InboxItem, type InboxRead, type WorkEventKind } from "./inbox";
-import { deadlineReminderLine, notificationKindText, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
+import { deadlineReminderLine, notificationKindText, retentionWarningLine, submissionWithdrawnText, teacherKindText, teacherLine } from "./text";
 
 /** "loading" until the first read is in, so the panel does not say "no notifications" before it knows. */
 export type NotificationsState = {
@@ -23,12 +23,12 @@ export function applyRead(state: NotificationsState, read: InboxRead): Notificat
  * The inbox routes read together: newest first. A failed main read is "unavailable" as before; a failed
  * questionnaire or mentorship read keeps the lines of that kind already known, so the bell does not forget them for a hiccup.
  */
-export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }): NotificationsState {
+export function applyReads(state: NotificationsState, main: InboxRead, questionnaires: InboxRead, mentorship: InboxRead = { kind: "unavailable" }, workEvents: InboxRead = { kind: "unavailable" }, announcements: InboxRead = { kind: "unavailable" }, retention: InboxRead = { kind: "unavailable" }): NotificationsState {
   if (main.kind !== "available") return { ...state, status: "unavailable" };
   const keep = (read: InboxRead, kind: AnyInboxKind) => (read.kind === "available" ? read.items : state.items.filter((n) => n.kind === kind));
   // A teacher page that is refused (a student's session) or fails keeps what is known; for a student that is nothing.
   const keepWork = workEvents.kind === "available" ? workEvents.items : state.items.filter((n) => (WORK_EVENT_KINDS as readonly string[]).includes(n.kind));
-  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement")]
+  const items = [...main.items, ...keep(questionnaires, "questionnaire_opened"), ...keep(mentorship, "mentorship_opened"), ...keepWork, ...keep(announcements, "course_announcement"), ...keep(retention, "retention_warning")]
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { ...state, status: "ready", items };
 }
@@ -55,6 +55,8 @@ export type Deadlines = ReadonlyMap<string, { readonly title: string; readonly d
 export type WithdrawnAssignments = ReadonlySet<string>;
 
 const zagreb = (iso: string) => formatDateTime(iso, "hr");
+const day = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric" });
+const zagrebDay = (iso: string) => day.format(new Date(iso));
 
 const clock = new Intl.DateTimeFormat("hr", { timeZone: "Europe/Zagreb", hour: "2-digit", minute: "2-digit" });
 
@@ -66,6 +68,7 @@ export function textOf(item: InboxItem, deadlines?: Deadlines, withdrawn?: Withd
   // The line follows the latest state of the submission: a withdrawn one is not "recorded" any more.
   if (item.kind === "submission_recorded" && withdrawn?.has(item.targetId) === true) return submissionWithdrawnText;
   if (item.kind in teacherKindText) return teacherLine(item.kind as WorkEventKind, item.studentName);
+  if (item.kind === "retention_warning" && typeof item.deletesAt === "string") return retentionWarningLine(zagrebDay(item.deletesAt));
   const known = item.kind === "deadline_reminder" ? deadlines?.get(item.targetId) : undefined;
   if (known === undefined || Number.isNaN(Date.parse(known.dueAt))) return notificationKindText[item.kind];
   return deadlineReminderLine.replace("{title}", known.title).replace("{due}", zagreb(known.dueAt));
@@ -77,6 +80,8 @@ export const kindOf: Record<AnyInboxKind, NotificationKind> = {
   questionnaire_opened: "questionnaire", mentorship_opened: "mentorship",
   // NF-N-OBJAVA-WEB: an announcement of a course takes the icon of the course; the server cannot mute it (muted-kinds has no such kind), so it is not in serverKindOf.
   course_announcement: "course",
+  // NF-S-ROK-BRISANJA: a retention warning is about a day, so it takes the deadline's icon; the server cannot mute it either.
+  retention_warning: "deadline",
   // The bell's own kinds are fixed by @ductura/ui (not this lane): a teacher's line takes the icon of its nearest kind and keeps its own text.
   submission_received: "submission", revision_sent: "assignment", mentorship_requested: "mentorship",
 };

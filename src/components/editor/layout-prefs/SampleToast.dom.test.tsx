@@ -34,6 +34,8 @@ it("draws the sample toast: 60 px above the foot, 12 px corners, Info glyph, mob
   const css = readFileSync(join(__dirname, "StudentManuscript.module.css"), "utf8");
   const rule = (sel: string) => css.slice(css.indexOf(sel), css.indexOf("}", css.indexOf(sel)));
   expect(rule(".sampleToast > section {")).toContain("bottom: 60px");
+  // The wrapper keeps no box, so in the framed shell's stage cell it never lies over the sheet.
+  expect(rule(".sampleToast {")).toContain("display: contents");
   const box = rule(".sampleToast > section > div > div {");
   expect(box).toContain("border-radius: 12px");
   expect(box).toContain("padding: 12px 16px");

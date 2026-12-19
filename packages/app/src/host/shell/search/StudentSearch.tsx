@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CommandPalette, RailArt, usePaletteShortcut } from "@ductura/ui";
+import { CommandPalette, RailArt } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api";
 import { readMyAssignments, type MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { contractInbox, readAnnouncementInbox, readInbox, readMentorshipInbox, readQuestionnaireInbox, type InboxItem, type InboxRead, type InboxTransport } from "../notifications/inbox";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
 import { lastIsWithdrawal } from "../../student/submission/history/model";
+import { ariaKeyshortcuts } from "../shortcuts/shell-shortcuts";
+import { useShellShortcut, useShortcutSettings } from "../shortcuts/use-shortcut-settings";
 import { targetRoleItem } from "./role-target";
 import { searchIndex, type SearchIndex } from "./search-model";
 import { searchText } from "./messages.hr";
@@ -105,7 +107,9 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
       () => setStatus({ kind: "unavailable" }),
     ).finally(() => { busy.current = false; });
   }, [role, reads, status.kind]);
-  usePaletteShortcut(useCallback(() => show(!open), [show, open]));
+  // POST-WEB-PRECACI-LOGIKA: the shortcut follows the person's settings (off, layout) the moment they are saved.
+  useShellShortcut("palette", useCallback(() => show(!open), [show, open]));
+  const { settings: shortcutSettings } = useShortcutSettings();
 
   // Delay rosters until there is a real query. Read them only once per search.
   const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
@@ -144,7 +148,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
 
   return (
     <>
-      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
+      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts={ariaKeyshortcuts("palette", shortcutSettings)}
         aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
           // A pointer click need not focus a button. Give Dialog the right return target.
           event.currentTarget.focus({ preventScroll: true });
