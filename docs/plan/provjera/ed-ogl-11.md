@@ -119,3 +119,20 @@ Okvir dijaloga na mobitelu sada prati tipkovnicu: `--vvh`, `--vvTop` i `--modalB
 - Usporedba predaja i Reprodukcija verzija: diraju predaju i verzije, zasebni kritični zadatak.
 - Varijanta odlomka: dijalog mijenja odlomak (shema dokumenta v4), zasebno pitanje.
 - Ostale ćelije ostaju „treba preglednik” (snimke radi lab-editor).
+
+## Drugi krug parova (po funkciji, git grep)
+
+| ogledni dijalog | naš par | stanje |
+|---|---|---|
+| Prilagodi alate (app.js:62) | sample-commands.ts "custom" -> "customise" | postoji, usporedba polja treba preglednik |
+| Isječak (app.js:84) | sample-commands.ts "stash" (Spremi isječak) | postoji |
+| Predlošci komentara (app.js:93) | src/components/editor/work-head/WorkWindows.tsx, work-head.messages.hr.ts | postoji |
+| Izmjene i podrijetlo (app.js:87) | WorkWindows.tsx, work-local.ts | postoji |
+| Bilješke mentora (app.js:69) | host/teacher/mentorships/MentorNotes.tsx | postoji na nastavničkoj strani, izvan editora |
+| Umetni sliku (app.js:187) | image/ImageHost.tsx (odabir datoteke, bez dijaloga s opisom) | namjerno drugačije do odluke: ogledni dijalog traži polja opisa i alt teksta, što dira shemu slike i prijenos; otvoreno pitanje |
+| Prilozi i isječci (tools.js:79) | nema (sample-commands.ts: ED-OGL-PANELI) | područje ED-OGL-16 |
+| Sadržaj pri izvozu (tools.js:199) | nema | mijenja polje dokumenta (work.fields.toc) i izvoz; otvoreno pitanje |
+| Povezani navod (tools.js:365) | nema | traži klik na navod u tekstu (područje ED-OGL-12/13); otvoreno pitanje |
+| Poveži novo mjesto (review.js:26) | nije provjereno u comments/ | treba usporedbu, područje komentara |
+
+Napomena: nijedan dijalog iz ovih popisa nije novo dodan; usporedba polja, Entera, Esc i fokusa nije provedena za parove u tablici (ostaje „treba preglednik” i daljnji rad).
