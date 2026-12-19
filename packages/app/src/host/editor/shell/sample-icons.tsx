@@ -44,9 +44,17 @@ const GLYPHS: Record<string, string> = {
   CirclePlay: "<path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>",
   Ellipsis: "<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>",
   ChevronDown: "<path d=\"m6 9 6 6 6-6\"/>",
+  Pilcrow: "<path d=\"M13 4v16\"/><path d=\"M17 4v16\"/><path d=\"M19 4H9.5a4.5 4.5 0 0 0 0 9H13\"/>",
+  Heading1: "<path d=\"M4 12h8\"/><path d=\"M4 18V6\"/><path d=\"M12 18V6\"/><path d=\"m17 12 3-2v8\"/>",
+  Heading2: "<path d=\"M4 12h8\"/><path d=\"M4 18V6\"/><path d=\"M12 18V6\"/><path d=\"M21 18h-4c0-4 4-3 4-6 0-1.5-2-2.5-4-1\"/>",
+  Heading3: "<path d=\"M4 12h8\"/><path d=\"M4 18V6\"/><path d=\"M12 18V6\"/><path d=\"M17.5 10.5c1.7-1 3.5 0 3.5 1.5a2 2 0 0 1-2 2\"/><path d=\"M17 17.5c2 1.5 4 .3 4-1.5a2 2 0 0 0-2-2\"/>",
+  Quote: "<path d=\"M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z\"/><path d=\"M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z\"/>",
+  Bold: "<path d=\"M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8\"/>",
+  Italic: "<line x1=\"19\" x2=\"10\" y1=\"4\" y2=\"4\"/><line x1=\"14\" x2=\"5\" y1=\"20\" y2=\"20\"/><line x1=\"15\" x2=\"9\" y1=\"4\" y2=\"20\"/>",
+  List: "<path d=\"M3 5h.01\"/><path d=\"M3 12h.01\"/><path d=\"M3 19h.01\"/><path d=\"M8 5h13\"/><path d=\"M8 12h13\"/><path d=\"M8 19h13\"/>",
 };
 
-export type GlyphName = "Target" | "SunMoon" | "FileDown" | "CirclePlay" | "Ellipsis" | "ChevronDown" | "ChevronRight" | "Info" | "Check" | "FileUp" | "Table2" | "Unlink2" | "AtSign" | "BookOpen" | "Hash" | "Sigma" | "FlaskConical" | "SeparatorHorizontal" | "ListTree" | "BookText" | "Blocks" | "BookMarked" | "Plus" | "Minus" | "Link" | "Image" | "Asterisk" | "CodeXml" | "SquarePen" | "Omega" | "Circle" | "PencilLine" | "ListOrdered" | "CopyPlus" | "Square" | "Globe" | "LayoutTemplate" | "ListPlus" | "ClipboardPenLine";
+export type GlyphName = "Target" | "SunMoon" | "FileDown" | "CirclePlay" | "Ellipsis" | "ChevronDown" | "ChevronRight" | "Info" | "Check" | "FileUp" | "Table2" | "Unlink2" | "AtSign" | "BookOpen" | "Hash" | "Sigma" | "FlaskConical" | "SeparatorHorizontal" | "ListTree" | "BookText" | "Blocks" | "BookMarked" | "Plus" | "Minus" | "Link" | "Image" | "Asterisk" | "CodeXml" | "SquarePen" | "Omega" | "Circle" | "PencilLine" | "ListOrdered" | "CopyPlus" | "Square" | "Globe" | "LayoutTemplate" | "ListPlus" | "ClipboardPenLine" | "Pilcrow" | "Heading1" | "Heading2" | "Heading3" | "Quote" | "Bold" | "Italic" | "List";
 
 /** The sample's svg(k, size = 18). */
 export function Icon({ name, size = 18 }: { name: GlyphName; size?: number }): ReactElement {

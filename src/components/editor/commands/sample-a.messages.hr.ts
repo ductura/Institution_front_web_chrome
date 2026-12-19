@@ -21,6 +21,7 @@ export const sampleAHr = {
     bold: "Podebljano",
     italic: "Kurziv",
     list: "Popis",
+    code: "Kôd",
     close: "Zatvori",
     note: "Promjena vrijedi za odlomak u kojem je kursor, odnosno za označeni tekst.",
   },

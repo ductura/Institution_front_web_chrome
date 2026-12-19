@@ -11,19 +11,19 @@ Mjesto u oglednom radu je `packages/app/public/ogledni-rad/`. Brojke su uspoređ
 | Svi alati: pretraga, skupine, „Nema rezultata.” | tools.js:11-16 | `AllTools.tsx`, `AllTools.module.css` | isto (CSS brojke: gap 13, padding 13, radijus 8, .94rem/540) x4 | isto x4 | ED-OGL-3; prikaz treba preglednik |
 | Svi alati: Enter u pretrazi pokreće prvi prikazani | tools.js:11 | `AllTools.tsx` (combobox, Enter bira istaknuti) | isto | isto | pokriveno `all-tools.dom.test.tsx` |
 | Umetni: jedna skupina „Dodaj u tekst” | tools.js (insertKeys) | `toolbar/InsertPalette.tsx` | isto | isto | ED-OGL-4 |
-| Ukloni poveznicu (jedna poveznica uklanja se odmah) | tools.js:361-370 | `toolbar/StudentToolbar.tsx:793`, `link/link-commands.ts` | isto | isto | popis više poveznica („Zadrži tekst”) nije u našem kodu, otvoreno pitanje |
-| Ukloni poveznicu: „Nema običnih poveznica u radu.” | tools.js:369 | poruka `linkHr.noLink` (obavijest) | namjerno drugačije: obavijest umjesto prozora | namjerno drugačije: obavijest umjesto prozora | nema prozora izbora |
+| Ukloni poveznicu (jedna poveznica uklanja se odmah; inače popis) | tools.js:361-370 | `toolbar/StudentToolbar.tsx`, `link/UnlinkDialog.tsx`, `link/link-commands.ts` | popravljeno 95143f8d (popis i „Zadrži tekst”) | treba preglednik | tema i 400 px nisu mjereni |
+| Ukloni poveznicu: „Nema običnih poveznica u radu.” | tools.js:369 | `link/UnlinkDialog.tsx` | popravljeno 95143f8d | treba preglednik | prozor umjesto obavijesti |
 | Izmjene od zadnje predaje: prethodna/sljedeća | tools.js:322-336 | `StudentToolbar.tsx:557-565`, `next-submitted-change.ts` | isto (pomak i obrub oko promjene) | isto | prikaz u prozoru „diff” drugačiji: lista odlomaka umjesto jednog s usporedbom riječi; otvoreno pitanje |
 | „/” na početku riječi | app.js:203-231 (otvara Svi alati) | `triggers/TriggerPopover.tsx`, `items.ts` | namjerno drugačije: umetnuti izbornik uz kursor | namjerno drugačije: umetnuti izbornik uz kursor | bogatiji od oglednog (naredbe uz kursor, strelice, Enter, Tab, Esc); e2e `e2e/editor-izbornici-ogl.spec.js` |
 | „@” na početku riječi | app.js:203-231 (otvara Stil citiranja) | `triggers/TriggerPopover.tsx` | namjerno drugačije: popis izvora uz kursor | namjerno drugačije: popis izvora uz kursor | isto |
 | Brza stavka „Upiši znak” u prozoru | app.js `showQuickKey` | nema (Esc zatvara izbornik i znak ostaje u tekstu) | namjerno drugačije | namjerno drugačije | naš izbornik ne zamjenjuje znak |
-| Stil odlomka: poravnanje, uvlaka, oblici, skupina Tekst | tools.js:157-160 | `StudentToolbar.tsx`, `WorkEditorPage.tsx` (ED-OGL-3a) | treba preglednik | treba preglednik | nije mjereno ovdje |
+| Stil odlomka: oblici i skupina Tekst | tools.js:157-160 | `ogl-naredbe-a/SampleADialogs.tsx` | popravljeno (mreža kartica, široki prozor, ikone, Kôd); poravnanje i uvlaka nisu dodani: u uređivaču nema naredbi poravnanja ni uvlake | treba preglednik | skupina Tekst ima samo podebljano, kurziv, popis |
 | Kontekstni izbornik, „⋯”, „Više” | tools.js, workspace.js | `toolbar/context-menu-model.ts`, `selection-bubble/TextMenu.tsx` | treba preglednik | treba preglednik | nije mjereno ovdje |
 
 Brojevi: 13 redaka; „popravljeno” 1 (8 ćelija), „namjerno drugačije” 5 redaka, „isto” 5 redaka, „treba preglednik” 2 retka i sve ćelije prikaza po širinama.
 
 ## Otvorena pitanja
 
-1. „/” i „@”: zadržati naš izbornik uz kursor (namjerno drugačije) ili dodati i ponašanje oglednog (otvaranje prozora)? Ostavljeno kako je.
-2. Ukloni poveznicu uz više poveznica: dodati prozor s popisom i „Zadrži tekst”? Dira dokument pa traži odluku.
-3. Izmjene od zadnje predaje: prikaz po jednoj izmjeni s usporedbom riječi dira predaju i dokaze; nije mijenjano.
+1. „/” i „@”: odluka lab-editora: ostaje naš izbornik uz kursor; tipke (strelice, Enter, Tab, Esc) postoje, e2e je napisan, nije pokrenut.
+2. (riješeno) Ukloni poveznicu: popis i „Zadrži tekst” dodani.
+3. Izmjene od zadnje predaje: ostaje otvoreno prema odluci lab-editora.
