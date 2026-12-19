@@ -1,7 +1,9 @@
 import type { ApiOptions } from "@/client/api";
 
 import { readEvents } from "../events/read";
+import { partCards } from "../health/board";
 import { readSystemHealth } from "../health/read";
+import { countParts } from "../health/summary";
 import { readInfrastructure } from "../infrastructure/read";
 import { memoryCeiling, shareOf } from "../infrastructure/view";
 import { readLiveSessions, type Scope } from "../sessions-live/read";
@@ -9,7 +11,8 @@ import { readLiveSessions, type Scope } from "../sessions-live/read";
 export type Part<T> = { kind: "ready"; data: T } | { kind: "denied" | "unavailable" };
 
 export type Overview = {
-  readonly health: Part<{ problems: number; notReady: "not_ready" | "draining" | null }>;
+  /** `unchecked`: parts the server did not report on (AAI never is); they are never counted as working. */
+  readonly health: Part<{ problems: number; unchecked: number; notReady: "not_ready" | "draining" | null }>;
   readonly sessions: Part<{ total: number; institutions: number }>;
   readonly events: Part<{ count: number; more: boolean; last: string | null }>;
   readonly load: Part<{ cpuPercent: number | null; memoryPercent: number | null }>;
@@ -38,6 +41,7 @@ export async function readOverview(options?: ApiOptions & { scope?: Scope }): Pr
           kind: "ready",
           data: {
             notReady: health.data.notReady,
+            unchecked: countParts(partCards(health.data).map((card) => card.status)).unchecked,
             problems: Object.values(health.data.ready?.capabilities ?? {}).filter((state) => !STATES_OK.has(state)).length
               + (health.data.health.state === "degraded" ? 1 : 0),
           },
