@@ -105,3 +105,29 @@ export const workGradeHr = {
   points: (value: number, max: number): string => `${value} od ${max} bodova`,
   reasonIs: (reason: string): string => `Razlog: ${reason}`,
 } as const;
+
+/** NF-N-PRIGOVOR-WEB: the teacher's answer to a student's objection, in the review of the work. Invented examples only. */
+export const objectionAnswerHr = {
+  heading: "Prigovori studenta na procjenu",
+  lead: "Student je uložio prigovor na objavljenu procjenu. Odgovor student vidi uz svoj prigovor.",
+  loading: "Učitavanje prigovora…",
+  unavailable: "Prigovori trenutačno nisu dostupni.",
+  retry: "Pokušaj ponovno",
+  forbidden: "Nemate pristup prigovorima ovog rada.",
+  notFound: "Rad nije pronađen.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  none: "Student nije uložio prigovor.",
+  wholeAssessment: "Cijela procjena",
+  unknownCriterion: "Kriterij",
+  answerLabel: "Odgovor studentu",
+  answerHint: (max: number) => `Obrazložite odgovor. Najviše ${max} znakova.`,
+  corrected: "Ispravio sam procjenu",
+  correctedHint: "Najprije objavite ispravak u dijelu „Objava studentu”; ispravak se objavljuje kao nova objava.",
+  correctedReady: "Ispravak je objavljen i bit će povezan s ovim odgovorom.",
+  send: "Pošalji odgovor",
+  sending: "Odgovor se šalje…",
+  recorded: "Odgovor je zabilježen na poslužitelju.",
+  conflict: "Stanje prigovora se promijenilo. Prikaz je osvježen; provjerite pa pokušajte ponovno.",
+  invalid: "Provjerite tekst odgovora: ne smije biti prazan ni predug. Ispravak mora biti novija objava ovog rada.",
+  failed: "Odgovor nije zabilježen na poslužitelju. Pokušajte ponovno.",
+} as const;
