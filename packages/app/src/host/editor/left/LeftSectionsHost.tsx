@@ -9,6 +9,7 @@
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
 import { Button, Dialog, TextField } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
@@ -150,7 +151,7 @@ function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: {
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
-function Requirements() {
+function Requirements({ heading = true }: { heading?: boolean }) {
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
   const rows = snap.headings.flatMap((h, i) => {
@@ -159,7 +160,7 @@ function Requirements() {
   });
   return (
     <div className={styles.stack}>
-      <h3>{t.requirements.heading}</h3>
+      {heading && <h3>{t.requirements.heading}</h3>}
       {rows.length === 0 ? <p className={styles.muted}>{t.requirements.none}</p> : (
         <ul className={styles.list}>
           {rows.map(({ h, goal, words }) => {
@@ -203,11 +204,12 @@ function RequirementsLine() {
           {todo > 0 && ok > 0 && `, ${t.requirements.cardOk(ok)}`}
         </span>
       </button>
-      {open ? (
+      {/* Outside the "Što sada" card, whose button rules would otherwise reach the dialog's own buttons. */}
+      {open ? createPortal(
         <Dialog open sheet title={t.requirements.heading} onClose={() => setOpen(false)}>
-          <Requirements />
+          <Requirements heading={false} />
           <div className={oglStyles.foot}><Quiet onClick={() => setOpen(false)}>{t.requirements.close}</Quiet></div>
-        </Dialog>
+        </Dialog>, document.body,
       ) : null}
     </>
   );
