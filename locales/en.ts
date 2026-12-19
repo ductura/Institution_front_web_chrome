@@ -79,6 +79,7 @@ const en = {
       thesisOverview: "Final and graduate theses",
       pilotMetrics: "Pilot measures",
       systemEvents: "System events",
+      consoleLog: "Console action log",
       operatorLog: "Operator action log",
       securityKey: "Security key",
       systemHealth: "System state",

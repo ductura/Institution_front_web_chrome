@@ -86,8 +86,8 @@ for (const width of [390, 1280]) {
       const nav = page.getByRole("navigation", { name: NAV });
       for (const { label, now } of MOVED) await expect(nav.getByRole("link", { name: label, exact: true })).toHaveAttribute("href", `/aplikacija${now}`);
       for (const { old } of MOVED) await expect(nav.locator(`a[href$="${old}"]`)).toHaveCount(0);
-      // QA-ADMIN-VIDI-OPERATER: the operator's ten places follow in the administrator's "Ostalo" (MI-POSTAVKE added the settings, DIZ-INFRA the infrastructure board).
-      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(10);
+      // QA-ADMIN-VIDI-OPERATER: the operator's eleven places follow in the administrator's "Ostalo" (MI-POSTAVKE added the settings, DIZ-INFRA the infrastructure board, KONZ-PRIKAZ-WEB the console log).
+      await expect(nav.locator('a[href*="/operater/"]')).toHaveCount(11);
       await expect(nav.getByRole("link", { name: "Postavke", exact: true })).toHaveAttribute("href", "/aplikacija/operater/postavke");
       await nav.getByRole("link", { name: "Prijave problema", exact: true }).click();
       await expect(page).toHaveURL(/\/aplikacija\/ustanova\/prijave-problema$/);
@@ -120,6 +120,7 @@ for (const width of [390, 1280]) {
         ["Mjerila pilota", "/operater/mjerila-pilota"],
         ["Događaji sustava", "/operater/dogadaji"],
         ["Dnevnik radnji operatera", "/operater/dnevnik-operatera"],
+        ["Dnevnik radnji konzole", "/operater/dnevnik-konzole"],
         ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
         ["Stanje sustava", "/operater/stanje-sustava"],
         ["Infrastruktura", "/operater/infrastruktura"],

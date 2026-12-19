@@ -16,7 +16,9 @@ export type Tile = { readonly value: string; readonly detail?: string; readonly 
 /** What the health tile says in a sentence: the server's own state first, then the parts not in order, else "all in order". */
 export function healthLine(data: Data<"health">): { text: string; bad: boolean } {
   if (data.notReady !== null) return { text: data.notReady === "draining" ? t.health.draining : t.health.notReady, bad: true };
-  return data.problems > 0 ? { text: fill(t.health.problems, data.problems), bad: true } : { text: t.health.ok, bad: false };
+  if (data.problems > 0) return { text: fill(t.health.problems, data.problems), bad: true };
+  // Parts never checked keep the line from saying "all in order".
+  return data.unchecked > 0 ? { text: fill(t.health.unchecked, data.unchecked), bad: false } : { text: t.health.ok, bad: false };
 }
 
 export function eventsLine(data: { count: number; more: boolean }): string {
@@ -26,9 +28,10 @@ export function eventsLine(data: { count: number; more: boolean }): string {
 
 /** The number of parts not in order; a server that is not ready or is shutting down is critical whatever the count. */
 export function healthTile(data: Data<"health">): Tile {
-  const tone: Tone = data.notReady !== null ? "critical" : data.problems > 0 ? "high" : "ok";
-  const state = data.notReady === "draining" ? t.health.stateDraining : data.notReady !== null ? t.health.stateNotReady : data.problems > 0 ? t.health.stateProblems : t.health.stateOk;
-  return { value: whole.format(data.problems), detail: t.health.detail, tone, state };
+  const unchecked = data.problems === 0 && data.notReady === null && data.unchecked > 0;
+  const tone: Tone = data.notReady !== null ? "critical" : data.problems > 0 ? "high" : unchecked ? "medium" : "ok";
+  const state = data.notReady === "draining" ? t.health.stateDraining : data.notReady !== null ? t.health.stateNotReady : data.problems > 0 ? t.health.stateProblems : unchecked ? t.health.stateUnchecked : t.health.stateOk;
+  return { value: whole.format(data.problems), detail: unchecked ? fill(t.health.uncheckedDetail, data.unchecked) : t.health.detail, tone, state };
 }
 
 /** The live sessions of the scope; the count of institutions only where the scope has more than one. */
