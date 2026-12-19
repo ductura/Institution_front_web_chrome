@@ -183,7 +183,7 @@ test("the network drops in the middle of typing: nothing is lost and the whole t
   await page.keyboard.type(` ${DURING}`);
   // The text is in the page and on the device, the chip never claims the server has it.
   await expect(editor).toContainText(DURING);
-  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
   await expect(chip(page)).not.toContainText("poslužitelj");
   expect(server.commits.some((d) => textOf(d).includes(DURING))).toBe(false);
 
@@ -253,7 +253,7 @@ test("a reload while the server has not answered brings the text back from the d
   await expect(chip(page)).toContainText("Izvan mreže");
   await typeAtEnd(page, SENTENCE);
   await expect(editor).toContainText(SENTENCE);
-  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
   expect(server.commits.some((d) => textOf(d).includes(SENTENCE))).toBe(false);
 
   // Reconnecting can otherwise let the old page finish the commit during

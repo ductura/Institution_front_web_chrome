@@ -24,6 +24,7 @@ import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
+import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
@@ -116,6 +117,8 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
   useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
   useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
+  // NF-S-OFFLINE-WEB-2: from a cold start without a network, the person of this device writes on in the works it already opened.
+  const offlineStart = useOfflineStart(session?.kind === "unavailable" && session.noRole !== true && !keepsSignIn, route);
 
   if (session === null) return route === "/" && !keepsSignIn
     ? <InstitutionLoading context={null} locale={catalogues.locale} />
@@ -124,6 +127,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
   if (session.kind === "unavailable") {
+    if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load}>{children}</OfflineStartScreen>;
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }
   if (resolved?.kind === "redirect") {
