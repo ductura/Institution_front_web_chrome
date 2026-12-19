@@ -293,7 +293,9 @@ const REMOVED_AT_SIGN_OUT = [
 // `ductura:` and `ductura-` literals of files that use the storage but are not storage keys.
 // `ductura.` literals that name no storage: the manifest format of the evidence export ZIP (NF-S-EVID-IZVOZ-WEB),
 // as the server writes it (Institution_server server/evidence/evidence-export/format.ts); nothing is stored under it.
-const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1"];
+// The same for the format tags of the work conclusion and consultation minutes exports, which the refreshed contract
+// extract (migration-contract-types.generated.ts) now carries as response types.
+const NOT_STORAGE_DOTTED = ["ductura.evidence-export.v1", "ductura.work-conclusion.v1", "ductura.consultation-minutes.v1"];
 
 const NOT_STORAGE = ["ductura:appearance", "ductura:display", "ductura:editor-addons", "ductura:editor-layout", "ductura:gutter", "ductura:page-estimate", "ductura:paged", "ductura:panels-changed"];
 

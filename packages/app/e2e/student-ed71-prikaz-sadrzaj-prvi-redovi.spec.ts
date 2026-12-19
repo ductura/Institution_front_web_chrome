@@ -69,5 +69,7 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Prvi redovi" }).click();
   await expect(page.getByRole("button", { name: "Nacrt", pressed: true })).toBeVisible();
-  expect(sent.filter((path) => !path.includes("/evidence/"))).toEqual([]);
+  // The comments of the open work are read with a POST (collaboration.comments.post, action "list"; the refreshed
+  // contract extract now accepts it), which changes nothing: the check is that no view control writes.
+  expect(sent.filter((path) => !path.includes("/evidence/") && path !== "/api/v1/comments/list")).toEqual([]);
 });
