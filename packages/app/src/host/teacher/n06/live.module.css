@@ -1,0 +1,17 @@
+/* ED-NASTAVNIK-ISTA-LJUSKA: the student's frame fills the window, as the reading frame does (studio.module.css). */
+:global([data-shell-role="teacher"]):has(.live) > :not(:global([data-page])) { display: none; }
+:global([data-shell-role="teacher"]):has(.live) { display: block; }
+:global([data-page]):has(.live) { margin: 0; padding: 0; width: 100%; max-width: none; min-width: 0; }
+.live { min-height: 100dvh; }
+
+/* One sheet, as the student sees it: the live reader's own sheet sits flat inside the student paper. */
+.live :global(article.sheet) :global(article.sheet) {
+  margin: 0; padding: 0; width: auto; max-width: none; min-height: 0;
+  border: 0; border-radius: 0; box-shadow: none; background: none;
+}
+.live :global(article.sheet) :global(article.sheet)::before,
+.live :global(article.sheet) :global(article.sheet)::after { content: none; }
+/* The note and the work links close the sheet quietly, under a hairline. */
+.live :global(article.sheet) :global([data-teacher-work-links]) {
+  margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); font-size: 13px;
+}

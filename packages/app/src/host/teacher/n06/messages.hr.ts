@@ -126,3 +126,19 @@ export const workFrameMessages = {
   shareTitle: "Udio rada",
   outline: "Struktura rada",
 } as const;
+
+/** ED-NASTAVNIK-ISTA-LJUSKA: the teacher's top bar over the student's frame while the student writes. */
+export const liveShellMessages = {
+  barLabel: "Rad studenta uživo",
+  back: "Ductura: natrag na moje kolegije",
+  untitled: "Rad",
+  noName: "Student",
+  tabsLabel: "Način rada",
+  review: "Pregled",
+  replay: "Reprodukcija",
+  student: "Student",
+  studentOff: "Prikaži rad kako ga student vidi",
+  studentOn: "Vrati nastavničke alate",
+  studentNote: "Rad kako ga student vidi, bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.",
+  plan: "Plan dorade",
+} as const;

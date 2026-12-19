@@ -1,0 +1,100 @@
+"use client";
+
+import { useRef, useState, type ReactNode } from "react";
+
+import type { LiveTextDocument } from "@/components/teacher/comment-place";
+import type { PlacedThread } from "@/components/teacher/TeacherComments";
+import type { PanelGroup } from "@/components/editor/layout-prefs/RightPanel";
+import bar from "@/components/editor/WorkspaceTopBar.module.css";
+import { appHref } from "@/components/shell/nav";
+import { ReviewTextProvider } from "../comments/CommentChange";
+import { StudentWorkFrame } from "../../student/work/StudentWorkFrame";
+import { useHost } from "../../context";
+import { pinReplay } from "../n09/entry";
+import type { RevisionDraft } from "../revision/RevisionSection";
+import { WORK_TYPES, type Context } from "../work/review/model";
+import { PlanDialog } from "./ReviewDialogs";
+import { PlanContext, usePlanChoices } from "./PlanContext";
+import { BrandMark, Icon } from "./StudioIcons";
+import type { Facts } from "./model";
+import type { OutlineEntry } from "./outline-model";
+import WorkOutline from "./WorkOutline";
+import { ShellView } from "../../editor/shell/ShellView";
+import live from "./live.module.css";
+import { liveShellMessages as t } from "./messages.hr";
+
+/**
+ * ED-NASTAVNIK-ISTA-LJUSKA: while the student writes, the teacher works in the student's own frame, the same view the
+ * student's "Mentor" switch shows. The paper is the read-only live text; the teacher's comments, Plan dorade and the
+ * mentor's tools sit in the right panel; "Student" shows the frame as the student has it, without the teacher's tools.
+ * Nothing here writes to the document or opens a writing session: the student editor stack is not mounted.
+ */
+export default function LiveShell({ documentId, facts, context, outline, workHref, details, banners, aside, below, status, timeline,
+  children, reviewDocument, comments, changes, connection, placed = [], prepareRevision }: {
+  documentId: string; facts: Facts; context: Context | null; outline: readonly OutlineEntry[];
+  workHref: string; details: ReactNode; banners: ReactNode; aside: ReactNode; below: ReactNode; status: ReactNode; timeline: ReactNode;
+  children: ReactNode; reviewDocument?: LiveTextDocument | null; comments?: ReactNode; changes?: ReactNode; connection?: ReactNode;
+  placed?: readonly PlacedThread[]; prepareRevision?: (draft: RevisionDraft) => void;
+}) {
+  const { base } = useHost();
+  const manuscript = useRef<HTMLDivElement>(null);
+  const [student, setStudent] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
+  const title = context?.title ?? t.untitled;
+  const kind = context ? WORK_TYPES[context.workType] : null;
+  const header = (
+    <header className={`${bar.bar} ${bar.one}`} aria-label={t.barLabel} data-one-bar="" data-teacher-live="">
+      <span className={bar.lead}>
+        <a className={`${bar.mark} ${bar.brand}`} href={appHref(base, "/nastavnik/moji-kolegiji")} aria-label={t.back}>
+          <BrandMark /><span className={bar.wordmark} aria-hidden="true">Ductura</span>
+        </a>
+        <span className={bar.named}>
+          <span className={bar.titleRow}><span className={bar.title} title={title}>{title}</span></span>
+          <span className={bar.meta}>{[facts.studentName ?? t.noName, kind, context?.course].filter(Boolean).join(", ")}</span>
+        </span>
+      </span>
+      <div className={bar.center} />
+      <nav className={bar.tabs} aria-label={t.tabsLabel}>
+        <span className={`${bar.tab} ${bar.tabOn}`} aria-current="page"><Icon name="file" />{t.review}</span>
+        <a className={bar.tab} href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" />{t.replay}</a>
+      </nav>
+      <div className={bar.group}>
+        <span className={bar.acts}>
+          <i className={bar.rule} aria-hidden="true" />
+          <button type="button" className={`${bar.btn} ${bar.opt} ${bar.roleBtn}`} aria-pressed={student} data-student-switch=""
+            title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)}><Icon name="eye" />{t.student}</button>
+          <button type="button" className={`${bar.btn} ${bar.pri}`} aria-haspopup="dialog" onClick={() => setPlanOpen(true)}>
+            <Icon name="plan" />{t.plan}{plan.length > 0 && <b> {plan.length}</b>}
+          </button>
+        </span>
+      </div>
+    </header>
+  );
+  const teacher = {
+    mentorTab: false,
+    comments: <>{changes && <div data-tool="changes">{changes}</div>}<div data-tool="comments">{comments}</div></>,
+    review: <div data-tool="mentor">{aside}</div>,
+    work: <div data-tool="facts">{banners}{connection}{details}</div>,
+    ...(below != null ? { sources: <div data-tool="sources">{below}</div> } : {}),
+  };
+  return (
+    <ReviewTextProvider documentId={documentId} doc={reviewDocument} edition="live">
+      <PlanContext.Provider value={{ included, toggle, omitCreated }}>
+        <div className={live.live} data-teacher-live="">
+        <StudentWorkFrame base={base} title={title} readOnly toolbarIntro="locked"
+          byline={{ kind, author: facts.studentName, course: context?.course ?? null }}
+          header={<ShellView editable={false} historyAvailable={false}>{header}</ShellView>} headerNote={student ? <p role="status">{t.studentNote}</p> : undefined} status={status}
+          leftSections={{ faculty: null, top: <WorkOutline entries={outline} />, history: timeline }}
+          rightSections={student ? { commentsAvailable: false } : teacher}
+          rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
+          <div ref={manuscript}>{children}</div>
+        </StudentWorkFrame>
+        </div>
+      </PlanContext.Provider>
+      <PlanDialog placed={placed} visible={planOpen} close={() => setPlanOpen(false)} manuscript={manuscript}
+        chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
+        follow={() => setPlanOpen(false)} facts={() => setPlanOpen(false)} submitted={false} prepare={prepareRevision} />
+    </ReviewTextProvider>
+  );
+}
