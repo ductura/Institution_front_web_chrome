@@ -37,22 +37,13 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
   useEffect(() => {
     if (!editor || editor.isDestroyed || !writable || !documentId) return;
     const key = "ductura.editor.edit-place." + documentId;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let pending = false;
-    const save = () => {
-      clearTimeout(timer);
-      if (!pending || !place.current) return;
-      pending = false;
-      try { window.sessionStorage.setItem(key, JSON.stringify(place.current)); } catch { /* memory only */ }
-    };
     const remember = () => {
       if (!editor.isEditable || !editor.isFocused) return;
       const next = editPlace(editor.state);
       if (!next) return;
       place.current = next;
-      pending = true;
-      clearTimeout(timer);
-      timer = setTimeout(save, 500);
+      // Never let a delayed write or unmount recreate the key after sign-out.
+      try { window.sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* memory only */ }
     };
     try { place.current = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as Place | null; }
     catch { place.current = null; }
@@ -86,13 +77,10 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
       }
     });
     editor.on("update", remember);
-    window.addEventListener("pagehide", save);
     return () => {
       cancelAnimationFrame(frame);
       cancelAnimationFrame(settle);
       editor.off("update", remember);
-      window.removeEventListener("pagehide", save);
-      save();
       place.current = null;
     };
   }, [editor, documentId, writable]);

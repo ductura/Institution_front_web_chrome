@@ -33,16 +33,33 @@ export function writingMarks() {
       init: (_, state) => DecorationSet.create(state.doc, scan(state.doc)),
       apply(tr, previous) {
         if (!tr.docChanged) return previous;
-        const mapped = previous.map(tr.mapping, tr.doc);
-        const first = tr.before.content.findDiffStart(tr.doc.content);
-        const last = tr.before.content.findDiffEnd(tr.doc.content);
-        if (first === null || !last) return mapped;
+        const diff = tr.before.content.findDiffStart(tr.doc.content);
+        if (diff === null) return previous;
+        // A replacement may remap identical leading/trailing paragraphs too.
+        // Carry the affected span forward through each step before combining
+        // it with the content diff (also covers steps with no position map).
+        let first = Infinity;
+        let last = 0;
+        for (const map of tr.mapping.maps) {
+          if (first !== Infinity) {
+            first = map.map(first, -1);
+            last = map.map(last, 1);
+          }
+          map.forEach((_oldStart, _oldEnd, from, to) => {
+            first = Math.min(first, from);
+            last = Math.max(last, to);
+          });
+        }
+        first = Math.min(first, diff);
+        last = Math.max(last, first, tr.before.content.findDiffEnd(tr.doc.content)?.b ?? diff);
         // Rebuild just the touched top-level blocks. Splits, joins and paragraph
         // changes invalidate both ends even if the inserted text is empty.
         const start = tr.doc.resolve(first);
-        const end = tr.doc.resolve(Math.max(first, last.b));
+        const end = tr.doc.resolve(last);
         const from = start.depth ? start.before(1) : first;
         const to = end.depth ? end.after(1) : end.pos;
+        if (from === 0 && to === tr.doc.content.size) return DecorationSet.create(tr.doc, scan(tr.doc));
+        const mapped = previous.map(tr.mapping, tr.doc);
         const stale = mapped.find(from, to).filter((d) => d.from < to && d.to > from);
         return mapped.remove(stale).add(tr.doc, scan(tr.doc, from, to));
       },

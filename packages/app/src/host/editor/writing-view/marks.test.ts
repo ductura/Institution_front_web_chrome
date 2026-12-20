@@ -40,6 +40,29 @@ describe("formatting marks", () => {
     expect(spans(state)).toEqual(spans(rebuilt(state)));
   });
 
+  it("keeps all decorations when an equivalent document replaces the old one", () => {
+    const state = stateOf("a b", "c d");
+    const same = stateOf("a b", "c d");
+    const after = state.apply(state.tr.replaceWith(0, state.doc.content.size, same.doc.content));
+    expect(marksKey.getState(after)).toBe(marksKey.getState(state));
+    expect(spans(after)).toHaveLength(4);
+  });
+
+  it("rebuilds identical outer paragraphs of a replacement as well as the changed middle", () => {
+    const state = stateOf("a b", "c d", "e f");
+    const copy = stateOf("a b", "changed", "e f");
+    const after = state.apply(state.tr.replaceWith(0, state.doc.content.size, copy.doc.content));
+    expect(spans(after)).toEqual(spans(rebuilt(after)));
+    expect(spans(after)).toHaveLength(5);
+  });
+
+  it("tracks a replaced block when a later step changes positions before it", () => {
+    const state = stateOf("a b", "c d", "e f", "g h");
+    const tr = state.tr.replaceWith(10, 15, stateOf("e f").doc.firstChild!);
+    const after = state.apply(tr.insertText(" one two ", 2));
+    expect(spans(after)).toEqual(spans(rebuilt(after)));
+  });
+
   it("does not mark code blocks", () => {
     const doc = schema.node("doc", null, [schema.node("codeBlock", null, schema.text("x = 2"))]);
     expect(spans(EditorState.create({ doc, plugins: [writingMarks()] }))).toEqual([]);
