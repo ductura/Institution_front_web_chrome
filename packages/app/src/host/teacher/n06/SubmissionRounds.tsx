@@ -38,15 +38,15 @@ export function SubmissionRounds({ documentId, assignmentId, close, back }: {
       <p role="alert">{selected ? "Predaju nije moguće otvoriti. Provjeri popis predaja." : "Povijest predaja nije dostupna."}</p>
       <footer><button type="button" onClick={() => { setAnswer(undefined); refresh(retry + 1); }}>Pokušaj ponovno</button></footer>
     </> : typeof answer === "string" && selected ? <>
-      <p className={s.hint}>V{selected.revision} · {region.dateTime(selected.at)} · Samo za čitanje</p>
+      <p className={s.hint}>V{selected.revision}, {region.dateTime(selected.at)}, samo za čitanje</p>
       <div className={s.edition}><DocumentText view={documentBlocks(answer)} /></div>
     </> : Array.isArray(answer) && <>
       <p className={s.hint}>{answer.length ? "Povučene predaje nisu prikazane. Komentari ostaju uz otvoreni rad." : "Nema dostupnih predaja."}</p>
       {answer.map(round => <button key={round.submissionId} type="button" className={s.versionRow}
         disabled={!round.readable} onClick={() => selectRound(round)}>
         <Icon name="file" size={18} />
-        <span><b>Predaja {round.attempt}</b> · V{round.revision}
-          <small>{region.dateTime(round.at)}{round.afterDeadline && " · Nakon roka"}</small>
+        <span><b>Predaja {round.attempt}</b>, V{round.revision}
+          <small>{region.dateTime(round.at)}{round.afterDeadline && ", nakon roka"}</small>
           {!round.readable && <small>Ista verzija ponovno je predana. Otvori noviju predaju.</small>}
         </span>
         {round.readable && <Icon name="right" size={16} />}
