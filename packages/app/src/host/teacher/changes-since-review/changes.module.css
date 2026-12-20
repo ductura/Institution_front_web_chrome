@@ -37,7 +37,7 @@
 .review .only input { margin: 0; accent-color: var(--active, var(--accent)); }
 .review .mark button { min-block-size: 44px; box-shadow: none; }
 .moveKind { font: 550 .9rem/1.35 "Ductura UI", sans-serif; }
-.passage { font: 400 1rem/1.45 "Ductura Display", Georgia, serif; }
+.passage { font: 400 .925rem/1.5 "Ductura UI", sans-serif; }
 @container changes (max-width: 430px) {
   .blocks > li[data-change] { flex-direction: column-reverse; gap: 4px; }
   .blocks .content { inline-size: 100%; flex: auto; }
@@ -60,12 +60,29 @@
 .content { display: flex; flex-direction: column; gap: 0.25rem; flex: 1; min-inline-size: 0; }
 .heading { font-weight: 600; }
 .where { color: var(--ink-2); font-size: 0.875em; }
-.state { flex: none; }
+.state {
+  flex: none; display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px;
+  color: var(--ink-2); background: color-mix(in srgb,currentColor 7%,transparent);
+  border-radius: 6px; font: 550 .8rem/1.4 "Ductura UI", sans-serif;
+}
+[data-change="added"] .state { color: #85d8b8; }
+[data-change="removed"] .state { color: #f5aba6; }
+:global([data-theme=light]) [data-change="added"] .state { color: #16624b; }
+:global([data-theme=light]) [data-change="removed"] .state { color: #983d35; }
+[data-change="added"] .state::before, [data-change="removed"] .state::before {
+  content: ""; width: 10px; height: 10px; background: linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat;
+}
+[data-change="added"] .state::before { background: linear-gradient(currentColor 0 0) center / 100% 1.5px no-repeat, linear-gradient(currentColor 0 0) center / 1.5px 100% no-repeat; }
+.review .moves { gap: 0; padding-top: 6px; }
+.review .moves h4 { font-size: .925rem; }
+.review .moves li, .review .moves li span { font-family: "Ductura UI", sans-serif; line-height: 1.4; }
+.review .moves li { padding-block: 9px; }
+.review .moves li span:not(.moveKind) { font-size: .85rem; color: var(--ink-2); }
 .moves { display: flex; flex-direction: column; gap: 0.5rem; }
 .moves > h4 { margin: 0; }
 .mark { align-self: flex-start; }
 .scrollable { max-inline-size: 100%; overflow-x: auto; margin-block: 0.5rem; }
-.table { border-collapse: collapse; }
+.table { border-collapse: collapse; inline-size: 100%; }
 .table[data-landscape="true"] { inline-size: max-content; }
 .table caption { text-align: start; font-weight: 600; }
 .table :is(th, td) { min-inline-size: 5rem; padding: 0.35rem 0.5rem; text-align: start; border: 1px solid var(--rule); }
@@ -73,3 +90,13 @@
 .source { display: block; font-weight: normal; }
 .code { margin: 0; }
 .code pre { padding: 0.5rem; background: var(--well); white-space: pre; }
+
+/* Fit small comparison tables in narrow rails. Wide ones scroll within their region. */
+@container changes (max-width: 430px) {
+  .review .table { inline-size: 100%; font: 400 .8125rem/1.4 "Ductura UI", sans-serif; }
+  .review .table :is(th, td) { min-inline-size: 2.85rem; padding: 6px 3px; text-align: center; overflow-wrap: anywhere; }
+  .review .table th { font-weight: 550; }
+  .review .table caption { margin-bottom: 6px; font-size: .9rem; }
+  .review .source { color: var(--ink-2); font-size: .8rem; }
+  .review .scrollable { margin-block: 4px; }
+}

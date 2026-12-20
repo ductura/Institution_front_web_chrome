@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Tag, TaskCard, TaskCardList } from "@ductura/ui";
+import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
@@ -121,7 +121,7 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
                         </>
                       )}
                   </div>{" "}
-                  <span className={styles.state}><Tag tone={item.change === "unchanged" ? "neutral" : "accent"}>{item.label}</Tag></span>
+                  <span className={styles.state}>{item.label}</span>
                 </li>
               ))}
             </ol>

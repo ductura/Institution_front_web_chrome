@@ -106,7 +106,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <div className={bar.center} />
       <nav className={bar.tabs} aria-label={t.tabsLabel}>
         <span className={`${bar.tab} ${bar.tabOn}`} aria-current="page"><Icon name="file" />{t.review}</span>
-        <a className={bar.tab} href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" />{t.replay}</a>
+        <a className={`${bar.tab} ${live.replay}`} href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" />{t.replay}</a>
       </nav>
       <div className={bar.group}>
         <span className={bar.acts}>

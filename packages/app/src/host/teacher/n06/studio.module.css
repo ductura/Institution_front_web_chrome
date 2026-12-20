@@ -258,10 +258,11 @@
   height: min(100%, 44px);
   padding-inline: clamp(5px, 1vw, 14px);
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg); text-decoration: none; gap: 6px;
 }
-.header .tabs a.playAction:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.header .tabs a.playAction svg { color: var(--active); }
+.header .tabs a.playAction:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); color: var(--fg); }
 .header .tabs a.playAction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
 
 /* The signed text stays in view. The optional process history remains mounted
