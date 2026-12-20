@@ -53,3 +53,13 @@
 .previous dl { display: grid; gap: 8px; margin: 8px 0; }
 .previous dt { color: var(--ink-2); }
 .previous dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.studentWeeks { padding-inline-start: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.studentWeeks a { display: inline-flex; align-items: center; gap: 4px; max-inline-size: 100%; min-block-size: 44px; text-underline-offset: 3px; }
+.studentWeeks b { min-width: 0; }
+@media (max-width: 640px) {
+  .jumps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 4px; }
+  .jumps a { background: var(--well); border-radius: 10px; padding: 6px 10px; overflow-wrap: anywhere; }
+  .studentWeeks :is(li, h3) { min-width: 0; }
+  .studentWeeks .lit { padding-inline-start: 1em; }
+}
