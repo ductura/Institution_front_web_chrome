@@ -9,8 +9,15 @@ import styles from "./TeachingDesk.module.css";
 
 // Match route templates, so nested task editors and submission flows keep their own layout.
 const home = "/nastavnik/moji-kolegiji";
+const course = home + "/[courseId]";
+const coursePages = new Set([course, course + "/popis-studenata", course + "/grupe/[grupa]"]);
+const task = "/nastavnik/zadatak/[assignmentId]";
+const taskPages = new Set([
+  "/nastavnik/zadatak/novi", task + "/uredi", task + "/produljenje", course + "/prijenos-zadataka",
+]);
 const paths = new Set([
-  home, home + "/[courseId]", "/nastavnik/kolegiji-i-kodovi", home + "/[courseId]/popis-studenata",
+  ...taskPages,
+  home, ...coursePages, "/nastavnik/kolegiji-i-kodovi",
   home + "/[courseId]/zbirni-pregled", "/nastavnik/kalendar", "/nastavnik/brz-put",
   "/nastavnik/zbirni-pregled", "/nastavnik/radovi-uz-mentora", "/nastavnik/radovi-uz-mentora/dnevnik-prakse",
 ]);
@@ -99,7 +106,7 @@ function TeachingHeader({ label }: { label?: string | undefined }) {
 
 export function TeachingDesk({ path, label, children }: { path: string; label: string; children: ReactNode }) {
   if (!paths.has(path)) return <>{children}</>;
-  return <div className={styles.desk} data-teaching={path === home ? "courses" : "page"}>
+  return <div className={styles.desk} data-teaching={path === home ? "courses" : coursePages.has(path) ? "course" : taskPages.has(path) ? "assignment" : "page"}>
     <TeachingHeader label={path === home ? undefined : label} />
     {children}
   </div>;

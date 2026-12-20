@@ -21,6 +21,7 @@ import { coursePagePath, nextDeadline, taskPaths } from "./model";
 import { assignmentCardMessages as t } from "./messages.hr";
 import { useReviewLedger } from "./review-ledger";
 import { reviewQueue, type ReviewRow } from "./dashboard-queue";
+import { DashboardSection } from "./DashboardSection";
 import ui from "./TeacherDashboard.module.css";
 
 type Courses = { courses: readonly TeacherCourse[] };
@@ -30,15 +31,18 @@ const todayOf = (now: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "E
 
 export function NewAnnouncement({ courses }: Courses) {
   const [chosen, select] = useState<string>();
-  const selected = courses.find(c => c.id === chosen)?.id ?? courses[0]?.id;
+  const course = courses.find(c => c.id === chosen) ?? courses[0];
+  const selected = course?.id;
   const [open, setOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const close = () => { if (!sending) setOpen(false); };
   return <>
     <button className="btn" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}><span aria-hidden="true">＋ </span>Nova objava</button>
-    <Dialog sheet title="Nova objava" open={open} onClose={() => setOpen(false)}>
+    <Dialog sheet title="Nova objava" open={open} dismissible={!sending} onClose={close}>
       {open && <div className={ui.compose}>
-        <Select label="Kolegij" value={selected} onChange={event => select(event.target.value)}
+        <Select label="Kolegij" value={selected} disabled={sending} onChange={event => { if (!sending) select(event.target.value); }}
           options={courses.map(c => ({ value: c.id, label: c.name + ", " + c.academicYear }))} />
-        {selected && <CourseAnnouncements key={selected} courseId={selected} closeComposer={() => setOpen(false)} />}
+        {selected && <CourseAnnouncements courseId={selected} courseName={course?.name} closeComposer={close} onBusyChange={setSending} />}
       </div>}
     </Dialog>
   </>;
@@ -61,10 +65,9 @@ function Week({ today }: { today: string }) {
   }, [first, attempt]);
   const month = new Intl.DateTimeFormat("hr-HR", { month: "long", timeZone: "UTC" }).format(new Date(day));
   const entries = read?.kind === "ready" ? groupByDay(read.items).find(group => group.day === day)?.items ?? [] : null;
-  return <section className={ui.week} aria-label="Ovaj tjedan">
-    <div className={ui.line}><h2>{month.charAt(0).toUpperCase() + month.slice(1)}</h2>
-      <a href={fullDay}>Kalendar <span aria-hidden="true">→</span></a>
-    </div>
+  return <DashboardSection className={ui.week} label="Ovaj tjedan"
+    title={month.charAt(0).toUpperCase() + month.slice(1)}
+    action={<a href={fullDay}>Kalendar <span aria-hidden="true">→</span></a>}>
     <div className={ui.days}>{days.map(d =>
       <button key={d} type="button" onClick={() => select(d)} aria-label={weekdayText(d).slice(0, 2) + " " + Number(d.slice(-2)) + ", " + weekdayText(d) + " " + dayText(d)}
         aria-pressed={day === d} aria-current={d === today ? "date" : undefined}>
@@ -76,11 +79,11 @@ function Week({ today }: { today: string }) {
         entries.length === 0 ? <p>Nema obveza za odabrani dan.</p> :
         entries.slice(0, 3).map((item, index) => <a className={ui.event} key={index} title={metaText(item)} href={appHref(base, item.kind === "assignment_due" && item.assignmentId ? taskPaths(item.assignmentId).fastPath : itemHref(item))}>
           <time dateTime={item.at}>{timeText(item.at)}</time>
-          <span>{item.title}</span>
+          <span>{item.title}<small>{item.courseName ?? metaText(item)}</small></span>
         </a>)}
       {entries && entries.length > 3 && <a href={fullDay}>Sve obveze ({entries.length})</a>}
     </div>
-  </section>;
+  </DashboardSection>;
 }
 
 const digits = (n: number | null) => n === null ? "–" : String(n).padStart(2, "0");
@@ -96,7 +99,7 @@ export function UpcomingDeadlines({ courses, now }: Courses & { now: number }) {
         <small>{due[0] ? due[0].task.title + ", " + relativeDateTime(due[0].task.dueAt, now) : "Nema novih rokova"}</small></span>
         <i aria-hidden="true">⌄</i>
       </summary>
-      {due.slice(0,3).map(({course,task}) => <a className={ui.choice} key={task.id} href={appHref(base, taskPaths(task.id).fastPath)}>
+      {due.slice(0,3).map(({course,task}) => <a className={ui.choice} key={course.id + ":" + task.id} href={appHref(base, taskPaths(task.id).fastPath)}>
         {course.name}, {task.title} <time dateTime={task.dueAt}>{relativeDateTime(task.dueAt, now)}</time>
       </a>)}
       <a className={ui.choice} href={appHref(base, calendar)}>Otvori kalendar</a>
@@ -174,8 +177,7 @@ function Priorities({ courses }: Courses) {
     <b>01</b><span>Dnevnik za potpis<small>{p.organisationName}</small></span><i aria-hidden="true">→</i></a>;
   const rows = review?.rows ?? [];
   const remaining = Math.max(0, rows.length - 1) + Math.max(0, waiting.length - 1);
-  return <section aria-label="Na redu">
-    <div className={ui.line}><h2>Na redu</h2><small>Danas</small></div>
+  return <DashboardSection label="Na redu" title="Na redu" action={<small>Danas</small>}>
     {rows[0] && work(rows[0])}
     {requests?.length ? <a className={ui.row} href={inbox}><b>{digits(requests.length)}</b>
       <span>{requests.length === 1 ? "Zahtjev za mentorstvo" : "Zahtjevi za mentorstvo"}<small>{requests[0]?.studentName || "Pregled zahtjeva studenata"}</small></span><i aria-hidden="true">→</i></a> : null}
@@ -195,21 +197,19 @@ function Priorities({ courses }: Courses) {
       {journals?.incomplete && <a className={ui.choice} href={journalHref}>Otvori dnevnike prakse</a>}
       <button className="btn secondary small" type="button" disabled={busy || checking} onClick={() => retry(n => n + 1)}>Pokušaj ponovno</button>
     </div>}
-  </section>;
+  </DashboardSection>;
 }
 
 export function TeacherDashboard({ courses, now }: Courses & { now: number }) {
-  return <>
-    <div className={ui.layout}>
-      <Priorities courses={courses} />
-      <Week today={todayOf(now)} />
-    </div>
-    {courses.length > 0 && <div className={ui.line}>
-      <h2>Kolegiji <b>{courses.length}</b></h2>
-      <div className={ui.legend}><span>Predano</span><span>U pisanju</span><span>Nije započelo</span></div>
-    </div>}
-    {courses.map(course => <CourseRow key={course.id} course={course} now={now} />)}
-  </>;
+  return <div className={ui.layout}>
+    <Priorities courses={courses} />
+    {courses.length > 0 && <DashboardSection className={ui.catalogue} label="Kolegiji"
+      title={<>Kolegiji <b>{courses.length}</b></>}
+      action={<div className={ui.legend}><span>Predano</span><span>U pisanju</span><span>Nije započelo</span></div>}>
+      {courses.map(course => <CourseRow key={course.id} course={course} now={now} />)}
+    </DashboardSection>}
+    <Week today={todayOf(now)} />
+  </div>;
 }
 
 /** Only visible groups read a summary. Stop checking flags at the first non-practice task.
