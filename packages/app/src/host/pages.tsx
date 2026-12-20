@@ -22,6 +22,7 @@ import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
 import { courseCopyPath } from "./teacher/course-copy/model";
 import { courseRulesMessages } from "./teacher/course-rules/messages.hr";
 import { courseRulesPath } from "./teacher/course-rules/model";
+import { isvuGradesMessages } from "./teacher/isvu-grades/messages.hr";
 import { CourseTasks, InterruptedPublish } from "./teacher/assignment-facts/AssignmentFacts";
 import { assignmentCardMessages as card } from "./teacher/assignment-card/messages.hr";
 import { TeacherPage, type TeacherRead } from "./teacher/shell/TeacherPage";
@@ -148,6 +149,9 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
           extra={(c) => <>
             <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {courseRulesMessages.cardLink}
+            </a></div>
+            <div className="acts"><a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(c.id)}/izvoz-ocjena-u-isvu`)} aria-label={isvuGradesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
+              {isvuGradesMessages.cardLink}
             </a></div>
             {c.assignments.length > 0 && <div className="acts"><a className={desk.open} href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
               {courseCopyMessages.cardLink}

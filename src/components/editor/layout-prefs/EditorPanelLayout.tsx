@@ -58,9 +58,11 @@ export type EditorPanelLayoutProps = {
   leftSections?: LeftSections;
   rightSections?: RightSections;
   renderWork?: (closeDrawer: () => void) => ReactNode;
+  /** Only these right tabs may show, whatever the person keeps (the teacher's live view has no Pomoćnik). */
+  rightGroups?: readonly PanelGroup[];
 };
 
-export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork }: EditorPanelLayoutProps) {
+export function EditorPanelLayout({ header, headerNote, tools, focusInTools = false, toolsInHeader = false, readOnly = false, status, title, aboveTitle, children, leftSections, rightSections, renderWork, rightGroups: allowed }: EditorPanelLayoutProps) {
   const merged = toolsInHeader && tools != null;
   const student = merged && leftSections?.workTitle != null;
   const panelQuery = student ? workPanelQuery : genericPanelQuery;
@@ -299,7 +301,7 @@ export function EditorPanelLayout({ header, headerNote, tools, focusInTools = fa
     setRevealedGroups((groups) => groups.includes(requestedGroup) ? groups : [...groups, requestedGroup]);
   }, [requestedGroup, prefs.right]);
   const retainedGroups = [...shownGroups, ...revealedGroups.filter((group) => !shownGroups.includes(group))];
-  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null);
+  const available = availableWorkPanels(retainedGroups, requestedGroup, requestedGroup !== null).filter((group) => !allowed || allowed.includes(group));
   const rightGroups = docked && narrowPanel ? [...available].sort((a, b) => sheetOrder.indexOf(a) - sheetOrder.indexOf(b)) : available;
   const right = withDensity("right", <RightPanel layout={rightLayout} sections={sections} drawer={narrowPanel} sheet={docked && narrowPanel} groups={rightGroups}
     selection={rightLayout === "b" ? contextView : selection} onSelect={rightLayout === "b" ? setContextView : setSelection}

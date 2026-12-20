@@ -29,7 +29,10 @@ describe("RubricCard", () => {
     const titles = [...host.querySelectorAll("[data-testid=rubric-criterion] > strong")].map((e) => e.textContent);
     expect(titles).toEqual(["Struktura", "Tema"]); // order of the answer, not sorted
     expect(host.querySelectorAll("[data-testid=rubric-criterion] li")).toHaveLength(6);
-    expect(host.textContent).toContain(t.noDescriptor);
+    // A level without a description shows its label alone, with no placeholder text.
+    const bare = [...host.querySelectorAll("[data-testid=rubric-criterion] li")].filter((li) => li.querySelectorAll("span").length === 1);
+    expect(bare.length).toBeGreaterThan(0);
+    expect(host.textContent).not.toContain("Bez opisa");
     expect(host.querySelector("[data-testid=rubric-criteria]")?.textContent).not.toMatch(/bod|%|zbroj/i);
   });
   it("loading, unavailable (with a retry that reads again), empty and not found are different states", async () => {
