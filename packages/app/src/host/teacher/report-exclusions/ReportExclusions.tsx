@@ -35,18 +35,20 @@ export default function ReportExclusions({ documentId, canEdit = false, port = d
   const [list, setList] = useState<ExclusionsRead | null>(null);
   const [candidates, setCandidates] = useState<CandidatesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // A new work starts from nothing; a refresh of the same work keeps what is drawn, so no message is lost to a remount.
+  useEffect(() => { setList(null); setCandidates(null); }, [documentId]);
   useEffect(() => {
     let active = true;
-    setList(null);
     void port.list(documentId).then((read) => { if (active) setList(read); });
     return () => { active = false; };
   }, [port, documentId, attempt]);
+  const wanted = canEdit || (list?.kind === "ready" && list.exclusions.length > 0);
   useEffect(() => {
-    if (!canEdit && !(list?.kind === "ready" && list.exclusions.length > 0)) return undefined;
+    if (!wanted) return undefined;
     let active = true;
     void port.candidates(documentId).then((read) => { if (active) setCandidates(read); });
     return () => { active = false; };
-  }, [port, documentId, canEdit, attempt, list]);
+  }, [port, documentId, wanted, attempt]);
   const refresh = useCallback(() => setAttempt((n) => n + 1), []);
   return (
     <ReportExclusionsView list={list} candidates={candidates} canEdit={canEdit} level={level} panel={panel} onRetry={refresh}
@@ -63,6 +65,7 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
   level?: 2 | 3; panel?: boolean;
 }) {
   const region = useRegion("hr");
+  const [notice, setNotice] = useState<string | null>(null);
   const Heading = level === 2 ? "h2" : "h3";
   const panelClass = panel ? "sec-panel" : undefined;
   if (list === null || list.kind === "signedOut" || list.kind === "notFound") return null;
@@ -76,6 +79,8 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
   }
   const list_: readonly Exclusion[] = list.exclusions;
   if (list_.length === 0 && !canEdit) return null;
+  const exclude: typeof onExclude = async (c, r, x) => { const o = await onExclude(c, r, x); setNotice(o === "ok" ? t.done : null); return o; };
+  const restore: typeof onRestore = async (id, x) => { const o = await onRestore(id, x); setNotice(o === "ok" ? t.restoredDone : null); return o; };
   const pool = candidates?.kind === "ready" ? candidates.candidates : [];
   const rows = exclusionRows(list_, labelMap(pool), region);
   return (
@@ -86,10 +91,11 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
       {rows.length === 0 ? <p data-report-exclusions-none>{t.none}</p> : (
         <DataTable caption={t.historyCaption} columns={COLUMNS} rows={rows} rowKey={(row) => row.exclusionId} empty={t.none} />
       )}
+      {notice !== null && <p role="status" data-report-exclusions-notice>{notice}</p>}
       {canEdit && (
         <>
-          <RestoreList exclusions={list_} rows={rows} onRestore={onRestore} />
-          <ExcludeForm candidates={candidates} active={activeKeys(list_)} onExclude={onExclude} />
+          <RestoreList exclusions={list_} rows={rows} onRestore={restore} />
+          <ExcludeForm candidates={candidates} active={activeKeys(list_)} onExclude={exclude} />
         </>
       )}
     </section>
@@ -103,7 +109,6 @@ function RestoreList({ exclusions, rows, onRestore }: {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const active = exclusions.filter((e) => e.restoration === null);
   if (active.length === 0) return null;
   const submit = async (id: string) => {
@@ -112,14 +117,14 @@ function RestoreList({ exclusions, rows, onRestore }: {
     setBusy(true);
     const outcome = await onRestore(id, check.text);
     setBusy(false);
-    if (outcome === "ok") { setOpen(null); setText(""); setError(null); setDone(true); return; }
+    if (outcome === "ok") { setOpen(null); setText(""); setError(null); return; }
     setError(outcome === "conflict" ? t.conflict : MESSAGES[outcome]);
   };
   return (
     <div data-report-exclusions-restore>
       {active.map((e) => (
         <div key={e.exclusionId}>
-          <Button tone="secondary" disabled={busy} onClick={() => { setOpen(open === e.exclusionId ? null : e.exclusionId); setError(null); setDone(false); }}
+          <Button tone="secondary" disabled={busy} onClick={() => { setOpen(open === e.exclusionId ? null : e.exclusionId); setText(""); setError(null); }}
             aria-label={`${t.restore}: ${rows.find((r) => r.exclusionId === e.exclusionId)?.item ?? ""}`}>{t.restore}</Button>
           {open === e.exclusionId && (
             <form onSubmit={(event) => { event.preventDefault(); void submit(e.exclusionId); }}>
@@ -130,7 +135,6 @@ function RestoreList({ exclusions, rows, onRestore }: {
           )}
         </div>
       ))}
-      {done && <p role="status">{t.restoredDone}</p>}
     </div>
   );
 }
@@ -144,7 +148,6 @@ function ExcludeForm({ candidates, active, onExclude }: {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
   if (candidates === null) return null;
   if (candidates.kind !== "ready") return <p className="note" role="alert" data-report-exclusions-candidates="unavailable">{t.unavailable}</p>;
   // An item with an active exclusion is not offered again (the server answers 409); a restored one is.
@@ -156,10 +159,10 @@ function ExcludeForm({ candidates, active, onExclude }: {
     const message = candidate === undefined ? t.needItem : reason === "" ? t.needReason
       : !check.ok ? (check.error === "empty" ? t.needText : check.error === "tooLong" ? t.tooLong : t.badChars) : null;
     if (message !== null || candidate === undefined || !check.ok) { setError(message); return; }
-    setBusy(true); setDone(false);
+    setBusy(true);
     const outcome = await onExclude(candidate, reason as ExclusionReason, check.text);
     setBusy(false);
-    if (outcome === "ok") { setKey(""); setReason(""); setText(""); setError(null); setDone(true); return; }
+    if (outcome === "ok") { setKey(""); setReason(""); setText(""); setError(null); return; }
     setError(MESSAGES[outcome]);
   };
   return (
@@ -172,7 +175,6 @@ function ExcludeForm({ candidates, active, onExclude }: {
       <TextArea label={t.textLabel} hint={t.textHint} value={text} onChange={(event) => setText(event.currentTarget.value)} busy={busy} />
       {error !== null && <p className="note" role="alert" data-report-exclusions-error>{error}</p>}
       <Button type="submit" disabled={busy}>{t.exclude}</Button>
-      {done && <p role="status">{t.done}</p>}
     </form>
   );
 }

@@ -27,7 +27,7 @@ describe("ReportExclusions mounted", () => {
   };
   const submit = async (form: Element) => { await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }); };
 
-  it("a reader who cannot write only reads the record and never asks for the candidates", async () => {
+  it("a reader who cannot write only reads the record and never writes", async () => {
     const { port, calls } = fakePort();
     const host = await mount(port, false);
     expect(host.textContent).toContain(t.heading);
@@ -90,5 +90,45 @@ describe("ReportExclusions mounted", () => {
     await type(form.querySelector("textarea")!, "Greška, vraćam.");
     await submit(form);
     expect(calls.find((c) => c[0] === "restore")!.slice(1)).toEqual([DOCUMENT, ACTIVE.exclusionId, "Greška, vraćam."]);
+  });
+
+  const fill = async (host: HTMLElement) => {
+    const form = host.querySelector("[data-report-exclusions-form]")!;
+    const [item, reason] = Array.from(form.querySelectorAll("select"));
+    await type(item!, item!.options[1]!.value);
+    await type(reason!, "other");
+    await type(form.querySelector("textarea")!, "Razlog.");
+    await submit(form);
+  };
+
+  it("the message of a success stays after the record is read again, and the section is not remounted", async () => {
+    let reads = 0;
+    const { port } = fakePort({ list: async () => { reads += 1; return { kind: "ready", exclusions: [ACTIVE] }; } });
+    const host = await mount(port, true);
+    const section = host.querySelector("[data-report-exclusions]");
+    await fill(host);
+    expect(reads).toBe(2);
+    expect(host.querySelector("[data-report-exclusions]")).toBe(section);
+    expect(host.querySelector("[data-report-exclusions-notice]")?.textContent).toBe(t.done);
+  });
+
+  it("a 409 shows the honest message and keeps it after the record is read again", async () => {
+    let reads = 0;
+    const { port } = fakePort({ exclude: async () => "conflict", list: async () => { reads += 1; return { kind: "ready", exclusions: [ACTIVE] }; } });
+    const host = await mount(port, true);
+    await fill(host);
+    expect(reads).toBe(2);
+    expect(host.querySelector("[data-report-exclusions-error]")?.textContent).toBe(t.conflict);
+  });
+
+  it("the text of a restoration does not carry over to another exclusion", async () => {
+    const second = { ...ACTIVE, exclusionId: "99999999-2222-4333-8444-555555555555" };
+    const { port } = fakePort({ list: async () => ({ kind: "ready", exclusions: [ACTIVE, second] }) });
+    const host = await mount(port, true);
+    const buttons = () => Array.from(host.querySelectorAll<HTMLButtonElement>("[data-report-exclusions-restore] > div > button"));
+    await act(async () => { buttons()[0]!.click(); });
+    await type(host.querySelector("[data-report-exclusions-restore] textarea")!, "Za prvu.");
+    await act(async () => { buttons()[1]!.click(); });
+    expect(host.querySelector<HTMLTextAreaElement>("[data-report-exclusions-restore] textarea")!.value).toBe("");
   });
 });

@@ -24,7 +24,7 @@ export type ExclusionsPort = {
 };
 
 const failed = (status: number | null): "signedOut" | "notFound" | "unavailable" =>
-  status === 401 ? "signedOut" : status === 404 ? "notFound" : "unavailable";
+  status === 401 ? "signedOut" : status === 404 || status === 403 ? "notFound" : "unavailable";
 
 function outcomeOf(result: { readonly ok: boolean; readonly status: number | null }, success: number): ActionOutcome {
   if (result.ok) return result.status === success ? "ok" : "unavailable";

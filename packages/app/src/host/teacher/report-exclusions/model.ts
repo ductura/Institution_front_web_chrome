@@ -70,9 +70,9 @@ export type ExclusionRow = {
 
 /** The history in the server's order; a restoration stays on the row of its exclusion, nothing is deleted. */
 export function exclusionRows(exclusions: readonly Exclusion[], labels: ReadonlyMap<string, string>, stamp: Stamp = DEFAULT_STAMP): readonly ExclusionRow[] {
-  return exclusions.map((e, index) => ({
+  return exclusions.map((e) => ({
     exclusionId: e.exclusionId,
-    item: labels.get(targetKey(e.target)) ?? fallbackLabel(e.target, index),
+    item: labels.get(targetKey(e.target)) ?? fallbackLabel(e.target),
     reason: reasonLabel(e.reason),
     text: e.text,
     excluded: t.excludedBy(actorLabel(e.excludedBy), stamp.dateTime(e.excludedAt)),
@@ -83,10 +83,8 @@ export function exclusionRows(exclusions: readonly Exclusion[], labels: Readonly
 
 const markLabel = (kind: string): string => (kind === "unknown_input" || kind === "pasted_unknown" ? originText.kindPastedUnknown : kindLabel(kind as OriginKind));
 
-function fallbackLabel(target: ExclusionTarget, index: number): string {
-  return target.kind === "origin_segment"
-    ? t.targetRange(originText.kindPastedUnknown, 1, target.start + 1, target.end)
-    : t.targetMatch(index + 1);
+function fallbackLabel(target: ExclusionTarget): string {
+  return target.kind === "origin_segment" ? t.targetRangeEarlier(target.start + 1, target.end) : t.targetMatchGone;
 }
 
 type RangeIn = { readonly blockId: string; readonly start: number; readonly end: number; readonly kind: string };

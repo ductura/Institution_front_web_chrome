@@ -24,6 +24,9 @@ export const exclusionText = {
   unknownName: "Nepoznato ime",
   targetRange: (kind: string, block: number, from: number, to: number) => `${kind}, odlomak ${block}, znakovi ${from} do ${to}`,
   targetMatch: (n: number) => `Podudaranje s odgovorom pomoćnika, nalaz ${n}`,
+  // A stored item that is not among today's candidates (an earlier version, or the read failed): no kind or number is invented.
+  targetRangeEarlier: (from: number, to: number) => `Raspon iz ranije verzije rada, znakovi ${from} do ${to}`,
+  targetMatchGone: "Nalaz podudaranja koji više nije u izvještaju",
   unavailable: "Isključenja trenutačno nije moguće učitati. Pokušajte ponovno; izvještaj time nije zahvaćen.",
   retry: "Pokušaj ponovno",
   // Teacher form.

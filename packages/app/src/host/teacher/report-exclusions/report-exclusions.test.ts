@@ -24,7 +24,7 @@ describe("model", () => {
       { blockId: BLOCK, start: 0, end: 9, kind: "typed" },
       { blockId: BLOCK, start: 10, end: 48, kind: "pasted_known" },
     ], [{ segmentRef: "seg-1", messageId: MESSAGE }]);
-    expect(out.map((c) => c.label)).toEqual(["Zalijepljeno, odlomak 1, znakovi 11 do 48", "Podudaranje s odgovorom pomoćnika, nalaz 1"].map((l, i) => (i === 0 ? out[0]!.label : l)));
+    expect(out.map((c) => c.label)).toEqual(["Zalijepljeno, podrijetlo poznato, odlomak 1, znakovi 11 do 48", "Podudaranje s odgovorom pomoćnika, nalaz 1"]);
     expect(out[0]!.target).toEqual({ kind: "origin_segment", revision: 3, blockId: BLOCK, start: 10, end: 48 });
     expect(candidatesOf(null, [{ blockId: BLOCK, start: 0, end: 9, kind: "pasted_known" }], [])).toEqual([]);
   });
@@ -37,6 +37,12 @@ describe("model", () => {
     expect(rows[1]!.excluded).not.toContain("null");
     expect(rows[1]).toMatchObject({ active: false });
     expect(rows[1]!.restored).toContain("Ipak nije citat.");
+  });
+
+  it("names an item that is not among today's candidates without inventing a kind, a block or a number", () => {
+    const rows = exclusionRows([ACTIVE, RESTORED], new Map());
+    expect(rows[0]!.item).toBe("Raspon iz ranije verzije rada, znakovi 11 do 48");
+    expect(rows[1]!.item).toBe("Nalaz podudaranja koji više nije u izvještaju");
   });
 
   it("holds the text to what the server takes: required, NFC, 2000 characters, no control character", () => {
@@ -71,6 +77,7 @@ describe("port", () => {
     const status = (code: number) => exclusionsPort({ baseUrl: ORIGIN, fetchImpl: transport(() => new Response("{}", { status: code })) }).list(DOCUMENT);
     expect(await status(401)).toEqual({ kind: "signedOut" });
     expect(await status(404)).toEqual({ kind: "notFound" });
+    expect(await status(403)).toEqual({ kind: "notFound" });
     expect(await status(500)).toEqual({ kind: "unavailable" });
     const fetchImpl = transport(() => new Error("offline"));
     expect(await exclusionsPort({ baseUrl: ORIGIN, fetchImpl }).list(DOCUMENT)).toEqual({ kind: "unavailable" });
