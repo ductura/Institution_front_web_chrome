@@ -7,7 +7,7 @@ import { signInHref } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
 import { appHref } from "@/components/shell/nav";
 import type { TeacherCourse, TeacherCoursesRead } from "@/components/teacher/teacher-courses-read";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import { leafOf } from "../../student/home/taskCard";
 import styles from "./course-copy.module.css";
@@ -70,6 +70,7 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
   source: TeacherCourse; targets: readonly TeacherCourse[]; session: CopySession; port: CourseCopyPort;
   href: (path: string) => string; showSignedOut: () => void;
 }) {
+  const region = useRegion("hr");
   const storageKey = pendingCopyKey(session, source.id);
   const [stored] = useState(() => readPendingCopy(storageKey));
   const recovered = stored.kind === "pending" ? stored.draft : null;
@@ -93,7 +94,7 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
     const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
     return (
       <TaskCard key={task.id} as="li" slot={i % 6} title={task.title} leaf={next === null ? null : leafOf(next)}
-        meta={t.dueLine(formatDateTimeHr(task.dueAt), next === null ? t.noDate : formatDateTimeHr(next))} />
+        meta={t.dueLine(region.deadline(task.dueAt), next === null ? t.noDate : region.deadline(next))} />
     );
   };
   const locked = pending !== null || storageBlocked;

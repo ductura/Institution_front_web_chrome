@@ -43,7 +43,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   { call?: () => StudentMentorshipCall; keyDates?: () => KeyDatesCall; openedBy?: () => OpenedCall; substitutions?: () => SubstitutionCall }) {
   const { base } = useHost();
   const region = useRegion("hr");
-  const formatDateHr = (iso: string): string => region.date(iso) || iso;
+  const shownDate = (iso: string): string => region.date(iso) || iso;
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, "/student/zahtjev-za-mentorstvo");
   const [read, setRead] = useState<MentorshipRead | null>(null);
@@ -137,8 +137,8 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
                 </Tag>
                 <br />
                 <span>
-                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", formatDateHr(request.requestedAt))}
-                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", formatDateHr(request.endedAt))}`}
+                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", shownDate(request.requestedAt))}
+                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", shownDate(request.endedAt))}`}
                 </span>
                 {canRetarget(request) && (
                   <>
@@ -181,7 +181,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
                 <strong>{t.mine.mentor.replace("{type}", t.workTypes[o.workType]).replace("{name}", nameText(o.mentorName) ?? t.teacherUnnamed)}</strong>
                 {o.readAt === null && <>{" "}<Tag tone="accent">{t.mine.openedNew}</Tag></>}
                 <br />
-                <span>{t.mine.openedOn.replace("{date}", formatDateHr(o.createdAt))}</span>
+                <span>{t.mine.openedOn.replace("{date}", shownDate(o.createdAt))}</span>
                 {o.topic !== null && <><br /><span>{t.mine.openedTopic.replace("{topic}", o.topic)}</span></>}
               </li>
             ))}
@@ -189,7 +189,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
               <li key={request.requestId} data-testid="my-mentorship">
                 <strong>{t.mine.mentor.replace("{type}", t.workTypes[request.workType]).replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</strong>
                 <br />
-                <span>{t.mine.openedOn.replace("{date}", formatDateHr(request.endedAt ?? request.requestedAt))}</span>
+                <span>{t.mine.openedOn.replace("{date}", shownDate(request.endedAt ?? request.requestedAt))}</span>
               </li>
             ))}
           </ul>
