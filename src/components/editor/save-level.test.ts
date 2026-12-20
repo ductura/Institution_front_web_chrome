@@ -44,9 +44,9 @@ describe("ED-01c: save level (NF2-P2 a)", () => {
 
 describe("ED-01c: what waits to be sent (NF2-P2 b, c)", () => {
   it("counts the changes in Croatian", () => {
-    expect(waitingText(1)).toBe("čeka slanje: 1 izmjena");
-    expect(waitingText(3)).toBe("čeka slanje: 3 izmjene");
-    expect(waitingText(5)).toBe("čeka slanje: 5 izmjena");
+    expect(waitingText(1)).toBe("čeka vezu: 1 izmjena");
+    expect(waitingText(3)).toBe("čeka vezu: 3 izmjene");
+    expect(waitingText(5)).toBe("čeka vezu: 5 izmjena");
     expect(reconnectText(1)).toBe("Šalje se 1 izmjena.");
     expect(reconnectText(2)).toBe("Šalje se 2 izmjene.");
     expect(reconnectText(null)).toBe("Šalje se tekst s ovog uređaja.");
