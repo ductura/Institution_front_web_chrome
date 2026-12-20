@@ -21,7 +21,7 @@ import { OglNote, oglStyles } from "@/components/editor/ogl-dialog/parts";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { reviewMessagesHr as t } from "./messages.hr";
-import { readReviewDoc } from "./model";
+import { findingRange, readReviewDoc } from "./model";
 import { inScope, validScope, WHOLE_WORK, type Scope } from "./scope";
 import { useChecksOf } from "./use-checks";
 import { ACTION_GO, ACTION_IGNORE, digestText, detailOf, scopeLine, summaryLine, type DigestExtras } from "./view";
@@ -43,7 +43,10 @@ export function jumpTo(editor: Editor, finding: Finding): boolean {
   if (editor.isDestroyed) return false;
   const pos = finding.blockId ? blockPosition(editor.state.doc, finding.blockId) : finding.pos < editor.state.doc.content.size ? finding.pos : null;
   if (pos === null) return false;
-  editor.chain().setTextSelection(pos + 1).scrollIntoView().run();
+  const block = editor.state.doc.nodeAt(pos);
+  if (!block) return false;
+  const range = findingRange(block, pos, finding);
+  editor.chain().setTextSelection(range ?? pos + 1).scrollIntoView().run();
   editor.view.focus();
   return true;
 }

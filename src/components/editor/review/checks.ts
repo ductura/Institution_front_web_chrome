@@ -51,6 +51,8 @@ export type Finding = {
   readonly chapter: number;
   /** The words of the text the finding is about, shortened. */
   readonly excerpt: string;
+  /** Offset of an exact match within the review block, including citation marks. */
+  readonly offset?: number;
   /** What exactly was found (a number, a word, a count); empty when the kind says it all. */
   readonly note: string;
   /** Kind and the first 40 characters of the excerpt: what "nije greška" remembers. */
@@ -106,13 +108,13 @@ const shorten = (text: string, max = 80) => {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 };
 
-type Hit = { readonly excerpt: string; readonly note?: string };
+type Hit = { readonly offset?: number; readonly excerpt: string; readonly note?: string };
 
 const hasSource = (sentence: string, next: string | undefined) =>
   sentence.includes(CITATION_MARK) || /\([^()]*\d{4}[^()]*\)/u.test(sentence) || (next !== undefined && /^(?:isto|ibid)/iu.test(next));
 
 function matches(text: string, pattern: RegExp): Hit[] {
-  return [...text.matchAll(pattern)].map((m) => ({ excerpt: shorten(text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 20)), note: m[0] }));
+  return [...text.matchAll(pattern)].map((m) => ({ excerpt: shorten(text.slice(Math.max(0, m.index - 20), m.index + m[0].length + 20)), note: m[0], offset: m.index }));
 }
 
 const BLOCK_CHECKS: Readonly<Partial<Record<CheckId, (block: ReviewBlock) => Hit[]>>> = {
@@ -338,6 +340,7 @@ export function runChecks(doc: ReviewDoc, enabled: readonly string[] | null, opt
     seen.set(base, n + 1);
     return {
       id: `${base}:${n}`, kind, severity: kind === "hole" ? "required" : "advisory", block: index, blockId: block.id,
+      ...(hit.offset !== undefined ? { offset: hit.offset } : {}),
       pos: block.pos, chapter: block.chapter, excerpt: hit.excerpt, note: hit.note ?? "", key: `${kind}|${hit.excerpt.slice(0, 40)}`,
     };
   });
