@@ -240,7 +240,10 @@ test("the anchored comment is shown after the server confirms and returns it", a
     await form.getByRole("textbox", { name: comments.newTitle, exact: true }).fill(comment);
     await form.getByRole("button", { name: comments.newSubmit }).click();
     await expect(form.getByRole("button", { name: comments.newSubmitting })).toBeVisible();
-    await expect(page.getByText(comments.empty)).toBeVisible();
+    // While the composer is open, the empty prompt is hidden. No thread exists until the server confirms.
+    await expect(form.getByRole("textbox", { name: comments.newTitle, exact: true })).toHaveValue(comment);
+    await expect(page.getByText(comments.empty)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: comments.title, exact: true }).getByRole("article")).toHaveCount(0);
   } finally {
     finish();
   }
