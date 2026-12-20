@@ -210,8 +210,6 @@ for (const theme of ["dark", "light"] as const) {
   test(`sample manuscript is the new and started work standard (${theme})`, async ({ page }, info) => {
     test.setTimeout(120_000);
     await keepTheme(page, theme);
-    // ED-PAPIR-WORD: the A4 page is the default view; the sample's sheet is the paper view ("2", the earlier default), which this compares.
-    await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
     const calls = await institution(page, "not_started");
     await sample(page, theme);
     const reference = new Map<number, Measures>();
@@ -308,6 +306,7 @@ test("numbered paper keeps the introduction and its first paragraph together on 
   test.setTimeout(120_000);
   await institution(page, "in_progress");
   await page.addInitScript(() => {
+    localStorage.setItem("ductura:editor:paged", "1");
     localStorage.setItem("ductura.theme", "dark");
     localStorage.setItem("ductus.sheetTheme", "light");
   });

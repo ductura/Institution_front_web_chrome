@@ -160,7 +160,8 @@
   .bar.one { grid-template-columns: max-content minmax(0, 1fr) max-content; }
   .one .named { display: none; }
 }
-@media (max-width: 760px) {
+/* At 641 px and above the regular save chip already shows the cloud. */
+@media (max-width: 640px) {
   .one .cloud { display: inline-flex; align-items: center; justify-content: center; inline-size: 30px; block-size: 32px; color: var(--ink-3); }
   .one .cloud[data-cloud="ok"] { color: var(--synced); }
   .one .cloud[data-cloud="err"] { color: var(--error); }
@@ -184,12 +185,11 @@
 .phoneLabel { display: none; }
 @media (max-width: 640px) {
   .one .mark { gap: 4px; min-width: 32px; min-height: 40px; }
-  .one .wordmark { display: inline; font-family: var(--ff-manuscript); font-size: 24px; font-weight: 500; line-height: 1; letter-spacing: -.048em; color: var(--ink); padding-top: 5px; }
+  .one .wordmark { display: inline; color: var(--ink); }
   .one .fullLabel { display: none; }
   .one .phoneLabel { display: inline-flex; align-items: center; gap: 6px; }
 }
 @media (max-width: 380px) {
-  .one .wordmark { font-size: 21px; }
   .one .acts .pri > svg { display: none; }
 }
 
@@ -222,8 +222,8 @@
 
 /* STUD-3: the package's top bar (editor.css `#head`, `.logoArea`, `.brand`, `nav.tabs`, `.headActions`): logo, the three
    modes, then our title with its deadline, then Spremljeno, a rule, Fokus, Mentor and the gold submit button. */
-.brand { gap: 8px; font: 500 30px / 1 var(--ff-manuscript); letter-spacing: -.048em; }
-.wordmark { padding-top: 4px; }
+.brand { gap: 8px; min-height: 40px; font: 500 30px / 1 Newsreader, var(--ff-manuscript); }
+.wordmark { padding-top: 4px; letter-spacing: -.048em; }
 @media (min-width: 641px) and (max-width: 1050px) { .one .brand .wordmark { display: none; } }
 .tabs { display: none; }
 .bar.one:has(> .center:empty) { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; grid-template-areas: "lead tabs center group"; column-gap: 30px; }
@@ -284,7 +284,7 @@
   .one .rule { display: none; }
 }
 
-/* Draft comments are in Prikaz on phones. A submitted snapshot has no writing
+/* Draft comments are in the phone dock. A submitted snapshot has no writing
    toolbar, so keep its preview button accessible beside replay. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }
@@ -353,8 +353,19 @@
 .chipBtn:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 1px; }
 /* ED-OGL-1: the sample's mobile.css head: brand 1.55rem from 1090 px, 1.32rem from 382 px; the role button keeps its eye only from 920 px (.role span). */
 @media (max-width: 1090px) { .one .wordmark { font-size: 1.55rem; } }
+@media (max-width: 640px) { .one .wordmark { font-size: 1.5rem; } }
 @media (max-width: 920px) { .one .roleBtn > span { display: none; } .one .roleBtn { padding-inline: 7px; } }
 @media (max-width: 382px) { .one .wordmark { font-size: 1.32rem; } }
+
+/* Both roles use the same replay target when the tabs fold away. */
+@media (max-width: 760px) {
+  .one .endNarrow > a[data-student-replay="work"] {
+    box-sizing: border-box; width: 44px; height: 44px; border: 0; border-radius: 9px;
+    color: var(--accent); background: color-mix(in srgb, currentColor 6%, transparent); box-shadow: none;
+  }
+  .one .endNarrow > a[data-student-replay="work"] svg { width: 18px; height: 18px; }
+  .one .endNarrow > a[data-student-replay="work"]:hover { background: var(--hover); }
+}
 
 /* Keep the compact tab layout on tablets. */
 @media (min-width: 1201px) {

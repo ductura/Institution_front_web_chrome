@@ -58,3 +58,9 @@ Oznake: **isto** = mora izgledati i ponašati se jednako u oba editora; **namjer
 Dok se piše, Mentor otvara komentare. Nastavnik čita nacrt u istom okviru i može komentirati bez otvaranja studentske sesije pisanja. Privatni alati nastavnika ostaju dostupni na zahtjev. Povratak iz reprodukcije čuva položaj odlomka.
 
 Studentski pretpregled traži učitanu verziju iz potvrde predaje. Nastavnički pregled predaje traži status predaje, potpisanu potvrdu i prepoznatu predanu verziju. Starija predaja ima vlastitu oznaku verzije. Nakon povratka na doradu ranija potvrda ne pretvara novi nacrt u predaju.
+
+## Početni prikaz (12C)
+
+Bez spremljenog odabira otvara se papir oglednog rada s prijelomima stranica. A4 s fakultetskom naslovnicom i neprekinuti prikaz ostaju dostupni u izborniku Prikaz. Odabir je lokalna postavka preglednika i ne mijenja dokument ni izvoz.
+
+Usporedba u editor-draft-parity.spec.ts mjeri oba nacrta prema istom oglednom radu na 11 širina od 320 do 1440 px. Provjerava se položaj papira i naslova, tipografija, boje, zaglavlje, alati i mobilna navigacija. Nastavnik ima alate za čitanje i komentiranje, a student za pisanje i predaju. Broj redaka naslova i podaci o radu ovise o sadržaju.

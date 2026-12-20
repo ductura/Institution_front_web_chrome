@@ -49,7 +49,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   versions?: readonly N11Version[]; sources?: readonly StudioSource[]; selection?: TextAnchor | null;
   onStudioComment?: (id: string, quote: string, body: string, start?: number) => boolean;
 }) {
-  const { base } = useHost();
+  const { base, institution } = useHost();
   const manuscript = useRef<HTMLDivElement>(null);
   const [student, setStudent] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
@@ -144,6 +144,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       {comments != null && <button type="button" aria-label="Dodaj komentar" title="Dodaj komentar" onClick={newComment}>
         <Icon name="chats" /><span>Komentar</span>
       </button>}
+      <span data-toolbar-spacer="" aria-hidden="true" />
       <FocusToolButton />
     </div>
   );
@@ -164,7 +165,10 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           header={<ShellView editable={false} historyAvailable={false}>{header}</ShellView>} headerNote={student ? <p role="status">{t.studentNote}</p> : undefined} status={status}
           leftSections={{ reader: { headings: readerHeadings(outline), jump: (id) => {
             if (manuscript.current) goToHeading(manuscript.current, id);
-          } }, faculty: null, history: timeline }}
+          } }, faculty: institution ? {
+            title: institution, kind: kind ?? undefined, program: context?.course ?? undefined,
+            href: appHref(base, "/nastavnik/moji-kolegiji"),
+          } : null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
           rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
           <div ref={manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>

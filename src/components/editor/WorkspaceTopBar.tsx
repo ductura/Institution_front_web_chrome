@@ -245,7 +245,7 @@ export function WorkspaceTopBarView({
             <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
               title={inert && inertReason ? inertReason : !readOnly ? mentorViewHr.comments : mentorOn ? mentorViewHr.on : mentorViewHr.off}
               aria-label={MODES.mentor} aria-pressed={readOnly && previewAvailable ? mentorOn : undefined} data-mentor-switch="" disabled={inert || (readOnly && !previewAvailable)}
-              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")}><Icon name="eye" />{readOnly ? <span>{MODES.mentor}</span> : MODES.mentor}</button>
+              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")}><Icon name="eye" /><span>{MODES.mentor}</span></button>
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
             {end === null ? null : <span className={styles.endNarrow}>{end}</span>}
           </span>

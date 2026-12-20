@@ -4,6 +4,11 @@
 .mast, .byline { display: none; }
 
 @media screen {
+  /* The default UI and its matching presets use Instrument Sans. Preserve other user-selected families. */
+  :global(html:is([data-face="Ductura"], [data-face="Newsreader"], [data-face="Instrument Sans"])) .frame :global([data-editor-chrome]) {
+    --ff-ui: Instrument, "Segoe UI", sans-serif;
+    font-family: var(--ff-ui);
+  }
   .paper:global(.sheet):not([data-paged]) { --ff-manuscript: Newsreader, Georgia, serif; }
   .frame[data-focus="true"] { --work-paper-width: var(--work-focus-paper-width); }
   /* Use the same screen area before the A4 engine measures the page. Print
