@@ -39,6 +39,7 @@ import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/teacher/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
+import { announcementMessages } from "./host/institution/announcements/messages.hr";
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
@@ -63,6 +64,8 @@ import { infrastructurePermissionMessages } from "./host/operator/infrastructure
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { alarmsMessages } from "./host/operator/alarms/messages.hr";
+import { institutionsMessages } from "./host/operator/institutions/messages.hr";
+import { INSTITUTIONS } from "./host/operator/institutions/path";
 import { eventsMessages } from "./host/operator/events/messages.hr";
 import { consoleLogMessages } from "./host/operator/console-log/messages.hr";
 import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
@@ -311,6 +314,8 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.
   { path: "/ustanova/koristenje-sustava", label: usageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-OBAVIJEST-WEB: the administrator's notice to teachers, students, a year of study or a course (notifications.institution-announcements.post).
+  { path: "/ustanova/obavijesti", label: announcementMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-TRAG-PRISTUPA-WEB: who opened which work and when (institution.work-access.get); reached from the overview's settings links.
   { path: "/ustanova/trag-pristupa", label: workAccessMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.
@@ -342,6 +347,8 @@ export const PAGES: readonly Page[] = [
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },
   // NF-O-POTROSNJA-WEB: seats and use per institution and month; reached from the pilot's measures.
   { path: CONSUMPTION, label: consumptionMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSUMPTION },
+  // NF-O-USTANOVE-WEB: the console of institutions (list, new institution, state of onboarding); the server decides each read and write.
+  { path: INSTITUTIONS, label: institutionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INSTITUTIONS },
   // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's pages: the state of the system, its events and the confirmation by a security key.

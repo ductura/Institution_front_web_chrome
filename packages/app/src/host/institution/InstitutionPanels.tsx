@@ -16,6 +16,7 @@ import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
 import { coverageMessages } from "../lekta/coverage/messages.hr";
 import { teacherImportMessages } from "../admin/isvu/teacher-import/messages.hr";
+import { announcementMessages } from "./announcements/messages.hr";
 import { usageMessages } from "./usage-metrics/messages.hr";
 import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
@@ -105,6 +106,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
     { path: "/ustanova/nova-godina", label: newYearMessages.title },
     { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
+    { path: "/ustanova/obavijesti", label: announcementMessages.title },
     { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
     { path: "/ustanova/trag-pristupa", label: workAccessMessages.title },
     { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },

@@ -8,6 +8,7 @@ import { scheduleQueuedRead } from "../../../../../../src/components/teacher/mer
 import { messagesHr } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { leafOf } from "../../student/home/taskCard";
 import { MerlinCompatibility } from "./MerlinCompatibility";
+import { SyncOverview } from "./SyncOverview";
 import { merlinMessages as text } from "./messages.hr";
 import styles from "./merlin.module.css";
 import {
@@ -34,6 +35,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
   const [status, setStatus] = useState<ExportStatus>({ kind: "none" });
   const [pkg, setPkg] = useState<MerlinPackage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncKey, setSyncKey] = useState(0);
   const pendingKey = useRef<string | null>(null);
   const selectBox = useRef<HTMLDivElement>(null);
 
@@ -49,6 +51,7 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
     if (read.kind === "nepoznato") return setStatus({ kind: "unknown" });
     setPkg(read.pkg);
     setStatus({ kind: "view", view: packageView(read.pkg, now()) });
+    setSyncKey((n) => n + 1);
   }
 
   useEffect(() => {
@@ -163,6 +166,9 @@ export default function Merlin({ assignmentId, data, port, onChoose, focusChoose
           <p>{text.reasonsNote}</p>
         </Card>
       ) : null}
+      {port.readSync === undefined ? null : (
+        <SyncOverview key={assignmentId} assignmentId={assignmentId} read={port.readSync.bind(port)} refreshKey={syncKey} />
+      )}
       <MerlinCompatibility key={assignmentId} />
     </>
   );
