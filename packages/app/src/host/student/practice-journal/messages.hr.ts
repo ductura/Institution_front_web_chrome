@@ -45,6 +45,8 @@ export const practiceJournalText = {
   fieldHours: "Sati",
   fieldText: "Što ste radili",
   fieldTextHint: "Do 4000 znakova.",
+  copyYesterday: "Preuzmi jučerašnji unos",
+  copied: "Jučerašnji unos je stavljen u obrazac. Prilagodite ga i spremite; zapis nastaje tek nakon spremanja.",
   save: "Spremi zapis",
   saving: "Sprema se…",
   cancelCorrection: "Odustani od ispravka",
