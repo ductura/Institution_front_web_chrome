@@ -12,6 +12,7 @@ import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
 import { readSubmitted, type CoursesCall } from "../courses/read";
 import { readReturnsByAssignment, type RevisionCall } from "../submission/revision/contract";
+import { rowRoute } from "../home/model";
 import { homeText } from "../home/messages.hr";
 import { courseSlot } from "../home/desk";
 import { protoDateTime } from "../home/format";
@@ -98,9 +99,17 @@ export function WorkIndex() {
       {read.items.map((item) => {
         const place = placeOf(item.id);
         const delta = place === null ? null : resumeDelta(place);
+        const due = protoDateTime(item.dueAt);
         return (
         <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
-          metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}{delta === null ? null : <span>{`${t.sinceLast} ${deltaText(delta)}`}</span>}</>}
+          metaId={`rad-${item.id}`} meta={<>
+            <span>{item.course}</span>
+            {item.revision && <span>{homeText.revisionState}</span>}
+            {due && <span>{item.revision ? homeText.revisionDue.replace("{due}", due) : `${t.due} ${due}`}</span>}
+            {delta && <span>{`${t.sinceLast} ${deltaText(delta)}`}</span>}
+            {item.previousReceipt && <a href={appHref(base, rowRoute({ id: item.id, kind: "predano" }))}
+              aria-label={`${homeText.previousReceipt}: ${item.title}`}>{homeText.previousReceipt}</a>}
+          </>}
           action={<TaskCardLink href={appHref(base, resumePath(item.id, place))} aria-label={item.revision ? `${homeText.next.revise}: ${item.title}` : t.openFor.replace("{title}", item.title)}
             aria-describedby={`rad-${item.id}`}>{item.revision ? homeText.next.revise : t.open}</TaskCardLink>}
           time={timeLeftOf(item.dueAt, now, timeLabels)} />

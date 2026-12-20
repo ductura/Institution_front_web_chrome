@@ -14,7 +14,7 @@ type AssignmentsBody = {
 };
 type WorkBody = { readonly assignments: readonly { readonly assignmentId: string; readonly workState: string }[] };
 
-export type WorkItem = { readonly id: string; readonly title: string; readonly course: string; readonly dueAt: string; readonly revision?: true };
+export type WorkItem = { readonly id: string; readonly title: string; readonly course: string; readonly dueAt: string; readonly revision?: true; readonly previousReceipt?: true };
 
 export type IndexRead =
   | { readonly kind: "signedOut" }
@@ -47,7 +47,9 @@ export function indexRead(assignments: Answer<AssignmentsBody>, work: Answer<Wor
       const kind = state.workState === "submitted" ? "predano" : "rad";
       if (returned && (state.workState === "in_progress" || state.workState === "submitted") &&
           openRevision({ kind, submitted: submitted?.get(state.assignmentId) ?? null }, returned)) {
-        items.push({ id, title: a.title, course: course.name, dueAt: returned.dueAt ?? "", revision: true });
+        items.push({ id, title: a.title, course: course.name, dueAt: returned.dueAt ?? "", revision: true,
+          // openRevision requires a confirmed timestamp before the return for a submitted state.
+          ...(kind === "predano" ? { previousReceipt: true as const } : {}) });
       } else if (state.workState === "in_progress") {
         items.push({ id, title: a.title, course: course.name, dueAt: effectiveDue(a.dueAt, a.extendedDueAt) });
       }

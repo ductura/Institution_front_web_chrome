@@ -21,6 +21,7 @@ import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
 import { TaskItem } from "./CoursesPages";
+import { PreviousSubmission } from "./PreviousSubmission";
 import { useReturnsFor } from "./useCourseRevisions";
 import { AnnouncementList } from "./AnnouncementList";
 import RequestPanel from "./extension-request/RequestPanel";
@@ -123,6 +124,7 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
         <TaskCardList label={t.tasks}>{assignments.map((a) => a.workState === "returned"
           ? <TaskItem key={a.assignmentId} kind="work" course={null} slot={slot} now={now}
               a={{ id: a.assignmentId, title: a.title, noticeFirst: false, dueAt: a.dueAt }}
+              foot={<PreviousSubmission task={a} returnedAt={returns.get(a.assignmentId.toLowerCase())?.createdAt} />}
               revision={returns.get(a.assignmentId.toLowerCase()) ?? { dueAt: null }} />
           : <TaskRow key={a.assignmentId} a={a} slot={slot} now={now} />)}</TaskCardList>
       )}
