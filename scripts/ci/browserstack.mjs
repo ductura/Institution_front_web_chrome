@@ -353,7 +353,18 @@ try {
     const mark = step => { stage = step; };
     await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
     if (teacherOnly) {
-      await checkTeacher({ ...actions, execute, until,
+      await checkTeacher({ ...actions, execute, until, mark,
+        tapButton: async (selector, label) => {
+          mark('teacher native ' + label);
+          const hit = await nativeControls(async ({ visible, click }) => {
+            const id = await visible('type == "XCUIElementTypeButton" AND label == "' + label + '"');
+            if (!id) return false;
+            await click(id);
+            return true;
+          });
+          if (!hit) await actions.tap(selector);
+          console.log('Teacher button', label, hit ? 'native' : 'web');
+        },
         enter: async (selector, text) => {
           await actions.tap(selector);
           await until(() => execute('return document.activeElement === document.querySelector(arguments[0])', selector));
