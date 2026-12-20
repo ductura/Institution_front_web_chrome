@@ -142,32 +142,36 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
         {read.requests.length === 0 ? <p>{t.empty}</p> : (
           <ul className={styles.rows}>
             {read.requests.map((request) => (
-              <li key={request.requestId} data-testid="mentorship-request">
-                <strong>{t.workTypes[request.workType]}</strong>{" "}
-                <Tag tone={request.state === "approved" ? "accent" : request.state === "requested" ? "neutral" : "warn"}>
-                  {statusText(request)}
-                </Tag>
-                <br />
-                <span id={`mentor-${request.requestId}`}>
-                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", shownDate(request.requestedAt))}
-                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", shownDate(request.endedAt))}`}
-                </span>
+              <li key={request.requestId} className={styles.request} data-testid="mentorship-request">
+                <div className={styles.details}>
+                  <div className={styles.heading}>
+                    <strong>{t.workTypes[request.workType]}</strong>
+                    <span className={styles.state} data-state={request.state}>
+                      {statusText(request)}
+                    </span>
+                  </div>
+                  <div className={styles.meta} id={`mentor-${request.requestId}`}>
+                    <span>{t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</span>
+                    <time dateTime={request.requestedAt}>{t.sentOn.replace("{date}", shownDate(request.requestedAt))}</time>
+                    {request.endedAt !== null && (
+                      <time dateTime={request.endedAt}>
+                        {(request.state === "withdrawn" ? t.withdrawnOn : t.decidedOn).replace("{date}", shownDate(request.endedAt))}
+                      </time>
+                    )}
+                  </div>
+                  {canRetarget(request) && <span className={styles.reason}>{t.declinedReason}</span>}
+                </div>
                 {canRetarget(request) && (
-                  <>
-                    <br />
-                    <span>{t.declinedReason}</span>{" "}
-                    <Button tone="quiet" disabled={busy !== null || verify || !canChoose} aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
-                      onClick={() => retarget(request.workType)}>{t.retarget}</Button>
-                  </>
+                  <Button size="small" tone="quiet" disabled={busy !== null || verify || !canChoose}
+                    aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
+                    onClick={() => retarget(request.workType)}>{t.retarget}</Button>
                 )}
                 {canWithdraw(request) && (
-                  <>
-                    {" "}
-                    <Button tone="quiet" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)} aria-describedby={`mentor-${request.requestId}`}
-                      aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`} onClick={() => void withdraw(request.requestId)}>
-                      {busy === request.requestId ? t.withdrawing : t.withdraw}
-                    </Button>
-                  </>
+                  <Button size="small" tone="ghost" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)}
+                    aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`}
+                    onClick={() => void withdraw(request.requestId)}>
+                    {busy === request.requestId ? t.withdrawing : t.withdraw}
+                  </Button>
                 )}
               </li>
             ))}
@@ -214,9 +218,6 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   return (
     <section className="page" data-role="student">
       <PageFrame title={t.title} lede={t.lead} back={{ href: appHref(base, "/student/moji-zadaci"), label: t.back }}>
-      {mine}
-      {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
-      <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
       {list}
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
       {verify && read?.kind === "ready" && <Button tone="quiet" onClick={retryRead}>{refreshRequests}</Button>}
@@ -237,6 +238,9 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
           </Button></p>
         </form>
       </Card>
+      {mine}
+      {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
+      <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
       {read?.kind === "ready" && read.requests.flatMap((r) => (r.mentorshipId === null ? [] : [
         <KeyDates key={r.mentorshipId} mentorshipId={r.mentorshipId} port={datesPort}
           title={keyDatesMessages.forMentor(nameText(r.teacherName) ?? t.teacherUnnamed)} />,
