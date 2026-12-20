@@ -171,3 +171,14 @@
 .root .outcome > button[data-bare]:last-child { border-color: transparent; background: transparent; color: var(--tone); }
 .root .outcome .actions button[data-bare]:last-child { background: var(--tone); color: var(--btn-text, var(--accent-ink)); }
 .root .outcome textarea { font-size: 16px; }
+
+.root .item > button.history[data-bare] {
+  display: block; width: auto; padding: 0; border: 0; background: transparent;
+  color: var(--tone); text-align: start; font-size: .86rem;
+}
+.root .item[data-review] > p[data-step] {
+  margin-block: 9px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--tone) 6%, transparent);
+  line-height: 1.45;
+}
+.root .item[data-review] > p[data-step="response"] { background: color-mix(in srgb, var(--ogl-green, #549a7b) 10%, transparent); }
+.root .item[data-review] > p[data-step] b { font-size: .82rem; font-weight: 550; color: var(--secondary); }

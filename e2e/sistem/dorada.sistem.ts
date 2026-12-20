@@ -132,6 +132,10 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await shared.locator('summary').filter({ hasText: comment }).click();
     const text = 'Dodao sam primjer s krovom.';
     await shared.getByRole('textbox').fill(text);
+    await student.setViewportSize({ width: 568, height: 320 });
+    await expect(shared.getByRole('textbox')).toHaveValue(text);
+    await student.setViewportSize({ width: 360, height: 740 });
+    await expect(shared.getByRole('textbox')).toHaveValue(text);
     const [response] = await Promise.all([
       student.waitForResponse(r => r.url() === webOrigin + steps && r.request().method() === 'POST'),
       shared.getByText('Pošalji izmjenu na pregled').click(),
@@ -222,6 +226,8 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await decision(teacher).getByRole('button', { name: 'Odustani' }).click();
     await expect(start).toBeVisible();
     expect(writes).toEqual([]);
+    await teacher.setViewportSize({ width: 390, height: 844 });
+    await expect(decision(teacher)).toContainText('Predaja 2 · V' + second.revision);
     await start.click();
     const [saved] = await Promise.all([
       teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),
