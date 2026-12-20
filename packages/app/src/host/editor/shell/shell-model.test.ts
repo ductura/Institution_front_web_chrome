@@ -38,7 +38,7 @@ describe("shellCss", () => {
   it("sets both widths and draws every block in the default view", () => {
     const css = shellCss(withWidth(DEFAULT_VIEW, "rail", "wide"));
     expect(css).toContain("--rail-w: 340px !important");
-    expect(css).toContain("@media (min-width: 1161px) { [style*=\"--panel-w\"] { --panel-w: clamp(326px, 25.2vw, 398px) !important; } }");
+    expect(css).toContain("@media (min-width: 1161px) { [style*=\"--panel-w\"] { --panel-w: round(down, clamp(326px, 25.2vw, 398px), 1px) !important; } }");
     expect(css).not.toContain("ProseMirror");
   });
   it("shows only h1–h3 in the outline view", () => {
@@ -46,7 +46,7 @@ describe("shellCss", () => {
   });
   // ED-SIRINE-PANELA: the default columns are the sample's `--left`/`--right`; the wider choices keep their pixels.
   it("gives the default columns the sample's widths and keeps the wider choices", () => {
-    expect(shellCss(DEFAULT_VIEW)).toContain("--rail-w: clamp(236px, 18.3vw, 292px) !important");
+    expect(shellCss(DEFAULT_VIEW)).toContain("--rail-w: round(down, clamp(236px, 18.3vw, 292px), 1px) !important");
     expect(shellCss(withWidth(DEFAULT_VIEW, "rail", "medium"))).toContain("--rail-w: 288px !important");
     expect(shellCss(withWidth(DEFAULT_VIEW, "panel", "medium"))).toContain("--panel-w: 340px !important");
   });

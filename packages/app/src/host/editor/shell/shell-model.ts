@@ -25,10 +25,11 @@ export const withOutline = (view: ShellView, outlineOnly: boolean): ShellView =>
 
 /**
  * ED-SIRINE-PANELA (Daniel 19. 12.): at their default the columns are the sample's `--left` and `--right` (editor.css),
- * growing with the window between their limits (263 px and 363 px at 1440). The wider choices stay the editor's own.
+ * growing with the window between their limits (263 px and 362 px at 1440). The wider choices stay the editor's own.
+ * Rounded down to whole pixels, so the sheet between them keeps its exact size instead of a fractional zoom.
  */
-export const SAMPLE_RAIL_WIDTH = "clamp(236px, 18.3vw, 292px)";
-export const SAMPLE_PANEL_WIDTH = "clamp(326px, 25.2vw, 398px)";
+export const SAMPLE_RAIL_WIDTH = "round(down, clamp(236px, 18.3vw, 292px), 1px)";
+export const SAMPLE_PANEL_WIDTH = "round(down, clamp(326px, 25.2vw, 398px), 1px)";
 export const shellRailWidth = (size: RailSize): string => (size === "narrow" ? SAMPLE_RAIL_WIDTH : `${widthPx("rail", size)}px`);
 export const shellPanelWidth = (size: PanelSize): string => (size === "narrow" ? SAMPLE_PANEL_WIDTH : `${widthPx("panel", size)}px`);
 
