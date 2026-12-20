@@ -39,6 +39,7 @@ import v from "./PregledViews.module.css";
 import { useSettledValue, ViewShownContext } from "./use-settled-value";
 import { HomeRow, HomeTools } from "./HomeTools";
 import { ProvjeraHome, type ProvjeraGroup } from "./ProvjeraHome";
+import { LektaDocxCheckLive } from "../lekta-docx/LektaDocxCheck";
 import { requestDialog } from "../../../../../../src/components/editor/commands/dialog-request";
 import { requestPanel } from "../../../../../../src/components/editor/layout-prefs/open-panel";
 import { requestRevisionAction } from "../../../../../../src/components/editor/review/revision-action.ts";
@@ -160,11 +161,12 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "brojke" && <Brojke editor={editor} doc={doc} scope={scope} />}
       {view === "navodi" && <Navodi editor={editor} doc={doc} scope={scope} />}
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
-      {view === "provjere" && <>
+      {view === "provjere" && <div className={v.view}>
         <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
-      </>}
+        <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />
+      </div>}
       {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
         </div>}
       </Dialog>
