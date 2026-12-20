@@ -3,7 +3,8 @@
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 import { visiblePoll } from "../../shared/visible-poll";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { muteQueue, StudentMutes } from "./student-settings";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
@@ -89,7 +90,11 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
   // Changes to one line go to the server one after the other, so the last action of the person is the last the server sees.
   const chains = useRef(new Map<string, Promise<unknown>>());
   // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
-  const muteChain = useRef<Promise<unknown>>(Promise.resolve());
+  const student = useContext(StudentMutes);
+  const muteChain = useMemo(() => student ?? muteQueue(), [student]);
+  useEffect(() => student?.subscribe(kept => {
+    update(m => settleMute(m, tickets.current += 1, kept));
+  }), [student, update]);
 
   // True once the teacher's page has been read: only then are the teacher's kinds part of the muted set the bell writes.
   const [teacher, setTeacher] = useState(false);
@@ -259,13 +264,13 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
           if (kept === null) return null;
           return writeMutedKinds(inbox, muted ? [...new Set([...kept, ...servers])] : kept.filter((k) => !servers.includes(k)));
         };
-        muteChain.current = muteChain.current.then(run, run).then(
+        void muteChain.run(run).then(
           (kept) => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, kept), m)),
           () => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, null), m)),
         );
       },
     };
-  }, [state.items, state.muted, teacher, change, inbox, update]);
+  }, [state.items, state.muted, teacher, change, inbox, update, muteChain]);
 
   return (
     <NotificationBell
@@ -277,7 +282,7 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
       // A second person on the same browser inherits nothing of this visit.
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
-      settings={<NotificationSettingsForm teacher={teacher ? inbox : undefined} />}
+      settings={<NotificationSettingsForm teacher={teacher && !student ? inbox : undefined} studentInbox={inbox} />}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}
