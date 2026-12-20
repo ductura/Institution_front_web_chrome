@@ -185,9 +185,9 @@ for (const width of [390, 1440]) {
     const editor = await open(page);
     await typeAtEnd(page, sentence);
     await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
-    // An interrupted in-flight send can report ERROR after the offline event.
+    // The local snapshot, not the unanswered request, supports this message.
     await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
-    await expect(chip(page)).toContainText(/^(Greška|Izvan mreže)/, { timeout: 15_000 });
+    await expect(chip(page)).toHaveText("Spremljeno na uređaju. Čekamo potvrdu poslužitelja.", { timeout: 15_000 });
     expect(await page.evaluate(localCopies, sentence)).toBe(1);
     await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
     if (width === 390) {
