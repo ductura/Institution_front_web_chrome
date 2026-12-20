@@ -32,6 +32,7 @@ import type { Facts } from "./model";
 import { readerHeadings, type OutlineEntry } from "./outline-model";
 import { goToHeading } from "./WorkOutline";
 import StudioWorkspace from "./StudioWorkspace";
+import { MentorButton, MentorTools, useMentorTools } from "./MentorTools";
 import StudioDialog, { type StudioTool } from "./StudioDialog";
 import { studioReturn } from "./StudioReplay";
 import type { StudioSource } from "./studio-sources";
@@ -170,11 +171,12 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <FocusToolButton />
     </div>
   );
+  const mentor = useMentorTools(!student, documentId);
   const teacher = {
     newComment: comments != null ? newComment : undefined,
     mentorTab: false,
     comments: <>{changes && <div data-tool="changes">{changes}</div>}<div ref={planComments} data-tool="comments">{comments}</div></>,
-    review: <div data-tool="mentor">{aside}</div>,
+    review: <div data-tool="mentor"><MentorButton open={() => mentor.show("menu")} />{aside}</div>,
     work: <div ref={planFacts} data-tool="facts" tabIndex={-1}>{banners}{connection}{details}</div>,
     ...(below != null ? { sources: <div data-tool="sources">{below}</div> } : {}),
   };
@@ -197,6 +199,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         </StudentWorkFrame>
         </div>
       </PlanContext.Provider>
+      {!student && <MentorTools key={documentId} {...mentor} documentId={documentId} facts={facts} title={context?.title} manuscript={manuscript} edition="live" />}
       <PlanDialog placed={placed} visible={planOpen} close={() => setPlanOpen(false)} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={leavePlan} facts={() => leavePlan()} submitted={false} prepare={prepareRevision} />

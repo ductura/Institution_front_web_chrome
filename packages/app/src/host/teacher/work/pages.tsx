@@ -3,6 +3,7 @@
 import { LinkArrow, PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { MentorContent } from "../n06/MentorTools";
 import { studioSources } from "../n06/studio-sources";
 import { createApi } from "@/client/api";
 import { routerPath } from "../../../bases";
@@ -266,6 +267,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   return (
     <MobileReview>
       <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
+      <MentorContent.Provider value={{ doc: stopped ? null : view.document,
+        insert: !stopped && revision !== null && comments.outcome?.kind === "ok" && !comments.outcome.stale && placeAnchor(view.document, draft)
+          ? text => setInsertion(now => ({ n: (now?.n ?? 0) + 1, text })) : undefined }}>
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
@@ -354,6 +358,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />
+      </MentorContent.Provider>
       </DefenceContext.Provider>
     </MobileReview>
   );
