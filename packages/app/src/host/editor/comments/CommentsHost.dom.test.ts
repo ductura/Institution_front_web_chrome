@@ -65,6 +65,43 @@ describe("CommentsHost (student)", () => {
     expect(host.textContent).toContain(t.saved);
   });
 
+  it.each(["send", "session", "document", "signOut", "submit"])("keeps the draft on panel remount, clears it on %s", async (action) => {
+    const { host, route } = await mount(false);
+    const feed = studentFeed();
+    const props = { feed, editor: null, documentId: "doc-demo-1", session: null, submitted: false };
+    const show = async () => { await act(async () => { root?.render(h(CommentsHost, props)); }); };
+    const close = async () => { await act(async () => { root?.render(null); }); };
+    const open = async () => { await act(async () => { button(host, t.reply)!.click(); }); };
+    const field = () => host.querySelector<HTMLTextAreaElement>("[data-reply-editor] textarea")!;
+    await show();
+    await open();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field(), "Moje obrazloženje.");
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await close();
+    expect(feed.snapshot()).toBeNull();
+    await show();
+    expect(host.querySelector("[data-reply-draft]")?.textContent).toBe(t.unsentReply);
+    expect(field()).toBeNull();
+    await open();
+    expect(field().value).toBe("Moje obrazloženje.");
+    expect(route.calls.filter(c => c.action === "reply")).toHaveLength(0);
+    await act(async () => {
+      if (action === "send") button(host, t.send)!.click();
+      else root?.render(h(CommentsHost, { ...props,
+        documentId: action === "document" ? "doc-demo-2" : props.documentId,
+        session: action === "session" ? { tag: "other", at: 1 } : null,
+        signedOut: action === "signOut", submitted: action === "submit" }));
+    });
+    await close();
+    await show();
+    expect(host.querySelector("[data-reply-draft]")).toBeNull();
+    await open();
+    expect(field().value).toBe("");
+    expect(route.calls.filter(c => c.action === "reply")).toHaveLength(action === "send" ? 1 : 0);
+  });
+
   const tick = async (ms = REVIEW_REFRESH_MS) => {
     await act(async () => { await vi.advanceTimersByTimeAsync(ms); });
   };

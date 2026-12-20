@@ -7,8 +7,9 @@
 // submission deadline is the assignment's `dueAt`, which the page already reads;
 // the mentorship's milestones and consultations come from mentor-dates.ts, and
 // the rail footer sets the words against the assignment's range (ED-37, dio 3).
-import { Button, TextField } from "@ductura/ui";
+import { Button, Dialog, TextField } from "@ductura/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { createApi } from "../../../../../../src/client/api.ts";
 import { readRevisionDue, type RevisionDueResult } from "../../../../../../src/client/revision-due.ts";
@@ -53,6 +54,8 @@ import { Entry } from "../../../../../../src/components/editor/panels/parts";
 import type { Editor } from "@tiptap/core";
 import deadlineStyles from "./Deadlines.module.css";
 import styles from "./Left.module.css";
+import oglStyles from "../shell/ogl-dialog.module.css";
+import { Quiet } from "../shell/sample-parts";
 
 type Props = { workId: string };
 /** The submission deadline of the assignment (an instant), or null when the page has none. */
@@ -148,7 +151,7 @@ function RailFooter({ range, dueAt, workId, now = new Date() }: Due & { range: {
 }
 const newId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
-function Requirements() {
+function Requirements({ heading = true }: { heading?: boolean }) {
   const snap = useWorkSnapshot();
   const targets = useChapterTargets(true);
   const rows = snap.headings.flatMap((h, i) => {
@@ -157,7 +160,7 @@ function Requirements() {
   });
   return (
     <div className={styles.stack}>
-      <h3>{t.requirements.heading}</h3>
+      {heading && <h3>{t.requirements.heading}</h3>}
       {rows.length === 0 ? <p className={styles.muted}>{t.requirements.none}</p> : (
         <ul className={styles.list}>
           {rows.map(({ h, goal, words }) => {
@@ -190,22 +193,25 @@ function RequirementsLine() {
   });
   const todo = states.filter((s) => s !== "met").length;
   const ok = states.length - todo;
-  const open = (event: { currentTarget: HTMLElement }) => {
-    const body = event.currentTarget.closest("[data-rail-scroll]") ?? event.currentTarget.ownerDocument;
-    const section = railSection(body, "requirements");
-    if (!section) return;
-    openRailSection(section, !section.open);
-    event.currentTarget.setAttribute("aria-expanded", String(section.open));
-    if (section.open) section.scrollIntoView?.({ block: "nearest" });
-  };
+  // The rules open in a dialog of the sample's look (Daniel 19. 12.), no longer by unfolding the section inside the panel.
+  const [open, setOpen] = useState(false);
   return (
-    <button type="button" data-requirements-card="" aria-expanded="false" onClick={open}>
-      <span className="rq-p">{t.requirements.cardRules}</span>
-      <span className="rq-n">
-        {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
-        {todo > 0 && ok > 0 && `, ${t.requirements.cardOk(ok)}`}
-      </span>
-    </button>
+    <>
+      <button type="button" data-requirements-card="" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <span className="rq-p">{t.requirements.cardRules}</span>
+        <span className="rq-n">
+          {todo > 0 ? <b className="todo">{t.requirements.cardTodo(todo)}</b> : <b className="ok">{t.requirements.cardAllOk}</b>}
+          {todo > 0 && ok > 0 && `, ${t.requirements.cardOk(ok)}`}
+        </span>
+      </button>
+      {/* Outside the "Što sada" card, whose button rules would otherwise reach the dialog's own buttons. */}
+      {open ? createPortal(
+        <Dialog open sheet title={t.requirements.heading} onClose={() => setOpen(false)}>
+          <Requirements heading={false} />
+          <div className={oglStyles.foot}><Quiet onClick={() => setOpen(false)}>{t.requirements.close}</Quiet></div>
+        </Dialog>, document.body,
+      ) : null}
+    </>
   );
 }
 

@@ -21,7 +21,7 @@ type RailProps = {
   studentName: string | null; context: Context | null; outline: readonly OutlineEntry[];
   receipt?: Facts["receipt"]; versions?: readonly N11Version[];
   workHref: string; backHref?: string; summary?: SummaryOutcome | null; placed?: readonly PlacedThread[];
-  onTool: (tool: "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources" | "facts" | "studio") => void;
+  onTool: (tool: "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources" | "facts" | "studio" | "criteria" | "grade") => void;
   onClose: () => void; search: boolean; closeSearch: () => void; manuscript: RefObject<HTMLDivElement | null>;
 };
 
@@ -228,6 +228,8 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
         <button type="button" onClick={() => onTool("mentor")}><Icon name="mentor" />Mentorstvo</button>
         <a href={reviewPath(workHref, "podrijetlo")}><Icon name="map" />Karta rada</a>
         <button type="button" onClick={() => onTool("tools")}><Icon name="tools" />Moji komentari</button>
+        <button type="button" onClick={() => onTool("criteria")} aria-keyshortcuts="Alt+k"><Icon name="tools" />Kriteriji ocjenjivanja<kbd aria-hidden="true">Alt K</kbd></button>
+        <button type="button" onClick={() => onTool("grade")} aria-keyshortcuts="Alt+g"><Icon name="tools" />Radna ocjena<kbd aria-hidden="true">Alt G</kbd></button>
         <a href={workHref + "/konzultacije"}><Icon name="records" />Zapisnici</a>
         <button type="button" onClick={() => onTool("appearance")}><Icon name="appearance" />Prikaz</button>
         <a className={s.practice} href={BASE_PATH + "/studio60/index.html?studio=home"} target="_blank" rel="noopener noreferrer"

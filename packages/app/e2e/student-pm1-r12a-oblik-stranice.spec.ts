@@ -61,3 +61,27 @@ test("PM1-R12A: Prikaz opens the read-only page format, which closes again and p
   await expect(dialog).toHaveCount(0);
   expect(sent.filter((path) => !path.includes("/evidence/"))).toEqual([]);
 });
+
+test("the phone can reach the bibliography and return from View without the status bar", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await server(page);
+  await page.goto(PATH);
+  const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+  await expect(editor).toBeVisible({ timeout: 20_000 });
+  await skipGuide(page);
+  await expect(page.locator("[data-sheet-bibliography]")).toBeAttached();
+  const content = await editor.innerText();
+  const jump = async () => {
+    await clickBarTool(page, "view", /^Prikaz ›/u);
+    await page.getByRole("menuitem", { name: "Idi na stranicu" }).click();
+    const dialog = page.getByRole("dialog", { name: "Idi na stranicu" });
+    await expect(dialog).toBeVisible();
+    return dialog;
+  };
+  await (await jump()).getByRole("button", { name: "Literatura", exact: true }).click();
+  await expect(page.locator("[data-sheet-bibliography]")).toBeInViewport();
+  await (await jump()).getByRole("button", { name: "Vrati se na prethodno mjesto" }).click();
+  await expect(page.getByRole("dialog", { name: "Idi na stranicu" })).toHaveCount(0);
+  await expect(editor).not.toBeFocused();
+  expect(await editor.innerText()).toBe(content);
+});

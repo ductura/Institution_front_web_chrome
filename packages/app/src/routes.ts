@@ -5,6 +5,7 @@ import { HOW_IT_WORKS_HREF, homeHref, navFor, type NavBar, type ShellRole } from
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
+import { teacherImportMessages } from "./host/admin/isvu/teacher-import/messages.hr.ts";
 import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
 import { thesisReportMessages } from "./host/admin/thesis-overview/report/messages.hr.ts";
 import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
@@ -21,6 +22,7 @@ import type { SessionRole } from "../../../src/client/api.ts";
 import { BASE, type Base } from "./bases";
 import { studentDataExportMessages } from "./host/institution/student-data-export/messages.hr";
 import { studentDataDownloadMessages } from "./host/public/student-data-download/messages.hr";
+import { archiveText } from "./host/student/portfolio/archive-messages.hr";
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
@@ -37,6 +39,8 @@ import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/teacher/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
+import { feedbackHistoryText } from "./host/student/feedback-history/messages.hr";
+import { announcementMessages } from "./host/institution/announcements/messages.hr";
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
 import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
@@ -48,7 +52,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { ALARMS, APP_SWITCH, CONSOLE_LOG, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, CONSOLE_LOG, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 import { topologyPageMessages } from "./host/operator/topology/pageMessages.hr";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
@@ -56,11 +60,14 @@ import { guideMessages } from "./host/operator/guide/messages.hr";
 import { ADMIN_GUIDE, TEACHER_GUIDE } from "./host/help/guide";
 import { teacherGuideHr } from "./host/teacher/guide/messages.hr";
 import { adminGuideHr } from "./host/admin/guide/messages.hr";
+import { editorRepairMessages } from "./host/operator/editor-repair/messages.hr";
 import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
 import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
 import { alarmsMessages } from "./host/operator/alarms/messages.hr";
+import { institutionsMessages } from "./host/operator/institutions/messages.hr";
+import { INSTITUTIONS } from "./host/operator/institutions/path";
 import { eventsMessages } from "./host/operator/events/messages.hr";
 import { consoleLogMessages } from "./host/operator/console-log/messages.hr";
 import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
@@ -154,7 +161,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, ALARMS, APP_SWITCH, CONSOLE_LOG, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, ALARMS, APP_SWITCH, CONSOLE_LOG, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -169,6 +176,8 @@ export const NETWORK_ENGINEER_START = SYSTEM_HEALTH;
 export const OPERATOR_ACCOUNTS: readonly SessionRole[] = ["network_engineer", "institution_admin"];
 /** OPER-PREKIDAC: the switch of the whole application is the operator's alone (Daniel 10. 12.), not a faculty's. */
 export const APP_SWITCH_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
+/** LM-POPRAVI-ADMIN-WEB-LOGIKA: the repair switch is the application administrator's, never the faculty's administrator's; the server still refuses everyone else (403). */
+export const EDITOR_REPAIR_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
 /**
  * OPER-INFRA-DODJELA: the permission "infrastruktura" is granted and revoked by the platform's operator alone (the
  * server's migration: not the faculty's administrator), so the page opens for the operator's account kind only.
@@ -213,6 +222,8 @@ export const PAGES: readonly Page[] = [
   { path: "/student/moji-kolegiji/[courseId]", label: coursePageText.title, kind: "pending", roles: ["student"], current: "/student/moji-kolegiji" },
   // WEB-1404: the student's request for a mentor; in the rail only for final-year students (nav.ts, Daniel 3. 12.).
   { path: "/student/zahtjev-za-mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // NF-S-ARHIVA-WEB: "Moja arhiva", the student's own works also of closed courses; reached from the bell's retention_warning.
+  { path: "/student/moji-zadaci/arhiva", label: archiveText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V19-DNEVNIK-MENTOR: the mentor's side of the journal, entered from N-16 by a link.
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
@@ -249,6 +260,7 @@ export const PAGES: readonly Page[] = [
   { path: "/student/radni-prostor/[assignmentId]/podrijetlo-teksta", label: originText.title, kind: "pending", roles: ["student"] },
   // PIL-K-RAZGOVOR: the student's side of the teacher's interview preparation (N-14, WEB-1531).
   { path: "/student/radni-prostor/[assignmentId]/razgovor-o-radu", label: studentInterviewText.pageTitle, kind: "pending", roles: ["student"] },
+  { path: "/student/radni-prostor/[assignmentId]/povratno", label: feedbackHistoryText.title, kind: "pending", roles: ["student"] },
   // FUN-NAV-KOLEGIJI-KODOVI: its own page, "Kolegiji i kodovi za upis", with its own current (the item is added to nav.ts later).
   { path: COURSE_CODES_PATH, label: courseCodesMessages.title, kind: "teacherCourseCodes", roles: ["teacher"], current: COURSE_CODES_PATH },
   // Daniel 9. 12.: the page of one course, opened from its compact card on N-01.
@@ -307,12 +319,16 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.
   { path: "/ustanova/koristenje-sustava", label: usageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-OBAVIJEST-WEB: the administrator's notice to teachers, students, a year of study or a course (notifications.institution-announcements.post).
+  { path: "/ustanova/obavijesti", label: announcementMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-TRAG-PRISTUPA-WEB: who opened which work and when (institution.work-access.get); reached from the overview's settings links.
   { path: "/ustanova/trag-pristupa", label: workAccessMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.
   { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // NF-A-IZVJESCE-DEKANAT-WEB: the aggregate report of the theses for the dean's office; reached from the overview's settings links.
   { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-UVOZ-NASTAVNIKA-WEB: the import of teachers from a CSV list; reached from the overview's settings links.
+  { path: "/ustanova/uvoz-nastavnika", label: teacherImportMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a profile for; reached from the overview's settings links.
   { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-IZVORI: the work against the student's own sources, in the browser only; reached from Lekta's tools.
@@ -336,6 +352,8 @@ export const PAGES: readonly Page[] = [
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },
   // NF-O-POTROSNJA-WEB: seats and use per institution and month; reached from the pilot's measures.
   { path: CONSUMPTION, label: consumptionMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSUMPTION },
+  // NF-O-USTANOVE-WEB: the console of institutions (list, new institution, state of onboarding); the server decides each read and write.
+  { path: INSTITUTIONS, label: institutionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INSTITUTIONS },
   // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's pages: the state of the system, its events and the confirmation by a security key.
@@ -362,6 +380,8 @@ export const PAGES: readonly Page[] = [
   // OPER-PREKIDAC (Daniel 10. 12.): one switch for the whole system, so the operator alone opens it, not the faculty's
   // administrator (APP_SWITCH_ACCOUNTS); the server still refuses everyone else (403).
   { path: APP_SWITCH, label: appSwitchMessages.title, kind: "pending", roles: [], accounts: APP_SWITCH_ACCOUNTS, current: APP_SWITCH },
+  // LM-POPRAVI-ADMIN-WEB-LOGIKA (Daniel 19. 12.): Lekta's repair in the editor per faculty, in the application administrator's interface.
+  { path: EDITOR_REPAIR, label: editorRepairMessages.title, kind: "pending", roles: [], accounts: EDITOR_REPAIR_ACCOUNTS, current: EDITOR_REPAIR },
   // OPER-INFRA-DODJELA (Daniel 10. 12.): granting and revoking "infrastruktura", reached from the infrastructure board,
   // so it marks that item; the operator alone (INFRASTRUCTURE_PERMISSION_ACCOUNTS), the server refuses everyone else (403).
   { path: INFRASTRUCTURE_PERMISSION, label: infrastructurePermissionMessages.title, kind: "pending", roles: [], accounts: INFRASTRUCTURE_PERMISSION_ACCOUNTS, current: INFRASTRUCTURE },

@@ -15,6 +15,8 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 import { facultySettingsMessages } from "../admin/faculty-settings/messages.hr";
 import { milestoneTemplateMessages } from "../admin/milestone-template/messages.hr";
 import { coverageMessages } from "../lekta/coverage/messages.hr";
+import { teacherImportMessages } from "../admin/isvu/teacher-import/messages.hr";
+import { announcementMessages } from "./announcements/messages.hr";
 import { usageMessages } from "./usage-metrics/messages.hr";
 import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
@@ -29,6 +31,8 @@ import { courseGroupMessages as g, institutionHostMessages as h, newCourseMessag
 import { courseSlot } from "../student/home/desk";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
+import { TransferPanel } from "./mentor-transfer/TransferPanel";
+import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
 import {
   changeTeacherRole, readAcademicYears, readAdminCourses, readTeacherRoles,
@@ -102,9 +106,11 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title },
     { path: "/ustanova/nova-godina", label: newYearMessages.title },
     { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title },
+    { path: "/ustanova/obavijesti", label: announcementMessages.title },
     { path: "/ustanova/koristenje-sustava", label: usageMessages.title },
     { path: "/ustanova/trag-pristupa", label: workAccessMessages.title },
     { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title },
+    { path: "/ustanova/uvoz-nastavnika", label: teacherImportMessages.title },
     { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
     { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title },
   ];
@@ -175,6 +181,8 @@ export function UsersPanel() {
   const [step, setStep] = useState<RoleStep>({ kind: "idle" });
   const inFlight = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
+  // The teachers last read: the transfer keeps its choice while the lists are read again after the revocation.
+  const lastConfirmed = useRef<TeacherRoles["confirmed"]>([]);
 
   const send = useCallback(async () => {
     if (step.kind !== "asking" || inFlight.current) return;
@@ -213,7 +221,15 @@ export function UsersPanel() {
       {transferLine !== null && <p role="note">{transferLine}</p>}
     </div>
   ) : null;
-  if (state.kind === "loading") return <div>{feedback}<Waiting title={h.loading} /></div>;
+  // NF-A-MENTOR-PRIJENOS-WEB: what the revoked person still holds, with the choice of who takes it over.
+  if (state.kind === "ok") lastConfirmed.current = state.value.confirmed;
+  const revoked = step.kind === "done" && step.outcome === "revoked" ? step : null;
+  const openTransfer = revoked?.pendingTransfer === undefined ? null : parsePendingTransfer(revoked.pendingTransfer);
+  const transferPanel = revoked !== null && openTransfer !== null && transferLine !== null ? (
+    <TransferPanel key={revoked.personId} fromId={revoked.personId} fromName={revoked.name} initial={openTransfer}
+      candidates={lastConfirmed.current.filter(p => p.personId !== revoked.personId)} />
+  ) : null;
+  if (state.kind === "loading") return <div>{feedback}{transferPanel}<Waiting title={h.loading} /></div>;
   if (state.kind !== "ok") return (
     <div>
       {state.kind === "unavailable" && feedback}
@@ -233,6 +249,7 @@ export function UsersPanel() {
   return (
     <div>
       {feedback}
+      {transferPanel}
       <Grouped scope="admin-roles" label="Po statusu"
         initialQuery={target ? displayName(target.name, t.unnamed) : ""} queryTrigger={hit ?? undefined}
         filters={<SegmentedControl slide label="Prikaz korisnika" value={status} onChange={setStatus}

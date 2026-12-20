@@ -246,3 +246,42 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Only the editor's pre-send sheets. The receipt and other editor dialogs keep their own layout. */
+@media (max-width: 760px), (max-width: 920px) and (max-height: 540px) {
+  .stack[data-submit-stage] {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  dialog[open]:has(.stack[data-submit-stage]) {
+    bottom: var(--modalBottom, 0px) !important;
+    max-height: min(93dvh, var(--vvh, 100dvh)) !important;
+  }
+  dialog[open]:has(.stack[data-submit-stage]) > header > button {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  .stack[data-submit-stage] :is(button, summary, label:has(input[type="checkbox"]), [class*="fileButton"]) {
+    box-sizing: border-box;
+    min-height: 44px !important;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stack[data-submit-stage] :is(textarea, select, input:not([type="checkbox"], [type="radio"], [type="file"])) {
+    min-height: 44px;
+    min-width: 0;
+    font-size: 16px;
+  }
+  .stack[data-submit-stage] :is(button, summary, input, select, textarea):focus {
+    scroll-margin-block: 12px;
+  }
+  .stack[data-submit-stage] > div:last-child > button {
+    flex: 1 1 auto;
+    margin: 0;
+  }
+}
+@media (max-width: 382px) {
+  .stack[data-submit-stage] > div:last-child > button { flex-basis: 100%; }
+  .stack[data-submit-stage] :is(.infoBox, .q, section:has(> fieldset)) { padding: 12px; }
+}

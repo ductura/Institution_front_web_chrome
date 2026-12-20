@@ -32,7 +32,7 @@ export function levelAnnouncement(before: SaveLevel | null, after: SaveLevel | n
 
 const changes = (n: number): string => `${n} ${pluralHr(n, "izmjena", "izmjene", "izmjena")}`;
 
-/** "čeka slanje: 2 izmjene" (NF2-P2 c). */
+/** "čeka vezu: 2 izmjene" (NF2-P2 c; NF-S-OFFLINE-WEB-2: saved on the device, waiting for the network). */
 export const waitingText = (n: number): string => t.workspace.waiting.replace("{n}", changes(n));
 
 /** "Šalje se 2 izmjene." after the network returns; without a count, the text on the device. */

@@ -15,6 +15,7 @@ async function student(page: Page) {
 }
 
 async function skipGuide(page: Page) {
+  await expect(page.getByRole("complementary", { name: "Struktura rada" })).toBeVisible();
   const skip = page.getByRole("button", { name: "Preskoči vodič" });
   await skip.waitFor({ state: "visible", timeout: 5000 }).then(() => skip.click(), () => undefined);
 }
@@ -52,6 +53,10 @@ test("ED-39: Prilagodi panel chooses the width and the density, and keeps them",
   await density.selectOption("dense");
   await expect(density).toHaveValue("dense");
   await dialog.getByRole("button", { name: "Gotovo" }).click();
+  // PanelSettings closes the disclosure on the next animation frame. A second
+  // open must not race that callback or mistake a closing menu for an open one.
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("details[data-rail-view]")).toHaveJSProperty("open", false);
 
   // Opened again, the dialog shows the same choice without a reload.
   await openCustomise(page);

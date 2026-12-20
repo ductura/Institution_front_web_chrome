@@ -45,6 +45,28 @@ async function open(page: Page, workState: "not_started" | "in_progress" = "in_p
   return editor;
 }
 
+// ED-OGL-12: the style control is the sample's button named by the current style; it opens "Stil odlomka".
+const styleButton = (page: Page) => page.locator('[data-editor-chrome] button[data-toolbar-action="block"]:visible').first();
+async function setStyle(page: Page, name: "Tekst" | "Poglavlje") {
+  await styleButton(page).click();
+  const dialog = page.getByRole("dialog", { name: "Stil odlomka" });
+  await dialog.getByRole("button", { name: new RegExp(`^${name}`, "u") }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+// The faculty template (L7) seeds an empty sheet after the text has loaded (LocalDocument seedStartContent).
+// On the CI runner Control+End did not always reach the end: the caret stayed at the start of the last chapter
+// heading and the typed line became part of it. So the new line goes after the last heading, from the end of its line.
+async function newLineAtEnd(page: Page, editor: Awaited<ReturnType<typeof open>>, text: string) {
+  const last = editor.locator("h2").last();
+  await expect(last).toBeVisible();
+  await last.click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(text);
+}
+
 const target = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--target").trim());
 
 test.describe("ED-OGL-OSNOVA the editor look is in the first HTML", () => {
@@ -155,7 +177,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       if (width >= 1440) {
         const group = [
           chrome.locator('[data-toolbar-action="undo"]'), chrome.locator('[data-toolbar-action="redo"]'),
-          chrome.getByRole("combobox", { name: "Stil odlomka" }), chrome.locator('[data-toolbar-action="bold"]'),
+          chrome.locator('button[data-toolbar-action="block"]'), chrome.locator('[data-toolbar-action="bold"]'),
           chrome.locator('[data-toolbar-action="italic"]'),
           chrome.locator('[data-toolbar-action="bulletList"]'), chrome.locator('[data-toolbar-action="quote"]'), chrome.locator('button[data-tool="cite"]'),
           chrome.locator('button[data-tool="insert"]'), chrome.locator('button[data-tool="focus"]'),
@@ -169,7 +191,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
       }
       if (width <= 640) {
         // STUD-1 (package mobile.css): the style select reads "Tekst", Više comes before Fokus, and no status bar sits over the dock.
-        await expect(chrome.getByRole("combobox", { name: "Stil odlomka" }).locator("option:checked")).toHaveText("Tekst");
+        // ED-OGL-12: the style control is the sample's button named by the current style, opening Stil odlomka.
+        await expect(chrome.locator('button[data-toolbar-action="block"]:visible').first()).toHaveText(/^Tekst/u);
         const more = await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).boundingBox();
         const focus = await chrome.locator('button[data-tool="focus"]:visible').first().boundingBox();
         expect(more!.x, `Više before Fokus at ${width}`).toBeLessThan(focus!.x);
@@ -229,35 +252,28 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(heading).toHaveCount(0);
     await expect(entry).toHaveCount(0);
   });
-  test("1440: block style is one select, as the prototype", async ({ page }) => {
+  test("1440: block style is one control, the sample's button opening Stil odlomka", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
-    const style = page.getByRole("combobox", { name: "Stil odlomka" });
+    const style = styleButton(page);
     await expect(style).toBeVisible();
     // One control, not four buttons: no paragraph or heading button is left on the bar.
     await expect(page.getByRole("button", { name: "Poglavlje", exact: true })).toHaveCount(0);
-    // A new paragraph at the end of the text (the click may land in the work's title).
-    await editor.click();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Ogledni naslov poglavlja");
-    await expect(style).toHaveValue("paragraph");
-    await style.selectOption({ label: "Poglavlje" });
+    // A new paragraph at the end of the text.
+    await newLineAtEnd(page, editor, "Ogledni naslov poglavlja");
+    await expect(style).toHaveText(/^Tekst/u);
+    await setStyle(page, "Poglavlje");
     await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toBeVisible();
-    await expect(style).toHaveValue("heading2");
-    await style.selectOption({ label: "Tekst" });
+    await expect(style).toHaveText(/^Poglavlje/u);
+    await setStyle(page, "Tekst");
     // The template (L7) opens with its own chapters; only the one turned back here must be gone.
     await expect(editor.locator("h2", { hasText: "Ogledni naslov poglavlja" })).toHaveCount(0);
   });
   test("1440: the left column as the prototype: next step on top, rows without frames, \"…\" opens the chapter menu", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
-    // A new line at the end of the text (the click may land in the work's title).
-    await editor.click();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Ogledni naslov poglavlja");
-    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+    await newLineAtEnd(page, editor, "Ogledni naslov poglavlja");
+    await setStyle(page, "Poglavlje");
 
     const rail = page.locator('aside[aria-label="Struktura rada"]');
     // STUD-2 (package `.leftRows`): "Sljedeći korak" is the row "Što sada" under the chapters, once, and opens to the card.
@@ -405,7 +421,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
     await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
-    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (beside Predaja) hides the panels.
+    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (on the bar or in Vise) hides the panels.
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
@@ -414,7 +430,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(editor).toContainText("?");
     await clickBarTool(page, "comment", /^Komentar/u);
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
-    await bar.locator('button[data-tool="focus"]').click();
+    await clickBarTool(page, "focus", /^Fokus\b/u);
     await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
   });
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
@@ -646,7 +662,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     // Daniel 7. 12. still holds above a phone: a narrow window keeps the pages, smaller, with the faculty's margins.
-    await page.setViewportSize({ width: 700, height: 900 });
+    // The sample's phone breakpoint is 760 px (BREAKPOINTS.phone), so "just above" is 800.
+    await page.setViewportSize({ width: 800, height: 900 });
     const paged = page.locator("main > .sheet[data-paged]");
     await expect(paged).toHaveCount(1);
     // After the stage fits the page, the A4 observer remeasures on the next layout pass.
@@ -690,11 +707,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const editor = await open(page);
     await closeGuide(page);
-    await editor.click();
-    await page.keyboard.press("Control+End");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Ogledni naslov poglavlja");
-    await page.getByRole("combobox", { name: "Stil odlomka" }).selectOption({ label: "Poglavlje" });
+    await newLineAtEnd(page, editor, "Ogledni naslov poglavlja");
+    await setStyle(page, "Poglavlje");
     const rail = page.locator('aside[aria-label="Struktura rada"]');
 
     const variant = rail.locator("[data-rail-variant]");
@@ -1020,6 +1034,13 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
     await page.setViewportSize({ width, height });
     if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
+    // Resizing changes the sheet before the pagination pass updates its gaps.
+    // Wait for that pass before positioning the page for either screenshot.
+    await expect.poll(() => editor.evaluate((el) => {
+      const sheet = el.closest("article");
+      return sheet !== null && sheet.clientWidth > 0 &&
+        sheet.style.getPropertyValue("--pg-w") === `${sheet.clientWidth}px`;
+    })).toBe(true);
     await page.locator("main:has(> .sheet)").evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: `test-results/student-editor-preview/naslov-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
     const paragraph = editor.getByText("Kako zajednički vrt", { exact: false }).last();

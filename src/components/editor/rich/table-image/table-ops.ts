@@ -110,9 +110,15 @@ function removeAt(t: TableState, axis: Axis, at: number): TableState {
 
 const clamp = (n: number, max: number) => Math.max(0, Math.min(n, max));
 
-/** A new empty row after `row` (zero-based); a no-op past the cell limit. */
+/** Insert beside a zero-based row or column. The cell limit applies in both directions. */
+export function addRowBefore(t: TableState, row: number): TableState {
+  return canAddRow(t) ? insertAt(t, "row", clamp(row, t.rows.length - 1)) : t;
+}
 export function addRowAfter(t: TableState, row: number): TableState {
   return canAddRow(t) ? insertAt(t, "row", clamp(row, t.rows.length - 1) + 1) : t;
+}
+export function addColumnBefore(t: TableState, column: number): TableState {
+  return canAddColumn(t) ? insertAt(t, "column", clamp(column, width(t) - 1)) : t;
 }
 export function addColumnAfter(t: TableState, column: number): TableState {
   return canAddColumn(t) ? insertAt(t, "column", clamp(column, width(t) - 1) + 1) : t;

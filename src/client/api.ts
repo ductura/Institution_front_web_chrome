@@ -282,6 +282,37 @@ function onlyNamed(names: ReadonlySet<string> | null, value: unknown): boolean {
 }
 
 // Institution_server 5e51ed5, server/contracts/routes/{profile,evidence}.ts.
+// Institution_server #1841 (1.400.0). Remove when the generated extract
+// includes context. Older responses omit it. Keep each variant closed.
+const conversationContext: Schema = {
+  anyOf: [
+    { type: "null" },
+    {
+      type: "object", additionalProperties: false, required: ["kind", "courseId"],
+      properties: {
+        kind: { type: "string", const: "course" },
+        courseId: { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+      },
+    },
+    {
+      type: "object", additionalProperties: false, required: ["kind", "workId"],
+      properties: { kind: { type: "string", const: "work" }, workId: { type: "string", minLength: 1, maxLength: 256 } },
+    },
+  ],
+};
+
+function conversationResponse(schema: Schema, list: boolean): Schema {
+  if (typeof schema !== "object" || !schema.properties) return schema;
+  const fields = schema.properties as Record<string, Schema>;
+  const rows = fields.conversations;
+  const item = list && typeof rows === "object" ? rows.items as Schema : fields.conversation;
+  if (!item || typeof item !== "object" || typeof item.properties !== "object" || !item.properties) return schema;
+  const conversation = { ...item, properties: { context: conversationContext, ...item.properties } };
+  if (!list) return { ...schema, properties: { ...fields, conversation } };
+  if (typeof rows !== "object") return schema;
+  return { ...schema, properties: { ...fields, conversations: { ...rows, items: conversation } } };
+}
+
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
 function currentResponseSchema(id: string, schema: Schema): Schema {
@@ -319,7 +350,9 @@ export function responseMatches(id: string, status: number, body: unknown, bodyB
   // A declared non-JSON body (the JPEG proof image, WEB-2133B) is bytes the client does not read.
   const bytes = Object.keys(spec.content ?? {}).some((type) => type !== "application/json");
   if (schema === undefined) return body === undefined && (bytes || bodyBytes === 0);
-  const expected = status === 200 ? currentResponseSchema(id, schema) : schema;
+  const expected = id === "messages.conversations.get" && status === 200 ? conversationResponse(schema, true)
+    : id === "messages.conversations.post" && status === 201 ? conversationResponse(schema, false)
+    : status === 200 ? currentResponseSchema(id, schema) : schema;
   return body !== undefined && matchesSchema(expected, body);
 }
 

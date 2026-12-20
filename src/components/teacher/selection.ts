@@ -47,6 +47,7 @@ export function selectedRange(root: HTMLElement, selection: Selection | null):
 
 /** Selects `start` to `end` of the block's text and brings it into view ("Pokaži u tekstu"). */
 export function selectInBlock(root: HTMLElement, nodeId: string, start: number, end: number): boolean {
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= end) return false;
   const block = [...root.querySelectorAll<HTMLElement>("[data-node-id]")].find((el) => el.dataset.nodeId === nodeId);
   if (!block) return false;
   const range = document.createRange();
@@ -54,7 +55,8 @@ export function selectInBlock(root: HTMLElement, nodeId: string, start: number, 
   let started = false;
   for (const text of textNodes(block)) {
     const length = text.textContent?.length ?? 0;
-    if (!started && start <= at + length) {
+    // A start on the boundary belongs to the next text, after any intervening citation or note.
+    if (!started && start < at + length) {
       range.setStart(text, start - at);
       started = true;
     }

@@ -1,12 +1,13 @@
 "use client";
 
-import { LegalHolds, PageFrame, PanelTabs, RetentionClasses, formatDateTime, type LegalHoldSubjectType, type LegalHoldsState, type RetentionClassesState } from "@ductura/ui";
-import { useCallback, useEffect, useState } from "react";
+import { LegalHolds, PageFrame, PanelTabs, RetentionClasses, type LegalHoldSubjectType, type LegalHoldsState, type RetentionClassesState } from "@ductura/ui";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { fetchLegalHolds, placeLegalHold, releaseLegalHold, type FailedKind, type LegalHoldActionOutcome } from "@/client/legal-holds";
 import { fetchRetention, type RetentionClassRow } from "@/client/retention";
 
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { retentionMessages as t } from "./messages.hr";
 
 /** The catalogue text for an answer: the page never shows a raw server code. */
@@ -33,7 +34,8 @@ function useClasses() {
 }
 
 function useHolds() {
-  const [state, setState] = useState<LegalHoldsState>({ kind: "loading" });
+  const region = useRegion("hr");
+  const [raw, setState] = useState<LegalHoldsState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | undefined>();
   const [note, setNote] = useState("");
@@ -47,7 +49,7 @@ function useHolds() {
           // the row shows only the time, and a refused release of an own hold answers 403.
           holds: out.holds.map((h) => ({
             id: h.id, subject: `${holdLabels.subjectTypes[h.subjectType]}: ${h.subjectId}`,
-            caseReference: h.caseReference, placedAt: formatDateTime(h.placedAt, "hr"), own: false,
+            caseReference: h.caseReference, placedAt: h.placedAt, own: false,
           })),
         }
       : { kind: "error", message: say(out.kind) });
@@ -69,6 +71,11 @@ function useHolds() {
     if (out.kind === "ok" || out.kind === "stale") await read();
     setBusy(false);
   };
+  // The read keeps the instant; it is written in the person's region only here, so a change of region shows at once.
+  const state = useMemo<LegalHoldsState>(
+    () => (raw.kind === "ready" ? { ...raw, holds: raw.holds.map((h) => ({ ...h, placedAt: region.dateTime(h.placedAt) })) } : raw),
+    [raw, region],
+  );
   return {
     state, busy, actionError, note, load,
     place: (input: { subjectType: LegalHoldSubjectType; subjectId: string; caseReference: string }) => void act(() => placeLegalHold(input), holdLabels.placed),

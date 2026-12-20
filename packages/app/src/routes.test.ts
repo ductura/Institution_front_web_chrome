@@ -2,7 +2,8 @@ import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { describe, expect, it } from "vitest";
 
 import { navFor } from "../../../src/components/shell/nav.ts";
-import { ALARMS, APP_SWITCH, INFRASTRUCTURE_PERMISSION, CONSOLE_LOG, barFor, NETWORK_ENGINEER_START, OPERATOR_ACCOUNTS, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, OPERATOR_LOG, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
+import { INSTITUTIONS } from "./host/operator/institutions/path";
+import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION, CONSOLE_LOG, barFor, NETWORK_ENGINEER_START, OPERATOR_ACCOUNTS, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_GUIDE, OPERATOR_TOOLS, OPERATOR_SETTINGS, MOVED_FROM_OPERATOR, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, OPERATOR_LOG, ACTION_LOG, INSTITUTION_BRANDING, baseOf, crumbsOf, parentOf, internalRoute, NO_ACCESS, OPERATOR_HOME, OPERATOR_INDEX, PROBLEM_REPORTS, PAGES, pathMatches, publicPage, resolve, routeOf, shellRole, browserRoute, hostRoute } from "./routes";
 
 describe("baseOf and routeOf", () => {
   it("serves the app under /aplikacija only (D-318)", () => {
@@ -267,7 +268,7 @@ describe("the operator's page (WEB-NUZ-OPERATER, NF-7 OA-1)", () => {
     expect(publicPage(OPERATOR_HOME)).toBeNull();
     expect(internalRoute(`/aplikacija${OPERATOR_HOME}`, "/aplikacija")).toBe(OPERATOR_HOME);
     // The operator's own pages and the live sessions are kept by account kind.
-    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, CONSOLE_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, INFRASTRUCTURE_PERMISSION]);
+    expect(PAGES.filter((p) => p.accounts !== undefined).map((p) => p.path)).toEqual([OPERATOR_HOME, CONSUMPTION, INSTITUTIONS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY, INFRASTRUCTURE, SYSTEM_EVENTS, OPERATOR_LOG, CONSOLE_LOG, ALARMS, SECURITY_KEY, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE_PERMISSION]);
   });
 });
 

@@ -98,7 +98,12 @@ export function predaja(vectors: readonly Vector[], t1: { id: string; dueAt: str
   }
 
   /** The answer for T1's submission, or undefined when this operation or assignment is not T1's. */
-  return function answer(operation: string, assignmentId: string | undefined, body: unknown): Odgovor | undefined {
+  return function answer(operation: string, assignmentId: string | undefined, body: unknown, documentId?: string): Odgovor | undefined {
+    // Use this run’s receipt, not the unrelated submission in the generic example.
+    const current = state.receipt?.payload;
+    if (operation === "work.submission-acceptance.get" && current && current.documentId === documentId) {
+      return { status: 200, body: { submissionId: current.submissionId, revision: current.revision, acceptedAt: null } };
+    }
     if (operation === "submission.submit-second.post") return submit(body);
     if (operation === "student.submission-withdrawal.post") return assignmentId === t1.id ? withdraw() : undefined;
     if (operation === "evidence.open.post") {

@@ -71,6 +71,17 @@ describe("useCodeBlockHost", () => {
     expect(Array.from(block.querySelectorAll("[aria-hidden='true'] > div")).map((n) => n.textContent)).toEqual(["1", "2"]);
     expect(block.querySelector("pre code [class*='hljs-'], pre code .hljs-keyword")).not.toBeNull();
   });
+  it("KOD-JEZICI-WEB: offers C++, MATLAB, Verilog and VHDL in the dialog and saves the chosen one, coloured", async () => {
+    const { api, element } = await render(4);
+    await act(async () => { api().open(); });
+    const options = Array.from(document.querySelectorAll("select option"), (o) => [(o as HTMLOptionElement).value, o.textContent]);
+    expect(options).toEqual(expect.arrayContaining([["cpp", "C++"], ["matlab", "MATLAB"], ["verilog", "Verilog"], ["vhdl", "VHDL"], ["c", "C, C#"]]));
+    await choose("select", "vhdl", HTMLSelectElement.prototype);
+    await act(async () => { button("Spremi")!.click(); });
+    expect(editor!.getJSON().content![0]).toMatchObject({ type: "codeBlock", attrs: { language: "vhdl", caption: null } });
+    const head = element.querySelector("[data-code-block]")!.firstElementChild!;
+    expect(Array.from(head.querySelectorAll("button"), (b) => b.textContent)).toContain("VHDL ▾");
+  });
   it("still shows the block, uncoloured, when the library is unavailable", async () => {
     setHighlightEngine(() => { throw new Error("nedostupno"); });
     const { element } = await render(4, undefined, { type: "doc", content: [{ type: "codeBlock", attrs: { language: "javascript", caption: null }, content: [{ type: "text", text: "let a;" }] }] });
@@ -154,7 +165,7 @@ describe("useCodeBlockHost", () => {
     const { element } = await render(4, undefined, { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "uvod" }] }, { type: "codeBlock", attrs: { language: "c", caption: null }, content: [{ type: "text", text: "int x;" }] }] }, toast);
     const head = element.querySelector("[data-code-block]")!.firstElementChild!;
     const headButtons = () => Array.from(head.querySelectorAll("button")).map((b) => b.textContent);
-    expect(headButtons()).toEqual(["C, C++, C# ▾", "Naslov", "U međuspremnik"]);
+    expect(headButtons()).toEqual(["C, C# ▾", "Naslov", "U međuspremnik"]);
     await act(async () => { head.querySelectorAll("button")[1]!.click(); });
     expect(document.querySelector("dialog[open]")).not.toBeNull();
     await choose("input", "Deklaracija", HTMLInputElement.prototype);
@@ -177,7 +188,7 @@ describe("useCodeBlockHost", () => {
     await act(async () => { editor!.setEditable(false, false); });
     expect(head().textContent).toBe("Ispis 1.U međuspremnik");
     await act(async () => { editor!.setEditable(true, false); });
-    expect(Array.from(head().querySelectorAll("button"), (b) => b.textContent)).toEqual(["C, C++, C# ▾", "Naslov", "U međuspremnik"]);
+    expect(Array.from(head().querySelectorAll("button"), (b) => b.textContent)).toEqual(["C, C# ▾", "Naslov", "U međuspremnik"]);
     expect(head().textContent).toContain("bez naslova");
     expect(editor!.getJSON()).toEqual(before);
   });

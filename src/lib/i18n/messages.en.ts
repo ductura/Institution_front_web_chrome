@@ -1575,7 +1575,7 @@ const en = {
       conflict: "Conflict: the text stays on this device.",
       offline: "Offline. The text is saved on this device.",
     },
-    waiting: "waiting to be sent: {n}",
+    waiting: "waiting for a connection: {n}",
     reconnectSending: "Sending {n}.",
     reconnectSendingText: "Sending the text from this device.",
     offlineWaiting: "Waiting to be sent: {n}.",

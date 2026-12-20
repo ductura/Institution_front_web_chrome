@@ -4,7 +4,7 @@ import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } 
 import { useEditorState } from "@tiptap/react";
 import { Button, ShortcutsDialog } from "@ductura/ui";
 
-import { requestFocusMode } from "../layout-prefs/focus-mode";
+import { toggleFocusMode } from "../layout-prefs/focus-mode";
 import { requestPanel } from "../layout-prefs/open-panel";
 import { askComment } from "../../../../packages/app/src/host/editor/comments/ask-comment";
 import { useLocalEditor, useLocalSignedOut } from "../LocalDocument";
@@ -65,7 +65,7 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
       if (action === "comment" || action === "focus") {
         if (dialog !== null || (action === "comment" && (!editor.isEditable || editor.state.selection.empty))) return;
         event.preventDefault();
-        if (action === "focus") requestFocusMode();
+        if (action === "focus") toggleFocusMode();
         else { requestPanel("comments"); askComment(""); }
         return;
       }
@@ -107,7 +107,9 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   return (
     <>
       <div className={styles.row} ref={toolbar} onKeyDown={(event) => {
-        if (event.key === "Escape" && !event.defaultPrevented) editor?.view.focus();
+        // ED-OGL-15: Esc on the lit focus button leaves focus mode and keeps the focus on that button (EditorPanelLayout).
+        const onLitFocus = event.target instanceof Element && event.target.closest('[data-tool="focus"][data-focus-on]') !== null;
+        if (event.key === "Escape" && !event.defaultPrevented && !onLitFocus) editor?.view.focus();
       }}>
         <div className={styles.tools}><OpenFindContext.Provider value={editor ? openFind : null}>
           {typeof children === "function" ? children(commandTrigger, openPalette) : children}

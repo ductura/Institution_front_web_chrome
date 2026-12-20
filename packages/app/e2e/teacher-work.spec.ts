@@ -126,8 +126,19 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await page.getByRole("link", { name: summary.backToWork }).click();
   await expect(page).toHaveURL(work);
   // WEB-2150 (#385): the N-06 frame names the same views in its own navigation.
-  await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: consultationMessages.title, exact: true }).click();
-  await expect(page).toHaveURL(`${work}/konzultacije`);
+  // ED-OGL-18-ZAPISNICI: the link keeps the page as its href and opens the records as a window over the work.
+  const consultLink = page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: consultationMessages.title, exact: true });
+  await expect(consultLink).toHaveAttribute("href", `${work}/konzultacije`);
+  await consultLink.click();
+  const consultWindow = page.getByRole("dialog", { name: consultationMessages.title });
+  await expect(consultWindow.getByText(consultationMessages.empty)).toBeVisible();
+  await consultWindow.getByRole("button", { name: consultationMessages.addMinutes }).click();
+  await expect(page.getByRole("dialog", { name: consultationMessages.minutesTitle })).toBeVisible();
+  await expect(page).toHaveURL(work);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page route stays as the fallback (a new tab or a modifier click).
+  await page.goto(`${work}/konzultacije`);
   await expect(page.getByText(consultationMessages.empty)).toBeVisible();
   await expect(page.getByRole("link", { name: consultationMessages.backToWork })).toHaveAttribute("href", work);
   await page.getByRole("button", { name: consultationMessages.new }).click();
@@ -229,7 +240,10 @@ test("the anchored comment is shown after the server confirms and returns it", a
     await form.getByRole("textbox", { name: comments.newTitle, exact: true }).fill(comment);
     await form.getByRole("button", { name: comments.newSubmit }).click();
     await expect(form.getByRole("button", { name: comments.newSubmitting })).toBeVisible();
-    await expect(page.getByText(comments.empty)).toBeVisible();
+    // While the composer is open, the empty prompt is hidden. No thread exists until the server confirms.
+    await expect(form.getByRole("textbox", { name: comments.newTitle, exact: true })).toHaveValue(comment);
+    await expect(page.getByText(comments.empty)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: comments.title, exact: true }).getByRole("article")).toHaveCount(0);
   } finally {
     finish();
   }
@@ -1919,4 +1933,85 @@ for (const width of [390, 1440]) test("accepted items need separate mentor conse
   await expect(outcome.getByText("Suglasnost je dana")).toBeVisible();
   expect(puts).toBe(1);
   await expect(start).toHaveCount(0);
+});
+
+// ED-NASTAVNIK-PREDANO: the signed version, comment and private plan must stay together when changing tools.
+test("a submitted review keeps V7 locked and restores the private plan on a phone without sending it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeServer(page);
+  const threadId = "00000000-0000-4000-8000-000000000001";
+  const comment = "Objasni odabir vrtova.";
+  const instruction = "Navedi tri kriterija za odabir vrtova.";
+  const writes: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && /\/(comments\/create|consultation-records|revision-plans|return-for-revision|submission-acceptance)$/.test(path)) {
+      writes.push(path);
+    }
+  });
+  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  }));
+  await page.route("**/api/v1/works/" + documentId + "/versions", route => route.fulfill({ json: {
+    versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
+    nextBeforeRevision: null,
+  } }));
+  await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [
+    { threadId, commentId: threadId, position: 1, authorRole: "teacher", isOwn: true, body: comment,
+      anchor: null, state: "open", createdWindow: "2026-12-20T12:01:00.000Z", deletedWindow: null, revision: 7 },
+  ] } }));
+  await page.route("**/api/v1/works/" + documentId + "/revision-plans", route => route.request().method() === "GET"
+    ? route.fulfill({ json: { linked: true, plans: [] } }) : route.fallback());
+
+  await page.goto(work);
+  const paper = page.getByRole("textbox", { name: "Tekst rada" });
+  await expect(paper).toHaveAttribute("aria-readonly", "true");
+  await expect(paper).toContainText(text);
+  const tools = page.locator("summary").filter({ hasText: "Predani rad V7" });
+  await expect(tools).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pregled predanog rada" })).toHaveCount(0);
+  await tools.press("Enter");
+  const review = page.getByRole("region", { name: "Pregled predanog rada" });
+  await expect(review).toContainText("Predana verzija V7");
+  await expect(review.getByRole("link", { name: "Reprodukcija predane verzije" }))
+    .toHaveAttribute("href", work + "/reprodukcija?iz=submitted&promjena=0&predano=7");
+  await expect(review.getByRole("link", { name: "Usporedi verzije" })).toHaveAttribute("href", work + "/usporedba");
+  await expect(review.getByRole("button", { name: "Komentari (1)" })).toBeVisible();
+  await review.getByRole("link", { name: "Zapisnici konzultacija" }).click();
+  await expect(page.getByRole("dialog", { name: "Konzultacije" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const open = review.getByRole("button", { name: "Plan dorade" });
+  const plan = page.getByRole("dialog", { name: "Plan dorade" });
+  await open.click();
+  await expect(plan.getByLabel("Uputa 1")).toHaveValue(comment);
+  await plan.getByLabel("Uputa 1").fill(instruction);
+  await plan.getByLabel("Rok za doradu").fill("2035-09-10");
+  await page.keyboard.press("Escape");
+  await expect(plan).toHaveCount(0);
+  await review.getByRole("button", { name: "Predane verzije" }).click();
+  const versions = page.getByRole("dialog", { name: "Predane verzije" });
+  await expect(versions.getByRole("button", { name: /^V7\b/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(versions).toHaveCount(0);
+
+  await page.setViewportSize({ width: 400, height: 844 });
+  await open.click();
+  await expect(plan.getByLabel("Uputa 1")).toHaveValue(instruction);
+  await expect(plan.getByLabel("Rok za doradu")).toHaveValue("2035-09-10");
+  await plan.getByRole("button", { name: "Pregled za studenta" }).click();
+  const preview = page.getByRole("dialog", { name: "Pregled za studenta" });
+  await expect(preview.getByText(instruction, { exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Pripremi zahtjev" }).click();
+  const request = page.getByRole("dialog", { name: "Zatražiti doradu?" });
+  await expect(request.getByLabel("Što treba doraditi")).toHaveValue("1. " + instruction);
+  await request.getByRole("button", { name: "Odustani" }).click();
+  await expect(request).toHaveCount(0);
+  await review.getByRole("button", { name: "Predaja i dorada" }).click();
+  await expect(page.locator('[data-tool="facts"]')).toBeFocused();
+  await expect(page.getByRole("button", { name: "Zatraži doradu", exact: true })).toBeInViewport();
+  await expect(page).toHaveURL(work);
+  await expect(paper).toContainText(text);
+  expect(await paper.evaluate(el => el instanceof HTMLElement && el.isContentEditable)).toBe(false);
+  expect(writes).toEqual([]);
 });

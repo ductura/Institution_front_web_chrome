@@ -83,8 +83,31 @@ export function writtenSteps(doc: PmNode, json: Json): Json[] {
     enterAtStart($from, to, slice) ??
     wholeBlocksFromStart(doc, from, $to, slice) ??
     fromBlockStart($from, $to, slice) ??
-    blocksAtBlockStart($from, $to, slice) ?? [withSliceIds(json, $from, $to, slice)]
+    blocksAtBlockStart($from, $to, slice) ??
+    closedBlocksAfterBlock($from, to, slice) ?? [withSliceIds(json, $from, $to, slice)]
   );
+}
+
+/**
+ * EVID-DROP-NOVI-BLOK: closed text blocks put in between two blocks or after the last one (text dropped or
+ * pasted below a heading lands as a paragraph of its own). The format writes no closed block after a block, so
+ * the change was refused and evidence stopped. Written, as `insertBefore` does, as a split at the end of the
+ * block before whose open end is the last new block; the block before keeps its markup and id, every new block
+ * is new. Only text blocks: any other block keeps the plain form, refused as before.
+ */
+function closedBlocksAfterBlock($from: ResolvedPos, to: number, slice: SliceJson | undefined): Json[] | null {
+  const before = $from.nodeBefore;
+  if (
+    to !== $from.pos || $from.parent.isTextblock || !before?.isTextblock ||
+    !isBlockSlice(slice, $from) || slice.openStart || slice.openEnd ||
+    !slice.content.every((item) => $from.doc.type.schema.nodes[item.type]?.isTextblock === true)
+  ) {
+    return null;
+  }
+  const blocks = slice.content.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
+  const written: SliceJson = { content: [markup(before, before.attrs.nodeId), ...blocks], openStart: 1, openEnd: 1 };
+  const at = $from.pos - 1;
+  return [{ stepType: "replace", from: at, to: at, slice: written, ...(isSplit(written) ? { structure: true } : {}) }];
 }
 
 /** `replaceAround` keeps the block it wraps, id included: the wrapper carries that id. */

@@ -65,7 +65,7 @@ export const TopBarSlot = createContext<ReactNode>(null);
 /** The shell's buttons at the start of the prototype's `.nf2h` group: "Povijest" and "Prečaci" (before the sheet colour). */
 export const TopBarToolsSlot = createContext<ReactNode>(null);
 
-/** What the shell puts after "Predaja rada": the app's own layout menu (the prototype has no such control). */
+/** The student's "Reprodukcija" link: beside the mode tabs on wide bars, after "Predaja rada" where the tabs are hidden. */
 export const TopBarEndSlot = createContext<ReactNode>(null);
 
 /**
@@ -190,6 +190,8 @@ export function WorkspaceTopBarView({
             title={inert && inertReason ? inertReason : before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
             <Icon name="check" />{MODES.check}
           </button>
+          {/* Daniel 20. 12.: "Reprodukcija" (not in the sample) sits with the modes, beside Provjera; below 761 px it stays at the end. */}
+          {end === null ? null : <span className={styles.tabEnd}>{end}</span>}
         </nav>
         <div className={styles.group}>
           {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
@@ -219,7 +221,7 @@ export function WorkspaceTopBarView({
               aria-pressed={mentorOn} data-mentor-switch="" disabled={inert || readOnly}
               onClick={toggleMentorView}><Icon name="eye" />{MODES.mentor}</button>
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
-            {end}
+            {end === null ? null : <span className={styles.endNarrow}>{end}</span>}
           </span>
         </div>
       </header>

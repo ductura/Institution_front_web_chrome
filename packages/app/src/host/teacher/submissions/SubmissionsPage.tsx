@@ -17,6 +17,8 @@ import type { BulkCall } from "./bulk/contract";
 import { GradeGate, useGradeRead } from "./grade/GradeGate";
 import type { GradeCall } from "./grade/contract";
 import TeacherSubmissions from "./TeacherSubmissions";
+import ObjectionsList from "./prigovori/ObjectionsList";
+import type { Call as RubricCall } from "../work/rubric/port";
 import { submissionsMessages as text } from "./messages.hr";
 import { clientSubmissionsPort, signInReturn, workHref } from "./port";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -49,6 +51,8 @@ export function TeacherSubmissionsPage({ assignmentId }: { assignmentId: string 
         <ExportActions scope="assignment" id={assignmentId} label={text.pageTitle} noteId="predaje-izvoz-napomena" />
       </GradeGate>
       <TeacherSubmissions port={port} assignmentId={assignmentId} names={names} history={history} workHref={workLink} onSignedOut={signIn} skupno={skupno} objava={objava} />
+      {/* NF-N-PRIGOVOR-WEB: the objections to the published assessments of this assignment; answered in the review of the work. */}
+      <ObjectionsList call={call as RubricCall} assignmentId={assignmentId} names={names} workHref={workLink} onSignedOut={signIn} />
     </TeacherFrame>
   );
 }

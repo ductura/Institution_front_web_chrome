@@ -13,7 +13,9 @@ import type { TabId } from "./tabs";
 import { replayLink } from "../../n09/entry";
 import type { DraftsRead } from "../../comment-bank/model";
 import type { OriginRead } from "../../provenance/origin";
+import { useRegion } from "../../../settings/region/use-region";
 import { givenRows, hasUnknown, seenComments, seenText, compositionRows, importantPlaces, noteRows, type CompositionRow, type GivenRow, type NoteRow, type Place } from "./pg-model";
+import type { Stamp } from "../../../settings/region/region";
 import { pgMessages as t } from "./pg-messages.hr";
 import type { ReviewReads } from "./read";
 import type { ReviewExtras, SeenRead } from "./extras";
@@ -89,6 +91,7 @@ const NOTE_COLUMNS: readonly DataTableColumn<NoteRow>[] = [
 ];
 
 export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; onRetry: () => void }) {
+  const region = useRegion("hr");
   let body: ReactNode;
   if (read === null) body = <p className="meta" role="status">{t.notesLoading}</p>;
   else if (read.kind === "forbidden") body = <p className="note">{t.notesForbidden}</p>;
@@ -99,7 +102,7 @@ export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; 
   else body = (
     <>
       <p>{t.notesCount(read.disputes.length)}</p>
-      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes)} rowKey={(row) => row.key} empty={t.notesNone} />
+      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes, region)} rowKey={(row) => row.key} empty={t.notesNone} />
     </>
   );
   return (
@@ -133,6 +136,7 @@ const PLACE_COLUMNS = (jumpHref: string): readonly DataTableColumn<Place>[] => [
 export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab }: {
   documentId: string; reads: ReviewReads; replayHref: string; timelineSlot?: HTMLDivElement | null; reviewTab?: TabId;
 }) {
+  const region = useRegion("hr");
   const [summary, retrySummary] = useRead(() => reads.summary(documentId), `pg5s:${documentId}`, { kind: "unavailable" });
   const [details, retryDetails] = useRead(() => reads.details(documentId), `pg5d:${documentId}`, { kind: "unavailable" });
   const section = useRef<HTMLDivElement>(null);
@@ -152,7 +156,7 @@ export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab 
   else if (summary.kind === "ok") {
     // Without the details the transfers and imports are unknown: an empty list is never shown as „nema”.
     const detailsOk = details.kind === "ok";
-    const rows = importantPlaces(summary.value, detailsOk ? details.value : null);
+    const rows = importantPlaces(summary.value, detailsOk ? details.value : null, region);
     body = (
       <>
         {!detailsOk && <><p className="note" role="alert" data-details-unavailable>{t.placesDetailsUnavailable}</p><Retry onRetry={retryDetails} /></>}
@@ -181,19 +185,20 @@ export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab 
 
 // ---- PG-9 ----
 
-function givenColumns(seen: ReadonlyMap<string, string> | null): readonly DataTableColumn<GivenRow>[] {
+function givenColumns(seen: ReadonlyMap<string, string> | null, stamp: Stamp): readonly DataTableColumn<GivenRow>[] {
   return [
     { id: "when", header: t.colGivenWhen, cell: (row) => row.when },
     { id: "who", header: t.colGivenWhat, cell: (row) => <><b>{row.who}</b>{": "}{row.what}</> },
     { id: "state", header: t.colGivenState, cell: (row) => {
       const base = row.state === "draft" ? t.givenDraft : row.state === "student" ? t.givenStudentState : t.givenPublished;
-      const line = seenText(row, seen);
+      const line = seenText(row, seen, stamp);
       return line === null ? base : <>{base}<br /><span data-seen={line === t.seenNot ? "no" : "yes"}>{line}</span></>;
     } },
   ];
 }
 
 export function GivenView({ comments, drafts, seen = null, onRetry }: { comments: ListOutcome | null; drafts: DraftsRead | null; seen?: SeenRead | null; onRetry: () => void }) {
+  const region = useRegion("hr");
   const seenMap = seen !== null && seen.kind === "ready" ? seenComments(seen.items) : null;
   let body: ReactNode;
   if (comments === null || drafts === null) body = <p className="meta" role="status">{t.givenLoading}</p>;
@@ -201,12 +206,12 @@ export function GivenView({ comments, drafts, seen = null, onRetry }: { comments
   else if (comments.kind !== "ok") body = <><p className="note" role="alert">{t.givenUnavailable}</p><Retry onRetry={onRetry} /></>;
   else {
     // A failed draft read leaves the published comments in place and says so.
-    const rows = givenRows(comments.threads, drafts.kind === "ready" ? drafts.drafts : []);
+    const rows = givenRows(comments.threads, drafts.kind === "ready" ? drafts.drafts : [], region);
     body = (
       <>
         {drafts.kind === "unavailable" && <><p className="note" role="alert">{t.givenUnavailable}</p><Retry onRetry={onRetry} /></>}
         {rows.length === 0 ? <p className="note">{t.givenNone}</p>
-          : <CardTable caption={t.givenCaption} columns={givenColumns(seenMap)} rows={rows} rowKey={(row) => row.key} empty={t.givenNone} />}
+          : <CardTable caption={t.givenCaption} columns={givenColumns(seenMap, region)} rows={rows} rowKey={(row) => row.key} empty={t.givenNone} />}
       </>
     );
   }

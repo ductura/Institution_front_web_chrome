@@ -63,6 +63,14 @@ export const coursesText = {
   // DIZ-ROK-PROSAO: the folded group of work whose deadline has passed says how many it holds.
   workForms: ["rad", "rada", "radova"] as readonly [string, string, string],
   worksStateUnavailable: "Stanje nekih radova nije dostupno. Pokušajte ponovno ili poništite odabir za prikaz svih radova.",
+  // DIZ-POPISI-KONTROLE: the row of controls above the works.
+  listControls: "Prikaz popisa",
+  sortLabel: "Poredaj",
+  sortByDue: "Po roku",
+  sortByTitle: "Po nazivu",
+  showCompleted: "Prikaži predano",
+  completedFixed: "Odabrano je stanje „Predano”.",
+  allCompletedHidden: "Svi su prikazani radovi predani.",
   filterState: "Stanje",
   filterStates: {
     sve: "Sve",
