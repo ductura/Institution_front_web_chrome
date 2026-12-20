@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
-import type { PdfPages } from "@/components/editor/sources/proofs/pdf-pages";
+import type { PdfPages } from "../../../../../../src/components/editor/sources/proofs/pdf-pages";
 import { pdfExportText as t } from "./messages.hr";
 import styles from "./PdfExport.module.css";
 
@@ -18,7 +18,7 @@ export function PdfPagePreview({ bytes }: { bytes: Uint8Array<ArrayBuffer> }) {
     let disposed = false;
     let opened: PdfPages | undefined;
     async function open() {
-      const reader = await import("@/components/editor/sources/proofs/pdf-pages");
+      const reader = await import("../../../../../../src/components/editor/sources/proofs/pdf-pages");
       if (disposed) return;
       // PDF.js can transfer its input. Preserve the verified response for the download.
       opened = await reader.openPdf(bytes.slice().buffer);
