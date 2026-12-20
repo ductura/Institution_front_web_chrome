@@ -3,6 +3,7 @@
 import step from "./FirstStep.module.css";
 
 import layout from "./roster.module.css";
+import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Dialog, LinkArrow, SearchField, searchMatcher, Select } from "@ductura/ui";
@@ -39,22 +40,28 @@ import { skupnoMessages as bulkText } from "../submissions/skupno/messages.hr";
  * return (F4-PM1-R09), each after a confirmation; the server decides who may (403 is said, not hidden).
  * A failed read says "unavailable" with a button, never an empty list.
  */
-export default function CourseStudents({ courseId, port = unavailablePort, assistant, skupno, announcements }: {
+type CourseStudentsProps = {
   courseId: string; port?: CourseStudentsPort;
   /** NF-N-SKUPNO-WEB: the bulk actions over the students ticked; without a port the list has no checkboxes. */
   skupno?: SkupnoPort;
   /** NF-N-OBJAVA-WEB: "Nova objava" and the list of earlier announcements of the course (CourseAnnouncements); the route passes it. */
-  announcements?: ReactNode;
+  announcements?: ReactNode | ((course: string, group: string) => ReactNode);
   /** F4-PM1-R07: the course's switch of the Asistent; without a port the card is not shown. */
   assistant?: CourseAssistantPort;
-}) {
+};
+
+export default function CourseStudents(props: CourseStudentsProps) {
+  return <CourseRoster key={props.courseId} {...props} />;
+}
+
+function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, announcements }: CourseStudentsProps) {
   const { base } = useHost();
   const [read, setRead] = useState<RosterRead | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [group, setGroup] = useState("");
-  const [state, setState] = useState<StateFilter>("");
-  const [order, setOrder] = useState<StudentOrder>("surname");
-  const [query, setQuery] = useState("");
+  const [group, setGroup] = useReturnState("teacher-roster:group:" + courseId, "");
+  const [state, setState] = useReturnState<StateFilter>("teacher-roster:state:" + courseId, "");
+  const [order, setOrder] = useReturnState<StudentOrder>("teacher-roster:order:" + courseId, "surname");
+  const [query, setQuery] = useReturnState("teacher-roster:query:" + courseId, "");
   const search = useRef<HTMLInputElement>(null);
   const clearFilters = () => { setGroup(""); setState(""); setQuery(""); };
   const hit = useRoleTarget("student:" + courseId + ":");
@@ -111,10 +118,12 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   }, [courseId, port, attempt, base]);
 
   const data = read?.kind === "ready" ? read.data : null;
+  useReturnScroll(data !== null && !hit);
   const title = data?.courseName ? text.courseTitle(data.courseName) : text.title;
   const options = data === null ? [] : groupOptions(data.students);
   const match = searchMatcher(query);
-  const shown = data === null ? [] : listedStudents(data.students, options.some((o) => o.value === group) ? group : "", state, order)
+  const visibleGroup = options.some((o) => o.value === group) ? group : "";
+  const shown = data === null ? [] : listedStudents(data.students, visibleGroup, state, order)
     .filter(student => match(student.name ?? text.noName));
   // NF-N-SKUPNO-WEB: the bulk actions act on one assignment; each listed student is a subject of it.
   const assignments = new Map<string, string>();
@@ -126,7 +135,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
   });
   const selection = pruneTo(picked.courseId === courseId ? picked.keys : EMPTY, subjects);
   const choose = (keys: Selection) => setPicked({ courseId, keys: pruneTo(keys, subjects) });
-  const [managing, setManaging] = useState<string | null>(null);
+  const [managing, setManaging] = useReturnState<string | null>("teacher-roster:managing:" + courseId, null);
   const teacherRead: TeacherRead<RosterData> | null = read === null ? null : read.kind === "ready" ? { kind: "ready", value: read.data } : { kind: read.kind };
 
   const assistantCard = assistant === undefined ? null : <CourseAssistantCard courseId={courseId} port={assistant} onSignedOut={() => signInWhenSignedOut({ kind: "signedOut" }, base, courseId)} />;
@@ -161,7 +170,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
 
   const afterRoster = (
     <div className={layout.followup}>
-      {announcements}
+      {typeof announcements === "function" ? announcements(data?.courseName ?? "", visibleGroup) : announcements}
       {removedSection}
       {assistantCard}
     </div>
@@ -172,8 +181,9 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
       unavailable={text.unavailable} retryLabel={text.retry}
       actions={() => (
         <div className={layout.shortcuts}>
+          <a className={layout.back} href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}`)}>Natrag na kolegij</a>
           <a className={layout.summary} href={appHref(base, aggregatePath(courseId))}>{text.aggregateLink}</a>
-          {announcements && <a className="btn" href="#nova-objava">{newAnnouncementText.open}</a>}
+          {announcements && <a className="btn" href={visibleGroup && typeof announcements === "function" ? "#objava-grupi" : "#nova-objava"}>{newAnnouncementText.open}{visibleGroup && typeof announcements === "function" ? " – " + visibleGroup : ""}</a>}
         </div>
       )}
       ready={(roster) => roster.students.length === 0 ? (
@@ -193,7 +203,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
               <div role="group" aria-label="Brzi odabir studenata" className={layout.segments}>
                 {(["", "submitted", "writing", "notStarted"] as const).map(value => (
                   <button type="button" key={value} aria-pressed={state === value} onClick={() => setState(value)}>
-                    {value === "" ? text.allGroups : text.stateFilter[value]}
+                    {value === "" ? text.allGroups : value === "writing" ? text.writing : text.stateFilter[value]}
                   </button>
                 ))}
               </div>
@@ -202,7 +212,7 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
             <SearchField fill inputRef={search} label={text.search} placeholder="Ime ili prezime" value={query} onChange={setQuery} resultCount={shown.length} />
             <div className={layout.filters} role="group" aria-label={text.filter}>
               {options.length > 0 && (
-                <Select label={text.filter} options={[...options]} value={options.some((o) => o.value === group) ? group : ""}
+                <Select label={text.filter} options={[...options]} value={visibleGroup}
                   onChange={(event) => setGroup(event.target.value)} />
               )}
               {options.some((o) => o.value === group) && group !== "" && (
@@ -210,14 +220,9 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
               )}
               <Select label={text.stateLabel} options={[...stateOptions(roster.students)]} value={state}
                 onChange={(event) => setState(event.target.value as StateFilter)} />
-              {(state || group) && (
+              {(state || group || query) && (
                 <Button tone="secondary" size="small" onClick={() => { clearFilters(); search.current?.focus(); }}>{text.clearFilters}</Button>
               )}
-              {shown.length > 0 && (
-                <Button tone="secondary" size="small" data-testid="n04-izvoz" aria-describedby="n04-izvoz-napomena"
-                  onClick={() => downloadRosterCsv(shown, data?.courseName)}>{text.exportCsv}</Button>
-              )}
-              {shown.length > 0 && <p className="note" id="n04-izvoz-napomena">{text.exportNote}</p>}
             </div>
             {done !== null && (done.outcome === "done" || done.outcome === "nothing"
               ? <p className="note" role="status" data-testid="n04-change">{changeLine(done.op, done.outcome)}</p>
@@ -241,54 +246,79 @@ export default function CourseStudents({ courseId, port = unavailablePort, assis
                 const expanded = managing === studentId;
                 const title = <span id={`n04-name-${studentId}`} className="title">{name}{studentGroup && <span className={layout.group}>, {studentGroup}</span>}</span>;
                 const count = submittedCount({ studentId, name: display, works, group: studentGroup });
+                const single = works.length === 1 ? works[0] : undefined;
+                const waiting = works.some(work => revisionLine(work) !== null);
+                const submitted = text.submittedOf(count.submitted, count.total);
+                const summary = waiting ? text.stateFilter.revision
+                  : single?.status === "submitted" ? text.stateFilter.submitted
+                  : single ? stateLine(single) : works.length ? submitted : text.noWorks;
+                const interactive = port.change !== undefined || works.length > 0;
+                const identity = (
+                  <>
+                    {title}
+                    <span className={layout.state} data-work-state={waiting ? undefined : single?.status}
+                      id={`n04-state-${studentId}`}>{summary}</span>
+                  </>
+                );
                 return (
-                  <li key={studentId} data-testid="n04-student">
+                  <li key={studentId} data-return-row={studentId} data-testid="n04-student">
                     <div className={layout.person}>
-                      {skupno === undefined ? title : (
+                      {skupno !== undefined && (
                         <label>
                           <input type="checkbox" checked={selection.has(studentId)} aria-label={bulkText.selectOne(name)}
                             onChange={() => choose(toggle(selection, studentId))} />
-                          {title}
                         </label>
                       )}
-                      {port.change !== undefined && (
-                        <button className={layout.toggle} type="button" aria-label={text.actionsFor(name)} aria-expanded={expanded}
-                          aria-controls={`n04-upis-${studentId}`} onClick={() => setManaging(expanded ? null : studentId)} />
-                      )}
+                      {interactive ? (
+                        <button className={layout.toggle} type="button"
+                          aria-expanded={expanded}
+                          aria-controls={`n04-upis-${studentId}`} onClick={() => setManaging(expanded ? null : studentId)}>
+                          {port.change && <span className={layout.actionPrefix}>{text.actionsPrefix} </span>}
+                          {identity}
+                        </button>
+                      ) : <div className={layout.staticRow}>{identity}</div>}
                     </div>
-                    {port.change !== undefined && (
-                      <div hidden={!expanded} id={`n04-upis-${studentId}`}>
-                        {expanded && <div className={layout.actions}>
+                    <div className={layout.details} hidden={!expanded} id={`n04-upis-${studentId}`}>
+                      {works.length > 0 && <p data-testid="n04-predano">{submitted}</p>}
+                      <div className={layout.works}>
+                        {works.map((work) => {
+                          const waits = revisionLine(work);
+                          const extended = extensionLine(work);
+                          const doc = seminarDocumentId(work);
+                          const label = workLabel(work);
+                          return (
+                            <div key={work.assignmentId} className={layout.work} data-testid="n04-work">
+                              <div>
+                                <strong>{work.title && work.title !== label ? `${label}: ${work.title}` : label}</strong>
+                                <div data-work-state={work.status}>{stateLine(work)}.</div>
+                                {extended && <div>{extended}</div>}
+                                {waits && <div>{waits}</div>}
+                              </div>
+                              {doc && <a className="btn small" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</a>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {expanded && port.change !== undefined && (
+                        <div className={layout.actions}>
                           <Button tone="secondary" size="small" disabled={working}
                             onClick={() => setAsk({ op: "remove", studentId, name })}>{text.remove}</Button>
                           <Button tone="secondary" size="small" disabled={working}
                             onClick={() => setAsk({ op: "return", studentId, name })}>{text.allowReturn}</Button>
-                        </div>}
-                      </div>
-                    )}
-                    {works.length > 0 && <p data-testid="n04-predano">{text.submittedOf(count.submitted, count.total)}</p>}
-                    <div className={layout.works}>
-                    {works.length === 0 ? <span>{text.noWorks}</span> : works.map((work) => {
-                      const waits = revisionLine(work);
-                      const extended = extensionLine(work);
-                      const doc = seminarDocumentId(work);
-                      return (
-                        <div key={work.assignmentId} className={layout.work} data-testid="n04-work">
-                          <div>
-                            <strong>{workLabel(work)}</strong>
-                            <div data-work-state={work.status}>{stateLine(work)}.</div>
-                            {extended && <div>{extended}</div>}
-                            {waits && <div>{waits}</div>}
-                          </div>
-                          {doc && <a className="btn small" href={appHref(base, `/nastavnik/rad/${encodeURIComponent(doc)}`)}>{text.openSeminar}</a>}
                         </div>
-                      );
-                    })}
+                      )}
                     </div>
                   </li>
                 );
               })}
             </ul>
+            {shown.length > 0 && (
+              <div className={layout.export}>
+                <Button tone="secondary" size="small" data-testid="n04-izvoz" aria-describedby="n04-izvoz-napomena"
+                  onClick={() => downloadRosterCsv(shown, data?.courseName)}>{text.exportCsv}</Button>
+                <p className="note" id="n04-izvoz-napomena">{text.exportNote}</p>
+              </div>
+            )}
           </div>
           {afterRoster}
           {dialog}

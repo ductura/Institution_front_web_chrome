@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { currentSheet, rememberPlace, returnOffset, sheetOffset, sheetStops } from "./page-jump";
+import { currentSheet, rememberPlace, returnOffset, sheetOffset, sheetStops, readingAreas, workParts } from "./page-jump";
 
 function gap(label: string, attrs = "") {
   return `<div class="ductura-page-gap" ${attrs}><span class="ductura-page-gap__f"><b>${label}</b></span><span class="ductura-page-gap__h"></span></div>`;
@@ -80,4 +80,43 @@ it("returns to the same part of a sheet after zoom and rotation and rejects a mi
   expect(returnOffset(stage, pages.slice(2), 1.5, place)).toBeNull();
   expect(returnOffset(stage, [...pages, pages[1]!], 1.5, place)).toBeNull();
   expect(returnOffset(document.createElement("main"), pages, 1.5, place)).toBeNull();
+});
+
+describe("work parts", () => {
+  it("finds the introduction in the work, independently of generated content, page numbers and nested headings", () => {
+    const article = documentWithPages(
+      '<div data-paged-cover><div>Naslovnica</div></div><nav data-sheet-toc><h2>Uvod</h2></nav>' +
+      '<div data-body><section><h2>Uvod</h2></section><h2>Uvod u statistiku</h2><h3>Uvod</h3>' +
+      '<h2 id="start"><b>1.</b> Uvod i svrha rada</h2></div><div data-sheet-footnotes></div><section data-sheet-bibliography></section>',
+    );
+    const parts = workParts(article, article.querySelector<HTMLElement>("[data-body]")!);
+    expect([...parts.keys()]).toEqual(["cover", "contents", "intro", "notes", "literature"]);
+    expect(parts.get("intro")?.id).toBe("start");
+  });
+
+  it("omits missing and hidden parts and rechecks the live sheet before a jump", () => {
+    const article = documentWithPages('<div data-paged-cover></div><div data-body><h1>Introduction</h1></div><div hidden data-sheet-footnotes></div>');
+    const body = article.querySelector<HTMLElement>("[data-body]")!;
+    expect([...workParts(article, body).keys()]).toEqual(["intro"]);
+    body.replaceChildren();
+    expect([...workParts(article, body).keys()]).toEqual(["body"]);
+    expect(workParts(article, document.createElement("section")).size).toBe(0);
+  });
+
+  it("supports returning in continuous view without a fabricated printed page or a stale jump during repagination", () => {
+    const article = documentWithPages("<p>Tekst</p>");
+    const stage = document.createElement("main");
+    stage.append(article);
+    expect(readingAreas(article, [])).toEqual([]);
+    delete article.dataset.pages;
+    expect(sheetStops(article)).toEqual([]);
+    Object.defineProperty(stage, "scrollHeight", { value: 3000 });
+    vi.spyOn(article, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, -stage.scrollTop, 390, 3000));
+    stage.scrollTop = 850;
+    const saved = rememberPlace(stage, readingAreas(article, []), 1);
+    stage.scrollTop = 1800;
+    expect(returnOffset(stage, readingAreas(article, []), 1, saved)).toBeCloseTo(850);
+    article.dataset.pages = "a4";
+    expect(returnOffset(stage, readingAreas(article, []), 1, saved)).toBeNull();
+  });
 });

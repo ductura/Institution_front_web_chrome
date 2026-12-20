@@ -6,12 +6,21 @@
   overflow-wrap:anywhere;
 }
 .layout > section { min-width:0; }
+.catalogue {grid-column:1/-1}
+.week {grid-area:1/2/2/3}
 .layout h2,.line h2 {
   margin:0;
   font:500 1.8rem/1.2 var(--ff-display);
   letter-spacing:-.02em;
 }
 .layout .line {min-height:44px}
+.layout details > .choice {justify-content:space-between;color:var(--ink-2);list-style:none}
+.layout details > .choice::-webkit-details-marker {display:none}
+.layout details > .choice::after {content:"+";font-size:1.35rem;color:var(--course-gold)}
+.layout details[open] > .choice::after {content:"−"}
+.layout .event {border-top:1px solid var(--rule-2);padding-block:14px}
+.layout .event span {min-width:0}
+.layout .event time {font-size:var(--fs-ui)}
 .line {margin-bottom:20px}
 .line {
   display:flex;
@@ -42,7 +51,7 @@
     align-content:start;
     grid-template-columns:minmax(var(--number-width,2.3rem),max-content) minmax(0,1fr) auto;
   }
-  .layout > section > :is(.line,.row) {grid-column:1/-1}
+  .layout > section:has(> .row) > * {grid-column:1/-1}
   .layout > section > .row {grid-template-columns:subgrid}
 }
 .row:last-child {border-bottom:1px solid var(--rule-2)}
@@ -50,7 +59,7 @@
 .row b { font:450 1.85rem/1 var(--ff-display);font-variant-numeric:tabular-nums }
 .row i { font:500 1.25rem/1 var(--ff-ui);color:var(--ink-2) }
 .due[open] i {transform:rotate(180deg)}
-.layout small {display:block;color:var(--ink-2);font:400 var(--fs-ui)/1.45 var(--ff-ui);margin-top:4px}
+.layout :where(section:not(.catalogue)) small {display:block;color:var(--ink-2);font:400 var(--fs-ui)/1.45 var(--ff-ui);margin-top:4px}
 .choice {
   display:flex;
   flex-wrap:wrap;
@@ -70,11 +79,11 @@
   background:none;color:var(--ink);cursor:pointer;
   padding:8px 0;min-width:0;border:0;border-radius:10px;font:550 1rem/1.4 var(--ff-ui);
 }
-.days button small {font-size:.7rem;text-transform:uppercase; margin:0}
+.week .days button small {font-size:.7rem;text-transform:uppercase; margin:0}
 .days button:hover {background:color-mix(in srgb,var(--ink) 9%,transparent)}
 .days button[aria-current] {color:var(--course-gold)}
-.days button[aria-pressed=true] {background:var(--course-gold);color:var(--ground)}
-.days button[aria-pressed=true] small {color:inherit}
+.days button[aria-pressed=true] {background:var(--course-selected);color:var(--ground)}
+.week .days button[aria-pressed=true] small {color:inherit}
 .event {display:grid;align-items:center;min-height:44px;box-sizing:border-box;grid-template-columns:3.2em minmax(0,1fr);gap:10px;padding-block:9px}
 .event time {color:var(--course-gold);font-variant-numeric:tabular-nums}
 .week p {color:var(--ink-2);font-size:var(--fs-ui)}
@@ -90,7 +99,7 @@
 .date::first-letter {text-transform:uppercase}
 @container courses (max-width:720px) {
   .layout {grid-template-columns:100%;margin-bottom:28px}
-  .week {border:0;padding:0}
+  .week {grid-area:auto;border:0;padding:0}
   .layout, .row {--number-width:1.9rem}
   .row {gap:8px}
   .row b {font-size:1.5rem}
@@ -133,4 +142,18 @@ dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
 }
 @media (max-width:680px) {
   .compose :is(input,textarea,select) {font-size:max(16px,var(--fs-ui));max-width:100%}
+}
+
+/* No legend when every course is suppressed or still loading. */
+.catalogue:not(:has(.meter > i)) .legend {display:none}
+.catalogue .line {margin-bottom:10px}
+@container courses (max-width:720px) {
+  .layout {gap:24px}
+  .layout .line {margin-bottom:8px}
+  .course:not(:has(.meter > i)) {row-gap:2px}
+  .course:not(:has(.meter > i)) .meter {grid-column:1}
+  .course:not(:has(.meter > i)) > :is(.date,i) {grid-row:1/3}
+  .course:not(:has(.meter > i)) > .date {grid-column:2}
+  .course:not(:has(.meter > i)) > i {grid-column:3}
+  .layout .line .legend {font-size:.75rem;gap:6px 10px}
 }

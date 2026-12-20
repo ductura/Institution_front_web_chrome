@@ -439,3 +439,38 @@ describe("agenda instructions", () => {
     expect(day(host, "Četvrtak").querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
   });
 });
+
+describe("days with obligations", () => {
+  it("moves by occupied day, including planned steps across a year boundary, and keeps the selected week", async () => {
+    server.seed(A, [{ id: "s1", text: "Provjeriti bilješke", done: false, day: "2027-01-03" }]);
+    const host = await mount([
+      row(A, "Prvi", "2026-12-16T23:15:00Z"),
+      row(B, "Drugi", "2026-12-17T15:00:00Z"),
+    ]);
+    await click(button(host, "Kalendar"));
+    const jump = (name: string) => host.querySelector<HTMLButtonElement>(`button[aria-label^="${name}"]`)!;
+    const next = jump("Sljedeće obveze");
+    expect(next.getAttribute("aria-label")).toContain("17. prosinca 2026.");
+    await click(next);
+    expect(host.querySelectorAll("#month-agenda a")).toHaveLength(2);
+    expect(next.getAttribute("aria-label")).toContain("3. siječnja 2027.");
+    await click(next);
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Provjeriti bilješke");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    await click(next);
+    expect(host.querySelector("button[aria-pressed=true][aria-controls=month-agenda]")?.getAttribute("aria-label")).toContain("3. siječnja");
+    await click(jump("Prethodne obveze"));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Četvrtak").textContent).toContain("Drugi");
+  });
+
+  it("excludes hidden work, finished steps and bad dates from both destinations", async () => {
+    server.seed(A, [{ id: "s1", text: "Gotovo", done: true, day: "2026-12-17" }]);
+    const host = await mount([row(A, "Bez roka", ""), row(B, "Predano", "2026-12-15T12:00:00Z", { kind: "predano" })]);
+    await click(button(host, "Kalendar"));
+    const group = () => host.querySelector('[aria-label="Dani s obvezama"]');
+    expect(group()).not.toBeNull();
+    await click(host.querySelector('input[type="checkbox"]'));
+    expect(group()).toBeNull();
+  });
+});

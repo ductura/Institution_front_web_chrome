@@ -12,6 +12,19 @@ export const sampleAHr = {
   style: {
     title: "Stil odlomka",
     blocks: "Vrsta odlomka",
+    layout: {
+      title: "Poravnanje i uvlaka odlomaka",
+      alignment: "Poravnanje",
+      left: "Lijevo",
+      center: "Sredina",
+      right: "Desno",
+      justify: "Obostrano",
+      indent: "Uvlaka",
+      none: "Bez",
+      mixed: "Razno",
+      apply: "Primijeni",
+      changed: "Odabir ili rad se promijenio. Ponovno odaberite odlomke.",
+    },
     choose: "Odaberi stil za označene odlomke.",
     locked: "Ovaj je rad trenutačno dostupan samo za čitanje.",
     help: {

@@ -122,15 +122,47 @@ describe("Stranica kolegija", () => {
     weekly.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, weeks: [{ weekNumber: 1, title: "Uvod", startsOn: null, note: null, materials: [], assignments: [] }] } });
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(weekly).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector('nav a[href="#kolegij-tjedni-plan"]')?.textContent).toBe("Tjedni plan nastave");
+    const target = host.querySelector<HTMLElement>("#kolegij-tjedni-plan")!;
+    target.focus();
+    expect(document.activeElement).toBe(target);
     expect(host.querySelector('[data-testid="tjedni-plan"][data-role="student"]')).not.toBeNull();
     expect(host.textContent).toContain("1. tjedan: Uvod");
     expect(host.querySelector("button[aria-label^='Uredi']")).toBeNull();
+  });
+
+  it("links published weeks to the student's own assignment actions without guessing missing tasks or revision dates", async () => {
+    const dueAt = "2024-01-01T10:00:00.000Z";
+    weekly.mockResolvedValue(ok({courseId: ID, weeks: [{weekNumber: 1, title: "Uvod", startsOn: null, note: null, materials: [],
+      assignments: [{assignmentId: T1, title: "Esej", dueAt}, {assignmentId: T2, title: "Prikaz", dueAt},
+        {assignmentId: T3, title: "Nepovezan zadatak", dueAt}] }]}));
+    const host = await page(ok({course: bare, assignments: [task(T1, "Esej", "returned"), task(T2, "Prikaz", "submitted")], passingRules: null}));
+    const links = Array.from(host.querySelectorAll('[data-testid="tjedan"] a'));
+    expect(links.map(a => a.getAttribute("href"))).toEqual([
+      `/aplikacija/student/radni-prostor/${T1}`, `/aplikacija/student/radni-prostor/${T2}/predaja/potvrda`,
+    ]);
+    expect(links[0]?.parentElement?.textContent).toContain("Vraćeno na doradu");
+    expect(links[0]?.parentElement?.textContent).not.toContain("2024");
+    expect(host.querySelector('[data-testid="tjedan"]')?.textContent).toContain("Nepovezan zadatak");
+    expect(weekly).toHaveBeenCalledTimes(1);
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("skips empty weekly plans and syllabus links, keeping other materials accessible without assignments", async () => {
+    weekly.mockResolvedValue(ok({ courseId: ID, weeks: [] }));
+    const host = await page(ok({ course: full, assignments: [], passingRules: null }));
+    expect(Array.from(host.querySelectorAll('nav a[href^="#kolegij-"]')).map(a => a.getAttribute("href")))
+      .toEqual(["#kolegij-polaganje", "#kolegij-vise"]);
   });
 
   it("draws the syllabus of the course, read for this course only (NF-KOL-SILABUS-WEB)", async () => {
     syllabus.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, syllabus: { summary: "Ogledni sažetak silabusa.", outcomes: [], units: [], gradingNote: null, source: "teacher", enteredByRole: "holder", enteredAt: "2026-12-01T10:00:00.000Z" } } });
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(syllabus).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector('nav a[href="#kolegij-silabus"]')?.textContent).toBe("Silabus");
+    const target = host.querySelector<HTMLElement>("#kolegij-silabus")!;
+    target.focus();
+    expect(document.activeElement).toBe(target);
     expect(host.querySelector('[data-testid="silabus"]')?.textContent).toContain("Ogledni sažetak silabusa.");
   });
 
@@ -198,6 +230,7 @@ describe("Stranica kolegija", () => {
     const host = await page(ok({ course: full, assignments: [], passingRules: rules }));
     expect(literature).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
     expect(host.querySelector('ul[aria-label="Elementi provjere"]')).not.toBeNull();
+    expect(host.querySelector('nav a[href="#kolegij-literatura"]')?.textContent).toBe("Obvezna literatura");
     const lit = host.querySelector('section[aria-labelledby="kolegij-literatura"]');
     expect(lit?.textContent).toContain("2 naslova");
     expect(Array.from(lit?.querySelectorAll("li") ?? []).map((li) => li.textContent)).toEqual([

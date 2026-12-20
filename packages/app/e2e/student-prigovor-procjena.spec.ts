@@ -54,7 +54,7 @@ async function open(page: Page, window: { open: boolean }, objections: unknown[]
 
 test("while the period is open: the date, the form, and the objection appears only after the server's 201", async ({ page }, info) => {
   const server = await open(page, { open: true });
-  await expect(page.getByTestId("objection-window")).toContainText("Prigovor možete uložiti do 20. prosinca 2026.");
+  await expect(page.getByTestId("objection-window")).toContainText("Prigovor možete uložiti do 20.12.2026.");
   await expect(page.getByTestId("objection-none")).toHaveText(t.none);
   const panel = page.getByTestId("objection-panel");
   const send = panel.getByRole("button", { name: t.file });
@@ -86,7 +86,7 @@ test("after the period there is no button, only the explanation; the filed objec
     answeredAt: "2026-12-12T09:00:00.000Z", correctedPublicationId: PUBLICATION,
   };
   await open(page, { open: false }, [answered]);
-  await expect(page.getByTestId("objection-closed")).toContainText("Rok za prigovor istekao je 20. prosinca 2026.");
+  await expect(page.getByTestId("objection-closed")).toContainText("Rok za prigovor istekao je 20.12.2026.");
   await expect(page.getByTestId("objection-panel").getByRole("button", { name: t.file })).toHaveCount(0);
   await expect(page.getByTestId("objection-form")).toHaveCount(0);
   await expect(page.getByTestId("objection-state")).toHaveText(`${t.stateLabel}: ${t.states.corrected}.`);

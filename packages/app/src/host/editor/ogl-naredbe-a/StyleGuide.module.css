@@ -19,3 +19,19 @@
 @media (forced-colors: active) {
   .choices button[aria-current="true"] b { text-decoration: underline; }
 }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-block-start: 14px;
+}
+:global([data-editor-look]) .layout label { margin: 0; min-width: 0; }
+:global([data-editor-look]) .layout label select,
+:global(:root[data-editor-look][data-editor-look]) dialog[aria-modal="true"][aria-labelledby] .layout button { min-height: 44px; }
+.layout > span { grid-column: 1 / -1; color: var(--exercise-danger); }
+@media (max-width: 500px) {
+  .layout { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .layout button { grid-column: 1 / -1; }
+}

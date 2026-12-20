@@ -14,6 +14,7 @@ import { useLocalEditorIfAny } from "../../../../../../src/components/editor/Loc
 import { useSampleARequest, type SampleADialog } from "../../../../../../src/components/editor/commands/sample-a-request.ts";
 import { sampleAHr as t } from "../../../../../../src/components/editor/commands/sample-a.messages.hr.ts";
 import { ariaKeyShortcuts, displayKeys, SHORTCUTS } from "../shortcuts/shortcut-definitions";
+import { ParagraphLayout } from "./ParagraphLayout";
 import guide from "./StyleGuide.module.css";
 import styles from "../dialogs-b/DialogsB.module.css";
 import oglStyles from "../shell/ogl-dialog.module.css";
@@ -115,6 +116,7 @@ export function StyleDialog({ editor, onClose }: { editor: Editor | null; onClos
             {shortcut && <kbd>{displayKeys(shortcut, mac)}</kbd>}
           </> : t.style.choose : t.style.locked}
         </div>
+        {live && <ParagraphLayout editor={editor} onClose={onClose} />}
         <div className={`${oglStyles.commands} ${guide.choices}`} role="group" aria-label={t.style.blocks}
           onKeyDown={browseStyles} onMouseLeave={() => setHovered(null)}
           onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null); }}>

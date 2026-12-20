@@ -1,10 +1,12 @@
 "use client";
 
+import { useRef } from "react";
 import { Button, Dialog, KeyValueList } from "@ductura/ui";
 
 import { fontText, marginsText, numbersText, paperSize, spacingText, textSize, typeSize } from "./format-text";
 import { pagesMessages as t } from "./messages.hr";
-import { PAGE_WIDTH_CM, textWidthCm, type PageFormat } from "./page-format";
+import { pageNumbers } from "./page-label";
+import { PAGE_HEIGHT_CM, PAGE_WIDTH_CM, textWidthCm, type PageFormat } from "./page-format";
 import styles from "./PageRuler.module.css";
 
 type Props = { format: PageFormat; onClose: () => void };
@@ -36,14 +38,54 @@ function PageRuler({ format }: { format: PageFormat }) {
   );
 }
 
+/** Illustrative A4 sequence, sharing the live sheet's numbering rules. */
+function PageEnds({ format }: { format: PageFormat }) {
+  const { toc, labels } = pageNumbers(1, 1, format, true, true);
+  const fromIntro = format.numberStart === "intro";
+  const pages = [
+    { title: t.coverTitle, number: !fromIntro && format.known.numbering ? 1 : null },
+    { title: t.tocPage, number: toc },
+    { title: fromIntro ? t.introPage : t.bodyPage, number: labels[0] },
+  ];
+  const m = format.margins;
+  const cm = (n: number) => String(n).replace(".", ",") + " cm";
+  return (
+    <details className={styles.ends}>
+      <summary>{t.pageEnds}</summary>
+      <p>{t.pageExample}</p>
+      <div className={styles.sizes}>
+        <span>{t.pageHeader} <strong>{cm(m.top)}</strong></span>
+        <span>{t.pageFooter} <strong>{cm(m.bottom)}</strong></span>
+      </div>
+      <div className={styles.examples}>
+        {pages.map(({ title, number }) => (
+          <figure key={title}>
+            <div className={styles.paper} aria-hidden="true" style={{
+              gridTemplateRows: `minmax(8px, ${m.top}fr) ${PAGE_HEIGHT_CM - m.top - m.bottom}fr minmax(18px, ${m.bottom}fr)`,
+              paddingInline: `${100 * m.left / PAGE_WIDTH_CM}% ${100 * m.right / PAGE_WIDTH_CM}%`,
+            }}>
+              <span className={styles.lines} />
+              <b data-align={format.numberPosition}>{number}</b>
+            </div>
+            <figcaption>{title}
+              {number == null ? <span>{t.noNumber}</span> : <span className={styles.spoken}> {number}</span>}
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** Read-only: the page format comes from the faculty rules and the student cannot change it. */
 export function PageFormatDialog({ format, onClose }: Props) {
+  const profile = useRef<HTMLParagraphElement>(null);
   const origin = (known: boolean) => <small className={styles.origin}>{known ? t.fromRules : t.general}</small>;
   const row = (id: string, label: string, text: string, known: boolean) =>
     ({ id, label, value: <>{text} {origin(known)}</> });
   return (
-    <Dialog open title={t.formatTitle} onClose={onClose} actions={<Button onClick={onClose}>{t.close}</Button>}>
-      <p><strong>{format.label || t.noProfile}</strong><br />{t.formatNote}</p>
+    <Dialog open initialFocus={profile} title={t.formatTitle} onClose={onClose} actions={<Button onClick={onClose}>{t.close}</Button>}>
+      <p ref={profile} tabIndex={-1}><strong>{format.label || t.noProfile}</strong><br />{t.formatNote}</p>
       <PageRuler format={format} />
       <KeyValueList items={[
         ...(format.known.font === format.known.size
@@ -53,6 +95,7 @@ export function PageFormatDialog({ format, onClose }: Props) {
         row("margins", t.margins, marginsText(format), format.known.margins),
         row("numbers", t.numbers, numbersText(format), format.known.numbering),
       ]} />
+      <PageEnds format={format} />
       {format.numberStart === "intro" && <p>{t.introGuide}</p>}
       {format.sources.length > 0 && <>
         <h3>{t.rulesHeading}</h3>

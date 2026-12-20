@@ -1,0 +1,4 @@
+.list { min-width: 0; overflow-wrap: anywhere; }
+.body { white-space: pre-line; }
+.list h3:target { scroll-margin-block-start: 72px; }
+.list h3:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }

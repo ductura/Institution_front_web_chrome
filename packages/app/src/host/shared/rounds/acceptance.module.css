@@ -1,0 +1,53 @@
+.decision {
+  --edge: var(--line2, var(--rule-2));
+  --muted: var(--sub, var(--ink-2));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  margin-block: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  font: 400 .9rem/1.45 var(--ff-ui, sans-serif);
+  color: var(--text, var(--ink));
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.heading, .actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.heading { justify-content: space-between; }
+.heading strong { font-weight: 650; }
+.heading span { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.decision .message { margin: 0; color: var(--muted); font: inherit; }
+.decision[data-state="confirm"] { border-color: var(--accent); }
+.decision[data-state="confirm"] .message, .decision[data-state="accepted"] .message { color: inherit; }
+.decision[data-state="accepted"] time { font-variant-numeric: tabular-nums; }
+.actions { align-items: stretch; gap: 8px; margin-block-start: 4px; }
+.decision .actions button {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  block-size: auto;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.decision .actions button:hover { background: var(--field, var(--well)); }
+.decision .actions button.primary {
+  border-color: transparent;
+  background: var(--btn, var(--accent));
+  color: var(--btn-text, var(--accent-ink));
+}
+.decision .actions button.primary:hover { background: var(--btn-hover, var(--accent-hover)); }
+.actions button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }

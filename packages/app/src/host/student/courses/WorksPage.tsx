@@ -7,7 +7,7 @@
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
-import { Button, CalmGroup, Details, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
+import { Button, CalmGroup, Details, LinkArrow, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -15,6 +15,7 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 
 import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
+import { archiveText } from "../portfolio/archive-messages.hr";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
@@ -26,6 +27,7 @@ import { myNumbersText } from "../my-numbers/messages.hr";
 import ActionLog from "../action-log/ActionLog";
 import { StagesStatus, WorkStages, useCourseStages } from "../course-stages/CourseStages";
 import own from "./courses.module.css";
+import styles from "./WorksPage.module.css";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useCallback, type ReactNode } from "react";
@@ -78,6 +80,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const filtered = filter.q !== "" || filter.year !== "" || stateFilter !== "sve";
   const noResults = items.length > 0 && shown.length === 0;
   const missingStates = noResults && stateFilter !== "sve" && narrowed.some(item => item.state === null);
+  // Offer only a single change that recovers a match while preserving the student's query.
+  const recovery = noResults && !missingStates ? recoverWorks(here, filter, stateFilter, narrowed.length, items, kindOf, pastDue) : null;
   const years = yearsOf(items);
   if (filter.year !== "" && !years.includes(filter.year)) years.push(filter.year);
   const card = (item: (typeof items)[number], foot?: ReactNode) => {
@@ -106,26 +110,37 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
     <Frame title={w.title} lede={null} align="start">
       <p className="visually-hidden">{`${w.lede} ${myNumbersText.lead}`}</p>
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
+      {ready && (
+        <div className={styles.archive}>
+          <a className={styles.archiveLink} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">
+            {archiveText.title}<LinkArrow />
+          </a>
+          <span id="archive-hint">Radovi iz završenih kolegija i izvoz za portfelj</span>
+        </div>
+      )}
       {ready && items.length === 0 ? (
         <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
 
       ) : null}
       {ready && items.length > 0 ? (
         <>
-          <form key={JSON.stringify([filter.q, filter.year, stateFilter])} className={own.filter} method="get" action={here} role="search">
+          <form key={JSON.stringify([filter.q, filter.year, stateFilter])} className={styles.filters} method="get" action={here} role="search">
             <SearchField label={w.search} name="q" defaultValue={filter.q} maxLength={200} />
             <Select label={w.year} name="godina" defaultValue={filter.year} autoComplete="off"
               placeholder={w.allYears} options={years.map((y) => ({ value: y, label: yearLabel(y) }))} />
             <Select label={t.filterState} name="stanje" defaultValue={stateFilter} autoComplete="off"
               options={STATE_FILTERS.map((f) => ({ value: f, label: t.filterStates[f] }))} />
             <Button type="submit" tone="secondary">{w.apply}</Button>
-            {filtered && (!noResults || missingStates) ? <a className={own.reset} href={here}>{w.reset}</a> : null}
+            {filtered && (!noResults || missingStates) ? <a className={styles.reset} href={here}>{w.reset}</a> : null}
           </form>
           {missingStates ? (
             <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
           ) : noResults ? (
             <PageState kind="empty" text={<span role="status">{w.noMatch}</span>} action={
-              <a className={own.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
+              <div className={styles.recovery}>
+                {recovery && <a className={styles.reset} href={recovery.href}>{recovery.label}</a>}
+                <a className={styles.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
+              </div>
             } />
           ) : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} onlySubmitted={stateFilter === "predano"} />}
         </>
@@ -153,6 +168,22 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
 }
 
 type Item = ReturnType<typeof worksOf>[number];
+
+function recoverWorks(here: string, filter: WorksFilter, state: StateFilter, inYear: number,
+  items: Item[], kindOf: (item: Item) => RowKind, pastDue: (item: Item) => boolean) {
+  const params = new URLSearchParams();
+  if (filter.q.trim()) params.set("q", filter.q);
+  if (state !== "sve" && inYear > 0) {
+    if (filter.year) params.set("godina", filter.year);
+    if (params.size) return { href: `${here}?${params}`, label: `Sva stanja (${hrCount(inYear, t.workForms)})` };
+  }
+  if (!filter.year || (!params.size && state === "sve")) return null;
+  const acrossYears = filterWorks(items, { ...filter, year: "" })
+    .filter(item => matchesState(kindOf(item), state, pastDue(item)));
+  if (!acrossYears.length) return null;
+  if (state !== "sve") params.set("stanje", state);
+  return { href: `${here}?${params}`, label: `Sve akademske godine (${hrCount(acrossYears.length, t.workForms)})` };
+}
 
 const dueTime = (item: Item) => {
   const time = Date.parse(effectiveDue(item.dueAt, item.extendedDueAt));
@@ -188,6 +219,8 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
   const arrange = (list: readonly Item[]) => arrangeWorks(list, order, completed || onlySubmitted, kindOf);
   const current = arrange(all);
   const late = arrange(allLate);
+  const found = all.length + allLate.length;
+  const hidden = found - current.length - late.length;
   const [picked, pick] = useReturnState("works:focus", "");
   const index = Math.max(0, current.findIndex(item => item.assignmentId === picked));
   const [lateOpen, setLateOpen] = useReturnState("works:late", true);
@@ -219,7 +252,11 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
         <InlineChoice<string> label="Grupiranje" value={mode} onChange={setMode}
           options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
       </ListControls>
-      {current.length === 0 && late.length === 0 ? <p role="status" className="meta">{t.allCompletedHidden}</p> : null}
+      <div className={styles.results}>
+        <span role="status">{hidden === found ? "Svi pronađeni radovi su predani." : `Pronađeno ${hrCount(found, t.workForms)}.`}
+          {hidden > 0 && hidden < found && ` Skriveno ${hrCount(hidden, t.workForms)}.`}</span>
+        {hidden > 0 && <Button tone="secondary" onClick={() => setCompleted(true)}>Uključi predane radove</Button>}
+      </div>
       <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
         : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
