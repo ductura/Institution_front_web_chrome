@@ -142,8 +142,7 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   } | null;
   /** A hook (called on every render, in the same order) giving the number of stashed pieces, for the tab "Odloženo N" of layout b. */
   stashCount?: () => number;
-  /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
-   *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
+  /** The manuscript title belongs to the host, separate from the numbered outline. */
   workTitle?: string | null;
   /** A verified read-only manuscript supplies its own headings without mounting a writing session. */
   reader?: { headings: NumberedHeading[]; jump: (id: string | null) => void };
@@ -188,9 +187,10 @@ export function visibleParts(parts: LeftParts): LeftPart[] {
   return partOrder(parts).filter((part) => !(parts.hideParts?.includes(part) ?? false));
 }
 
-/** ED-70: the chapter (level 2) the cursor is in: the last one at or before the current heading. */
+/** A new first-level heading ends the previous foldable chapter. */
 export function activeChapterOf<H extends { level: number; pos: number }>(headings: readonly H[], current: H | undefined): H | undefined {
-  return current && headings.findLast(({ level, pos }) => level === 2 && pos <= current.pos);
+  const parent = current && headings.findLast(({ level, pos }) => level <= 2 && pos <= current.pos);
+  return parent?.level === 2 ? parent : undefined;
 }
 
 /** ED-70 "Potpoglavlja": whether the mode alone folds a chapter; "Samo u aktivnom" leaves the active one open. STUD-2: no mode is "closed". */
@@ -324,13 +324,10 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
     aria-label={t.chapterActions(heading.title || messagesHr.outline.untitledHeading)} onClick={(event) => openActions(heading, event.currentTarget)}>
     <span aria-hidden="true">⋯</span>
   </Button> : null;
-  // ED-PROTO-JEDNAKO (L6): the prototype's order (rail.js `railA`): the head, "Traži naslov", the thesis, the work's title
-  // (level 1, no number, `.rtitle`), then the chapters and subchapters; level 1 is not repeated among the rows.
-  // The read-only manuscript supplies its work title separately. Its first-level headings are chapters.
-  const titles = reader ? [] : data.headings.filter(({ level }) => level === 1);
+  // Both writing and reading use the full outline. First-level headings are destinations too.
   const searching = query.trim() !== "";
   const anyOpen = !searching && withKids.size > 0 && !allFolded;
-  const rows = visibleHeadings(reader ? data.headings : data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
+  const rows = visibleHeadings(data.headings, searching ? () => false : isFolded);
   // Match once per search, keeping the previous top-level heading as the parent
   // instead of slicing the entire prefix for every subheading of a long work.
   let parentId: string | null = null;
@@ -380,13 +377,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   };
   const foldName = allFolded ? t.expandAll : t.collapseAll;
   const workTitle = sections.workTitle?.trim() ?? "";
-  // STUD-2 (package): the column has no line with the work's name. "Sadržaj rada" itself takes the reader to the
-  // work's start (the first level 1 heading, else the top), with the name in its title.
-  const topName = (titles[0]?.title ?? "").trim() || workTitle;
-  const toTop = () => (titles[0] ? go(titles[0]) : goTop());
   const railHead = <>
     <div className="outline__head"><h2>{editor || reader
-      ? <Button tone="quiet" className="outline__top" title={leftHr.tools.toTop(topName)} onClick={toTop}>{t.structureHeading}</Button>
+      ? <Button tone="quiet" className="outline__top" title={leftHr.tools.toTop(workTitle)} onClick={() => goTop()}>{t.structureHeading}</Button>
       : t.structureHeading}</h2>
       {sections.railTools && <Button tone="quiet" className="outline__mini" data-head-icon="find" aria-pressed={showFind}
         aria-label={assistHr.jump.searchLabel} title={assistHr.jump.searchLabel} onClick={() => showFind ? dismissFind() : setFindOpen(true)}>
@@ -495,7 +488,6 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
         </li>;
         })}
       </ol>}
-    {!reader && data.headings.length > 0 && !data.headings.some(({ level }) => level === 2) && noHeads}
     {editor && hasLiterature && !searching && <Button tone="quiet" className="rtool" data-rail-row="literature" onClick={toLiterature}>
       <span>{bibliographyLinkLabel(data.headings)}</span>
     </Button>}

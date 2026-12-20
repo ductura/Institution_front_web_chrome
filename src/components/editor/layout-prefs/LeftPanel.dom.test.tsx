@@ -78,6 +78,33 @@ const twoChapters = () => {
   return host;
 };
 
+it.each(["a", "b", "c"] as const)("layout %s: student can reach every first-level chapter and nested heading", (layout) => {
+  const host = twoChapters();
+  const editor = local.editor as Editor;
+  const heading = (level: number, title: string, n: number) => ({
+    type: "heading", attrs: { level, nodeId: `00000000-0000-4000-8000-00000000001${n}` }, content: [{ type: "text", text: title }],
+  });
+  const chapters = [heading(1, "Uvod", 1), heading(2, "Cilj", 2), heading(1, "Metoda", 3)];
+  editor.commands.setContent({ type: "doc", content: chapters });
+  const close = vi.fn();
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={close} sections={{ workTitle: "Ogledni rad" }} />));
+  const links = () => [...host.querySelectorAll<HTMLButtonElement>(".outline__link")];
+  expect(links().map(link => link.querySelector(".rt")?.textContent)).toEqual(["Uvod", "Cilj", "Metoda"]);
+  for (const index of chapters.keys()) {
+    act(() => links()[index]!.click());
+    expect(editor.state.selection.$from.parent.attrs.nodeId).toBe(editor.state.doc.child(index).attrs.nodeId);
+  }
+  expect(close).toHaveBeenCalledTimes(3);
+  expect(host.querySelector(`button[aria-label="${t.chapterActions("Cilj")}"]`)).not.toBeNull();
+
+  act(() => root!.render(null));
+  editor.commands.setContent({ type: "doc", content: chapters.filter(h => h.attrs.level === 1) });
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={close} />));
+  expect(links().map(link => link.querySelector(".rt")?.textContent)).toEqual(["Uvod", "Metoda"]);
+  expect(host.querySelector("nav .rail-empty, [data-start-wizard]")).toBeNull();
+  expect(host.querySelector(".outline__add")).not.toBeNull();
+});
+
 it("offers the chapter dialog only while the sheet accepts changes, even with no outline mounted", () => {
   const host = twoChapters();
   const editor = local.editor as Editor;
