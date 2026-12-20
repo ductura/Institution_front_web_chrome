@@ -219,3 +219,66 @@ describe("useImageHost", () => {
     expect(editor!.getJSON().content![0]!.attrs!.widthPercent).toBe(40);
   });
 });
+
+describe("ImagePlacement", () => {
+  const press = async (label: string) => {
+    const button = [...document.querySelectorAll("button")].find((b) => b.textContent === label)!;
+    await act(async () => { button.click(); });
+  };
+  async function openPlacement() {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    await render(4, fakeApi({}).api, ASSIGNMENT, { type: "doc", content: [
+      { type: "image", attrs: { attachmentId: "", attachmentSha256: "", widthPercent: 45, align: "center", landscape: false, title: "Plan" } },
+      { type: "paragraph", content: [{ type: "text", text: "Opis plana" }] },
+    ] });
+    act(() => { editor!.commands.setTextSelection(2); });
+    const canvas = editor!.view.dom.querySelector("canvas")!;
+    const touch = () => Object.assign(new Event("pointerdown", { cancelable: true }), { pointerType: "touch", isPrimary: true });
+    act(() => {
+      expect(canvas.dispatchEvent(touch())).toBe(false);
+      canvas.dispatchEvent(new Event("pointercancel"));
+      canvas.click();
+    });
+    expect(editor!.state.selection.from).toBe(2);
+    act(() => { canvas.dispatchEvent(touch()); canvas.click(); });
+    expect(editor!.state.selection.from).toBe(0);
+    await press(imageHostHr.placement);
+    await press(imageHostHr.right);
+  }
+
+  it("keeps wrapping local and applies the supported attributes in one undoable edit", async () => {
+    await openPlacement();
+    const before = imageNodes()[0]!.attrs;
+    act(() => { document.querySelector<HTMLInputElement>('dialog input[type="checkbox"]')!.click(); });
+    expect(document.querySelector('dialog [data-wrap]')).not.toBeNull();
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+    await press(imageHostHr.apply);
+    expect(imageNodes()[0]!.attrs).toEqual({ ...before, align: "right" });
+    act(() => { editor!.commands.undo(); });
+    expect(imageNodes()[0]!.attrs).toEqual(before);
+  });
+
+  it("explains temporary wrapping when switching sides and keeps the original on cancel", async () => {
+    await openPlacement();
+    const before = editor!.state.doc;
+    act(() => { document.querySelector<HTMLInputElement>('dialog input[type="checkbox"]')!.click(); });
+    const status = () => document.querySelector('dialog [role="status"]')?.textContent;
+    expect(status()).toBe(imageHostHr.previewOnly);
+    await press(imageHostHr.center);
+    expect(status()).toBe(imageHostHr.wrapHint);
+    expect(document.querySelector('dialog [data-wrap]')).toBeNull();
+    await press(imageHostHr.left);
+    expect(status()).toBe(imageHostHr.previewOnly);
+    await press(imageHostHr.cancel);
+    expect(editor!.state.doc).toBe(before);
+  });
+
+  it("rejects a stale edit even if the image remains in the same position", async () => {
+    await openPlacement();
+    act(() => { editor!.commands.setTextSelection(2); });
+    await press(imageHostHr.apply);
+    expect(document.querySelector("dialog")?.textContent).toContain(imageHostHr.changed);
+    expect(imageNodes()[0]!.attrs!.align).toBe("center");
+  });
+});

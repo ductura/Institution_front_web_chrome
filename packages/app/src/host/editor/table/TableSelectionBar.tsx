@@ -10,6 +10,7 @@ import { useEffect, useReducer, useState } from "react";
 import { canAddColumn, canAddRow, canDeleteColumn, canDeleteRow } from "../../../../../../src/components/editor/rich/table-image/table-ops.ts";
 import { TableBar, type TableAction } from "../../../../../../src/components/editor/rich/table-image/TableBar.tsx";
 import { TABLE_ACTION_EVENT, TABLE_REFUSED_EVENT, type TableActionDetail } from "../../../../../editor-core/src/editor/table-view.ts";
+import { ColumnPreview } from "./ColumnPreview";
 import { tableHr as t } from "./messages.hr.ts";
 import {
   TABLE_FILLS, canMergeRect, cellOfTarget, clampCell, rectOf, selectedTableState, tableAfter, trackTableFocus, withCellFill, withHeaderFill, writeTable,
@@ -82,6 +83,7 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   return (
     <div data-table-bar="">
+      <ColumnPreview table={table} />
       <TableBar table={table} cell={cell} canMerge={canMergeRect(table, rect)} fills={TABLE_FILLS} onAction={act}
         onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withCellFill(table, cell, color))} />
       <p role="status" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}</p>
