@@ -55,12 +55,12 @@ function sheetSpan(stage: HTMLElement, pages: readonly Sheet[], sheet: Sheet, zo
 }
 
 export function rememberPlace(stage: HTMLElement, pages: readonly Sheet[], zoom: number): ReadingPlace | null {
-  const top = stage.getBoundingClientRect().top;
-  const sheet = currentSheet(pages, top);
+  const viewportTop = stage.getBoundingClientRect().top;
+  const sheet = currentSheet(pages, viewportTop);
   if (!sheet) return null;
   const { start, height } = sheetSpan(stage, pages, sheet, zoom);
   if (!(height > 0)) return null;
-  return { stage, key: sheet.key, fraction: (top - start) / height };
+  return { stage, key: sheet.key, fraction: (viewportTop - start) / height };
 }
 
 export function returnOffset(stage: HTMLElement, pages: readonly Sheet[], zoom: number, saved: ReadingPlace | null) {
