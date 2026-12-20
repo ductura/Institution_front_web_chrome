@@ -145,6 +145,7 @@ export const pageLabelsHr = {
   operatorGuide: "Upute",
   teacherGuide: "Upute za nastavnika",
   adminGuide: "Upute za administratora",
+  guideAgain: "Ponovi vodič kroz Ducturu",
   appSwitch: "Prekidač aplikacije",
   infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
