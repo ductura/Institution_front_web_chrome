@@ -77,6 +77,56 @@ describe("PracticeJournalPage in the browser", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith("/student/moji-zadaci");
   });
 
+  it("adjusts an open confirmation when the keyboard moves and does not follow pinch zoom", async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 360, offsetTop: 16, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    try {
+      await render(journal().call);
+      await typeEntry("Privremeni tekst");
+      const back = host.querySelector<HTMLAnchorElement>("a[href$='/student/moji-zadaci']")!;
+      back.focus();
+      await act(async () => back.click());
+      const dialog = host.querySelector("dialog")!;
+      const style = dialog.parentElement!.style;
+      expect(style.getPropertyValue("--visible-bottom")).toBe("376px");
+      viewport.height = 250;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(style.getPropertyValue("--visible-height")).toBe("250px");
+      viewport.offsetTop = 34;
+      viewport.dispatchEvent(new Event("scroll"));
+      expect(style.getPropertyValue("--visible-bottom")).toBe("284px");
+      viewport.scale = 2;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(style.getPropertyValue("--visible-bottom")).toBe("");
+      await act(async () => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+      expect(push).not.toHaveBeenCalled();
+      expect(host.querySelector("dialog")).toBeNull();
+      expect(document.activeElement).toBe(back);
+      viewport.scale = 1;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(style.getPropertyValue("--visible-height")).toBe("");
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("reveals a covered journal field on keyboard resize only when it has focus", async () => {
+    const viewport = Object.assign(new EventTarget(), { height: 360, offsetTop: 0, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    try {
+      await render(journal().call);
+      const field = host.querySelector("textarea")!;
+      field.scrollIntoView = vi.fn();
+      field.getBoundingClientRect = () => new DOMRect(0, 330, 200, 80);
+      viewport.dispatchEvent(new Event("resize"));
+      expect(field.scrollIntoView).not.toHaveBeenCalled();
+      field.focus();
+      viewport.dispatchEvent(new Event("resize"));
+      expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+      viewport.height = 720;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(field.scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("does not interrupt in-page jumps, modified clicks or downloads", async () => {
     await render(journal().call);
     await typeEntry("Moje bilješke");
@@ -192,8 +242,13 @@ describe("PracticeJournalPage in the browser", () => {
     await typeEntry("😀c\u030C");
     expect(text()).toContain("2 / 4000");
     await click(t.copyYesterday);
-    expect(text()).toContain(t.replaceQuestion);
+    const dialog = host.querySelector("dialog")!;
+    expect(dialog.textContent).toContain(t.replaceQuestion);
+    expect(dialog.textContent).toContain(t.replaceBody);
+    expect(dialog.closest("form")).toBeNull();
+    expect(document.activeElement?.textContent).toBe(t.keep);
     await click(t.keep);
+    expect(host.querySelector("dialog")).toBeNull();
     expect(host.querySelector("textarea")!.value).toBe("😀c\u030C");
     await click(t.copyYesterday);
     await click(t.replace);

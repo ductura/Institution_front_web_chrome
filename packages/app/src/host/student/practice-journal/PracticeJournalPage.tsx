@@ -10,6 +10,7 @@ import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
 import { hostText } from "../../../text";
 import styles from "./journal.module.css";
+import { StudentConfirmation } from "../StudentConfirmation";
 import { JournalLeaveGuard } from "./JournalLeaveGuard";
 import { practiceJournalText as t } from "./messages.hr";
 import {
@@ -155,6 +156,22 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, placement.placementId]);
 
+  // Mobile keyboards resize the visual viewport without always resizing the page.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    const reveal = () => {
+      const field = document.activeElement;
+      if (viewport.scale !== 1 || !(field instanceof HTMLTextAreaElement) || !formRef.current?.contains(field)) return;
+      const rect = field.getBoundingClientRect();
+      if (rect.height + 60 <= viewport.height && rect.bottom > viewport.offsetTop + viewport.height) {
+        field.scrollIntoView?.({ block: "start", inline: "nearest" });
+      }
+    };
+    viewport.addEventListener("resize", reveal);
+    return () => viewport.removeEventListener("resize", reveal);
+  }, [open]);
+
   function edit(next: Draft) {
     setError(null);
     setConfirmCopy(false);
@@ -293,18 +310,19 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
             {draft.date && <p className={styles.daily}>{t.selectedDay} · <b>{t.hours.replace("{h}", String(recordedHours(read.entries, draft.date)).replace(".", ","))}</b></p>}
             <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint.replace("{count}", String([...draft.text.normalize("NFC")].length)).replace("{max}", String(MAX_TEXT))} value={draft.text} error={fieldError("text")}
               onChange={(e) => edit({ ...draft, text: e.target.value })} />
-            {confirmCopy && <p role="status">{t.replaceQuestion}</p>}
             <div className={styles.actions}>
-              {confirmCopy ? <>
-                <Button tone="quiet" onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
-                <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
-              </> : <>
               <Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button>{" "}
               {yesterday !== null && <Button tone="quiet" disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</Button>}{" "}
               {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ initialDate: session.initialDate, fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
-              </>}
             </div>
           </form>
+          <StudentConfirmation open={confirmCopy} title={t.replaceQuestion} onClose={() => setConfirmCopy(false)}
+            actions={<>
+              <Button onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
+              <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
+            </>}>
+            <p>{t.replaceBody}</p>
+          </StudentConfirmation>
         </Card></div>
       )}
       {body}

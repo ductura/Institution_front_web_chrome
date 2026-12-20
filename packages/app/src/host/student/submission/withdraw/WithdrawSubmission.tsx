@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog, RouteLoading } from "@ductura/ui";
+import { Button, RouteLoading } from "@ductura/ui";
 
+import { StudentConfirmation } from "../../StudentConfirmation";
 import ReceiptSection from "../history/ReceiptSection";
 import StepLink from "../steps/StepLink";
 
@@ -123,7 +124,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
         </>
       )}
       <Receipts receipts={shownReceipts} />
-      <Dialog open={asking} title={t.dialogTitle} dismissible={!busy} onClose={() => setAsking(false)}
+      <StudentConfirmation open={asking} title={t.dialogTitle} dismissible={!busy} onClose={() => setAsking(false)}
         actions={(
           <>
             <Button tone="quiet" disabled={busy} onClick={() => setAsking(false)}>{t.cancel}</Button>
@@ -133,7 +134,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
         <p>{t.explain}</p>
         {view.kind === "open" && view.explainDue !== null && <p>{view.explainDue}</p>}
         {busy && <p role="status">{t.withdrawingStatus}</p>}
-      </Dialog>
+      </StudentConfirmation>
     </ReceiptSection>
   );
 }
