@@ -19,7 +19,7 @@ import {
 } from "./model";
 import { addEntry, readEntries, readPlacements, type AddOutcome, type NewEntry, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
 
-type SessionDraft = Draft & { unconfirmed?: boolean };
+type SessionDraft = Draft & { readonly unconfirmed?: NewEntry | undefined };
 type JournalDraft = { initialDate: string; fresh: SessionDraft; correction?: { entry: Entry; draft: SessionDraft } };
 function hasChanges({ fresh, correction, initialDate }: JournalDraft): boolean {
   if (fresh.unconfirmed || correction?.draft.unconfirmed) return true;
@@ -193,8 +193,8 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     event.preventDefault();
     if (busy || submitting.current || confirmCopy || duplicate) return;
     setNote(null);
-    // A check only reads. It is still possible when the final slot was filled by this write.
-    const checked = checkDraft(draft, draft.unconfirmed ? { ...placement, entryCount: 0 } : placement, today);
+    // A check reads the original request, even if the current form is incomplete or the journal is full.
+    const checked = draft.unconfirmed ? { ok: true as const, value: draft.unconfirmed } : checkDraft(draft, placement, today);
     if (!checked.ok) { setError({ field: checked.field, error: checked.error }); return; }
     setError(null);
     submitting.current = true;
@@ -219,19 +219,26 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
       setRead(current);
       const { date, hours, text } = value;
       if (current.entries.some(e => e.date === date && e.hours === hours && e.text.normalize("NFC") === text
-        && e.correctsEntryId === (correcting?.entryId ?? null))) {
-        setDuplicate(true);
+        && e.correctsEntryId === (value.correctsEntryId ?? null))) {
+        if (draft.date === date && hoursOf(draft.hours) === hours && draft.text.normalize("NFC") === text) {
+          setDuplicate(true);
+        } else {
+          // A matching earlier submission must never offer to delete a newer draft.
+          edit({ ...draft, unconfirmed: undefined });
+          setNote({ tone: "status", text: t.previousMatched });
+        }
       } else {
-        edit({ ...draft, unconfirmed: false });
+        edit({ ...draft, unconfirmed: undefined });
         setNote({ tone: "status", text: t.notMatched });
       }
       return;
     }
-    const outcome = await addEntry(call(), placement.placementId, { ...value, ...(correcting === null ? {} : { correctsEntryId: correcting.entryId }) });
+    const sent = correcting ? { ...value, correctsEntryId: correcting.entryId } : value;
+    const outcome = await addEntry(call(), placement.placementId, sent);
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
     if (outcome.kind === "unknown") {
       // Keep the form mounted during an outage and carry the check with this placement's draft.
-      edit({ ...draft, unconfirmed: true });
+      edit({ ...draft, unconfirmed: sent });
       setNote({ tone: "alert", text: t.unknown });
       return;
     }
@@ -262,7 +269,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
       setConfirmCopy(true);
       return;
     }
-    edit(copiedDraft(yesterday, placement, today));
+    edit({ ...copiedDraft(yesterday, placement, today), unconfirmed: draft.unconfirmed });
     setNote({ tone: "status", text: t.copied });
   }
 

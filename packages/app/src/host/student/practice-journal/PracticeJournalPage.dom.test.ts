@@ -144,6 +144,26 @@ describe("PracticeJournalPage in the browser", () => {
     expect(d.calls.filter(c => c.id === "practice.entries.post")).toHaveLength(1);
   });
 
+  it.each(["Noviji nacrt", ""])("checks the submitted text while preserving the newer form value %j", async (newer) => {
+    let posted = false;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: posted ? [{ ...ENTRY, date: "2026-04-15", hours: 1 }] : [], signoffs: [] }),
+      "practice.entries.post": () => { posted = true; throw Error("response lost"); },
+    });
+    await render(d.call);
+    await typeEntry(ENTRY.text);
+    await click(t.save);
+    await typeEntry(newer);
+    await click(t.check);
+    expect(text()).toContain(t.previousMatched);
+    expect(text()).not.toContain(t.removeDraft);
+    expect(text()).not.toContain(t.saved);
+    expect(host.querySelector("textarea")!.value).toBe(newer);
+    expect(guarded()).toBe(newer !== "");
+    expect(d.calls.filter(c => c.id === "practice.entries.post")).toHaveLength(1);
+  });
+
   it("ignores synchronous duplicate submission and still checks the final journal slot on return", async () => {
     let full = false;
     const d = apiOf({
