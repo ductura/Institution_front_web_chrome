@@ -2,6 +2,7 @@
 import { act, createElement as h, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { onRevealSection } from "@/components/editor/layout-prefs/reveal-section";
 import LiveShell from "./LiveShell";
 
 vi.mock("../../context", () => ({ useHost: () => ({ base: "" }) }));
@@ -33,7 +34,11 @@ function mount(width: number) {
     documentId: "test", facts: { studentName: null, assignmentId: "test", state: "nije_predano",
       previousId: null, nextId: null, receipt: null },
     context: null, outline: [], workHref: "/test", details: "Ogledni podaci", children: "Rad",
-    banners: null, aside: null, below: null, status: null, timeline: null,
+    banners: null, aside: null, below: null, status: null, timeline: "Sesije",
+    versions: [
+      { kind: "submission", revision: 3, savedMinute: "2026-11-18T10:00:00Z" },
+      { kind: "checkpoint", revision: 4, savedMinute: "2026-11-19T10:00:00Z" },
+    ],
     comments: h("section", { "data-studio-comments": "", ref: (node: HTMLElement | null) => {
       node?.addEventListener("studio-thread", onThread);
     } }, h("button", { "data-new-comment": "", onClick: () => onThread("new") })),
@@ -100,7 +105,18 @@ it.each([390, 1440])("opens live Studio destinations including hidden panels at 
     click(label);
   };
   choose(/^Pronađi u radu/);
-  expect(document.querySelector('dialog input[aria-label="Traži u tekstu"]')).not.toBeNull();
+  const input = document.querySelector<HTMLInputElement>('dialog input[type="search"]')!;
+  expect(input.labels?.[0]?.textContent).toBe("Pronađi");
+  expect(document.activeElement).toBe(input);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "traženi pojam");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.querySelector('dialog [role="status"]')?.textContent).toBe("Nema rezultata za ovaj izraz.");
+  input.blur();
+  click(/^Nova pretraga$/);
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
   act(() => document.querySelector<HTMLButtonElement>("dialog header button")!.click());
   choose(/^Prikaz$/);
   expect(document.querySelector("dialog h2")?.textContent).toBe("Prikaz rada");
@@ -112,4 +128,19 @@ it.each([390, 1440])("opens live Studio destinations including hidden panels at 
   choose(/^Komentari i prijedlozi/);
   await frame();
   expect(document.querySelector('#right-tab-comments[aria-selected="true"]')).not.toBeNull();
+});
+
+it.each([320, 1440])("keeps live sessions separate from submitted replays at %i px", width => {
+  mount(width);
+  click(/^Povijest rada$/);
+  expect(Array.from(document.querySelectorAll("dialog a"), link => link.getAttribute("href"))).toEqual([
+    "/test/reprodukcija", "/test/reprodukcija?predano=3",
+  ]);
+  const reveal = vi.fn();
+  const off = onRevealSection(reveal);
+  try {
+    click(/^Sesije pisanja$/);
+    expect(Array.from(document.querySelectorAll("dialog h2"), h => h.textContent)).not.toContain("Povijest rada");
+    expect(reveal).toHaveBeenCalledWith("history");
+  } finally { off(); }
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, type RefObject } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type RefObject } from "react";
 import { BASE_PATH } from "../../../bases";
 import { OglIcon } from "@/components/editor/ogl-dialog/parts";
 import { Icon as SampleIcon } from "../../editor/shell/sample-icons";
@@ -59,11 +59,11 @@ function useBlocks(manuscript: RailProps["manuscript"]) {
   return blocks;
 }
 
-export function SearchDialog({ blocks, outline, jump, close, version }: {
-  version?: number;
+export function SearchDialog({ blocks, outline, jump, close }: {
   blocks: ReadonlyMap<string, Element>; outline: readonly OutlineEntry[]; jump: (id: string) => void; close: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   const term = query.trim().toLocaleLowerCase("hr");
   const headings = new Map(outline.map((e) => [e.id, e.text]));
   let chapter = "";
@@ -76,23 +76,28 @@ export function SearchDialog({ blocks, outline, jump, close, version }: {
     const tail = text.slice(end);
     return [{ id, label: <>{chapter && <small>{chapter}</small>}
       <span>{at > 36 && "…"}{text.slice(Math.max(0, at - 36), at)}
-      <mark>{text.slice(at, end)}</mark>{tail.length > 68 ? tail.slice(0, 68).trim() + "…" : tail}</span></> }];
+      <mark>{text.slice(at, end)}</mark>{tail.length > 68 ? tail.slice(0, 68).trimEnd() + "…" : tail}</span></> }];
   }) : outline.map((e) => ({ id: e.id, label: <><OglIcon name="FileText" size={15} />{e.text}</> }));
   const count = matches.length;
   const noun = new Intl.PluralRules("hr").select(count);
   const unit = noun === "one" ? "odlomku" : noun === "few" ? "odlomka" : "odlomaka";
   return <ReviewDialog search title="Pronađi u radu" close={close}>
-    <input type="search" autoComplete="off" aria-label="Traži u tekstu"
-      placeholder={version ? "Riječ ili izraz u verziji " + version + "…" : "Riječ ili izraz…"}
-      value={query} onChange={(e) => setQuery(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === "Escape") { e.preventDefault(); close(); }
-        if (e.key === "Enter" && matches[0]) jump(matches[0].id);
-      }} />
+    <label className={d.searchLabel}>Pronađi
+      <input ref={input} type="search" autoComplete="off" placeholder="Riječ ili izraz"
+        value={query} onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
+          if (e.key === "Escape") { e.preventDefault(); close(); }
+          if (e.key === "Enter" && matches[0]) jump(matches[0].id);
+        }} />
+    </label>
     <div className={d.results}>
-      <p role="status">{!term ? (outline.length ? "Pretraži odlomke rada ili se pomakni na poglavlje." : "Pretraži odlomke rada.")
+      <p role="status">{!term ? (outline.length ? "Prijeđi na poglavlje" : "")
         : count ? "Pronađeno u " + count + " " + unit + "." : "Nema rezultata za ovaj izraz."}</p>
+      {term && !count && <button type="button" className={d.jump} onClick={() => {
+        setQuery("");
+        input.current?.focus();
+      }}><StudioIcon name="find" />Nova pretraga</button>}
       {matches.map(({ id, label }) => <button key={id} type="button" className={term ? d.result : d.jump} onClick={() => jump(id)}>{label}</button>)}
     </div>
   </ReviewDialog>;
@@ -246,6 +251,6 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
         <button type="button" onClick={() => onTool("sources")}><SampleIcon name="BookOpen" />Izvori</button>
       </div>
     </div>
-    {search && <SearchDialog version={receipt?.version} blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
+    {search && <SearchDialog blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
   </div>;
 }

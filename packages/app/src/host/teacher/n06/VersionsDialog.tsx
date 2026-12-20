@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { pinReplay } from "../n09/entry";
 import { ComparisonReader } from "../n11/ComparisonReader";
 import { goToSignIn } from "@/client/api";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
@@ -22,6 +23,26 @@ function SubmissionDate({ at, words }: { at: string; words?: number | null }) {
   const full = region.dateTime(at);
   const summary = words == null ? full.slice(date.length).trim() : countHr(words, "riječ", "riječi", "riječi") + " u odlomcima";
   return <time dateTime={at} title={full}>{date}{summary && <small>{summary}</small>}</time>;
+}
+
+export function LiveHistoryDialog({ workHref, versions, close, sessions }: {
+  workHref: string; versions: readonly N11Version[]; close: () => void; sessions: () => void;
+}) {
+  const submitted = submittedVersions(versions);
+  const replay = workHref + "/reprodukcija";
+  return <ReviewDialog title="Povijest rada" close={close}>
+    <div className={s.historyActions}>
+      <button type="button" onClick={sessions}><Icon name="layers" />Sesije pisanja</button>
+      <a href={replay}><Icon name="play" />Reprodukcija</a>
+    </div>
+    {submitted.length > 0 ? <>
+      <h3 className={s.historyTitle}>Predane verzije</h3>
+      {submitted.map(v => <a key={v.revision} className={s.versionRow} href={pinReplay(replay, v.revision)}>
+        <Icon name="play" /><b>V{v.revision}</b><SubmissionDate at={v.savedMinute} />
+        <Icon name="right" size={16} />
+      </a>)}
+    </> : <p className={s.hint}>Otvoren je radni nacrt. Sesije prikazuju kako je nastajao.</p>}
+  </ReviewDialog>;
 }
 
 type ReadPair = (from: number, to: number) => Promise<N11Compare>;
@@ -108,8 +129,8 @@ function EarlierText({ readPair, pair }: { readPair: ReadPair; pair: Pair }) {
   </article>;
 }
 
-export default function VersionsDialog({ receipt, documentId, versions, edition, currentWords, close, facts }: {
-  currentWords?: number; edition?: number | "live" | null;
+export default function VersionsDialog({ receipt, documentId, replayHref, versions, edition, currentWords, close, facts }: {
+  replayHref: string; currentWords?: number; edition?: number | "live" | null;
   receipt: NonNullable<Facts["receipt"]>; documentId: string; versions: readonly N11Version[];
   close: () => void; facts: () => void;
 }) {
@@ -138,19 +159,23 @@ export default function VersionsDialog({ receipt, documentId, versions, edition,
       <footer><button onClick={() => setChoose(false)}>Natrag</button>
         <button className={s.primary} disabled={older >= to} onClick={() => setPair({from: older, to, compare: true})}>Usporedi</button></footer>
     </> : <>
+      <div className={s.historyActions}>
+        {list.length > 1 && <button type="button" onClick={() => setChoose(true)}>
+          <Icon name="compare" />Usporedi verzije</button>}
+        <a href={pinReplay(replayHref, receipt.version)}><Icon name="play" />Reprodukcija V{receipt.version}</a>
+      </div>
       {edition === "live" && <p>Otvoren je radni nacrt. Posljednja potvrda odnosi se na V{receipt.version}.</p>}
       {typeof edition === "number" && edition !== receipt.version &&
         <p>Prikazana je verzija V{edition}. Posljednja potvrda odnosi se na V{receipt.version}.</p>}
-      <p>Komentari ostaju uz otvoreni rad. Broj riječi obuhvaća odlomke bez naslova.</p>
+      <h3 className={s.historyTitle}>Povijest predaja</h3>
       <div ref={rows}>{list.map(v => <button className={s.versionRow} key={v.revision} data-revision={v.revision} aria-current={v.revision === edition}
         onClick={() => v.revision === receipt.version ? close() : setPair({from:v.revision, to:receipt.version, compare:false})}>
-        <b>V{v.revision}</b><SubmissionDate at={v.savedMinute}
+        <Icon name="file" size={18} /><b>V{v.revision}</b><SubmissionDate at={v.savedMinute}
           words={v.revision === receipt.version ? currentWords ?? counts.get(v.revision) : counts.get(v.revision)} />
         {v.revision === edition ? <Icon name="check" size={18} /> : v.revision !== receipt.version ? <Icon name="right" size={16} /> : <Icon name="close" size={16} />}
       </button>)}</div>
-      <footer><button onClick={facts}>Podaci o radu</button>
-        {list.length > 1 && <button className={s.primary} onClick={() => setChoose(true)}>
-          <Icon name="compare" />Usporedi verzije</button>}</footer>
+      <p className={s.hint}>Komentari ostaju uz otvoreni rad. Broj riječi obuhvaća odlomke bez naslova.</p>
+      <footer><button onClick={facts}>Podaci o radu</button></footer>
     </>}
   </ReviewDialog>;
 }
