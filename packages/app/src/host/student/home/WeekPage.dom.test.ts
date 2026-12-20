@@ -474,3 +474,85 @@ describe("days with obligations", () => {
     expect(group()).toBeNull();
   });
 });
+
+describe("phone calendar", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("uses a single horizontal touch for month changes without consuming taps, zoom, vertical scroll or edge navigation", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const selected = () => host.querySelector('button[aria-controls="month-agenda"][aria-pressed=true]')!;
+    const pointer = (kind: string, x: number, y: number, type = "touch", id = 1) => act(() => {
+      selected().dispatchEvent(Object.assign(new Event(kind, { bubbles: true }), {
+        pointerType: type, pointerId: id, isPrimary: id === 1, clientX: x, clientY: y,
+      }));
+    });
+    const first = selected();
+    pointer("pointerdown", 250, 40, "mouse");
+    pointer("pointerup", 60, 40, "mouse");
+    pointer("pointerdown", 250, 40);
+    pointer("pointerup", 160, 180);
+    pointer("pointerdown", 150, 40);
+    pointer("pointerup", 165, 40);
+    pointer("pointerdown", 15, 40);
+    pointer("pointerup", 165, 40);
+    pointer("pointerdown", 250, 40);
+    pointer("pointerdown", 220, 40, "touch", 2);
+    pointer("pointerup", 60, 40);
+    pointer("pointerdown", 250, 40);
+    pointer("pointercancel", 150, 40);
+    pointer("pointerup", 60, 40);
+    expect(selected()).toBe(first);
+    pointer("pointerdown", 250, 40);
+    pointer("pointerup", 60, 50);
+    expect(selected().getAttribute("aria-label")).toContain("1. siječnja 2027.");
+    const second = host.querySelector('button[aria-label*="2. siječnja"]')!;
+    const tap = () => act(() => {
+      second.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    });
+    tap();
+    expect(selected()).not.toBe(second);
+    pointer("pointerdown", 210, 40);
+    pointer("pointerup", 210, 40);
+    tap();
+    expect(selected()).toBe(second);
+    pointer("pointerdown", 70, 40);
+    pointer("pointerup", 210, 40);
+    expect(selected().getAttribute("aria-label")).toContain("1. prosinca 2026.");
+  });
+
+  it("reveals the selected heading after a tap or an activity jump only when the agenda falls below the phone screen", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    vi.stubGlobal("innerHeight", 640);
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (fn: FrameRequestCallback) => callbacks.push(fn));
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const agenda = host.querySelector<HTMLOListElement>("#month-agenda")!;
+    agenda.scrollIntoView = vi.fn();
+    const tap = (button: Element, bottom: number) => {
+      act(() => { button.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })); });
+      const row = agenda.querySelector("li li") ?? agenda;
+      vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 200, bottom));
+      callbacks.splice(0).forEach(fn => fn(0));
+    };
+    const date = host.querySelector('button[aria-label*="17. prosinca"]')!;
+    await click(date); // keyboard activation
+    expect(callbacks).toHaveLength(0);
+    tap(date, 490);
+    expect(agenda.scrollIntoView).not.toHaveBeenCalled();
+    tap(date, 780);
+    expect(agenda.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "instant" });
+    tap(host.querySelector('button[aria-label^="Sljedeće obveze"]')!, 800);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(2);
+    expect(agenda.textContent).toContain("Druga zadaća");
+    vi.stubGlobal("innerWidth", 1280);
+    tap(date, 900);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(2);
+  });
+});
