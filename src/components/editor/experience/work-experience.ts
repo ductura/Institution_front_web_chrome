@@ -1,5 +1,5 @@
 /** The sample and every text work share navigation; storage stays with each host. */
-export const WORK_EXPERIENCE_BREAKPOINTS = { rail: 1090, panel: 920, grid: 760, phone: 640 } as const;
+export const WORK_EXPERIENCE_BREAKPOINTS = { rail: 1090, panel: 920, grid: 760, phone: 760 } as const;
 
 export const WORK_EXPERIENCE_MODES = [
   { id: "write", label: "Pisanje", icon: "pen", sampleIcon: "PenLine" },

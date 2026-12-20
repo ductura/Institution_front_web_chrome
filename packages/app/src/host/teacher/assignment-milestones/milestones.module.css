@@ -1,4 +1,62 @@
-/* The milestone cards in one centred column, narrow enough for the card's tight row. */
-.cards { inline-size: 100%; max-inline-size: 600px; margin-inline: auto; margin-block: 8px 12px; }
-.description { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-inline-start: -8px; }
+.stages {
+  --stage-gold: #dec18a;
+  --stage-line: color-mix(in srgb, currentColor 14%, transparent);
+  container: stages / inline-size;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:global(:root[data-theme="light"]) .stages { --stage-gold: #76551e; }
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 30px;
+}
+.layout > div { min-width: 0; }
+.layout h2 { margin: 0; font: 480 clamp(23px, 2.8cqi, 28px)/1.2 var(--ff-display); }
+.heading, .buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.heading { justify-content: space-between; }
+.heading button, .buttons button { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }
+.heading button::before { content: "+" / ""; font: 400 20px/1 var(--ff-ui); margin-inline-end: 6px; }
+.rows { padding: 0; margin: 12px 0 0; list-style: none; }
+.row { border-block-end: 1px solid var(--stage-line); }
+.number { font: 450 23px/1.1 var(--ff-display); color: var(--stage-gold); font-variant-numeric: tabular-nums; }
+.row time, .description p { display: block; margin: 5px 0 0; font-size: var(--fs-sm); color: var(--ink-2); }
+.description summary {
+  display: grid;
+  grid-template-columns: 30px minmax(0,1fr) 24px;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding-block: 14px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius-control);
+}
+.description summary::-webkit-details-marker { display:none; }
+.description summary::after { content: "+" / ""; text-align: center; color: var(--ink-2); font: 500 21px/1 var(--ff-ui); }
+.description[open] summary::after { content: "−" / ""; }
+.description summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.description summary:is(:hover,:focus-visible)::after { color: var(--stage-gold); }
+.description p { white-space: pre-wrap; margin: 0 0 12px; }
+.description .buttons { padding-bottom: 16px; }
+.description button:last-child { margin-inline-start: auto; }
+.dates { display: grid; grid-template-columns: minmax(0, 1fr) auto; margin: 14px 0 18px; }
+.dates > * { margin: 0; padding-block: 14px; border-bottom: 1px solid var(--stage-line); }
+.dates dd { font-variant-numeric: tabular-nums; text-align: end; }
+.dates dd:first-of-type { font-weight: 600; }
+.dates dd:last-child { color: var(--stage-gold); }
+@container stages (min-width: 790px) {
+  .layout { grid-template-columns: minmax(0,1.8fr) minmax(0,1fr); gap: 6%; }
+  .layout > div + div { padding-inline-start: 4cqi; box-shadow: -1px 0 var(--stage-line); }
+  .description p, .description .buttons { margin-inline-start: 42px; }
+}
+@container stages (max-width: 360px) {
+  .description .buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .description .buttons button { margin: 0; width: 100%; }
+}

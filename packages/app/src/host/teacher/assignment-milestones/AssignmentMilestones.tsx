@@ -3,14 +3,13 @@
 // The milestones on the assignment's edit page: read with teacher.assignment-milestones.get, the whole list saved
 // with .put. Add, edit, move up or down and remove change the list on screen only; "Spremi međurokove" sends it.
 // A mentoring assignment answers 404 and shows nothing (mentoring has its own plan).
-import { Button, DatePicker, Dialog, parseHrDate, TaskCard, TaskCardList, TextArea, TextField } from "@ductura/ui";
+import { Button, DatePicker, Dialog, parseHrDate, TextArea, TextField } from "@ductura/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "@/components/shell/nav";
 
 import { useHost } from "../../context";
-import { leafOf } from "../../student/home/taskCard";
 import styles from "./milestones.module.css";
 import { assignmentMilestonesMessages as t } from "./messages.hr";
 import {
@@ -103,36 +102,59 @@ export default function AssignmentMilestones({ assignmentId, opensAt, dueAt, cli
   const card = (d: Draft, i: number) => {
     const at = instantOf(d, span);
     return (
-      <TaskCard key={d.key} as="li" slot={i % 6} leaf={at === null ? null : leafOf(at)} marks={{ "data-milestone": d.key }} title={d.title}
-        meta={at === null ? undefined : dueText(at)}
-        foot={<>
-          {errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}
-          <p className={styles.description}>{d.description.trim() === "" ? t.noDescription : d.description}</p>
+      <li key={d.key} data-milestone={d.key} className={styles.row}>
+        <details className={styles.description}>
+          <summary>
+            <span className={styles.number} aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+            <span>
+              <strong>{d.title}</strong>
+              {at !== null && <time dateTime={at}>{dueText(at)}</time>}
+            </span>
+          </summary>
+          <p>{d.description.trim() === "" ? t.noDescription : d.description}</p>
           <div className={styles.buttons}>
             <Button type="button" tone="quiet" size="small" aria-label={t.edit(d.title)} disabled={busy} onClick={() => setEditing({ draft: d, isNew: false })}>{t.short.edit}</Button>
             <Button type="button" tone="quiet" size="small" aria-label={t.up(d.title)} disabled={busy || i === 0} onClick={() => change(move(drafts, i, -1))}>{t.short.up}</Button>
             <Button type="button" tone="quiet" size="small" aria-label={t.down(d.title)} disabled={busy || i === drafts.length - 1} onClick={() => change(move(drafts, i, 1))}>{t.short.down}</Button>
             <Button type="button" tone="quiet" size="small" aria-label={t.remove(d.title)} disabled={busy} onClick={() => change(drafts.filter((x) => x.key !== d.key))}>{t.short.remove}</Button>
           </div>
-        </>} />
+        </details>
+        {errors.has(d.key) && <p role="alert">{t.lineErrors[errors.get(d.key)!]}</p>}
+      </li>
     );
   };
   const dirty = !sameList(drafts, saved);
 
   return (
-    <section className="card" aria-labelledby="assignment-milestones-h">
-      <h2 id="assignment-milestones-h">{t.heading}</h2>
-      <p className="meta">{t.explain}</p>
-      {drafts.length === 0 ? <p className="meta">{t.empty}</p>
-        : <div className={styles.cards}><TaskCardList label={t.caption}>{drafts.map(card)}</TaskCardList></div>}
-      {listError !== null && <p role="alert">{listError}</p>}
-      {dirty && <p className="meta">{t.unsaved}</p>}
-      {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
-      <Button type="button" tone="secondary" disabled={busy} onClick={() => {
-        counter.current += 1;
-        setEditing({ draft: { key: `new-${counter.current}`, id: null, title: "", description: "", day: "", dueAt: null }, isNew: true });
-      }}>{t.add}</Button>
-      <Button type="button" onClick={() => void save()} busy={busy} disabled={!dirty && !busy}>{busy ? t.saving : t.save}</Button>
+    <section className={styles.stages} aria-label={t.heading}>
+      <div className={styles.layout}>
+        <div>
+          <div className={styles.heading}>
+            <h2>{t.stages} <span className={styles.number}>{drafts.length}</span></h2>
+            <Button type="button" disabled={busy} onClick={() => {
+              counter.current += 1;
+              setEditing({ draft: { key: `new-${counter.current}`, id: null, title: "", description: "", day: "", dueAt: null }, isNew: true });
+            }}>{t.add}</Button>
+          </div>
+          {drafts.length === 0 ? <p className="meta">{t.empty}</p>
+            : <ol className={styles.rows} role="list" aria-label={t.caption}>{drafts.map(card)}</ol>}
+          {listError !== null && <p role="alert">{listError}</p>}
+          {dirty && <p className="meta">{t.unsaved}</p>}
+          {note !== null && <p role={note.tone === "alert" ? "alert" : "status"} className="note">{note.text}</p>}
+          {(dirty || busy) && <div className={styles.buttons}>
+            <Button type="button" onClick={() => void save()} busy={busy}>{busy ? t.saving : t.save}</Button>
+            <Button type="button" tone="quiet" disabled={busy} onClick={() => change(saved)}>{t.discard}</Button>
+          </div>}
+        </div>
+        <div>
+          <h2>{t.duration}</h2>
+          <dl className={styles.dates}>
+            <dt>{t.opening}</dt><dd>{dueText(opensAt)}</dd>
+            <dt>{t.deadline}</dt><dd>{dueText(dueAt)}</dd>
+          </dl>
+          <p className="meta">{t.explain}</p>
+        </div>
+      </div>
       {editing !== null && <LineDialog key={editing.draft.key} edit={editing} span={span} onClose={() => setEditing(null)}
         onApply={(d) => {
           change(editing.isNew ? [...drafts, d] : drafts.map((x) => (x.key === d.key ? d : x)));

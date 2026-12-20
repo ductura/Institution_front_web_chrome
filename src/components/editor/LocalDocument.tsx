@@ -536,7 +536,14 @@ export function LocalDocumentProvider({
       saverRef.current?.edit();
       dirtyRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      timerRef.current = timer;
+      // The final keyboard update can arrive after visibilitychange. A phone
+      // may suspend the 400 ms timer. Finish the transaction first, then
+      // propose only the latest update, unless pagehide or cleanup already did.
+      if (document.visibilityState === "hidden") {
+        queueMicrotask(() => { if (timerRef.current === timer) void flushRef.current(); });
+      }
     },
   }, [sheet]);
   // Set after each commit, before any timer, listener or effect of it can flush.
@@ -1252,12 +1259,13 @@ export function LocalSaveChip() {
  * provider's phase and the very state `LocalSaveChip` would show, never the
  * stored state on its own.
  */
-export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean } {
+export function useLocalSaveRead(): { phase: Phase; state: SyncState | null; receiptVerified: boolean; awaitingReply: boolean } {
   const value = useLocalDocument();
   const chip = chipOf(value);
   const state = chip === null || chip.state === "blocked" ? null : chip.state;
   // INT-11: the saver's own result of the receipt check, not a guess from the state.
-  return { phase: value.phase, state, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
+  const awaitingReply = state === "ERROR" && value.phase === "ready" && failureOf(value) === null && value.snapshot?.awaitingReply === true;
+  return { phase: value.phase, state, awaitingReply, receiptVerified: state === "SYNCED" && value.snapshot?.receiptVerified === true };
 }
 
 /**

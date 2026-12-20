@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTemplate, startContentFor, templateBlocks, type TemplateRead, type TitleField } from "./template";
+import { chapterBlocks, parseTemplate, startContentFor, templateBlocks, type TemplateRead, type TitleField } from "./template";
 import { readTemplate } from "./template-port";
 import { helpDocumentOf } from "../../editor/left/chapter-help";
 
@@ -51,21 +51,24 @@ describe("readTemplate", () => {
 
 describe("startContentFor (F4-V17-R01)", () => {
   const ready: TemplateRead = { kind: "ready", template: parseTemplate(body)! };
-  const reading = (answer: TemplateRead) => startContentFor(async () => answer, labels);
+  const reading = (answer: TemplateRead) => startContentFor(async () => answer);
   it("gives the skeleton blocks of a template that was read", async () => {
     const blocks = await reading(ready)("a");
-    expect(blocks).toEqual(templateBlocks(parseTemplate(body)!, labels));
-    expect(blocks?.[0]?.content?.[0]?.text).toBe("Naslov: ");
+    // ED-POCETNI-PAPIR: chapters only. The title page is the paged cover, so the body gets no "Naslov: " line
+    // and no title heading that would take chapter number 1 and enter the contents.
+    expect(blocks).toEqual(chapterBlocks(parseTemplate(body)!));
+    expect(blocks?.map((b) => b.content?.[0]?.text ?? "")).toEqual(["Uvod", "Predstavite temu.", "Zaključak", ""]);
+    expect(helpDocumentOf({ type: "doc", content: [...blocks!] }).chapters.map((c) => c.title)).toEqual(["Uvod", "Zaključak"]);
   });
   it.each([["none"], ["signedOut"], ["unavailable"]] as const)("gives nothing, never made-up text, for %s", async (kind) => {
     expect(await reading({ kind })("a")).toBeNull();
   });
   it("gives nothing when the read throws", async () => {
-    expect(await startContentFor(async () => { throw new Error("x"); }, labels)("a")).toBeNull();
+    expect(await startContentFor(async () => { throw new Error("x"); })("a")).toBeNull();
   });
   it("asks for the assignment it was given", async () => {
     const asked: string[] = [];
-    await startContentFor(async (id) => { asked.push(id); return { kind: "none" }; }, labels)("zad-1");
+    await startContentFor(async (id) => { asked.push(id); return { kind: "none" }; })("zad-1");
     expect(asked).toEqual(["zad-1"]);
   });
 });

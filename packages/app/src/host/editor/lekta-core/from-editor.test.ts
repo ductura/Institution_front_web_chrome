@@ -35,3 +35,35 @@ it("checks the live document: a skipped level, a missing part and a short body a
   expect(report.findings.filter((f) => f.status === "deviation").map((f) => f.id)).toEqual(expect.arrayContaining(["skipped-level", "sections-missing", "scope-short"]));
   expect(report.findings.find((f) => f.id === "skipped-level")?.block).toBe(1);
 });
+
+it("collects the citations and the work's sources of the editor's document", async () => {
+  const { createEditorExtensionsV4 } = await import("../../../../../editor-core/src/editor/schema");
+  const v4 = getSchema(createEditorExtensionsV4());
+  const doc = v4.nodeFromJSON({
+    type: "doc",
+    attrs: { sources: [{ id, title: "Ogledni naslov", year: 2020 }, { id: "nije-uuid" }] },
+    content: [
+      { type: "paragraph", content: [text("Navod "), { type: "citation", attrs: { sourceId: id } }, text(" i dalje.")] },
+    ],
+  });
+  const core = coreDocOf(doc);
+  expect(core.citations).toEqual([{ block: 0, sourceId: id }]);
+  expect(core.sources).toEqual([{ id, label: "Ogledni naslov (2020)" }]);
+  expect(runCore(core, { wordMin: null, wordMax: null, requiredSections: [] }).findings.filter((f) => f.area === "references").map((f) => f.id)).toEqual(["references-ok"]);
+});
+
+it("collects the footnotes in order and the legal check reads them (LM-D11-WEB)", async () => {
+  const { createEditorExtensionsV4 } = await import("../../../../../editor-core/src/editor/schema");
+  const v4 = getSchema(createEditorExtensionsV4());
+  const note = (t: string) => ({ type: "footnote", attrs: { text: t } });
+  const doc = v4.nodeFromJSON({
+    type: "doc",
+    attrs: { sources: [] },
+    content: [{ type: "paragraph", content: [text("Tvrdnja"), note("Ogledni, A., Ogledni naslov, Zagreb 2020, str. 3."), text(" i druga"), note("Ibid., str. 4."), text(" i treća"), note("Ibid., str. 5.")] }],
+  });
+  const core = coreDocOf(doc);
+  expect(core.footnotes?.map((f) => f.id)).toEqual([1, 2, 3]);
+  expect(core.footnotes?.[1]?.text).toBe("Ibid., str. 4.");
+  const legal = runCore(core, { wordMin: null, wordMax: null, requiredSections: [] }).findings.filter((f) => f.area === "legal");
+  expect(legal.map((f) => f.id)).toEqual(["legal-ok"]);
+});

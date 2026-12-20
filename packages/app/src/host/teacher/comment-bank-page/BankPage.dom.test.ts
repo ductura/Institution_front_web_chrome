@@ -63,6 +63,27 @@ describe("BankPage", () => {
     expect(rows(host)).toContain("Ogledni novi komentar.");
     expect(host.querySelector('[data-testid="banka-broj"]')?.textContent).toContain("4 od 200");
   });
+  it("filters by category, preserves it on editing and allows clearing it", async () => {
+    const inner = fakeCommentBankPort();
+    const host = await mount(inner);
+    const select = async (name: string, value: string) => {
+      const field = host.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+      await act(async () => { field.value = value; field.dispatchEvent(new Event("change", { bubbles: true })); });
+    };
+    await select("categoryFilter", "citation");
+    expect(rows(host)).toEqual([FAKE_BANK[0]!.body]);
+    await click(button(host, t.edit));
+    expect(host.querySelector<HTMLSelectElement>('select[name="category"]')!.value).toBe("citation");
+    await type(host.querySelector("textarea"), "Dodajte izvor.");
+    await click(button(host, t.saveEntry));
+    expect(rows(host)).toEqual(["Dodajte izvor."]);
+    await click(button(host, t.edit));
+    await select("category", "");
+    await click(button(host, t.saveEntry));
+    expect(rows(host)).toHaveLength(0);
+    await select("categoryFilter", "none");
+    expect(rows(host)).toContain("Dodajte izvor.");
+  });
   it("edits an entry only after the server confirmed", async () => {
     const inner = fakeCommentBankPort();
     const host = await mount({ ...inner, update: async () => ({ kind: "rejected" }) });

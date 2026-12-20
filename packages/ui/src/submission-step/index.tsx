@@ -38,12 +38,16 @@ export function StepFrame({ backHref, onBack, course, title, label, wide = false
   );
 }
 
-/** The five steps as a plain list; the current one is underlined (prototype `.sb-steps`). */
+/** The receipt keeps the completed steps in the reading order, even when only their numbers fit. */
 export function StepNav({ current }: { current: 1 | 2 | 3 | 4 | 5 }) {
   return (
-    <ol className={styles.steps} aria-label={text.stepsLabel}>
+    <ol className={styles.steps} aria-label={text.stepsLabel} data-receipt={current === 5 || undefined}>
       {stepLabels.map((label, index) => (
-        <li key={label} aria-current={index + 1 === current ? "step" : undefined}>{`${index + 1} ${label}`}</li>
+        <li key={label} aria-current={index + 1 === current ? "step" : undefined}>
+          {current === 5
+            ? <><span className={styles.stepNumber}>{index + 1}</span><span className={styles.stepLabel}>{` ${label}`}</span></>
+            : `${index + 1} ${label}`}
+        </li>
       ))}
     </ol>
   );

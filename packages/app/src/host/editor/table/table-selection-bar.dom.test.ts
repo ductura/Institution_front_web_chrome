@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
 import { TableSelectionBar } from "./TableSelectionBar";
+import { resized } from "./ColumnPreview";
 import { tableHr } from "./messages.hr";
 import { cellOfTarget, rectOf, selectedTableState, tableAfter } from "./table-edit";
 
@@ -65,6 +66,16 @@ describe("TableSelectionBar (C-60)", () => {
     expect(rowsNow()).toEqual([["", "b"], ["", ""], ["", "d"]].slice(1));
   });
 
+  it("inserts above and to the left of the selected cell", async () => {
+    await render(4);
+    await select();
+    const cell = editor!.view.dom.querySelectorAll("td, th")[3]!;
+    await act(async () => { cell.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await press("Umetni redak iznad");
+    await press("Umetni stupac lijevo");
+    expect(rowsNow()).toEqual([["a", "", "b"], ["", "", ""], ["c", "", "d"]]);
+  });
+
   it("chooses the clicked cell, toggles the header and merges a shift-selected rectangle", async () => {
     await render(4, [["a", "b"], ["", "d"]]);
     await select();
@@ -118,5 +129,56 @@ describe("table-edit helpers", () => {
     expect(rectOf({ row: 1, column: 1 }, { row: 0, column: 0 })).toEqual({ row: 0, column: 0, rowSpan: 2, columnSpan: 2 });
     const table = { rows: [["a"], ["b"]], header: true, stripes: false, landscape: false };
     expect(tableAfter(table, "stripes", { row: 0, column: 0 }, rectOf({ row: 0, column: 0 }, { row: 0, column: 0 })).stripes).toBe(true);
+  });
+});
+
+describe("ColumnPreview", () => {
+  it("balances adjacent columns without mutating the original or crossing either minimum", () => {
+    const start = [100, 100, 100];
+    expect(resized(start, 0, 1000)).toEqual([150, 50, 100]);
+    expect(resized(start, 1, -1000)).toEqual([100, 50, 150]);
+    expect(resized(start, 2, 20)).toBe(start);
+    expect(resized(start, 1, NaN)).toBe(start);
+    expect(start).toEqual([100, 100, 100]);
+  });
+
+  it("restores widths when rotation changes the ruler during a drag", async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    await render(4);
+    await select();
+    await press(tableHr.previewTitle);
+    const slider = document.querySelector<HTMLElement>('dialog [role="slider"]')!;
+    slider.setPointerCapture = () => {};
+    let width = 270;
+    slider.parentElement!.getBoundingClientRect = () => ({ width }) as DOMRect;
+    const drag = (name: string, x: number) => act(() => {
+      slider.dispatchEvent(Object.assign(new MouseEvent(name, { bubbles: true, clientX: x }), { pointerId: 7 }));
+    });
+    drag("pointerdown", 100);
+    drag("pointermove", 130);
+    expect(slider.getAttribute("aria-valuenow")).not.toBe("100");
+    width = 668;
+    drag("pointerup", 130);
+    expect(slider.getAttribute("aria-valuenow")).toBe("100");
+    await press(tableHr.previewClose);
+  });
+
+  it("resizes by keyboard, resets and discards widths without a document transaction", async () => {
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+    await render(4);
+    await select();
+    const before = editor!.state.doc;
+    await press(tableHr.previewTitle);
+    const slider = document.querySelector<HTMLElement>('dialog [role="slider"]')!;
+    for (const [key, width] of [["Home", "50"], ["ArrowRight", "51"], ["End", "150"]] as const) {
+      act(() => { slider.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })); });
+      expect(slider.getAttribute("aria-valuenow")).toBe(width);
+    }
+    await press(tableHr.equal);
+    expect(slider.getAttribute("aria-valuenow")).toBe("100");
+    await press(tableHr.previewClose);
+    expect(editor!.state.doc).toBe(before);
   });
 });

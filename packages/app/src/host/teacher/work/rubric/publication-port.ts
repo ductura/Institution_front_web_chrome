@@ -3,7 +3,7 @@
 import type { Call } from "./port";
 import type { PublicationInput } from "./publication-model";
 
-export type Published = { readonly kind: "published"; readonly publishedAt: string; readonly replaces: string | null };
+export type Published = { readonly kind: "published"; readonly id: string; readonly publishedAt: string; readonly replaces: string | null };
 export type PublishAnswer =
   | Published
   | { readonly kind: "conflict" } | { readonly kind: "invalid" } | { readonly kind: "signedOut" }
@@ -20,7 +20,7 @@ export async function publishAssessment(call: Call, documentId: string, input: P
       const same = b.rubricVersion === input.rubricVersion && b.feedback === input.feedback
         && b.selectedLevels.length === input.selectedLevels.length
         && b.selectedLevels.every((l, i) => l.criterionId === input.selectedLevels[i]?.criterionId && l.level === input.selectedLevels[i]?.level);
-      return same && Number.isFinite(Date.parse(b.publishedAt)) ? { kind: "published", publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
+      return same && Number.isFinite(Date.parse(b.publishedAt)) && typeof b.id === "string" && b.id !== "" ? { kind: "published", id: b.id, publishedAt: b.publishedAt, replaces: b.replaces } : { kind: "unavailable" };
     }
     switch (result.status) {
       case 401: return { kind: "signedOut" };

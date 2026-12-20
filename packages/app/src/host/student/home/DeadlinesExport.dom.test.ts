@@ -56,3 +56,27 @@ it("does not describe an invalid deadline as an already submitted task", () => {
     act(() => root.unmount());
   }
 });
+
+it("leaves out the courses the student unticks (STE-KAL-1)", () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const save = vi.fn();
+  const other: TaskRow = { ...task, id: "b2", title: "Drugi zadatak", course: "Drugi kolegij" };
+  try {
+    act(() => root.render(h(DeadlinesExport, { rows: [task, other], save })));
+    const boxes = [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(boxes.map(box => box.checked)).toEqual([true, true]);
+    act(() => boxes[1]!.click());
+    act(() => host.querySelector("button")!.click());
+    expect(save.mock.calls[0]![0]).toContain("Ogledni kolegij");
+    expect(save.mock.calls[0]![0]).not.toContain("Drugi kolegij");
+    act(() => boxes[0]!.click());
+    expect(host.textContent).toContain(t.icsNoCourse);
+    act(() => host.querySelector("button")!.click());
+    expect(save).toHaveBeenCalledTimes(1);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

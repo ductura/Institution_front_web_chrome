@@ -13,6 +13,7 @@ import { getTypewriter, setTypewriter, subscribeTypewriter } from "../ogl-alati/
 import { setSheetTheme, useSheetTheme } from "@/components/shell/useSheetTheme";
 
 import { createReadingStore, DEFAULT_READING_PREFS, isStep, type ReadingPrefKey, type ReadingPrefs, type ReadingStore } from "../../shared/reading-prefs";
+import styles from "../reading-mode/reading-mode.module.css";
 import { emitStep, readingModeGroups } from "../reading-mode/reading-mode-model";
 import type { ReadAloudRate } from "../read-aloud/controller";
 import { readingSettingsHr as t } from "./messages.hr";
@@ -91,7 +92,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
   useEffect(() => { if (!open) setResetDone(false); }, [open]);
   useEffect(() => { if (!readingSettingsAreDefault(prefs, rate, typewriter)) setResetDone(false); }, [prefs, rate, typewriter]);
   const groups = readingModeGroups();
-  const lineHeight = groups.find((g) => g.field === "lineHeight");
+  const spacing = (group: (typeof groups)[number]) => ["lineHeight", "paragraphBefore", "paragraphGap"].includes(group.field);
   const modeField = (group: (typeof groups)[number]): ReactNode => (
     <Pick key={group.field} name={group.label} value={prefs[group.field]} options={group.options}
       onChange={(value) => emitStep(group.field, value, (field, step) => store.set(field, step))} />
@@ -109,7 +110,11 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
               onChange={(value) => { const theme = value === "dark" ? "dark" : "light"; if (view) view.onSheet(theme); else setSheetTheme(theme); }} />
             <Pick name={t.font.label} value={prefs.font} options={FONT_OPTIONS}
               onChange={(value) => { if (isStep("font", value)) store.set("font", value); }} />
-            {lineHeight ? modeField(lineHeight) : null}
+            {groups.filter((g) => g.field === "width").map(modeField)}
+          </div>
+          <div className={styles.spacing}>
+            <OglNote>{t.spacing}</OglNote>
+            {groups.filter(spacing).map(modeField)}
           </div>
           {view !== undefined && view.onZoomTo !== undefined ? (
             <OglField name={t.view.size(view.zoomPercent)}>
@@ -127,7 +132,7 @@ export function ReadingSettingsDialog({ open, onClose, store = readingStore(), v
             onChange={(value) => { if (isStep("density", value)) store.set("density", value); }} />
           {view?.toggles.map((x) => <OglCheck key={x.id} label={x.label} checked={x.checked} onChange={x.onToggle} />)}
           <OglCheck label={t.typewriter} checked={typewriter} onChange={() => setTypewriter(!typewriter)} />
-          {groups.filter((g) => g.field !== "lineHeight").map(modeField)}
+          {groups.filter((g) => g.field === "letterSpacing").map(modeField)}
           <Pick name={t.rate.label} value={String(rate)} options={RATE_OPTIONS}
             onChange={(value) => { const step = chosenRate(value); if (step !== null) setReadAloudRate(step); }} />
           <OglNote>{t.font.help}</OglNote>

@@ -1,5 +1,11 @@
 // ED-84: tekstovi tablice (izbornik Umetni i dijalog), prema prototipu (dijalog „Tablica”, features.js).
 export const tableHr = {
+  previewTitle: "Pregled širine stupaca",
+  previewHint: "Povucite razdjelnike ili koristite strelice. Širine vrijede samo za pregled.",
+  columnSize: (n: number) => `Širina stupca ${n}`,
+  share: (value: number) => value.toLocaleString("hr-HR", { maximumFractionDigits: 2 }) + " %",
+  equal: "Izjednači stupce",
+  previewClose: "Zatvori pregled",
   insert: "Tablica…",
   dialogTitle: "Tablica",
   dialogHint: "Naslov ide iznad tablice, izvor ispod nje.",

@@ -13,7 +13,7 @@ import { expect, test, type Page, type Route } from "./fixtures/test";
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const INSTITUTION = "Ogledni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
-  vectors: { name: string; response: { body: unknown } }[];
+  vectors: { name: string; response: { body: { courses: { assignments: { id: string; title: string }[] }[] } } }[];
 };
 const ready = assignments.vectors.find((v) => v.name === "ready")!.response.body;
 // Bodies of the teacher.courses.get "courses" and teacher.mentorships.get "works" vectors of @ductura/test-fakes 3.0.1.
@@ -41,12 +41,16 @@ async function fakeServer(page: Page, me: Me) {
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/muted-kinds/all", (route) => route.fulfill({ json: { kinds: [] } }));
   await page.route("**/api/v1/notifications/course-announcements", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
+  await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ notifications: [], nextBefore: null }) }));
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
   await page.route("**/api/v1/profile/interface-locale", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ locale: null }) }));
+  // POST-WEB-PRECACI-LOGIKA: the shell's shortcuts read the person's own settings; none is saved here (the defaults hold).
+  await page.route("**/api/v1/settings/personal", (route) => route.fulfill({ json: { values: [] } }));
   // WEB-POSTAVKE-PROFIL: the shell's avatar reads the person's state and picture; none is set here.
   await page.route("**/api/v1/profile/presence", (route) => route.fulfill({ json: { status: null } }));
   await page.route("**/api/v1/me/profile-photo", (route) => route.fulfill({ json: { photo: null } }));
@@ -131,7 +135,8 @@ test("a student lands on Moji zadaci with the institution's name, without consol
   await page.goto("/aplikacija/");
   await expect(page).toHaveURL("/aplikacija/fakultet/izm/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Moji zadaci");
-  await expect(page.getByText("Izmišljeni zadatak 1")).toBeVisible();
+  const task = ready.courses[0]!.assignments[0]!;
+  await expect(page.locator(`[data-return-row="${task.id}"]`).getByText(task.title, { exact: true })).toBeVisible();
   await expect(page.getByText(INSTITUTION).filter({ visible: true })).toBeVisible();
   expect(seen.me).toBe(1);
   await axe(page);

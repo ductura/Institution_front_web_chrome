@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createApi } from "@/client/api";
-import s from "./rounds.module.css";
+import s from "./acceptance.module.css";
 
 type Props = { documentId: string; submissionId: string; revision: number; attempt: number; teacher: boolean };
 type State = "loading" | "pending" | "confirm" | "saving" | "stale" | "unknown" | "error" | { at: string };
@@ -10,6 +10,19 @@ type State = "loading" | "pending" | "confirm" | "saving" | "stale" | "unknown" 
 export function Acceptance({ documentId, submissionId, revision, attempt, teacher }: Props) {
   const [state, setState] = useState<State>("loading");
   const lock = useRef(false);
+  const description = useId();
+  const choice = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+  useEffect(() => {
+    if (state === "confirm" || returning.current) choice.current?.focus();
+    returning.current = false;
+  }, [state]);
+
+  function cancel() {
+    returning.current = true;
+    setState("pending");
+  }
+
   useEffect(() => {
     if (state !== "loading") return;
     let live = true;
@@ -41,9 +54,14 @@ export function Acceptance({ documentId, submissionId, revision, attempt, teache
     finally { lock.current = false; }
   }
 
-  return <section className={s.rounds} aria-label="Odluka o radu">
-    <p><strong>Predaja {attempt} · V{revision}</strong></p>
-    <p role="status">{typeof state === "object"
+  const review = teacher && state === "confirm";
+  const refresh = state === "pending" || state === "error" || state === "unknown";
+  return <section className={s.decision} aria-label="Odluka o radu" data-state={typeof state === "object" ? "accepted" : state}>
+    <div className={s.heading}>
+      <strong>Odluka o radu</strong>
+      <span>Predaja {attempt} · V{revision}</span>
+    </div>
+    <p className={s.message} id={description} role="status" aria-atomic="true">{typeof state === "object"
       ? <>Rad prihvaćen · <time dateTime={state.at}>{new Date(state.at).toLocaleString("hr-HR")}</time></>
       : ({
         loading: "Provjeravam odluku…", pending: "Rad čeka odluku nastavnika.",
@@ -52,12 +70,21 @@ export function Acceptance({ documentId, submissionId, revision, attempt, teache
         error: "Odluka za ovu predaju trenutačno nije dostupna.",
         unknown: "Spremanje nije potvrđeno. Provjeri stanje prije novog pokušaja.",
       })[state]}</p>
-    {teacher && state === "pending" && <button type="button" onClick={() => setState("confirm")}>Prihvati cijeli rad</button>}
-    {teacher && state === "confirm" && <div className={s.pair}>
-      <button type="button" onClick={() => setState("pending")}>Odustani</button>
-      <button type="button" onClick={() => void accept()}>Potvrdi prihvaćanje predaje {attempt}</button>
+    {(review || refresh) && <div className={s.actions} onKeyDown={(event) => {
+      if (review && event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        cancel();
+      }
+    }}>
+      {teacher && state === "pending" && <button type="button" ref={choice} className={s.primary}
+        onClick={() => setState("confirm")}>Prihvati cijeli rad</button>}
+      {review && <>
+        <button type="button" ref={choice} onClick={cancel}>Odustani</button>
+        <button type="button" className={s.primary} aria-describedby={description}
+          onClick={() => void accept()}>Potvrdi prihvaćanje predaje {attempt}</button>
+      </>}
+      {refresh && <button type="button" onClick={() => setState("loading")}>Provjeri odluku</button>}
     </div>}
-    {(state === "pending" || state === "error" || state === "unknown") &&
-      <button type="button" onClick={() => setState("loading")}>Provjeri odluku</button>}
   </section>;
 }

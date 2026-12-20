@@ -10,7 +10,7 @@ describe("alati: katalog i trag", () => {
   it("čita katalog i trag; nezavršeno pokretanje ostaje nezavršeno", () => {
     const data = parseTools(list([run("connection_check"), OLD_RUN]));
     expect(data?.tools.map((tool) => `${tool.tool}:${tool.available}`)).toEqual(["connection_check:true", "cache_clear:true", "stuck_job_restart:false"]);
-    expect(data?.runs.map(trailRow).map((row) => row.outcome)).toEqual(["završeno", "nije završeno"]);
+    expect(data?.runs.map((run) => trailRow(run)).map((row) => row.outcome)).toEqual(["završeno", "nije završeno"]);
     expect(trailRow(data!.runs[0]!).count).toBe("baza koje ne odgovaraju: 1");
     expect(trailRow(data!.runs[1]!).count).toBe("—");
   });

@@ -60,6 +60,7 @@ export function derivePageFormat(profile?: RuleProfile): PageFormat {
   const facts = [...(profile?.facts ?? []), ...(profile?.manualChecks ?? [])];
   const all = fold(facts.join(" · "));
   const found = readMargins(all);
+  const measured = Object.values(found.margins).every((n) => n === valid(n));
   const margins: Margins = {
     top: valid(found.margins.top), right: valid(found.margins.right),
     bottom: valid(found.margins.bottom), left: valid(found.margins.left),
@@ -88,7 +89,7 @@ export function derivePageFormat(profile?: RuleProfile): PageFormat {
     romanFront: fromIntro && numbering.some((fact) => /rimsk/.test(fact)),
     known: {
       font: Boolean(profile?.font), size: Boolean(profile?.size), spacing: Boolean(profile?.spacing),
-      margins: /margin/.test(all), numbering: fromIntro || everyPage,
+      margins: Boolean(found.pattern) && measured, numbering: fromIntro || everyPage,
     },
     sources,
     coverRules: facts.filter((fact) => /naslovn|korice/.test(fold(fact))),
@@ -99,3 +100,6 @@ export function derivePageFormat(profile?: RuleProfile): PageFormat {
 
 /** Text height of one A4 page in cm, after top and bottom margins. */
 export const textHeightCm = (format: PageFormat) => PAGE_HEIGHT_CM - format.margins.top - format.margins.bottom;
+
+/** Width between the left and right A4 margins in the unscaled document. */
+export const textWidthCm = (format: PageFormat) => PAGE_WIDTH_CM - format.margins.left - format.margins.right;

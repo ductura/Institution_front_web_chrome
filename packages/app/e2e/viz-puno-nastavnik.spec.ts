@@ -39,8 +39,12 @@ for (const width of [390, 1280]) {
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
       await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
+      // The compact submissions panel keeps enrolment and role details under Više za kolegij.
+      const more = main(page).getByText("Više za kolegij", { exact: true });
+      await more.press("Enter");
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();
+      await more.press("Enter");
       // Daniel 8. 12.: each assignment is a task card; its facts and entries open in place behind the chevron, by keyboard.
       const chevrons = main(page).getByRole("button", { name: /^Pojedinosti zadatka: / });
       for (let i = 0; i < (await chevrons.count()); i++) {
@@ -86,7 +90,10 @@ for (const width of [390, 1280]) {
       await axe(page, info, `mentorstva-${width}-${theme}`);
       await follow(page, "Otvori rad");
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${DOKUMENT_T1}$`));
-      await expect(main(page).getByText("Student A, Rad").first()).toBeVisible();
+      // ED-NASTAVNIK-ISTA-LJUSKA: a draft being written opens in the student's own frame (STUD-0): its bar keeps the student
+      // and the work's kind for screen readers only, and the sheet shows the author above the text.
+      await expect(main(page).locator("[data-teacher-live] header").getByText(/^Student A, /)).toBeAttached();
+      await expect(main(page).getByText("Student A", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText(/^U pisanju/).first()).toBeVisible();
       await axe(page, info, `mentorski-rad-${width}-${theme}`);
     });

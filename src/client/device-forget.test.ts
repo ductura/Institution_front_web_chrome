@@ -50,6 +50,7 @@ const NOTES = [
   "ductura.rubric-self.v1:abc:rad-1:1",
 ];
 const PERSONAL = [
+  "ductura:studio:pending:v1:" + "a".repeat(64),
   // Held while a session was over and read outside the editor, so before anyone is known here.
   "ductura-unsent:obrazac",
   "ductura.editor.work-parts:rad-1",
@@ -104,7 +105,7 @@ describe("forgetPersonOnDevice (SIG-ODJAVA-WEB)", () => {
     const exitCopy = `${EXIT_COPY_KEY_PREFIX}s-1:rad-1:journal`;
     const local = memory([...NOTES, ...PERSONAL, ...DISPLAY, exitCopy, ...OTHER]);
     local.setItem(DEVICE_OWNER_KEY, ANA);
-    const tab = memory(["ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
+    const tab = memory(["ductura.editor.edit-place.rad-1", "ductura.replay.step.synthetic", "ductura.predaja.rad-1", "ductura.draft-plan-unsaved", "ductura.revision-plan-notes", "ductura.theme", "nesto-drugo"]);
     forgetPersonOnDevice(local, tab);
     const aside = NOTES.map((k) => `${KEPT_NOTES_PREFIX}${ANA}:${k}`);
     expect([...local.data.keys()].sort()).toEqual([...DISPLAY, exitCopy, ...OTHER, ...aside].sort());
@@ -257,10 +258,12 @@ describe("claimDevice (SIG-ODJAVA-WEB)", () => {
 // Every `ductura.` storage key the source writes is either a note (kept per person), a display
 // setting (kept as it is) or listed here as removed at sign-out. A new key fails until it is placed.
 const REMOVED_AT_SIGN_OUT = [
+  "ductura:studio:pending:v1:",
   "ductura.replay.step.",
   "ductura.device-owner",
   "ductura.editor.work-parts:",
   "ductura.editor.chars",
+  "ductura.editor.edit-place.",
   "ductura.editor.hints-ok:",
   "ductura.editor.recent-sources:",
   "ductura.editor.source-state:",

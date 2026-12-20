@@ -1,15 +1,4 @@
-/**
- * In-app notification settings (M11.5, SRV-1701) behind a port. The server
- * contract for them is not in the published contracts package yet, so the app uses
- * `unavailableNotificationSettings`: the page says the settings are not
- * available and sends nothing. `createFakeNotificationSettings` is the
- * in-memory stand-in the tests use. When SRV-1701 publishes its route, a port
- * over `src/client` replaces the unavailable one; the page does not change.
- *
- * Only in-app notifications: no email before a provider and a DPA (D-241).
- * The kinds are the first cut of the plan (comment, new assignment version,
- * recorded submission).
- */
+/** Student in-app settings use the account’s muted kinds. Other hosts can supply their own port. */
 export const NOTIFICATION_KINDS = ["comment", "assignmentVersion", "submission"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export type NotificationSettings = Readonly<Record<NotificationKind, boolean>>;

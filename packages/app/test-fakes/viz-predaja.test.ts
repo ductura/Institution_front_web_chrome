@@ -35,6 +35,18 @@ describe("PR-19: the puno student submits T1 on the fake server", () => {
     expect(body(s.answer("student", "GET", paths.state))).toEqual({ state: "none" });
   });
 
+  it("shows a pending decision for the latest attempt even if its document revision is unchanged", () => {
+    const s = generatedServer("puno");
+    const submit = () => body(s.answer("student", "POST", "/api/v1/submission/v2", SENT)).receipt.payload;
+    const first = submit();
+    expect(answered(s.answer("student", "POST", paths.withdrawal, "{}")).status).toBe(200);
+    const latest = submit();
+    expect(latest.submissionId).not.toBe(first.submissionId);
+    const decision = s.answer("student", "GET", `/api/v1/works/${DOKUMENT_T1}/submission-acceptance`);
+    fits("work.submission-acceptance.get", decision);
+    expect(body(decision)).toEqual({ submissionId: latest.submissionId, revision: latest.revision, acceptedAt: null });
+  });
+
   it("a submission is signed for what was sent, then read back, withdrawn and listed in the history", () => {
     const s = generatedServer("puno");
     const submitted = s.answer("student", "POST", "/api/v1/submission/v2", SENT);

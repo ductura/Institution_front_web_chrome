@@ -1,5 +1,8 @@
 "use client";
 
+import bank from "../comment-bank/bank.module.css";
+import { CategoryField, CategoryFilter, categorySuffix } from "../comment-bank/Category";
+import type { BankCategory, BankCategoryFilter } from "../comment-bank/model";
 import { useEffect, useRef, useState } from "react";
 import { Button, CalmFilters, CalmRow, CalmRows, Dialog, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 
@@ -30,11 +33,11 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
 }) {
   const [body, setBody] = useState(initial?.body ?? "");
   const [kind, setKind] = useState<BankKind>(initial?.kind ?? "sugg");
+  const [category, setCategory] = useState<BankCategory | null>(initial?.category ?? null);
   const [label, setLabel] = useState(initial?.label ?? "");
   const [error, setError] = useState<string | undefined>();
   const submit = () => {
-    // The form has no category field yet (NTE-BAN-1 is logic only): an edit keeps the entry's category.
-    const checked = normalizeBankInput(body, kind, label, initial?.category ?? null);
+    const checked = normalizeBankInput(body, kind, label, category);
     if (!checked.ok) return setError(kinds.inputErrors[checked.error]);
     setError(undefined);
     onSubmit(checked.input);
@@ -44,6 +47,7 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
       <TextArea rows={3} label={text.entryText} value={body} busy={busy} error={error} onChange={(e) => setBody(e.target.value)} />
       <Select label={text.entryKind} value={kind} busy={busy} options={BANK_KINDS.map((value) => ({ value, label: kinds.kinds[value] }))}
         onChange={(e) => setKind(e.target.value as BankKind)} />
+      <CategoryField value={category} onChange={setCategory} busy={busy} />
       <TextField label={text.entryLabel} hint={text.entryLabelHint} value={label} busy={busy} maxLength={BANK_LABEL_MAX * 2}
         onChange={(e) => setLabel(e.target.value)} />
       <div className="acts">
@@ -64,6 +68,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   const { base } = useHost();
   const [read, setRead] = useState<Load | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [categoryFilter, setCategoryFilter] = useState<BankCategoryFilter>(null);
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<BankKind | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
@@ -132,9 +137,9 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
         // Only the kinds the bank really holds are offered, and only when there are two of them to tell apart.
         const kindCounts = BANK_KINDS.map((value) => ({ value, count: all.filter((e) => e.kind === value).length })).filter((k) => k.count > 0);
         const activeKind = kindFilter !== null && kindCounts.some((k) => k.value === kindFilter) ? kindFilter : null;
-        const shown = searchBank(all, query, activeKind);
+        const shown = searchBank(all, query, activeKind, categoryFilter);
         return (
-          <section aria-label={text.title} data-testid="banka-stranica">
+          <section className={bank.surface} aria-label={text.title} data-testid="banka-stranica">
             <p className="note" data-testid="banka-broj">{text.countLabel}: {text.count(all.length, BANK_MAX)}</p>
             <SearchField fill label={text.search} value={query} onChange={setQuery} />
             {all.length < 2 || kindCounts.length < 2 ? null : (
@@ -144,6 +149,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                   ...kindCounts.map((k) => ({ value: k.value, label: kinds.kinds[k.value], count: k.count })),
                 ]} />
             )}
+            <CategoryFilter value={categoryFilter} onChange={setCategoryFilter} />
             {all.length === 0 ? <p className="note" data-testid="banka-prazno">{text.empty}</p>
               : shown.length === 0 ? <p className="note" data-testid="banka-nema">{text.noMatch}</p> : (
                 <CalmRows label={text.title}>
@@ -152,7 +158,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                       details={<EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />} />
                   ) : (
                     <CalmRow key={entry.id} marks={{ "data-testid": "banka-unos" }}
-                      title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label)}
+                      title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label) + categorySuffix(entry)}
                       actions={(
                         <>
                           <Button tone="secondary" size="small" busy={busy} onClick={() => setEditing(entry.id)}>{text.edit}</Button>

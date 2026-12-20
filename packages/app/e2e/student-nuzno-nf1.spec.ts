@@ -125,7 +125,7 @@ test("P-11 and P-10: the home has no code card (Daniel 6. 12.); E-5 cleans a car
   await page.goto("/aplikacija/student/upis-u-kolegij?kod=kol-d%202026");
   const field = page.getByRole("textbox");
   await expect(field).toHaveValue("KOLD2026");
-  await expect(field).toHaveAttribute("maxlength", "32");
+  await expect(field).toHaveAttribute("maxlength", "512");
 
   await page.getByRole("button", { name: "Upiši" }).click();
   const alert = page.getByRole("main").getByRole("alert").filter({ hasText: "Previše pokušaja" });

@@ -118,6 +118,7 @@ test("the student asks, the teacher approves, the student sees the answer and th
   state.role = "teacher";
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const inbox = page.getByRole("region", { name: "Zahtjevi studenata" });
+  await inbox.getByRole("button", { name: "Pregledaj" }).click();
   await inbox.getByLabel("Razlog odobrenja").selectOption("justified");
   await inbox.getByRole("button", { name: "Odobri" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odobren.");

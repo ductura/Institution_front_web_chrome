@@ -5,6 +5,8 @@
 .lead { margin: 0; color: var(--ink-3); font-size: 15px; }
 .state { display: grid; gap: 12px; }
 .desk { display: grid; gap: 16px; min-width: 0; }
+/* DIZ-POPISI-KONTROLE: the view switch on the left, "Prikaži dovršeno" on the right, one row while it fits. */
+.controls { justify-content: space-between; align-items: center; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .weekTitle { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; color: var(--ink); }
 .nav { display: flex; flex-wrap: nowrap; gap: 8px; }
@@ -26,7 +28,7 @@
 .item { display: grid; gap: 2px; min-width: 0; }
 .course { color: var(--ink-3); font-size: 12px; overflow-wrap: break-word; }
 .taskLink { color: var(--ink); font: 550 14px/1.35 var(--ff-ui); overflow-wrap: break-word; }
-.meta { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--ink-2); font-size: 13px; }
+.meta { color: var(--ink-2); font-size: 13px; }
 .stepLabel { display: flex; align-items: center; gap: 10px; min-block-size: 32px; font: 450 14px/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; overflow-wrap: break-word; }
 .stepLabel input { inline-size: 18px; block-size: 18px; flex: none; margin: 0; accent-color: var(--ink-2); }
 .stepLabel[data-done] span { color: var(--ink-3); text-decoration: line-through; }
@@ -37,3 +39,56 @@
 :global(html[data-look]) .hero h1 { font: 480 calc(clamp(1.875rem,4vw,3rem) * var(--appearance-zoom,1))/1.16 var(--ff-display); letter-spacing: -.03em; }
 .desk { grid-template-columns: minmax(0,1fr); }
 .desk .jump { justify-self: start; max-inline-size: 100%; min-block-size: 44px; white-space: normal; }
+
+.context { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.context .meta a { display: inline-flex; min-block-size: 28px; align-items: center; }
+.meta, .when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.when:empty { display: none; }
+.instructionsToggle { background: none; border: 0; padding: 0; min-inline-size: 44px; min-block-size: 28px; font: inherit; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
+.instructionsToggle:focus-visible, .meta a:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.instructions { white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+.instructions p { margin: 6px 0; }
+@media (max-width: 640px) {
+  .navBtn { min-block-size: 44px; padding-inline: 8px; }
+  .context .taskLink, .context .meta a, .instructionsToggle { display: flex; align-items: center; min-block-size: 44px; }
+  .meta { gap: 0 16px; }
+  .when { flex-basis: 100%; }
+}
+
+.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.activity .navBtn { min-block-size: 44px; padding: 6px; white-space: normal; }
+.activity .navBtn span { display: inline-block; margin-inline-start: 6px; white-space: nowrap; font-weight: 600; }
+.activity .navBtn[aria-disabled=true] { opacity: .55; cursor: default; background: none; }
+
+.agenda { scroll-margin-block-start: 5rem; }
+.instructionsToggle { display: inline-flex; align-items: center; gap: 7px; text-underline-offset: .22em; }
+.instructionsToggle::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.instructionsToggle[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  .instructionsToggle::after { transition: transform 220ms ease; }
+}
+@media (max-width: 640px) {
+  .wrap { gap: 14px; }
+  .desk { gap: 10px; }
+  .nav { gap: 4px; }
+  .navBtn { min-inline-size: 44px; }
+  .day { padding: 12px 0; gap: 8px; }
+  .dayHead { align-items: baseline; font-size: 16px; }
+  .dayName { font-weight: 600; }
+  .stepLabel { min-block-size: 44px; }
+  .context { row-gap: 0; }
+  .context .taskLink { font-size: 15px; text-underline-offset: .22em; }
+  .when { flex-basis: auto; font-variant-numeric: tabular-nums; }
+  .context .meta { gap: 0 12px; }
+  .instructionsToggle { margin-inline-start: auto; }
+  .instructionsToggle[aria-expanded=true] { color: var(--ink); font-weight: 600; }
+  .instructions p:first-child { margin-block-start: 0; color: var(--ink); }
+  .instructions p + p { font-size: 13px; }
+}

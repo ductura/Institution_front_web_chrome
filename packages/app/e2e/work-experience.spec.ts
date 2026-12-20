@@ -112,6 +112,8 @@ type Measures = {
   paper: Record<string, number>;
   title: Record<string, number>;
   colors: { paper: string; ink: string; title: string };
+  titleFace: string;
+  paragraphStyle: { face: string; ink: string } | null;
   body: Record<string, number> | null;
   heading: Record<string, number> | null;
   headingAlign: string | null;
@@ -125,6 +127,7 @@ async function measure(page: Page): Promise<Measures> {
     const title = paper.querySelector<HTMLElement>("[data-work-title]")!;
     const body = paper.querySelector<HTMLElement>('#writing, .editor-surface .ProseMirror, [data-submitted-editor] .ProseMirror');
     const heading = body?.querySelector<HTMLElement>("h1,h2,h3,h4");
+    const paragraph = body?.querySelector<HTMLElement>("p:not([data-block])");
     const head = document.querySelector<HTMLElement>('#head, [data-work-experience] > [data-editor-chrome]')!;
     const tools = document.querySelector<HTMLElement>('#tools, [data-above-sheet]')!;
     const p = getComputedStyle(paper), t = getComputedStyle(title), box = paper.getBoundingClientRect();
@@ -138,6 +141,8 @@ async function measure(page: Page): Promise<Measures> {
       // Text differs between the example and the assignment. Its wrapping and title height are intentionally unconstrained.
       title: { ...type(title), marginTop: parseFloat(t.marginTop), marginBottom: parseFloat(t.marginBottom) },
       colors: { paper: p.backgroundColor, ink: p.color, title: t.color },
+      titleFace: t.fontFamily,
+      paragraphStyle: paragraph ? { face: getComputedStyle(paragraph).fontFamily, ink: getComputedStyle(paragraph).color } : null,
       body: body ? type(body) : null,
       heading: heading ? type(heading) : null,
       headingAlign: heading ? getComputedStyle(heading).textAlign : null,
@@ -150,7 +155,10 @@ function sameManuscript(actual: Measures, reference: Measures, label: string) {
     expect(Math.abs(actual[part][key]! - expected), `${label}: ${part}.${key}`).toBeLessThan(1);
   }
   expect(actual.colors, `${label}: paper and manuscript colors`).toEqual(reference.colors);
+  expect(actual.titleFace, `${label}: manuscript title face`).toBe(reference.titleFace);
   if (actual.body !== null) {
+    expect(reference.paragraphStyle).not.toBeNull();
+    expect(actual.paragraphStyle, `${label}: paragraph face and ink`).toEqual(reference.paragraphStyle);
     expect(reference.body).not.toBeNull();
     for (const [key, expected] of Object.entries(reference.body!)) expect(Math.abs(actual.body[key]! - expected), `${label}: body.${key}`).toBeLessThan(.2);
   }
@@ -202,6 +210,8 @@ for (const theme of ["dark", "light"] as const) {
   test(`sample manuscript is the new and started work standard (${theme})`, async ({ page }, info) => {
     test.setTimeout(120_000);
     await keepTheme(page, theme);
+    // ED-PAPIR-WORD: the A4 page is the default view; the sample's sheet is the paper view ("2", the earlier default), which this compares.
+    await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
     const calls = await institution(page, "not_started");
     await sample(page, theme);
     const reference = new Map<number, Measures>();
@@ -292,6 +302,10 @@ test("numbered paper keeps the introduction and its first paragraph together on 
   await expect(editor).toContainText("Sažetak");
   await skipGuide(page);
   const feet = page.locator(".editor-surface .ductura-page-gap__f");
+  const sheet = page.locator("article[data-pages]").first();
+  await expect(sheet).toHaveAttribute("data-pages", "a4");
+  await expect(sheet).toHaveCSS("background-color", "rgb(253, 252, 248)");
+  await expect(editor).toHaveCSS("font-family", /Times New Roman/);
   await expect(editor.locator("[data-end]")).toHaveCount(0);
   await expect(page.locator(".editor-surface .ProseMirror + [data-end]")).toHaveCount(1);
   for (const width of [1440, 390, 320]) {
@@ -303,7 +317,10 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     await expect(feet.first()).toHaveText("II");
     await expect(feet.nth(1)).toHaveText("1");
     const gap = editor.locator(".ductura-page-gap__g").first();
-    await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
+    // The band is set in whole pixels; the sheet may zoom by a hair to fit between the sample's columns (ED-SIRINE-PANELA).
+    const band = width === 1440 ? 26 : 16;
+    await expect.poll(() => gap.evaluate((el) => getComputedStyle(el).getPropertyValue("--pg-gap").trim())).toBe(`${band}px`);
+    await expect.poll(() => gap.evaluate((el) => parseFloat(getComputedStyle(el).height))).toBeCloseTo(band, 0);
     await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
     // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
     await expect.poll(() => gap.evaluate((el) => {

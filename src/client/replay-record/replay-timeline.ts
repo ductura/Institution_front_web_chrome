@@ -1,3 +1,4 @@
+import { isStudioInsertion } from "./studio-origin";
 import { replayMarks, replayResolutions, type ReplayResolution, type RestoreMark, type SuggestionMark } from "../replay-marks";
 export type { ReplayResolution } from "../replay-marks";
 import {
@@ -71,6 +72,8 @@ export type ReplayChangeKind = "insert" | "delete" | "replace" | "format" | "str
 /** Explanatory metadata only. The signed source, steps and hashes never change.
  * Never pass a private quote or the suggestion identifier to either player. */
 export type ReplayAnnotation = {
+  /** Document label only. No private metadata or claim of server verification. */
+  studio?: "insert" | "continuation";
   restore?: Pick<RestoreMark, "revision" | "restoredFromRevision">;
   suggestion?: Pick<SuggestionMark, "beforeRevision" | "authorRole">;
 };
@@ -313,11 +316,20 @@ export async function buildReplayTimeline<TDocument>(
           | { ok: true; steps: (EditStepV1 | EditStepV3 | EditStepV4)[] }
           | { ok: false };
         if (!parsed.ok) return { ok: false, reason: "step_failed" };
+        // A closed paste of blocks is recorded as one replace followed by
+        // nodeId assignments. They must not count as separate Studio imports.
+        let assigningStudioIds = false;
         let step = 0;
         for await (const applied of replayer.steps(current as TDocument, event)) {
           const recorded = parsed.steps[step];
           if (recorded === undefined) return { ok: false, reason: "step_failed" };
           step++;
+          const studioInsert = !annotation && isStudioInsertion(event.source, recorded);
+          const studioPart: boolean = assigningStudioIds && (
+            (recorded.stepType === "attr" && recorded.attr === "nodeId") ||
+            (recorded.stepType === "replace" && !recorded.slice && recorded.to - recorded.from === 2)
+          );
+          assigningStudioIds = studioInsert || studioPart;
           before.push(current as TDocument);
           current = applied.document;
           documents.push(current);
@@ -326,6 +338,7 @@ export async function buildReplayTimeline<TDocument>(
             sequence: event.sequence,
             kind: kindOf(recorded),
             source: event.source,
+            ...(studioInsert ? { studio: "insert" as const } : studioPart ? { studio: "continuation" as const } : {}),
             evidenceKind: "observed",
             minute: { from: segment.observedStartedAt, to: segment.observedEndedAt },
             blockIds: [...applied.blockIds],

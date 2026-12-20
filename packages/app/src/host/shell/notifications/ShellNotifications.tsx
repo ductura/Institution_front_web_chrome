@@ -3,17 +3,19 @@
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 import { visiblePoll } from "../../shared/visible-poll";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { muteQueue, StudentMutes } from "./student-settings";
+import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { NotificationBell, type NotificationArchive, type NotificationEntry, type NotificationKind } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
 import {
-  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
+  archiveStep, contractInbox, readAnnouncementInbox, inboxRoute, markInboxRead, readInbox, readMentorshipInbox, readMutedKinds, readQuestionnaireInbox, readRetentionInbox, readUnreadIds, readWorkEventInbox, writeMutedKinds,
   type InboxTransport,
 } from "./inbox";
 import { applyServerRead, begin, confirmRead, settleArchive, settleMute, START, viewOf, type ArchiveFields, type ArchiveModel } from "./archive-model";
+import { useRegion } from "../../settings/region/use-region";
 import { entriesOf, serverKindOf, teacherKindsOf, unreadOf, type Deadlines, type WithdrawnAssignments } from "./notifications-state";
 import { readMyAssignments } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { createApi } from "../../../../../../src/client/api";
@@ -69,6 +71,7 @@ export default function ShellNotifications(props: { base: Base; transport?: Inbo
 
 function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<typeof ShellNotifications>[0]) {
   const inbox = useMemo(() => transport ?? contractInbox(), [transport]);
+  const region = useRegion("hr");
   const alive = useRef(true);
   const [deadlines, setDeadlines] = useState<Deadlines | undefined>(undefined);
   const asked = useRef(false);
@@ -87,7 +90,11 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
   // Changes to one line go to the server one after the other, so the last action of the person is the last the server sees.
   const chains = useRef(new Map<string, Promise<unknown>>());
   // Reading and replacing the muted kinds is one chain, so two quick changes (or an undo) never cross each other.
-  const muteChain = useRef<Promise<unknown>>(Promise.resolve());
+  const student = useContext(StudentMutes);
+  const muteChain = useMemo(() => student ?? muteQueue(), [student]);
+  useEffect(() => student?.subscribe(kept => {
+    update(m => settleMute(m, tickets.current += 1, kept));
+  }), [student, update]);
 
   // True once the teacher's page has been read: only then are the teacher's kinds part of the muted set the bell writes.
   const [teacher, setTeacher] = useState(false);
@@ -111,16 +118,16 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
     const version = source.current;
     const start = { since: model.current.version, ticket: (tickets.current += 1) };
     active.current = { ticket: start.ticket, started };
-    const [read, questionnaires, mentorship, muted, work, announcements] = await Promise.all([
-      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox),
+    const [read, questionnaires, mentorship, muted, work, announcements, retention] = await Promise.all([
+      readInbox(inbox), readQuestionnaireInbox(inbox), readMentorshipInbox(inbox), readMutedKinds(inbox), readWorkEventInbox(inbox), readAnnouncementInbox(inbox), readRetentionInbox(inbox),
     ]);
     if (active.current?.ticket === start.ticket) active.current = null;
     if (!alive.current || version !== source.current || ((stagingHost() || background) && document.hidden)) return false;
-    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements]);
+    const answer = JSON.stringify([read, questionnaires, mentorship, muted, work, announcements, retention]);
     const changed = answer !== lastAnswer.current;
     lastAnswer.current = answer;
     if (work.kind === "available" && inbox.listWorkEvents !== undefined) setTeacher(true);
-    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements));
+    update((m) => applyServerRead(m, start, read, questionnaires, mentorship, muted, work, announcements, retention));
     return changed;
   }, [inbox, update]);
 
@@ -257,17 +264,17 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
           if (kept === null) return null;
           return writeMutedKinds(inbox, muted ? [...new Set([...kept, ...servers])] : kept.filter((k) => !servers.includes(k)));
         };
-        muteChain.current = muteChain.current.then(run, run).then(
+        void muteChain.run(run).then(
           (kept) => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, kept), m)),
           () => update((m) => mutes.reduce((acc, t) => settleMute(acc, t, null), m)),
         );
       },
     };
-  }, [state.items, state.muted, teacher, change, inbox, update]);
+  }, [state.items, state.muted, teacher, change, inbox, update, muteChain]);
 
   return (
     <NotificationBell
-      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn)}
+      entries={entriesOf(state, (item) => appHref(base, inboxRoute(item)), deadlines, withdrawn, region)}
       unread={unreadOf(state)}
       status={state.status}
       labels={bellLabels}
@@ -275,7 +282,7 @@ function OwnerNotifications({ base, transport, owner, historyCall }: Parameters<
       // A second person on the same browser inherits nothing of this visit.
       owner={owner}
       settingsHref={`${appHref(base, "/profil")}#postavke-obavijesti`}
-      settings={<NotificationSettingsForm teacher={teacher ? inbox : undefined} />}
+      settings={<NotificationSettingsForm teacher={teacher && !student ? inbox : undefined} studentInbox={inbox} />}
       onOpenEntry={onOpenEntry}
       onMarkRead={onMarkRead}
       onMarkAll={onMarkAll}

@@ -109,16 +109,33 @@ describe("comment bank port (WEB-1704)", () => {
     expect(await port.read()).toMatchObject({ entries: [{ kind: "q", label: "Pitanje o izvoru" }] });
   });
 
+  it("keeps a category on read, rejects unknown values and sends it on creation and removal", async () => {
+    const sent: unknown[] = [];
+    let category = "language";
+    const port = commentBankPortFor(() => stub({
+      "teacher.comment-bank.get": () => ({ ok: true, status: 200, body: { entries: [{ id: C1, kind: "q", text: "Zašto?", category }] } }),
+      "teacher.comment-bank.post": ({ body }) => { sent.push(body); return { ok: true, status: 201, body: { id: C1 } }; },
+      "teacher.comment-bank-entry.put": ({ body }) => { sent.push(body); return { ok: true, status: 204, body: undefined }; },
+    }));
+    expect(await port.read()).toMatchObject({ entries: [{ category: "language" }] });
+    category = "not-known";
+    expect(await port.read()).toEqual({ kind: "unavailable" });
+    const input = { text: "Zašto?", kind: "q", label: null, category: "citation" } as const;
+    expect(await saveBankEntry(port, input)).toMatchObject({ kind: "saved", entry: { category: "citation" } });
+    expect(await updateBankEntry(port, C1, { ...input, category: null })).toMatchObject({ kind: "updated", entry: { category: null } });
+    expect(sent).toEqual([input, { ...input, category: null }]);
+  });
+
   it("sends an edited entry through the PUT route and shows it only after 204", async () => {
     const sent: unknown[] = [];
     const answer = (status: number) => commentBankPortFor(() => stub({
       "teacher.comment-bank-entry.put": (input) => { sent.push(input.body); return status === 204 ? { ok: true, status, body: undefined } : { ok: false, status }; },
     }));
-    const input = { text: "Novi tekst", kind: "praise", label: "Pohvala", category: null } as const;
+    const input = { text: "Novi tekst", kind: "praise", label: "Pohvala", category: "content" } as const;
     expect(await updateBankEntry(answer(204), C1, input)).toEqual({
-      kind: "updated", entry: { id: C1, kind: "praise", title: "Pohvala", label: "Pohvala", category: null, body: "Novi tekst" },
+      kind: "updated", entry: { id: C1, kind: "praise", title: "Pohvala", label: "Pohvala", category: "content", body: "Novi tekst" },
     });
-    expect(sent).toEqual([{ text: "Novi tekst", kind: "praise", label: "Pohvala" }]);
+    expect(sent).toEqual([{ text: "Novi tekst", kind: "praise", label: "Pohvala", category: "content" }]);
     expect(await updateBankEntry(answer(503), C1, input)).toEqual({ kind: "unknown" });
     expect(await updateBankEntry(answer(422), C1, input)).toEqual({ kind: "rejected" });
     expect(await updateBankEntry(answer(401), C1, input)).toEqual({ kind: "signedOut" });

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -17,7 +17,7 @@ import { useAppearance } from "../../settings/display/Appearance";
 import { Guide } from "./Guide";
 import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
-import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
+import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type NextStep, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
 import styles from "./TasksDesk.module.css";
 
@@ -126,20 +126,43 @@ export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | u
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, toggleId, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; toggleId: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
-  const details = useDetails(assignmentId, true);
+function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
+  id: string; toggleId: string; row: TaskRow; plan: PlanState | null; focusPlan?: number; onClose: () => void;
+}) {
+  const assignmentId = row.id;
+  const [attempt, setAttempt] = useState(0);
+  const details = useDetails(assignmentId, true, attempt);
+  const instructions = useRef<HTMLDivElement>(null);
+  const revisionDue = row.revision?.dueAt ? dueText(row.revision.dueAt) : "";
   return (
-    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} aria-live="polite" aria-busy={details.kind === "loading"}>
-      {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
-        : details.kind === "unavailable" ? <p className={styles.dnote}>{t.detailsUnavailable}</p>
-        : <>
-          <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
-          {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
-        </>}
+    <div className={styles.details} data-focus-plan={focusPlan > 0 || undefined} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
+      // A date picker or an in-progress draft owns Escape. Never discard typed input by accident.
+      if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+        !(event.target instanceof HTMLElement) || event.target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    }}>
+      {revisionDue && <p className={styles.revisionDue}>{t.revisionDue.replace("{due}", revisionDue)}</p>}
+      <div className={styles.instructionBlock} ref={instructions} tabIndex={-1} aria-live="polite" aria-busy={details.kind === "loading"}>
+        {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
+          : details.kind === "unavailable" ? (
+            <div className={styles.retryLine}>
+              <p className={styles.dnote}>{t.detailsUnavailable}</p>
+              <button type="button" className={styles.planLink} onClick={() => {
+                instructions.current?.focus({ preventScroll: true });
+                setAttempt(value => value + 1);
+              }}>{t.retry}</button>
+            </div>
+          ) : <>
+            <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
+            {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
+          </>}
+      </div>
       {/* FUN-MOJ-PLAN: the student's own steps, for a task still open. */}
       {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} focusKey={focusPlan} />}
       {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
-      {dueAt === null ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={dueAt} />}
+      {row.kind === "predano" || row.revision ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={row.dueAt} />}
     </div>
   );
 }
@@ -157,9 +180,9 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
  * an open notice first, a submitted work its receipt (G-7), else the work.
  */
-export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
+export function Row({ row, now, base, lead = false, suggested, mobile = false }: { mobile?: boolean; suggested?: NextStep | undefined; row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
-  const { label } = rowAction(row.kind, row.unknown === true);
+  const { label } = rowAction(row.kind, row.unknown === true, row.revision);
   // A submitted row must never present the deadline as the time of submission.
   const displayAt = row.kind === "predano" ? row.submitted?.submittedAt ?? "" : row.dueAt;
   const clock = rowClock(displayAt, now);
@@ -170,7 +193,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const lateText = deadline?.kind === "late" ? t.deadlinePassedShort.replace("{date}", shortDate(row.dueAt)) : null;
   const extension = extensionLine(row, dueText);
   // DIZ-ZADACI-STATUS: an unknown state is said as such, and its passed deadline is stated without the late tone.
-  const state = row.unknown === true ? t.stateUnknown : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
+  const state = row.unknown === true ? t.stateUnknown : row.revision ? t.revisionState : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
   const lateTone = deadline?.kind === "late" && row.unknown !== true ? "late" : undefined;
   // E-2h: the row's link names the task and is described by the line with the deadline and its tags.
   const whenId = lead ? `po-rok-n-${row.id}` : `po-rok-${row.id}`;
@@ -182,15 +205,25 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const [focusPlan, setFocusPlan] = useState(0);
   const toggleId = useId();
   const panelId = `po-upute-${row.id}`;
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setOpen(false);
+    toggle.current?.focus();
+  };
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
+  const preview = (lead || plan.steps.length > 0) && hasPlan ? (
+    <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} compact={mobile} unknown={row.unknown === true}
+      onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} />
+  ) : null;
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
-  const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
+  const leadState = row.unknown === true ? t.leadState.unknown : row.revision ? t.revisionState : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
-    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
+    <Item className={styles.item} data-next-step={suggested?.reason} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
       {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
+        {suggested && <span className={styles.suggested}>{t.next.heading}<span className={styles.sr}> {t.next.reasons[suggested.reason]}</span></span>}
         {lead ? (
           <span className={styles.lead}>
             <Flag />{t.nextHeading}
@@ -202,8 +235,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         ) : (
           <label className={styles.title} id={lead ? "po-n" : undefined} htmlFor={toggleId}>{row.title}</label>
         )}
-        {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
-        {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {!mobile && preview}
         {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
@@ -213,7 +245,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             : dueText(row.dueAt) === "" ? null
             : <span className={styles.due} data-tone={urgency(row, now) === "near" ? "near" : undefined}>
                 {/* Daniel 6. 12.: the leaf shows the day, so the line says the deadline for assistive technology only. */}
-                <span className={styles.sr}>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
+                <span className={styles.sr}>{(row.revision ? t.revisionDue : row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
                 {/* The near tag reads the same as on Moji kolegiji (PAR2-A3), apart from its comma. */}
                 {nearText === null ? null : <><span className={styles.sr}>, </span><span className={styles.sr}>{near}</span></>}
               </span>}
@@ -222,6 +254,10 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           {row.kind === "obavijest" ? <span data-tone="first">{t.noticeFirst}</span> : null}
           <PracticeBadge practice={row.practice} />
         </span>
+        {row.revision && row.submitted ? (
+          <a className={styles.previousReceipt} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))}
+            aria-label={t.openFor.replace("{action}", t.previousReceipt).replace("{title}", row.title)}>{t.previousReceipt}</a>
+        ) : null}
       </span>
       {/* DIZ-ZADACI-SREDINA: the deadline's time in bold with its day under it; the hero shows it large. For the eye only. */}
       {clock === null ? <span className={styles.clock} aria-hidden="true" /> : lead ? (
@@ -236,11 +272,19 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           <span className={styles.cday}>{row.kind === "predano" ? t.sections.predano : clock.day}</span>
         </span>
       )}
+      {mobile && preview}
       {/* DAN-1623: the hero leads with its action, then the instructions and the pin; a row says the instructions first. */}
       <span className={styles.actions}>
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
         {row.kind === "obavijest" ? null : (
-          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={panelId}
+          <button type="button" id={toggleId} ref={toggle} className={styles.more} aria-expanded={open} aria-controls={panelId}
+            onKeyDown={event => {
+              if (open && event.key === "Escape" && !event.defaultPrevented) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeDetails();
+              }
+            }}
             aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => {
               setFocusPlan(0);
               setOpen((was) => !was);
@@ -252,7 +296,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} toggleId={toggleId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} row={row} onClose={closeDetails} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }
@@ -284,12 +328,21 @@ const shareText =(stat: { submitted: number; total: number } | undefined) =>
 
 type Group = { readonly key: string; readonly heading: string; readonly slot: number | null; readonly share: string | null; readonly progress: { readonly submitted: number; readonly total: number } | null; readonly rows: readonly TaskRow[] };
 
+const mobileQuery = "(max-width: 640px)";
+function listenMobile(notify: () => void) {
+  const media = window.matchMedia?.(mobileQuery);
+  media?.addEventListener?.("change", notify);
+  return () => media?.removeEventListener?.("change", notify);
+}
+
 /**
  * E-2 "Moji zadaci" in glass, one column of the current tasks: one bar (search, the three views, the order),
  * a collapsible list for each group; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
-export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
+export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false, suggestion }: {
+  suggestion?: { step: NextStep; content: ReactNode } | null;
+  checkingReturns?: boolean;
   rows: readonly TaskRow[];
   now: number;
   base: Base;
@@ -302,7 +355,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const [query, setQuery] = useReturnState("tasks:query", "");
   const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
   const { selected, filter, change, results } = useTaskFilter();
-  const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
+  const allDone = !checkingReturns && rows.length > 0 && rows.every((row) => row.kind === "predano");
   const statesKnown = onRetryStates === undefined;
   const stats = useMemo(() => new Map(courseStats(statesKnown ? rows : []).map((stat) => [stat.course, stat])), [rows, statesKnown]);
   const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
@@ -320,6 +373,14 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
+  const mobile = useSyncExternalStore(listenMobile, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
+  const groupKey = (group: Group) => JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+  // Promote an equivalent first action. A closed group, a different sort or a filter must never hide the recommendation.
+  const firstGroup = visible[0];
+  const first = firstGroup?.rows[0];
+  const inline = mobile && firstGroup && first && !folded.includes(groupKey(firstGroup))
+    && suggestion?.step.row?.id === first.id && suggestion.step.route === rowRoute(first)
+    ? suggestion.step : undefined;
   const advance = (by: number) => pick(sequence[(index + sequence.length + by) % sequence.length]!.id);
   const tabs: { value: DeskFilter; label: string; n: number; disabled?: boolean }[] = [
     { value: "all", label: t.desk.filterAll, n: count.all },
@@ -340,6 +401,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
   };
   return (
+    <>
+    {!mobile && suggestion?.content}
     <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
       <h2 id="po-h" className={styles.sr}>{t.tasksHeading}</h2>
@@ -378,6 +441,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
           }
         />
       </div>
+      {/* The search field and filters stay in place as results change on a phone. */}
+      {mobile && !inline && suggestion?.content}
       <div className={styles.results} ref={results} data-order={order}>
         {shown.length === 0 ? (
           <div className={styles.empty}>
@@ -396,7 +461,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
           <>
             {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
             {visible.map((group) => {
-              const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+              const foldKey = groupKey(group);
               const head = (
                 <>
                   <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
@@ -413,7 +478,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
               );
               const list = (
                 <ul className={styles.list}>
-                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
+                  {group.rows.map((row) => <Row key={row.id} row={row} mobile={mobile} now={now} base={base} suggested={row === first ? inline : undefined} />)}
                 </ul>
               );
               // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
@@ -434,5 +499,6 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
         )}
       </div>
     </section>
+    </>
   );
 }

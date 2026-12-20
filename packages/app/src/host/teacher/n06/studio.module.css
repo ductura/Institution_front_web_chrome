@@ -51,7 +51,6 @@
 }
 .header .studio { padding: 0 12px; height: 37px; gap: 7px; font: 600 .886rem/1.3 "Ductura UI",sans-serif; border-color: color-mix(in srgb,var(--active) 32%,var(--stripe)); }
 .header .studio:hover { background: var(--cta); color: var(--on-cta); }
-:global(html[data-theme="light"]) .brand svg { filter: brightness(.68); }
 .header .preview { font-size: .9rem; color: var(--subtle); padding: 0 9px; }
 .header .plan, .dock :is(.mobileComment,.mobileTools) { background: var(--cta); color: var(--on-cta); font-weight: 600; }
 .header .plan { padding: 0 15px; height: 41px; border-radius: 9px; }
@@ -120,7 +119,8 @@
 }
 @media (max-width:1050px) {
   .frame { grid-template-rows: 65px minmax(0,1fr) auto; }
-  .header { grid-template-columns: max-content 1fr max-content; }
+  /* Keep enlarged labels reachable without widening the manuscript. */
+  .header { grid-template-columns: max-content 1fr max-content; min-width: 0; overflow-x: auto; }
   .header .mobile, .toolbar .mobile { display: inline-flex; width: 32px; }
   .header .preview span, .toolbar .desktop, .header .plan span { display: none; }
   .identity { padding: 0 0 0 8px; gap: 6px; }
@@ -155,7 +155,6 @@
   .header { grid-template-columns: 1fr auto; grid-template-rows: 59px 46px; padding: 0 13px; }
   .identity { padding-left: 0; }
   .header .brand { font-size: 1.55rem; gap: 6px; }
-  .brand svg { width: 28px; }
   .header .mobile { width: 24px; }
   .tabs { grid-column: 1/-1; grid-row: 2; justify-content: space-between; padding: 0 3px; }
   .header .tabs > * { font-size: .875rem; gap: 6px; }
@@ -259,8 +258,37 @@
   height: min(100%, 44px);
   padding-inline: clamp(5px, 1vw, 14px);
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg); text-decoration: none; gap: 6px;
 }
-.header .tabs a.playAction:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.header .tabs a.playAction svg { color: var(--active); }
+.header .tabs a.playAction:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); color: var(--fg); }
 .header .tabs a.playAction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+
+/* The signed text stays in view. The optional process history remains mounted
+   so a return from replay can focus the chosen session. */
+.submission {
+  color: var(--paper-ink);
+  font: 500 .94rem/1.4 var(--ff-ui, sans-serif);
+  margin-bottom: 1.25rem;
+}
+.submission > summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding-block: 4px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--paper-accent);
+}
+.submission > summary::-webkit-details-marker { display: none; }
+.submission > summary span + span {
+  margin-left: auto;
+  color: var(--paper-note);
+  font-size: .875rem;
+  text-align: end;
+}
+.submission > summary svg { flex: none; }
+.submission[open] > summary svg:last-child { transform: rotate(180deg); }
+.submission > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

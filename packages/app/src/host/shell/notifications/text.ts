@@ -43,8 +43,12 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   questionnaire_opened: "Otvoren je novi upitnik",
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
   course_announcement: "Nova obavijest kolegija",
+  retention_warning: "Rok čuvanja rada uskoro istječe",
   ...teacherKindText,
 };
+
+/** NF-S-ARHIVA-WEB: the retention warning with its day; the line leads to "Moja arhiva", where the work can be exported. */
+export const retentionWarningLine = (day: string): string => `Rad se briše ${day} po roku čuvanja. Izvezite ga iz arhive.`;
 
 /** A recorded submission whose latest state is a withdrawal: the line must not claim it is recorded. */
 export const submissionWithdrawnText = "Predaja je povučena";

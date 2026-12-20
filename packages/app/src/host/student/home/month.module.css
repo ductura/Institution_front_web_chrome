@@ -26,3 +26,16 @@
   .marks { gap: 2px; font-size: 11px; }
   .marks .due::before, .marks .plan::before { width: 5px; height: 5px; }
 }
+
+/* Only the month grid handles horizontal touch gestures. */
+.month { touch-action: pan-y pinch-zoom; }
+@media (max-width: 640px) {
+  .month { row-gap: 1px; }
+  .month button { padding-block: 4px; min-height: 46px; }
+  .month button[aria-pressed=true] {
+    background: var(--ink);
+    color: var(--sheet);
+  }
+  .month button[aria-pressed=true] .marks { color: inherit; }
+  .month button[aria-pressed=true] .plan::before { border-color: currentColor; }
+}

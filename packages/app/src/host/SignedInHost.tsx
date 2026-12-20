@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { StudentMutes, muteQueue } from "./shell/notifications/student-settings";
+import { Suspense, useMemo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
@@ -22,11 +23,14 @@ import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
+import { FirstVisit } from "./teacher/first-visit/FirstVisit";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
+import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
-import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
+import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
+import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
@@ -35,6 +39,8 @@ import { AppearanceButton } from "./settings/display/Appearance";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
+import { startRedirect } from "./shell/start-page";
+import { useStartPage } from "./shell/use-start-page";
 import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
 
 /**
@@ -53,6 +59,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   navigate: (to: string, replace?: boolean) => void;
   children: ReactNode;
 }) {
+  const openSearch = useRef<(() => void) | null>(null);
   const [session, setSession] = useState<SessionRead | null>(null);
   const keepsSignIn = signedOutPage !== null;
   const catalogues = useLocale();
@@ -81,6 +88,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const pinsStore = person === null ? null : pinsKey(person);
   // The same opaque person keeps the bell's archive apart on a shared computer.
   const owner = person === null ? undefined : personKey(person);
+  const mutes = useMemo(() => role === "student" ? muteQueue() : null, [owner, role]);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -100,13 +108,21 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     if (signedIn !== null) syncFromServer();
   }, [signedIn, syncFromServer]);
 
+  // POST-WEB-ZADANI-PRIKAZI-IZGLED: the plain entry ("/") leads to the person's own page after sign-in once the
+  // personal settings answered; a direct link is never replaced (startRedirect).
+  const atEntry = signedIn !== null && route === "/" && role !== null;
+  const start = useStartPage(atEntry);
+  const holdEntry = atEntry && !start.settled;
+  const entryTo = atEntry && start.settled ? startRedirect({ route, role, institutionSlug, value: start.value }) : null;
   useEffect(() => {
-    if (resolved?.kind === "redirect") navigate(resolved.to, true);
-  }, [resolved, navigate]);
+    if (resolved?.kind === "redirect" && !holdEntry) navigate(entryTo ?? resolved.to, true);
+  }, [resolved, navigate, holdEntry, entryTo]);
 
   // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
   useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
   useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
+  // NF-S-OFFLINE-WEB-2: from a cold start without a network, the person of this device writes on in the works it already opened.
+  const offlineStart = useOfflineStart(session?.kind === "unavailable" && session.noRole !== true && !keepsSignIn, route);
 
   if (session === null) return route === "/" && !keepsSignIn
     ? <InstitutionLoading context={null} locale={catalogues.locale} />
@@ -115,6 +131,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
   if (session.kind === "unavailable") {
+    if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load} />;
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }
   if (resolved?.kind === "redirect") {
@@ -138,7 +155,10 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
-      <EditorSignOutSlot>
+      <StudentMutes value={mutes}><EditorSignOutSlot>
+        {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
+        {bar !== null && !ownsSearch && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
         <WithPins>{(pins) => (
         <SideShell
           role={role}
@@ -168,8 +188,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             ...guideLink(role, link, catalogues.app.pages),
           ]}
           help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
-            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /></>}
+          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
@@ -177,13 +196,14 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           narrow={narrow}
           fixedScale={keepsWindowScale(screenRoute)}
         >
+          {(role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts>
             : role === "teacher" && here ? <TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk> : body}
         </SideShell>
         )}</WithPins>
-      </EditorSignOutSlot>
+      </EditorSignOutSlot></StudentMutes>
     );
   };
 

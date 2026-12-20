@@ -241,11 +241,10 @@
   .app.framed [data-above-sheet]:has([data-student-tools]) { min-height: 45px; }
 }
 
-/* The package uses the dark canvas behind the tools. Keep light mode on its contrast-tested bar. */
-@media (max-width: 760px) {
-  :global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
-    background: var(--ground) !important;
-  }
+/* The package uses the dark canvas behind the tools at every width (ED-TRAKA-OGLEDNI: the sample's `#tools`
+   sits inside `#stage`, on the manuscript's ground). Keep light mode on its contrast-tested bar. */
+:global(:root[data-editor-look]:not([data-theme="light"])) .app.framed [data-above-sheet]:has([data-student-tools]) {
+  background: var(--ground) !important;
 }
 
 /* Shared continuous-work geometry; saved side widths still come from --rail-w
@@ -267,6 +266,12 @@
 .app.framed[data-work-experience] > .body > .stage::-webkit-scrollbar { display: none; }
 @media (max-width: 760px) {
   .app.framed[data-work-experience] [data-above-sheet]:has([data-student-tools]) { padding-inline: 5px; }
+}
+/* ED-TRAKA-OGLEDNI: the sample's `.paper` starts right under `#tools` (no gap above it) with 7 px corners. */
+@media (min-width: 761px) {
+  .app.framed[data-work-experience] > .body > .stage { padding-top: 0; }
+  /* Paged A4 sheets stay Word's pages (2 px), the agreed exception to the sample. */
+  .app.framed[data-work-experience] > .body > .stage > [class*="sheet"]:not([data-paged]) { border-radius: 7px; }
 }
 
 @media screen and (any-pointer: coarse) and (max-width: 920px) {

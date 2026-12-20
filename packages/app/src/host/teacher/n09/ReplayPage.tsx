@@ -548,7 +548,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
   const repeatChange = (g: ChangeGroup) => {
     seek(g.first);
     // A grouped deletion (several keys in one paragraph) spans a range and plays that whole range, as typing does.
-    if (g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
+    if (g.kind === "studio" || g.kind === "paste" || g.kind === "replace" || (g.kind === "delete" && g.last === g.first)) {
       setPeekAt(g.first);
       setTimeout(() => setPeekAt((at) => (at === g.first ? null : at)), 1450);
       return;
@@ -898,7 +898,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
                       : p.kind === "paste" ? (big ? `${styles.piecePaste} ${styles.piecePasteBig}` : styles.piecePaste) : undefined;
                     const cls = (extra?: string) => [kind, extra].filter(Boolean).join(" ") || undefined;
                     return (
-                      <span key={`${p.kind}${p.first}`} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
+                      <span key={index} hidden={p.first > n} data-big={big ? "" : undefined}>{lead}
                         {c.done !== "" && <Tag className={cls()}>{c.done}</Tag>}
                         {c.now !== "" && <Tag data-new="" className={cls(styles.pieceNow)}>{c.now}</Tag>}
                         {c.ahead !== "" && <Tag hidden className={cls(styles.pieceAhead)}>{c.ahead}</Tag>}

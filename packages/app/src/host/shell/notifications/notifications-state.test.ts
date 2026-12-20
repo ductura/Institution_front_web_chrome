@@ -53,6 +53,16 @@ describe("P-2 deadline reminder", () => {
 
 describe("VIZ-OBAVIJESTI the two routes together", () => {
   const q = (id: string, createdAt: string): InboxItem => ({ id, kind: "questionnaire_opened", targetId: "q" + id, createdAt, readAt: null, archivedAt: null, snoozedUntil: null, archivable: true, studentId: null, studentName: null, courseId: null });
+  it("distinguishes questionnaires sharing a landing page while retaining repeated reminders for one", () => {
+    const first = q("1", "2026-11-04T09:00:00.000Z");
+    const another = q("2", first.createdAt);
+    const repeated = { ...first, id: "3" };
+    const entries = entriesOf(applyReads(INITIAL, page([]), page([first, another, repeated])), () => "/student/upitnici");
+    const subjects = new Map(entries.map(e => [e.id, e.subject]));
+    expect(subjects.get("1")).toBeTruthy();
+    expect(subjects.get("1")).toBe(subjects.get("3"));
+    expect(subjects.get("1")).not.toBe(subjects.get("2"));
+  });
   it("merges newest first and gives the questionnaire its own icon and route", () => {
     const state = applyReads(INITIAL, page([n("1", null)]), page([q("2", "2026-11-04T09:00:00.000Z")]));
     expect(state.items.map((i) => i.id)).toEqual(["2", "1"]);
@@ -148,4 +158,15 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the student's bell", () => {
     expect(second.items.map((i) => i.id)).toEqual(["a1"]);
   });
   it("takes the icon of the course", () => expect(kindOf.course_announcement).toBe("course"));
+});
+
+describe("NF-S-ARHIVA-WEB retention warning", () => {
+  it("names the day of deletion in Zagreb and keeps the line when another read of its kind fails", () => {
+    const warning: InboxItem = { ...n("9", null, "retention_warning"), deletesAt: "2027-01-17T23:30:00.000Z" };
+    expect(textOf(warning)).toBe("Rad se briše 18. 1. 2027. po roku čuvanja. Izvezite ga iz arhive.");
+    expect(textOf({ ...warning, deletesAt: undefined })).toBe(notificationKindText.retention_warning);
+    expect(kindOf.retention_warning).toBe("deadline");
+    const a = applyReads(INITIAL, page([]), page([]), page([]), page([]), page([]), page([warning]));
+    expect(applyReads(a, page([]), page([]), page([]), page([]), page([]), { kind: "unavailable" }).items.map((x) => x.id)).toEqual(["9"]);
+  });
 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { CategoryField, CategoryFilter, categorySuffix } from "./Category";
+import type { BankCategory, BankCategoryFilter } from "./model";
 import { useEffect, useRef, useState } from "react";
 import { Button, SearchField, Select, TextArea, TextField } from "@ductura/ui";
 
@@ -23,11 +25,11 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
 }) {
   const [textValue, setTextValue] = useState(initial?.body ?? "");
   const [kind, setKind] = useState<BankKind>(initial?.kind ?? "sugg");
+  const [category, setCategory] = useState<BankCategory | null>(initial?.category ?? null);
   const [label, setLabel] = useState(initial?.label ?? "");
   const [error, setError] = useState<string | undefined>();
   const submit = () => {
-    // The form has no category field yet (NTE-BAN-1 is logic only): an edit keeps the entry's category.
-    const checked = normalizeBankInput(textValue, kind, label, initial?.category ?? null);
+    const checked = normalizeBankInput(textValue, kind, label, category);
     if (!checked.ok) return setError(text.inputErrors[checked.error]);
     setError(undefined);
     onSubmit(checked.input);
@@ -39,6 +41,7 @@ function EntryForm({ initial, busy, onSubmit, onCancel }: {
       <Select label={text.entryKind} value={kind} busy={busy}
         options={BANK_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
         onChange={(event) => setKind(event.target.value as BankKind)} />
+      <CategoryField value={category} onChange={setCategory} busy={busy} />
       <TextField label={text.entryLabel} hint={text.entryLabelHint} value={label} busy={busy} maxLength={BANK_LABEL_MAX * 2}
         onChange={(event) => setLabel(event.target.value)} />
       <Button disabled={busy} onClick={submit}>{text.saveEntry}</Button>{" "}
@@ -61,6 +64,7 @@ export default function CommentBank(
 ) {
   const [drafts, setDrafts] = useState<readonly WorkComment[]>([]);
   const [entries, setEntries] = useState<readonly BankEntry[] | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<BankCategoryFilter>(null);
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<BankKind | null>(null);
   // The id of the entry being edited, "new" for a new one, null for none.
@@ -143,10 +147,10 @@ export default function CommentBank(
     }
   };
 
-  const shown = entries === null ? [] : searchBank(entries, query, kindFilter);
+  const shown = entries === null ? [] : searchBank(entries, query, kindFilter, categoryFilter);
 
   return (
-    <section aria-label={text.title}>
+    <section className={row.surface} aria-label={text.title}>
       <h2>{text.title}</h2>
       <h3>{text.bankTitle}</h3>
       {entries === null ? (
@@ -159,6 +163,7 @@ export default function CommentBank(
           <Select label={text.kindFilter} value={kindFilter ?? ""} placeholder={text.allKinds}
             options={BANK_KINDS.map((value) => ({ value, label: text.kinds[value] }))}
             onChange={(event) => setKindFilter(event.target.value === "" ? null : (event.target.value as BankKind))} />
+          <CategoryFilter value={categoryFilter} onChange={setCategoryFilter} />
           {entries.length === 0 ? <p className="note">{text.emptyBank}</p> : shown.length === 0 ? <p className="note">{text.noMatch}</p> : (
             <ul className="list" role="list">
               {shown.map((entry) => (
@@ -168,7 +173,7 @@ export default function CommentBank(
                   ) : (
                     <>
                       <span className={row.text}>
-                        <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}</strong>
+                        <strong className={row.title}>{entry.title}{entry.label === null ? null : <> ({entry.label})</>}{categorySuffix(entry)}</strong>
                         <span className={row.body}>{entry.body}</span>
                       </span>
                       <span className={row.acts}>

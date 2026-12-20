@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { messagesHr } from "../../../../../../locales/hr.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
@@ -12,18 +13,24 @@ import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useHost } from "../../context";
 import type { Base } from "../../../bases";
 import { useHomeClock } from "./clock";
-import { rowClock } from "./format";
-import { flatRows, rowRoute, type TaskRow } from "./model";
+import { useDetails } from "./details";
+import { protoDateTime, rowClock } from "./format";
+import { flatRows, rowRoute, withRevisions, type TaskRow } from "./model";
+import { readReturns } from "./next-read";
+import { readSubmitted, type CoursesCall } from "../courses/read";
 import { homeText as t } from "./messages.hr";
 import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
 import { TasksSkeleton } from "./TasksDesk";
-import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
-import { SegmentedControl } from "@ductura/ui";
+import { addDays, adjacentActivity, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { ListControls, SegmentedControl } from "@ductura/ui";
+import { useDefaultedState } from "../../settings/views/use-default-state";
+import { useViewDefaults } from "../../settings/views/use-view-defaults";
 import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
 
 const w = t.week;
+const instructionsLabel = messagesHr.workspace.tabInstructions;
 
 export type DayDeadline = { readonly row: TaskRow };
 export type DayStep = { readonly row: TaskRow; readonly step: Step };
@@ -43,6 +50,15 @@ export function itemsByDay(days: readonly string[], rows: readonly TaskRow[], pl
     deadlines.sort((a, b) => Date.parse(a.row.dueAt) - Date.parse(b.row.dueAt));
   }
   return [...buckets.values()];
+}
+
+/** DIZ-POPISI-KONTROLE: without submitted works and finished steps, unless what is done is shown. */
+export function withoutDone(rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>, completed: boolean) {
+  if (completed) return { rows, plans };
+  return {
+    rows: rows.filter((row) => row.kind !== "predano"),
+    plans: new Map([...plans].map(([id, steps]) => [id, steps.filter((step) => !step.done)] as const)),
+  };
 }
 
 /**
@@ -69,6 +85,66 @@ function usePlans(rows: readonly TaskRow[]) {
   return { plans, unsaved, toggle };
 }
 
+/** Mount the shared read only on demand. A required notice is always opened through its own page. */
+function Instructions({ row, reveal }: { row: TaskRow; reveal: boolean }) {
+  const details = useDetails(row.id, true);
+  const text = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (!reveal || details.kind !== "ready" || !text.current || window.innerWidth > 640) return;
+    const rect = text.current.getBoundingClientRect();
+    // Reveal a newly opened, short preview only while its toggle is still in view.
+    if (rect.top > 56 && rect.top < window.innerHeight + 10 && rect.height < window.innerHeight / 2) {
+      text.current.parentElement?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [details.kind, reveal]);
+  if (details.kind !== "ready") return <p role="status">{details.kind === "loading" ? t.detailsLoading : t.detailsUnavailable}</p>;
+  return <>
+    <p ref={text}>{details.instructions ?? t.detailsNone}</p>
+    {details.words && <p>{details.words}</p>}
+  </>;
+}
+
+function TaskContext({ row, base, day, stepId, now }: { row: TaskRow; base: Base; day: string; stepId?: string; now: number }) {
+  const id = useId();
+  const key = JSON.stringify([day, row.id, stepId]);
+  const [open, setOpen] = useReturnState("week:instructions:" + key, false);
+  // A restored disclosure should never move the calendar during focus or pointer preview.
+  const [reveal, setReveal] = useState(false);
+  const clock = rowClock(row.dueAt, now);
+  const passed = clock?.day === "Prošao" && row.kind !== "predano" && !row.unknown;
+  const dueText = row.revision ? t.revisionDue : row.extended ? t.extendedDue : t.due;
+  return (
+    <div className={styles.context} data-return-row={key}>
+      <span className={styles.course} id={id + "-course"}>{row.course}</span>
+      <a className={styles.taskLink} aria-describedby={id + "-course " + id + "-when"} href={appHref(base, rowRoute(row))}>
+        {row.title}{row.revision ? ` · ${t.next.revise}` : null}
+      </a>
+      <div className={styles.meta}>
+        <span id={id + "-when"} className={styles.when}>
+          {clock && <time dateTime={row.dueAt}>{stepId || row.extended
+            ? dueText.replace("{due}", protoDateTime(row.dueAt))
+            : w.deadlineAt.replace("{time}", clock.time)}</time>}
+          {passed && <span>{w.passed}</span>}
+          {row.kind === "predano" && <span>{w.submitted}</span>}
+          {row.unknown && <span>{w.stateUnknown}</span>}
+        </span>
+        {row.revision && row.submitted && (
+          <span data-return-row={"receipt:" + key}><a href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={`${t.previousReceipt} · ${row.title}`}>
+            {t.previousReceipt}
+          </a></span>
+        )}
+        {row.kind !== "obavijest" && (
+          <button type="button" className={styles.instructionsToggle} aria-expanded={open} aria-controls={id}
+            aria-label={`${instructionsLabel} · ${row.title}`} onClick={() => { setReveal(!open); setOpen(value => !value); }}>{instructionsLabel}</button>
+        )}
+      </div>
+      <div id={id} className={styles.instructions} aria-live="polite" hidden={!open}>
+        {open && row.kind !== "obavijest" && <Instructions row={row} reveal={reveal} />}
+      </div>
+    </div>
+  );
+}
+
 function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems; today: boolean; now: number; base: Base; toggle: (taskId: string, stepId: string, done: boolean) => void; unsaved: ReadonlySet<string> }) {
   const { day, deadlines, steps } = items;
   const headingId = `mt-${day}`;
@@ -84,23 +160,11 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
       {empty ? <p className={styles.none}>{w.empty}</p> : null}
       {deadlines.length === 0 ? null : (
         <ul className={styles.items} aria-label={`${w.deadlines}, ${longDay(day)}`}>
-          {deadlines.map(({ row }) => {
-            const clock = rowClock(row.dueAt, now);
-            // An unknown state is never called late; a submitted work is not either.
-            const passed = clock?.day === "Prošao" && row.kind !== "predano" && row.unknown !== true;
-            return (
-              <li key={row.id} className={styles.item}>
-                <span className={styles.course}>{row.course}</span>
-                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
-                <span className={styles.meta}>
-                  {clock === null ? null : <span>{w.deadlineAt.replace("{time}", clock.time)}</span>}
-                  {row.kind === "predano" ? <span>{w.submitted}</span> : null}
-                  {passed ? <span>{w.passed}</span> : null}
-                  {row.unknown === true ? <span>{w.stateUnknown}</span> : null}
-                </span>
-              </li>
-            );
-          })}
+          {deadlines.map(({ row }) => (
+            <li key={row.id} className={styles.item}>
+              <TaskContext row={row} day={day} now={now} base={base} />
+            </li>
+          ))}
         </ul>
       )}
       {steps.some(({ row }) => unsaved.has(row.id)) ? <p role="alert" className={styles.meta}>{t.plan.temporary}</p> : null}
@@ -113,8 +177,7 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
                   onChange={(event) => toggle(row.id, step.id, event.target.checked)} />
                 <span>{step.text}</span>
               </label>
-              <span className={styles.course}>{row.course}</span>
-              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+              <TaskContext row={row} day={day} now={now} base={base} stepId={step.id} />
             </li>
           ))}
         </ul>
@@ -128,41 +191,39 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
  * FUN-MOJ-TJEDAN: the week by day, Monday to Sunday: the deadlines due on each day and the steps of Moj plan the
  * student set for it. The plan never moves a deadline; finished steps say nothing of the submission.
  */
-export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
+export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
   const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
-  const [monthly, setMonthly] = useReturnState("week:monthly", false);
+  // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: the month view and the hidden-done switch start from the person's default views.
+  const views = useViewDefaults(null);
+  const [monthly, setMonthly] = useDefaultedState("week:monthly", views.calendar.effective === "mjesec");
   const [selected, select] = useReturnState("week:selected", todayDay);
   useReturnScroll();
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
-  const { plans, unsaved, toggle } = usePlans(rows);
+  const { plans: allPlans, unsaved, toggle } = usePlans(allRows);
+  // DIZ-POPISI-KONTROLE: hiding what is done leaves out submitted works and finished steps, in both views.
+  const [completed, setCompleted] = useDefaultedState("week:completed", views.showCompleted.value);
+  const { rows, plans } = useMemo(() => withoutDone(allRows, allPlans, completed), [allRows, allPlans, completed]);
   const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
   const heading = useRef<HTMLHeadingElement>(null);
   const nextDay = useMemo(() => {
     if (monthly || items.some(item => item.deadlines.length || item.steps.length)) return null;
-    // Scan actual dates, independently of how many empty weeks lie between them.
-    const after = addDays(start, 7);
-    let next: string | null = null;
-    for (const row of rows) {
-      const due = zagrebDayOf(row.dueAt);
-      if (due && due >= after && (!next || due < next)) next = due;
-      for (const { day } of plans.get(row.id) ?? []) {
-        if (day && day >= after && (!next || day < next)) next = day;
-      }
-    }
-    return next;
+    return adjacentActivity(addDays(start, 6), rows, plans).next;
   }, [monthly, items, start, rows, plans]);
   const title = w.weekOf.replace("{title}", weekTitle(start));
   return (
     <section className={styles.desk} aria-label={w.heading}>
-      <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
-        options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
-        onChange={(mode) => {
-          if (mode === "month") select(weekStart(selected) === start ? selected : start);
-          else setStart(weekStart(selected));
-          setMonthly(mode === "month");
-        }} />
+      <ListControls label={w.listControls} className={styles.controls}
+        completed={{ label: w.showCompleted, checked: completed, onChange: setCompleted }}>
+        <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
+          options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
+          onChange={(mode) => {
+            if (mode === "month") select(weekStart(selected) === start ? selected : start);
+            else setStart(weekStart(selected));
+            setMonthly(mode === "month");
+          }} />
+      </ListControls>
       {monthly ? (
         <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
           now={now} base={base} toggle={toggle} unsaved={unsaved} />
@@ -201,6 +262,9 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
   // Navigation keys may preview another month without changing the saved selection.
   const [cursor, setCursor] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const agenda = useRef<HTMLOListElement>(null);
   const cursorDay = cursor ?? selected;
   useLayoutEffect(() => {
     if (cursor) grid.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
@@ -213,11 +277,34 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
     return itemsByDay(days, rows, plans);
   }, [first, next, rows, plans]);
   const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === cursorDay);
-  const choose = (day: string) => {
+  const previousMonth = addDays(first, -1).slice(0, 7) + "-01";
+  const choose = (day: string, reveal = false) => {
     setPreview(null);
     setCursor(null);
     select(day);
+    // Keep the selected date and the first task together. Do not scroll during
+    // previews, keyboard navigation, swipes or history restoration.
+    if (reveal && window.innerWidth <= 640) {
+      requestAnimationFrame(() => {
+        const list = agenda.current;
+        if (!list?.querySelector(`#mt-${day}`)) return;
+        const row = list.querySelector("li li") ?? list;
+        const height = window.visualViewport?.height ?? window.innerHeight;
+        if (row.getBoundingClientRect().bottom > height - 12) {
+          list.scrollIntoView?.({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+        }
+      });
+    }
   };
+  // Hover and keyboard previews must not change the destinations under a person's pointer.
+  const { previous, next: upcoming } = useMemo(() => adjacentActivity(selected, rows, plans), [selected, rows, plans]);
+  const jump = (day: string | null, label: string) => (
+    <button type="button" className={styles.navBtn} aria-disabled={!day}
+      aria-label={day ? `${label} · ${longDay(day)}` : label}
+      onClick={event => { if (day) choose(day, event.detail > 0); }}>
+      {label}{day && <span>{shortDay(day)}</span>}
+    </button>
+  );
   const offset = weekDays(weekStart(first)).indexOf(first);
   const label = new Intl.DateTimeFormat("hr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
   return (
@@ -225,7 +312,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
       <div className={styles.bar}>
         <h2 className={styles.weekTitle} aria-live="polite">{label}</h2>
         <div className={styles.nav}>
-          <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => choose(addDays(first, -1).slice(0, 7) + "-01")}>←</button>
+          <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => choose(previousMonth)}>←</button>
           <button type="button" className={styles.navBtn} onClick={() => choose(today)}>Danas</button>
           <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => choose(next)}>→</button>
         </div>
@@ -234,7 +321,31 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
         <span className={monthStyle.due}>{w.deadlines}</span>
         <span className={monthStyle.plan}>{w.steps}</span>
       </div>
-      <div ref={grid} className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}>
+      <div ref={grid} className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}
+        onPointerDown={event => {
+          swiped.current = false;
+          // Leave screen-edge navigation, mouse clicks and multi-touch zoom alone.
+          touch.current = event.pointerType === "touch" && event.isPrimary && event.clientX > 24 && event.clientX < window.innerWidth - 24
+            ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+        }}
+        onPointerCancel={() => { touch.current = null; }}
+        onPointerUp={event => {
+          const start = touch.current;
+          touch.current = null;
+          if (!start || start.id !== event.pointerId) return;
+          const dx = event.clientX - start.x;
+          if (Math.abs(dx) < 52 || Math.abs(dx) < 1.6 * Math.abs(event.clientY - start.y)) return;
+          swiped.current = true;
+          choose(dx < 0 ? next : previousMonth);
+        }}
+        onClickCapture={event => {
+          // A compatibility click following a swipe must not select the cell under the finger.
+          if (swiped.current && event.detail > 0) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          swiped.current = false;
+        }}>
         {["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"].map(d => <span key={d}>{d}</span>)}
         {entries.slice(0, offset).map(({ day }) => <span key={"pad" + day} />)}
         {entries.map(({ day, deadlines, steps }) => {
@@ -245,7 +356,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
               aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown Escape"
               aria-controls="month-agenda" tabIndex={day === cursorDay ? 0 : -1}
-              onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(day); }}
+              onPointerEnter={event => { if (event.pointerType === "mouse" && window.innerWidth > 640) setPreview(day); }}
               onFocus={() => setCursor(day)}
               onBlur={event => {
                 if (!grid.current?.contains(event.relatedTarget)) {
@@ -271,7 +382,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
                 setPreview(null);
                 setCursor(target);
               }}
-              onClick={() => choose(day)}>
+              onClick={event => choose(day, event.detail > 0)}>
               <span className={monthStyle.date}>
                 {Number(day.slice(-2))}
                 {count > 0 && <span aria-hidden="true" className={monthStyle.marks}>
@@ -285,27 +396,50 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
           );
         })}
       </div>
-      <ol id="month-agenda" className={styles.days} aria-live="polite">
+      {(previous || upcoming) && (
+        <div className={styles.activity} role="group" aria-label="Dani s obvezama" aria-controls="month-agenda">
+          {jump(previous, "Prethodne obveze")}
+          {jump(upcoming, "Sljedeće obveze")}
+        </div>
+      )}
+      <ol ref={agenda} id="month-agenda" className={`${styles.days} ${styles.agenda}`} aria-live="polite">
         {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} unsaved={unsaved} />}
       </ol>
     </>
   );
 }
 
-/** Student: "Moj tjedan". The same read of the student's works as "Moji zadaci"; no call of its own. */
+/** Read submission times only if a return must be compared with a recorded submission. */
+export async function revisionWeekRows(read: Extract<WorksRead, { kind: "ready" }>, rows: TaskRow[]) {
+  if (!read.states || !rows.length) return rows;
+  const returns = await readReturns();
+  if (!returns?.size) return rows;
+  if (!rows.some(row => row.kind === "predano" && returns.has(row.id.toLowerCase()))) return withRevisions(rows, returns);
+  const submitted = await readSubmitted(createApi() as unknown as CoursesCall, read.states);
+  return withRevisions(flatRows(read.courses, read.states, { submitted, extensions: new Map() }), returns);
+}
+
+/** Student: "Moj tjedan". Show the regular schedule even if the optional revision read fails. */
 export function WeekPage() {
   const { base } = useHost();
   // Refreshed while the page stays open, so a passed deadline, "Danas" and "Ovaj tjedan" follow the clock.
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
+  const [rows, setRows] = useState<TaskRow[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => { if (live) setRead(result); });
+    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
+      if (!live) return;
+      setRead(result);
+      if (result.kind !== "ready") return;
+      const initial = flatRows(result.courses, result.states);
+      setRows(initial);
+      void revisionWeekRows(result, initial).then(updated => { if (live) setRows(updated); }).catch(() => undefined);
+    });
     return () => { live = false; };
   }, [attempt]);
-  const rows = useMemo(() => (read !== null && read.kind === "ready" ? flatRows(read.courses, read.states) : []), [read]);
 
   let body;
   if (read === null || now === null) body = <TasksSkeleton label={t.loading} />;

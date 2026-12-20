@@ -186,7 +186,7 @@ for (const width of [1280, 390]) {
     await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
     await expect(page.getByTestId("my-mentorship")).toHaveText(/Doktorski rad: mentor Vesna Ogledna/);
     await expect(page.getByTestId("my-mentorship")).toContainText(s.mine.openedNew);
-    await expect(page.getByText(s.mine.openedOn.replace("{date}", "20. studenoga 2026."))).toBeVisible();
+    await expect(page.getByText(s.mine.openedOn.replace("{date}", "20.11.2026."))).toBeVisible();
     await expect(page.getByText("Tema: Ogledna tema doktorata")).toBeVisible();
     await expect(page.getByText(s.mine.empty)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -233,7 +233,7 @@ for (const width of [1280, 390]) {
     await page.goto("/aplikacija/student/zahtjev-za-mentorstvo");
     await expect(page.getByRole("heading", { name: s.mine.title })).toBeVisible();
     await expect(page.getByTestId("my-mentorship")).toHaveText(/Diplomski rad: mentor Marko Ogledni/);
-    await expect(page.getByText(s.mine.openedOn.replace("{date}", "3. studenoga 2026."))).toBeVisible();
+    await expect(page.getByText(s.mine.openedOn.replace("{date}", "03.11.2026."))).toBeVisible();
     await expect(page.getByText(s.declinedReason)).toBeVisible();
     await page.getByLabel(s.fieldTeacher).selectOption(TEACHER.teacherId);
     await page.getByRole("button", { name: `${s.retarget}: ${s.workTypes.bachelor_thesis}` }).click();
