@@ -22,21 +22,25 @@ function CopyPreview({ current }: { current: Current }) {
   const purposes = current.aiPurposes.map((purpose) => teacher.tools.purposes[purpose]);
   return (
     <>
-      <p>{t.scope}</p>
+      <div className={styles.title}>
+        <h3>{current.title}</h3>
+        <span>{t.version} {current.versionNo}</span>
+      </div>
       <dl className={styles.preview}>
-        <dt>{teacher.assignment.title}</dt><dd>{current.title}</dd>
-        <dt>{teacher.assignment.instructions}</dt>
-        <dd className={styles.instructions}>{current.instructions.trim() ? current.instructions : teacher.newVersion.empty}</dd>
         <dt>{teacher.assignment.opensAt}</dt><dd>{formatDateTimeHr(current.opensAt)}</dd>
         <dt>{teacher.assignment.dueAt}</dt><dd>{formatDateTimeHr(current.dueAt)}</dd>
-        <dt>{teacher.course.policy}</dt>
-        <dd>{teacher.course.policies[current.aiPolicy]}</dd>
-        <dt>{teacher.tools.allowed}</dt>
-        <dd>{purposes.length ? <ul>{purposes.map((text) => <li key={text}>{text}</li>)}</ul> : teacher.newVersion.noPurposes}</dd>
         {range && <><dt>{teacher.newVersion.fields.wordRange}</dt><dd>{range}</dd></>}
-        <dt>{t.importLabel}</dt><dd>{current.importAllowed ? t.importAllowed : t.importForbidden}</dd>
       </dl>
-      <p><strong>{t.excluded}</strong></p>
+      <details className={styles.more}>
+        <summary>{t.settings}</summary>
+        <p className={styles.instructions}>{current.instructions.trim() ? current.instructions : teacher.newVersion.empty}</p>
+        <dl className={styles.preview}>
+          <dt>{teacher.course.policy}</dt><dd>{teacher.course.policies[current.aiPolicy]}</dd>
+          <dt>{teacher.tools.allowed}</dt>
+          <dd>{purposes.length ? <ul>{purposes.map((text) => <li key={text}>{text}</li>)}</ul> : teacher.newVersion.noPurposes}</dd>
+          <dt>{t.importLabel}</dt><dd>{current.importAllowed ? t.importAllowed : t.importForbidden}</dd>
+        </dl>
+      </details>
     </>
   );
 }
@@ -101,6 +105,8 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
   const error = copy && copy.kind !== "copied" ? t.errors[copy.kind] : readError;
   const courses = read?.kind === "ready" ? read.courses : [];
 
+  const target = courses.find((course) => course.id === courseId);
+
   function close() {
     if (!inFlight.current) setOpen(false);
   }
@@ -120,8 +126,12 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
         </>}>
         {copy?.kind === "copied" ? <>
           <p role="status">{t.success}</p>
+          <h3>{current.title}</h3>
+          {target && <p>{target.name}, {target.academicYear}</p>}
+          <p>{t.review}</p>
           <p><a href={href(editPath(copy.id))}>{t.openCopy}<LinkArrow /></a></p>
         </> : <>
+          <CopyPreview current={current} />
           {read === null && <p role="status">{t.loading}</p>}
           {read?.kind === "ready" && (courses.length === 0 ? <p role="status">{t.empty}</p> :
             <Select label={t.course} placeholder={t.choose} value={courseId} disabled={pending || keepTarget}
@@ -132,7 +142,7 @@ export function AssignmentCopy({ current, href, startOpen = false }: {
               }}
               options={courses.map(({ id, name, academicYear }) => ({ value: id, label: `${name}, ${academicYear}` }))} />)}
           {signedOut && <p><a href={signInHref(href(editPath(current.assignmentId)))}>{t.signIn}<LinkArrow /></a></p>}
-          <CopyPreview current={current} />
+          <div className={styles.note}><p>{t.scope}</p><p>{t.excluded}</p></div>
         </>}
       </Dialog>
     </>

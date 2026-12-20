@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Select, TaskCard, TaskCardList, TextField } from "@ductura/ui";
+import { Button, LinkArrow, Select, TextField } from "@ductura/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { signInHref } from "@/client/api";
@@ -9,7 +9,7 @@ import { appHref } from "@/components/shell/nav";
 import type { TeacherCourse, TeacherCoursesRead } from "@/components/teacher/teacher-courses-read";
 import { formatDateTimeHr } from "@/lib/i18n/hr";
 import { useHost } from "../../context";
-import { leafOf } from "../../student/home/taskCard";
+import { coursePagePath } from "../assignment-card/model";
 import styles from "./course-copy.module.css";
 import { TeacherFrame, TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import { courseCopyPort, type CopyDraft, type CopyResult, type CopySession, type CourseCopyPort } from "./client";
@@ -48,15 +48,15 @@ export default function CourseCopyPage({ courseId, port = courseCopyPort }: { co
   const teacherRead: TeacherRead<TeacherCourse[]> | null =
     read?.kind === "ready" ? { kind: "ready", value: read.courses } : read?.kind === "signedOut" ? null : read;
   if (read?.kind === "signedOut") return <>
-    <TeacherFrame title={t.title} lead={t.lead}>
+    <TeacherFrame align="start" title={t.title} lead={t.lead}>
       <p role="status">{t.errors.signedOut} <a href={signIn}>{t.signIn}</a></p>
     </TeacherFrame>
   </>;
-  return <TeacherPage title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
+  return <TeacherPage align="start" title={t.title} lead={t.lead} loading={t.loading} read={teacherRead}
     retry={() => setAttempt((n) => n + 1)} unavailable={t.unavailable} retryLabel={t.retryRead}
     ready={(courses) => {
       const source = courses.find((course) => course.id === courseId.toLowerCase());
-      return <section className="card">
+      return <section className={styles.transfer}>
         {source === undefined ? <p role="alert">{t.errors.missing}</p>
           : session !== null && <CopyForm key={pendingCopyKey(session, source.id)} source={source}
             targets={targetsOf(courses, source.id)} session={session} port={port} href={href}
@@ -89,11 +89,18 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
   }, []);
   const shift = parseShiftDays(days);
   type Task = TeacherCourse["assignments"][number];
-  const previewCard = (task: Task, i: number) => {
+  const target = targets.find((course) => course.id === targetId);
+  const previewRow = (task: Task) => {
     const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
     return (
-      <TaskCard key={task.id} as="li" slot={i % 6} title={task.title} leaf={next === null ? null : leafOf(next)}
-        meta={t.dueLine(formatDateTimeHr(task.dueAt), next === null ? t.noDate : formatDateTimeHr(next))} />
+      <li key={task.id}>
+        <strong>{task.title}</strong>
+        <div className={styles.dates}>
+          <span><small>{t.oldDue}</small>{formatDateTimeHr(task.dueAt)}</span>
+          <span aria-hidden="true">→</span>
+          <span><small>{t.newDue}</small>{next === null ? t.noDate : formatDateTimeHr(next)}</span>
+        </div>
+      </li>
     );
   };
   const locked = pending !== null || storageBlocked;
@@ -145,33 +152,42 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
     }
   }
 
+  const origin = <div className={styles.source}><span>{t.source}</span><strong>{courseLabel(source)}</strong></div>;
   return <>
-    <p>{t.source}: <strong>{courseLabel(source)}</strong></p>
+    {(result?.kind === "copied" || storageBlocked || targets.length === 0 || (source.assignments.length === 0 && !locked)) && origin}
     {result?.kind === "copied" ? <>
       <p role="status">{result.copies.length === 0 ? t.emptyResult : t.confirmed}</p>
       {result.copies.length > 0 && <>
-        <h2>{t.finish}</h2>
-        <ul>{result.copies.map((copy, i) => <li key={copy.id}>
-          <a href={href(newAssignmentPath(copy.id))}>{source.assignments.find((task) => task.id === copy.sourceId)?.title ?? t.unknownTitle(i + 1)}</a>
+        <h2>{t.finish} <span>{result.copies.length}</span></h2>
+        {target && <p>{courseLabel(target)}</p>}
+        <ul className={styles.copies}>{result.copies.map((copy, i) => <li key={copy.id}>
+          <a href={href(newAssignmentPath(copy.id))}>{source.assignments.find((task) => task.id === copy.sourceId)?.title ?? t.unknownTitle(i + 1)}<LinkArrow /></a>
         </li>)}</ul>
+        <a className="btn" href={href(coursePagePath(targetId))}>{t.openCourse}</a>
       </>}
     </> : storageBlocked ? <p role="alert">{t.storageBlocked}</p>
       : targets.length === 0 ? <p role="status">{t.noTarget}</p>
       : source.assignments.length === 0 && !locked ? <p role="status">{t.noAssignments}</p>
       : <form onSubmit={submit}>
-        <Select label={t.target} placeholder={t.chooseTarget} value={targetId} disabled={busy || locked}
-          options={targets.map((course) => ({ value: course.id, label: courseLabel(course) }))}
-          onChange={(event) => { setTargetId(event.target.value); changed(); }} />
-        <TextField type="number" label={t.shift} min={0} max={MAX_SHIFT_DAYS} step={1} value={days}
-          disabled={busy || locked} hint={t.shiftHint} error={shift === null ? t.invalidShift : undefined}
-          onChange={(event) => { setDays(event.target.value); changed(); }} />
-        <p>{t.excluded}</p>
-        <h2 className={styles.heading}>{t.preview}</h2>
+        <div className={styles.courses}>
+          {origin}
+          <Select label={t.target} placeholder={t.chooseTarget} value={targetId} disabled={busy || locked}
+            options={targets.map((course) => ({ value: course.id, label: courseLabel(course) }))}
+            onChange={(event) => { setTargetId(event.target.value); changed(); }} />
+        </div>
+        <div className={styles.heading}>
+          <h2>{t.preview} <span>{source.assignments.length}</span></h2>
+          <TextField type="number" inputMode="numeric" label={t.shift} min={0} max={MAX_SHIFT_DAYS} step={1} value={days}
+            disabled={busy || locked} aria-describedby="shift-hint" error={shift === null ? t.invalidShift : undefined}
+            onChange={(event) => { setDays(event.target.value); changed(); }} />
+        </div>
         {source.assignments.length === 0 ? <p className="meta">{t.noAssignments}</p>
-          : <div className={styles.cards}><TaskCardList label={t.preview}>{source.assignments.map(previewCard)}</TaskCardList></div>}
+          : <ul className={styles.rows} aria-label={t.preview}>{source.assignments.map(previewRow)}</ul>}
+        <p id="shift-hint" className={styles.hint}>{t.shiftHint}</p>
         {!busy && sessionUnavailable && <p role="alert">{t.sessionUnavailable}</p>}
         {result !== null && !busy && !sessionUnavailable && <p role="alert">{t.errors[result.kind]}</p>}
-        <div className={`acts ${styles.acts}`}>
+        <div className={styles.acts}>
+          <p>{t.excluded}</p>
           <Button type="submit" disabled={!canSubmit} busy={busy}>
             {busy ? t.pending : result?.kind === "unconfirmed" ? t.retryCopy : t.confirm}
           </Button>
