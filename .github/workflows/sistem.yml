@@ -6,7 +6,7 @@ name: Sistem
 # isporuka) i lokalni edge Preloadera na :8000 (`/` = Preloader, `/api/v1` =
 # server, `/aplikacija` = packages/app). Student ulazi kroz `/`. Zatim
 # `pnpm test:sistem` (INT-02..05 i INT-13, tok editora iz vala 1).
-# Prijava je samo lažni OIDC (D-09), svi podaci su izmišljeni (demo seed),
+# Prijava je samo lažni OIDC (D-09), svi podaci su ogledni (demo seed),
 # bez tajni.
 # Okidači (Daniel 25. 11., opcija 1 na WEB#682): ci.yml ga poziva kao posao
 # `sistem` (workflow_call), pa je dio ci-ok-a. `changes` u ci.yml ga uključuje
@@ -34,10 +34,20 @@ on:
     inputs:
       server_ref:
         description: Grana Institution_servera
-        default: migracija/kopija-ductus-backend
+        default: main
       preloader_ref:
         description: Grana Preloadera
         default: migracija/nextjs
+      # CI-PERF-BUDZET: a deliberate slowdown, only by hand, for the proof
+      # that the speed budget fails the job (docs/ci/perf-budzet.md). A
+      # pull request, a push and a train never set it (workflow_call has no
+      # such input), so it is 0 there.
+      perf_uspori_unos_ms:
+        description: "Proračun brzine: namjerno usporenje po tipki (ms), samo za dokaz"
+        default: "0"
+      perf_uspori_otvaranje_ms:
+        description: "Proračun brzine: namjerno zadržavanje otvaranja rada (ms), samo za dokaz"
+        default: "0"
 permissions:
   contents: read
 jobs:
@@ -78,7 +88,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ductura/Institution_server
-          ref: ${{ inputs.server_ref || steps.pins.outputs.server || 'migracija/kopija-ductus-backend' }}
+          ref: ${{ inputs.server_ref || steps.pins.outputs.server || 'main' }}
           path: Institution_server
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +109,9 @@ jobs:
       - name: Install src/client
         working-directory: Institution_front_web_chrome/src/client
         run: pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts
+      - name: Canonical server responses through the shipped client
+        working-directory: Institution_front_web_chrome
+        run: pnpm --dir src/client exec vitest run --root ../.. --config src/client/vitest.config.ts e2e/contracts/canonical-server.test.ts
       - name: Install Preloader
         working-directory: Preloader
         run: pnpm install --frozen-lockfile
@@ -240,7 +253,20 @@ jobs:
         working-directory: Institution_front_web_chrome
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/sistem-report.json
+          PERF_BUDZET_USPORI_UNOS_MS: ${{ inputs.perf_uspori_unos_ms || '0' }}
+          PERF_BUDZET_USPORI_OTVARANJE_MS: ${{ inputs.perf_uspori_otvaranje_ms || '0' }}
         run: pnpm test:sistem --reporter=list,json
+      # CI-PERF-BUDZET (Daniel 13. 12.): perf-budzet.sistem.ts measured the
+      # open of a work of about 15 000 words and the p95 of keydown -> paint,
+      # median of three repetitions; a figure above its budget in
+      # e2e/sistem/perf-budzet.json fails this job and with it ci-ok. Also
+      # after a failed test step, so a missing measurement is reported.
+      - name: Proračun brzine (CI-PERF-BUDZET)
+        if: ${{ !cancelled() }}
+        working-directory: Institution_front_web_chrome
+        run: |
+          set -euo pipefail
+          node scripts/ci/perf-budzet.mjs provjeri test-results/sistem/perf-budzet.json e2e/sistem/perf-budzet.json | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tablica i vs-run.json
         if: always()
         working-directory: Institution_front_web_chrome

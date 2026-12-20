@@ -1,4 +1,4 @@
-import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4, parseEditSteps } from "../document/edit-step";
+import { EDIT_STEP_FORMAT_V1, EDIT_STEP_FORMAT_V2, EDIT_STEP_FORMAT_V3, EDIT_STEP_FORMAT_V4, EDIT_STEP_FORMAT_V5, parseEditSteps } from "../document/edit-step";
 import { SLIDE_STEP_FORMAT_V1, parseSlideSteps } from "../../slides/steps";
 import { SHEET_STEP_FORMAT_V1, parseSheetSteps } from "../../sheet/steps";
 import { sha256WebCrypto } from "./crypto";
@@ -86,6 +86,7 @@ export type EvidenceStepFormat =
   | typeof EDIT_STEP_FORMAT_V2
   | typeof EDIT_STEP_FORMAT_V3
   | typeof EDIT_STEP_FORMAT_V4
+  | typeof EDIT_STEP_FORMAT_V5
   /**
    * WEB-V13-DNEVNIK-SINKRONIZACIJA: the step format of a slides work, mirror of
    * `EVIDENCE_SLIDE_TRANSACTION_FORMAT_V1` of the server

@@ -3,11 +3,11 @@
 import type { CommentThread } from "../../../../../../../src/client/comments";
 import type { DisputeKind, EventDispute } from "../../../../../../../src/client/event-disputes";
 import type { ProcessSummaryV1 } from "../../../../../../../src/client/process-summary";
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import type { WorkComment } from "../../comment-bank/model";
 import type { SummaryDetails } from "../../n10/model";
 import type { OriginComposition, OriginKind } from "../../provenance/origin";
-import { kindLabel, shareOfRevision } from "../../provenance/origin-model";
+import { kindLabel, shareOfBasis } from "../../provenance/origin-model";
 import { pgMessages as t } from "./pg-messages.hr";
 
 // ---- PG-3 ----
@@ -19,7 +19,7 @@ export type CompositionRow = {
 /** One row per kind with a share, in the closed order of the server rows; the inserted and the matched text are two rows. */
 export function compositionRows(c: OriginComposition): readonly CompositionRow[] {
   return c.shares.filter((s) => s.codePoints > 0).map((s) => ({
-    kind: s.kind, label: kindLabel(s.kind), share: `${shareOfRevision(s)}, ${t.notProof}`, means: t.means[s.kind], notMeans: t.notMeans[s.kind],
+    kind: s.kind, label: kindLabel(s.kind), share: `${shareOfBasis(s, c.basis)}, ${t.notProof}`, means: t.means[s.kind], notMeans: t.notMeans[s.kind],
   }));
 }
 
@@ -30,17 +30,17 @@ export const hasUnknown = (c: OriginComposition): boolean => c.shares.some((s) =
 
 export type Place = { readonly key: string; readonly at: string; readonly when: string; readonly what: string };
 
-const minute = (iso: string): string => formatDateTimeHr(iso);
+const minute = (iso: string, stamp: Stamp): string => stamp.dateTime(iso);
 
 /** The important places of the record, from what the summary and its details state: pastes, transfers, imports, gaps; in time order. */
-export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetails | null): readonly Place[] {
+export function importantPlaces(summary: ProcessSummaryV1, details: SummaryDetails | null, stamp: Stamp = DEFAULT_STAMP): readonly Place[] {
   const places: Place[] = [
-    ...summary.pastes.listed.map((p, i) => ({ key: `paste:${i}`, at: p.at.from, when: minute(p.at.from), what: t.paste(p.characters) })),
+    ...summary.pastes.listed.map((p, i) => ({ key: `paste:${i}`, at: p.at.from, when: minute(p.at.from, stamp), what: t.paste(p.characters) })),
     ...summary.gaps.items.map((g, i) => ({
-      key: `gap:${i}`, at: g.previousEndedAt, when: t.gapRange(minute(g.previousEndedAt), minute(g.nextStartedAt)), what: t.gap,
+      key: `gap:${i}`, at: g.previousEndedAt, when: t.gapRange(minute(g.previousEndedAt, stamp), minute(g.nextStartedAt, stamp)), what: t.gap,
     })),
     ...(details?.keyEvents ?? []).map((e, i) => ({
-      key: `event:${i}`, at: e.at.from, when: minute(e.at.from), what: e.kind === "import" ? t.importFile : t.transfer,
+      key: `event:${i}`, at: e.at.from, when: minute(e.at.from, stamp), what: e.kind === "import" ? t.importFile : t.transfer,
     })),
   ];
   return places.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key.localeCompare(b.key)));
@@ -53,12 +53,12 @@ export type NoteRow = { readonly key: string; readonly event: string; readonly h
 const NOTE_KIND: Record<DisputeKind, string> = { supplement: t.noteSupplement, dispute: t.noteDispute };
 
 /** The student's notes in the order the server gave them. */
-export function noteRows(disputes: readonly EventDispute[]): readonly NoteRow[] {
+export function noteRows(disputes: readonly EventDispute[], stamp: Stamp = DEFAULT_STAMP): readonly NoteRow[] {
   // The same event keeps the same ordinal, in order of first appearance; no technical id reaches the screen.
   const ordinals = new Map<string, number>();
   for (const d of disputes) if (!ordinals.has(d.eventId)) ordinals.set(d.eventId, ordinals.size + 1);
   return disputes.map((d) => ({
-    key: d.id, event: t.eventOrdinal(ordinals.get(d.eventId)!), head: t.noteBy(NOTE_KIND[d.kind], formatDateTimeHr(d.createdWindow)), text: d.text,
+    key: d.id, event: t.eventOrdinal(ordinals.get(d.eventId)!), head: t.noteBy(NOTE_KIND[d.kind], stamp.dateTime(d.createdWindow)), text: d.text,
   }));
 }
 
@@ -72,22 +72,22 @@ export function seenComments(items: readonly { readonly kind: string; readonly i
 }
 
 /** „Student je vidio, time”, or „Student još nije otvorio”; null where the line does not apply (drafts, replies, colleagues) or the read is missing. */
-export function seenText(row: GivenRow, seen: ReadonlyMap<string, string> | null): string | null {
+export function seenText(row: GivenRow, seen: ReadonlyMap<string, string> | null, stamp: Stamp = DEFAULT_STAMP): string | null {
   if (!row.seenable || seen === null || row.commentId === null) return null;
   const at = seen.get(row.commentId);
-  return at === undefined ? t.seenNot : t.seenAt(formatDateTimeHr(at));
+  return at === undefined ? t.seenNot : t.seenAt(stamp.dateTime(at));
 }
 
 /** Published comments of the threads and unpublished drafts, oldest first; a draft is marked „nije objavljeno”. */
-export function givenRows(threads: readonly CommentThread[], drafts: readonly WorkComment[]): readonly GivenRow[] {
+export function givenRows(threads: readonly CommentThread[], drafts: readonly WorkComment[], stamp: Stamp = DEFAULT_STAMP): readonly GivenRow[] {
   const published: GivenRow[] = threads.flatMap((thread) => thread.comments.map((c) => ({
-    key: `c:${c.id}`, at: c.createdWindow, when: formatDateTimeHr(c.createdWindow), what: c.body ?? t.deleted,
+    key: `c:${c.id}`, at: c.createdWindow, when: stamp.dateTime(c.createdWindow), what: c.body ?? t.deleted,
     who: c.role === "student" ? t.givenStudent : c.isOwn ? t.givenOwn : t.givenColleague,
     state: c.role === "student" ? "student" as const : "published" as const, deleted: c.body === null,
     seenable: c.role !== "student" && c.isOwn && c.body !== null, commentId: c.id,
   })));
   const unpublished: GivenRow[] = drafts.filter((d) => d.state === "draft").map((d) => ({
-    key: `d:${d.id}`, at: d.savedAt, when: formatDateTimeHr(d.savedAt), what: d.body, who: t.givenDraftLabel, state: "draft" as const, deleted: false, seenable: false, commentId: null,
+    key: `d:${d.id}`, at: d.savedAt, when: stamp.dateTime(d.savedAt), what: d.body, who: t.givenDraftLabel, state: "draft" as const, deleted: false, seenable: false, commentId: null,
   }));
   return [...published, ...unpublished].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.key.localeCompare(b.key)));
 }

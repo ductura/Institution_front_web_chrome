@@ -1,5 +1,7 @@
 // ED-34 (P2-9): "/podrijetlo" (group Rad) in the "/" menu opens the work's provenance page, and the toolbar's
 // "Traži" opens the same "Traži i zamijeni" row as Ctrl+F. Invented assignment, invented server.
+import { readFileSync } from "node:fs";
+import type ContractVectors from "../../../src/client/migration-contract-vectors.generated.json";
 import { expect, test, type Page } from "./fixtures/test";
 import { clickBarTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
@@ -12,11 +14,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function openEditor(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: SCOPE, sessionTag: TAG },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o gradskim vrtovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -39,9 +41,10 @@ test("the toolbar's Traži opens the find row and puts the caret in it", async (
   await clickBarTool(page, "find", /^Traži/u);
   await expect(find).toBeVisible();
   await expect(find.getByRole("searchbox")).toBeFocused();
-  // ED-TRAKA-GORE: the tools are in the one top bar; the find row stands under it, across the whole width.
-  const formatting = (await page.locator("header[data-one-bar]").boundingBox())!;
-  const shell = (await page.locator("header[data-one-bar]").locator("xpath=..").boundingBox())!;
+  // STUD-0 (replaces ED-TRAKA-GORE's tools in the top bar): the tools are their own row above the sheet; the find row
+  // stands under that row, across its whole width (the middle column).
+  const formatting = (await page.locator("[data-above-sheet]").boundingBox())!;
+  const shell = (await page.locator("[data-above-sheet]").locator("xpath=..").boundingBox())!;
   const row = (await page.locator("[data-below-bar] > [data-find-replace]").boundingBox())!;
   const bar = (await find.boundingBox())!;
   expect(row.y).toBeGreaterThanOrEqual(formatting.y + formatting.height - 1);
@@ -88,8 +91,19 @@ test("find highlights the results and limits replacement to typed quotes", async
   await expect(editor).toContainText(text);
 });
 
-test("/podrijetlo is offered and opens the work's provenance page", async ({ page }) => {
+test("/podrijetlo opens the current student's draft and shows its composition before submission", async ({ page }) => {
   await openEditor(page);
+  const workId = "00000000-0000-4000-8000-000000000034";
+  const vectors = JSON.parse(readFileSync(
+    new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url), "utf8",
+  )) as typeof ContractVectors;
+  const composition = vectors.find(v => v.route === "work.origin-composition.get" && v.name === "composed")!.response.body;
+  await page.route("**/api/v1/student/works", route => route.fulfill({ json: { works: [{
+    workId, assignmentId: ID, assignmentTitle: "Ogledni seminar o gradskim vrtovima",
+    courseId: COURSE, courseName: "Ogledni kolegij", academicYear: "2026/2027", dueAt: "2099-12-15T22:59:00.000Z",
+    state: "in_progress", revision: 1, submittedAt: null, language: "hr",
+  }] } }));
+  await page.route(`**/api/v1/works/${workId}/origin-composition`, route => route.fulfill({ json: composition }));
   await page.keyboard.type("/podr");
   const option = page.getByRole("option", { name: /\/podrijetlo/ });
   await expect(option).toBeVisible();
@@ -97,4 +111,6 @@ test("/podrijetlo is offered and opens the work's provenance page", async ({ pag
   await page.keyboard.press("Enter");
   // A dev server builds the provenance route on its first visit, so the soft navigation may take a while.
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/radni-prostor/${ID}/podrijetlo-teksta$`), { timeout: 60_000 });
+  await expect(page.locator('li[data-kind="typed"]')).toContainText("60 %");
+  await expect(page.locator('li[data-kind="imported_file"]')).toContainText("10 %");
 });

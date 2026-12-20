@@ -1,0 +1,136 @@
+.root {
+  min-width: 0;
+  container-type: inline-size;
+  color: var(--ink);
+  font: 500 calc(14px * var(--appearance-zoom, 1)) / 1.4 var(--ff-ui);
+}
+.pager,
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.controls {
+  margin-bottom: 12px;
+}
+.search {
+  margin-bottom: 12px;
+}
+.empty {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block: 8px;
+}
+.empty p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.expand,
+.pager button,
+.heading {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 0 5px;
+  min-height: 44px;
+  border-radius: 8px;
+}
+.expand:hover,
+.heading:hover,
+.pager button:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.heading {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.heading strong {
+  font-size: 1.1em;
+  font-weight: 600;
+}
+.heading span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3ch;
+  min-height: 21px;
+  flex: none;
+  order: 1;
+  font-variant-numeric: tabular-nums;
+  font: 600 12px/1 var(--ff-ui);
+  border-radius: 6px;
+  padding: 0 3px;
+  background: rgb(228 191 119 / 11%);
+  color: #dec18a;
+}
+:global(html[data-theme="light"]) .heading span { color: #76551e; background: rgb(149 109 32 / 9%); }
+.heading:after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rule-2);
+}
+.heading svg {
+  flex: none;
+  transition: rotate 0.32s ease;
+}
+.heading[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.group + .group {
+  margin-top: 8px;
+}
+.group > [hidden] {
+  display: none;
+}
+.pager {
+  justify-content: center;
+  margin-block: 12px;
+}
+.pager button {
+  border: 1px solid var(--rule-2);
+  min-width: 44px;
+}
+@container (max-width:540px) {
+  .root .search {
+    --sf-fs: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-display-motion="reduce"]):not([data-animation="off"]):not([data-animation="less"]))
+    .reveal
+    > * {
+    animation: settle 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .reveal > :nth-child(2) {
+    animation-delay: 28ms;
+  }
+  .reveal > :nth-child(3) {
+    animation-delay: 56ms;
+  }
+  .reveal > :nth-child(n + 4) {
+    animation-delay: 84ms;
+  }
+}
+@keyframes settle {
+  /* Daniel 18. 12.: switching the grouping only fades the rows in; nothing slides down. */
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* The group button already displays this status. Keep the card's accessible name. */
+.root[data-group-scope="admin-roles"] .group > div > section > h2:first-child {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

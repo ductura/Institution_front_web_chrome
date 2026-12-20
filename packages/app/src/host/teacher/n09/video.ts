@@ -3,7 +3,8 @@
  * are marks on the track (a paste or a drop, a larger deletion) and how far one tick of playback moves. Nothing here judges and
  * nothing speaks of time: a mark is named by its change and its characters, as the record logs them.
  */
-import type { ParagraphHistoryEntry, ReplayGap } from "@/client/replay-record/replay-player";
+import type { ParagraphHistoryEntry, ReplayGap, ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import type { ReplayAnnotation } from "@/client/replay-record/replay-timeline";
 import type { EvidenceSourceV2 } from "@/domain/forensics/evidence-segment-v2";
 import { characters } from "@/components/replay/replay-view";
 
@@ -29,7 +30,7 @@ export const pasted = (source: EvidenceSourceV2): boolean => source === "paste" 
 
 export type VideoMark = { index: number; kind: "paste" | "delete"; chars: number; source: EvidenceSourceV2; blockIds: string[] };
 
-type Change = { source: EvidenceSourceV2; inserted: number; removed: number; blockIds: string[] };
+type Change = ReplayAnnotation & { source: EvidenceSourceV2; inserted: number; removed: number; blockIds: string[] };
 
 /** What each change did, summed over the paragraphs it touched, in change order. */
 function changesOf(histories: Histories): [number, Change][] {
@@ -38,7 +39,8 @@ function changesOf(histories: Histories): [number, Change][] {
   for (const [id, history] of histories) {
     for (const e of history) {
       if (e.entry !== "change") continue;
-      const at = byIndex.get(e.index) ?? { source: e.source, inserted: 0, removed: 0, blockIds: [] };
+      const at = byIndex.get(e.index) ?? { source: e.source, inserted: 0, removed: 0, blockIds: [],
+        ...(e.restore === undefined ? {} : { restore: e.restore }), ...(e.suggestion === undefined ? {} : { suggestion: e.suggestion }) };
       at.inserted += characters(e.inserted);
       at.removed += characters(e.removed);
       at.blockIds.push(id);
@@ -61,21 +63,37 @@ export function marksOf(histories: Histories): VideoMark[] {
 /** A replacement shorter than this (the larger side, in characters) is a correction of typing, not a mark of its own. */
 export const REPLACE_MARK_CHARS = 3;
 
-export type RailMarkKind = "paste" | "delete" | "replace";
-export type RailMark = { index: number; kind: RailMarkKind; chars: number; source: EvidenceSourceV2 };
+export type RailMarkKind = "paste" | "delete" | "replace" | "restore" | "suggestion";
+export type RailMark = ReplayAnnotation & { index: number; kind: RailMarkKind; chars: number; source: EvidenceSourceV2 };
+type AnnotatedChange = Pick<ReplayPlayerChange, "index" | "source" | "restore" | "suggestion">;
+
+/** Overlapping annotations remain reachable from either legend, including when the same step pasted or removed text. */
+export const hasRailKind = (mark: RailMark, kind: RailMarkKind): boolean =>
+  mark.kind === kind || (kind === "restore" && mark.restore !== undefined) || (kind === "suggestion" && mark.suggestion !== undefined);
 
 /**
  * The marks of the rail (REP-2): the marks of `marksOf`, as they are, and a third kind, the replacement: a change that took
- * text out and put text in at once, typed (a pasted insert stays a paste, a large removal stays a deletion).
+ * text out and put text in at once, typed (a pasted insert stays a paste, a large removal stays a deletion). Every
+ * annotated change is reachable too, even a formatting-only step or a document change with no paragraph history.
  */
-export function railMarksOf(histories: Histories): RailMark[] {
+export function railMarksOf(histories: Histories, changes: readonly AnnotatedChange[] = []): RailMark[] {
   const own = new Map(marksOf(histories).map((mark) => [mark.index, mark] as const));
+  const all = new Map(changesOf(histories));
+  for (const change of changes) {
+    if (change.restore === undefined && change.suggestion === undefined) continue;
+    const found = all.get(change.index) ?? { source: change.source, inserted: 0, removed: 0, blockIds: [] };
+    all.set(change.index, { ...found, ...(change.restore === undefined ? {} : { restore: change.restore }),
+      ...(change.suggestion === undefined ? {} : { suggestion: change.suggestion }) });
+  }
   const marks: RailMark[] = [];
-  for (const [index, c] of changesOf(histories)) {
+  for (const [index, c] of [...all].sort((a, b) => a[0] - b[0])) {
     const mark = own.get(index);
-    if (mark !== undefined) marks.push({ index, kind: mark.kind, chars: mark.chars, source: mark.source });
+    const annotation = { ...(c.restore === undefined ? {} : { restore: c.restore }), ...(c.suggestion === undefined ? {} : { suggestion: c.suggestion }) };
+    if (mark !== undefined) marks.push({ index, kind: mark.kind, chars: mark.chars, source: mark.source, ...annotation });
     else if (!pasted(c.source) && c.removed > 0 && c.inserted > 0 && Math.max(c.removed, c.inserted) >= REPLACE_MARK_CHARS)
-      marks.push({ index, kind: "replace", chars: Math.max(c.removed, c.inserted), source: c.source });
+      marks.push({ index, kind: "replace", chars: Math.max(c.removed, c.inserted), source: c.source, ...annotation });
+    else if (c.restore !== undefined || c.suggestion !== undefined)
+      marks.push({ index, kind: c.restore !== undefined ? "restore" : "suggestion", chars: Math.max(c.removed, c.inserted), source: c.source, ...annotation });
   }
   return marks;
 }

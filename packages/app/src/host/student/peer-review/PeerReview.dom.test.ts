@@ -92,7 +92,7 @@ describe("peer review in the browser", () => {
       expect(row).toContain(t.list.roundClosed);
       expect(row).not.toContain(t.list.pending);
       expect(row).not.toContain("·");
-      expect(row).toContain("20. prosinca 2026. u 11:00");
+      expect(row).toContain("20.12.2026. u 11:00");
       await render(h(TasksPage, { assignmentId: A, call: apiOf({ "student.peer-review-tasks.get": () => fail(403, "forbidden") }).call }));
       expect(host.querySelector("h1")!.textContent).toBe("Nemate pristup ovom prikazu");
       expect(host.querySelectorAll("h1")).toHaveLength(1);
@@ -183,5 +183,137 @@ describe("peer review in the browser", () => {
       expect(host.querySelector("[data-testid=received-none]")).toBeNull();
       expect(text()).toContain(t.unavailable);
     });
+  });
+
+  describe("optional teacher moderation", () => {
+    const m = t.moderation;
+    const returned = {
+      ...WORK, moderated: true, moderation: "returned", reviewId: T2,
+      reason: "Pojasnite zašto je zaključak jasan.", general: "Uvod.",
+      byRubric: [{ key: "argument", label: "Argument", text: "Jasan." }, { key: "structure", label: "Struktura", text: "Dobra." }],
+    };
+    const received = {
+      moderated: true, reviewId: T2, response: null, reviewerName: "Privatno ime", reason: "Privatni razlog",
+      byRubric: returned.byRubric, general: null, submittedAt: DUE,
+    };
+    const reviewRoute = (work: unknown, answer: Answer) => apiOf({
+      "student.peer-review-work.get": () => ok(work),
+      "student.peer-review.post": () => answer,
+    });
+    const authorRoute = (answer: Answer) => apiOf({
+      "student.peer-reviews-received.get": () => ok({ reviews: [received] }),
+      "student.peer-review-response.post": () => answer,
+    });
+
+    it("shows revision links, the private reason and the anonymous author's reply only to the reviewer", async () => {
+      const tasks = [
+        { ...returned, taskId: T1, dueAt: DUE, state: "pending" },
+        { ...returned, taskId: T2, dueAt: DUE, state: "submitted", moderation: "approved", response: "Dopunit ću uvod." },
+      ];
+      const { call } = apiOf({ "student.peer-review-tasks.get": () => ok({ state: "open", tasks }) });
+      await render(h(TasksPage, { assignmentId: A, call }));
+      expect(text()).toContain(m.returned);
+      expect(text()).toContain(m.answered);
+      expect(text()).toContain("Dopunit ću uvod.");
+      expect(text().split(returned.reason)).toHaveLength(2);
+      expect(host.querySelectorAll("li a")).toHaveLength(1);
+      expect(host.querySelector("li a")!.textContent).toBe(m.revise);
+      expect(text()).not.toContain("Ana Neanonimna");
+    });
+
+    it("sends a new moderated review only after confirmation and all criteria, without a previous id", async () => {
+      const { call, calls } = reviewRoute({ ...WORK, moderated: true }, ok({ reviewId: T2 }, 201));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      expect(text()).toContain(m.info);
+      await type(area("Argument"), "Razumljiv.");
+      await click(button(m.submit));
+      expect(text()).toContain(m.required);
+      await type(area("Struktura"), "Jasna.");
+      await click(button(m.submit));
+      expect(calls).toHaveLength(1);
+      await click(button(t.work.confirmYes));
+      expect(calls[1]!.input.body).toEqual({ byRubric: [{ key: "argument", text: "Razumljiv." }, { key: "structure", text: "Jasna." }] });
+      expect(text()).toContain(m.submitted);
+    });
+
+    it("prefills a returned review and preserves the general comment when a paragraph is selected", async () => {
+      const { call, calls } = reviewRoute(returned, ok({ reviewId: A }, 201));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      expect(area("Argument").value).toBe("Jasan.");
+      expect(text()).toContain(returned.reason);
+      const select = host.querySelector("select")!;
+      await act(async () => { select.selectedIndex = 1; select.dispatchEvent(new Event("change", { bubbles: true })); });
+      expect(area(t.work.general).value).toBe("Odlomak 1\nUvod.");
+      expect(host.querySelector("[data-current]")!.textContent).toContain("Prvi odlomak.");
+      await type(area("Argument"), "Jasan zbog primjera.");
+      await click(button(m.submit));
+      expect(calls).toHaveLength(1);
+      await click(button(t.work.confirmYes));
+      expect(calls[1]!.input.body).toEqual({
+        previousReviewId: T2, general: "Odlomak 1\nUvod.",
+        byRubric: [{ key: "argument", text: "Jasan zbog primjera." }, { key: "structure", text: "Dobra." }],
+      });
+      expect(text()).toContain(m.submitted);
+    });
+
+    it("keeps a stale revision without resubmitting it or showing a success message", async () => {
+      const { call } = reviewRoute(returned, fail(409, "already_reviewed"));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      await click(button(m.submit));
+      await click(button(t.work.confirmYes));
+      expect(text()).toContain(m.conflict);
+      expect(text()).not.toContain(m.submitted);
+      expect(area("Argument").value).toBe("Jasan.");
+      expect(button(m.submit)!.disabled).toBe(true);
+    });
+
+    it.each(["awaiting", "approved"])("does not offer to rewrite a review in state %s", async moderation => {
+      const { call } = reviewRoute({ ...returned, moderation }, fail(409, "already_reviewed"));
+      await render(h(ReviewPage, { assignmentId: A, taskId: T1, call }));
+      expect(host.querySelector("form")).toBeNull();
+      expect(text()).not.toContain(returned.reason);
+    });
+
+    it("permits one confirmed anonymous response and does not render private fields", async () => {
+      const { call, calls } = authorRoute(ok({ reviewId: T2 }, 201));
+      await render(h(ReceivedPage, { assignmentId: A, call }));
+      expect(text()).not.toContain(received.reason);
+      expect(text()).not.toContain(received.reviewerName);
+      await click(button(m.save));
+      expect(text()).toContain(m.responseEmpty);
+      await type(area(m.response), "a".repeat(4001));
+      await click(button(m.save));
+      expect(text()).toContain(t.errors.tooLong);
+      await type(area(m.response), "Dodat ću izvor.");
+      await click(button(m.save));
+      expect(calls).toHaveLength(1);
+      await click(button(t.work.confirmYes));
+      expect(calls[1]).toEqual({ id: "student.peer-review-response.post", input: {
+        params: { assignmentId: A, reviewId: T2 }, query: undefined, body: { response: "Dodat ću izvor." },
+      } });
+      expect(text()).toContain(m.saved);
+      expect(text()).toContain("Dodat ću izvor.");
+      expect(host.querySelector("textarea")).toBeNull();
+    });
+
+    it("does not offer an answer twice or for an existing unmoderated round", async () => {
+      const reviews = [{ ...received, response: "Već poslano." }, { ...received, moderated: false, reviewId: T1 }];
+      const { call } = apiOf({ "student.peer-reviews-received.get": () => ok({ reviews }) });
+      await render(h(ReceivedPage, { assignmentId: A, call }));
+      expect(text()).toContain("Već poslano.");
+      expect(host.querySelector("textarea")).toBeNull();
+    });
+
+    it.each([[fail(409, "conflict"), m.sentBefore], [fail(503, "unavailable"), m.unknown], [ok({ reviewId: T1 }, 201), m.unknown]] as const)(
+      "retains an unconfirmed answer on %j", async (answer, message) => {
+        await render(h(ReceivedPage, { assignmentId: A, call: authorRoute(answer).call }));
+        await type(area(m.response), "Moj odgovor.");
+        await click(button(m.save));
+        await click(button(t.work.confirmYes));
+        expect(text()).toContain(message);
+        expect(text()).not.toContain(m.saved);
+        expect(area(m.response).value).toBe("Moj odgovor.");
+      },
+    );
   });
 });

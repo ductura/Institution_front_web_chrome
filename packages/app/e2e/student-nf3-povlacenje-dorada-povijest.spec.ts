@@ -16,7 +16,7 @@ type Answers = {
 const REVISION = (targetId: string) => ({
   notifications: [{
     id: "00000000-0000-4000-8000-000000001711", targetId, documentId: "izmisljeni-rad-1",
-    comment: "Izmišljeni komentar: doradite uvod i ispravite navode.", revisionDueAt: "2026-12-15T12:00:00.000Z",
+    comment: "Ogledni komentar: doradite uvod i ispravite navode.", revisionDueAt: "2026-12-15T12:00:00.000Z",
     createdAt: "2026-11-04T09:00:00.000Z", readAt: null,
   }],
   nextBefore: null,
@@ -124,10 +124,10 @@ for (const width of [390, 1280]) {
       await page.keyboard.press("Enter");
       const field = section.getByRole("textbox", { name: /Napomena uz izjavu/ });
       await expect(field).toBeFocused();
-      await page.keyboard.type("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+      await page.keyboard.type("Ogledno: izostavio sam alat za provjeru pravopisa.");
       await section.getByRole("button", { name: "Dodaj napomenu" }).click();
       await expect(section.getByRole("status")).toHaveText("Napomena uz izjavu je dodana.");
-      await expect(section).toContainText("Izmišljeno: izostavio sam alat za provjeru pravopisa.");
+      await expect(section).toContainText("Ogledno: izostavio sam alat za provjeru pravopisa.");
       await axe(page, info, `ispravak-izjave-dodano-${width}-${theme}`);
     });
   }
@@ -138,6 +138,9 @@ for (const width of [390, 1280]) {
     test(`PR-16: the request for revision on the steps, with its deadline, comment and a working „Pošalji doradu” (${width} px, ${theme})`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await student(page, { revision: REVISION(T1) });
+      // This case exercises an individual revision request. The generated default
+      // is a whole-work return, tested separately through the confirmation step.
+      await page.route("**/api/v1/works/izmisljeni-rad-1/revision-due", route => route.fulfill({ json: { returned: null } }));
       const sends: unknown[] = [];
       await page.route("**/api/v1/revision-send", (route) => { sends.push(route.request().postDataJSON()); return route.fulfill({ json: { round: 2 } }); });
       for (const step of ["izjava", "pregled", "slanje"] as const) {
@@ -145,7 +148,7 @@ for (const width of [390, 1280]) {
         await setTheme(page, theme);
         const block = main(page).locator("section").filter({ has: page.getByRole("heading", { name: "Rad je kod Vas: dorada" }) });
         await expect(block).toContainText("Dorada do 15. 12. 2026. u 13:00");
-        await expect(block).toContainText("Izmišljeni komentar: doradite uvod i ispravite navode.");
+        await expect(block).toContainText("Ogledni komentar: doradite uvod i ispravite navode.");
         const send = block.getByRole("button", { name: "Pošalji doradu" });
         await expect(send).not.toHaveAttribute("aria-disabled", "true");
         if (step === "izjava") await expect(block).toContainText("Prije predaje dorade pregledajte izjavu");
@@ -175,55 +178,127 @@ const pressOn = async (page: Page, name: string) => {
   await button.focus();
   await page.keyboard.press("Enter");
 };
-const submitFromLastStep = async (page: Page) => {
+const submitFromLastStep = async (page: Page, touch = false) => {
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
-  await pressOn(page, "Predaj rad");
-  await page.getByRole("dialog", { name: "Predati rad?" }).getByRole("button", { name: "Predaj rad" }).click();
+  if (touch) await main(page).getByRole("button", { name: "Predaj rad", exact: true }).tap();
+  else await pressOn(page, "Predaj rad");
+  const confirm = page.getByRole("dialog", { name: "Predati rad?" }).getByRole("button", { name: "Predaj rad" });
+  if (touch) {
+    await expect(confirm).toBeInViewport({ ratio: 0.99 });
+    await confirm.tap();
+  } else await confirm.click();
   await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}/predaja/potvrda(\\?|$)`));
 };
 
-test("PRE-R05: withdrawal, the work writable again, a second submission: a new receipt and two rows in „Moje predaje”", async ({ page }, info) => {
-  await page.setViewportSize({ width: 390, height: 900 });
-  const server = generatedServer("puno");
-  const calls: string[] = [];
-  await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
-  await page.route("**/api/v1/**", (route) => {
-    const req = route.request();
-    const path = new URL(req.url()).pathname;
-    if (req.method() === "POST") calls.push(path);
-    const result = server.answer("student", req.method(), path, req.postData());
-    return result === "hang" ? undefined : route.fulfill(result);
+test.describe("Mobile resubmission", () => {
+  test.use({ hasTouch: true });
+
+  test("PRE-R05: withdrawal, the work writable again, a second submission: a new receipt and two rows in „Moje predaje”", async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const server = generatedServer("puno");
+    const calls: string[] = [];
+    await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
+    await page.route("**/api/v1/**", (route) => {
+      const req = route.request();
+      const path = new URL(req.url()).pathname;
+      if (req.method() === "POST") calls.push(path);
+      const result = server.answer("student", req.method(), path, req.postData());
+      return result === "hang" ? undefined : route.fulfill(result);
+    });
+    const list = main(page).getByTestId("my-submissions");
+
+    // First submission: one receipt, one row in force.
+    await submitFromLastStep(page);
+    await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
+    await expect(list.locator("> li")).toHaveCount(1);
+    await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
+
+    // Withdrawal: the page says what comes next and offers the work again.
+    await pressOn(page, "Povuci predaju");
+    await page.getByRole("dialog", { name: "Povući predaju?" }).getByRole("button", { name: "Povuci predaju" }).click();
+    await expect(main(page).getByRole("heading", { name: "Predaja je povučena" })).toBeVisible();
+    await expect(list.locator("> li")).toHaveCount(1);
+    await expect(list.locator("> li").first()).toContainText("Predaja 1, ");
+    await expect(list.locator("> li").first()).toContainText(/Povučena \d{1,2}\. \d{1,2}\. \d{4}\. u \d{2}:\d{2}\./);
+
+    // The editor is open for writing again.
+    await main(page).getByRole("link", { name: "Otvori radni prostor" }).last().click();
+    await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}(\\?|$)`));
+    await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
+
+    expect(calls.filter((c) => c === "/api/v1/submission/v2")).toHaveLength(1);
+    // Second submission: a new receipt, the earlier one withdrawn, the new one in force.
+    await submitFromLastStep(page, true);
+    await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
+    await expect(main(page).getByRole("button", { name: "Povuci predaju", exact: true })).toBeVisible();
+    await expect(list.locator("> li")).toHaveCount(2);
+    const decision = main(page).getByRole("region", { name: "Odluka o radu" });
+    await expect(decision.getByRole("status")).toHaveText("Rad čeka odluku nastavnika.");
+    await expect(decision.getByRole("button", { name: "Prihvati cijeli rad" })).toHaveCount(0);
+    await expect(list.locator("> li").first()).toContainText("Predaja 2, ");
+    await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
+    await expect(list.locator("> li").nth(1)).toContainText("Predaja 1, ");
+    await expect(list.locator("> li").nth(1)).toContainText(/Povučena /);
+    expect(calls.filter((c) => c.endsWith("/submission/withdrawal"))).toHaveLength(1);
+    expect(calls.filter((c) => c === "/api/v1/submission/v2")).toHaveLength(2);
+    expect(calls.filter((c) => c.endsWith("/revision-send"))).toHaveLength(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await axe(page, info, "ponovna-predaja");
   });
-  const list = main(page).getByTestId("my-submissions");
+});
 
-  // First submission: one receipt, one row in force.
-  await submitFromLastStep(page);
-  await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
-  await expect(list.locator("> li")).toHaveCount(1);
-  await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
+test("a whole-work return opens formal resubmission and cannot send a paragraph response", async ({ page }) => {
+  await student(page, { revision: REVISION(T1) });
+  const calls: string[] = [];
+  page.on("request", (req) => { if (req.url().endsWith("/revision-send")) calls.push(req.method()); });
+  await page.route("**/api/v1/works/izmisljeni-rad-1/revision-due", route => route.fulfill({ json: {
+    returned: { round: 1, revisionDueAt: "2026-12-15T12:00:00.000Z", returnedAt: "2026-11-04T09:00:00.000Z" },
+  } }));
+  const path = `/aplikacija/student/radni-prostor/${T1}/predaja/`;
+  await page.goto(path + "izjava");
+  const block = main(page).locator("section").filter({ has: page.getByRole("heading", { name: "Rad je kod Vas: dorada" }) });
+  await block.getByRole("link", { name: "Otvori predaju dorađenog rada" }).click();
+  await expect(page).toHaveURL(path + "slanje");
+  await expect(block).toContainText("Za novu predaju odaberite");
+  await expect(block.getByRole("button", { name: "Pošalji doradu" })).toHaveCount(0);
+  expect(calls).toEqual([]);
+});
 
-  // Withdrawal: the page says what comes next and offers the work again.
-  await pressOn(page, "Povuci predaju");
-  await page.getByRole("dialog", { name: "Povući predaju?" }).getByRole("button", { name: "Povuci predaju" }).click();
-  await expect(main(page).getByRole("heading", { name: "Predaja je povučena" })).toBeVisible();
-  await expect(list.locator("> li")).toHaveCount(1);
-  await expect(list.locator("> li").first()).toContainText("Predaja 1, ");
-  await expect(list.locator("> li").first()).toContainText(/Povučena \d{1,2}\. \d{1,2}\. \d{4}\. u \d{2}:\d{2}\./);
+for (const width of [320, 390, 1440]) test("three submissions compare only the selected receipts at " + width, async ({ page }) => {
+  await page.setViewportSize({ width, height: width === 320 ? 640 : width === 390 ? 844 : 960 });
+  await student(page, { history: body => {
+    const first = (body.events as { receipt: { payload: object } }[])[0]!;
+    return { ...body, events: [3, 1, 2].map(attempt => {
+      const id = "00000000-0000-4000-8000-00000000c00" + attempt;
+      const revision = attempt * 3;
+      return { ...first, attempt, revision, id, submissionId: id, at: "2026-11-0" + attempt + "T11:00:00.000Z",
+        receipt: { ...first.receipt, payload: { ...first.receipt.payload, submissionId: id, revision, assignmentId: T3 } } };
+    }) };
+  } });
+  let calls = 0;
+  await page.route("**/works/*/compare?*", route => {
+    calls++;
+    const query = new URL(route.request().url()).searchParams;
+    expect(query.get("from")).toBe("3");
+    expect(query.get("to")).toBe("9");
+    return route.fulfill({ json: { from: 3, to: 9, blocks: [
+      { change: "removed", kind: "paragraph", text: "Usporedili smo dva lokalna portala." },
+      { change: "added", kind: "paragraph", text: "Usporedili smo četiri lokalna portala tijekom ožujka." },
+    ] } });
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+  await setTheme(page, "dark");
+  await page.getByText("Usporedi predaje", { exact: true }).click();
+  const earlier = page.getByLabel("Ranija predaja");
+  await expect(earlier.locator("option:checked")).toHaveText("Predaja 2 (V6)");
+  await earlier.selectOption({ index: 0 });
+  expect(calls).toBe(0);
+  await page.getByRole("button", { name: "Usporedi tekst" }).click();
+  const panel = earlier.locator("xpath=ancestor::details[1]");
+  await expect(panel.locator("ins").first()).toBeVisible();
 
-  // The editor is open for writing again.
-  await main(page).getByRole("link", { name: "Otvori radni prostor" }).last().click();
-  await expect(page).toHaveURL(new RegExp(`/student/radni-prostor/${T1}(\\?|$)`));
-  await expect(page.locator('.ProseMirror[contenteditable="true"]')).toBeVisible();
-
-  // Second submission: a new receipt, the earlier one withdrawn, the new one in force.
-  await submitFromLastStep(page);
-  await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
-  await expect(main(page).getByRole("button", { name: "Povuci predaju", exact: true })).toBeVisible();
-  await expect(list.locator("> li")).toHaveCount(2);
-  await expect(list.locator("> li").first()).toContainText("Predaja 2, ");
-  await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
-  await expect(list.locator("> li").nth(1)).toContainText("Predaja 1, ");
-  await expect(list.locator("> li").nth(1)).toContainText(/Povučena /);
-  expect(calls.filter((c) => c.endsWith("/submission/withdrawal"))).toHaveLength(1);
-  await axe(page, info, "ponovna-predaja");
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByLabel("Kasnija predaja").selectOption({ index: 0 });
+  await expect(panel.locator("ins")).toHaveCount(0);
+  expect(calls).toBe(1);
 });

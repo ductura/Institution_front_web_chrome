@@ -1,14 +1,19 @@
+import { groupTitle } from "../../group-overview/messages.hr";
+
 // NF-N-OBJAVA-WEB: interface text of the teacher's "Nova objava" (course and group page). Plain lines: no ranking,
 // no colour for lateness or activity, no AI over the work, no figure about time or rhythm (PRODUCT section 5).
 import { MAX_BODY, MAX_TITLE } from "../../../student/courses/announcements";
 
 export const newAnnouncementText = {
+  communication: "Komunikacija",
   open: "Nova objava",
   heading: "Nova objava",
-  lead: "Objava se šalje studentima odabranog kolegija ili grupe. Prije slanja je pregledajte; poslana se objava ne može urediti, ispravak se šalje kao nova objava.",
+  lead: "Nakon slanja objavu više ne možete urediti. Ispravak možete poslati kao novu objavu.",
   targetLabel: "Kome se šalje",
   wholeCourse: "Cijeli kolegij",
-  groupOption: (name: string): string => `Grupa ${name}`,
+  groupOption: groupTitle,
+  missingTarget: "Grupa više nije dostupna. Odaberite primatelja.",
+  groupUnavailable: "Grupa trenutačno nije dostupna. Objava se ne može poslati.",
   groupsLoading: "Učitavanje grupa…",
   groupsUnavailable: "Grupe trenutačno nisu dostupne, pa je moguće objaviti samo za cijeli kolegij.",
   titleLabel: "Naslov",

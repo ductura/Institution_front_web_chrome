@@ -13,7 +13,7 @@
 // note: its role, "Što ovdje ide", what the text shows, the review that marks
 // it "gotovo", the plan, own tasks and the sources it cites.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Button, Popover, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, Popover, TextArea, TextField } from "@ductura/ui";
 
 import { createTocStore, EMPTY_TOC, goToHeading, headingPosition, moveChapterInEditor } from "../../../../../editor-core/src/outline/index.ts";
 import { useLocalDocumentId, useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
@@ -34,7 +34,11 @@ import { leftHr as t } from "./messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
 import { useChapterDues } from "./use-chapter-dues";
 import { announceDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
+import { onMenuKeyDown } from "./chapter-menu-keys";
+import { Foot, Quiet } from "../shell/sample-parts";
 import styles from "./Left.module.css";
+import chm from "./ChapterMenu.module.css";
+import "./outline-rows.css";
 
 function noteStorage(): NoteStorage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
@@ -82,7 +86,9 @@ export function ChapterPanel({ workId }: { workId: string }) {
     const at = menuAnchor.current ?? sheetBox.current;
     return besideRail(at?.getBoundingClientRect() ?? new DOMRect(), at?.closest("aside, [data-drawer-side]")?.getBoundingClientRect().right ?? null);
   }, []);
-  const closeMenu = () => { setMenu(false); setConfirm(false); setDueOpen(false); };
+  // The deletion question and the deadline field are dialogs of their own (the sample's look), not part of the menu.
+  const closeMenu = () => setMenu(false);
+  const [dueError, setDueError] = useState("");
   // The Popover does not move the focus in, and it stands after the whole outline in the tab order: on opening, the focus goes
   // to the menu's first action, so a keyboard user is in it at once. When the menu closes with the focus nowhere (an action
   // that closed it, or its own button removed), the focus goes back to the "…" it was opened from.
@@ -131,12 +137,14 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const due = duesApi.dues[entry.key] ?? null;
   const dueText = due === null ? null : dueDayHr(due);
   const saveDue = async (day: string) => {
-    if (day !== "" && !validDueDay(day)) { setMessage(t.chapter.dueInvalid); return; }
+    if (day !== "" && !validDueDay(day)) { setMessage(t.chapter.dueInvalid); setDueError(t.chapter.dueInvalid); return; }
+    setDueError("");
     const done = await duesApi.set(entry.key, day === "" ? null : day);
     dueDraft.current = null;
     setMessage(done === "saved" ? (day === "" ? t.chapter.dueCleared : t.chapter.dueSaved)
       : done === "conflict" ? t.chapter.dueConflict : done === "uncertain" ? t.chapter.dueUncertain
       : done === "signedOut" ? t.chapter.dueSignedOut : t.chapter.dueFailed);
+    setDueOpen(false);
   };
 
   const move = (direction: "up" | "down") => {
@@ -195,7 +203,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
       <div className={styles.ropts}>
         {goal !== undefined && <span className={styles.chip} data-chapter-goal="">{t.chapter.goalChip(goalText(goal))}</span>}
         <button type="button" className={styles.chip} data-chapter-due-chip="" title={t.chapter.dueTitle}
-          onClick={() => { menuAnchor.current = sheetBox.current; setMenu(true); setConfirm(false); setDueOpen(true); }}>{dueChip}</button>
+          aria-haspopup="dialog" onClick={() => { setDueError(""); setDueOpen(true); }}>{dueChip}</button>
         <span className={styles.grow} />
         <button type="button" className={styles.mini} disabled={!live} aria-label={t.chapter.moveUp} title={t.chapter.moveUp} aria-keyshortcuts="Alt+Shift+ArrowUp" onClick={() => move("up")}>↑</button>
         <button type="button" className={styles.mini} disabled={!live} aria-label={t.chapter.moveDown} title={t.chapter.moveDown} aria-keyshortcuts="Alt+Shift+ArrowDown" onClick={() => move("down")}>↓</button>
@@ -240,8 +248,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
         {wordsRow}
       </div>
       <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}>
-        <div ref={menuBox} className={styles.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
-          <p className={styles.menuTitle}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
+        <div ref={menuBox} className={chm.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
+          <p className={chm.title}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}
           {info}
           {help}
@@ -255,31 +263,38 @@ export function ChapterPanel({ workId }: { workId: string }) {
               onChange={(e) => setNotes(withText(notes, entry.key, e.currentTarget.value))}
               onBlur={() => setMessage(t.chapter.saved)} />
           </div>
-          {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. Opened from the "rok" chip. */}
-          {dueOpen && documentId !== "" && duesApi.state === "ready" ? (
-            <div data-chapter-due="" className={styles.dueBox}>
-              <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} title={t.chapter.dueTitle} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
-                min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; }} />
-              <button type="button" className={styles.mi} disabled={duesApi.busy} onClick={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}><span>{t.chapter.dueSave}</span></button>
-              <button type="button" className={styles.mi} disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}><span>{t.chapter.dueClear}</span></button>
-            </div>
-          ) : null}
-          {entry.level === 2 && <button type="button" className={styles.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
-          <button type="button" className={styles.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
-          {entry.level >= 3
-            ? <button type="button" className={styles.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
-            : <button type="button" className={styles.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
-          <button type="button" className={styles.mi} disabled={!live} onClick={askMentor}><span>{t.chapter.askMentor}</span></button>
-          <button type="button" className={styles.mi} onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}><span>{t.chapter.onlyThis}</span></button>
-          {confirm ? (
-            <div role="alertdialog" aria-label={t.chapter.remove} className={styles.pad}>
-              <p>{t.chapter.removeConfirm}</p>
-              <Button tone="danger" onClick={remove}>{t.chapter.removeYes}</Button>
-              <Button tone="quiet" onClick={() => setConfirm(false)}>{t.chapter.removeNo}</Button>
-            </div>
-          ) : <button type="button" className={styles.mi} disabled={!live} onClick={() => setConfirm(true)}><span>{t.chapter.remove}</span></button>}
+          <div className={chm.actions} role="menu" aria-label={moreLabel} onKeyDown={onMenuKeyDown}>
+            {entry.level === 2 && <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
+            <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
+            {entry.level >= 3
+              ? <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
+              : <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
+            <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={askMentor}><span>{t.chapter.askMentor}</span></button>
+            <button type="button" role="menuitem" className={chm.mi} onClick={() => { showOnlyChapter(editor, entry.key); setMenu(false); }}><span>{t.chapter.onlyThis}</span></button>
+            <hr className={chm.sep} />
+            <button type="button" role="menuitem" aria-haspopup="dialog" className={`${chm.mi} ${chm.danger}`} disabled={!live} onClick={() => { setConfirm(true); setMenu(false); }}><span>{t.chapter.remove}</span></button>
+          </div>
         </div>
       </Popover>
+      {/* B103: the student's own deadline of this chapter, kept with the work's plan; empty removes it. Opened from the "rok" chip. */}
+      {dueOpen && documentId !== "" && duesApi.state === "ready" ? (
+        <Dialog open sheet title={t.chapter.dueSet} onClose={() => setDueOpen(false)} error={dueError || undefined}>
+          <div data-chapter-due="">
+            <TextField label={t.chapter.dueSet} hint={t.chapter.dueHint} title={t.chapter.dueTitle} type="date" key={`d${entry.key}${due ?? ""}`} defaultValue={due ?? ""}
+              min={DUE_DAY_MIN} max={DUE_DAY_MAX} onChange={(e) => { dueDraft.current = { key: entry.key, day: e.currentTarget.value }; setDueError(""); }} />
+          </div>
+          <Foot cancel={t.chapter.removeNo} onCancel={() => setDueOpen(false)} label={t.chapter.dueSave} icon="Check" disabled={duesApi.busy}
+            onPrimary={() => void saveDue(dueDraftFor(dueDraft.current, entry.key) ?? due ?? "")}
+            extra={<Quiet disabled={duesApi.busy || due === null} onClick={() => void saveDue("")}>{t.chapter.dueClear}</Quiet>} />
+        </Dialog>
+      ) : null}
+      {/* The deletion question: a dialog of the sample's look; Esc and "Odustani" leave the chapter as it was. */}
+      {confirm ? (
+        <Dialog open sheet title={t.chapter.remove} onClose={() => setConfirm(false)}>
+          <p role="alertdialog" aria-label={t.chapter.remove}>{t.chapter.removeConfirm}</p>
+          <Foot cancel={t.chapter.removeNo} onCancel={() => setConfirm(false)} label={t.chapter.removeYes} icon="Check" onPrimary={remove} />
+        </Dialog>
+      ) : null}
       {help}
       <p role="status" className={styles.live}>{message}</p>
     </div>

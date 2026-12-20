@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "./fixtures/test";
 
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
-const ME = { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet za testove" } };
+const ME = { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
 
 type Fake = { saved: string | null; posts: string[]; me: number; login: number; failSave?: number; readDelayMs?: number };
 
@@ -58,8 +58,9 @@ test("switching to English saves it and changes the shell at once, without a new
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Postavke profila");
   await expect(page.locator("html")).toHaveAttribute("lang", "hr");
   // VIZ-TRAKA-VAL-A: the rail's avatar names the person too, so the page's own mention is read inside main.
-  await expect(page.getByRole("main").getByText("Iva Izmišljena")).toBeVisible();
-  await expect(page.getByText("21. studenoga 2026. u 14:05")).toBeVisible();
+  await expect(page.getByRole("main").getByText("Iva Ogledna")).toBeVisible();
+  // POST-WEB-REGIJA: the preview shows a fixed deadline in the personal date format.
+  await expect(page.getByText("21.11.2026. u 23:59")).toBeVisible();
   await expect(page.getByText("1.234.567,5")).toBeVisible();
   await expect(page.getByText("Postavke obavijesti još nisu dostupne na poslužitelju ustanove.")).toBeVisible();
   await axe(page);
@@ -71,7 +72,7 @@ test("switching to English saves it and changes the shell at once, without a new
   await expect(page.getByRole("status").filter({ hasText: "The interface language is saved on the server." })).toBeVisible();
   expect(fake.posts).toEqual(['{"locale":"en"}']);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(page.getByText("21 November 2026 at 14:05")).toBeVisible();
+  await expect(page.getByText("21.11.2026 at 23:59")).toBeVisible();
   await expect(page.getByText("1,234,567.5")).toBeVisible();
   // The shell is in English too, and the session was not read again.
   await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "My assignments" })).toBeVisible();

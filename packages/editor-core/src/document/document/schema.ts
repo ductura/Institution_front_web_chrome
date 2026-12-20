@@ -411,7 +411,11 @@ export const MAX_CODE_CAPTION_CODE_POINTS = 300;
 /** Longest `href` of a link mark (§3). */
 export const MAX_LINK_HREF_LENGTH = 2048;
 
-export const CODE_LANGUAGES = ["c", "html", "java", "javascript", "python", "r", "sql"] as const;
+/**
+ * Closed list of code block languages (§4.2), alphabetical, the same as the server's. `cpp`, `matlab`, `verilog`
+ * and `vhdl` are additive (SHEMA-V4-FORMULA-KOD): a document written before them never carries them.
+ */
+export const CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
 
 export const BOX_KINDS = [
@@ -430,14 +434,27 @@ export type LangMark = { lang: string; type: "lang" };
 export type LinkMark = { href: string; type: "link" };
 export type PasteMark = { pasteId: string; sourceId?: SourceId; type: "paste" };
 
-/** A mark without attributes is a string, one with attributes an object (§3). */
+/**
+ * A mark without attributes is a string, one with attributes an object (§3).
+ * `strike` is a mark of document v5 only: `validateDocumentV4` refuses it.
+ */
 export type MarkV4 =
-  Mark | "sup" | "sub" | "imported" | HighlightMark | LangMark | LinkMark | PasteMark;
+  | Mark
+  | "underline"
+  | "strike"
+  | "sup"
+  | "sub"
+  | "imported"
+  | HighlightMark
+  | LangMark
+  | LinkMark
+  | PasteMark;
 
 /** Canonical order of mark types (§3); each type appears at most once. */
 export const MARK_V4_ORDER = [
   "bold",
   "italic",
+  "underline",
   "sup",
   "sub",
   "highlight",
@@ -446,7 +463,21 @@ export const MARK_V4_ORDER = [
   "paste",
   "imported",
 ] as const;
-export type MarkV4Type = (typeof MARK_V4_ORDER)[number];
+/** Canonical order of mark types of document v5: v4 with `strike` after `underline`. */
+export const MARK_V5_ORDER = [
+  "bold",
+  "italic",
+  "underline",
+  "strike",
+  "sup",
+  "sub",
+  "highlight",
+  "lang",
+  "link",
+  "paste",
+  "imported",
+] as const;
+export type MarkV4Type = (typeof MARK_V5_ORDER)[number];
 
 export function markV4Type(mark: MarkV4): MarkV4Type {
   return typeof mark === "string" ? mark : mark.type;
@@ -457,11 +488,36 @@ export type InlineFormulaNode = { type: "inlineFormula"; tex: string };
 export type InlineNodeV4 =
   TextNodeV4 | CitationNodeV3 | FootnoteNode | CrossReferenceNode | InlineFormulaNode;
 
+/**
+ * Document v5 (ED-OGL-POPISI, docs/plan/ogl/4-umetni.md) is v4 with a few
+ * optional fields, so it shares the v4 node types; `validateDocumentV4`
+ * refuses each of them and `validateDocumentV5` takes them. A field at its
+ * default is always absent, so every document has one canonical form:
+ *   - `level` of a list item: 1 or 2 (absent is the top level 0);
+ *   - `align` of a paragraph: center, right or justify (absent is left);
+ *   - `indent` of a paragraph: 1 to MAX_PARAGRAPH_INDENT steps (absent is 0);
+ *   - `alt` of an image: a tidy text;
+ *   - the `strike` mark.
+ */
+export const DOCUMENT_SCHEMA_VERSION_V5 = 5;
+export const LIST_LEVELS = [1, 2] as const;
+export type ListLevel = (typeof LIST_LEVELS)[number];
+/** Deepest list level: three levels, 0 to 2. */
+export const MAX_LIST_LEVEL = 2;
+export const PARAGRAPH_ALIGNMENTS = ["center", "right", "justify"] as const;
+export type ParagraphAlign = (typeof PARAGRAPH_ALIGNMENTS)[number];
+export const MAX_PARAGRAPH_INDENT = 4;
+export const MAX_IMAGE_ALT_CODE_POINTS = 500;
+
 export type ParagraphNodeV4 = {
   type: "paragraph";
   id: NodeId;
   children: InlineNodeV4[];
   variantGroup?: string;
+  /** v5 only. */
+  align?: ParagraphAlign;
+  /** v5 only. */
+  indent?: number;
 };
 export type HeadingNodeV4 = {
   type: "heading";
@@ -469,7 +525,13 @@ export type HeadingNodeV4 = {
   level: HeadingLevel;
   children: TextNodeV4[];
 };
-export type BulletItemNodeV4 = { type: "bulletItem"; id: NodeId; children: InlineNodeV4[] };
+export type BulletItemNodeV4 = {
+  type: "bulletItem";
+  id: NodeId;
+  children: InlineNodeV4[];
+  /** v5 only. */
+  level?: ListLevel;
+};
 export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] };
 /**
  * An item of a numbered list (contract v4 §2.2, SRV#754): a flat text block
@@ -478,7 +540,13 @@ export type QuoteNodeV4 = { type: "quote"; id: NodeId; children: InlineNodeV4[] 
  * consecutive items (`orderedListNumbers`), so the editor and the export
  * always agree.
  */
-export type OrderedItemNodeV4 = { type: "orderedItem"; id: NodeId; children: InlineNodeV4[] };
+export type OrderedItemNodeV4 = {
+  type: "orderedItem";
+  id: NodeId;
+  children: InlineNodeV4[];
+  /** v5 only. */
+  level?: ListLevel;
+};
 /** Text only, every text node with `marks: []` (§4.2). */
 export type CodeBlockNode = {
   type: "codeBlock";
@@ -518,6 +586,8 @@ export type ImageNode = {
   crop?: ImageCrop;
   title?: string;
   source?: string;
+  /** v5 only. */
+  alt?: string;
 };
 export type CoverV4 = { study?: string; place?: string; date?: string };
 
@@ -527,6 +597,17 @@ export type CanonicalDocumentV4 = {
   sources: DocumentSource[];
   cover?: CoverV4;
 };
+
+/** Document v5: the nodes of v4 with the fields marked "v5 only". */
+export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion"> & {
+  schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
+};
+
+/** A document of the v4 family: every reader of v4 reads v5 too. */
+export type CanonicalDocumentV4Plus = CanonicalDocumentV4 | CanonicalDocumentV5;
+
+/** The versions of the v4 family, for capability checks (`>= 4`). */
+export type SchemaVersionV4Plus = typeof DOCUMENT_SCHEMA_VERSION_V4 | typeof DOCUMENT_SCHEMA_VERSION_V5;
 
 // Document v4, the table (contract v4 §5.1).
 

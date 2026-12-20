@@ -1,13 +1,21 @@
 "use client";
 
-import { Button, Card, type DataTableColumn } from "@ductura/ui";
-import { useEffect, useState, type ReactNode } from "react";
+import { Button, Card, LinkArrow, type DataTableColumn } from "@ductura/ui";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import { createPortal } from "react-dom";
+import MiniSessions from "../../n06/MiniSessions";
+import { sessionRows } from "../../n06/timeline-model";
 
 import type { ListOutcome } from "../../../../../../../src/client/comments";
 import type { DisputeListOutcome } from "../../../../../../../src/client/event-disputes";
+import type { TabId } from "./tabs";
+import { replayLink } from "../../n09/entry";
 import type { DraftsRead } from "../../comment-bank/model";
 import type { OriginRead } from "../../provenance/origin";
+import { useRegion } from "../../../settings/region/use-region";
 import { givenRows, hasUnknown, seenComments, seenText, compositionRows, importantPlaces, noteRows, type CompositionRow, type GivenRow, type NoteRow, type Place } from "./pg-model";
+import type { Stamp } from "../../../settings/region/region";
 import { pgMessages as t } from "./pg-messages.hr";
 import type { ReviewReads } from "./read";
 import type { ReviewExtras, SeenRead } from "./extras";
@@ -83,6 +91,7 @@ const NOTE_COLUMNS: readonly DataTableColumn<NoteRow>[] = [
 ];
 
 export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; onRetry: () => void }) {
+  const region = useRegion("hr");
   let body: ReactNode;
   if (read === null) body = <p className="meta" role="status">{t.notesLoading}</p>;
   else if (read.kind === "forbidden") body = <p className="note">{t.notesForbidden}</p>;
@@ -93,7 +102,7 @@ export function NotesView({ read, onRetry }: { read: DisputeListOutcome | null; 
   else body = (
     <>
       <p>{t.notesCount(read.disputes.length)}</p>
-      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes)} rowKey={(row) => row.key} empty={t.notesNone} />
+      <CardTable caption={t.notesCaption} columns={NOTE_COLUMNS} rows={noteRows(read.disputes, region)} rowKey={(row) => row.key} empty={t.notesNone} />
     </>
   );
   return (
@@ -120,13 +129,25 @@ export function Notes({ documentId, extras }: { documentId: string; extras: Revi
 const PLACE_COLUMNS = (jumpHref: string): readonly DataTableColumn<Place>[] => [
   { id: "when", header: t.colWhen, cell: (row) => row.when },
   { id: "what", header: t.colWhat, cell: (row) => row.what },
-  { id: "jump", header: t.colJump, cell: () => <a href={jumpHref} data-jump>{t.placesJump}</a> },
+  { id: "jump", header: t.colJump, cell: (row) => <a href={replayLink(jumpHref, "review", { kind: "place", at: row.at })} data-jump={row.at}>{t.placesJump}<LinkArrow /></a> },
 ];
 
-/** „Važna mjesta”: no automatic playback, no live region; the jump opens the replay (no session in the record yet, D-239). */
-export function Places({ documentId, reads, replayHref }: { documentId: string; reads: ReviewReads; replayHref: string }) {
+/** „Važna mjesta”: no automatic playback, no live region; a place can locate the containing session only. */
+export function Places({ documentId, reads, replayHref, timelineSlot, reviewTab }: {
+  documentId: string; reads: ReviewReads; replayHref: string; timelineSlot?: HTMLDivElement | null; reviewTab?: TabId;
+}) {
+  const region = useRegion("hr");
   const [summary, retrySummary] = useRead(() => reads.summary(documentId), `pg5s:${documentId}`, { kind: "unavailable" });
   const [details, retryDetails] = useRead(() => reads.details(documentId), `pg5d:${documentId}`, { kind: "unavailable" });
+  const section = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (summary?.kind !== "ok" || details === null || !section.current) return;
+    const requested = new URLSearchParams(window.location.search).get("mjesto");
+    if (!requested) return;
+    const links = Array.from(section.current.querySelectorAll<HTMLAnchorElement>("a[data-jump]"));
+    const matching = links.filter((link) => link.dataset.jump === requested);
+    if (matching.length === 1) matching[0]?.focus();
+  }, [summary, details]);
   let body: ReactNode;
   if (summary === null || details === null) body = <p className="meta" role="status">{t.placesLoading}</p>;
   else if (summary.kind === "notFound") body = <p className="note">{t.placesNotGiven}</p>;
@@ -135,7 +156,7 @@ export function Places({ documentId, reads, replayHref }: { documentId: string; 
   else if (summary.kind === "ok") {
     // Without the details the transfers and imports are unknown: an empty list is never shown as „nema”.
     const detailsOk = details.kind === "ok";
-    const rows = importantPlaces(summary.value, detailsOk ? details.value : null);
+    const rows = importantPlaces(summary.value, detailsOk ? details.value : null, region);
     body = (
       <>
         {!detailsOk && <><p className="note" role="alert" data-details-unavailable>{t.placesDetailsUnavailable}</p><Retry onRetry={retryDetails} /></>}
@@ -145,7 +166,11 @@ export function Places({ documentId, reads, replayHref }: { documentId: string; 
     );
   } else body = null;
   return (
-    <div data-nf5="PG-5" data-state={summary === null || details === null ? "loading" : summary.kind}>
+    <div ref={section} data-nf5="PG-5" data-state={summary === null || details === null ? "loading" : summary.kind}>
+      {/* All tabs stay mounted. Reuse this read in the review header without fetching a second copy. */}
+      {timelineSlot && summary?.kind === "ok" && details !== null && details.kind !== "signedOut" && summary.value.sessions.items.length > 0 &&
+        createPortal(<MiniSessions rows={sessionRows(summary.value.sessions.items, summary.value.pastes.listed)}
+          replayHref={replayHref} replayOrigin="review" reviewTab={reviewTab} />, timelineSlot)}
       <Card level={2} title={t.placesHeading}>
         <div className={stack.stack}>
           <p className="note">{t.placesIntro}</p>
@@ -160,19 +185,20 @@ export function Places({ documentId, reads, replayHref }: { documentId: string; 
 
 // ---- PG-9 ----
 
-function givenColumns(seen: ReadonlyMap<string, string> | null): readonly DataTableColumn<GivenRow>[] {
+function givenColumns(seen: ReadonlyMap<string, string> | null, stamp: Stamp): readonly DataTableColumn<GivenRow>[] {
   return [
     { id: "when", header: t.colGivenWhen, cell: (row) => row.when },
     { id: "who", header: t.colGivenWhat, cell: (row) => <><b>{row.who}</b>{": "}{row.what}</> },
     { id: "state", header: t.colGivenState, cell: (row) => {
       const base = row.state === "draft" ? t.givenDraft : row.state === "student" ? t.givenStudentState : t.givenPublished;
-      const line = seenText(row, seen);
+      const line = seenText(row, seen, stamp);
       return line === null ? base : <>{base}<br /><span data-seen={line === t.seenNot ? "no" : "yes"}>{line}</span></>;
     } },
   ];
 }
 
 export function GivenView({ comments, drafts, seen = null, onRetry }: { comments: ListOutcome | null; drafts: DraftsRead | null; seen?: SeenRead | null; onRetry: () => void }) {
+  const region = useRegion("hr");
   const seenMap = seen !== null && seen.kind === "ready" ? seenComments(seen.items) : null;
   let body: ReactNode;
   if (comments === null || drafts === null) body = <p className="meta" role="status">{t.givenLoading}</p>;
@@ -180,12 +206,12 @@ export function GivenView({ comments, drafts, seen = null, onRetry }: { comments
   else if (comments.kind !== "ok") body = <><p className="note" role="alert">{t.givenUnavailable}</p><Retry onRetry={onRetry} /></>;
   else {
     // A failed draft read leaves the published comments in place and says so.
-    const rows = givenRows(comments.threads, drafts.kind === "ready" ? drafts.drafts : []);
+    const rows = givenRows(comments.threads, drafts.kind === "ready" ? drafts.drafts : [], region);
     body = (
       <>
         {drafts.kind === "unavailable" && <><p className="note" role="alert">{t.givenUnavailable}</p><Retry onRetry={onRetry} /></>}
         {rows.length === 0 ? <p className="note">{t.givenNone}</p>
-          : <CardTable caption={t.givenCaption} columns={givenColumns(seenMap)} rows={rows} rowKey={(row) => row.key} empty={t.givenNone} />}
+          : <CardTable caption={t.givenCaption} columns={givenColumns(seenMap, region)} rows={rows} rowKey={(row) => row.key} empty={t.givenNone} />}
       </>
     );
   }

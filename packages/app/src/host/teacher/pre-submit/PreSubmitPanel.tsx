@@ -1,12 +1,13 @@
 "use client";
 
-import { Button } from "@ductura/ui";
+import { Button, LinkArrow } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { StateBlock, WorkPanel, workPageStyles as styles } from "../n07/WorkPage";
 import type { ElementsRead } from "../text-elements/reader";
 import { readSubmittedVersion } from "./read";
+import { useRegion } from "../../settings/region/use-region";
 import { fallbackText, placesFromRead, preSubmit, type Fallback, type Places } from "./model";
 import { preSubmitMessages as text } from "./messages.hr";
 
@@ -27,8 +28,9 @@ export function useOpenPlaces(documentId: string | undefined, revision: number |
 export function PreSubmitPanel({ outcome, summaryHref, onReload, documentId, revision }: {
   outcome: SummaryOutcome | null; summaryHref: string; onReload: () => void; documentId?: string; revision?: number;
 }) {
+  const region = useRegion("hr");
   const places = useOpenPlaces(documentId, revision);
-  const body = outcome?.kind === "ok" ? preSubmit(outcome.summary) : null;
+  const body = outcome?.kind === "ok" ? preSubmit(outcome.summary, region) : null;
   return (
     <WorkPanel id="pp-h" title={text.title} level={2} busy={outcome === null}>
       {outcome === null && <p className="note" role="status">{text.loading}</p>}
@@ -49,7 +51,7 @@ export function PreSubmitPanel({ outcome, summaryHref, onReload, documentId, rev
           <StateBlock title={text.formHeading}><span>{body.form}</span></StateBlock>
         </>
       )}
-      <a href={summaryHref}>{text.fullSummary}</a>
+      <a href={summaryHref}>{text.fullSummary}<LinkArrow /></a>
     </WorkPanel>
   );
 }
@@ -61,7 +63,8 @@ export function PlacesView({ places }: { places: Places }) {
 
 /** N-07 `po-h` variant "nedovrseno": the state the server returns, else an explicit "nedostupno". */
 export function FallbackPanel({ fallback }: { fallback: Fallback }) {
-  const { title, body } = fallbackText(fallback);
+  const region = useRegion("hr");
+  const { title, body } = fallbackText(fallback, region);
   return (
     <WorkPanel id="po-h" title={title ?? text.fallbackTitle} level={2}>
       <p className="note" role="status">{body}</p>

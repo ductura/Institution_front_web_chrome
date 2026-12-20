@@ -11,8 +11,8 @@ const sourceId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const schema = getSchema(createEditorExtensionsV2());
 const schema3 = getSchema(createEditorExtensionsV3());
 const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const source = { id: sourceId, type: "book", authors: [{ kind: "organization", name: "Izmišljeni institut" }],
-  year: 2026, title: "Izmišljeni izvor", place: "Izmišljeni grad", publisher: "Izmišljeni nakladnik" };
+const source = { id: sourceId, type: "book", authors: [{ kind: "organization", name: "Ogledni institut" }],
+  year: 2026, title: "Ogledni izvor", place: "Ogledni grad", publisher: "Ogledni nakladnik" };
 
 it("keeps citation and review copy within the Croatian product vocabulary", () => {
   expect(findForbiddenTerms(JSON.stringify(citationMessagesHr), "hr")).toEqual([]);
@@ -21,7 +21,7 @@ it("keeps citation and review copy within the Croatian product vocabulary", () =
 function stateFor(type = "paragraph", version = 2) {
   const activeSchema = version === 2 ? schema : version === 3 ? schema3 : getSchema(createEditorExtensions());
   const doc = activeSchema.nodeFromJSON({ type: "doc", attrs: { sources: [source] }, content: [
-    { type, attrs: { nodeId: id }, content: [{ type: "text", text: "Izmišljeni opis." }] },
+    { type, attrs: { nodeId: id }, content: [{ type: "text", text: "Ogledni opis." }] },
   ] });
   return EditorState.create({ doc, selection: TextSelection.create(doc, 1, 10) });
 }
@@ -49,7 +49,7 @@ it("refuses a v1 document, a heading, an invalid source and a moved selection", 
   expect(citationRange(stateFor("heading"))).toBeNull();
   const state = stateFor();
   const range = citationRange(state)!;
-  expect(insertCitation(state, range, "izmišljeni-izvor", "14")).toBeNull();
+  expect(insertCitation(state, range, "ogledni-izvor", "14")).toBeNull();
   expect(insertCitation(state, range, "cccccccc-cccc-4ccc-8ccc-cccccccccccc", "14")).toBeNull();
   const moved = state.apply(state.tr.setSelection(TextSelection.create(state.doc, 2)));
   expect(insertCitation(moved, range, sourceId, "14")).toBeNull();
@@ -57,7 +57,7 @@ it("refuses a v1 document, a heading, an invalid source and a moved selection", 
 
 it("validates the secondary source (cit. prema): empty, trimmed, at most 200 code points", () => {
   expect(validCitationVia("")).toBe(true);
-  expect(validCitationVia("Izmišljeni autor, 2020")).toBe(true);
+  expect(validCitationVia("Ogledni autor, 2020")).toBe(true);
   expect(validCitationVia(" razmak")).toBe(false);
   expect(validCitationVia("🌿".repeat(200))).toBe(true);
   expect(validCitationVia("🌿".repeat(201))).toBe(false);
@@ -66,10 +66,10 @@ it("validates the secondary source (cit. prema): empty, trimmed, at most 200 cod
 
 it("stores via on a v3 citation and trims it; an empty via adds no attribute", () => {
   const state = stateFor("paragraph", 3);
-  const tr = insertCitation(state, citationRange(state)!, sourceId, "14", "  Izmišljeni autor, 2020 ")!;
+  const tr = insertCitation(state, citationRange(state)!, sourceId, "14", "  Ogledni autor, 2020 ")!;
   const node = tr.doc.firstChild!.child(0);
   expect(node.type.name).toBe("citation");
-  expect(node.attrs.via).toBe("Izmišljeni autor, 2020");
+  expect(node.attrs.via).toBe("Ogledni autor, 2020");
   const plain = insertCitation(state, citationRange(state)!, sourceId, "14")!;
   expect(plain.doc.firstChild!.child(0).attrs.via ?? null).toBeNull();
 });
@@ -78,6 +78,6 @@ it("refuses an invalid via and drops it on a schema without the attribute", () =
   const v3 = stateFor("paragraph", 3);
   expect(insertCitation(v3, citationRange(v3)!, sourceId, "", "🌿".repeat(201))).toBeNull();
   const v2 = stateFor("paragraph", 2);
-  const tr = insertCitation(v2, citationRange(v2)!, sourceId, "", "Izmišljeni autor")!;
+  const tr = insertCitation(v2, citationRange(v2)!, sourceId, "", "Ogledni autor")!;
   expect("via" in tr.doc.firstChild!.child(0).attrs).toBe(false);
 });

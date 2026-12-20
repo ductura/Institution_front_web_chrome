@@ -1,7 +1,7 @@
 // WEB-2134: the card "Navodi prema izvoru" of the review (stem.js `RP.PRE.qv`). The count is "Potvrđeno: N" when
 // every quote with a source is confirmed and "N od M potvrđeno" otherwise; quotes with nothing to compare with
 // are listed apart and never counted against the student.
-import type { CanonicalDocumentV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import type { CanonicalDocumentV4Plus } from "../../../../../editor-core/src/document/document/index.ts";
 
 import { checkQuote, findQuotes, type EvidenceBySource, type FoundQuote, type QuoteVerdict } from "./quote-check";
 import { stemHr as m } from "./messages.hr";
@@ -21,7 +21,7 @@ export type QuoteReview = {
 /** The key a student's "U redu je ovako" is kept under: the block and the quote text. */
 export const dismissKey = (f: FoundQuote): string => `${f.blockId}|${f.quote}`;
 
-export function reviewQuotes(doc: CanonicalDocumentV4, evidence: EvidenceBySource, dismissed: ReadonlySet<string> = new Set()): QuoteReview {
+export function reviewQuotes(doc: CanonicalDocumentV4Plus, evidence: EvidenceBySource, dismissed: ReadonlySet<string> = new Set()): QuoteReview {
   const quotes = findQuotes(doc).map((found) => ({ found, verdict: checkQuote(found, evidence[found.sourceId]), dismissed: dismissed.has(dismissKey(found)) }));
   const compared = quotes.filter((q) => q.verdict.kind !== "none");
   const confirmed = compared.filter((q) => q.verdict.kind === "ok").length;

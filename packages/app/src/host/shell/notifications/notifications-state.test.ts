@@ -34,9 +34,9 @@ describe("notifications state", () => {
 
 describe("P-2 deadline reminder", () => {
   const reminder = n("1", null, "deadline_reminder");
-  const known = new Map([["t1", { title: "Esej o izmišljenom gradu", dueAt: "2026-12-15T22:59:00.000Z" }]]);
+  const known = new Map([["t1", { title: "Esej o oglednom gradu", dueAt: "2026-12-15T22:59:00.000Z" }]]);
   it("names the assignment and its deadline in Zagreb time when the assignment is known", () => {
-    expect(textOf(reminder, known)).toBe("Rok za zadatak Esej o izmišljenom gradu: " + "15. prosinca 2026. u 23:59");
+    expect(textOf(reminder, known)).toBe("Rok za zadatak Esej o oglednom gradu: " + "15. prosinca 2026. u 23:59");
     expect(textOf(reminder, known)).toContain("23:59");
   });
   it("falls back to the plain line when the assignment or its date is not known, and for other kinds", () => {
@@ -47,7 +47,7 @@ describe("P-2 deadline reminder", () => {
   });
   it("shows it in the bell's entries", () => {
     const [e] = entriesOf(applyRead(INITIAL, page([reminder])), () => "/student/zadatak/t1", known);
-    expect(e!.text.startsWith("Rok za zadatak Esej o izmišljenom gradu: ")).toBe(true);
+    expect(e!.text.startsWith("Rok za zadatak Esej o oglednom gradu: ")).toBe(true);
   });
 });
 
@@ -109,7 +109,7 @@ describe("NF-N-OBAV-WEB: the teacher's lines in the state", () => {
     expect(textOf(t("1", "submission_received"))).toBe("Student je predao rad");
     expect(textOf(t("2", "revision_sent"))).toBe("Stigla je dorada");
     expect(textOf(t("3", "mentorship_requested"))).toBe("Novi zahtjev za mentorstvo");
-    expect(textOf(t("4", "revision_sent", "Izmišljeni Student"))).toBe("Stigla je dorada: Izmišljeni Student");
+    expect(textOf(t("4", "revision_sent", "Ogledni Student"))).toBe("Stigla je dorada: Ogledni Student");
   });
   it("merges the teacher's page newest first, and keeps its lines when that page fails", () => {
     const old = { ...t("1", "submission_received"), createdAt: "2026-11-03T08:00:00.000Z" };
@@ -148,4 +148,15 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the student's bell", () => {
     expect(second.items.map((i) => i.id)).toEqual(["a1"]);
   });
   it("takes the icon of the course", () => expect(kindOf.course_announcement).toBe("course"));
+});
+
+describe("NF-S-ARHIVA-WEB retention warning", () => {
+  it("names the day of deletion in Zagreb and keeps the line when another read of its kind fails", () => {
+    const warning: InboxItem = { ...n("9", null, "retention_warning"), deletesAt: "2027-01-17T23:30:00.000Z" };
+    expect(textOf(warning)).toBe("Rad se briše 18. 1. 2027. po roku čuvanja. Izvezite ga iz arhive.");
+    expect(textOf({ ...warning, deletesAt: undefined })).toBe(notificationKindText.retention_warning);
+    expect(kindOf.retention_warning).toBe("deadline");
+    const a = applyReads(INITIAL, page([]), page([]), page([]), page([]), page([]), page([warning]));
+    expect(applyReads(a, page([]), page([]), page([]), page([]), page([]), { kind: "unavailable" }).items.map((x) => x.id)).toEqual(["9"]);
+  });
 });

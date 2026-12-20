@@ -41,12 +41,18 @@ async function postWithin(
   timeoutMs: number,
 ): Promise<boolean> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Aborting is best effort. A worker or transport that does not settle on
+  // abort must still release the dialog at the same deadline.
+  const expired = new Promise<false>((resolve) => {
+    timer = setTimeout(() => { abort.abort(); resolve(false); }, timeoutMs);
+  });
   try {
     const transport = cookieTransport("", fetchImpl);
-    const reached = await send({
+    const request = send({
       fetchImpl: (url, init) => transport(url, { ...init, signal: abort.signal }),
     });
+    const reached = await Promise.race([request, expired]);
     return !abort.signal.aborted && reached;
   } finally {
     clearTimeout(timer);

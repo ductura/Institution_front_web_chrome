@@ -3,13 +3,12 @@
 // VIZ-S3 (S: E-7): the pieces of the workspace frame that are not the editor:
 // the notes of the prototype's `.ed-banner`, the loading card `.ed-load` and the
 // footer for the variants without an editor. Texts are in messages.hr.ts.
-import { Button, Skeleton } from "@ductura/ui";
+import { Button, LinkArrow, Skeleton } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useOnline } from "../../../../../../src/client/online-status.ts";
 import statusStyles from "../../../../../../src/components/editor/StatusBar.module.css";
 import { ScopeParts, scopeParts, type ScopeRange } from "../../../../../../src/components/editor/StatusBar.tsx";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr.ts";
 import { messagesHr as t } from "../../../../../../src/lib/i18n/messages.hr.ts";
 import { openFailureExit, openFailureText } from "../../../../../../src/components/editor/open-failure.ts";
 
@@ -17,6 +16,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { appHref } from "../../../../../../src/components/shell/nav.ts";
 import { readWithdrawalState, type StateRead, type WithdrawCall } from "../submission/withdraw/contract";
 import { WITHDRAW_HASH } from "../submission/withdraw/model";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { workText } from "./messages.hr";
 import styles from "./frame.module.css";
 
@@ -42,15 +42,15 @@ export function momentHr(iso: string): string | null {
  * S-07: the line under the title, "Uvod u znanstveno pisanje, Esej, rok 30. studenoga 2026. u 23:59".
  * `kind` is the work type's name; without it (or without a readable deadline) the line leaves that part out.
  */
-export function courseLine(course: string, dueAt: string, kind?: string): string {
+export function courseLine(course: string, dueAt: string, kind?: string, stamp: Stamp = DEFAULT_STAMP): string {
   const parsed = new Date(dueAt);
   if (Number.isNaN(parsed.getTime())) return kind ? `${course}, ${kind}` : course;
-  const due = formatDateTimeHr(dueAt);
+  const due = stamp.deadline(dueAt);
   const line = kind ? workText.courseLine.replace("{kind}", kind) : workText.courseLineNoKind;
   return line.replace("{course}", course).replace("{due}", due);
 }
 
-export { Banner, OfflineBanner } from "./offline-banner";
+export {  OfflineBanner } from "./offline-banner";
 
 /** The withdrawal's state of one work; the server's (student.submission-withdrawal.get) by default. */
 export type WithdrawalRead = (assignmentId: string) => Promise<StateRead>;
@@ -79,7 +79,7 @@ export function SubmittedBanner({ assignmentId, base, lead, read = serverWithdra
     <div className={styles.banner} role="status">
       <p>{lead ? <b>{lead} </b> : null}{workText.submittedBody}</p>
       <div className={styles.actions}>
-        <a href={receipt}>{workText.openReceipt}</a>
+        <a href={receipt}>{workText.openReceipt}<LinkArrow /></a>
         {withdrawable ? <a href={`${receipt}#${WITHDRAW_HASH}`}>{workText.withdraw}</a> : null}
       </div>
     </div>

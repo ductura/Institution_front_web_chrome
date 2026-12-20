@@ -72,6 +72,7 @@
   animation: rise 0.26s var(--ease) both;
 }
 /* The list comes in one card after another, 35 ms apart, the first eight only (DIZAJN-PRAVILA §1). */
+.card[hidden] { display: none; }
 .card:nth-child(2) { animation-delay: 35ms; }
 .card:nth-child(3) { animation-delay: 70ms; }
 .card:nth-child(4) { animation-delay: 105ms; }
@@ -232,3 +233,21 @@
 /* Without a leaf the text starts at the card's edge, so what opens under it does too. */
 .card[data-nl] .details { padding-inline-start: 4px; }
 .card[data-nl] .foot { padding-inline-start: 0; }
+
+:global(html[data-look="Compact"]) .card { padding-block: 6px; }
+:global(html[data-look="Minimal"]) .card { border-color: transparent; box-shadow: none; }
+:global(html[data-look="Glass"]) .card { background-color: var(--mist); }
+:global(html[data-look="Focus"]) .card { padding-block: 22px; }
+
+:global(html[data-look] [data-page="true"]) .title { font: 600 var(--fs-title-sm)/1.32 var(--ff-ui); letter-spacing: -.015em; }
+:global(html[data-look]:not([data-look="Glass"]) [data-page="true"]) .list { gap: 0; }
+:global(html[data-look]:not([data-look="Glass"]) [data-page="true"]) .card {
+  background: none; box-shadow: none; border: 0; border-radius: 0;
+  border-block-end: 1px solid var(--rule-2); backdrop-filter: none; padding-inline: 4px; translate: none;
+}
+:global(html[data-look]:not([data-look="Glass"]) [data-page="true"]) .card::after { display: none; }
+:global(html[data-look] [data-page="true"]) .cal { font-family: var(--ff-ui); }
+:global(html[data-look="Minimal"] [data-page="true"]) .open { background: none; color: var(--ink); box-shadow: none; border-color: transparent; }
+:global(html[data-look="Compact"] [data-page="true"]) .title { font-size: var(--fs-md); }
+.titleButton { font: inherit; letter-spacing: inherit; color: inherit; text-align: start; padding: 0; background: none; border: 0; cursor: pointer; }
+.titleButton:hover { text-decoration: underline; text-underline-offset: 3px; }

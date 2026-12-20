@@ -37,7 +37,7 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
     account: 'demo-student',
     home: demoStudentHome,
     rows: [
-      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Vaš studentski prostor' },
+      { link: 'Moji zadaci', path: demoStudentHome, heading: 'Moji zadaci' },
       { link: 'Moji kolegiji', path: app('/student/moji-kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/student/moji-radovi'), heading: 'Moji radovi' },
       // "Nastavi pisati" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
@@ -137,8 +137,12 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
         }
       }
       await test.step('Prijava', async () => {
-        await page.getByRole('banner').getByRole('link', { name: 'Prijava', exact: true }).click();
-        await expect(page).toHaveURL((url) => url.origin === webOrigin && (url.pathname === '/ulaz' || url.pathname === app('/prijava')), { timeout: OPEN_MS });
+        const signIn = page.getByRole('banner').getByRole('link', { name: 'Prijava', exact: true });
+        // The public link must work on the standalone host too, where /ulaz does not exist.
+        // Waiting only for the final screen would also accept the old intermediate entry.
+        await expect(signIn).toHaveAttribute('href', app('/prijava'));
+        await signIn.click();
+        await expect(page).toHaveURL((url) => url.origin === webOrigin && url.pathname === app('/prijava'), { timeout: OPEN_MS });
       });
       for (const row of LANDING_FOOTER) {
         await test.step(row.link, async () => {

@@ -1,24 +1,28 @@
 "use client";
 
-import { Button, Details, Dialog, Select, TextArea } from "@ductura/ui";
+import { Button, Dialog, Select, TextArea } from "@ductura/ui";
 import { TextSelection } from "@tiptap/pm/state";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
+import type { OglGlyph } from "@/components/editor/ogl-dialog/glyphs";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
+import { OglEmpty, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as o } from "@/components/editor/ogl-dialog/parts";
 import { openSourceEdit, requestNewSource } from "../../sources-mention/new-source-request";
 import { scanBarcode, type ScanResult } from "@/components/editor/sources/quick-source/barcode";
 import {
-  bibSources, citePlaces, missingFields, overviewRows, possibleDuplicates, relianceNotes, sourcesByChapter, sourceStats,
+  bibSources, citePlaces, missingFields, overviewRows, possibleDuplicates, relianceNotes, sourcesByChapter, sourceStats, typeName,
   type BibSource, type CitePlace,
 } from "./bibliography-model";
 import styles from "./StudentBibliography.module.css";
 import { footnoteList } from "./footnote-list";
 import { planImport } from "./import-refs";
-import { citationToCopy, defaultEffectiveStyle, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
+import { citationToCopy, defaultEffectiveStyle, entryOfSource, effectiveStyle, styledLiterature, type EffectiveStyle } from "./styled-entries";
 import { RecommendedSources } from "../../proof-requests/ProofRequests";
 import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import { bibliographyStudentHr as t } from "./messages.hr";
+import { LiteratureIo } from "../import/LiteratureIo";
+import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
 import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
@@ -33,19 +37,64 @@ type Props = {
   assignmentId?: string;
   /** The course of the assignment, for the required literature; null/absent when unknown (then it is said to be unavailable). */
   courseId?: string | null;
-  /** True where the sources list draws its own "Uvezi" (LiteratureList); otherwise the import form stays here (the /rad fallback). */
-  importElsewhere?: boolean;
+  /**
+   * ED-OGL-7: drawn inside the sample's "Uskladi literaturu" window (sample tools.js `bibliography`, opened from the
+   * sources list, which also draws "Uvezi"): the sample's note, one box per source and its footer, then our own state of
+   * the literature as folded sample rows. Called when the window closes. Without it (the sources list's own inline
+   * literature) only our state of the literature is drawn.
+   */
+  inWindow?: { onClose: () => void };
 };
 
 const MAX_FILE = 1_000_000;
 
 export function StudentBibliographyHost(props: Props) {
-  const [open, setOpen] = useState(false);
-  return <Details summary={t.heading} onToggle={(event) => setOpen(event.currentTarget.open)}>
-    {open && (props.assignmentId === undefined
-      ? <Bibliography {...props} shown={defaultEffectiveStyle()} />
-      : <BibliographyLive {...props} assignmentId={props.assignmentId} />)}
-  </Details>;
+  return props.assignmentId === undefined
+    ? <Bibliography {...props} shown={defaultEffectiveStyle()} />
+    : <BibliographyLive {...props} assignmentId={props.assignmentId} />;
+}
+
+/** A folded part of the window as a sample row (`.entry`: icon, title and small text, chevron), opening in place. */
+function Fold({ icon, title, small, children, ...rest }: {
+  icon: OglGlyph; title: string; small?: string; children: ReactNode;
+} & Omit<HTMLAttributes<HTMLDetailsElement>, "title" | "className">) {
+  return <details className={styles.fold} {...rest}>
+    <summary className={o.entry}><OglIcon name={icon} /><span><b>{title}</b>{small ? <small>{small}</small> : null}</span>
+      <OglIcon name="ChevronRight" size={15} /></summary>
+    <div className={styles.foldBody}>{children}</div>
+  </details>;
+}
+
+/**
+ * The sample's window (`note` + `infoBox(type, refText)` per source + footer): the list on the sheet builds itself here, so
+ * the button does the sample's last step only: it closes the window and shows "Literatura" on the sheet.
+ */
+const capital = (text: string) => text.charAt(0).toLocaleUpperCase("hr") + text.slice(1);
+
+export function SampleSync({ json, sources, style, cited, onClose }: {
+  json: Parameters<typeof styledLiterature>[0]; sources: readonly BibSource[]; style: EffectiveStyle;
+  cited: ReadonlySet<string>; onClose: () => void;
+}) {
+  const text = useMemo(() => new Map(sources.map((s) => [s.id, entryOfSource(json, style.style, s.id)])), [json, sources, style.style]);
+  const show = () => {
+    onClose();
+    // After the window has closed and given focus back, so that does not scroll the sheet away again.
+    window.setTimeout(() => {
+      const list = document.querySelector<HTMLElement>("[data-sheet-bibliography]");
+      list?.scrollIntoView({ block: "start" });
+      list?.focus({ preventScroll: true });
+    }, 0);
+  };
+  return <>
+    <OglNote>{t.syncNote}</OglNote>
+    {sources.map((s) => <OglInfoBox key={s.id} title={capital(typeName(s.type))}>
+      {text.get(s.id) ?? s.label}{!cited.has(s.id) && <> <small>{t.syncUncited}</small></>}
+    </OglInfoBox>)}
+    <footer className={o.foot}>
+      <button type="button" className={o.quiet} onClick={onClose}>{t.importCancel}</button>
+      <button type="button" className={o.primary} onClick={show}><OglIcon name="Check" />{t.syncShow}</button>
+    </footer>
+  </>;
 }
 
 /** Reads the institution's style once, for both the styled list and "Kopiraj navod". */
@@ -65,7 +114,7 @@ async function copyCite(text: string | null, say: (m: string) => void) {
   }
 }
 
-function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId, importElsewhere, shown: style }: Props & { shown: EffectiveStyle }) {
+function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId, inWindow, shown: style }: Props & { shown: EffectiveStyle }) {
   // The work is read again once typing pauses, not per letter: toJSON of a long work is slow (PERF-11).
   const doc = useSettledDoc(editor);
   const json = useMemo(() => (doc ? doc.toJSON() : null), [doc]);
@@ -133,39 +182,46 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     jump(list[i % Math.max(1, list.length)]);
   };
 
+  // WEB-LIT-UVOZ: the file import with a preview, and the export, through the server's list of the assignment.
+  const fileIo = assignmentId === undefined ? null
+    : <Fold icon="FileText" title={literatureIoHr.heading}><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
+
   if (sources.length === 0) return <div className={styles.content}>
-    <p role="status">{t.empty}</p>
-    {!importElsewhere && <Details summary={t.importTitle}><ImportRefs editor={editor} sources={sources} editable={editable} /></Details>}
+    <OglEmpty><p role="status">{t.empty}</p></OglEmpty>
+    {fileIo}
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
   </div>;
 
   const cited = stats.filter((s) => s.places.length > 0).length;
   return <div className={styles.content}>
-    <p>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}</p>
-    <p><small>{t.stateDevice}</small></p>
+    {inWindow && <SampleSync json={json} sources={sources} style={style} onClose={inWindow.onClose}
+      cited={new Set(stats.filter((s) => s.places.length > 0).map((s) => s.id))} />}
+    <h3 className={o.group}>{t.heading}</h3>
+    <p className={o.note}>{proofCounts ? t.summary(sources.length, cited, stats.filter((s) => s.proofs > 0).length) : t.summaryNoProofs(sources.length, cited)}
+      {" "}{t.stateDevice}</p>
     {counts.any && <div className={styles.row} role="group" aria-label={t.stateLabel}>
       {(["all", "get", "unread"] as const).map((f) =>
-        <Button key={f} tone="quiet" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+        <button key={f} type="button" className={filter === f ? o.soft : o.quiet} aria-pressed={filter === f} onClick={() => setFilter(f)}>
           {f === "all" ? t.filterAll : f === "get" ? t.filterGet(counts.get) : t.filterUnread(counts.unread)}
-        </Button>)}
+        </button>)}
     </div>}
 
-    {reliance.map((r) => <section key={r.chapter} className={styles.card} aria-label={t.relianceTitle}>
-      <strong>{t.relianceTitle}</strong>
+    {reliance.map((r) => <section key={r.chapter} className={o.infoBox} aria-label={t.relianceTitle}>
+      <b>{t.relianceTitle}</b>
       <p>{t.reliance(r.count, r.total, r.source.label)}</p>
-      <Button tone="quiet" onClick={() => next(`rel:${r.chapter}`, places.filter((p) => p.chapter === r.chapter && p.sourceId === r.source.id))}>
+      <button type="button" className={o.quiet} onClick={() => next(`rel:${r.chapter}`, places.filter((p) => p.chapter === r.chapter && p.sourceId === r.source.id))}>
         {t.relianceShow}
-      </Button>
+      </button>
     </section>)}
 
-    {gaps.length > 0 && <Details summary={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
+    {gaps.length > 0 && <Fold icon="ListChecks" title={t.planGaps(gaps.reduce((n, g) => n + g.sources.length, 0))}>
       <ul className={styles.list} data-plan-gaps="">
         {gaps.map((g) => <li key={g.chapter.id} className={styles.item}>
           <strong>{t.planChapter(g.chapter.number, g.chapter.title)}</strong>
           <small>{g.sources.map((s) => s.label).join("; ")}</small>
         </li>)}
       </ul>
-    </Details>}
+    </Fold>}
 
     <ul className={styles.list}>
       {shown.map((s) => <li key={s.id} className={styles.item}>
@@ -174,9 +230,9 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
         <small>{s.places.length ? t.cited(s.places.length) : t.notCited}</small>
         <div className={styles.row} role="group" aria-label={`${t.stateLabel}: ${s.label}`}>
           {([["get", t.stateGet], ["have", t.stateHave], ["read", t.stateRead]] as const).map(([v, label]) =>
-            <Button key={v} tone="quiet" aria-pressed={states[s.id] === v} disabled={!editable}
-              onClick={() => setState(s.id, v)}>{label}</Button>)}
-          <Button tone="quiet" onClick={() => void copyCite(citationToCopy(json, style.style, s.id), setMessage)}>{t.copyCite}</Button>
+            <button key={v} type="button" className={states[s.id] === v ? o.soft : o.quiet} aria-pressed={states[s.id] === v} disabled={!editable}
+              onClick={() => setState(s.id, v)}>{label}</button>)}
+          <button type="button" className={o.quiet} onClick={() => void copyCite(citationToCopy(json, style.style, s.id), setMessage)}><OglIcon name="Copy" />{t.copyCite}</button>
         </div>
         {s.places.length > 0 && <Where places={s.places} onJump={jump} onNext={() => next(s.id, s.places)} />}
         {s.places.length === 0 && <label className={styles.row}>
@@ -186,38 +242,37 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
         {planHeads.length > 0 && <PlanRow source={s} plan={plan} chapters={planHeads} editable={editable} onFlip={flipPlan} />}
       </li>)}
     </ul>
-    {planHeads.length > 0 && <p><small>{t.planDevice}</small></p>}
+    {planHeads.length > 0 && <p className={o.note}>{t.planDevice}</p>}
     {consultedList.length > 0 && <section aria-label={t.consultedHeading}>
-      <h3>{t.consultedHeading}</h3>
+      <h3 className={o.group}>{t.consultedHeading}</h3>
       <ul className={styles.list} data-consulted="">
         {consultedList.map((s) => <li key={s.id} className={styles.item}><strong>{s.label}</strong><span>{s.title}</span></li>)}
       </ul>
-      <p><small>{t.keepDevice}</small></p>
+      <p className={o.note}>{t.keepDevice}</p>
     </section>}
 
-    {chapters.length > 0 && <Details summary={t.byChapter}>
+    {chapters.length > 0 && <Fold icon="FileText" title={t.byChapter} small={t.byChapterNote}>
       <ul className={styles.list} data-sources-by-chapter>
         {chapters.map((c) => <li key={c.id} className={styles.item}>
           <strong>{c.number ? `${c.number} ${c.title}` : c.title}</strong>
           <small>{c.labels.length ? c.labels.join(", ") : t.byChapterNone}</small>
         </li>)}
       </ul>
-      <p><small>{t.byChapterNote}</small></p>
-    </Details>}
+    </Fold>}
 
-    {(incomplete.length > 0 || doubles.length > 0) && <Details summary={t.incomplete(incomplete.length + doubles.length)}>
+    {(incomplete.length > 0 || doubles.length > 0) && <Fold icon="TriangleAlert" title={t.incomplete(incomplete.length + doubles.length)}>
       <ul className={styles.list}>
         {incomplete.map(({ s, missing }) => <li key={`m${s.id}`} className={styles.item}>
           <strong>{s.label}</strong><small>{t.missing(missing.join(", "))}</small>
-          {editable && <Button tone="quiet" aria-label={`${t.complete}: ${s.label}`} onClick={() => openSourceEdit(s.id)}>{t.complete}</Button>}</li>)}
+          {editable && <button type="button" className={o.quiet} aria-label={`${t.complete}: ${s.label}`} onClick={() => openSourceEdit(s.id)}><OglIcon name="PenLine" />{t.complete}</button>}</li>)}
         {doubles.map(({ source, of }) => <li key={`d${source.id}`} className={styles.item}>
           <strong>{t.duplicate}</strong><small>{source.label}. {t.duplicateOf(of.label)}</small></li>)}
       </ul>
-    </Details>}
+    </Fold>}
 
-    <Button tone="quiet" onClick={() => setOverviewOpen(true)}>{t.overview}</Button>
+    <div className={styles.row}><button type="button" className={o.soft} onClick={() => setOverviewOpen(true)}><OglIcon name="Eye" />{t.overview}</button></div>
     <Overview open={overviewOpen} onClose={() => setOverviewOpen(false)} stats={stats} showProofs={Boolean(proofCounts)} />
-    {!importElsewhere && <Details summary={t.importTitle}><ImportRefs editor={editor} sources={sources} editable={editable} /></Details>}
+    {fileIo}
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p role="status">{message}</p>
@@ -234,7 +289,7 @@ function Where({ places, onJump, onNext }: { places: readonly CitePlace[]; onJum
         </button>
       </li>)}
     </ul>
-    {places.length > 3 && <Button tone="quiet" onClick={onNext}>{t.more(places.length - 3)}</Button>}
+    {places.length > 3 && <button type="button" className={o.quiet} onClick={onNext}>{t.more(places.length - 3)}</button>}
   </div>;
 }
 
@@ -246,8 +301,8 @@ export function PlanRow({ source, plan, chapters, editable, onFlip }: {
   const free = chapters.filter((c) => !planned.includes(c));
   return <div className={styles.row} role="group" aria-label={`${t.planTitle}: ${source.label}`} data-plan={source.id}>
     <small>{t.planTitle}</small>
-    {planned.map((c) => <Button key={c.id} tone="quiet" aria-pressed="true" disabled={!editable}
-      aria-label={t.planRemove(c.number, source.label)} onClick={() => onFlip(source.id, c.id)}>{t.planChip(c.number)}</Button>)}
+    {planned.map((c) => <button key={c.id} type="button" className={o.soft} aria-pressed="true" disabled={!editable}
+      aria-label={t.planRemove(c.number, source.label)} onClick={() => onFlip(source.id, c.id)}>{t.planChip(c.number)}</button>)}
     {planned.length === 0 && (!editable || free.length === 0) && <small>{t.planNone}</small>}
     {editable && free.length > 0 && <Select label={t.planAdd} placeholder={t.planPick} value=""
       options={free.map((c) => ({ value: c.id, label: t.planChapter(c.number, c.title) }))}
@@ -257,15 +312,17 @@ export function PlanRow({ source, plan, chapters, editable, onFlip }: {
 
 function Overview({ open, onClose, stats, showProofs }: { open: boolean; onClose: () => void; stats: ReturnType<typeof sourceStats>; showProofs: boolean }) {
   const rows = overviewRows(stats);
-  return <Dialog open={open} title={t.overview} onClose={onClose} actions={<Button onClick={onClose}>{t.overviewClose}</Button>}>
-    <p>{showProofs ? t.summary(rows.length, rows.filter((r) => r.cites > 0).length, rows.filter((r) => r.proofs > 0).length) : t.summaryNoProofs(rows.length, rows.filter((r) => r.cites > 0).length)}</p>
+  return <Dialog open={open} sheet title={t.overview} onClose={onClose} >
+    <OglScope />
+    <p className={o.note}>{showProofs ? t.summary(rows.length, rows.filter((r) => r.cites > 0).length, rows.filter((r) => r.proofs > 0).length) : t.summaryNoProofs(rows.length, rows.filter((r) => r.cites > 0).length)}</p>
     <table className={styles.table}>
       <thead><tr><th scope="col">{t.colSource}</th><th scope="col">{t.colKind}</th><th scope="col">{t.colCites}</th>
         {showProofs && <th scope="col">{t.colProofs}</th>}</tr></thead>
       <tbody>{rows.map((r) => <tr key={r.id}><th scope="row">{r.label}</th><td>{r.kind}</td>
         <td>{r.cites || t.consulted}</td>{showProofs && <td>{r.proofs}</td>}</tr>)}</tbody>
     </table>
-    <p><small>{t.overviewUnavailable}</small></p>
+    <p className={o.note}>{t.overviewUnavailable}</p>
+    <footer className={o.foot}><button type="button" className={o.primary} onClick={onClose}>{t.overviewClose}</button></footer>
   </Dialog>;
 }
 
@@ -276,42 +333,41 @@ function StyledView({ json, sources, shown }: StyledProps & { shown: EffectiveSt
   const out = useMemo(() => styledLiterature(json, shown.style), [json, shown.style]);
   const label = (id: string) => sources.find((s) => s.id === id)?.label ?? id;
   const notes = useMemo(() => (shown.footnote ? footnoteList(json, shown.style) : null), [json, shown.footnote, shown.style]);
-  return <Details summary={t.styledTitle}>
+  return <Fold icon="FileText" title={t.styledTitle} small={t.styledReadOnly}>
     <div className={styles.content}>
       {shown.label && <p><strong>{shown.label}</strong></p>}
       {shown.note && <p role="status"><small>{shown.note}</small></p>}
-      <p><small>{t.styledReadOnly}</small></p>
       {out.entries.length === 0 ? <p>{t.styledNone}</p> : <ol className={styles.list}>
         {out.entries.map((e) => <li key={e.sourceId} className={styles.item}>{e.text}</li>)}
       </ol>}
-      {notes && <Details summary={t.notesTitle}>
+      {notes && <Fold icon="FileText" title={t.notesTitle}>
         {notes.kind === "unavailable" ? <p role="status"><small>{t.notesUnavailable}</small></p> : <>
           <p><small>{t.notesReadOnly}</small></p>
           {notes.notes.length === 0 ? <p>{t.notesNone}</p> : <ol className={styles.list}>
             {notes.notes.map((n) => <li key={n.number} value={n.number} className={styles.item}>{n.text}</li>)}
           </ol>}
         </>}
-      </Details>}
+      </Fold>}
       {out.unformatted.length > 0 && <p><small>{t.styledUnformatted(out.unformatted.map(label).join("; "))}</small></p>}
       {out.orphanCitations > 0 && <p><small>{t.styledOrphans(out.orphanCitations)}</small></p>}
-      {out.citations.length > 0 && <Details summary={`${t.styledInText} (${out.citations.length})`}>
+      {out.citations.length > 0 && <Fold icon="Copy" title={`${t.styledInText} (${out.citations.length})`}>
         <ul className={styles.list}>
           {out.citations.map((c) => <li key={c.index}>{c.text} <small>{label(c.sourceId)}</small></li>)}
         </ul>
-      </Details>}
+      </Fold>}
     </div>
-  </Details>;
+  </Fold>;
 }
 
 export function Unavailable({ assignmentId, courseId }: { assignmentId: string | undefined; courseId: string | null | undefined }) {
-  return <Details summary={t.notYet}>
+  return <Fold icon="Info" title={t.notYet}>
     {assignmentId === undefined
       ? <p><b>{t.recommended}.</b> {t.recommendedUnavailable}</p>
       : <RecommendedSources assignmentId={assignmentId} />}
     {typeof courseId === "string" && courseId !== ""
       ? <RequiredLiterature courseId={courseId} />
       : <p><b>{t.mandatory}.</b> {t.mandatoryUnavailable}</p>}
-  </Details>;
+  </Fold>;
 }
 
 /** The import form; the "Uvezi" button above the list opens it in a dialog (prototype impOpen). */

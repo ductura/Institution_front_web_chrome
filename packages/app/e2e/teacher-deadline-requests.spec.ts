@@ -4,7 +4,7 @@
 // both themes, and the keyboard. The server is faked per test and keeps the state a decision changes; invented data only.
 import AxeBuilder from "@axe-core/playwright";
 
-import { BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
+import { settle, BLOCKING, WCAG_TAGS, hiddenFocus } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const K1 = "6d1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e11";
@@ -18,15 +18,15 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 const DUE = "2099-12-15T22:59:00.000Z";
 const COURSE = {
-  id: K1, name: "Izmišljeni kolegij zahtjeva", academicYear: "2026/2027", aiPolicy: "partially_allowed",
-  assignments: [{ id: A1, title: "Izmišljeni seminar zahtjeva", workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: DUE, currentVersion: 1, enrolledStudents: 2 }],
+  id: K1, name: "Ogledni kolegij zahtjeva", academicYear: "2026/2027", aiPolicy: "partially_allowed",
+  assignments: [{ id: A1, title: "Ogledni seminar zahtjeva", workType: "seminar_paper", opensAt: "2026-10-01T06:00:00.000Z", dueAt: DUE, currentVersion: 1, enrolledStudents: 2 }],
 };
 const student = (studentId: string, givenName: string) => ({
-  studentId, givenName, familyName: "Izmišljenić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
+  studentId, givenName, familyName: "Oglednić", groupName: "Grupa 1", submitted: false, requestedMinute: null, afterDeadline: null, evidenceRecord: null,
 });
 type Req = { id: string; studentId: string; proposedAt: string; state: string } & Record<string, unknown>;
 const request = (id: string, studentId: string, proposedAt: string, over: Record<string, unknown> = {}): Req => ({
-  id, studentId, kind: "extension", proposedAt, reason: `Izmišljen razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
+  id, studentId, kind: "extension", proposedAt, reason: `Ogledni razlog zahtjeva ${id.slice(-2)}.`, state: "pending", response: null,
   decidedBy: null, createdAt: "2026-12-01T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
 });
 
@@ -38,15 +38,15 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
     decisions: [],
   };
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" },
+    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/courses/${K1}/team/view`, (route) => route.fulfill(json({ role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/submissions`, (route) => route.fulfill(json({ submissions: [] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/overview`, (route) => route.fulfill(json({ students: [student(S1, "Ana"), student(S2, "Iva")] })));
   await page.route(`**/api/v1/teacher/courses/${K1}/students`, (route) => route.fulfill(json({ students: [
-    { studentId: S1, givenName: "Ana", familyName: "Izmišljenić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] },
-    { studentId: S2, givenName: "Iva", familyName: "Izmišljenić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] },
+    { studentId: S1, givenName: "Ana", familyName: "Oglednić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] },
+    { studentId: S2, givenName: "Iva", familyName: "Oglednić", groupName: "Grupa 1", assignments: [{ assignmentId: A1, documentId: null, workState: "not_started" }] },
   ] })));
   await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => route.request().method() === "GET"
     ? route.fulfill(json({ extensions: state.extensions })) : route.fallback());
@@ -72,6 +72,7 @@ async function server(page: Page, opts: { refuseApproval?: boolean } = {}) {
 }
 
 async function axe(page: Page) {
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
@@ -84,9 +85,9 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   await expect(rows(page)).toHaveCount(2);
   await expect(inbox(page)).toContainText("Otvorenih zahtjeva: 2");
-  await expect(rows(page).first()).toContainText("Ana Izmišljenić");
+  await expect(rows(page).first()).toContainText("Ana Oglednić");
   await expect(rows(page).first()).toContainText("Predloženi datum 20. 12. 2099. u 23:59");
-  await expect(rows(page).first()).toContainText("Izmišljen razlog zahtjeva 51.");
+  await expect(rows(page).first()).toContainText("Ogledni razlog zahtjeva 51.");
 
   const first = rows(page).first();
   await first.getByLabel("Razlog odobrenja").selectOption("justified");
@@ -130,7 +131,7 @@ test("a refused approval keeps the request open and says why; approving needs a 
 test("the task card of 'Moji kolegiji' says the open count of the task, and no figure per student", async ({ page }) => {
   await server(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
-  await page.getByRole("button", { name: "Pojedinosti zadatka: Izmišljeni seminar zahtjeva" }).click();
+  await page.getByRole("button", { name: "Pojedinosti zadatka: Ogledni seminar zahtjeva" }).click();
   const count = page.getByTestId("open-requests");
   await expect(count).toContainText("Otvorenih zahtjeva za produljenje: 2");
   await count.getByRole("link", { name: /Pregledaj zahtjeve za produljenje/ }).click();

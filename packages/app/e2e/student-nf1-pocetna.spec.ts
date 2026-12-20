@@ -19,7 +19,7 @@ async function axe(page: Page) {
 
 async function session(page: Page, courses: unknown[], states: Array<{ assignmentId: string; workState: string }> = [], notifications: unknown[] = []) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({ json: { courses } }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({ json: { assignments: states } }));
@@ -39,29 +39,38 @@ for (const width of [390, 1280]) {
     test(`P-4: continues the nearest started work and lists by deadline (${width} px, ${colorScheme})`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme });
-      await session(page, [{ id: COURSE_A, name: "Izmišljeni kolegij medija", assignments: [
+      await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [
         task(FAR, "Esej o dalekom roku", FAR_DUE), task(NEAR, "Sažetak o bliskom roku", NEAR_DUE),
-        task(LATER, "Završni izmišljeni rad", LATER_DUE), task(DONE, "Predani izmišljeni rad", NEAR_DUE),
+        task(LATER, "Završni ogledni rad", LATER_DUE), task(DONE, "Predani ogledni rad", NEAR_DUE),
       ] }], [
         { assignmentId: FAR, workState: "in_progress" }, { assignmentId: NEAR, workState: "in_progress" },
         { assignmentId: DONE, workState: "submitted" },
       ]);
       await page.goto("/aplikacija/student/moji-zadaci");
-      const next = page.getByRole("region", { name: "Sažetak o bliskom roku" });
-      await expect(next).toBeVisible();
-      await expect(page.getByRole("region", { name: "Esej o dalekom roku" })).toHaveCount(0);
-      // The work to continue leads once and is not repeated in the list; the rest by deadline: Kasnije
-      // (nearest first), and the submitted work at the bottom. Uskoro held only the work to continue.
-      const tasks = page.getByRole("region", { name: "Moji zadaci" });
-      await expect(tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" })).toHaveCount(0);
+      const tasks = page.getByRole("region", { name: "Popis zadataka" });
+      await expect(page.getByRole("region", { name: "Sažetak o bliskom roku" })).toHaveCount(0);
+      const next = tasks.getByRole("listitem").filter({ hasText: "Sažetak o bliskom roku" });
+      await expect(next).toHaveCount(1);
+      await expect(next.getByRole("link", { name: /Nastavi/ })).toBeVisible();
       // The config starts a student who has closed the guide, so it does not cover the list here (see below).
       await expect(page.getByRole("dialog")).toHaveCount(0);
       // A section heading carries its count after the name.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Kasnije\d/, /^Predano\d/]);
-      await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
-      await page.getByRole("group", { name: "Poredak" }).getByRole("button", { name: "Po kolegiju" }).click();
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Uskoro\d/, /^Kasnije\d/, /^Predano\d/]);
+      await expect(tasks.getByRole("listitem").first()).toContainText("Sažetak o bliskom roku");
+      await expect(tasks.getByRole("listitem").nth(1)).toContainText("Esej o dalekom roku");
+      // DIZ-ZADACI-SREDINA: the order sits behind one button that names the current order and opens the group.
+      const orderButton = page.getByRole("button", { name: "Poredak: Po roku" });
+      await orderButton.click();
+      await expect(orderButton).toHaveAttribute("aria-expanded", "true");
+      const orders = page.getByRole("group", { name: "Poredak" });
+      // The choices unfold (grid rows 0fr to 1fr) inside a clip, so a button keeps its box while still cut off;
+      // a click before the unfold ends can land past it (seen at 390 px). Wait for the unfold, not for longer.
+      await orders.evaluate((group) => Promise.all((group.parentElement?.parentElement ?? group)
+        .getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
+      await orders.getByRole("button", { name: "Po kolegiju" }).click();
+      await expect(page.getByRole("button", { name: "Poredak: Po kolegiju" })).toBeVisible();
       // By course the headings are the courses (a heading per course group), no longer the deadline sections.
-      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Izmišljeni kolegij medija/]);
+      await expect(tasks.getByRole("heading", { level: 3 })).toHaveText([/^Ogledni kolegij medija/]);
       await expect(tasks.getByRole("listitem").first()).toContainText("Esej o dalekom roku");
       await axe(page);
     });
@@ -70,26 +79,26 @@ for (const width of [390, 1280]) {
 
 test("P-12: with several courses and no task, every course is shown, without a code card (Daniel 6. 12.)", async ({ page }) => {
   await session(page, [
-    { id: COURSE_A, name: "Izmišljeni kolegij A", assignments: [] },
-    { id: COURSE_B, name: "Izmišljeni kolegij B", assignments: [] },
+    { id: COURSE_A, name: "Ogledni kolegij A", assignments: [] },
+    { id: COURSE_B, name: "Ogledni kolegij B", assignments: [] },
   ]);
   await page.goto("/aplikacija/student/moji-zadaci");
-  await expect(page.getByRole("heading", { name: "Izmišljeni kolegij A" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Izmišljeni kolegij B" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ogledni kolegij A" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ogledni kolegij B" })).toBeVisible();
   await expect(page.getByText("U ovom kolegiju zasad nema zadatka.")).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Upiši" })).toHaveCount(0);
   await axe(page);
 });
 
 test("P-2: a reminder in the bell names the assignment and its deadline; an unknown assignment keeps the plain line", async ({ page }) => {
-  await session(page, [{ id: COURSE_A, name: "Izmišljeni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", "2099-12-15T22:59:00.000Z")] }], [], [
+  await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", "2099-12-15T22:59:00.000Z")] }], [], [
     { id: REMINDER, kind: "deadline_reminder", targetId: NEAR, createdAt: "2026-11-20T08:00:00.000Z", readAt: null },
     { id: "00000000-0000-4000-8000-00000000f202", kind: "deadline_reminder", targetId: FAR, createdAt: "2026-11-20T07:00:00.000Z", readAt: null },
   ]);
   await page.goto("/aplikacija/student/moji-zadaci");
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 2" }).click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
-  await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\. prosinca 2099\./ })).toHaveAttribute("href", `/aplikacija/student/zadatak/${NEAR}`);
+  await expect(list.getByRole("link", { name: /Rok za zadatak Sažetak o bliskom roku: 15\.12\.2099\./ })).toHaveAttribute("href", `/aplikacija/student/zadatak/${NEAR}`);
   await expect(list.getByRole("link", { name: /Podsjetnik na rok zadatka/ })).toBeVisible();
   await axe(page);
 });
@@ -100,7 +109,7 @@ test.describe("first visit", () => {
 
   // Daniel 5. 12.: the first visit opens the guide (it replaced the inline intro); once closed it stays closed.
   test("the guide opens by itself, and once skipped it stays closed after a reload", async ({ page }) => {
-    await session(page, [{ id: COURSE_A, name: "Izmišljeni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", NEAR_DUE)] }]);
+    await session(page, [{ id: COURSE_A, name: "Ogledni kolegij medija", assignments: [task(NEAR, "Sažetak o bliskom roku", NEAR_DUE)] }]);
     await page.goto("/aplikacija/student/moji-zadaci");
     const guide = page.getByRole("dialog", { name: "Ovdje su Vaši zadaci" });
     await expect(guide).toBeVisible();
@@ -108,7 +117,7 @@ test.describe("first visit", () => {
     await guide.getByRole("button", { name: "Preskoči" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.reload();
-    await expect(page.getByRole("region", { name: "Moji zadaci" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Popis zadataka" })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });

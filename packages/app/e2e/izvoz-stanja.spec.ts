@@ -5,7 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
-import { BLOCKING, WCAG_TAGS } from "./a11y/check";
+import { BLOCKING, settle, WCAG_TAGS } from "./a11y/check";
 import { ASSIGNMENT_ID } from "./a11y/fake-server";
 import type { Screen } from "./a11y/screens";
 import { otvori } from "./viz/otvori";
@@ -15,6 +15,8 @@ const SUBMISSIONS: Screen = { name: "nastavnik: predaje zadatka", path: `/nastav
 const NOTICE = "Datoteka sadrži osobne podatke studenata i čuva se po pravilima fakulteta.";
 
 async function blocking(page: Page) {
+  // The theme switch fades colours over 180 ms; measure the settled colours, not a frame mid-fade.
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
@@ -23,6 +25,8 @@ test("the overview offers CSV and Excel for a task and for a course, and downloa
   await otvori(page, OVERVIEW, "puno");
   const courses = page.getByTestId("n17-course-exports");
   await expect(courses).toBeVisible();
+  await courses.locator("summary").click();
+  await page.getByRole("button", { name: "Proširi sve" }).click();
   await expect(courses.getByText(NOTICE).first()).toBeVisible();
   const courseCsv = courses.getByRole("link", { name: /^Preuzmi CSV: / }).first();
   await expect(courseCsv).toHaveAttribute("href", /\/api\/v1\/teacher\/courses\/[^/]+\/status-export\?format=csv$/);
@@ -52,6 +56,7 @@ test("the submissions page offers the export of its own assignment with the note
 test("the export links are reachable by keyboard and axe finds nothing blocking in either theme", async ({ page }) => {
   for (const screen of [OVERVIEW, SUBMISSIONS]) {
     await otvori(page, screen, "puno");
+    if (screen === OVERVIEW) await page.getByRole("button", { name: "Proširi sve" }).click();
     const first = page.getByRole("link", { name: /^Preuzmi CSV/ }).first();
     await first.focus();
     await expect(first).toBeFocused();

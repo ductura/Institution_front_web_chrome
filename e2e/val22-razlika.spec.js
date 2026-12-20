@@ -63,7 +63,7 @@ if (process.env.DUCTURA_STOG === '1') {
       try {
         await page.goto(IMPORT_PAGE);
         await expect(page.getByRole('heading', { level: 1, name: IMPORT_TITLE, exact: true })).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByText('Probni izvor, izmišljeni podaci; nije povezano sa stvarnim ISVU-om.', { exact: true })).toBeVisible();
+        await expect(page.getByText('Probni izvor, ogledni podaci; nije povezano sa stvarnim ISVU-om.', { exact: true })).toBeVisible();
 
         await choosePair(page);
         await page.getByRole('button', { name: 'Pregledaj popis', exact: true }).click();

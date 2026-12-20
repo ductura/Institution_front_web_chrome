@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { commentBankMessages as bankText } from "../comment-bank/messages.hr";
+import { FAKE_BANK, fakeCommentBankPort } from "../comment-bank/fake-port";
 import type { BankSave, CommentBankPort } from "../comment-bank/model";
 import TeacherCommentsPanel, { type BankInsertion } from "./TeacherCommentsPanel";
 
@@ -11,7 +12,7 @@ import TeacherCommentsPanel, { type BankInsertion } from "./TeacherCommentsPanel
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
-const ANCHOR = { nodeId: "n1", quote: "izmišljeni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
+const ANCHOR = { nodeId: "n1", quote: "ogledni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
 
 const render = async (insert: BankInsertion | null, draft: typeof ANCHOR | null = ANCHOR, bank?: CommentBankPort) => {
   host ??= document.body.appendChild(document.createElement("div"));
@@ -115,4 +116,23 @@ describe("Spremi u banku", () => {
     expect(host!.querySelector("form [role=alert]")?.textContent).toBe(bankText.unknown);
     expect(host!.querySelector("form [role=status]")).toBeNull();
   });
+});
+
+it("inserts a saved comment into the whole-work draft with its bank category and never sends it automatically", async () => {
+  HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+  HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+  const bank = fakeCommentBankPort();
+  await render(null, null, bank);
+  await act(async () => host!.querySelector<HTMLButtonElement>("[data-new-comment]")!.click());
+  await type("Početak.");
+  const click = (name: string) => act(async () => [...host!.querySelectorAll<HTMLButtonElement>("dialog button")].find((item) => item.textContent === name)!.click());
+  await click("Moji komentari");
+  const entry = FAKE_BANK[0]!;
+  await click(entry.body);
+  expect(field()!.value).toBe("Početak.\n\n" + entry.body);
+  expect(host!.querySelector<HTMLSelectElement>("dialog select")?.value).toBe(entry.kind);
+  await click("Moji komentari");
+  await click(bankText.saveToBank);
+  const updated = await bank.read();
+  expect(updated.kind === "ready" && updated.entries.at(-1)).toMatchObject({ kind: entry.kind, body: field()!.value });
 });

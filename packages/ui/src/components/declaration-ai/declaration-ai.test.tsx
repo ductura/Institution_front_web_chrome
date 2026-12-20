@@ -47,8 +47,8 @@ const required: DeclarationConversation = {
   throughSeq: 2,
   messagesSha256: "a".repeat(64),
   turns: [
-    { seq: 1, author: "student", text: "Izmišljeno pitanje jedan." },
-    { seq: 2, author: "assistant", text: "Izmišljen odgovor jedan." },
+    { seq: 1, author: "student", text: "Ogledno pitanje jedan." },
+    { seq: 2, author: "assistant", text: "Ogledni odgovor jedan." },
     { seq: 3, author: "student", text: "Poruka nakon pregledane verzije." },
   ],
 };
@@ -59,7 +59,7 @@ const other: DeclarationConversation = {
   assistantName: "Asistent · Primjer d.o.o., Model A",
   throughSeq: 4,
   messagesSha256: "b".repeat(64),
-  turns: [{ seq: 4, author: "assistant", text: "Izmišljen odgovor tri." }],
+  turns: [{ seq: 4, author: "assistant", text: "Ogledni odgovor tri." }],
 };
 const ready = (conversations: DeclarationConversation[]): DeclarationAiState => ({
   kind: "ready",
@@ -118,7 +118,7 @@ describe("DeclarationAi", () => {
     expect(onConfirm).not.toHaveBeenCalled();
 
     click(button(labels.review));
-    expect(host!.textContent).toContain("Izmišljen odgovor jedan.");
+    expect(host!.textContent).toContain("Ogledni odgovor jedan.");
     expect(host!.textContent).not.toContain("Poruka nakon pregledane verzije.");
     click(button(labels.reviewDone));
 

@@ -5,32 +5,40 @@
 // kind (paste, deletion, replacement) grouped into packs by the width there is, a preview of the text under the pointer, and
 // the legend. Nothing here speaks of time or of who wrote: the track runs over changes.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
+import { annotationLabel } from "@/components/replay/replay-view";
 
 import { n09Messages as m } from "./messages.hr";
 import { railMessages as r } from "./rail.messages.hr";
 import type { SessionSpan } from "./model";
-import { excerptOf, markPercent, packMarks, railMarksOf, type Histories, type Pack, type RailMark, type RailMarkKind } from "./video";
+import { excerptOf, hasRailKind, markPercent, packMarks, railMarksOf, type Histories, type Pack, type RailMark, type RailMarkKind } from "./video";
+import { railBands } from "./rail-bands";
 import styles from "./Rail.module.css";
 
 type Point = { at: number; index: number; mark: RailMark };
 
-const KINDS: readonly RailMarkKind[] = ["paste", "delete", "replace"];
-const KIND_NAME: Record<RailMarkKind, string> = { paste: r.kindPaste, delete: r.kindDelete, replace: r.kindReplace };
-const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete: r.legendDelete, replace: r.legendReplace };
-const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace! };
+const KINDS: readonly RailMarkKind[] = ["paste", "delete", "replace", "restore", "suggestion"];
+const LEGEND_NAME: Record<RailMarkKind, string> = { paste: r.legendPaste, delete: r.legendDelete, replace: r.legendReplace, restore: r.legendRestore, suggestion: r.legendSuggestion };
+const DOT: Record<RailMarkKind, string> = { paste: styles.paste!, delete: styles.delete!, replace: styles.replace!, restore: styles.restore!, suggestion: styles.suggestion! };
 const SHORT_BELOW_PX = 56;
 const TRACK_H = 32;
 const clamp = (x: number, low: number, high: number): number => Math.max(low, Math.min(x, high));
 
 /** The label of one mark: by its change and its characters only. */
-export const markLabel = (mark: RailMark): string =>
-  (mark.kind === "paste" ? m.markPaste : mark.kind === "delete" ? m.markDelete : r.markReplace)(mark.index, m.chars(mark.chars));
+export const markLabel = (mark: RailMark): string => {
+  const label = annotationLabel(mark);
+  const change = mark.kind === "paste" ? m.markPaste(mark.index, m.chars(mark.chars))
+    : mark.kind === "delete" ? m.markDelete(mark.index, m.chars(mark.chars))
+      : mark.kind === "replace" ? r.markReplace(mark.index, m.chars(mark.chars)) : r.previewChange(mark.index);
+  return label === null ? change : `${label}; ${change}`;
+};
 
 type Preview = { x: number; head: string; removed: string; inserted: string; list: string[] };
 
-export function Rail({ steps, place, n, total, held, spans, histories, percent, session, onSeek }: {
+export function Rail({ steps, place, n, total, held, spans, histories, changes = [], percent, session, onSeek }: {
   steps: readonly number[]; place: number; n: number; total: number; held: boolean;
   spans: readonly SessionSpan[]; histories: Histories; percent: number; session: number | null;
+  changes?: readonly ReplayPlayerChange[];
   onSeek: (to: number | null) => void;
 }) {
   const barRef = useRef<HTMLDivElement>(null);
@@ -55,47 +63,48 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
     return () => watch.disconnect();
   }, [steps.length]);
 
-  const railMarks = useMemo(() => railMarksOf(histories), [histories]);
+  const railMarks = useMemo(() => railMarksOf(histories, changes), [histories, changes]);
   const last = Math.max(1, steps.length - 1);
   const points = useMemo<Point[]>(() => railMarks.flatMap((mark) => {
     const at = markPercent(steps, mark.index);
     return at === null ? [] : [{ at: at / 100, index: mark.index, mark }];
   }), [railMarks, steps]);
-  const size = coarse ? 44 : 34;
+  const size = coarse || width <= 900 ? 44 : 34;
   const packs = useMemo<Pack<Point>[]>(() => packMarks(points, width, size + 4), [points, width, size]);
 
   // The track: one paper per session, the words of its changes as short strokes (a miniature of the text, not a measure).
-  const layout = useMemo(() => spans.map((s) => {
-    const firstStep = steps.findIndex((step) => step >= s.first && step <= s.last);
-    return { span: s, from: firstStep < 0 ? null : firstStep };
-  }).filter((x): x is { span: SessionSpan; from: number } => x.from !== null), [spans, steps]);
-
-  const wordsOf = (span: SessionSpan): string[] => {
-    const words: string[] = [];
+  const bands = useMemo(() => railBands(steps, spans), [steps, spans]);
+  const wordLengths = useMemo(() => {
+    const lengths = new Map<number, number[]>();
+    const selected = new Set(steps);
     for (const history of histories.values()) for (const e of history) {
-      if (e.entry === "change" && e.index >= span.first && e.index <= span.last) words.push(...(e.inserted || e.removed).split(/\s+/).filter(Boolean));
+      if (e.entry !== "change" || !selected.has(e.index)) continue;
+      const words = lengths.get(e.index) ?? [];
+      for (const word of (e.inserted || e.removed).split(/\s+/)) if (word) words.push(word.length);
+      lengths.set(e.index, words);
     }
-    return words;
-  };
+    return lengths;
+  }, [steps, histories]);
 
   const track = useMemo(() => {
     const papers: { a: number; length: number }[] = [];
     const strokes: string[] = [];
-    layout.forEach(({ span, from }, i) => {
-      const next = layout[i + 1];
-      const a = (from / last) * width;
-      const end = next === undefined ? width : (next.from / last) * width - 6;
-      const length = Math.max(2, end - a);
+    bands.forEach(({ from, left, right }, i) => {
+      const next = bands[i + 1];
+      const a = left * width;
+      const portion = (right - left) * width;
+      const length = next ? portion - Math.min(6, portion / 5) : portion;
       papers.push({ a, length });
-      const words = wordsOf(span);
+      const words = steps.slice(from, next?.from).flatMap((step) => wordLengths.get(step) ?? []);
+      if (words.length === 0) return;
       const wide = width > 600;
       for (let row = 0; row < 4; row++) {
         let x = a + 7;
         let t = row * Math.ceil(Math.max(1, words.length) / 4);
         let guard = 0;
         while (x < a + length - 8 && guard++ < 300) {
-          const word = words.length === 0 ? "xxxx" : words[t++ % words.length]!;
-          const sizeOf = Math.max(2, Math.min(wide ? 25 : 13, word.length * (wide ? 2.45 : 1.55)));
+          const wordLength = words[t++ % words.length]!;
+          const sizeOf = Math.max(2, Math.min(wide ? 25 : 13, wordLength * (wide ? 2.45 : 1.55)));
           const dx = Math.min(sizeOf, a + length - x - 6);
           if (dx > 1) strokes.push(`M${x.toFixed(1)} ${(6.7 + row * 6.2).toFixed(1)}h${dx.toFixed(1)}`);
           x += dx + (wide ? 4 : 2.6);
@@ -103,14 +112,9 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
       }
     });
     return { papers, d: strokes.join("") };
-    // wordsOf reads histories; layout and width are the other inputs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, width, last, histories]);
+  }, [bands, width, wordLengths, steps]);
 
-  const labelShort = layout.some(({ from }, i) => {
-    const next = layout[i + 1];
-    return ((next === undefined ? last : next.from) - from) * width / last < SHORT_BELOW_PX;
-  });
+  const labelShort = width < 440 || bands.some(({ left, right }) => (right - left) * width < SHORT_BELOW_PX);
 
   const placeAt = (clientX: number): number => {
     const rect = barRef.current?.getBoundingClientRect();
@@ -124,10 +128,13 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
     const out: Preview = { x: pack?.x ?? (j * width) / last, head: r.previewStart, removed: "", inserted: "", list: [] };
     if (pack !== null && pack.entries.length > 1) {
       out.head = r.previewNear(pack.entries.length);
-      out.list = pack.entries.map((e) => `${e.index} ${KIND_NAME[e.mark.kind]}`);
-    } else if (change !== undefined && j > 0) {
+      out.list = pack.entries.map((e) => markLabel(e.mark));
+    } else if (change !== undefined && !held) {
       out.head = r.previewChange(change);
       Object.assign(out, excerptOf(histories, change));
+      const mark = railMarks.find((entry) => entry.index === change);
+      const annotation = mark === undefined ? null : annotationLabel(mark);
+      if (annotation !== null && out.removed === "" && out.inserted === "") out.list = [annotation];
     }
     setPreview(out);
   };
@@ -192,7 +199,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
   const progress = steps.length <= 1 ? 0 : place / (steps.length - 1);
   const pw = Math.min(330, width * 0.9);
   // The legend offers what is drawn: with the replay narrowed to one paragraph, only the marks that are on the track.
-  const legendMarks = legend === null ? [] : points.filter((p) => p.mark.kind === legend).map((p) => p.mark);
+  const legendMarks = legend === null ? [] : points.filter((p) => hasRailKind(p.mark, legend)).map((p) => p.mark);
   const picked = opened === null ? null : packs[opened] ?? null;
   const picker = (items: readonly RailMark[], label: string, key: string, close: () => void) => (
     <div className={styles.picker} role="group" aria-label={label} data-picker={key}>
@@ -215,14 +222,14 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
       {steps.length > 0 && (
         <div className={styles.box} style={{ "--progress": `${progress * 100}%` } as CSSProperties}>
           <div className={styles.parts}>
-            {layout.map(({ span, from }, i) => {
-              const next = layout[i + 1];
-              const to = next === undefined ? last : next.from;
+            {bands.map(({ span, from, left, right }) => {
+              if (span === null) return null;
+              const label = labelShort ? r.sessionShort(span.number) : r.sessionLabel(span.number);
               return (
                 <button key={span.number} type="button" className={styles.part} aria-current={span.number === session ? "true" : undefined}
-                  style={{ left: `${(from / last) * 100}%`, width: `${((to - from) / last) * 100}%` }} aria-label={r.jumpToSession(span.number)}
+                  style={{ left: `${left * 100}%`, width: `${(right - left) * 100}%` }} aria-label={`${label}, ${r.jumpToSession(span.number)}`}
                   title={r.sessionLabel(span.number)} onClick={() => seekPlace(from)}>
-                  {labelShort ? r.sessionShort(span.number) : r.sessionLabel(span.number)}
+                  {label}
                 </button>
               );
             })}
@@ -274,10 +281,9 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
             )}
             {spans.length > 0 && (
               <datalist id="rp-marks" aria-label={m.markersLabel}>
-                {spans.flatMap((s) => {
-                  const at = steps.findIndex((step) => step >= s.first && step <= s.last);
-                  return at < 0 ? [] : [<option key={s.number} value={at} label={m.markerLabel(s.number)} />];
-                })}
+                {bands.map(({ span, from }) => span === null ? null : (
+                  <option key={span.number} value={from} label={m.markerLabel(span.number)} />
+                ))}
               </datalist>
             )}
           </div>
@@ -297,7 +303,7 @@ export function Rail({ steps, place, n, total, held, spans, histories, percent, 
       )}
       <div className={styles.strip}>
         <div className={styles.legend} role="group" aria-label={r.legendLabel}>
-          {KINDS.map((kind) => (
+          {KINDS.filter((kind) => kind !== "restore" && kind !== "suggestion" || points.some((p) => hasRailKind(p.mark, kind))).map((kind) => (
             <button key={kind} type="button" className={styles.lgbtn} aria-expanded={legend === kind} aria-haspopup="true"
               onClick={() => { setLegend(legend === kind ? null : kind); setOpened(null); setPreview(null); }}>
               <i aria-hidden="true" className={`${styles.dot} ${DOT[kind]}`} />{LEGEND_NAME[kind]}

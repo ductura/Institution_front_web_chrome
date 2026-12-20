@@ -45,7 +45,7 @@ describe("submitted version read only", () => {
     expect(port.opened).toEqual([onTime.studentId]);
     expect(read.kind === "ready" && documentBlocks(read.version.document)).toEqual({
       kind: "ready",
-      blocks: [{ kind: "heading", text: "Izmišljeni naslov" }, { kind: "paragraph", text: "Izmišljeni odlomak predanog rada." }],
+      blocks: [{ kind: "heading", text: "Ogledni naslov" }, { kind: "paragraph", text: "Ogledni odlomak predanog rada." }],
     });
   });
 
@@ -56,6 +56,28 @@ describe("submitted version read only", () => {
     expect(answeredPanel(null, "a", onTime, ready)).toBeNull();
     expect(answeredPanel({ assignmentId: "b", row: onTime, read: "loading" }, "a", onTime, ready)).toEqual({ assignmentId: "b", row: onTime, read: "loading" });
     expect(answeredPanel({ assignmentId: "a", row: onTime, read: "loading" }, "a", onTime, ready)).toEqual({ assignmentId: "a", row: onTime, read: ready });
+  });
+
+  it("never shows a changed submission under the earlier revision", () => {
+    const row = onTime;
+    const pending = { assignmentId: "a", row, read: "loading" } as const;
+    const read = { kind: "ready", version: { ...row, document: "{}", revision: row.revision + 1 } } as const;
+    expect(answeredPanel(pending, "a", row, read)).toEqual({ ...pending, read: "changed" });
+    expect(answeredPanel(pending, "a", { ...row, revision: row.revision - 1 }, read)).toBe(pending);
+    expect(answeredPanel(pending, "a", { ...row, documentId: null }, read)).toBe(pending);
+    const wrongStudent = { ...read, version: { ...read.version, studentId: late.studentId } };
+    expect(answeredPanel(pending, "a", row, wrongStudent)?.read).toEqual({ kind: "nepoznato" });
+    const ready = { ...read, version: { ...read.version, revision: row.revision } };
+    const accepted = answeredPanel(pending, "a", row, ready);
+    expect(accepted?.read).toEqual(ready);
+    expect(answeredPanel(accepted, "a", row, read)).toBe(accepted);
+  });
+
+  it.each([1, 2])("keeps bold and italic in v%i even when only part of the block is marked", (schemaVersion) => {
+    const runs = [{ type: "text", text: "Ime", marks: ["bold", "italic"] }, { type: "text", text: " rada", marks: [] }];
+    const doc = (children: unknown[]) => JSON.stringify({ schemaVersion, nodes: [{ type: "paragraph", children }] });
+    expect(documentBlocks(doc(runs))).toEqual({ kind: "ready", blocks: [{ kind: "paragraph", text: "Ime rada", runs }] });
+    expect(documentBlocks(doc([{ ...runs[0], marks: ["unknown"] }]))).toEqual({ kind: "unreadable" });
   });
 
   it("shows nothing read for another assignment", () => {
@@ -92,7 +114,7 @@ describe("page states (PIL-D2-PREDAJE)", () => {
     expect(isOpening(null)).toBe(false);
     expect(isOpening({ assignmentId: "a", row: onTime, read: "loading" })).toBe(true);
     expect(isOpening({ assignmentId: "a", row: onTime, read: { kind: "nepoznato" } })).toBe(false);
-    expect(openLabel("Izmišljena Studentica")).toBe("Otvori verziju: Izmišljena Studentica");
+    expect(openLabel("Ogledna Studentica")).toBe("Otvori verziju: Ogledna Studentica");
   });
 });
 

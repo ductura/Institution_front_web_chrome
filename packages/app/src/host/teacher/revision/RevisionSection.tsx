@@ -1,11 +1,13 @@
 "use client";
 
-import { Button, DatePicker, Dialog, TextArea } from "@ductura/ui";
+import { Button, DatePicker, Dialog, LinkArrow, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import type { RevisionRequest } from "@/client/revision-requests";
 import { zagrebWall } from "@/lib/i18n/zagreb";
-import { revisionDueText, type RevisionDue } from "../n06/model";
+import { watchReviewUpdates } from "@/components/review-updates";
+import { useRegion } from "../../settings/region/use-region";
+import { isSubmitted, revisionDueText, type Facts, type RevisionDue } from "../n06/model";
 import { readFrame, readRevisionDue } from "../n06/read";
 import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toast";
 import BankPicker from "../comment-bank/BankPicker";
@@ -13,6 +15,7 @@ import type { CommentBankPort } from "../comment-bank/model";
 import { revisionMessages as t } from "./messages.hr";
 import { bannerOf, buildRevision, type FormError } from "./model";
 import { revisionPort, type ActionOutcome, type RevisionPort } from "./port";
+import styles from "./RevisionSection.module.css";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function todayZagreb(): string {
@@ -27,17 +30,22 @@ const dateLabels = {
 /** The longest instruction the server takes (buildRevision: "tooLong"). */
 const INSTRUCTION_LIMIT = 2000;
 
-type Read = { kind: "loading" } | { kind: "unavailable" } | { kind: "ready"; requests: RevisionRequest[]; submitted: boolean; due: RevisionDue | null };
+type Read = { kind: "loading" } | { kind: "unavailable" } | {
+  kind: "ready"; requests: RevisionRequest[]; submitted: boolean; due: RevisionDue | null; stale?: boolean;
+};
 
 /**
  * N-06 teacher's revision request (WEB-2151): "Zatraži doradu" for a submitted work, the dd-h dialog with a
  * mandatory deadline and the doradaBanner with its four states. Success toasts appear only after the server
  * confirmed (B-6); a failure stays as an inline `role="alert"`.
  */
-export type RevisionSlots = { action: ReactNode; banner: ReactNode; dialog: ReactNode };
+export type RevisionDraft = { instruction: string; due: string };
+export type RevisionSlots = { prepare?: (draft: RevisionDraft) => void; action: ReactNode; banner: ReactNode; dialog: ReactNode };
 
-export default function RevisionSection({ documentId, current, port = revisionPort, bank, compareHref, onChanged, children }: {
+export default function RevisionSection({ documentId, current, port = revisionPort, bank, compareHref, onChanged, liveFacts, children }: {
   documentId: string; current: () => boolean; port?: RevisionPort;
+  /** Only the open teacher work polls. Its own frame already reads submission and deadline. */
+  liveFacts?: Facts;
   /** The comment bank the instruction can be filled from; the real one when absent. */
   bank?: CommentBankPort;
   /** Called after a confirmed change (new, withdrawn, accepted or reopened request), so the frame can re-read its facts. */
@@ -47,29 +55,54 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   /** The frame places the button in the heading actions and the banner under the heading, as the prototype does. */
   children: (slots: RevisionSlots) => ReactNode;
 }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
-  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<RevisionDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Exclude<ActionOutcome, "ok"> | null>(null);
   // "Povuci zahtjev" asks first: a withdrawn request is final (#594 review, point 4).
   const [confirming, setConfirming] = useState(false);
   const toasts = useTeacherToasts();
 
+  const live = liveFacts !== undefined;
   useEffect(() => {
-    let live = true;
-    // The deadline is read only once a request exists: without a return the route answers 404, which is the empty state, not an error.
-    void Promise.all([port.list(documentId, current), readFrame(documentId, undefined, false)]).then(async ([list, frame]) => {
-      const due = list.kind === "ok" && bannerOf(list.requests) !== null ? await readRevisionDue(documentId) : null;
-      if (!live) return;
-      setRead(list.kind !== "ok" ? { kind: "unavailable" } : {
-        kind: "ready", requests: list.requests,
-        submitted: frame.kind === "ready" && (frame.facts.state === "predano" || frame.facts.state === "nakon_roka"),
-        due,
-      });
+    let previous: RevisionRequest[] | undefined;
+    const subscription = watchReviewUpdates({
+      automatic: live,
+      current,
+      read: async (valid) => {
+        const list = await port.list(documentId, valid);
+        if (list.kind !== "ok" || !valid()) return list.kind === "ok" ? { kind: "signedOut" as const } : list;
+        // The receipt and round cards are read once and need their own facts.
+        const frame = live ? null : await readFrame(documentId, undefined, false);
+        const due = !live && valid() && bannerOf(list.requests) ? await readRevisionDue(documentId) : null;
+        return { ...list, submitted: frame?.kind === "ready" && isSubmitted(frame.facts), due };
+      },
+      receive: (result) => {
+        if (result.kind !== "ok") {
+          setRead((prior) => prior.kind === "ready" && result.kind === "unavailable"
+            ? { ...prior, stale: true } : { kind: "unavailable" });
+          setConfirming(false);
+          if (result.kind !== "unavailable") setDraft(null);
+          return;
+        }
+        // The server increments rowSeq on each transition. Refresh the frame only after a remote change.
+        const same = previous && previous.length === result.requests.length && previous.every((r, i) => {
+          const next = result.requests[i]!;
+          return r.id === next.id && r.rowSeq === next.rowSeq && r.state === next.state;
+        });
+        if (same) {
+          setRead((prior) => prior.kind === "ready" && prior.stale ? { ...prior, stale: false } : prior);
+          return;
+        }
+        if (previous) { setFailure(null); setConfirming(false); onChanged?.(); }
+        previous = result.requests;
+        setRead({ kind: "ready", requests: result.requests, submitted: result.submitted, due: result.due });
+      },
     });
-    return () => { live = false; };
-  }, [documentId, port, current, attempt]);
+    return subscription.stop;
+  }, [documentId, port, current, attempt, live, onChanged]);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const changed = useCallback(() => { setAttempt((n) => n + 1); onChanged?.(); }, [onChanged]);
 
@@ -80,10 +113,17 @@ export default function RevisionSection({ documentId, current, port = revisionPo
         <div className="acts"><Button tone="quiet" onClick={() => { setRead({ kind: "loading" }); reload(); }}>{t.retry}</Button></div></div>
     ) })}</>;
   }
+  const submitted = liveFacts ? isSubmitted(liveFacts) : read.submitted;
+  const due = liveFacts ? liveFacts.revisionDue : read.due;
   const banner = bannerOf(read.requests);
   const request = read.requests.find((r) => r.id === banner?.requestId);
+  const version = request?.versions.at(-1);
+  const response = version?.response;
+  const acceptedRevision = version?.closed?.acceptedRevision;
+  const previous = request?.versions.slice(0, -1) ?? [];
+  const needsRefresh = read.stale || failure === "conflict";
   const act = async (run: () => Promise<ActionOutcome>, done: string) => {
-    if (busy) return;
+    if (busy || needsRefresh || !current()) return;
     setBusy(true); setFailure(null);
     const outcome = await toastWhenConfirmed(async () => { const o = await run(); return { ok: o === "ok", o }; }, toasts.show, done);
     setBusy(false);
@@ -91,22 +131,45 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   };
   const banners = (
     <>
+      {read.stale && <p role="status">{t.stale}</p>}
+      {needsRefresh && <Button tone="quiet" disabled={busy} onClick={() => {
+        setConfirming(false); setFailure(null); setRead({ kind: "loading" }); reload();
+      }}>{t.refresh}</Button>}
       {banner !== null && (
-        <div className="banner" role="status">
-          <p><b>{banner.head}</b></p>
-          {read.due !== null && <p className="meta">{revisionDueText(read.due)}</p>}
+        <div className={`banner ${styles.review}`}>
+          <p role="status"><b>{banner.head}</b></p>
+          {due && <p className="meta">{revisionDueText(due, region)}</p>}
+          {request?.anchor?.quote && <details>
+            <summary>{t.excerpt}</summary>
+            <blockquote>{request.anchor.quote}</blockquote>
+          </details>}
+          {version && <p className="meta">{t.instructionVersion(version.requestedRevision)}</p>}
           <p className="note">{t.studentSees} „{banner.instruction}”</p>
-          <p className="meta">{t.statesNote}</p>
-          {compareHref !== undefined && <p><a href={compareHref}>{t.compare}</a></p>}
+          {response && <div className={styles.response}>
+            <p className="meta">{t.responseVersion(response.revision)}</p>
+            <p className="note"><b>{t.response}</b> „{response.explanation}”</p>
+          </div>}
+          {previous.length > 0 && <details key={banner.requestId}>
+            <summary>{t.previous(previous.length)}</summary>
+            {previous.map(round => <div key={round.version} className={styles.response}>
+              <p><b>{t.instructionVersion(round.requestedRevision)}</b> „{round.instruction}”</p>
+              {round.response && <p><b>{t.responseVersion(round.response.revision)}</b> „{round.response.explanation}”</p>}
+            </div>)}
+          </details>}
+          {acceptedRevision != null && <p>{t.acceptedVersion(acceptedRevision)}</p>}
+          {compareHref !== undefined && <a className={styles.compare} href={compareHref}>{t.compare}<LinkArrow /></a>}
           {banner.canWithdraw && request && (
             <div className="acts">
-              <Button tone="quiet" size="small" disabled={busy} onClick={() => setConfirming(true)}>{t.withdraw}</Button>
+              <Button tone="quiet" size="small" disabled={busy || needsRefresh} onClick={() => setConfirming(true)}>{t.withdraw}</Button>
             </div>
           )}
-          {banner.canClose && request && (
-            <div className="acts">
-              <Button size="small" disabled={busy} onClick={() => void act(() => port.accept(request), t.accepted)}>{t.accept}</Button>
-              <Button tone="quiet" size="small" disabled={busy} onClick={() => void act(() => port.reopen(request), t.reopened)}>{t.reopen}</Button>
+          {banner.canClose && request && response && (
+            <div>
+              <p className="meta">{t.decision(response.revision)}</p>
+              <div className={`acts ${styles.actions}`}>
+                <Button size="small" disabled={busy || needsRefresh} onClick={() => void act(() => port.accept(request), t.accepted)}>{t.accept}</Button>
+                <Button tone="quiet" size="small" disabled={busy || needsRefresh} onClick={() => void act(() => port.reopen(request), t.reopened)}>{t.reopen}</Button>
+              </div>
             </div>
           )}
         </div>
@@ -115,7 +178,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
       <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
     </>
   );
-  const withdrawDialog = confirming && banner?.canWithdraw && request ? (
+  const withdrawDialog = confirming && !needsRefresh && banner?.canWithdraw && request ? (
     <Dialog open title={t.withdrawTitle} onClose={() => setConfirming(false)}
       actions={<>
         <Button tone="quiet" onClick={() => setConfirming(false)}>{t.cancel}</Button>
@@ -125,26 +188,29 @@ export default function RevisionSection({ documentId, current, port = revisionPo
     </Dialog>
   ) : null;
   return <>{children({
-    action: read.submitted ? <Button onClick={() => setOpen(true)}>{t.ask}</Button> : null,
+    prepare: submitted && !read.stale && !draft && !busy ? setDraft : undefined,
+    action: submitted ? <Button onClick={() => setDraft({ instruction: "", due: "" })}>{t.ask}</Button> : null,
     banner: banners,
     dialog: <>
-      {open && <AskDialog documentId={documentId} port={port} bank={bank} onClose={() => setOpen(false)}
-        onSent={() => { setOpen(false); toasts.show(t.sent); changed(); }} />}
+      {draft && <AskDialog draft={draft} current={current} documentId={documentId} port={port} bank={bank} onClose={() => setDraft(null)}
+        onSent={() => { setDraft(null); toasts.show(t.sent); changed(); }} />}
       {withdrawDialog}
     </>,
   })}</>;
 }
 
-function AskDialog({ documentId, port, bank, onClose, onSent }: {
+function AskDialog({ draft, current, documentId, port, bank, onClose, onSent }: {
+  draft: RevisionDraft;
+  current: () => boolean;
   documentId: string; port: RevisionPort; bank?: CommentBankPort; onClose: () => void; onSent: () => void;
 }) {
-  const [instruction, setInstruction] = useState("");
-  const [due, setDue] = useState("");
+  const [instruction, setInstruction] = useState(draft.instruction);
+  const [due, setDue] = useState(draft.due);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<FormError | Exclude<ActionOutcome, "ok"> | "sendUnavailable" | null>(null);
   const today = todayZagreb();
   const submit = async () => {
-    if (busy) return;
+    if (busy || !current()) return;
     const built = buildRevision({ instruction, due, today });
     if (!built.ok) return setError(built.error);
     setBusy(true);

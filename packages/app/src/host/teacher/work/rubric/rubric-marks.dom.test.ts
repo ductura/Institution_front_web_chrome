@@ -17,6 +17,8 @@ const client = (over: Record<string, (input: { body?: unknown }) => unknown> = {
     "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "k1", title: "Struktura", levels: LEVELS }] }),
     "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "k1", level: null, note: null }] }),
     "teacher.work-rubric-mark.put": ({ body }) => ok({ criterionId: "k1", ...(body as object) }),
+    // NF-N-PRIGOVOR-WEB: the card also lists the student's objections to the work; here there are none.
+    "teacher.assessment-objections.get": () => ok({ objections: [] }),
     ...over,
   };
   return vi.fn(async (id: string, input: { body?: unknown }) => table[id]!(input)) as unknown as Call & ReturnType<typeof vi.fn>;
@@ -67,9 +69,10 @@ describe("RubricMarks", () => {
     expect(host.textContent).not.toMatch(/\d+\s*\/\s*\d+|zbroj ukupno/i);
   });
 
-  it("renders nothing when the assignment has no rubric", async () => {
+  it("without a rubric shows no criteria but still offers the text for the student", async () => {
     const host = await mount(client({ "teacher.assignment-rubric.get": () => ok({ version: 0, criteria: [] }) }));
-    expect(host.textContent).toBe("");
+    expect(host.querySelector("ul")).toBeNull();
+    expect(host.querySelector("textarea")).not.toBeNull();
   });
 
   it("shows an error, not an empty card, when the read fails, and can retry", async () => {
@@ -93,7 +96,7 @@ describe("RubricMarks", () => {
 
   it("handles a criterion whose id is an Object.prototype name", async () => {
     const call = client({
-      "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Izmišljeni", levels: LEVELS }] }),
+      "teacher.assignment-rubric.get": () => ok({ version: 1, criteria: [{ id: "constructor", title: "Ogledni", levels: LEVELS }] }),
       "teacher.work-rubric.get": () => ok({ rubricVersion: 1, marks: [{ criterionId: "constructor", level: 2, note: "too-long" }] }),
       "teacher.work-rubric-mark.put": ({ body }) => ok({ criterionId: "constructor", ...(body as object) }),
     });

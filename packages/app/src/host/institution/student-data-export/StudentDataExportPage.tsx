@@ -1,7 +1,8 @@
 "use client";
 
-import { PageFrame, StudentDataExportList, StudentDataExportRequest, formatDateTime, type StudentDataExportListState } from "@ductura/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Grouped } from "../../shared/Grouped";
+import { PageFrame, StudentDataExportList, StudentDataExportRequest, type StudentDataExportListState } from "@ductura/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   approveStudentDataExport, listStudentDataExports, requestStudentDataExport, studentDataExportCall,
@@ -9,6 +10,7 @@ import {
 } from "@/client/student-data-export";
 
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { openRequests, type OpenRequests } from "./duplicate";
 import { studentDataExportMessages as t } from "./messages.hr";
 
@@ -21,7 +23,8 @@ export const say = (kind: Refused): string => ({
 })[kind];
 
 function AdminList({ call }: { call: StudentDataExportCall }) {
-  const [state, setState] = useState<StudentDataExportListState>({ kind: "loading" });
+  const region = useRegion("hr");
+  const [raw, setState] = useState<StudentDataExportListState>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | undefined>();
   const [note, setNote] = useState("");
@@ -33,8 +36,8 @@ function AdminList({ call }: { call: StudentDataExportCall }) {
         kind: "ready",
         exports: out.exports.map((e) => ({
           exportId: e.exportId, state: e.state,
-          requestedAt: formatDateTime(e.requestedAt, "hr"),
-          expiresAt: e.expiresAt === null ? null : formatDateTime(e.expiresAt, "hr"),
+          requestedAt: e.requestedAt,
+          expiresAt: e.expiresAt,
         })),
       }
       : { kind: "error", message: say(out.kind) });
@@ -57,12 +60,28 @@ function AdminList({ call }: { call: StudentDataExportCall }) {
     setBusy(false);
   };
 
+  // The read keeps the instants; they are written in the person's region only here.
+  const state = useMemo<StudentDataExportListState>(
+    () => (raw.kind === "ready"
+      ? { ...raw, exports: raw.exports.map((e) => ({ ...e, requestedAt: region.dateTime(e.requestedAt), expiresAt: e.expiresAt === null ? null : region.dateTime(e.expiresAt) })) }
+      : raw),
+    [raw, region],
+  );
+
+  const renderList = (value: StudentDataExportListState) => (
+    <StudentDataExportList
+      labels={t.labels} state={value} busy={busy}
+      onApprove={(id, reference) => { void approve(id, reference); }} onRetry={load}
+    />
+  );
   return (
     <>
-      <StudentDataExportList
-        labels={t.labels} state={state} busy={busy} actionError={actionError}
-        onApprove={(id, reference) => { void approve(id, reference); }} onRetry={load}
-      />
+      {actionError === undefined ? null : <p role="alert">{actionError}</p>}
+      {state.kind === "ready" ? (
+        <Grouped scope="admin-data-exports" label="Po statusu" items={state.exports} by={item => t.labels.states[item.state]}>
+          {items => renderList({ kind: "ready", exports: items })}
+        </Grouped>
+      ) : renderList(state)}
       <p>{t.statesNote}</p>
       <p role="status">{note}</p>
     </>

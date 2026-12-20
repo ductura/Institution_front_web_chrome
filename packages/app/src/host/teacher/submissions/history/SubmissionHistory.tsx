@@ -1,11 +1,14 @@
 "use client";
 
+import Rounds from "../../../shared/rounds/Rounds";
+
 import { useEffect, useState } from "react";
 import { Card, PageState, TaskCard, TaskCardList } from "@ductura/ui";
 
 import type { HistoryCall, HistoryEvent, HistoryRead } from "./contract";
 import { readSubmissionHistory } from "./contract";
 import { historyText as t } from "./messages.hr";
+import { useRegion } from "../../../settings/region/use-region";
 import { leafOf } from "../../../student/home/taskCard";
 import styles from "./history.module.css";
 import { eventText, eventTime, failureMessage, newestFirst } from "./model";
@@ -17,6 +20,7 @@ import { eventText, eventTime, failureMessage, newestFirst } from "./model";
 export default function SubmissionHistory(
   { call, assignmentId, studentId }: { call: HistoryCall; assignmentId: string; studentId: string },
 ) {
+  const region = useRegion("hr");
   const key = `${assignmentId}/${studentId}`;
   const [state, setState] = useState<{ key: string; read: HistoryRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -35,6 +39,7 @@ export default function SubmissionHistory(
   }
   return (
     <Card level={2} title={t.title}>
+      {read?.kind === "ready" && <Rounds teacher events={read.events} />}
       <div className={styles.history}>
       {read === null ? <p role="status" className="meta">{t.loading}</p>
         : read.events.length === 0 ? <p className="meta">{t.empty}</p>
@@ -43,7 +48,7 @@ export default function SubmissionHistory(
               {newestFirst(read.events).map((e: HistoryEvent) => (
                 <TaskCard key={e.id} as="li" slot={e.kind === "withdrawal" ? 4 : 2} marks={{ "data-event": e.kind }}
                   leaf={leafOf(e.at)}
-                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e))} />
+                  title={eventText(e)} meta={t.eventMeta(e.attempt, e.revision, eventTime(e, region))} />
               ))}
             </TaskCardList>
           )}

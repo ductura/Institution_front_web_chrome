@@ -3,13 +3,14 @@
 // E-6 for the app host: the notice of the shared screen with what the prototype
 // adds (who set the rule, the faculty rule, three columns) and an editor link
 // that goes to /rad/<assignmentId>. The acknowledgment is the shared one.
-import { useEffect, useReducer, useRef, useSyncExternalStore, type FormEvent } from "react";
+import { useEffect, useReducer, useRef, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 
 import { AI_PURPOSES } from "../../../../../../src/components/teacher/assignment-create.ts";
 import type { StudentNoticeRead } from "../../../../../../src/client/student-notice.ts";
 import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type NoticeState } from "../../../../../../src/components/student/notice-gate.ts";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr.ts";
+import { useRegion } from "../../settings/region/use-region";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line.ts";
+import { LinkArrow, PageFrame } from "@ductura/ui";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
 
 import { noticeText } from "./messages.hr";
@@ -75,6 +76,10 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
       <p className={styles.brief}>{view.instructions}</p>
       <div className={styles.rule}>
         <h2 id="alati">{s.toolsHeading}</h2>
+        {/* AI-RAZINA-OBAVIJEST-IME: the rule's own name; a value this app does not know is not named, not guessed. */}
+        {Object.hasOwn(noticeText.level, view.aiPolicy) ? (
+          <p data-ai-level={view.aiPolicy}>{noticeText.level[view.aiPolicy as keyof typeof noticeText.level]}</p>
+        ) : null}
         <p className={styles.source}>{ruleBy}</p>
         {allowed.length ? (
           <>
@@ -145,14 +150,19 @@ type HostNoticeProps = {
   onReload: () => void;
   /** Goes to the work after a fresh confirmation (R-19, E-7); the link is the way for a returning student. */
   onOpenWork: () => void;
+  /** The way back above the title, as on every student page (PageFrame). */
+  back?: { href: string; label: string };
+  /** What the page puts under the assignment: "Ukratko" and the ways into the team, Word and peer review. */
+  extras?: ReactNode;
 };
 
-export default function HostNotice({ view, timing, editorHref, backHref, onReload, onOpenWork }: HostNoticeProps) {
+export default function HostNotice({ view, timing, editorHref, backHref, onReload, onOpenWork, back, extras }: HostNoticeProps) {
   const [state, dispatch] = useReducer(reduce, view.acknowledgedAt, initialNotice);
   const sending = useRef(false);
   const fresh = useRef(false);
+  const region = useRegion("hr");
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  const time = (iso: string) => (inBrowser ? formatDateTimeHr(iso) : "…");
+  const time = (iso: string) => (inBrowser ? region.dateTime(iso) || iso : "…");
 
   const confirmedNow = state.phase === "acknowledged" && fresh.current;
   useEffect(() => {
@@ -183,17 +193,20 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
   );
 
   // E-6 `nijeotvoren`: only the card; the notice and the confirmation come when the assignment opens.
+  // Daniel 18. 12.: the notice sits in the same page frame as Moji zadaci (title at the start, one column).
+  const frame = (eyebrow: string, before: string, accent: string, content: ReactNode) => (
+    <PageFrame eyebrow={eyebrow} title={`${before} ${accent}`} back={back}>
+      <article className={styles.notice}>{content}</article>
+    </PageFrame>
+  );
+
   if (timing === "notOpen") {
-    return (
-      <article className={`${styles.notice} ${own.narrow}`} aria-labelledby="zadatak">
-        <header className={own.hero}>
-          <p className={own.eyebrow}>{noticeText.eyebrow}</p>
-          <h1 id="zadatak">{noticeText.heroBefore} <em>{noticeText.heroAccent}</em></h1>
-        </header>
+    return frame(noticeText.eyebrow, noticeText.heroBefore, noticeText.heroAccent, (
+      <>
         {lead}
         <p className={styles.window} role="status">{s.notOpen.replace("{time}", time(view.opensAt))}</p>
-      </article>
-    );
+      </>
+    ));
   }
 
   const note = timing === "pastDue" ? s.pastDue.replace("{time}", time(view.dueAt)) : null;
@@ -206,38 +219,33 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
 
   // E-6 `potvrdeno`: "Pročitana obavijest", the card with the title and the confirmation, the full notice behind a details.
   if (state.phase === "acknowledged") {
-    return (
-      <article className={`${styles.notice} ${own.narrow}`} aria-labelledby="zadatak">
-        <header className={own.hero}>
-          <p className={own.eyebrow}>{s.confirmedEyebrow}</p>
-          <h1 id="zadatak">{s.confirmedHeadingBefore} <em>{s.confirmedHeadingAccent}</em></h1>
-        </header>
-        <section className={styles.card} aria-label={view.title}>
-          <h2>{view.title}</h2>
-          <div className={styles.done}>
+    // The assignment as the "Sljedeće" strip of Moji zadaci: title and confirmation on the left, the one action on the right.
+    return frame(s.confirmedEyebrow, s.confirmedHeadingBefore, s.confirmedHeadingAccent, (
+      <>
+        <section className={styles.done} aria-label={view.title}>
+          <div className={styles.doneText}>
+            <h2>{view.title}</h2>
             <p role="status">{s.confirmed.replace("{time}", time(state.at))}</p>
-            <p><a className="btn" href={editorHref}>{s.openEditor}</a></p>
           </div>
+          <a className="btn" href={editorHref}>{s.openEditor}<LinkArrow /></a>
         </section>
         {note ? <p className={styles.window} role="status">{note}</p> : null}
+        {extras}
         <details className={own.faculty}>
           <summary>{s.showNotice}</summary>
           {body}
         </details>
-      </article>
-    );
+      </>
+    ));
   }
 
   const error = state.phase === "reading" ? state.error : undefined;
   const ready = state.phase === "reading" && state.checked;
-  return (
-    <article className={`${styles.notice} ${own.narrow}`} aria-labelledby="zadatak">
-      <header className={own.hero}>
-        <p className={own.eyebrow}>{noticeText.eyebrow}</p>
-        <h1 id="zadatak">{noticeText.heroBefore} <em>{noticeText.heroAccent}</em></h1>
-      </header>
+  return frame(noticeText.eyebrow, noticeText.heroBefore, noticeText.heroAccent, (
+    <>
       {lead}
       {note ? <p className={styles.window} role="status">{note}</p> : null}
+      {extras}
       {error === "stale" ? <p className={styles.window} role="status">{s.staleTag.replace("{version}", String(view.versionNo))}</p> : null}
       {view.previousVersion ? <NoticeChanges previous={view.previousVersion} current={view} time={time} /> : null}
       {body}
@@ -259,6 +267,6 @@ export default function HostNotice({ view, timing, editorHref, backHref, onReloa
         {error === "stale" ? <button className="btn" type="button" onClick={onReload}>{s.reload}</button> : null}
         {error === "forbidden" ? <p><a href={backHref}>{s.backFromForbidden}</a></p> : null}
       </form>
-    </article>
-  );
+    </>
+  ));
 }

@@ -10,7 +10,7 @@ const e = (over: Partial<ActionLogEntry>): ActionLogEntry => ({ ...base, ...over
 
 describe("actorOf", () => {
   it("shows name with role, role alone without a name, and never a stand-in name", () => {
-    expect(actorOf(e({ actorName: { givenName: "Ana", familyName: "Izmišljena" } }))).toBe("Ana Izmišljena (nastavnik)");
+    expect(actorOf(e({ actorName: { givenName: "Ana", familyName: "Ogledna" } }))).toBe("Ana Ogledna (nastavnik)");
     expect(actorOf(e({}))).toBe("nastavnik");
     expect(actorOf(e({ actorRole: null }))).toBe("Nepoznato");
   });

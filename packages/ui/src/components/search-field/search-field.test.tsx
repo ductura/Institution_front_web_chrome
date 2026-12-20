@@ -176,6 +176,20 @@ describe("SearchField", () => {
     expect(host!.querySelector('[role="listbox"]')).toBeNull();
   });
 
+  it("keeps the active suggestion visible when arrows wrap, without moving input focus", () => {
+    mount(<Page withPanel />);
+    act(() => input().focus());
+    const first = options()[0]!;
+    const last = options()[2]!;
+    first.scrollIntoView = vi.fn();
+    last.scrollIntoView = vi.fn();
+    key("ArrowUp");
+    expect(last.scrollIntoView).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    key("ArrowDown");
+    expect(first.scrollIntoView).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(input());
+  });
+
   it("with no hit the panel says so and offers one quiet action; choosing it closes the panel", () => {
     const onAction = vi.fn();
     mount(<Page withPanel emptyText="Nema kolegija." emptyAction={{ label: "Upiši ga kodom", onSelect: onAction }} />);
@@ -190,13 +204,15 @@ describe("SearchField", () => {
   });
 
   it("the action is not drawn while there are hits, and Escape in the panel returns to the field", async () => {
-    mount(<Page withPanel emptyText="Nema." emptyAction={{ label: "Upiši ga kodom", onSelect: () => undefined }} />);
+    const parentKey = vi.fn();
+    mount(<div onKeyDown={parentKey}><Page withPanel emptyText="Nema." emptyAction={{ label: "Upiši ga kodom", onSelect: () => undefined }} /></div>);
     type("analiza");
     expect(host!.querySelector("button[class*=emptyAction]")).toBeNull();
     type("zzz");
     const action = host!.querySelector<HTMLButtonElement>("button[class*=emptyAction]")!;
     action.focus();
     key("Escape", action);
+    expect(parentKey).not.toHaveBeenCalled();
     expect(host!.querySelector("button[class*=emptyAction]")).toBeNull();
     expect(document.activeElement).toBe(input());
     type("zzzz");
@@ -220,4 +236,28 @@ describe("SearchField", () => {
     type("a");
     expect(await check()).toEqual([]);
   });
+});
+
+it("repositions floating suggestions as the phone keyboard opens and closes", () => {
+  const viewport = Object.assign(new EventTarget(), { height: 720, offsetTop: 0 });
+  vi.stubGlobal("visualViewport", viewport);
+  vi.stubGlobal("innerWidth", 390);
+  try {
+    mount(<Page withPanel />);
+    const field = input().parentElement!;
+    Object.defineProperty(field, "offsetHeight", { value: 44 });
+    field.getBoundingClientRect = () => new DOMRect(0, 210, 320, 44);
+    act(() => input().focus());
+    const list = host!.querySelector<HTMLElement>('[role="listbox"]')!;
+    expect(list.hasAttribute("data-above")).toBe(false);
+    viewport.height = 310;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(list.hasAttribute("data-above")).toBe(true);
+    expect(list.style.getPropertyValue("--sf-space")).toBe("196px");
+    viewport.height = 720;
+    viewport.dispatchEvent(new Event("resize"));
+    expect(list.hasAttribute("data-above")).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

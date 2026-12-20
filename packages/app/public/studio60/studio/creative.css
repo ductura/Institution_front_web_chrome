@@ -1,0 +1,98 @@
+/* Shared local media, annotation and consultation tools */
+.d30 .dc-wrap {
+  align-items: start;
+  --dc-warm: #ebcb8c;
+  --dc-walnut: #272723;
+}
+.d30 .dc-wrap [hidden] {display: none !important}
+.d30 .dc-wrap :is(.d-stack,.d-field,.dc-rail,.dc-group,.dc-desk,.dc-inspector) {min-width: 0}
+.d30 .dc-wrap :is(.dc-where select,.d-field select,.d-field input,.d-field textarea) {min-width: 0;max-width: 100%;width: 100%;text-overflow: ellipsis}
+.d30 .dc-wrap .dc-where {align-items: end}
+.d30 .dc-where > div {flex: 1 1 170px;min-width: 0}
+.d30 .dc-where > .d-btn {flex: none;min-height: 39px}
+.d30 .dc-text {font: 400 clamp(18px,1.35vw,22px)/1.52 var(--serif);overflow-wrap: anywhere;max-height: 33dvh;overflow-y: auto}
+.d30 .dc-pre {white-space: pre-wrap;overflow-wrap: anywhere}
+.d30 .dc-message {overflow-wrap: anywhere}
+.d30 .dc-wrap audio {display: block;width: 100%;min-width: 0;height: 42px;border-radius: 22px}
+.d30 .dc-rec {border: 1px solid var(--line);border-radius: 13px;background: var(--dc-walnut);color: #fbf8f2;display: grid;grid-template-columns: minmax(0,1fr);gap: 14px;padding: 18px}
+.d30 .dc-meter {display: flex;align-items: center;gap: 13px}
+.d30 .dc-meter canvas {flex: 1;min-width: 0;height: 36px}
+.d30 .dc-meter output {font: 500 20px/1.2 var(--ui);font-variant-numeric: tabular-nums;color: var(--dc-warm);letter-spacing: .03em}
+.d30 .dc-mic {border-radius: 50%;background: #e8c67d21;color: var(--dc-warm);display: grid;place-items: center;flex: none;width: 43px;height: 43px}
+.d30 .dc-on .dc-mic {background: #944539;color: #fff;box-shadow: 0 0 0 5px #b8533e26}
+.d30 .dc-on .dc-meter output {color: #ffcab1}
+.d30 .dc-rec #dcMsg {color: #e1ddd2;font: 400 13px/1.45 var(--ui)}
+.d30 .dc-rec .d-btn:is(.soft,.quiet) {background: #ffffff0b;border-color: #ffffff36;color: #faf8f3}
+.d30 .dc-rec .d-btn:is(.soft,.quiet):hover {background: #ffffff21}
+.d30 .dc-rec .d-btn.primary {background: var(--dc-warm);color: #282219;border-color: transparent}
+.d30 .dc-rec .d-btn.primary:hover {background: #f1d8a4}
+.d30 .dc-rec .d-btn:disabled {opacity: .46}
+.d30 .dc-on .d-btn.primary {background: #f1bdab;color: #57241f}
+.d30 .dc-rec input[type=file] {display: none}
+
+.d30 .dc-draw.d-split {grid-template-columns: minmax(0,1.97fr) minmax(280px,1fr)}
+.d30 .dc-draw .dc-desk {padding: 14px;gap: 10px}
+.d30 .dc-sheetbox {border-radius: 10px;border: 1px solid #988c7450;box-shadow: 0 2px 6px #19140a08;max-width: 100%;overflow: auto;background: #fdfaf2;overscroll-behavior: contain}
+.d30 .dc-sheetbox .dc-sheet {max-width: none;display: block;width: 100%;height: auto;touch-action: none;user-select: none;-webkit-user-select: none;-webkit-touch-callout: none;cursor: crosshair;color: #24231f;flex-shrink: 0}
+.d30 .dc-sheetbox .dc-sheet.dc-move {cursor: default}
+.d30 .dc-sheetbox .dc-sheet.dc-pan,.d30 .dc-sheetbox .dc-sheet.dc-pan [data-card] {cursor: grab}
+.d30 .dc-bottom .d-btn[data-do=pan][aria-pressed=true] {color: var(--btn-text);background: var(--btn)}
+.d30 .dc-sheetbox .dc-sheet.dc-move [data-card] {cursor: grab;touch-action: none}
+.d30 .dc-sheetbox .dc-sheet.dc-move [data-card]:active {cursor: grabbing}
+.d30 .dc-sheetbox .dc-sheet [data-card]:focus {outline: none}
+.d30 .dc-sheetbox .dc-sheet [data-card]:is(:focus-visible,.dc-picked) .dc-face {stroke: #211d18;stroke-width: 3px;stroke-dasharray: 6 3}
+.d30 .dc-sheetbox .dc-sheet.dc-move [data-card]:hover .dc-face {stroke-width: 2.8px}
+.d30 .dc-sheetbox.dc-big {padding: 16px 25px;background: #c4bfae;max-height: 62dvh}
+.d30 .dc-sheetbox.dc-big .dc-sheet {width: 160%;min-width: 615px;box-shadow: 0 3px 13px #322b1c16}
+.d30 .dc-sheetbox.dc-big.dc-whiteboard .dc-sheet {min-width: 835px}
+.d30 .dc-tools,.d30 .dc-group,.d30 .dc-colors {display: flex;gap: 3px;align-items: center;flex-wrap: wrap}
+.d30 .dc-group .d-btn,.d30 .dc-bottom .d-btn {padding: 8px;min-height: 34px;font-size: 13px;gap: 5px}
+.d30 .dc-group .d-btn svg,.d30 .dc-bottom .d-btn svg {width: 16px;height: 16px}
+.d30 .dc-desk .dc-tools {gap: 7px;justify-content: space-between}
+.d30 .dc-tools .d-btn[aria-pressed=true] {background: var(--btn);color: var(--btn-text)}
+.d30 .dc-tools .dc-colors {gap: 2px}
+.d30 .dc-tools .dc-color {min-height: 0;width: 27px;height: 27px;box-sizing: border-box;border-radius: 50%;padding: 0;background: transparent;outline-offset: 3px;border: 1.5px solid transparent;display: grid;place-items: center}
+.d30 .dc-tools .dc-color::before {content: "";width: 17px;height: 17px;background: var(--pigment);border: 1px solid #dcc9a644;border-radius: 50%}
+.d30 .dc-tools .dc-color[aria-pressed=true] {border-color: var(--text)}
+.d30 .dc-bottom .d-row {gap: 1px}
+.d30 .dc-desk #dcHint {padding-inline: 5px;font-size: 13px}
+.d30 .dc-pin {display: flex;align-items: flex-start;gap: 10px}
+.d30 .dc-pin > b {border-radius: 50%;color: #fff;width: 24px;height: 24px;display: grid;place-items: center;flex: none;font: 600 12px/1 var(--ui)}
+.d30 .dc-pin > div {min-width: 0}
+.d30 .dc-history .d-btn {text-align: left;white-space: normal;overflow-wrap: anywhere;justify-content: flex-start;padding-inline: 0}
+.d30 .dc-history .d-btn svg {flex: none}
+.d30 .dc-wrap .dc-inspector {gap: 12px}
+.d30 .dc-inspector textarea {min-height: 82px;resize: vertical}
+@media (max-width: 940px){
+  .d30 .dc-draw.d-split {grid-template-columns: minmax(0,1fr)}
+  .d30 .dc-draw .dc-inspector {gap: 10px}
+}
+@media (max-width: 630px){
+  .d30 .dc-wrap .dc-desk {padding: 9px}
+  .d30 .dc-wrap .dc-rec {padding: 13px}
+  .d30 .dc-tools .d-btn,.d30 .dc-bottom .d-btn {min-height: 39px;gap: 4px;line-height: 1.2}
+  .d30 .dc-tools .dc-color {width: 34px;height: 34px}
+  .d30 .dc-tools .dc-color::before {width: 21px;height: 21px}
+  .d30 .dc-wrap .dc-sheetbox.dc-big {max-height: 49dvh}
+  .d30 .dc-wrap .dc-sheetbox.dc-big .dc-sheet {min-width: 530px}
+  .d30 .dc-wrap .dc-sheetbox.dc-whiteboard.dc-big .dc-sheet {min-width: 790px}
+  .d30 .dc-meter {gap: 10px}
+  .d30 .dc-meter output {font-size: 17px}
+}
+.d30 .dc-message:has([data-do=voiceActions]) {container: voice-card / inline-size}
+.d30 .dc-message .d-between:has([data-do=voiceActions]):not(:has([data-ask])) {flex-wrap: nowrap}
+.d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn:not([data-do=jump]) {flex: none}
+.d30 .dc-message [data-do=jump] span {overflow: hidden;white-space: nowrap;text-overflow: ellipsis}
+/* Let the caption and remove action retain their normal size when they fit.
+   Extend each touch target into the free space above and below the row. */
+@container voice-card (max-width: 352px) {
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn {position:relative;min-height:43px}
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn::after {content:"";position:absolute;inset:-2px 0}
+}
+@container voice-card (max-width: 310px) {
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) {gap: 5px}
+  .d30 .dc-message .d-between:has([data-do=voiceActions]) .d-btn {padding-inline: 3px;gap: 4px}
+}
+.d30 .dc-message [data-do=voiceActions][aria-expanded=true] svg {transform: rotate(180deg)}
+.d30 .dc-sharing {border-top: 1px solid var(--line);padding-top: 12px;gap: 8px}
+.d30 .dc-sharing .d-btn {min-height: 44px}

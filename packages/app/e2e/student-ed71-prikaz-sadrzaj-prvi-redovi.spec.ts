@@ -12,11 +12,11 @@ const PATH = `/aplikacija/student/radni-prostor/${ID}`;
 
 async function server(page: Page) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed71" },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" }, journalScope: "e".repeat(64), sessionTag: "izmisljena-oznaka-prijave-ed71" },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni seminar o starim mlinovima", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({
@@ -29,7 +29,18 @@ test.use({ viewport: { width: 1280, height: 900 } });
 test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi redovi opens Nacrt", async ({ page }) => {
   await server(page);
   const sent: string[] = [];
-  await page.goto(PATH);
+  // The empty sheet is seeded asynchronously. The first publication can still be blank.
+  // Wait for the template itself before checking that view controls cause no further writes.
+  const [initial] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      if (request.method() !== "PUT" || !new URL(response.url()).pathname.startsWith("/api/v1/live/")) return false;
+      const { nodes } = request.postDataJSON() as { nodes: { children?: unknown[] }[] };
+      return nodes.some(node => node.children?.length);
+    }),
+    page.goto(PATH),
+  ]);
+  expect(initial.status()).toBe(200);
   await expect(page.locator('.ProseMirror[contenteditable="true"]').first()).toBeVisible({ timeout: 20_000 });
   await skipGuide(page);
   page.on("request", (request) => { if (request.method() !== "GET" && request.url().includes("/api/")) sent.push(new URL(request.url()).pathname); });
@@ -58,5 +69,7 @@ test("ED-71: Sadržaj na listu shows and hides the contents on the sheet, Prvi r
   await clickBarTool(page, "view", /^Prikaz ›/u);
   await page.getByRole("menuitem", { name: "Prvi redovi" }).click();
   await expect(page.getByRole("button", { name: "Nacrt", pressed: true })).toBeVisible();
-  expect(sent.filter((path) => !path.includes("/evidence/"))).toEqual([]);
+  // The comments of the open work are read with a POST (collaboration.comments.post, action "list"; the refreshed
+  // contract extract now accepts it), which changes nothing: the check is that no view control writes.
+  expect(sent.filter((path) => !path.includes("/evidence/") && path !== "/api/v1/comments/list")).toEqual([]);
 });

@@ -1,9 +1,11 @@
 /* ED-CIJELI: "Literatura" and the notes on the sheet (prototype editor.css #bib, #bib .note, .fnl), under the text. */
+.bib, .fnl { overflow-wrap: anywhere; }
+
 .bib {
   margin-top: 2.4em;
   padding-top: 1.2em;
   border-top: 1px solid var(--rule);
-  font-family: var(--ff-display);
+  font-family: var(--ff-manuscript);
   font-size: 15.5px;
   line-height: 1.6;
 }
@@ -34,7 +36,7 @@
   margin-top: 2em;
   padding-top: 0.8em;
   border-top: 1px solid var(--rule);
-  font-family: var(--ff-display);
+  font-family: var(--ff-manuscript);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -45,4 +47,24 @@
 
 .fnl sup {
   color: var(--ink-3);
+}
+
+.returnNote {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+.returnNote sup { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.returnNote:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .returnNote { min-inline-size: 44px; min-block-size: 44px; }
+}
+@media print {
+  .returnNote { min-inline-size: 0; min-block-size: 0; }
+  .returnNote sup { text-decoration: none; }
 }

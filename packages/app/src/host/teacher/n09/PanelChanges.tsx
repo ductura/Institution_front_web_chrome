@@ -90,15 +90,17 @@ export function PanelChanges(props: ChangesProps) {
         {rows.map((g, i) => {
           const here = range.from + i === at;
           const where = [pm.paragraph(ordinalOf(g)), ...(g.session === null ? [] : [pm.session(g.session)])].join(", ");
+          const title = g.annotation ?? TITLE[g.kind];
+          const number = here && current !== null ? String(current) : pm.range(g.first, g.last);
           return (
             <li key={g.first} ref={here ? cardRef : undefined} className={`${panel.entry} ${here ? panel.current : ""}`} data-kind={g.kind}>
               <span className={panel.pin} aria-hidden="true"><PanelIcon name={ICON[g.kind]} /></span>
               <div className={panel.entryBody}>
                 <button type="button" className={panel.go} aria-current={here ? "step" : undefined}
-                  aria-label={pm.entryName(TITLE[g.kind], pm.paragraph(ordinalOf(g)), g.first, g.last)}
+                  aria-description={pm.entryName(title, where, g.first, g.last)}
                   onClick={() => props.onJump(g.first)}>
-                  <span className={panel.ename}><strong>{TITLE[g.kind]}</strong><small>{where}</small></span>
-                  <span className={panel.number}>{here && current !== null ? current : pm.range(g.first, g.last)}</span>
+                  <span className={panel.ename}><strong>{title}</strong>{" "}<small>{where}</small></span>{" "}
+                  <span className={panel.number}>{number}</span>
                 </button>
                 {here && current !== null && <Detail g={g} n={current} {...props} />}
               </div>
@@ -122,7 +124,7 @@ function Detail({ g, n, texts, peek, onPeek, onRepeat }: ChangesProps & { g: Cha
         <div className={`${panel.diff} ${long(g.inserted)}`}><span aria-hidden="true">{pm.insertedMark}</span><ins>{excerpt(g.inserted, LONG)}</ins></div>
       )}
       <div className={panel.actions}>
-        {marked(g.kind) && (
+        {(g.annotation !== undefined || marked(g.kind)) && (
           <button type="button" className={panel.small} aria-pressed={peek} aria-label={peek ? pm.afterLabel : pm.beforeLabel} onClick={() => onPeek(!peek)}>
             <PanelIcon name="compare" />{peek ? pm.after : pm.before}
           </button>

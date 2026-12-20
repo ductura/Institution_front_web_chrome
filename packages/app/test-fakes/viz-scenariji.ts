@@ -44,13 +44,13 @@ const SHORT: Names = {
   course: (k) => `Kolegij ${k}`,
   title: (n) => ["Lokalni mediji i izborna kampanja", "Javna rasprava o školskom kurikulu", "Esej o povjerenju u institucije"][n - 1]!,
   student: "Student A",
-  institution: "Izmišljeni fakultet",
+  institution: "Ogledni fakultet",
 };
 const LONGER: Names = {
   course: (k) => `Kolegij ${k}: ${LONG}`,
   title: (n) => `${LONG} (${n})`,
   student: "Studentica Ðurđica Šćepanović-Žigmundić Čakovečko-Međimurska",
-  institution: `Izmišljeni fakultet za čitanje, pisanje i đačke šaputavce ${LONG.slice(0, 40)}`,
+  institution: `Ogledni fakultet za čitanje, pisanje i đačke šaputavce ${LONG.slice(0, 40)}`,
 };
 
 const iso = (local: string) => new Date(local).toISOString();
@@ -180,6 +180,11 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
     return { operation, method: method.toUpperCase(), pattern, capture, names, params, vector: ranked[0], has204: responses !== undefined && "204" in responses };
   }).sort((a, b) => a.params - b.params);
   const own = podaci(scenarij);
+  const rhythm = new Map<string,boolean>();
+  const courseForTask = new Map<string,string>();
+  for (const course of teacherData(SHORT)["teacher.courses.get"].courses) {
+    for (const task of course.assignments) courseForTask.set(task.id, course.id);
+  }
   // PR-19: the submission of T1 keeps its state for the life of this server (one page).
   const t1 = scenarij === "prazno" ? undefined : predaja(vectors, { id: T1, dueAt: T1_ROK }, opcije.predaja ?? "predano", FIKSNI_DATUM);
   // NZ-18, PG-15: the teacher's reads joined to T1 and T2.
@@ -209,6 +214,9 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
             sessionTag: "c87c2b8c6e066e9f0b3ddbb338a2188630c0364f769518a616173518dc6c603f",
           });
       }
+      // OPER-PREKIDAC: the public read of the switch the entry screen waits for; in every scenario the app runs, so
+      // the entry screen leaves and the screen of the scenario (its loading and error states too) shows.
+      if (route.operation === "platform.app-state.get") return json({ state: "running", message: null, changedAt: null });
       if (role === null) return json({ code: "unauthenticated" }, 401);
       if (route.operation === "profile.interface-locale.get") return json({ locale: null });
       if (route.operation === "platform.status.get") return json(STATUS);
@@ -216,9 +224,30 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       if (scenarij === "greska") return json({ code: "unavailable" }, 503);
       const ids = Object.fromEntries(route.names.map((name, i) => [name, decodeURIComponent(route.capture.exec(pathname)?.[i + 1] ?? "")]));
       const sent = parse(requestBody);
+      // Each demo session owns its course preferences and optional task overrides.
+      if (role === "teacher" && /^teacher\.(course-)?input-rhythm\.(get|put|delete)$/.test(route.operation)) {
+        const assignment = ids.assignmentId;
+        const course = ids.courseId ?? (assignment ? courseForTask.get(assignment) : undefined);
+        const key = assignment ?? course;
+        if (!key) return json({ code: "not_found" }, 404);
+        if (route.method === "PUT") {
+          if (!sent || typeof sent !== "object" || !("enabled" in sent) || typeof sent.enabled !== "boolean") {
+            return json({ code: "invalid_input" }, 422);
+          }
+          rhythm.set(key, sent.enabled);
+        }
+        if (route.method === "DELETE") rhythm.delete(key);
+        const override = assignment && rhythm.has(assignment);
+        return json({
+          enabled: rhythm.get(key) ?? (course ? rhythm.get(course) : undefined) ?? false,
+          source: override ? "assignment" : "course",
+          changedBy: { role: "teacher", name: "Ogledna Nastavnica" },
+          changedAt: new Date(FIKSNI_DATUM).toISOString(),
+        });
+      }
       const prototyped = proto?.(route.operation, ids, sent);
       if (prototyped !== undefined) return json(prototyped.body, prototyped.status);
-      const dynamic = t1?.(route.operation, ids.assignmentId, sent);
+      const dynamic = t1?.(route.operation, ids.assignmentId, sent, ids.documentId);
       if (dynamic !== undefined) return json(dynamic.body, dynamic.status);
       const mentored = mentor?.(route.operation, ids, sent);
       if (mentored !== undefined) return json(mentored.body, mentored.status);

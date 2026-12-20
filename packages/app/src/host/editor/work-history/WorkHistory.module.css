@@ -1,53 +1,54 @@
+/* ED-OGL-6 §8: the sample's `.preview` (editor.css) for the differences the student's history shows, only
+   under the editor look. VersionComparison and DiffView are shared with teacher screens and stay as they are there. */
+:global([data-editor-look]) .compare [role="group"] > p:not([aria-hidden]),
+:global([data-editor-look]) .preview {
+  margin-block: 12px;
+  padding: 15px;
+  border-radius: 10px;
+  background: #fdfcf8;
+  color: #282824;
+  font: 1.08rem/1.5 Newsreader, Georgia, serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+:global([data-editor-look]) .preview > :is(p, h3, h4, h5) { margin: 0 0 0.6em; font: inherit; letter-spacing: normal; }
+:global([data-editor-look]) .preview > :is(h3, h4, h5) { font-weight: 700; }
+:global([data-editor-look]) .preview > :last-child { margin-bottom: 0; }
+
+:global([data-editor-look]) .compare ins {
+  background: #66bd844d;
+  text-decoration: none;
+}
+
+:global([data-editor-look]) .compare del {
+  background: #da806b4d;
+}
+
+/* The sample's row list: package .entry rows, a hairline under each (from .entry itself). */
 .list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
 }
+.list li { margin: 0; padding: 0; }
 
-/* Prototype nf2.js 247: one row per version, a hairline between the rows. */
-.list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2, 8px);
-  padding: 4px 0;
-  border-top: 1px solid var(--rule);
-}
+/* The replay link is a .soft button drawn on an anchor. */
+.link { text-decoration: none; }
 
-.list li:first-child {
-  border-top: 0;
-}
+/* The sample's placeholder is muted, the app's default is full ink. */
+:global([data-editor-look]) .section input::placeholder { color: var(--muted); opacity: 0.75; }
 
-.row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2, 8px);
-  align-items: baseline;
-}
+.saveNote { margin: 10px 0 0; font-size: 13.68px; line-height: 1.52; }
 
-/* ED-PANEL-POVIJEST: "Spremi točku" stands apart from the list heading under it. */
-.save {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2, 8px);
-  margin-block-end: var(--space-4, 16px);
-}
+.section { display: block; margin: 0; }
 
-.section {
-  display: grid;
-  gap: var(--space-2, 8px);
-  margin-block-end: var(--space-4, 16px);
-}
-
-/* The prototype's .ptitle (editor.css 147): small uppercase heading. */
+/* The package's modal h3: plain, medium weight, 15px above and 8px below. */
 .section h3 {
-  margin: 0;
-  font-family: var(--ff-ui);
-  font-size: 12px;
+  margin: 15px 0 8px;
+  font-family: inherit;
+  font-size: 16.48px;
   font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--ink-3);
+  line-height: 1.48;
+  letter-spacing: normal;
 }

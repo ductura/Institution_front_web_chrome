@@ -1,31 +1,14 @@
 // Pure rules of "Pregled rada" (WEB-NUZ-PG; NF-5 PG-1, PG-4, PG-10). No network call here.
 // A fact the server does not give is left out or said as unavailable, never invented (B-6).
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 import { kindLabel } from "../../provenance/origin-model";
-import type { MatchRead } from "../../provenance/match-model";
-import { shareOfRevision } from "../../provenance/origin-model";
+import type { MatchCounts, MatchRead } from "../../provenance/match-model";
+import { shareOfBasis } from "../../provenance/origin-model";
 import { isSubmitted, stateLine, type Facts } from "../../n06/model";
-import type { ThresholdRow } from "../../n10/model";
+import { measuredLine, type ThresholdRow } from "../../n10/model";
 import { reviewMessages as t } from "./messages.hr";
 
-/** The view tabs, in the order of the prototype (`pregled`, PG_TABS). */
-export const TAB_IDS = ["tekst", "sazetak", "podrijetlo", "reprodukcija", "usporedba", "izjava"] as const;
-export type TabId = (typeof TAB_IDS)[number];
-export const DEFAULT_TAB: TabId = "tekst";
-export const TAB_PARAM = "kartica";
-
-const isTab = (value: string | null): value is TabId => value !== null && (TAB_IDS as readonly string[]).includes(value);
-
-/** The tab named in the address (`?kartica=…`); the text tab for anything else. */
-export function tabOf(search: string): TabId {
-  const value = new URLSearchParams(search).get(TAB_PARAM);
-  return isTab(value) ? value : DEFAULT_TAB;
-}
-
-/** `/nastavnik/rad/{id}/pregled?kartica=…`: previous and next work keep the open tab (PG-1). */
-export function reviewPath(workPath: string, tab: TabId): string {
-  return tab === DEFAULT_TAB ? `${workPath}/pregled` : `${workPath}/pregled?${TAB_PARAM}=${tab}`;
-}
+export {  type TabId, DEFAULT_TAB,  tabOf, reviewPath } from "./tabs";
 
 export const WORK_TYPES = {
   short_paper: "Kratki rad",
@@ -64,10 +47,10 @@ export function headingOf(h: Header): string {
 }
 
 /** The N-06 state line, with the deadline of the assignment when the receipt does not already name it. */
-export function stateOf(h: Header): string {
-  const line = stateLine(h.facts);
+export function stateOf(h: Header, stamp: Stamp = DEFAULT_STAMP): string {
+  const line = stateLine(h.facts, stamp);
   if (h.facts.receipt !== null && isSubmitted(h.facts)) return line;
-  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(formatDateTimeHr(h.context.dueAt))}`;
+  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(stamp.deadline(h.context.dueAt))}`;
 }
 
 /** PG-10: the grade stays in Merlin and Studomat; a practice assignment is not graded or exported. */
@@ -103,12 +86,13 @@ export function partOf<T>(outcome: Outcome<T>): Part<T> {
 }
 
 /** The match read of the provenance map as a part: "none" is a ready answer with no finding. */
-export function matchPart(read: MatchRead): Part<{ readonly percent: number; readonly findings: number; readonly conversations: number }> {
+export function matchPart(read: MatchRead): Part<{ readonly percent: number; readonly findings: number; readonly conversations: number; readonly counts?: MatchCounts }> {
   switch (read.kind) {
     case "none": return { kind: "ready", value: { percent: 0, findings: 0, conversations: 0 } };
     case "ready": return { kind: "ready", value: {
       percent: read.percent, findings: read.findings.length,
       conversations: new Set(read.findings.map((f) => f.conversationId)).size,
+      ...(read.counts === undefined ? {} : { counts: read.counts }),
     } };
     case "notFound": return { kind: "notGiven" };
     case "signedOut": return { kind: "signedOut" };
@@ -116,12 +100,21 @@ export function matchPart(read: MatchRead): Part<{ readonly percent: number; rea
   }
 }
 
-/** „Udio teksta koji se podudara: 4 % teksta ove verzije, nije dokaz autorstva”; null without a share. */
-export function matchShareLine(percent: number): string | null {
+/**
+ * „Udio teksta koji se podudara: 4 % svih zabilježenih unosa u radu, 120 od 3 000 znakova, nije dokaz autorstva”;
+ * the counts only when the answer has them (NF-NAS-6B); null without a share.
+ */
+export function matchShareLine(percent: number, counts?: MatchCounts): string | null {
   if (percent <= 0) return null;
-  return `${t.matchShare(shareOfRevision({ percent: Math.round(percent), codePoints: 1 }))}, ${t.notProof}`;
+  return `${t.matchShare(shareOfBasis({ percent, codePoints: counts?.characters ?? 1 }, counts?.basis))}, ${t.notProof}`;
 }
 
-/** „Uvezeno iz datoteke: za pregled”, in the closed order of the server rows. */
+/**
+ * „Uvezeno iz datoteke: za pregled, izmjereno 24 % prema pravilu 20 %, nije dokaz autorstva”, in the closed order of
+ * the server rows; X and Y only when the server sends them (NF-NAS-6B).
+ */
 export const ruleLines = (rows: readonly ThresholdRow[]): readonly string[] =>
-  rows.map((row) => `${kindLabel(row.origin)}: ${t.ruleState[row.state]}`);
+  rows.map((row) => {
+    const measured = measuredLine(row);
+    return `${kindLabel(row.origin)}: ${t.ruleState[row.state]}${measured === null ? "" : `, ${measured}`}`;
+  });

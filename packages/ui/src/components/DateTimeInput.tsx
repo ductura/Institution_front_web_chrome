@@ -174,7 +174,7 @@ export function DateTimeInput({
       value={text}
       placeholder={labels.placeholder}
       disabled={disabled}
-      aria-invalid={bad || rest["aria-invalid"] ? true : undefined}
+      aria-invalid={bad ? true : rest["aria-invalid"]}
       aria-describedby={[describedBy, formatId, bad ? errorId : undefined].filter(Boolean).join(" ")}
       onChange={onText}
       onBlur={leave}

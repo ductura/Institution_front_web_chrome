@@ -1,6 +1,8 @@
 "use client";
 
-import { Card, DataTable, PageFrame, formatDateTime, type DataTableColumn } from "@ductura/ui";
+import { useTableVisit } from "../../shared/useTableVisit";
+import { useReturnScroll } from "../../shared/return-state";
+import { Card, DataTable, PageFrame, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -8,6 +10,7 @@ import { goToSignIn } from "@/client/api";
 
 import { messagesHr as app } from "../../../../../../locales/hr.ts";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { DeniedState, LoadAlert } from "../../states/States";
 import { mentorWorkloadMessages as t } from "./messages.hr";
 import { nameText, type MentorLoad, type Workload } from "./model";
@@ -22,10 +25,13 @@ type Status = "loading" | "ready" | "signedOut" | "denied" | "unavailable";
  */
 export default function MentorWorkloadPage({ title = t.title }: { title?: string }) {
   const { base, role } = useHost();
+  const region = useRegion("hr");
   const [workload, setWorkload] = useState<Workload | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [attempt, setAttempt] = useState(0);
   const ticket = useRef(0);
+  useReturnScroll(status === "ready");
+  const tableVisit = useTableVisit("mentor-workload");
 
   useEffect(() => {
     const mine = ++ticket.current;
@@ -40,9 +46,9 @@ export default function MentorWorkloadPage({ title = t.title }: { title?: string
   }, [status, base]);
 
   const columns: DataTableColumn<MentorLoad>[] = [
-    { id: "mentor", header: t.colMentor, cell: (r) => nameText(r.name, t.unnamed), rowHeader: true },
+    { id: "mentor", sortValue: (r) => nameText(r.name, t.unnamed), header: t.colMentor, cell: (r) => nameText(r.name, t.unnamed), rowHeader: true },
     { id: "mentees", header: t.colMentees, cell: (r) => String(r.mentees) },
-    { id: "awaiting", header: t.colAwaiting, cell: (r) => String(r.awaitingReview) },
+    { id: "awaiting", header: t.colAwaiting, mobileSummaryLabel: t.awaitingShort, cell: (r) => String(r.awaitingReview) },
   ];
 
   // 401 goes to sign-in without text on the page; 403 is the shared "no access" state.
@@ -58,8 +64,11 @@ export default function MentorWorkloadPage({ title = t.title }: { title?: string
         {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
         {status === "ready" && workload !== null && (
           <>
-            <p>{t.asOf.replace("{when}", formatDateTime(workload.asOf, "hr"))}</p>
-            <DataTable caption={t.caption} columns={columns} rows={workload.mentors} rowKey={(r) => r.mentorId} empty={t.empty} />
+            <p>{t.asOf.replace("{when}", region.dateTime(workload.asOf))}</p>
+            <DataTable {...tableVisit} summaryColumn="awaiting"
+              searchText={(r) => nameText(r.name, t.unnamed)}
+              columnPicker={{ scope: "mentor-workload", optional: ["mentees"] }}
+              caption={t.caption} columns={columns} rows={workload.mentors} rowKey={(r) => r.mentorId} empty={t.empty} />
           </>
         )}
       </Card>

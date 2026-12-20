@@ -1,13 +1,15 @@
+// ED-OGL-3: the order is the sample's (bold, italic, Marker, cite, stash, copy, comment); the Marker button stands after italic in the host.
+// "U blok-citat" and "U fusnotu" left the bubble; they stay in the right-click menu and the palette.
 // ED-75: the bubble beside the selected text (prototype toolbar2.js `showBub`, #selBub). What it offers and
 // where it stands; the host reads the editor and runs the actions through the paths the rest of the editor
 // already uses (comments card, source list at the caret, quote, footnote, the left column's stash).
 
-/** The prototype shows nothing for less than three characters of selected text. */
-export const MIN_CHARS = 3;
-/** The prototype waits this long after the selection last moved. */
+/** ED-ODABIR-KRATKI: one letter is enough ("i", "na"); only a selection of spaces alone stays without the bubble. */
+export const MIN_CHARS = 1;
+/** Waits this long after the selection last moved; while a mouse button or a finger is down it waits for the release. */
 export const DELAY_MS = 350;
 
-export const BUBBLE_ACTIONS = ["comment", "cite", "toQuote", "toFootnote", "stash"] as const;
+export const BUBBLE_ACTIONS = ["bold", "italic", "cite", "stash", "clipboard", "comment"] as const;
 export type BubbleAction = (typeof BUBBLE_ACTIONS)[number];
 
 export type BubbleInput = {
@@ -23,7 +25,7 @@ export type BubbleInput = {
 /** The buttons, in the prototype's order, or null when the bubble stays hidden. */
 export function bubbleActions(input: BubbleInput): BubbleAction[] | null {
   if (!input.editable || input.text.trim().length < MIN_CHARS) return null;
-  return BUBBLE_ACTIONS.filter((a) => (a === "toQuote" ? !input.inQuote : a === "toFootnote" ? input.footnote : true));
+  return [...BUBBLE_ACTIONS];
 }
 
 export type Box = { readonly left: number; readonly top: number; readonly width: number; readonly bottom: number };

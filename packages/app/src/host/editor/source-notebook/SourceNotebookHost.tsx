@@ -9,6 +9,7 @@ import { requestRevealSection } from "@/components/editor/layout-prefs/reveal-se
 import { sourceNotebookHr as t } from "./messages.hr";
 import { onNoteFromProof, type NoteFromProof } from "@/components/editor/sources/proofs/note-from-proof";
 import { citationFromNote, findNotes, insertNotebookCitation, loadNotebook, type NotebookEntry } from "./notebook";
+import { onNotesChanged } from "../pdf-reader/notes-changed";
 import styles from "./SourceNotebook.module.css";
 
 type Form = { sourceId: string; noteId: string | null; draft: { quote: string; page: string; note: string } };
@@ -68,6 +69,9 @@ function NotebookNotes({ documentId, editor, sources, canInsert, seed }: Props &
     );
     return () => controller.abort();
   }, [documentId, workSources, attempt]);
+
+  // The PDF reader saved a note: read the list again.
+  useEffect(() => onNotesChanged(() => { setLoad(null); setLoadFailed(false); setAttempt((n) => n + 1); }), []);
 
   const insert = (entry: NotebookEntry) => {
     const tr = !editor.isDestroyed && editor.isEditable ? insertNotebookCitation(editor.state, entry) : null;

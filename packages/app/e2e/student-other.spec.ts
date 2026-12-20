@@ -3,14 +3,14 @@ import { expect, test, type Page } from "./fixtures/test";
 // HOST-S5: "Moji radovi", the access log and the replay in the host, with an invented /api/v1.
 const ID = "6e2f3a41-5b6c-4d7e-8f90-a1b2c3d4e5f6";
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d1e";
-const TITLE = "Izmišljeni esej o pčelarstvu";
+const TITLE = "Ogledni esej o pčelarstvu";
 
 async function student(page: Page, workState: "not_started" | "in_progress" | "submitted") {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
       { id: ID, title: TITLE, dueAt: "2099-12-15T22:59:00.000Z", noticeFirst: false },
     ] }] },
   }));
@@ -61,3 +61,45 @@ test("a 401 sends the student to AAI@EduHr, back to the access log", async ({ pa
   await expect(page).toHaveURL(/\/api\/v1\/auth\/login\?returnTo=/);
   expect(new URL(page.url()).searchParams.get("returnTo")).toBe(`/aplikacija/student/radni-prostor/${ID}/dnevnik-pristupa`);
 });
+
+const DRAFT = {
+  workId: "77777777-e555-4163-a561-1928b3a05161", assignmentId: ID, assignmentTitle: TITLE,
+  courseId: COURSE, courseName: "Ogledni kolegij", academicYear: "2026/2027",
+  dueAt: "2099-12-15T22:59:00.000Z", state: "in_progress", revision: 1, submittedAt: null, language: "hr",
+};
+
+test("a draft reads the student's own history, never a document named in the URL", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await student(page, "in_progress");
+  await page.route("**/api/v1/student/works", route => route.fulfill({ json: { works: [DRAFT] } }));
+  const posted: unknown[] = [];
+  await page.route("**/api/v1/evidence/replay", route => {
+    posted.push(route.request().postDataJSON());
+    return route.fulfill({ status: 404, json: { code: "not_found" } });
+  });
+  const mutations: string[] = [];
+  page.on("request", r => {
+    if (r.method() === "POST" && /\/(?:evidence\/open|start|commit)$/.test(r.url())) mutations.push(r.url());
+  });
+  await page.goto(`/aplikacija/student/radni-prostor/${ID}/reprodukcija?documentId=${COURSE}`);
+  await expect.poll(() => posted.length).toBeGreaterThan(0);
+  expect(posted).toEqual([ { documentId: DRAFT.workId, from: 0 } ]);
+  expect(mutations).toEqual([]);
+});
+
+for (const [label, works] of [
+  ["ambiguous", [DRAFT, { ...DRAFT, workId: COURSE }]],
+  ["foreign", [{ ...DRAFT, assignmentId: COURSE }]],
+  ["changed notice", [{ ...DRAFT, noticeChangedSinceSeen: true }]],
+  ["now submitted", [{ ...DRAFT, state: "submitted", submittedAt: "2026-03-10T12:00:00.000Z" }]],
+] as const) {
+  test(`replay refuses a draft with a ${label} work response`, async ({ page }) => {
+    await student(page, "in_progress");
+    let requested = false;
+    await page.route("**/api/v1/student/works", route => route.fulfill({ json: { works } }));
+    await page.route("**/api/v1/evidence/replay", route => { requested = true; return route.abort(); });
+    await page.goto(`/aplikacija/student/radni-prostor/${ID}/reprodukcija`);
+    await expect(page.getByText("Reprodukcija se trenutačno ne može učitati.")).toBeVisible();
+    expect(requested).toBe(false);
+  });
+}

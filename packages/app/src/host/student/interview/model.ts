@@ -1,5 +1,5 @@
 // Rules of the student's interview page (WEB-1531), kept apart from React so they are tested directly.
-import { formatDate, formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { interviewMessages as text } from "./messages.hr";
 import { EXPLANATION_MAX_CHARS, NOTE_FORMATS, NOTE_MAX_BYTES, NOTE_NAME_MAX, type InterviewPort, type InterviewQuestion, type InterviewRead, type InterviewWrite } from "./port";
 
@@ -19,11 +19,11 @@ export function explanationError(value: string): string | null {
 }
 
 /** A date and time of the server (ISO) or a day (YYYY-MM-DD) as the page shows it. */
-export function shownDate(value: string): string {
+export function shownDate(value: string, stamp: Stamp = DEFAULT_STAMP): string {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
   const date = new Date(day ? `${value}T12:00:00Z` : value);
   if (Number.isNaN(date.getTime())) return value;
-  return day ? formatDate(date, "hr") : formatDateTime(date, "hr");
+  return day ? stamp.date(date) : stamp.dateTime(date);
 }
 
 /** Error line for a refused note, or null when it may be sent. */
@@ -69,8 +69,6 @@ export function afterAttach(read: Extract<InterviewRead, { kind: "ready" }>, res
   if (result.kind === "held") return { read, message: text.noteHeld, saved: false };
   return { read, message: result.kind === "rejected" ? text.noteRejected : text.noteFailed, saved: false };
 }
-
-export function isInvited(read: InterviewRead): boolean { return read.kind === "ready"; }
 
 /**
  * The page after a send: an explanation counts as sent only with the server's confirmation, and then it is

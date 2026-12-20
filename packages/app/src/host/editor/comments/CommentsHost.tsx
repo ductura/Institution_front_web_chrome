@@ -7,26 +7,35 @@
 // session ends, here or in another tab, no thread or typed reply stays on screen (F-093). A
 // submitted work is read only. Without an editor (the submitted view) no place is claimed.
 import type { Node as PmNode } from "@tiptap/pm/model";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { EditorEvents } from "@tiptap/core";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { StudentPortfolio } from "../../student/portfolio/PortfolioReflections";
+import { StudentAudio } from "../../studio-audio/StudentAudio";
+import { evidencePosition } from "../../defence";
 import { watchSessionEnd, type SessionWatch } from "@/client/session-end";
 import type { SessionMark } from "@/client/session-marks";
 import { ANCHOR_QUOTE_MAX, createTextAnchor, isTextAnchorInput, type TextAnchor } from "../../../../../editor-core/src/document/collaboration/index.ts";
 import { anchorRange } from "../../../../../editor-core/src/editor/comment-anchor.ts";
 import { NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/interop.ts";
+import { canonicalizeJcs } from "../../../../../editor-core/src/document/forensics/jcs.ts";
 import type { HostSectionContext } from "../../../../../../src/components/editor/EditorPageWork.tsx";
+import { useLocalIsolatedEditIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
+import type { IsolatedEdit, IsolatedEditContext } from "../../../../../../src/components/editor/isolated-edit.ts";
 
 import { SuggestionCard, acceptanceTransaction, editorSuggestionsHr, planAcceptance, type ActionOutcome, type Decision, type Suggestion } from "../../../../../../src/components/editor/suggestions/index.ts";
 
 import { useSettledDoc } from "../../../../../../src/components/editor/use-editor-read.ts";
-import { useChapterScope } from "./chapter-scope";
+import { chapterNameAt, useChapterScope } from "./chapter-scope";
 import { CommentsPanel } from "./CommentsPanel";
 import styles from "./comments.module.css";
 import { commentsHr as t } from "./messages.hr";
 import type { Comment, Place, Selection } from "./model";
 import { readMyChanges } from "./my-changes";
+import { feedKey, type StudentFeed, type PanelSnapshot } from "./student-feed";
 import { commentsPort } from "./port";
-import { decideProposal, readProposals, type ProposalsRead } from "./suggestions-port";
+import { acceptProposal, rejectProposal, readProposals, type AcceptedProposal, type ProposalsRead } from "./suggestions-port";
+import { expectedAcceptance, matchesAcceptance } from "./suggestion-acceptance";
 import { browserSeenStorage, readSeen, writeSeen } from "./seen-store";
 
 type Editor = NonNullable<HostSectionContext["editor"]>;
@@ -45,7 +54,7 @@ type Editor = NonNullable<HostSectionContext["editor"]>;
 export async function decideSuggestion(
   editorRef: { readonly current: Editor | null },
   s: Pick<Suggestion, "id" | "replacement"> & { readonly anchor: Suggestion["anchor"] | null }, decision: Decision, submitted: boolean,
-  current: () => boolean, changed: () => void,
+  current: () => boolean, changed: () => void, isolated: IsolatedEdit | null = null,
 ): Promise<ActionOutcome> {
   if (decision === "withdraw" || submitted || !current()) return "forbidden";
   const editor = liveOf(editorRef);
@@ -55,19 +64,84 @@ export async function decideSuggestion(
     if (!anchor) return "invalid";
     const plan = editor ? planAcceptance(editor.state.doc, { anchor, replacement }) : null;
     if (!editor || !plan) return "invalid";
-    const out = await decideProposal(s.id, "accept");
-    if (out === "ok") {
-      // The student may have kept typing while the server answered: the place is found again in the
-      // text as it is now, never reused from before. Not found any more: the text stays as it is.
-      const now = current() && !editor.isDestroyed ? planAcceptance(editor.state.doc, { anchor, replacement }) : null;
-      if (now) editor.view.dispatch(acceptanceTransaction(editor.state, now, s.id));
-      changed();
-      return now || !current() || editor.isDestroyed ? "ok" : "conflict";
-    }
-    if (out === "conflict") changed();
-    return out;
+    if (!isolated) return "unavailable";
+    let accepted = false;
+    let applied = false;
+    const attempt: { current?: { doc: PmNode; boundary: string; expected: AcceptedProposal;
+      response: ReturnType<typeof acceptProposal>; resume: IsolatedEditContext["resume"] } } = {};
+    // Keep an edit followed by Undo distinct from an untouched document. The original
+    // isolation's deadline still releases the editor and permanently cancels its context.
+    let edited = false;
+    const observe = ({ transaction, appendedTransactions }: EditorEvents["transaction"]) => {
+      if (attempt.current && [transaction, ...appendedTransactions].some((tr) => tr.docChanged)) edited = true;
+    };
+    editor.on("transaction", observe);
+    try {
+      let result = await isolated.run<ActionOutcome>(async (context) => {
+        if (!current()) return "signedOut";
+        if (!context.current() || context.editor !== editorRef.current) return "conflict";
+        const doc = context.editor.state.doc;
+        const exactPlan = planAcceptance(doc, { anchor, replacement });
+        if (!exactPlan) return "invalid";
+        const tr = acceptanceTransaction(context.editor.state, exactPlan, s.id);
+        const after = context.project(tr);
+        if (!after) return "invalid";
+        const expected = await expectedAcceptance(context.before.document, after, doc, exactPlan, { id: s.id, anchor, replacement });
+        if (!current()) return "signedOut";
+        if (!expected || !context.current()) return "conflict";
+        const boundary = canonicalizeJcs(context.before);
+        const response = acceptProposal(s.id);
+        attempt.current = { doc, boundary, expected, response, resume: context.resume };
+        const out = await response;
+        if (out.kind !== "ok") return out.kind;
+        accepted = true;
+        if (!current()) return "signedOut";
+        // The returned bytes and metadata must describe only the held transaction.
+        // A late answer, a different base or any unrelated edit changes nothing.
+        if (!context.current() || context.editor !== editorRef.current || context.editor.state.doc !== doc ||
+            !matchesAcceptance(out.accepted, expected)) return "conflict";
+        applied = context.apply(tr);
+        return applied ? "ok" : "conflict";
+      }, { publishBefore: true });
+      let lateOutcome: ActionOutcome | null = null;
+      const original = attempt.current;
+      if (result.kind === "unavailable" && !result.applied && original) {
+        // The server may have committed its one decision before the response was delayed.
+        // Await that same response, never another POST or an inference from the list state.
+        const answer = await original.response;
+        if (answer.kind === "ok") accepted = true;
+        if (!current()) lateOutcome = "signedOut";
+        else if (answer.kind !== "ok") lateOutcome = answer.kind;
+        else if (edited || editorRef.current !== editor || editor.isDestroyed || editor.state.doc !== original.doc ||
+            !matchesAcceptance(answer.accepted, original.expected)) lateOutcome = "conflict";
+        else result = await original.resume<ActionOutcome>(async (context) => {
+          if (!current()) return "signedOut";
+          if (!context.current() || edited || context.editor !== editor || editorRef.current !== editor ||
+              context.editor.state.doc !== original.doc || canonicalizeJcs(context.before) !== original.boundary) return "conflict";
+          const exactPlan = planAcceptance(context.editor.state.doc, { anchor, replacement });
+          if (!exactPlan) return "invalid";
+          const tr = acceptanceTransaction(context.editor.state, exactPlan, s.id);
+          const after = context.project(tr);
+          if (!after) return "invalid";
+          const expected = await expectedAcceptance(context.before.document, after, context.editor.state.doc, exactPlan, { id: s.id, anchor, replacement });
+          if (!current()) return "signedOut";
+          if (!context.current() || edited || editorRef.current !== editor || !expected ||
+              !matchesAcceptance(answer.accepted, expected)) return "conflict";
+          applied = context.apply(tr);
+          return applied ? "ok" : "conflict";
+        }, () => current() && !edited && editorRef.current === editor && !editor.isDestroyed);
+      }
+      const out: ActionOutcome = lateOutcome ?? (result.kind === "confirmed" || result.kind === "unchanged" ? result.value
+        : result.kind === "pending" ? "pending"
+        : result.kind === "signedOut" ? "signedOut" : result.applied ? "pending" : result.kind);
+      if (accepted || out === "conflict") changed();
+      return out;
+    } catch {
+      if (accepted) changed();
+      return applied ? "pending" : "unavailable";
+    } finally { editor.off("transaction", observe); }
   }
-  const out = await decideProposal(s.id, "reject");
+  const out = await rejectProposal(s.id);
   if (out === "ok" || out === "conflict") changed();
   return out;
 }
@@ -75,11 +149,13 @@ export async function decideSuggestion(
 /** The message a decision ends with, as the proposal card words it. */
 export function decisionMessage(decision: "accept" | "reject", out: ActionOutcome): string {
   if (out === "ok") return decision === "accept" ? editorSuggestionsHr.toast.accepted : editorSuggestionsHr.toast.rejected;
+  if (out === "pending") return editorSuggestionsHr.toast.pending;
   return out === "invalid" && decision === "accept" ? editorSuggestionsHr.notPlaced : editorSuggestionsHr.errors[out];
 }
 
-function Proposals({ editorRef, documentId, submitted, current, linked }: {
+function Proposals({ editorRef, documentId, submitted, current, linked, isolated }: {
   editorRef: { readonly current: Editor | null }; documentId: string; submitted: boolean; current: () => boolean;
+  isolated: IsolatedEdit | null;
   /** Suggestions already shown with their comment (ED-D-PRIJEDLOG): not repeated here. */
   linked: ReadonlySet<string>;
 }) {
@@ -92,7 +168,7 @@ function Proposals({ editorRef, documentId, submitted, current, linked }: {
   }, [documentId, current]);
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, [load]);
 
-  const decide = (s: Suggestion, decision: Decision) => decideSuggestion(editorRef, s, decision, submitted, current, () => void load());
+  const decide = (s: Suggestion, decision: Decision) => decideSuggestion(editorRef, s, decision, submitted, current, () => void load(), isolated);
 
   if (!loaded) return <p role="status" className={styles.muted}>{t.proposalsLoading}</p>;
   if (read.kind === "signedOut") return null;
@@ -132,18 +208,20 @@ export function anchorAt(doc: PmNode, place: Place): TextAnchor | null {
 
 const liveOf = (ref: { readonly current: Editor | null }): Editor | null => (ref.current && !ref.current.isDestroyed ? ref.current : null);
 
-export function CommentsHost(props: { editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
-  return <SessionComments key={props.session?.tag ?? ""} {...props} />;
+export function CommentsHost(props: { feed?: StudentFeed; replayHref?: string; editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean }) {
+  return <SessionComments key={feedKey(props.documentId, props.session)} {...props} />;
 }
 
-function SessionComments({ editor, documentId, session, submitted, signedOut = false }: {
+function SessionComments({ feed, replayHref, editor, documentId, session, submitted, signedOut = false }: {
+  feed?: StudentFeed; replayHref?: string;
   editor: Editor | null; documentId: string; session: SessionMark | null; submitted: boolean; signedOut?: boolean;
 }) {
+  const isolated = useLocalIsolatedEditIfAny();
   const [ended, setEnded] = useState(false);
   const watchRef = useRef<SessionWatch | null>(null);
   const tag = session?.tag ?? null;
   const at = session?.at ?? 0;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const watch = watchSessionEnd(tag === null ? null : { tag, at }, () => setEnded(true));
     watchRef.current = watch;
     return () => { watch.close(); if (watchRef.current === watch) watchRef.current = null; };
@@ -151,7 +229,7 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   const stopped = ended || signedOut;
   const stoppedRef = useRef(stopped);
   stoppedRef.current = stopped;
-  const current = useCallback(() => !stoppedRef.current && !(watchRef.current?.ended() ?? false), []);
+  const current = useCallback(() => !stoppedRef.current && watchRef.current !== null && !watchRef.current.ended(), []);
 
   const editorRef = useRef(editor);
   editorRef.current = editor;
@@ -163,6 +241,23 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     anchorFor: (place) => { const e = live(); return e ? anchorAt(e.state.doc, place) : null; },
   }), [current]);
 
+  const key = feedKey(documentId, session);
+  const replyMemory = useMemo(() => feed && !submitted && !stopped ? {
+    read: () => feed.readReplies(key),
+    save: (values: ReturnType<StudentFeed["readReplies"]>) => feed.keepReplies(key, values),
+  } : undefined, [feed, key, stopped, submitted]);
+  useLayoutEffect(() => {
+    if (submitted || stopped) feed?.clearReplies();
+  }, [feed, submitted, stopped]);
+  const publish = useCallback((load: PanelSnapshot["load"], refresh: () => void) => {
+    feed?.publish({ key, load, refresh, anchorOf: port.anchorOf, onSessionEnd: () => setEnded(true) });
+  }, [feed, key, port]);
+  useLayoutEffect(() => {
+    if (!feed) return;
+    if (stopped) publish({ kind: "signedOut" }, () => {});
+    return () => feed.publish(null);
+  }, [feed, publish, stopped]);
+
   // Read again once typing pauses: every comment is placed against the whole work (Daniel 7. 12.: letters lagged).
   const doc = useSettledDoc(editor);
   const projectPlace = useMemo(() => {
@@ -170,13 +265,37 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     return (place: Place) => port.projectPlace(place, locate);
   }, [doc, port]);
 
+  const matchesSelection = useCallback((place: Place) => {
+    const current = liveOf(editorRef)?.state.doc;
+    return !!current && place.from >= 0 && place.to <= current.content.size &&
+      current.textBetween(place.from, place.to, " ") === place.quote;
+  }, []);
   const selection = useCallback((): Selection | null => {
     const e = liveOf(editorRef);
     if (!e || submitted) return null;
     const { from, to, $from, $to } = e.state.selection;
-    return { from, to, quote: e.state.doc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock };
+    const selectionDoc = e.state.doc;
+    return { from, to, quote: selectionDoc.textBetween(from, to, " "), at: Date.now(), sameParagraph: $from.sameParent($to) && $from.parent.isTextblock,
+      evidencePosition: () => evidencePosition(selectionDoc, from, to) };
   }, [submitted]);
+  // Recheck both passages in the live editor before attaching or sending a quote.
+  const examplePosition = useCallback((selected: Place, source: Place) => {
+    const doc = liveOf(editorRef)?.state.doc;
+    const anchor = port.anchorOf(source);
+    if (!doc || submitted || !anchor || selected.from < 0 || selected.to > doc.content.size ||
+      doc.textBetween(selected.from, selected.to, " ") !== selected.quote) return null;
+    const range = anchorRange(doc, anchor);
+    if (!range || doc.resolve(range.from).sameParent(doc.resolve(selected.from))) return null;
+    return evidencePosition(doc, selected.from, selected.to);
+  }, [port, submitted]);
   const docSize = useCallback(() => liveOf(editorRef)?.state.doc.content.size ?? 0, []);
+  const paragraphOf = useCallback((place: Place): string | null => {
+    if (!doc || submitted || place.lost || place.from < 0 || place.from >= place.to || place.to > doc.content.size) return null;
+    const anchor = port.anchorOf(place);
+    const start = doc.resolve(place.from);
+    return anchor && start.sameParent(doc.resolve(place.to)) && start.parent.type.name === "paragraph"
+      && start.parent.attrs[NODE_ID_ATTRIBUTE] === anchor.nodeId ? anchor.nodeId : null;
+  }, [doc, port, submitted]);
   const onJump = useCallback((place: Place) => {
     const e = liveOf(editorRef);
     if (!e) return;
@@ -190,6 +309,8 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
   // The list projects each place against this same document snapshot.
   const currentText = useCallback((range: Place): string | null =>
     doc && !range.lost ? doc.textBetween(range.from, range.to, " ") : null, [doc]);
+  // STUD-4: the heading a comment's place lies under, for the Mentor card's head.
+  const chapterOf = useCallback((range: Place): string | null => (doc ? chapterNameAt(doc, range.from) : null), [doc]);
   const onSessionEnd = useCallback(() => setEnded(true), []);
   // ED-97: the chapter under the cursor, for "Ovo poglavlje"; without an editor the card has no scope.
   const chapter = useChapterScope(editor);
@@ -213,20 +334,24 @@ function SessionComments({ editor, documentId, session, submitted, signedOut = f
     if (!c.suggestion) return decisionMessage(decision, "conflict");
     // Without a place an acceptance asks nothing (decideSuggestion); a rejection still goes to the server.
     const anchor = port.anchorOf(c.place);
-    const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {});
+    const out = await decideSuggestion(editorRef, { id: c.suggestion.id, anchor, replacement: c.suggestion.text }, decision, submitted, current, () => {}, isolated);
     if (out === "signedOut") setEnded(true);
     return decisionMessage(decision, out);
-  }, [port, submitted, current]);
+  }, [port, submitted, current, isolated]);
 
   if (stopped) return <p role="status" className={styles.muted}>{t.signedOut}</p>;
   return (
     <>
       {submitted && <p className={styles.muted}>{t.submittedNote}</p>}
-      <CommentsPanel workId={documentId} role="student" submitted={submitted} port={port} selection={selection} docSize={docSize} currentText={currentText}
+      <CommentsPanel key={submitted ? "submitted" : "writing"} replyMemory={replyMemory} onLoad={feed ? publish : undefined} replayHref={editor?.isEditable && !submitted ? replayHref : undefined} paragraphOf={paragraphOf} workId={documentId} role="student" submitted={submitted} port={port} matchesSelection={matchesSelection} selection={selection} examplePosition={examplePosition} docSize={docSize} currentText={currentText} chapterOf={chapterOf}
         seen={seen} onJump={onJump} onSessionEnd={onSessionEnd} onSeen={onSeen} changes={readMyChanges} projectPlace={projectPlace}
         anchorView={() => liveOf(editorRef)?.view ?? null}
         chapter={editor ? chapter : undefined} onSuggestion={editor ? onSuggestion : undefined} onLinked={onLinked} />
-      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} />
+      <div className={styles.actions}>
+        <StudentAudio documentId={documentId} current={current} onSessionEnd={onSessionEnd} />
+        <StudentPortfolio replayHref={editor?.isEditable && !submitted ? replayHref : undefined} documentId={documentId} current={current} onSessionEnd={onSessionEnd} selection={selection} />
+      </div>
+      <Proposals editorRef={editorRef} documentId={documentId} submitted={submitted} current={current} linked={linked} isolated={isolated} />
     </>
   );
 }

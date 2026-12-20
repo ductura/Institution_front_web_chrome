@@ -1,0 +1,77 @@
+// Interface text of "Obavijesti fakultetu" (NF-A-OBAVIJEST-WEB). A notice is plain text from the administrator to a
+// group of the institution; the page never says who read it and never promises a number the server has not given.
+import type { DraftProblem } from "./announcements";
+
+export const announcementMessages = {
+  title: "Obavijesti",
+  lead: "Sastavite obavijest za nastavnike, studente, godinu studija ili jedan kolegij ustanove. Primatelji je vide u svojim obavijestima u aplikaciji.",
+  denied: "Slanje obavijesti ustanove namijenjeno je administratorima ustanove.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.",
+  deniedAnswer: "Poslužitelj ne dopušta slanje obavijesti ovom računu.",
+  loading: "Učitavanje…",
+
+  composeTitle: "Nova obavijest",
+  audienceLabel: "Primatelji",
+  audiences: {
+    teachers: "Svi nastavnici ustanove",
+    students: "Svi studenti ustanove",
+    study_year: "Studenti jedne godine studija",
+    course: "Studenti jednog kolegija",
+  },
+  studyYearLabel: "Godina studija",
+  studyYearOption: (year: number) => `${year}. godina`,
+  studyYearPlaceholder: "Odaberite godinu studija",
+  courseLabel: "Kolegij",
+  coursePlaceholder: "Odaberite kolegij",
+  courseYearNote: (year: string) => `Kolegiji akademske godine ${year}.`,
+  courseLoading: "Učitavanje kolegija…",
+  courseError: "Popis kolegija trenutačno nije dostupan.",
+  courseNone: "Ustanova u najnovijoj akademskoj godini nema kolegija.",
+  courseRetry: "Pokušaj ponovno",
+  titleLabel: "Naslov",
+  titleHint: (used: number, max: number) => `${used} od ${max} znakova.`,
+  bodyLabel: "Tekst obavijesti",
+  bodyHint: (used: number, max: number) => `${used} od ${max} znakova. Samo običan tekst.`,
+
+  previewTitle: "Pregled",
+  previewEmpty: "Pregled se prikazuje kad odaberete primatelje i upišete naslov i tekst.",
+  previewTo: "Primatelji",
+  previewSubject: "Naslov",
+  previewText: "Tekst",
+  previewCount: "Broj primatelja",
+  previewCountUnknown: "Poslužitelj broj primatelja javlja tek nakon slanja.",
+  previewCourseStudents: (count: number) => `Na popisu kolegija upisano je studenata: ${count}. Točan broj primatelja javlja poslužitelj nakon slanja.`,
+
+  review: "Pregledaj i pošalji",
+  confirmTitle: "Poslati obavijest?",
+  confirmLead: "Obavijest se šalje odmah i ne može se opozvati ni uređivati.",
+  confirmSend: "Pošalji obavijest",
+  cancel: "Odustani",
+  sending: "Slanje…",
+
+  problems: {
+    audience: "Odaberite primatelje.",
+    titleEmpty: "Upišite naslov.",
+    titleLong: "Naslov je predug.",
+    bodyEmpty: "Upišite tekst obavijesti.",
+    bodyLong: "Tekst je predug.",
+    characters: "Tekst sadrži znakove koje poslužitelj ne prima.",
+  } satisfies Record<DraftProblem, string>,
+  invalid: "Poslužitelj nije prihvatio obavijest. Provjerite primatelje, naslov i tekst. Ništa nije poslano.",
+  unknown: "Nije poznato je li obavijest poslana. Prije ponovnog slanja provjerite s primateljima, da je ne pošaljete dvaput.",
+  sentTitle: "Obavijest je poslana",
+  sentCount: (recipients: number) => `Broj primatelja: ${recipients}.`,
+  sentEmail: (mails: number) => `Poslano e-poštom: ${mails}.`,
+
+  sentListTitle: "Poslano u ovoj sesiji",
+  sentListNote: "Poslužitelj ne daje popis ranije poslanih obavijesti, pa se ovdje vide samo obavijesti poslane otkad je ova stranica otvorena.",
+  sentEmpty: "U ovoj sesiji još nije poslana nijedna obavijest.",
+  sentTable: "Obavijesti poslane u ovoj sesiji",
+  colSentAt: "Poslano",
+  colAudience: "Primatelji",
+  colTitle: "Naslov",
+  colRecipients: "Primatelja",
+  colEmail: "E-pošta",
+  audienceSummary: (audience: "teachers" | "students" | "study_year" | "course", detail?: string) =>
+    detail === undefined ? announcementMessages.audiences[audience] : `${announcementMessages.audiences[audience]}: ${detail}`,
+} as const;

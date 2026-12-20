@@ -8,6 +8,14 @@ import { PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import ThesisOverviewRoute from "./routes";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
@@ -55,6 +63,21 @@ describe("Završni i diplomski radovi", () => {
     expect(text()).toContain("2 člana");
     expect(text()).not.toMatch(/ocjen/i);
     expect([...host!.querySelectorAll("th")].map((h) => h.textContent).join("|")).not.toMatch(/ocjen/i);
+  });
+
+  it("iz prazne faze vraća sve radove i fokus na odabir faze", async () => {
+    const calls = stub(({ url }) => Response.json({ works: url.searchParams.has("stage") ? [] : [work("a")], next: null }));
+    await mount();
+    const select = host!.querySelector("select") as HTMLSelectElement;
+    await act(async () => { select.value = "defended"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await settle();
+    button("Prikaži sve radove").focus();
+    await click("Prikaži sve radove");
+    expect(overview(calls).map((c) => c.url.searchParams.get("stage"))).toEqual([null, "defended", null]);
+    expect(select.value).toBe("");
+    expect(document.activeElement).toBe(select);
+    expect(rowsCount()).toBe(1);
+    expect(button("Prikaži sve radove")).toBeUndefined();
   });
 
   it("filtar šalje samo dopuštenu fazu", async () => {
@@ -109,6 +132,7 @@ describe("Završni i diplomski radovi", () => {
   it("prazan popis ustanove je zasebno stanje", async () => {
     stub(() => Response.json({ works: [], next: null }));
     await mount();
+    expect(button("Prikaži sve radove")).toBeUndefined();
     expect(text()).toContain("Ustanova još nema završnih ni diplomskih radova");
   });
 
@@ -136,7 +160,7 @@ describe("Završni i diplomski radovi", () => {
   it("datum obrane je s punim mjesecom i bez „·”", async () => {
     stub(() => Response.json({ works: [work("a", { defenseAt: "2026-12-14T09:30:00.000Z", stage: "defense_scheduled" })], next: null }));
     await mount();
-    expect(text()).toContain("14. prosinca 2026. u 10:30");
+    expect(text()).toContain("14.12.2026. u 10:30");
     expect(text()).not.toContain("·");
     expect(text()).not.toMatch(/14\. 12\./);
   });
@@ -188,6 +212,7 @@ describe("Završni i diplomski radovi", () => {
       return Response.json({ confirmed: [] });
     });
     await mount();
+    await click("Proširi sve");
     const second = [...host!.querySelectorAll("button")].filter((b) => b.textContent === "Povjerenstvo")[1]!;
     await act(async () => { second.click(); });
     await settle();
@@ -227,9 +252,9 @@ describe("Završni i diplomski radovi", () => {
     stub((c) => {
       const p = c.url.pathname;
       if (p.endsWith("/institution/thesis-overview")) return Response.json({ works: [work("a"), work("b")], next: null });
-      if (p.endsWith("/works/a/thesis-committee")) return c.method === "PUT" ? (late as unknown as Response) : Response.json({ members: [{ userId: "5b1f2c3d-0000-4000-8000-000000000001", name: { givenName: "Eva", familyName: "Izmišljena" }, role: "member" }], changedAt: null, changedByPart: null });
+      if (p.endsWith("/works/a/thesis-committee")) return c.method === "PUT" ? (late as unknown as Response) : Response.json({ members: [{ userId: "5b1f2c3d-0000-4000-8000-000000000001", name: { givenName: "Eva", familyName: "Ogledna" }, role: "member" }], changedAt: null, changedByPart: null });
       if (p.endsWith("/works/b/thesis-committee")) return Response.json({ members: [], changedAt: null, changedByPart: null });
-      return Response.json({ confirmed: [{ personId: "5b1f2c3d-0000-4000-8000-000000000001", name: { givenName: "Eva", familyName: "Izmišljena" } }] });
+      return Response.json({ confirmed: [{ personId: "5b1f2c3d-0000-4000-8000-000000000001", name: { givenName: "Eva", familyName: "Ogledna" } }] });
     });
     await mount();
     const open = async (n: number) => { await act(async () => { [...host!.querySelectorAll("button")].filter((b) => b.textContent === "Povjerenstvo")[n]!.click(); }); await settle(); };

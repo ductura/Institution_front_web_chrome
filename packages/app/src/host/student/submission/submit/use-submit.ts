@@ -204,5 +204,3 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     lateHold, declarationWhy, describedBy, words, closeDialog, dueText, lines, offline, panelTag, goBack, late_line, openDialog,
   };
 }
-
-export type SubmitState = ReturnType<typeof useSubmit>;

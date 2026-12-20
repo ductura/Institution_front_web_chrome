@@ -4,7 +4,7 @@ import { Editor } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
-import { applyLink, linkActive, linkAvailable, normalizeHref, removeLink } from "./link-commands";
+import { applyLink, linkActive, linkAvailable, listLinks, normalizeHref, removeLink, removeLinkAt } from "./link-commands";
 
 const ID = "00000000-0000-4000-8000-000000000001";
 let editor: Editor | null = null;
@@ -14,7 +14,7 @@ function make(v4 = true) {
   editor = new Editor({
     element: document.createElement("div"), extensions: v4 ? createEditorExtensionsV4() : createEditorExtensionsV3(),
     content: { type: "doc", content: [
-      { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni izvor na mreži." }] },
+      { type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni izvor na mreži." }] },
     ] },
   });
   return editor;
@@ -40,7 +40,7 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(linkActive(e)).toBe(true);
     expect(removeLink(e)).toBe(true);
     expect(links(e)).toEqual([]);
-    expect(e.getText()).toBe("Izmišljeni izvor na mreži.");
+    expect(e.getText()).toBe("Ogledni izvor na mreži.");
   });
   it("asks for a selection and refuses an address the schema would not keep", () => {
     const e = make();
@@ -55,5 +55,35 @@ describe("Poveznica na označeni tekst (ED-127)", () => {
     expect(linkAvailable(e)).toBe(false);
     expect(applyLink(e, "primjer.invalid", { from: 12, to: 17 })).toBe("unavailable");
     expect(removeLink(e)).toBe(false);
+  });
+  it("ED-OGL-4: the typed text replaces the selection and carries the link", () => {
+    const e = make();
+    // "izvor" is 9 to 14 (the paragraph opens at 0, its text at 1).
+    expect(applyLink(e, "primjer.invalid", { from: 9, to: 14 }, "novi izvor")).toBe("done");
+    expect(e.getText()).toBe("Ogledni novi izvor na mreži.");
+    expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
+  });
+  it("ED-OGL-4: with nothing selected the typed text is written at the caret as a link", () => {
+    const e = make();
+    expect(applyLink(e, "primjer.invalid", { from: 5, to: 5 }, "poveznica")).toBe("done");
+    expect(e.getText()).toContain("poveznica");
+    expect(links(e)).toEqual(['"href":"https://primjer.invalid"']);
+  });
+  it("ED-OGL-12: lists every link with its text and takes one off by its span, the text stays", () => {
+    const e = make();
+    expect(listLinks(e)).toEqual([]);
+    applyLink(e, "primjer.invalid", { from: 9, to: 14 });
+    applyLink(e, "drugi.invalid", { from: 18, to: 22 });
+    const all = listLinks(e);
+    expect(all.map((l) => l.text)).toEqual(["izvor", "mreži".slice(0, 4)]);
+    expect(removeLinkAt(e, all[0]!)).toBe(true);
+    expect(listLinks(e).map((l) => l.text)).toEqual([all[1]!.text]);
+    expect(e.getText()).toBe("Ogledni izvor na mreži.");
+    expect(listLinks(make(false))).toEqual([]);
+  });
+  it("ED-OGL-4: a refused address leaves the text untouched", () => {
+    const e = make();
+    expect(applyLink(e, "javascript:alert(1)", { from: 12, to: 17 }, "novi izvor")).toBe("invalid");
+    expect(e.getText()).toBe("Ogledni izvor na mreži.");
   });
 });

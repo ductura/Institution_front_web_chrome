@@ -36,7 +36,7 @@ test("ED-73: Oblik rečenica shows a bar for each sentence of the paragraph at t
 
   await page.getByRole("tab", { name: /Pregled/ }).click();
   // The group opens on its first screen, where the row of views is folded under "Svi alati pregleda" (the prototype's).
-  await page.getByText("Svi alati pregleda", { exact: true }).click();
+  await page.getByRole("button", { name: /^Svi alati pregleda/u }).click();
   const pregled = page.locator("[data-pregled]");
   await pregled.getByRole("button", { name: "Oblik rečenica", exact: true }).click();
   const bars = pregled.getByRole("list", { name: "Rečenice odlomka po duljini" }).getByRole("listitem");

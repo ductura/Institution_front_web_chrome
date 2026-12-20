@@ -3,10 +3,10 @@ import {
   assignYearSuffixes,
   formatBibliographyEntry,
   formatCitationInText,
-  formatNumberedBibliographyEntry,
   formatNumericCitation,
   sortBibliography,
 } from "./format";
+import { formatNumberedBibliographyEntry } from "./numbered";
 import type { CitationStyle } from "./style";
 import type { Source } from "./types";
 

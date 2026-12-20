@@ -18,7 +18,7 @@ import type { CanonicalDocumentV3, DocumentSource, NodeId, SourceId } from "../.
 const id = (i: number) => `${i.toString(16).padStart(8, "0")}-aaaa-4aaa-8aaa-aaaaaaaaaaaa` as SourceId;
 const nodeId = "00000001-1111-4111-8111-111111111111" as NodeId;
 const book = (i: number, family: string): DocumentSource =>
-  ({ id: id(i), type: "book", authors: [{ kind: "person", family, given: "Ana" }], year: 2020, title: `Izvor ${i}`, place: "Zagreb", publisher: "Izmišljena naklada" }) as DocumentSource;
+  ({ id: id(i), type: "book", authors: [{ kind: "person", family, given: "Ana" }], year: 2020, title: `Izvor ${i}`, place: "Zagreb", publisher: "Ogledna naklada" }) as DocumentSource;
 
 // Cited order 3, 1, 2, 3: first citation decides numbers, not the alphabet or the array order.
 function doc(): CanonicalDocumentV3 {
@@ -41,11 +41,12 @@ function doc(): CanonicalDocumentV3 {
 }
 
 const styles = [
-  { name: "ieee", config: ieeeConfig, open: "[", close: "]", marker: (n: number) => `[${n}]` },
-  { name: "vancouver", config: vancouverConfig, open: "(", close: ")", marker: (n: number) => `${n}.` },
+  // first: the whole first list line; IEEE has its own form (initials first, year last), Vancouver keeps the shared one.
+  { name: "ieee", config: ieeeConfig, open: "[", close: "]", marker: (n: number) => `[${n}]`, first: "[1] A. Žagar, Izvor 3. Zagreb: Ogledna naklada, 2020." },
+  { name: "vancouver", config: vancouverConfig, open: "(", close: ")", marker: (n: number) => `${n}.`, first: "1. Žagar, Ana (2020) Izvor 3. Zagreb: Ogledna naklada." },
 ] as const;
 
-describe.each(styles)("stil $name", ({ name, config, open, close, marker }) => {
+describe.each(styles)("stil $name", ({ name, config, open, close, marker, first }) => {
   const style = parseCitationStyle(config);
 
   it("is accepted by parseCitationStyle as a numeric style", () => {
@@ -67,7 +68,7 @@ describe.each(styles)("stil $name", ({ name, config, open, close, marker }) => {
       `${marker(2)} `,
       `${marker(3)} `,
     ]);
-    expect(bibliography.entries[0]!.text).toBe(`${marker(1)} Žagar, Ana (2020) Izvor 3. Zagreb: Izmišljena naklada.`);
+    expect(bibliography.entries[0]!.text).toBe(first);
   });
 
   it("formats in-text marks with the Croatian page label and en dash", () => {

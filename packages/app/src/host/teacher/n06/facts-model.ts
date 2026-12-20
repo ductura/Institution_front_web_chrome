@@ -3,6 +3,7 @@
 // called the largest of all), the period of the record and the word count of the text on screen. No share and no
 // sum of pastes here. No network call here.
 import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
+import { countTextWords } from "../../../../../../src/lib/i18n/length-line";
 import { zagrebEpochMs, zagrebWall } from "../../../../../../src/lib/i18n/zagreb";
 
 export type DayBar = { readonly day: string; readonly minutes: number; readonly level: number };
@@ -34,3 +35,15 @@ const WORD = /\p{L}[\p{L}\p{N}'’-]*|\p{N}+/gu;
 /** Words of the text blocks on screen (letters or digits in a run), the same rule as "Usporedba verzija". */
 export const wordsOf = (texts: readonly string[]): number =>
   texts.reduce((n, s) => n + (s.match(WORD) ?? []).length, 0);
+
+/** Match the student's whitespace count in the status bar. Version rows retain
+ * the comparison's tokenization and omit headings, even for the latest version. */
+export function manuscriptCounts(blocks: readonly { readonly text: string; readonly heading: boolean }[]) {
+  let words = 0;
+  let paragraphWords = 0;
+  for (const block of blocks) {
+    words += countTextWords(block.text);
+    if (!block.heading) paragraphWords += wordsOf([block.text]);
+  }
+  return { words, paragraphWords };
+}

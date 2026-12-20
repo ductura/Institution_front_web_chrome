@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Dialog, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, Dialog, LinkArrow, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
-import { formatDateHr } from "../../../../../../src/lib/i18n/hr";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import fields from "../../shared/form/form-fields.module.css";
 import { LoadAlert } from "../../states/States";
 import { qualMaterialsText as t } from "./messages.hr";
@@ -31,6 +31,7 @@ const EMPTY_DRAFT: Draft = { title: "", kind: "interview", text: "" };
  */
 export default function QualMaterialsPage({ call = defaultCall }: { call?: () => Api }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const here = appHref(base, "/student/gradivo-za-kodiranje");
   const [list, setList] = useState<ListRead | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -135,12 +136,12 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
                 <Tag>{countText(m.charCount, t.charCount)}</Tag>{" "}
                 <Tag tone={m.segmentCount === 0 ? "neutral" : "accent"}>{m.segmentCount === 0 ? t.noSegments : countText(m.segmentCount, t.segmentCount)}</Tag>{" "}
                 {m.locked && <Tag tone="warn">{t.locked}</Tag>}
-                <br /><span>{t.created.replace("{date}", formatDateHr(m.createdOn))}</span>{m.locked && <>{" "}<span>{t.lockedHint}</span></>}
+                <br /><span>{t.created.replace("{date}", region.date(m.createdOn))}</span>{m.locked && <>{" "}<span>{t.lockedHint}</span></>}
                 <br />
                 {openId === m.id ? <span>{t.opened}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{title}", m.title)} onClick={() => setOpenId(m.id)}>{t.open}</Button>
                 )}{" "}
-                <a href={appHref(base, `/student/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}</a>{" "}
+                <a href={appHref(base, `/student/kodiranje?gradivo=${m.id}`)} aria-label={t.codeAria.replace("{title}", m.title)}>{t.code}<LinkArrow /></a>{" "}
                 <Button tone="quiet" disabled={busy} aria-label={t.removeAria.replace("{title}", m.title)} onClick={() => setAsking(m)}>{t.remove}</Button>
               </li>
             ))}

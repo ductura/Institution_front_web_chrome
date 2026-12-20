@@ -1,5 +1,8 @@
 // N-06 "Rad" (WEB-2150, PARITET N-06 br. 10): interface text exactly as in the prototype
 // (Ductura_nastavnik.html, screen "rad") and INVENTAR-nastavnik. Dorada (dd-h) is another task.
+import { pluralHr } from "../../../../../../src/lib/i18n/hr";
+import { groupHr } from "../../../../../../src/lib/i18n/length-line";
+
 export const workFrameMessages = {
   backToCourses: "Natrag na kolegije",
   noName: "Ime studenta nije dostupno",
@@ -18,6 +21,10 @@ export const workFrameMessages = {
   linkConsultations: "Konzultacije",
   linkInterview: "Pripremi razgovor",
   foldTools: "Banka komentara, rubrika, međurokovi i prijedlozi",
+  stripTitle: "Sesije pisanja",
+  stripRange: "Prikaži dio vremenske linije",
+  stripGroup: (from: number, to: number) => from === to ? `Sesija ${from}` : `Sesije ${from} – ${to}`,
+  stripOpen: "Otvori cijeli rad",
   timelineMore: "Cijeli sažetak procesa",
   prev: "Prethodni rad",
   next: "Sljedeći rad",
@@ -72,10 +79,11 @@ export const workFrameMessages = {
   timeline: "Kako je rad nastao",
   // The curve, as the chart of the public page's "Kako radi".
   curveWords: (n: number): string => `${n} ${n % 10 === 1 && n % 100 !== 11 ? "riječ" : "riječi"}`,
+  curveTotal: "ukupno",
   curveMinutes: (d: string): string => `${d} pisanja`,
   curveLabel: (n: number): string => `Krivulja rada kroz ${n} ${n % 10 === 1 && n % 100 !== 11 ? "sesiju" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "sesije" : "sesija"}. Strelicama birate sesiju, Enter otvara pojedinosti.`,
-  curveHint: "Krivulja raste s riječima svake sesije; zlatno je sesija s umetkom.",
-  curveHintMinutes: "Krivulja raste s minutama pisanja svake sesije, dok poslužitelj ne da riječi po sesiji; zlatno je sesija s umetkom.",
+  curveHint: "Krivulja pokazuje ukupan broj riječi do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
+  curveHintMinutes: "Krivulja pokazuje ukupno vrijeme pisanja do kraja svake sesije. Zlatna boja označava sesiju s umetkom.",
   curveMonths: ["sij", "velj", "ožu", "tra", "svi", "lip", "srp", "kol", "ruj", "lis", "stu", "pro"],
   pinFirst: "prva sesija",
   pinPaste: "umetak",
@@ -95,7 +103,9 @@ export const workFrameMessages = {
   nextSession: "Sljedeća sesija",
   sShareWords: "svih riječi rada",
   sShareMinutes: "ukupnog vremena pisanja",
-  typedIn: "teksta ove verzije natipkano u Ducturi",
+  /** NF-NAS-6B: the basis of the share is all inputs recorded in the work (Ductus#2064 c.7501596642), not one version. */
+  typedIn: "svih zabilježenih unosa u radu natipkano u Ducturi",
+  typedOf: (part: number, basis: number): string => `${groupHr(part)} od ${groupHr(basis)} ${pluralHr(basis, "znaka", "znaka", "znakova")}`,
   // D-317: the numbers are a fact, not a verdict; the note stays visible next to them.
   timelineNote: "Brojke su podatak, ne presuda. Tempo pisanja ovisi o pristupačnosti, jeziku i načinu rada i nije dokaz o korištenju AI-ja.",
   timelineEmpty: "Još nema zabilježenih sesija.",
@@ -115,4 +125,21 @@ export const workFrameMessages = {
   sReplay: "Otvori reprodukciju",
   shareTitle: "Udio rada",
   outline: "Struktura rada",
+} as const;
+
+/** ED-NASTAVNIK-ISTA-LJUSKA: the teacher's top bar over the student's frame while the student writes. */
+export const liveShellMessages = {
+  barLabel: "Rad studenta uživo",
+  back: "Ductura: natrag na moje kolegije",
+  untitled: "Rad",
+  noName: "Student",
+  tabsLabel: "Način rada",
+  review: "Pregled",
+  replay: "Reprodukcija",
+  student: "Student",
+  studio: "Studio",
+  studentOff: "Prikaži rad kako ga student vidi",
+  studentOn: "Vrati nastavničke alate",
+  studentNote: "Rad kako ga student vidi, bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.",
+  plan: "Plan dorade",
 } as const;

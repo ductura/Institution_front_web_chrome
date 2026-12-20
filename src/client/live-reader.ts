@@ -14,8 +14,8 @@
  * unavailable, never shown in part. The reader keeps the last document it
  * accepted, so a lost connection only marks the reader's own connection.
  *
- * Timing (4.12 t. 7): one request in flight, the next one second after the
- * last answer while the page is visible, and after a failure a back-off from
+ * Timing (4.12 t. 7): one request in flight, one second after a change,
+ * then slower while the visible document stays the same. Failures back off from
  * two seconds doubling up to thirty. These are client constants, not the
  * thresholds P-01 to P-04, and the page never shows them.
  *
@@ -25,9 +25,9 @@
  * unavailable here, as before (the host's text elements read it).
  */
 
-import type { CanonicalDocumentV4 } from "../../packages/editor-core/src/document/document/schema";
+import type { CanonicalDocumentV4, CanonicalDocumentV5 } from "../../packages/editor-core/src/document/document/schema";
 import type { LiveDocument } from "./live-publisher";
-import { verifyDocumentSnapshotV4, verifyVersionedDocumentSnapshot } from "../../packages/editor-core/src/document/document/snapshot";
+import { verifyDocumentSnapshotV4, verifyDocumentSnapshotV5, verifyVersionedDocumentSnapshot } from "../../packages/editor-core/src/document/document/snapshot";
 
 import { browserTransport, createApi, type ApiResult, type ProtocolVersion } from "./api";
 
@@ -36,7 +36,7 @@ const LIVE_PROTOCOL = "1" satisfies ProtocolVersion;
 /** The transport createApi is handed: the browser's by default, a test's own. */
 type Transport = typeof browserTransport;
 
-export type LiveReadDocument = LiveDocument | CanonicalDocumentV4;
+export type LiveReadDocument = LiveDocument | CanonicalDocumentV4 | CanonicalDocumentV5;
 
 export type LiveRead =
   | { kind: "state"; hash: string; document: LiveReadDocument; submitted: boolean }
@@ -44,7 +44,11 @@ export type LiveRead =
   | { kind: "empty" }
   | { kind: "signedOut" | "notFound" | "unavailable" };
 
-const ETAG = /^"([0-9a-f]{64})"$/;
+// A proxy can prefix a compressed representation's ETag with W/. The digest
+// still has to match the verified canonical bytes (or the held hash on 304).
+export function liveDocumentDigest(tag: string | null): string | null {
+  return /^(?:W\/)?"([0-9a-f]{64})"$/.exec(tag ?? "")?.[1] ?? null;
+}
 
 /**
  * The header the route sets on the bytes of the submitted revision (DAN-332,
@@ -54,6 +58,12 @@ const ETAG = /^"([0-9a-f]{64})"$/;
 export const LIVE_STATE_HEADER = "ductus-live-state";
 
 export const LIVE_READ_INTERVAL_MS = 1000;
+function liveInterval(stableMs: number): number {
+  if (stableMs >= 180_000) return 15_000;
+  if (stableMs >= 30_000) return 5_000;
+  return LIVE_READ_INTERVAL_MS;
+}
+
 export const LIVE_RETRY_FIRST_MS = 2000;
 export const LIVE_RETRY_MAX_MS = 30_000;
 
@@ -91,7 +101,7 @@ export async function readLiveState(
   const answer = raw as RawAnswer | null;
   // Nothing went out (the contract refused the id) or the client found the answer outside the contract.
   if (answer === null) return { kind: "unavailable" };
-  const etag = ETAG.exec(answer.etag ?? "")?.[1] ?? null;
+  const etag = liveDocumentDigest(answer.etag);
   const submitted = answer.state === "submitted";
   if (!result.ok) {
     if (answer.status === 401) return { kind: "signedOut" };
@@ -102,11 +112,13 @@ export async function readLiveState(
       if (etag === null || answer.bytes === null) return { kind: "unavailable" };
       // The decoded body chooses the validator. Only the exact response bytes are verified and displayed.
       const body: unknown = "body" in result ? result.body : undefined;
-      const isV4 = !!body && typeof body === "object" && "schemaVersion" in body && body.schemaVersion === 4;
-      const snapshot = await (isV4 ? verifyDocumentSnapshotV4(answer.bytes) : verifyVersionedDocumentSnapshot(answer.bytes));
+      const stated = !!body && typeof body === "object" && "schemaVersion" in body ? body.schemaVersion : undefined;
+      // ED-OGL-POPISI: a v5 body is verified by the v5 reader only; the bytes still decide (a v4 text never reads as v5).
+      const snapshot = await (stated === 5 ? verifyDocumentSnapshotV5(answer.bytes)
+        : stated === 4 ? verifyDocumentSnapshotV4(answer.bytes) : verifyVersionedDocumentSnapshot(answer.bytes));
       if (!snapshot.ok || snapshot.sha256 !== etag) return { kind: "unavailable" };
       const document = snapshot.document;
-      if (document.schemaVersion !== 1 && document.schemaVersion !== 3 && document.schemaVersion !== 4) return { kind: "unavailable" };
+      if (document.schemaVersion !== 1 && document.schemaVersion !== 3 && document.schemaVersion !== 4 && document.schemaVersion !== 5) return { kind: "unavailable" };
       return { kind: "state", hash: snapshot.sha256, document, submitted };
     }
     // A 304 means "the document you hold": only true when one was named and it is that one.
@@ -160,7 +172,7 @@ export type LiveReaderOptions = {
   /** Origin of the API; the page's own origin by default (tests). */
   readonly baseUrl?: string;
   readonly visibility?: VisibilitySource;
-  /** The clock for `shownAt` and `changedAt`; a test passes its own. */
+  /** The clock for receipt times and polling; a test passes its own. */
   readonly now?: () => number;
   readonly timers?: {
     set(run: () => void, ms: number): unknown;
@@ -172,7 +184,11 @@ const documentVisibility: VisibilitySource = {
   isVisible: () => document.visibilityState === "visible",
   subscribe(onChange) {
     document.addEventListener("visibilitychange", onChange);
-    return () => document.removeEventListener("visibilitychange", onChange);
+    window.addEventListener("focus", onChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onChange);
+      window.removeEventListener("focus", onChange);
+    };
   },
 };
 
@@ -194,6 +210,8 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
   let inFlight = false;
   let timer: unknown = null;
   let retryMs = 0;
+  let stableSince: number | null = null;
+  let refreshPending = false;
 
   const publish = (next: Partial<LiveView>) => {
     view = { ...view, ...next };
@@ -220,10 +238,16 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
       publish({ connection: "signedOut" });
       return;
     }
+    refreshPending = false;
     inFlight = true;
     const read = await readLiveState(options.documentId, view.hash, fetcher, options.baseUrl);
     inFlight = false;
     if (stopped) return;
+    if (!current()) {
+      publish({ connection: "signedOut" });
+      return;
+    }
+    const previous = view;
     switch (read.kind) {
       // Once the submitted revision is shown, no answer replaces it (#826 A5);
       // only the connection is kept, so 401, 404 and the session end still clear it.
@@ -258,17 +282,25 @@ export function startLiveReader(options: LiveReaderOptions): () => void {
         publish({ connection: read.kind });
         return;
       case "unavailable":
+        stableSince = null;
         retryMs = retryMs === 0 ? LIVE_RETRY_FIRST_MS : Math.min(retryMs * 2, LIVE_RETRY_MAX_MS);
         publish({ connection: "retrying" });
-        schedule(retryMs);
+        schedule(refreshPending ? 0 : retryMs);
         return;
     }
-    schedule(LIVE_READ_INTERVAL_MS);
+    const received = now();
+    if (stableSince === null || previous.hash !== view.hash || previous.submitted !== view.submitted) {
+      stableSince = received;
+    }
+    schedule(refreshPending ? 0 : liveInterval(received - stableSince));
   }
 
   const unsubscribe = visibility.subscribe(() => {
-    // Back on screen: read now rather than wait out a timer set while hidden.
-    if (visibility.isVisible() && !inFlight) schedule(0);
+    if (!visibility.isVisible()) return;
+    // Coalesce focus and visibility events without overlapping reads.
+    stableSince = null;
+    if (inFlight) refreshPending = true;
+    else schedule(0);
   });
   void tick();
 

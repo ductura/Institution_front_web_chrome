@@ -16,9 +16,9 @@ const { default: PracticeJournalPage } = await import("./PracticeJournalPage");
 
 type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; code: string };
 const NOW = () => new Date(2026, 3, 15, 12, 0, 0);
-const PLACEMENT = { placementId: "11111111-1111-4111-8111-111111111111", mentorshipId: "m1", organisationName: "Izmišljena d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 1, signedThrough: "2026-04-05" };
-const ENTRY = { entryId: "e1", date: "2026-04-01", hours: 2, text: "Izmišljeni zapis o izmišljenom poslu.", correctsEntryId: null, createdAt: "2026-04-01T10:00:00Z" };
-const SIGNOFF = { signoffId: "s1", throughDate: "2026-04-05", entryCount: 1, entriesSha256: "0".repeat(64), comment: "Izmišljen komentar mentora.", signedAt: "2026-04-06T08:00:00Z", mentor: { id: "t1", givenName: "Mentor", familyName: "Izmišljeni" } };
+const PLACEMENT = { placementId: "11111111-1111-4111-8111-111111111111", mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 1, signedThrough: "2026-04-05" };
+const ENTRY = { entryId: "e1", date: "2026-04-01", hours: 2, text: "Ogledni zapis o oglednom poslu.", correctsEntryId: null, createdAt: "2026-04-01T10:00:00Z" };
+const SIGNOFF = { signoffId: "s1", throughDate: "2026-04-05", entryCount: 1, entriesSha256: "0".repeat(64), comment: "Ogledni komentar mentora.", signedAt: "2026-04-06T08:00:00Z", mentor: { id: "t1", givenName: "Mentor", familyName: "Ogledni" } };
 
 function apiOf(routes: Record<string, () => Answer>) {
   const calls: { id: string; input: { body?: unknown } }[] = [];
@@ -40,13 +40,99 @@ describe("PracticeJournalPage in the browser", () => {
   };
   const text = () => host.textContent ?? "";
 
+  const typeEntry = async (value: string) => {
+    const area = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const click = async (label: string) => {
+    const button = [...host.querySelectorAll("button")].find(b => b.textContent === label)!;
+    await act(async () => button.click());
+  };
+
+  it("restores the new draft when a correction is cancelled or successfully saved", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }),
+      "practice.entries.post": () => ok({ entryId: "e2" }, 201),
+    });
+    await render(d.call);
+    await typeEntry("Novi nacrt");
+    await click(t.correct);
+    await typeEntry("Ispravak");
+    await click(t.cancelCorrection);
+    expect(host.querySelector("textarea")!.value).toBe("Novi nacrt");
+    await click(t.correct);
+    await typeEntry("Dovršen ispravak");
+    await click(t.save);
+    expect(d.calls.filter(c => c.id === "practice.entries.post").map(c => c.input.body))
+      .toEqual([{ correctsEntryId: ENTRY.entryId, date: ENTRY.date, hours: 2, text: "Dovršen ispravak" }]);
+    expect(host.querySelector("textarea")!.value).toBe("Novi nacrt");
+    expect(text()).toContain(t.savedCorrection);
+  });
+
+  it("isolates drafts across placements during the visit and clears them after leaving", async () => {
+    const other = { ...PLACEMENT, placementId: "p2", organisationName: "Druga praksa" };
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT, other] }),
+      "practice.entries.get": () => ok({ entries: [], signoffs: [] }),
+    });
+    await render(d.call);
+    await typeEntry("Prva praksa");
+    await click(t.openPlacement);
+    expect(host.querySelector("textarea")!.value).toBe("");
+    await typeEntry("Druga praksa");
+    await click(t.openPlacement);
+    expect(host.querySelector("textarea")!.value).toBe("Prva praksa");
+    await render(d.call);
+    expect(host.querySelector("textarea")!.value).toBe("");
+  });
+
+  it("asks before replacing a draft, respects cancel and never posts a copy", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [{...ENTRY, date: "2026-04-14"}], signoffs: [] }),
+    });
+    await render(d.call);
+    await typeEntry("😀c\u030C");
+    expect(text()).toContain("2 / 4000");
+    await click(t.copyYesterday);
+    expect(text()).toContain(t.replaceQuestion);
+    await click(t.keep);
+    expect(host.querySelector("textarea")!.value).toBe("😀c\u030C");
+    await click(t.copyYesterday);
+    await click(t.replace);
+    expect(host.querySelector("textarea")!.value).toBe(ENTRY.text);
+    expect(d.calls.some(c => c.id === "practice.entries.post")).toBe(false);
+  });
+
+  it("has keyboard targets for the form, records and signatures, and focuses the invalid text", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [{ ...ENTRY, date: "2026-04-15", hours: 1.5 }], signoffs: [] }),
+    });
+    await render(d.call);
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("nav a"));
+    expect(links.map(a => a.textContent)).toEqual([t.formTitle, t.entriesTitle, t.signoffsTitle]);
+    for (const link of links) {
+      const target = host.querySelector<HTMLElement>(link.hash)!;
+      target.focus();
+      expect(document.activeElement).toBe(target);
+    }
+    expect(text()).toContain(t.selectedDay + " · 1,5 h");
+    await click(t.save);
+    expect(document.activeElement).toBe(host.querySelector("textarea"));
+  });
+
   it("shows the entries by date, the signed mark and the mentor's comment", async () => {
     const { call } = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [SIGNOFF] }) });
     await render(call);
     expect(host.querySelectorAll("[data-testid=entry]")).toHaveLength(1);
     expect(text()).toContain(t.signedMark);
-    expect(text()).toContain("Izmišljen komentar mentora.");
-    expect(text()).toContain(t.signedThrough.replace("{date}", "5. travnja 2026."));
+    expect(text()).toContain("Ogledni komentar mentora.");
+    expect(text()).toContain(t.signedThrough.replace("{date}", "05.04.2026."));
   });
 
   it("says loading, error, empty and 'no active practice' as four different things", async () => {
@@ -72,7 +158,7 @@ describe("PracticeJournalPage in the browser", () => {
   });
 
   it("frames the read error as an alert, marks an unsigned entry 'Čeka potpis' and says an ended practice takes no entries", async () => {
-    const unsigned = { entryId: "e9", date: "2026-03-20", hours: 1, text: "Izmišljen zapis.", correctsEntryId: null, createdAt: "2026-03-20T10:00:00.000Z" };
+    const unsigned = { entryId: "e9", date: "2026-03-20", hours: 1, text: "Ogledni zapis.", correctsEntryId: null, createdAt: "2026-03-20T10:00:00.000Z" };
     let d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ({ ok: false, status: 503, code: "unavailable" }) });
     await render(d.call);
     expect(host.querySelector("[role=alert]")?.textContent).toContain(t.entriesUnavailable);
@@ -103,12 +189,12 @@ describe("PracticeJournalPage in the browser", () => {
     expect(text()).not.toContain(t.saved);
     await act(async () => {
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
-      set.call(area, "Izmišljeni novi zapis.");
+      set.call(area, "Ogledni novi zapis.");
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await submit();
     const post = d.calls.find((c) => c.id === "practice.entries.post")!;
-    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Izmišljeni novi zapis." });
+    expect(post.input.body).toEqual({ date: "2026-04-15", hours: 1, text: "Ogledni novi zapis." });
     expect(text()).toContain(t.saved);
   });
 
@@ -138,7 +224,7 @@ describe("PracticeJournalPage in the browser", () => {
     await render(() => fn as never);
     const area = host.querySelector("textarea")!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Izmišljeni zapis.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Ogledni zapis.");
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await act(async () => { host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
@@ -174,7 +260,7 @@ describe("PracticeJournalPage in the browser", () => {
     const area = host.querySelector("textarea")!;
     const select = host.querySelector("select")!;
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Izmišljeni zapis.");
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, "Ogledni zapis.");
       area.dispatchEvent(new Event("input", { bubbles: true }));
       select.innerHTML = '<option value="13">13</option>';
       select.value = "13";
@@ -189,5 +275,21 @@ describe("PracticeJournalPage in the browser", () => {
     const { call } = apiOf({ "practice.placements.get": () => ({ ok: false, status: 401, code: "unauthorized" }) });
     await render(call);
     expect(signIn).toHaveBeenCalledWith("/aplikacija/student/dnevnik-prakse");
+  });
+
+  it("copies yesterday's entry into the form without saving, and offers no copy when yesterday has none", async () => {
+    const yest = { ...ENTRY, entryId: "e2", date: "2026-04-14", hours: 1.5, text: "Jučerašnji ogledni zapis.", createdAt: "2026-04-14T10:00:00Z" };
+    let d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [ENTRY, yest], signoffs: [] }), "practice.entries.post": () => ok({ entryId: "n" }, 201) });
+    await render(d.call);
+    const copy = [...host.querySelectorAll("button")].find((b) => b.textContent === t.copyYesterday)!;
+    expect(copy).toBeDefined();
+    await act(async () => { copy.click(); });
+    expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Jučerašnji ogledni zapis.");
+    expect((host.querySelector("input[type=date]") as HTMLInputElement).value).toBe("2026-04-15");
+    expect(text()).toContain(t.copied);
+    expect(d.calls.some((c) => c.id === "practice.entries.post")).toBe(false);
+    d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }) });
+    await render(d.call);
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === t.copyYesterday)).toBe(false);
   });
 });

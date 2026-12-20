@@ -59,9 +59,14 @@
   z-index: -2;
 }
 
-@media (max-width: 620px) {
-  .pagewrap::before,
-  .pagewrap::after {
-    display: none;
-  }
+
+.pagewrap {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pagewrap::before,
+.pagewrap::after {
+  border-radius: var(--rp-r);
 }

@@ -2,7 +2,7 @@
 // When the server changes a contract, the extract and its vectors are regenerated and this file fails in
 // CI before the merge, not in the app. For each vector with a JSON answer the reader (createApi in api.ts)
 // must accept the valid answer, refuse a field of the wrong type and refuse an answer that lacks a required
-// field. Negative checks use the outer schema and any uniquely discriminated union branch. Every vector
+// field. Negative checks cover the outer schema and union branches distinguished by a tag or sole key. Every vector
 // with an object answer needs at least one negative check or an explicit entry in NO_MUTABLE_FIELDS.
 import { describe, expect, it } from "vitest";
 import { createApi, RESPONSES, type ApiOperationId, type Input } from "./api";
@@ -45,12 +45,6 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "student.practice-feedback.post in-progress",
   "student.practice-feedback.post provider-failed",
   "student.practice-feedback.post request-outcome-unknown",
-  "collaboration.comments.post created",
-  "collaboration.comments.post created-general",
-  "collaboration.comments.post created-general-without-revision",
-  "collaboration.comments.post created-with-suggestion",
-  "collaboration.comments.post listed",
-  "collaboration.comments.post replied",
   "collaboration.revision-requests.post accepted-without-range",
   "collaboration.revision-requests.post applied",
   "collaboration.revision-requests.post created",
@@ -72,12 +66,13 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "teacher.merlin-package.get failed",
   "teacher.merlin-package.get queued",
   "teacher.merlin-package.get ready",
-  "work.comment-drafts.post reply-created",
-  "work.comment-drafts.post thread-created",
   // work.restore.post (INT-21 C): recorded/already_recorded with a revision, or no_matching_revision alone.
   "work.restore.post already-recorded",
   "work.restore.post no-matching-revision",
   "work.restore.post recorded",
+  "work.restore.post recorded-exact-revision",
+  "work.restore.post already-recorded-exact-revision",
+  "work.restore.post no-matching-exact-revision",
   // work.checkpoints.post (ED-CIJELI): saved/already_saved with a revision, or no_saved_revision alone; the first
   // branch's `outcome` is itself a union of two consts, so the vector has no unique discriminator to mutate.
   "work.checkpoints.post already-saved",
@@ -123,6 +118,29 @@ function wrongEverywhere(branches: Json[], key: string, value: unknown): unknown
 
 type CheckSource = { schema: Json | undefined; matchesSibling?: (answer: Json) => boolean };
 
+/**
+ * Some results are closed single-key objects, e.g. { id } for a new comment
+ * or { comments } for a list. A changed value or missing key can never supply
+ * the other branch's required key. Do not select ambiguous or open shapes.
+ */
+function soleKeyBranch(branches: unknown, body: Json): CheckSource | undefined {
+  if (!Array.isArray(branches) || branches.length < 2 || !branches.every(isObject)) return undefined;
+  const [key] = Object.keys(body);
+  if (!key || Object.keys(body).length !== 1) return undefined;
+  const keys = new Set<string>();
+  let selected: Json | undefined;
+  for (const branch of branches) {
+    const [required] = requiredOf(branch);
+    const fields = propertiesOf(branch);
+    if (branch.type !== "object" || branch.additionalProperties !== false || !required
+      || requiredOf(branch).length !== 1 || Object.keys(fields).length !== 1
+      || !Object.hasOwn(fields, required) || keys.has(required)) return undefined;
+    keys.add(required);
+    if (required === key) selected = branch;
+  }
+  return selected ? { schema: selected, matchesSibling: () => false } : undefined;
+}
+
 /** Select a branch using only fields that every branch requires to have a JSON const. */
 function selectBranch(branches: unknown, body: Json): CheckSource | undefined {
   if (!Array.isArray(branches) || !branches.every(isObject)) return undefined;
@@ -167,7 +185,7 @@ function negativeChecks(schema: Json | undefined, body: Json) {
   const sources: CheckSource[] = [{ schema }];
   const untagged: Json[][] = [];
   for (const keyword of ["anyOf", "oneOf"] as const) {
-    const selected = selectBranch(schema?.[keyword], body);
+    const selected = selectBranch(schema?.[keyword], body) ?? soleKeyBranch(schema?.[keyword], body);
     const branches = selected ? undefined : sameShapeUnion(schema?.[keyword]);
     if (selected) sources.push(selected);
     else if (branches) untagged.push(branches);
@@ -289,6 +307,21 @@ describe.each(["anyOf", "oneOf"] as const)("response mutations for %s", (keyword
     ])("adds no checks for $name", ({ variants }) => {
       expect(negativeChecks({ [keyword]: variants }, { entries: [], next: null })).toEqual(empty);
     });
+  });
+
+  it("mutates both alternatives of a closed union with unique sole keys", () => {
+    const id = { type: "object", required: ["id"], properties: { id: { type: "string" } }, additionalProperties: false };
+    const list = { type: "object", required: ["comments"], properties: { comments: { type: "array" } }, additionalProperties: false };
+    const schema = { [keyword]: [id, list] };
+    expect(negativeChecks(schema, { id: "created" })).toEqual({
+      wrongType: new Map([["id", 12345]]), missing: new Set(["id"]),
+    });
+    expect(negativeChecks(schema, { comments: [] })).toEqual({
+      wrongType: new Map([["comments", { wrong: true }]]), missing: new Set(["comments"]),
+    });
+    expect(negativeChecks({ [keyword]: [id, { ...list, required: [] }] }, { id: "created" })).toEqual(empty);
+    expect(negativeChecks({ [keyword]: [id, { ...list, additionalProperties: true }] }, { id: "created" })).toEqual(empty);
+    expect(negativeChecks(schema, { id: "created", comments: [] })).toEqual(empty);
   });
 
   it("uses all shared tags together", () => {

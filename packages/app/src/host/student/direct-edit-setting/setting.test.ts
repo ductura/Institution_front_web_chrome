@@ -41,7 +41,9 @@ describe("postavka izravnih izmjena u radnom prostoru studenta", () => {
     const html = view(on, { submitted: true });
     expect(html).toContain(text.badgeOn);
     expect(html).toContain(text.submittedLocked);
-    expect(html).not.toContain("<button");
+    // ED-RAD-POPIS: the setting is a row; once submitted it is drawn disabled (the one button), with no switch to press.
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toMatch(/<button[^>]*disabled/);
     expect(html).not.toContain(text.revoke);
   });
 

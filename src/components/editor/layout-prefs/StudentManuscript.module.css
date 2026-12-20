@@ -1,0 +1,241 @@
+/* Shared by the actual work and ogledni-rad. The content engine supplies the
+   text; one stylesheet supplies the continuous manuscript at every width.
+   Institutional covers, print and explicit reading preferences stay in charge. */
+.mast, .byline { display: none; }
+
+@media screen {
+  .paper:global(.sheet):not([data-paged]) { --ff-manuscript: Newsreader, Georgia, serif; }
+  .frame[data-focus="true"] { --work-paper-width: var(--work-focus-paper-width); }
+  .frame :global(main):has(> .paper:not([data-paged])) { padding: 0 var(--work-stage-padding); }
+  .frame :global([data-work-scroll]):has(> .paper:not([data-paged])) {
+    container-type: inline-size;
+    overscroll-behavior: contain;
+    scroll-padding-block: 60px 115px;
+  }
+  .frame :global([data-work-scroll]) > .paper:not([data-paged]) {
+    --edge: clamp(46px, 8.85cqw, 82px);
+    --etch: var(--work-etch);
+    --caption: var(--work-caption);
+    --hairline: var(--work-hairline);
+    --byline: var(--work-muted);
+    --sheet: var(--work-paper);
+    --ink: var(--work-ink);
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: var(--work-paper-width);
+    margin: 0 auto;
+    background: var(--sheet);
+    color: var(--ink);
+    padding: 0 var(--edge) 110px;
+    min-height: 100%;
+    border-radius: 7px;
+    overflow-wrap: anywhere;
+    zoom: 1;
+  }
+  .paper:not([data-paged]) .mast {
+    position: relative;
+    display: block;
+    padding-top: clamp(42px, 8cqw, 76px);
+  }
+  .kind {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font: 600 .7625rem / 1.55 var(--ff-ui);
+    letter-spacing: .145em;
+    text-transform: uppercase;
+    color: var(--caption);
+  }
+  .kind::before { content: ""; flex: 0 0 25px; height: 1.5px; background: var(--etch); }
+  .frame :global([data-work-scroll]) > .paper:not([data-paged]) :global([data-work-title]) {
+    position: relative;
+    font-family: var(--ff-manuscript);
+    text-align: start;
+    font-size: calc(clamp(2rem, 5.7cqw, 3.05rem) * min(var(--tz, 1), 1.1));
+    font-weight: 500;
+    line-height: 1.105;
+    text-wrap: balance;
+    margin: 3.2cqw 0 2.7cqw;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) :global([data-work-title]) {
+    letter-spacing: -.042em;
+  }
+  .paper:not([data-paged]) .byline {
+    display: flex;
+    position: relative;
+    gap: 9px;
+    align-items: center;
+    flex-wrap: wrap;
+    padding-bottom: 5.3cqw;
+    margin-bottom: 5.7cqw;
+    color: var(--byline);
+    font: 500 .86rem / 1.55 var(--ff-ui);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .byline .details { flex-basis: 100%; min-width: 0; }
+  .byline span + span { margin-inline-start: 9px; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    color: var(--work-ink);
+    font-family: var(--writing, var(--ff-manuscript));
+    font-size: calc(clamp(1.09rem, 2.77cqw, 1.32rem) * var(--tz, 1));
+    min-height: 30vh;
+    caret-color: var(--caption);
+    tab-size: 4;
+  }
+  :global(html[data-reading-font="dyslexia"]) .frame .paper:not([data-paged]) :is(:global([data-work-title]), .writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))),
+  :global(html[data-reading-font="dyslexia"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) :is(h2,h3,h4) {
+    font-family: var(--ff-reading);
+  }
+  :global(html:not([data-reading-font="dyslexia"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) :is(h2,h3,h4) {
+    font-family: var(--ff-manuscript);
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    letter-spacing: -.003em;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) :is(h2,h3,h4) {
+    letter-spacing: -.025em;
+  }
+  :global(html:not([data-reading-line-height="relaxed"], [data-reading-line-height="loose"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    line-height: var(--leading, 1.67);
+  }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) :is(h1,h2,h3,h4) { text-align: left; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) :is(h2,h3,h4) {
+    margin: 1.55em 0 .72em;
+    font-weight: 520;
+    font-style: normal;
+    line-height: 1.25;
+    scroll-margin-top: 24px;
+  }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) h2 { font-size: 1.54em; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) h3 { font-size: 1.27em; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) h4 { font-size: 1.13em; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) [data-chapter-number]::before {
+    content: attr(data-chapter-number) ". ";
+    color: inherit;
+    font-weight: inherit;
+    user-select: none;
+  }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > :first-child { margin-top: 0; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) { text-align: left; }
+  :global(html:not([data-reading-paragraph-gap="wide"], [data-reading-paragraph-gap="wider"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) {
+    margin-bottom: 1.05em;
+  }
+}
+
+/* Reading preferences belong to the work experience too. The standalone sample
+   and submitted snapshots have different content roots from the live editor. */
+@media screen {
+  :global(html[data-reading-width="narrow"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    max-width: 52ch;
+    margin-inline: auto;
+  }
+  :global(html[data-reading-width="wide"]) .frame :global([data-work-scroll]) > .paper:not([data-paged]) { max-width: 960px; }
+  :global(html[data-reading-line-height="relaxed"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) { line-height: 1.9; }
+  :global(html[data-reading-line-height="loose"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) { line-height: 2.25; }
+  :global(html[data-reading-letter-spacing="wide"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) { letter-spacing: .04em; word-spacing: .12em; }
+  :global(html[data-reading-letter-spacing="wider"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) { letter-spacing: .08em; word-spacing: .24em; }
+  :global(html[data-reading-paragraph-gap="wide"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) { margin-block-end: 14pt; }
+  :global(html[data-reading-paragraph-gap="wider"]) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) { margin-block-end: 22pt; }
+}
+
+@media screen and (max-width: 760px) {
+  .frame :global(main):has(> .paper:not([data-paged])) { padding: 0; }
+  .frame :global([data-work-scroll]) > .paper:not([data-paged]) {
+    --edge: clamp(21px, 6.6cqw, 38px);
+    padding: 0 42px 95px var(--edge);
+    border-radius: 0;
+  }
+  .paper:not([data-paged]) .mast { padding-top: 32px; }
+  .kind { font-size: .71rem; letter-spacing: .115em; }
+  .kind::before { flex-basis: 18px; }
+  .frame :global([data-work-scroll]) > .paper:not([data-paged]) :global([data-work-title]) {
+    font-size: calc(clamp(1.7rem, 7.5cqw, 2.1rem) * min(var(--tz, 1), 1.08));
+    margin: 19px 0 13px;
+  }
+  :global(html:not([data-reading-letter-spacing="wide"], [data-reading-letter-spacing="wider"])) .frame .paper:not([data-paged]) :global([data-work-title]) {
+    letter-spacing: -.036em;
+  }
+  .paper:not([data-paged]) .byline { font-size: .805rem; gap: 5px; padding-bottom: 24px; margin-bottom: 28px; }
+  .byline span + span { margin-inline-start: 5px; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    font-size: calc(clamp(1.1rem, 4.58cqw, 1.22rem) * var(--tz, 1));
+    min-height: 55dvh;
+  }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) h2 { font-size: 1.43em; }
+  .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) h3 { font-size: 1.21em; }
+  :global(html:not([data-reading-paragraph-gap="wide"], [data-reading-paragraph-gap="wider"])) .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) > p:not([data-block]) {
+    margin-bottom: 1.14em;
+  }
+}
+
+@media screen and (max-width: 382px) {
+  .paper:not([data-paged]) .byline { display: grid; gap: 2px; }
+  .byline span + span { margin-inline-start: 0; }
+}
+
+@media screen and (max-width: 920px) and (max-height: 540px) {
+  .paper:not([data-paged]) .mast { padding-top: 25px; }
+}
+
+/* The defaults follow the sample at desktop and tablet widths. A reader's
+   explicit width presets keep their fixed dimensions. */
+@media screen {
+  .frame.autoColumns:has(.paper:not([data-paged])) {
+    --rail-w: var(--work-rail-width) !important;
+    --panel-w: var(--work-panel-width) !important;
+  }
+}
+
+/* ED-OGL-2: the sample work's #toast (editor.css L168) around the shared ToastRegion, without touching packages/ui:
+   60 px above the foot, a raised surface on --line2, 12 px corners, 12 px by 16 px inside.
+   The wrapper is the shell's last child, and the framed shell puts every child in the stage cell (Layout.module.css
+   ".app.framed > *"), so a box of its own would lie over the sheet and take its clicks; it keeps no box. */
+.sampleToast {
+  display: contents;
+}
+
+.sampleToast > section {
+  bottom: 60px;
+}
+
+.sampleToast > section > div > div {
+  gap: 9px;
+  padding: 12px 16px;
+  border: 1px solid var(--line2, var(--glass-rim));
+  border-radius: 12px;
+  background: var(--exercise-raised, var(--card));
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color: var(--text, var(--ink));
+  font-size: .91rem;
+  max-width: 92vw;
+}
+
+/* The sample's Lucide Info glyph (vendor/icons.js), 16 px, in the text colour, before the message. */
+.sampleToast > section > div > div::before {
+  content: "";
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 1.33px solid currentColor;
+  border-radius: 50%;
+  /* The glyph's stem (y 12 to 16 of 24) and dot (y 8), drawn without an image URL. */
+  background:
+    linear-gradient(currentColor, currentColor) 50% 7.33px / 1.4px 2.7px no-repeat border-box,
+    linear-gradient(currentColor, currentColor) 50% 4px / 1.4px 1.4px no-repeat border-box;
+}
+
+/* mobile.css L44 */
+@media screen and (max-width: 760px) {
+  .sampleToast > section {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
+  .sampleToast > section > div > div {
+    font-size: .86rem;
+  }
+}

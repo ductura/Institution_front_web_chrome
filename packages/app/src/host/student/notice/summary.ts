@@ -1,4 +1,4 @@
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr.ts";
+import { DEFAULT_STAMP } from "../../settings/region/region";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line.ts";
 
 import { summaryText as t } from "./messages.hr";
@@ -34,11 +34,11 @@ const assistantLine = { available: t.assistantPilot, summaryOnly: t.assistantSum
  * (one line from aiPurposes), the Assistant line (ASIST-S1), what is recorded, "Potvrda nije privola". Only data
  * the notice already has; a purpose this app does not know is left out, not guessed.
  */
-export function summaryLines(view: SummaryInput, time: (iso: string) => string = formatDateTimeHr): string[] {
+export function summaryLines(view: SummaryInput, deadline: (iso: string) => string = DEFAULT_STAMP.deadline): string[] {
   const range = wordRangeHr({ min: view.wordMin, max: view.wordMax });
   const names = view.aiPurposes.filter(known).map((key) => t.purposes[key]);
   return [
-    t.due.replace("{time}", time(view.dueAt)),
+    t.due.replace("{time}", deadline(view.dueAt)),
     range === null ? t.lengthNone : t.length.replace("{range}", range),
     names.length === 0 ? t.allowedNone : t.allowed.replace("{list}", names.join(", ")),
     assistantLine[assistantState(view)],

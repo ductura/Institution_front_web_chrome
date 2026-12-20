@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { reviewDocOf } from "../../../../../../src/components/editor/review/model";
 import { digestHr } from "./digest/messages.hr";
 import { workDigest } from "./digest-model";
+import { digestPlain } from "./WorkDigest";
 
 // Invented text only.
 const doc = reviewDocOf([
@@ -26,9 +27,10 @@ describe("workDigest", () => {
     const d = workDigest(reviewDocOf([]));
     expect(d).toEqual({ title: "", words: 0, rows: [], hypotheses: [], conclusionStart: "" });
   });
-  it("says honestly what it does not read", () => {
-    expect(digestHr.unread).toContain("trenutačno nisu dostupni");
-    expect(digestHr.changesNote).toContain("trenutačno nije dostupna");
+  it("says only what it reads: no line about what is missing, in the dialog texts or the copied summary", () => {
+    expect(JSON.stringify(digestHr)).not.toMatch(/dostupn/);
+    expect(digestPlain(doc, null)).not.toMatch(/dostupn/);
+    expect(digestPlain(reviewDocOf([]), null)).toContain(digestHr.untitled);
     expect(JSON.stringify(digestHr)).not.toContain("·");
   });
 });

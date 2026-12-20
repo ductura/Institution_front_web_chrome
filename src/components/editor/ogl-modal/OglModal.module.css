@@ -1,0 +1,109 @@
+/* ED-OGL-7: the sample's `#modal` and its helpers (ogledni-rad editor.css lines 11-22, 40-50, 169-229 and mobile.css lines 40-45, 60, 69-70),
+   copied rule by rule. Only the selectors changed: ids became classes under <html data-editor-look>, and the sample's
+   colour variables read our tokens (--panel = --chrome, --line = --rule, --line2 = --rule-2, --text = --ink, --sub = --ink-2,
+   --muted = --ink-3, --gold = --accent, --exercise-field = --field, --exercise-card = --card, --exercise-danger = --error). */
+:global(:root[data-editor-look]) .modal {
+  padding: 0; margin: auto; max-height: 90dvh; color: var(--ink); background: var(--chrome);
+  border: 1px solid var(--rule-2); border-radius: 19px; width: min(528px, 94vw); box-shadow: 0 22px 70px #0005;
+  font-family: var(--ff-ui);
+}
+:global(:root[data-editor-look]) .modal.wide { width: min(690px, 95vw); }
+:global(:root[data-editor-look]) .modal[open] { display: flex; flex-direction: column; animation: open .15s ease-out; }
+@keyframes open { from { opacity: .4; transform: translateY(7px); } }
+:global(:root[data-editor-look]) .modal::backdrop { background: #080b0c85; backdrop-filter: blur(4px); }
+:global(:root[data-editor-look]) .modal header {
+  padding: 14px 18px 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--rule);
+}
+:global(:root[data-editor-look]) .modal h2 { font-size: 1.18rem; letter-spacing: -.02em; margin: 0; font-weight: 600; }
+:global(:root[data-editor-look]) .modal h3 { font-size: 1.03rem; margin: 14px 0 9px; font-weight: 600; }
+:global(:root[data-editor-look]) .modal header .ib { border-radius: 8px; }
+:global(:root[data-editor-look]) .modal button { max-width: 100%; }
+:global(:root[data-editor-look]) .modal select { appearance: auto; min-height: revert; }
+:global(:root[data-editor-look]) .modal input { accent-color: var(--accent); }
+:global(:root[data-editor-look]) .modal input:not([type=checkbox], [type=radio], [type=range], [type=color]),
+:global(:root[data-editor-look]) .modal textarea,
+:global(:root[data-editor-look]) .modal select {
+  background: var(--field); border-radius: 9px; border: 1px solid var(--rule-2); font: 400 .95rem/1.45 var(--ff-ui); color: var(--ink);
+  padding: 10px 12px; width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; box-sizing: border-box;
+}
+:global(:root[data-editor-look]) .modal input[type=checkbox] { width: 17px; height: 17px; flex: none; }
+:global(:root[data-editor-look]) .modalBody { padding: 19px 24px 23px; overflow: auto; min-height: 0; overflow-wrap: anywhere; overscroll-behavior: contain; }
+:global(:root[data-editor-look]) .modalBody p,
+:global(:root[data-editor-look]) .modalBody ul { line-height: 1.55; margin-bottom: 12px; }
+:global(:root[data-editor-look]) .modalBody .muted,
+:global(:root[data-editor-look]) .note { display: block; line-height: 1.52; margin: 10px 0 15px; }
+:global(:root[data-editor-look]) .note svg { margin-right: 7px; vertical-align: -2px; }
+:global(:root[data-editor-look]) .modalBody h3 { margin-top: 15px; margin-bottom: 8px; }
+:global(:root[data-editor-look]) .flex { display: flex; align-items: center; gap: 9px; }
+:global(:root[data-editor-look]) .between { justify-content: space-between; }
+:global(:root[data-editor-look]) .wrap { flex-wrap: wrap; }
+:global(:root[data-editor-look]) .foot { display: flex; justify-content: flex-end; gap: 9px; margin-top: 20px; flex-wrap: wrap; }
+:global(:root[data-editor-look]) .field,
+:global(:root[data-editor-look]) .field > span { display: block; }
+:global(:root[data-editor-look]) .field { margin-bottom: 14px; }
+:global(:root[data-editor-look]) .field > span { font-size: .87rem; font-weight: 550; margin-bottom: 7px; }
+:global(:root[data-editor-look]) .check { display: flex; align-items: center; gap: 10px; padding: 11px 0; cursor: pointer; }
+:global(:root[data-editor-look]) .infoBox { margin: 10px 0 14px; padding: 15px 16px; background: var(--card); border: 1px solid var(--rule-2); border-radius: 13px; overflow-wrap: anywhere; min-width: 0; }
+:global(:root[data-editor-look]) .infoBox p { font-size: .9rem; line-height: 1.5; color: var(--ink-2); margin: 4px 0; white-space: pre-wrap; }
+:global(:root[data-editor-look]) .entry {
+  width: 100%; text-decoration: none; display: flex; gap: 13px; align-items: center; text-align: left; padding: 13px 6px;
+  border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; line-height: 1.38; color: var(--ink-2); background: transparent; font: inherit; cursor: pointer;
+}
+:global(:root[data-editor-look]) .entry > span { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+:global(:root[data-editor-look]) .entry b { color: var(--ink); font-size: .94rem; font-weight: 540; }
+:global(:root[data-editor-look]) .entry:hover b { color: var(--accent); }
+:global(:root[data-editor-look]) .entry small { font-weight: 400; line-height: 1.35; }
+:global(:root[data-editor-look]) .modalBody .flex > .entry { flex: 1; }
+:global(:root[data-editor-look]) .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+:global(:root[data-editor-look]) .grid2 > * { min-width: 0; }
+:global(:root[data-editor-look]) .error:not(:empty) { color: var(--error); margin: 10px 0; }
+:global(:root[data-editor-look]) .empty { text-align: center; color: var(--ink-3); padding: 28px 10px; }
+:global(:root[data-editor-look]) .settingLine { display: flex; align-items: center; gap: 3px; border-bottom: 1px solid var(--rule); font-size: .92rem; }
+:global(:root[data-editor-look]) .settingLine .check { flex: 1; }
+:global(:root[data-editor-look]) .settingLine .ib { width: 26px; }
+:global(:root[data-editor-look]) .meter { height: 5px; border-radius: 3px; background: var(--rule-2); display: block; overflow: hidden; }
+:global(:root[data-editor-look]) .meter i { height: 100%; background: var(--accent); display: block; border-radius: inherit; transition: width .2s; }
+:global(:root[data-editor-look]) .sentence { margin: 18px 0; }
+:global(:root[data-editor-look]) .sentence p { margin: 7px 0 0; color: var(--ink-2); }
+:global(:root[data-editor-look]) .sentence .meter { flex: 1; height: 6px; max-width: 85%; }
+:global(:root[data-editor-look]) .sentence .flex > b { color: var(--accent); font-size: .89rem; }
+:global(:root[data-editor-look]) .modalBody .preview { margin-block: 12px; }
+/* buttons (editor.css 40-50) */
+:global(:root[data-editor-look]) .ib { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; background: transparent; color: var(--ink-2); border-radius: 8px; cursor: pointer; }
+:global(:root[data-editor-look]) .ib:hover { background: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .tiny { width: 26px; height: 26px; }
+:global(:root[data-editor-look]) .primary,
+:global(:root[data-editor-look]) .soft,
+:global(:root[data-editor-look]) .quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 9px 15px; border-radius: 8px;
+  font: 500 .88rem/1.28 var(--ff-ui); cursor: pointer; white-space: normal;
+}
+:global(:root[data-editor-look]) .primary { background: var(--accent); color: var(--on-accent, var(--chrome)); border: 1px solid transparent; }
+:global(:root[data-editor-look]) .soft { background: var(--card); border: 1px solid var(--rule-2); color: var(--ink); }
+:global(:root[data-editor-look]) .quiet { background: transparent; border: 1px solid transparent; color: var(--ink-2); }
+:global(:root[data-editor-look]) .quiet:hover,
+:global(:root[data-editor-look]) .soft:hover { background: var(--hover); color: var(--ink); }
+:global(:root[data-editor-look]) .modal button:focus-visible,
+:global(:root[data-editor-look]) .modal input:focus-visible,
+:global(:root[data-editor-look]) .modal select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+:global(:root[data-editor-look]) .modalBody .foot > .primary { max-width: 100%; }
+/* mobile.css, 400 px */
+@media (max-width: 760px) {
+  :global(:root[data-editor-look]) .modal[open],
+  :global(:root[data-editor-look]) .modal.wide {
+    max-width: 100%; width: 100%; max-height: min(93dvh, var(--vvh, 100dvh)); margin: auto 0 0; border-radius: 20px 20px 0 0; bottom: var(--modalBottom, 0px);
+  }
+  :global(:root[data-editor-look]) .modal header { padding: 11px 15px 11px 18px; }
+  :global(:root[data-editor-look]) .modalBody { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  :global(:root[data-editor-look]) .modal h2 { font-size: 1.1rem; }
+  :global(:root[data-editor-look]) .modal input:not([type=checkbox], [type=radio], [type=range], [type=color]),
+  :global(:root[data-editor-look]) .modal textarea,
+  :global(:root[data-editor-look]) .modal select { font-size: 16px; }
+  :global(:root[data-editor-look]) .modal button { min-height: 40px; }
+  :global(:root[data-editor-look]) .foot { gap: 6px; }
+  :global(:root[data-editor-look]) .foot .primary,
+  :global(:root[data-editor-look]) .foot .soft { font-size: .85rem; padding-inline: 11px; }
+  :global(:root[data-editor-look]) .grid2 { gap: 9px; }
+  :global(:root[data-editor-look]) .settingLine .ib { width: 33px; }
+  :global(:root[data-editor-look]) .panelConfig.grid2 { grid-template-columns: 1fr; }
+}

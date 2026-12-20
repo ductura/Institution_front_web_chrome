@@ -1,0 +1,68 @@
+[
+  {
+    "datoteka": "packages/app/src/host/editor/hints/Hints.module.css",
+    "broj": 1,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Citat u savjetima editora; čisti STUD-4."
+  },
+  {
+    "datoteka": "packages/app/src/host/editor/marks/Marks.module.css",
+    "broj": 1,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Citat u oznakama editora; čisti STUD-4."
+  },
+  {
+    "datoteka": "packages/ui/src/components/check-action-list/CheckActionList.module.css",
+    "broj": 2,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Kartica stavke provjere u rubnom panelu editora; čisti STUD-4."
+  },
+  {
+    "datoteka": "packages/ui/src/components/comment-thread/CommentThread.module.css",
+    "broj": 2,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Kartica komentara i citirano sidro u editoru; čisti STUD-4."
+  },
+  {
+    "datoteka": "packages/ui/src/tokens/globals.css",
+    "broj": 3,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Citat u površini editora i rukopisu (blockquote, stariji nacrt); čisti STUD-4."
+  },
+  {
+    "datoteka": "src/app/globals.css",
+    "broj": 1,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Citatni odlomak u površini editora; čisti STUD-4."
+  },
+  {
+    "datoteka": "src/components/editor/CommentPanel.module.css",
+    "broj": 1,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Kartica komentara u editoru; čisti STUD-4."
+  },
+  {
+    "datoteka": "src/components/editor/RevisionPanel.module.css",
+    "broj": 1,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Citat u ploči revizija editora; čisti STUD-4."
+  },
+  {
+    "datoteka": "src/components/editor/student-milestones/StudentMilestones.module.css",
+    "broj": 1,
+    "vrsta": "editor-STUD-4",
+    "razlog": "Kartica prekretnice u editoru; čisti STUD-4."
+  },
+  {
+    "datoteka": "packages/app/src/host/public/landing/How.module.css",
+    "broj": 1,
+    "vrsta": "nije-kartica",
+    "razlog": "Okomita crta trenutka na vremenskoj osi (width: 0), oznaka položaja, ne kartica ni citat."
+  },
+  {
+    "datoteka": "packages/app/src/host/student/submission/summary/Track.module.css",
+    "broj": 4,
+    "vrsta": "nije-kartica",
+    "razlog": "Oznake zalijepljenog i prazne točke na vremenskoj traci i njihova legenda; grafički znak na osi, ne kartica ni citat."
+  }
+]

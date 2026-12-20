@@ -27,7 +27,7 @@ vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () 
 vi.mock("../submit/local-hold", () => ({ deviceHasNewer: async () => false, sendLatestFromDevice: async () => null }));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Izmišljen tekst rada." }] }] }),
+  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ children: [{ text: "Ogledni tekst rada." }] }] }),
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({ ...(await actual<object>()), submitWork: (...a: unknown[]) => submitWork(...a) }));
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
@@ -37,13 +37,14 @@ HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** One recorded server for the declaration's ports and its gate, as the dialog reads both. */
-function server(start: Record<string, unknown>) {
+function server(start: Record<string, unknown>, hold?: Promise<void>) {
   let state = { ...start };
   const puts: unknown[] = [];
   const fetchImpl: typeof fetch = async (_input, init) => {
     if ((init?.method ?? "GET") === "GET") return json(200, state);
     const body = JSON.parse(String(init?.body)) as { confirm: boolean };
     puts.push(body);
+    if (hold) await hold;
     const payload = body.confirm ? { ...(CONFIRMED.payload as object), revision: state.currentRevision } : null;
     state = { ...state, version: (state.version as number) + 1, state: body.confirm ? "confirmed" : "draft", payload };
     return json(200, state);
@@ -59,15 +60,15 @@ afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHT
 const settle = () => act(async () => { for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0)); });
 const OPEN: Timing = { kind: "open" };
 
-async function show(s: ReturnType<typeof server>, options: { timing?: Timing; places?: readonly string[] } = {}) {
+async function show(s: ReturnType<typeof server>, options: { timing?: Timing | null; places?: readonly string[] } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
   const onClose = vi.fn();
   await act(async () => {
     root!.render(h(SubmitDialog, {
-      assignmentId: ASSIGNMENT, title: "Izmišljeni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
-      timing: options.timing ?? OPEN, open: true, onClose, declarationGate: s.gate, ports: s.ports,
+      assignmentId: ASSIGNMENT, title: "Ogledni rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
+      timing: options.timing === undefined ? OPEN : options.timing, open: true, onClose, declarationGate: s.gate, ports: s.ports,
       attachedConversations: async () => null, sessionMark: async () => null,
       checks: { places: options.places ?? [], advice: [] },
     }));
@@ -79,25 +80,28 @@ async function show(s: ReturnType<typeof server>, options: { timing?: Timing; pl
 const dialog = () => document.querySelector("dialog")!;
 const title = () => dialog().querySelector("h2")?.textContent;
 const button = (text: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
-const current = () => dialog().querySelector('[aria-current="step"]')?.textContent;
 const click = async (el: HTMLElement | undefined | null) => { await act(async () => { el?.click(); }); await settle(); };
 
+function description(control: HTMLElement | undefined) {
+  const ids = control?.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
+  return ids.map(id => {
+    const target = document.getElementById(id);
+    expect(target).not.toBeNull();
+    return target?.textContent;
+  }).join(" ");
+}
+
 describe("the editor's submission dialog (ED-PREDAJA)", () => {
-  it("moves Provjera → Izjava → Natrag, with the step strip, the announcement and the focus", async () => {
+  it("is one wide dialog: the info box, the checks and the declaration stand together, with no step strip", async () => {
     await show(server(CONFIRMED));
     expect(dialog().getAttribute("aria-modal")).toBe("true");
-    expect(title()).toBe(t.checkTitle);
-    expect([...dialog().querySelectorAll("ol li")].map((li) => li.textContent)).toEqual(["1 Provjera", "2 Izjava", "3 Potvrda"]);
-    expect(current()).toBe("1 Provjera");
+    expect(title()).toBe(st.submit);
+    expect(dialog().querySelector('[aria-current="step"]')).toBeNull();
+    expect(dialog().textContent).toContain("Ogledni rad");
     expect(dialog().textContent).toContain(t.nothingBlocks);
-    await click(button(t.next));
-    expect(title()).toBe(t.declarationTitle);
-    expect(current()).toBe("2 Izjava");
-    expect(dialog().querySelector('[aria-live="polite"]')?.textContent).toBe("Korak 2 od 3: Izjava");
-    expect(document.activeElement?.textContent).toBe(t.tools);
-    await click(button(t.back));
-    expect(title()).toBe(t.checkTitle);
-    expect(current()).toBe("1 Provjera");
+    expect(dialog().textContent).toContain(t.authorship);
+    expect(button(t.confirmSubmit)).toBeDefined();
+    expect(button(t.next)).toBeUndefined();
   });
 
   it("Odustani and Escape close the dialog", async () => {
@@ -108,40 +112,98 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(view.onClose).toHaveBeenCalledTimes(2);
   });
 
-  it("Dalje holds while a check blocks the submission: no connection, a deadline that takes no submission", async () => {
+  it("Potvrdi predaju holds while a check blocks the submission: no connection, a deadline that takes no submission", async () => {
     net.online = false;
     await show(server(CONFIRMED));
     expect(dialog().textContent).toContain(t.blocked);
     expect(dialog().textContent).toContain(st.offline);
-    expect(button(t.next)?.getAttribute("aria-disabled")).toBe("true");
-    await click(button(t.next));
-    expect(title()).toBe(t.checkTitle);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.submit);
     act(() => root?.unmount());
     root = null;
 
     net.online = true;
     await show(server(CONFIRMED), { timing: { kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" } });
-    expect(button(t.next)?.getAttribute("aria-disabled")).toBe("true");
-    await click(button(t.next));
-    expect(title()).toBe(t.checkTitle);
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
   });
 
   it("places left for later are a warning and do not hold the submission (PRODUCT §5 rule 11)", async () => {
-    await show(server(CONFIRMED), { places: ["Izmišljeno mjesto za provjeru."] });
-    expect(dialog().textContent).toContain(t.nothingBlocks);
-    expect(dialog().textContent).toContain(t.warningsDontBlock);
-    expect(dialog().textContent).toContain("Izmišljeno mjesto za provjeru.");
-    expect(button(t.next)?.hasAttribute("aria-disabled")).toBe(false);
+    await show(server(CONFIRMED), { places: ["Ogledno mjesto za provjeru."] });
+    expect(dialog().textContent).toContain(t.canWithWarnings);
+    expect(dialog().textContent).not.toContain(t.blocked);
+    expect(dialog().textContent).toContain(t.warnsGroup);
+    expect(dialog().textContent).not.toContain(t.blocksGroup);
+    expect(dialog().textContent).toContain("Ogledno mjesto za provjeru.");
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+  });
+
+  it("a blocking item and a warning stand in separate groups with different icons, and each leads to its place", async () => {
+    net.online = false;
+    const onGoToPos = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(h(SubmitDialog, {
+        assignmentId: ASSIGNMENT, title: "Rad", stage: { kind: "open" }, dueAt: "2026-12-20T10:00:00.000Z",
+        timing: OPEN, open: true, onClose: vi.fn(), declarationGate: server(CONFIRMED).gate, ports: server(CONFIRMED).ports,
+        attachedConversations: async () => null, sessionMark: async () => null,
+        checks: { places: ["Mjesto."], placePos: [42], advice: [] }, onGoToPos,
+      }));
+    });
+    await settle();
+    const text = dialog().textContent ?? "";
+    expect(text).toContain(t.blocked);
+    expect(text).not.toContain(t.nothingBlocks);
+    expect(text).toContain(t.blocksGroup);
+    expect(text).toContain(t.warnsGroup);
+    expect(text.indexOf(t.blocksGroup)).toBeLessThan(text.indexOf(t.warnsGroup));
+    // ED-OGL-6: the sample's icons (CircleAlert for a stop, Info for a warning), hidden from assistive technology.
+    const iconOf = (severity: string) => dialog().querySelector(`[data-severity="${severity}"] svg[aria-hidden="true"]`)?.innerHTML;
+    expect(iconOf("block")).toBeTruthy();
+    expect(iconOf("warn")).toBeTruthy();
+    expect(iconOf("block")).not.toBe(iconOf("warn"));
+    // The sample's whole-row button.entry; its name still says where it leads.
+    const place = dialog().querySelector<HTMLButtonElement>('button[data-go="pos"]');
+    expect(place?.textContent).toContain(t.goToPlace);
+    await click(place);
+    expect(onGoToPos).toHaveBeenCalledWith(42);
+  });
+
+  it("an optional declaration with an available form does not block explicit submission", async () => {
+    const s = server({ ...DRAFT, declarationRequired: false, state: "none", draft: null });
+    await show(s);
+    expect(dialog().textContent).not.toContain(dt.fillFirst);
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.dialogTitle);
+    expect(submitWork).not.toHaveBeenCalled();
+    submitWork.mockResolvedValue({ kind: "nepoznato" });
+    await click(button(st.submit));
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect(s.puts).toEqual([]);
+  });
+
+  it("an optional draft keeps voluntary confirmation available and still respects offline mode", async () => {
+    net.online = false;
+    await show(server({ ...DRAFT, declarationRequired: false }));
+    expect(document.getElementById(EDITOR_CONFIRM_ID)).not.toBeNull();
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await click(button(t.confirmSubmit));
+    expect(title()).toBe(st.submit);
+    expect(submitWork).not.toHaveBeenCalled();
   });
 
   it("Predaj rad holds while the declaration is not confirmed, and nothing is sent", async () => {
     await show(server({ ...DRAFT, draft: null }));
-    await click(button(t.next));
-    const submit = button(st.submit);
+    const submit = button(t.confirmSubmit);
     expect(submit?.getAttribute("aria-disabled")).toBe("true");
     await click(submit);
-    expect(title()).toBe(t.declarationTitle);
+    expect(title()).toBe(st.submit);
     expect(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)?.disabled).toBe(true);
     expect(dialog().textContent).toContain(dt.fillFirst);
     expect(submitWork).not.toHaveBeenCalled();
@@ -151,17 +213,15 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     submitWork.mockResolvedValue({ kind: "nepoznato" });
     const s = server({ ...CONFIRMED, state: "confirmed", currentRevision: 3 });
     await show(s);
-    await click(button(t.next));
-    expect(button(st.submit)?.getAttribute("aria-disabled")).toBe("true");
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
     const box = document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)!;
     expect(box.checked).toBe(false);
     await click(box);
     expect(s.puts).toEqual([expect.objectContaining({ confirm: true })]);
     expect(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)?.checked).toBe(true);
-    expect(button(st.submit)?.hasAttribute("aria-disabled")).toBe(false);
-    await click(button(st.submit));
+    expect(button(t.confirmSubmit)?.hasAttribute("aria-disabled")).toBe(false);
+    await click(button(t.confirmSubmit));
     expect(title()).toBe(st.dialogTitle);
-    expect(current()).toBe("3 Potvrda");
     expect(document.activeElement?.textContent).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
     await click(button(st.submit));
@@ -172,18 +232,112 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
     expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 });
   });
 
+  it("the focus stays on the declaration box after the server confirms (WCAG 2.4.3)", async () => {
+    const s = server(DRAFT);
+    await show(s);
+    const box = document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)!;
+    box.focus();
+    await click(box);
+    expect(s.puts).toEqual([expect.objectContaining({ confirm: true })]);
+    expect(box.checked).toBe(true);
+    expect(box.disabled).toBe(false);
+    expect(document.activeElement).toBe(box);
+  });
+
   it("a declaration the server already holds goes straight through; Natrag on Potvrda sends nothing", async () => {
     submitWork.mockResolvedValue({ kind: "nepoznato" });
     await show(server(CONFIRMED));
-    await click(button(t.next));
     expect(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`)?.checked).toBe(true);
-    await click(button(st.submit));
+    await click(button(t.confirmSubmit));
     expect(title()).toBe(st.dialogTitle);
     await click(button(t.back));
-    expect(title()).toBe(t.declarationTitle);
+    expect(title()).toBe(st.submit);
     expect(submitWork).not.toHaveBeenCalled();
-    await click(button(st.submit));
+    await click(button(t.confirmSubmit));
     await click(button(st.submit));
     expect(submitWork).toHaveBeenCalledTimes(1);
+  });
+
+  it("while the work is sent, the sheet's close X is disabled and neither it nor Escape closes the dialog", async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    submitWork.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    const view = await show(server(CONFIRMED));
+    const closeX = () => dialog().querySelector<HTMLButtonElement>(":scope > header button")!;
+    expect(closeX().disabled).toBe(false);
+    await click(button(t.confirmSubmit));
+    await click(button(st.submit));
+    expect(submitWork).toHaveBeenCalledTimes(1);
+    expect(closeX().disabled).toBe(true);
+    await click(closeX());
+    await act(async () => { dialog().dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(view.onClose).not.toHaveBeenCalled();
+    await act(async () => { finish({ kind: "nepoznato" }); });
+    await settle();
+    expect(closeX().disabled).toBe(false);
+  });
+
+  it("while the declaration's confirmation is being sent, Escape does not close the dialog", async () => {
+    let release: () => void = () => undefined;
+    const s = server({ ...CONFIRMED, state: "confirmed", currentRevision: 3 }, new Promise<void>((r) => { release = r; }));
+    const view = await show(s);
+    await click(document.querySelector<HTMLInputElement>(`#${EDITOR_CONFIRM_ID}`));
+    expect(s.puts).toHaveLength(1);
+    await act(async () => { dialog().dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(view.onClose).not.toHaveBeenCalled();
+    await act(async () => { release(); });
+    await settle();
+  });
+
+  it("a blocking check (no connection) holds Potvrdi predaju but Escape still closes the dialog", async () => {
+    net.online = false;
+    const view = await show(server(CONFIRMED));
+    expect(button(t.confirmSubmit)?.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => { dialog().dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(view.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("while the work is read, the focus starts on Odustani, not on the sheet's close X", async () => {
+    await show(server(CONFIRMED), { timing: null });
+    expect(document.activeElement?.textContent).toBe(t.cancel);
+  });
+});
+
+
+describe("submission sheet accessibility", () => {
+  it("announces the first blocking reason even when warnings separate it from the action", async () => {
+    net.online = false;
+    await show(server(CONFIRMED), { places: ["Uvod"] });
+    expect(dialog().querySelector('[data-submit-stage="review"] [aria-live="polite"]')?.textContent).toContain(t.blocked);
+    expect(description(button(t.confirmSubmit))).toContain(st.offline);
+    expect(description(button(t.confirmSubmit))).not.toContain("Uvod");
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("connects the deadline refusal to the blocked action", async () => {
+    await show(server(CONFIRMED), { timing: { kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" } });
+    expect(description(button(t.confirmSubmit))).toContain(st.late.forbiddenMeta);
+  });
+
+  it("reads the work and editing restriction on the focused action and returns to the review", async () => {
+    await show(server(CONFIRMED));
+    await click(button(t.confirmSubmit));
+    expect(dialog().querySelector('[data-submit-stage="confirm"]')).not.toBeNull();
+    expect(document.activeElement).toBe(button(st.submit));
+    expect(description(button(st.submit))).toContain("Ogledni rad");
+    expect(description(button(st.submit))).toContain(st.noLonger);
+    await click(button(t.back));
+    expect(document.activeElement).toBe(dialog().querySelector('[aria-live="polite"][tabindex="-1"]'));
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("explains the extra late confirmation before describing the final action", async () => {
+    await show(server(CONFIRMED), { timing: { kind: "late", allowed: true, dueAt: "2026-11-01T10:00:00.000Z" } });
+    await click(button(t.confirmSubmit));
+    const box = document.getElementById("sb-late-ok");
+    expect(document.activeElement).toBe(box);
+    expect(description(button(st.submit))).toBe(st.lateConfirmWhy);
+    await click(box);
+    expect(description(button(st.submit))).toContain(st.noLonger);
+    expect(submitWork).not.toHaveBeenCalled();
   });
 });

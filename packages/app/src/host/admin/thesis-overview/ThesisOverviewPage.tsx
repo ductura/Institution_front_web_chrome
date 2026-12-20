@@ -1,6 +1,8 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, Select, formatDateTime, type DataTableColumn } from "@ductura/ui";
+import { useReturnState } from "../../shared/return-state";
+import { Grouped } from "../../shared/Grouped";
+import { Button, Card, DataTable, PageFrame, Select, type DataTableColumn } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { appHref, homeHref } from "@/components/index";
@@ -8,15 +10,13 @@ import { createApi, goToSignIn } from "@/client/api";
 
 import { messagesHr as app } from "../../../../../../locales/hr.ts";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { DeniedState, LoadAlert } from "../../states/States";
 import { CommitteeEditor } from "../../thesis/committee/CommitteeEditor";
 import { readCommittee, type CommitteeMember } from "../../thesis/committee/read";
 import { thesisOverviewMessages as t } from "./messages.hr";
 import { STAGES, appendPage, asStageFilter, nameText, pluralMembers, type StageFilter, type ThesisRow } from "./model";
 import { readOverview } from "./read";
-
-// "14. prosinca 2026. u 10:30": the full month, Zagreb time (A3).
-const defenseText = (iso: string | null) => (iso === null ? t.noDefense : formatDateTime(iso, "hr"));
 
 type Status = "loading" | "ready" | "signedOut" | "denied" | "unavailable";
 type Open = { documentId: string; student: string; read: { kind: "loading" } | { kind: "ready"; members: readonly CommitteeMember[] } | { kind: "notFound" | "unavailable" } };
@@ -28,13 +28,15 @@ type Open = { documentId: string; student: string; read: { kind: "loading" } | {
  */
 export default function ThesisOverviewPage({ title = t.title }: { title?: string }) {
   const { base, role } = useHost();
-  const [filter, setFilter] = useState<StageFilter>("");
+  const region = useRegion("hr");
+  const [filter, setFilter] = useReturnState<StageFilter>("thesis.stage", "");
   const [rows, setRows] = useState<readonly ThesisRow[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [more, setMore] = useState<"idle" | "busy" | "failed">("idle");
   const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState<Open | null>(null);
+  const stageField = useRef<HTMLDivElement>(null);
   const ticket = useRef(0);
   const committeeBox = useRef<HTMLDivElement | null>(null);
   const openers = useRef(new Map<string, HTMLButtonElement>());
@@ -100,13 +102,13 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   };
 
   const columns: DataTableColumn<ThesisRow>[] = [
-    { id: "type", header: t.colType, cell: (r) => t.workTypes[r.workType] },
-    { id: "student", header: t.colStudent, cell: (r) => nameText(r.studentName, t.unnamed), rowHeader: true },
-    { id: "mentor", header: t.colMentor, cell: (r) => nameText(r.mentorName, t.unnamed) },
-    { id: "stage", header: t.colStage, cell: (r) => t.stages[r.stage] },
-    { id: "defense", header: t.colDefense, cell: (r) => defenseText(r.defenseAt) },
+    { id: "type", sortValue: (r) => t.workTypes[r.workType], header: t.colType, cell: (r) => t.workTypes[r.workType] },
+    { id: "student", sortValue: (r) => nameText(r.studentName, t.unnamed), header: t.colStudent, cell: (r) => nameText(r.studentName, t.unnamed), rowHeader: true },
+    { id: "mentor", sortValue: (r) => nameText(r.mentorName, t.unnamed), header: t.colMentor, cell: (r) => nameText(r.mentorName, t.unnamed) },
+    { id: "stage", sortValue: (r) => t.stages[r.stage], header: t.colStage, cell: (r) => t.stages[r.stage] },
+    { id: "defense", sortValue: (r) => r.defenseAt ? new Date(r.defenseAt) : null, header: t.colDefense, cell: (r) => (r.defenseAt === null ? t.noDefense : region.dateTime(r.defenseAt)) },
     { id: "topic", header: t.colTopic, cell: (r) => t.topics[r.topicState] },
-    { id: "committee", header: t.colCommittee, cell: (r) => (r.committeeSize === 0 ? t.committeeNone : pluralMembers(r.committeeSize, t.committeeCount)) },
+    { id: "committee", sortValue: (r) => r.committeeSize, header: t.colCommittee, cell: (r) => (r.committeeSize === 0 ? t.committeeNone : pluralMembers(r.committeeSize, t.committeeCount)) },
     {
       id: "action", header: t.colAction,
       cell: (r) => r.documentId === null ? t.noDocument : (
@@ -128,20 +130,33 @@ export default function ThesisOverviewPage({ title = t.title }: { title?: string
   return (
     <PageFrame title={title} lede={t.lead}>
       <Card level={2} title={t.caption}>
-        <Select
-          label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
-          onChange={(e) => setFilter(asStageFilter(e.target.value))}
-          options={STAGES.map((s) => ({ value: s, label: t.stages[s] }))}
-        />
+        <div ref={stageField}>
+          <Select
+            label={t.filterLabel} name="stage" value={filter} placeholder={t.filterAll}
+            onChange={(e) => setFilter(asStageFilter(e.target.value))}
+            options={STAGES.map((s) => ({ value: s, label: t.stages[s] }))}
+          />
+        </div>
         {status === "loading" && <p role="status">{t.loading}</p>}
         {status === "unavailable" && <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />}
         {status === "ready" && (
           <>
-            <DataTable
-              caption={t.caption} columns={columns} rows={rows}
+            <Grouped scope="admin-theses" label="Po statusu" items={rows} by={row=>t.stages[row.stage]}
+              alternative={{label:"Po vrsti rada",by:row=>t.workTypes[row.workType]}}>
+              {items=><DataTable
+              caption={t.caption} columns={columns} rows={items}
+              columnPicker={{ scope: "theses", optional: ["type", "mentor", "defense", "topic", "committee"] }}
+              summaryColumn="stage"
               rowKey={(r) => r.documentId ?? `${r.workType}:${r.studentName?.familyName ?? ""}:${r.defenseAt ?? ""}:${rows.indexOf(r)}`}
               empty={filter === "" ? t.emptyAll : t.empty}
-            />
+            />}
+            </Grouped>
+            {rows.length === 0 && next === null && filter !== "" && (
+              <Button tone="secondary" onClick={() => {
+                setFilter("");
+                queueMicrotask(() => stageField.current?.querySelector("select")?.focus());
+              }}>{t.showAll}</Button>
+            )}
             {/* No link: "Učitaj još" below asks again. */}
             {more === "failed" && <LoadAlert body={t.moreUnavailable} />}
             {next !== null && <Button tone="secondary" busy={more === "busy"} onClick={() => void loadMore()}>{more === "busy" ? t.loadingMore : t.loadMore}</Button>}

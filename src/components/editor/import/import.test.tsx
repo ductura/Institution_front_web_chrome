@@ -17,7 +17,7 @@ it("counts words with hyphens and Croatian letters", () => {
 
 it("refuses without text, without declaration and over the limit", () => {
   expect(prepareImport("  ", true, now)).toBe("empty");
-  expect(prepareImport("Izmišljeni tekst.", false, now)).toBe("needDeclaration");
+  expect(prepareImport("Ogledni tekst.", false, now)).toBe("needDeclaration");
   expect(prepareImport("a".repeat(IMPORT_MAX_CHARS + 1), true, now)).toBe("tooLarge");
 });
 
@@ -36,8 +36,8 @@ it("accepts only plain text files", () => {
 
 it("renders the notice, the declaration and the file input", () => {
   const html = renderToStaticMarkup(<ImportTextDialog onImport={() => {}} onClose={() => {}} />);
-  expect(html).toContain("Uvoz postojećeg teksta");
+  expect(html).toContain("Uvezi tekst");
   expect(html).toContain("Potvrđujem da je ovo moj tekst");
   expect(html).toContain('accept=".txt,.md,text/plain,text/markdown"');
-  expect(html).toContain("Uvezi na kraj rada");
+  expect(html).toContain("Umetni tekst");
 });

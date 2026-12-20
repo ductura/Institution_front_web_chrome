@@ -4,13 +4,13 @@ import { describe, expect, it } from "vitest";
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
 import { n09Messages as m } from "./messages.hr";
-import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, historiesOf, markPercent, marksOf, packMarks, playFrom, railMarksOf, excerptOf, REPLACE_MARK_CHARS, sessionPieces, sessionShare } from "./video";
+import { advance, bigPastes, bigPiece, cutAt, DELETE_MARK_CHARS, hasRailKind, historiesOf, markPercent, marksOf, packMarks, playFrom, railMarksOf, excerptOf, REPLACE_MARK_CHARS, sessionPieces, sessionShare } from "./video";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null, removed: string, inserted: string): ParagraphHistoryEntry =>
   ({ entry: "change", index, kind: removed !== "" && inserted === "" ? "delete" : "insert", source, before, after, removed, inserted });
 
-const LONG = "Izmišljena rečenica koja je dulja od praga.";
+const LONG = "Sintetična rečenica koja je dulja od praga.";
 
 describe("sessionPieces", () => {
   const short = (p: ReturnType<typeof sessionPieces>) => p.map((x) => (x.kind === "gap" ? [x.kind, x.gap, x.first] : [x.kind, x.text, x.first, x.last, x.apart]));
@@ -232,7 +232,7 @@ describe("railMarksOf: the three kinds of mark on the rail", () => {
     change(3, "editor", "x", "novo", "star", "novo"),
     change(4, "editor", "novo", "novoa", "", "a"),
     change(5, "editor", "novoa", "novza", "o", "z"),
-    change(6, "paste", "no", "Izmišljeno", "no", "Izmišljeno"),
+    change(6, "paste", "no", "Sintetično", "no", "Sintetično"),
   ]]]);
 
   it("keeps paste and deletion as marksOf has them and derives a replacement from a typed change that removes and inserts", () => {
@@ -255,6 +255,23 @@ describe("railMarksOf: the three kinds of mark on the rail", () => {
     expect(excerptOf(histories, 3)).toEqual({ removed: "star", inserted: "novo" });
     expect(excerptOf(histories, 1, 3)).toEqual({ removed: "", inserted: "kra…" });
     expect(excerptOf(histories, 99)).toEqual({ removed: "", inserted: "" });
+  });
+
+  it("marks every annotated step, keeps overlap, and does not attribute the neighbouring ordinary edit", () => {
+    const suggestion = { beforeRevision: 7, authorRole: "teacher" as const };
+    const restore = { revision: 8, restoredFromRevision: 3 };
+    const marked = new Map([["a", [
+      change(1, "editor", "", "x", "", "x"),
+      { ...change(2, "editor", "x", "xy", "", "y"), suggestion },
+      { ...change(3, "editor", "xy", "xy", "", ""), suggestion, restore },
+      change(4, "editor", "xy", "xyz", "", "z"),
+    ]]]);
+    const marks = railMarksOf(marked, [{ index: 5, source: "unattributed", restore }]);
+    expect(marks.map((mark) => mark.index)).toEqual([2, 3, 5]);
+    expect(marks[1]).toMatchObject({ restore, suggestion });
+    expect(marks.filter((mark) => hasRailKind(mark, "restore")).map((mark) => mark.index)).toEqual([3, 5]);
+    expect(marks.filter((mark) => hasRailKind(mark, "suggestion")).map((mark) => mark.index)).toEqual([2, 3]);
+    expect(marksOf(marked)).toEqual([]);
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
@@ -16,20 +16,31 @@ import { HostContext } from "./context";
 import { InstitutionLoading } from "./InstitutionLoading";
 import { institutionLoadingContext } from "./institution-loading";
 import { useDocumentTitle } from "./document-title";
+import { useFocusAfterNavigation } from "./focus-after-navigation";
 import { EditorSignOutSlot } from "./editor/save-status/SignOutSlot";
 import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import SignOut, { SignOutHome } from "./SignOut";
+import { TeachingDesk } from "./teacher/shell/TeachingDesk";
+import { FirstVisit } from "./teacher/first-visit/FirstVisit";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
+import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
-import { StudentSearch } from "./shell/search/StudentSearch";
+import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
+import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
+import { AppearanceButton } from "./settings/display/Appearance";
+import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
+import { guideLink } from "./help/guide";
+import { startRedirect } from "./shell/start-page";
+import { useStartPage } from "./shell/use-start-page";
+import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
 
 /**
  * The pages of the shell (#2028 c.6993786629 §3.3), loaded by the host only off
@@ -67,6 +78,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   }, [session, keepsSignIn, base]);
 
   const signedIn = session?.kind === "signedIn" ? session.session : null;
+  const visits = useVisits(signedIn);
   const role = signedIn === null ? null : shellRole(signedIn.role);
   const institutionSlug = signedIn?.institutionSlug ?? null;
   // Daniel 3. 12.: the person's own pins, in this browser until the server keeps them.
@@ -82,18 +94,32 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const bar = barFor(screenRoute, role, signedIn?.roles ?? []);
 
   // WEB-POSTAVKE-PROFIL: the person's own state and picture, shown at the avatar of the shell.
-  const face = useOwnFace(signedIn !== null);
+  const frameRole = role === "student" || role === "teacher" ? role : null;
+  const standalone = withoutShell(screenRoute, frameRole);
+  const face = useOwnFace(signedIn !== null && !standalone);
+  // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
+  const secondFactor = useSecondFactorGate(signedIn !== null);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {
     if (signedIn !== null) syncFromServer();
   }, [signedIn, syncFromServer]);
 
+  // POST-WEB-ZADANI-PRIKAZI-IZGLED: the plain entry ("/") leads to the person's own page after sign-in once the
+  // personal settings answered; a direct link is never replaced (startRedirect).
+  const atEntry = signedIn !== null && route === "/" && role !== null;
+  const start = useStartPage(atEntry);
+  const holdEntry = atEntry && !start.settled;
+  const entryTo = atEntry && start.settled ? startRedirect({ route, role, institutionSlug, value: start.value }) : null;
   useEffect(() => {
-    if (resolved?.kind === "redirect") navigate(resolved.to, true);
-  }, [resolved, navigate]);
+    if (resolved?.kind === "redirect" && !holdEntry) navigate(entryTo ?? resolved.to, true);
+  }, [resolved, navigate, holdEntry, entryTo]);
 
+  // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
+  useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
   useDocumentTitle(resolved?.kind === "page" ? resolved.page : keepsSignIn && signedIn === null ? publicPage(route) : null, role, resolved?.kind === "notFound", detail);
+  // NF-S-OFFLINE-WEB-2: from a cold start without a network, the person of this device writes on in the works it already opened.
+  const offlineStart = useOfflineStart(session?.kind === "unavailable" && session.noRole !== true && !keepsSignIn, route);
 
   if (session === null) return route === "/" && !keepsSignIn
     ? <InstitutionLoading context={null} locale={catalogues.locale} />
@@ -102,6 +128,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
   if (session.kind === "unavailable") {
+    if (offlineStart !== null) return <OfflineStartScreen start={offlineStart} base={base} route={route} onRetry={load} />;
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }
   if (resolved?.kind === "redirect") {
@@ -109,12 +136,17 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     if (context !== null) return <InstitutionLoading context={context} locale={catalogues.locale} />;
   }
   if (resolved === null || resolved.kind === "redirect") return <RouteLoading label={hostText.loading} />;
+  if (secondFactor.gate === null) return <RouteLoading label={hostText.loading} />;
+  if (secondFactor.gate !== "pass") return <SecondFactorScreen gate={secondFactor.gate} recheck={secondFactor.recheck} />;
 
   // VIZ-0: the prototypes' shell (SideShell of @ductura/ui): the 64 px rail with
   // the navigation and its foot, no top bar. The links the old top bar and side
   // bar carried stay, in the rail's foot.
   const shell = (current: string | undefined, body: ReactNode, ownMain = false, narrow = false, here: Page | null = null) => {
+    // The teacher's work view owns Ctrl/Cmd+K for "Pronađi u radu".
+    const ownsSearch = here?.path === "/nastavnik/rad/[id]";
     const shellText = shellMessagesFor(t, role);
+    const places = navFor(bar, shellText);
     const link = (path: string) => appHref(base, path === homeHref(role) ? home : path);
     // VIZ-MOB-TRAKA-1: the page's name and the way back to its parent, for the one row at 640 px and below.
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
@@ -130,7 +162,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           brand={(className, content) => <SignOutHome className={className} label={`${t.app.name}, ${t.shell.signOut}`}>{content}</SignOutHome>}
           sideLabel={shellText.shell.sideNav}
           navLabel={shellText.shell.workNav}
-          items={navFor(bar, shellText).map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
+          items={places.map((item) => ({ href: link(item.href), label: item.label, ...(item.group === undefined ? {} : { group: item.group }), ...(item.section === undefined ? {} : { section: item.section }) }))}
           pins={pins.pins.map((pin) => ({ href: appHref(base, pin.href), label: pin.label }))}
           onPinMove={pins.move}
           onPinRemove={pins.remove}
@@ -146,9 +178,12 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             { href: link("/pristupacnost"), label: shellText.shell.accessibilityStatement },
             // Daniel 3. 12.: "Moja prava" had no way in for any role.
             { href: link("/moja-prava"), label: catalogues.app.pages.myRights },
+            // UPUTE-NASTAVNIK-ADMIN: the role's guide, among the help links of the rail's foot.
+            ...guideLink(role, link, catalogues.app.pages),
           ]}
-          help={(linkClass, art) => <ProblemReportHelp triggerClass={linkClass} art={art} />}
-          tools={<>{role === "student" && <StudentSearch navigate={navigate} />}<ShellNotifications base={base} owner={owner} /></>}
+          help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
+          tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}
@@ -156,9 +191,11 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           narrow={narrow}
           fixedScale={keepsWindowScale(screenRoute)}
         >
+          {(role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
-          {role === "student" ? <StudentToasts>{body}</StudentToasts> : body}
+          {role === "student" ? <StudentToasts>{body}</StudentToasts>
+            : role === "teacher" && here ? <TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk> : body}
         </SideShell>
         )}</WithPins>
       </EditorSignOutSlot>
@@ -173,21 +210,25 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     return shell(undefined, <section className="card"><h1>{t.home.welcome}</h1><p className="note">{hostText.noRole}</p></section>);
   }
   const { page } = resolved;
+  // Only a signed-in student's own workspace needs a byline. Keep it in memory.
+  const displayName = signedIn?.roles.includes("student") && screenRoute.startsWith("/student/radni-prostor/")
+    ? signedIn.displayName?.trim() || null : null;
   // VIZ-CSS: the frame of each screen is the prototype's (ljuska-po-ekranu.ts). VIZ-S3 (S: E-7):
   // the student's workspace has `shell: 'none'`: the page is the whole window, with its own top bar and status bar.
-  const frameRole = role === "student" || role === "teacher" ? role : null;
-  if (withoutShell(screenRoute, frameRole)) {
+  if (standalone) {
     return (
       <EditorSignOutSlot>
         {role === "student" && offlineOwnFrame(screenRoute) && <StudentOfflineBanner />}
         <RecoveryOffer base={base} />
-        <StudentToasts><HostContext value={{ base, page, role, institution: signedIn?.institution ?? null }}>{children}</HostContext></StudentToasts>
+        <StudentToasts><HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext></StudentToasts>
       </EditorSignOutSlot>
     );
   }
   return (
-    <PinsProvider storeKey={pinsStore}>
-      {shell(page.current, <HostContext value={{ base, page, role, institution: signedIn?.institution ?? null }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
-    </PinsProvider>
+    <ReturnContext value={visits}>
+      <PinsProvider storeKey={pinsStore}>
+        {shell(page.current, <HostContext value={{ base, page, role, displayName, institution: signedIn?.institution ?? null, institutionSlug, accounts: signedIn?.roles ?? [] }}>{children}</HostContext>, false, isNarrow(screenRoute, frameRole), page)}
+      </PinsProvider>
+    </ReturnContext>
   );
 }

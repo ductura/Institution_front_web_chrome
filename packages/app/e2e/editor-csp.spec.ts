@@ -47,10 +47,8 @@ async function openEditor(page: Page) {
   return sheet;
 }
 
-// The spell checker (packages/lekta, hunspell-asm) loads its WebAssembly from a data: URL and compiles it, which the
-// policy refuses (connect-src, script-src without 'wasm-unsafe-eval'). That is not a style and is fixed in LEKTA-CSP-WASM, without
-// weakening the policy; when it is, this list becomes empty.
-const KNOWN_NON_STYLE = ["connect-src data", "script-src wasm-eval"];
+// The spell checker is pure JavaScript (packages/lekta/dict/spell, LEKTA-PRAVOPIS-PREBACI): no WebAssembly and no
+// data: fetch, so the page reports no CSP violation of any kind and every one fails this test.
 
 for (const width of [1440, 400]) {
   test(`the work page reports no CSP violation at ${width} px`, async ({ page }) => {
@@ -59,17 +57,15 @@ for (const width of [1440, 400]) {
     const sheet = await openEditor(page);
     await sheet.click();
     await page.keyboard.press("Control+End");
-    await page.keyboard.insertText(" Izmišljena rečenica za provjeru pravila stranice.");
+    await page.keyboard.insertText(" Ogledna rečenica za provjeru pravila stranice.");
     // Let late effects (worker start, deferred panels, the save) run before counting.
     await page.waitForLoadState("networkidle");
     const violations = await page.evaluate(() => window.__cspViolations ?? []);
     const report = JSON.stringify(violations, null, 1);
     // No style is refused: not a <style> element, not a style attribute.
     expect(violations.filter((v) => v.directive.startsWith("style-src")), report).toEqual([]);
-    // Anything else is a known case, so a new violation still fails here. A subset: whether the spell checker has
-    // tried its WebAssembly yet by now depends on timing, and its absence is no failure.
-    const rest = violations.filter((v) => !v.directive.startsWith("style-src")).map((v) => `${v.directive} ${v.blocked}`);
-    expect([...new Set(rest)].filter((r) => !KNOWN_NON_STYLE.includes(r)), report).toEqual([]);
+    // Nor anything else: no violation at all is allowed.
+    expect(violations, report).toEqual([]);
     // The console says the same: no refused style among its policy messages.
     expect(logged.filter((text) => /style-src/.test(text))).toEqual([]);
     // And the shell's own rules (panel widths, "only headings") are in force, adopted as a constructed sheet:

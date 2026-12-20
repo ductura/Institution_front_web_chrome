@@ -4,7 +4,7 @@
  * invents a name: a group is named by its kind, its paragraph and its change numbers.
  */
 import type { ReplayPlayerChange } from "@/client/replay-record/replay-player";
-import { characters } from "@/components/replay/replay-view";
+import { annotationLabel, characters } from "@/components/replay/replay-view";
 
 import { pasted, type Histories, type SessionPiece } from "./video";
 import type { SessionSpan } from "./model";
@@ -16,6 +16,7 @@ export type ChangeGroup = {
   first: number;
   last: number;
   kind: PinKind;
+  annotation?: string;
   /** The paragraph the group is in (the first one the change touched), or null for a change that names none. */
   blockId: string | null;
   session: number | null;
@@ -59,7 +60,7 @@ const mergeable = (kind: PinKind): boolean => kind === "type" || kind === "delet
  * and one session are one entry (one key a change would be thousands of rows); each paste and each replacement stands alone.
  */
 export function groupChanges(
-  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[],
+  changes: readonly Pick<ReplayPlayerChange, "index" | "kind" | "source" | "blockIds" | "restore" | "suggestion">[], texts: ReadonlyMap<number, Text>, spans: readonly SessionSpan[],
 ): ChangeGroup[] {
   const groups: ChangeGroup[] = [];
   let s = 0;
@@ -71,12 +72,14 @@ export function groupChanges(
     const kind = pinKindOf(c, text);
     const blockId = c.blockIds[0] ?? null;
     const before = groups[groups.length - 1];
-    if (before !== undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1) {
+    // Never merge an attributed event into neighbouring keystrokes, even when only one letter changed.
+    const annotation = annotationLabel(c);
+    if (annotation === null && before !== undefined && before.annotation === undefined && mergeable(kind) && before.kind === kind && before.blockId === blockId && before.session === session && before.last === c.index - 1) {
       before.last = c.index;
       before.removed += text?.removed ?? "";
       before.inserted += text?.inserted ?? "";
     } else {
-      groups.push({ first: c.index, last: c.index, kind, blockId, session, removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
+      groups.push({ first: c.index, last: c.index, kind, blockId, session, ...(annotation === null ? {} : { annotation }), removed: text?.removed ?? "", inserted: text?.inserted ?? "" });
     }
   }
   return groups;

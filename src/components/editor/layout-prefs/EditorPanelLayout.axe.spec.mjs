@@ -43,12 +43,15 @@ try {
   const page = await context.newPage();
   await page.goto(app.resolvedUrls.local[0]);
   const toggleRail = page.getByRole("button", { name: "Struktura rada", exact: true });
-  const customizeLeft = page.getByRole("button", { name: "Prilagodi panel" });
+  // ED-PRIKAZ: "Prilagodi panel" is an item of the rail's "Prikaz" menu.
+  const customizeLeft = page.getByRole("menuitem", { name: "Prilagodi panel", exact: true });
+  const openView = async () => { const view = page.locator("details[data-rail-view]"); if (!(await view.evaluate((d) => d.open))) await view.locator("> summary").click(); };
   const customizeRight = page.getByRole("button", { name: "Prilagodi desni panel" });
   const dialog = page.getByRole("dialog");
   const choose = async (open, choice) => {
+    if (open === customizeLeft) await openView();
     await open.click();
-    await dialog.getByRole("group", { name: "Raspored", exact: true }).getByRole("button", { name: choice }).click();
+    await dialog.getByLabel("Raspored", { exact: true }).selectOption({ label: choice });
     await dialog.getByRole("button", { name: "Gotovo" }).click();
   };
 
@@ -57,23 +60,22 @@ try {
   await expect(page.getByRole("complementary", { name: "Struktura rada" })).toHaveCount(0);
   await toggleRail.click();
   await choose(customizeLeft, /^Kartice/);
-  await page.getByRole("tab", { name: "Napredak" }).click();
-  await expect(page.getByRole("tabpanel", { name: "Napredak" })).toBeVisible();
+  await page.getByRole("tab", { name: "Struktura", exact: true }).click();
+  await expect(page.getByRole("tabpanel", { name: "Struktura" })).toBeVisible();
   await choose(customizeRight, /^Uz tekst/);
   await expect(page.getByRole("heading", { name: "Komentari ovdje" })).toBeVisible();
-  await page.getByRole("tab", { name: "Struktura", exact: true }).click();
   await page.getByRole("button", { name: /^[\d.]+ Teorijski okvir/ }).click();
   await expect(page.getByRole("complementary", { name: "Bočni panel" }).getByText(/Teorijski okvir/)).toBeVisible();
-  await choose(customizeRight, /^Ikone uz rub/);
+  await choose(customizeRight, "Ikone uz rub");
   await page.getByRole("button", { name: "Izvori", exact: true }).click();
   await expect(page.getByRole("complementary", { name: "Bočni panel" })).toHaveCSS("width", "66px");
   await page.reload();
-  await expect(page.getByRole("tab", { name: "Napredak" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Struktura", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Izvori", exact: true })).toBeVisible();
   await axe(page);
 
-  // ED-STUD-LIST-VELICINA: the drawers start at 1410 (rail) and 1160 (panel), so those edges are checked too.
-  for (const width of [1410, 1250, 1160, 1050, 760, 640]) {
+  // ED-STUD-LIST-VELICINA: the drawers start at 1090 (rail) and 1160 (panel), so those edges are checked too.
+  for (const width of [1250, 1160, 1090, 1050, 760, 640]) {
     await page.setViewportSize({ width, height: 900 });
     await toggleRail.click();
     await expect(dialog).toBeVisible();
@@ -97,7 +99,7 @@ try {
   await expect(dialog).toHaveCSS("height", "684px");
   await customizeRight.click();
   const settings = page.getByRole("dialog", { name: "Prilagodi desni panel" });
-  await settings.getByRole("group", { name: "Na mobitelu" }).getByRole("button", { name: "Kartice", exact: true }).click();
+  await settings.getByLabel("Na mobitelu", { exact: true }).selectOption({ label: "Kartice" });
   await axe(page);
   await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);

@@ -26,6 +26,31 @@ describe("groupChanges", () => {
   const texts = new Map([[1, text("", "a")], [2, text("", "b")], [3, text("", "c")], [4, text("", "pasted")], [5, text("", "d")], [6, text("x", "")], [7, text("y", "")]]);
   const changes = [change(1), change(2), change(3, "editor", ["b"]), change(4, "paste", ["b"]), change(5, "editor", ["b"]), change(6, "editor", ["b"]), change(7, "editor", ["b"])];
 
+  it("does not label a restore or an accepted suggestion as neighbouring typing", () => {
+    const groups = groupChanges([
+      change(1),
+      { ...change(2), restore: { revision: 7, restoredFromRevision: 3 } },
+      { ...change(3), suggestion: { beforeRevision: 7, authorRole: "teacher" } },
+      change(4),
+    ], texts, []);
+    expect(groups.map((g) => [g.first, g.last])).toEqual([[1, 1], [2, 2], [3, 3], [4, 4]]);
+    expect(groups[1]!.annotation).toMatch(/3.*7/);
+    expect(groups[2]!.annotation).toContain("prijedlog nastavnika");
+  });
+
+  it("keeps overlapping annotations together and leaves adjacent ordinary changes separate", () => {
+    const groups = groupChanges([
+      change(1),
+      { ...change(2), restore: { revision: 8, restoredFromRevision: 3 }, suggestion: { beforeRevision: 7, authorRole: "teacher" } },
+      change(3),
+    ], texts, []);
+    expect(groups.map((g) => [g.first, g.last])).toEqual([[1, 1], [2, 2], [3, 3]]);
+    expect(groups[1]!.annotation).toContain("Vraćena verzija 3 kao verzija 8");
+    expect(groups[1]!.annotation).toContain("Prihvaćen prijedlog nastavnika");
+    expect(groups[0]!.annotation).toBeUndefined();
+    expect(groups[2]!.annotation).toBeUndefined();
+  });
+
   it("merges neighbouring typing and deletions but keeps pastes alone", () => {
     const g = groupChanges(changes, texts, []);
     expect(g.map((x) => [x.first, x.last, x.kind])).toEqual([[1, 2, "type"], [3, 3, "type"], [4, 4, "paste"], [5, 5, "type"], [6, 7, "delete"]]);

@@ -1,6 +1,7 @@
 export { Button, type ButtonProps } from "./components/Button";
 export { Card, type CardProps } from "./components/Card";
 export { ListRow, ListRows, type ListRowProps, type ListRowsProps } from "./components/list-row";
+export { CalmFilters, CalmGroup, CalmRow, CalmRows, Highlight, type CalmFilter, type CalmFiltersProps, type CalmGroupProps, type CalmRowProps, type CalmRowsProps, type HighlightProps } from "./components/calm";
 export { TaskCard, TaskCardLink, TaskCardList, TaskGroupHead, timeLeftOf, type TaskCardProps, type TimeLeft, type TimeLeftLabels } from "./components/task-card";
 export { SectionPanel, type SectionPanelProps } from "./components/section-panel";
 export { PageFrame, type PageFrameProps } from "./components/page-frame";
@@ -19,6 +20,7 @@ export { EntryScreen, type EntryPhase, type EntryScreenProps } from "./component
 export { ErrorScreen, type ErrorScreenProps } from "./components/ErrorScreen";
 export { PanelTabs, TabCount, type PanelTab, type PanelTabsProps } from "./components/PanelTabs";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/segmented/SegmentedControl";
+export { ListControls, type ListControlsProps, type ListSort } from "./components/list-controls/ListControls";
 export { PortableRecordCard, type PortableRecordCardProps, type PortableRecordLabels, type PortableRecordState } from "./components/portable-record";
 export { Popover, type PopoverProps } from "./components/popover";
 export { SourceForm, type SourceFormAction, type SourceFormProps } from "./components/source-form/SourceForm";
@@ -41,11 +43,13 @@ export { Timeline, type TimelineProps } from "./components/timeline/Timeline";
 export { ToastRegion, useToasts, type ToastRegionProps } from "./components/Toast";
 export { MAX_TOASTS, TOAST_TIMEOUT_MS, type ToastItem, type ToastTone } from "./components/toast-queue";
 export { readTheme, saveTheme, THEME_KEY, themeOf, toggleTheme, type ShellTheme } from "./theme/theme";
+export { ThemeSwitch, type ThemeSwitchProps, type ThemeSwitchText } from "./theme/ThemeSwitch";
 export {
   applyDisplay, browserStorage, CONTRASTS, DEFAULT_DISPLAY, DISPLAY_KEY, MOTIONS, onDisplayChange, parseDisplay, readDisplay,
   reducedMotion, saveDisplay, SPACINGS, TEXT_SIZES, textScale, type DisplayPrefs,
 } from "./theme/display";
 export { Icon, ICON_NAMES, type IconName, type IconProps } from "./icons/icons";
+export { LinkArrow, type LinkArrowProps } from "./components/link-arrow";
 export { ActionRow, EntryList, FieldGrid, FormSection, Notice, OptionGroup, SummaryList, type EntryData, type OptionChoice, type OptionGroupProps, type SummaryRowData } from "./components/form-parts";
 export { Fingerprint, type FingerprintProps } from "./fingerprint";
 export { KeyValueList, type KeyValueItem, type KeyValueListProps } from "./key-value";
@@ -63,6 +67,7 @@ export { useContextMenu } from "./components/context-menu/useContextMenu";
 export { type MenuEntry, type Point as MenuPoint } from "./components/context-menu/menu-logic";
 export { SearchableList, type SearchableListProps } from "./components/searchable-list/SearchableList";
 export { type SearchableListItem } from "./components/searchable-list/search";
+export { foldSearch, searchMatcher } from "./search";
 export { SearchField, type SearchFieldGroup, type SearchFieldItem, type SearchFieldProps, type SearchFieldSize } from "./components/search-field/SearchField";
 export { foldDiacritics, highlightMatch, hrCount, hrPlural, matchesIgnoringDiacritics } from "./components/search-field/search-field-logic";
 export { ObjectToolbar, type ObjectToolbarAction, type ObjectToolbarProps } from "./components/object-toolbar";
@@ -96,7 +101,7 @@ export { EditorToolbar, type EditorToolbarAction, type EditorToolbarChoice, type
 export { EditorOutline, type EditorOutlineProps, type OutlineEntry } from "./components/editor-toolbar";
 export { EditorProgress, type EditorProgressProps } from "./components/editor-toolbar";
 export { bodyWordCount, editorToolbarHr, groupWords, progressOf, rangeText, type Progress, type ProgressBlock, type ProgressStatus, type WordRange } from "./components/editor-toolbar";
-export { DEFAULT_UI_LOCALE, formatDate, formatDateTime, formatNumber, formatTime, htmlLang, isUiLocale, keyGaps, UI_LOCALES, UiLocaleContext, uiMessagesEn, uiMessagesFor, uiMessagesHr, useUiLocale, zagrebWall, ZAGREB, type Gaps, type UiLocale, type UiMessages, type Wall } from "./i18n";
+export { DATE_FORMATS, DEFAULT_UI_LOCALE, formatDate, formatDateTime, formatNumber, formatTime, htmlLang, TIME_FORMATS, weekOf, isUiLocale, keyGaps, UI_LOCALES, UiLocaleContext, uiMessagesEn, uiMessagesFor, uiMessagesHr, useUiLocale, zagrebWall, ZAGREB, type DateFormat, type DateOptions, type Gaps, type TimeFormat, type UiLocale, type UiMessages, type Wall } from "./i18n";
 export { AccessDenied, type AccessDeniedLabels, type AccessDeniedProps, type AccessKind } from "./components/access-denied";
 export { EditorOnboarding, editorOnboardingMessages } from "./components/onboarding/EditorOnboarding";
 export { ShortcutList, ShortcutListDialog, useShortcutListKey, type ShortcutListDialogProps, type ShortcutListProps } from "./components/shortcut-list/ShortcutList";

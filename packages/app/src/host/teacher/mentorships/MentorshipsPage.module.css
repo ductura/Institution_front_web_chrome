@@ -1,3 +1,187 @@
-/* The cards of N-16 one under the other, as the student's Moji zadaci. */
-.stack { display: grid; gap: var(--space-4); min-width: 0; }
-
+/* Scoped to the mentor overview and practice journal. */
+.stack {
+  --mentor-mark: #dec18a;
+  container: mentor / inline-size;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+:global(html[data-theme="light"]) .stack { --mentor-mark: #76551e; }
+.stack, .journal {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: var(--space-5,24px);
+}
+.stack > *, .stack form > *, .journal > * { min-inline-size: 0; }
+.stack > section,
+.stack > div > section {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+.stack > section::before, .stack > section::after,
+.stack > div > section::before, .stack > div > section::after { content: none; }
+.stack > :not(:first-child,.shortcuts + *), .journal > section + section {
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--rule-2);
+}
+.stack :is(h2,h3,p) { margin: 0; }
+.stack :is(h2,h3) { text-wrap: balance; }
+.stack section > p:not([role],.current) { color: var(--ink-2); line-height: 1.55; }
+.stack :is(button,input,select,textarea) { max-inline-size: 100%; }
+.stack button { white-space: normal; overflow-wrap: anywhere; }
+.stack .shortcuts, .filter, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.stack .actions { justify-content: start; gap: 6px 20px; }
+.students {
+  display: grid;
+  gap: 18px;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0,1fr);
+}
+.stack .students[hidden], .stack .destination[hidden] { display: none; }
+.stack .students, .stack .destination { border: 0; padding-block-start: 0; }
+.switch {
+  display: flex;
+  padding: 4px;
+  gap: 4px;
+  background: color-mix(in srgb,var(--ink) 5%,transparent);
+  border: 1px solid var(--rule-2);
+  border-radius: 12px;
+}
+.shortcuts :is(a,button), .actions button, .rows .open {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 44px;
+  padding: 7px 14px;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 9px;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: 550 var(--fs-ui)/1.35 var(--ff-ui);
+  color: var(--ink-2);
+}
+.shortcuts a, .rows .open { border: 1px solid var(--rule-2); color: var(--ink); }
+.switch button[aria-pressed=true] { background: #e7e7e5; color: #181917; }
+:global(html[data-theme="light"]) .switch button[aria-pressed=true] { background: #242522; color: #fff; }
+.actions button { color: var(--mentor-mark); padding-inline: 0; }
+.actions button::before { content: "+"; font-size: 1.15em; }
+.actions button[aria-expanded=true]::before { content: "−"; }
+.actions button:is(:hover,:focus-visible,[aria-expanded=true]) { color: var(--ink); }
+.shortcuts :is(a,button[aria-pressed=false]):is(:hover,:focus-visible), .rows .open:is(:hover,:focus-visible) {
+  background: color-mix(in srgb,var(--ink) 9%,transparent);
+  color: var(--mentor-mark);
+}
+.students > div > section, .students > section {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.students > div > section::before, .students > div > section::after { content: none; }
+.filter { margin-bottom: 12px; }
+.filter > p { flex: 1 1 15rem; color: var(--ink-2); }
+.filter > :not(p) { flex: 0 1 13rem; min-width: 0; }
+.stack .rows { display: grid; list-style: none; padding: 0; margin: 0; gap: 0; }
+.rows .student {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 18px 0;
+  border-top: 1px solid var(--rule-2);
+}
+.student h3 { font: 590 var(--fs-md)/1.4 var(--ff-ui); }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-block-start: 4px; font-size: var(--fs-ui); color: var(--ink-2); }
+.meta > span:first-child { flex-basis: 100%; }
+.meta > span[data-tone=near] { color: var(--mentor-mark); }
+@container mentor (max-width: 530px) {
+  .switch, .shortcuts > a { width: 100%; }
+  .switch button { flex: 1; padding-inline: 4px; min-width: 0; }
+  .filter > :not(p) { flex-basis: 100%; }
+  .rows .student { grid-template-columns: minmax(0,1fr); }
+  .rows .open { justify-self: start; padding: 4px 0; color: var(--mentor-mark); border: none; }
+}
+.collection { border-block-start: 1px solid var(--rule-2); }
+.collection > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+  font: 550 var(--fs-ui)/1.4 var(--ff-ui);
+  color: var(--ink);
+  padding-inline: 3px 10px;
+}
+.collection > summary::-webkit-details-marker { display:none; }
+.collection > summary::after {
+  content: "";
+  width: 7px; height: 7px;
+  border: solid var(--mentor-mark);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.collection[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.collection[open] > summary, .collection > summary:is(:hover,:focus-visible) { color: var(--mentor-mark); }
+.collectionBody {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 20px;
+  padding-block: 10px 24px;
+}
+.collectionBody > section, .collectionBody > div > section {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+.collectionBody > section::before, .collectionBody > section::after,
+.collectionBody > div > section::before, .collectionBody > div > section::after { content: none; }
+.destination, .journal { scroll-margin-block-start: 84px; }
+.destination:target :is(h2,h3):first-child, .current, .journal section[aria-label] > h3 {
+  color: var(--mentor-mark);
+  font-variant-numeric: tabular-nums;
+}
+.journal section[aria-label] > h3 { margin-block: 4px 10px; font: 550 var(--fs-ui)/1.4 var(--ff-ui); }
+.stack > section > form, .journal > section > form {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0,1fr);
+  align-items: start;
+}
+@container mentor (min-width: 640px) {
+  .stack > section > form, .journal > section > form {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .stack form > p { grid-column: 1/-1; }
+  .stack form > p:last-child { justify-self: end; }
+}
+@container mentor (max-width: 639px) {
+  .stack form > p > button { inline-size: 100%; min-height: 44px; }
+  .stack :is(input,textarea,select) { font-size: max(16px,var(--fs-ui)); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.shortcuts a,.shortcuts button,.actions button,.rows .open,.collection > summary) {
+    transition: background-color 260ms ease, color 260ms ease;
+  }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .collection > summary::after {
+    transition: transform 280ms ease;
+  }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) :is(.journal > section,.destination,.collection[open] > .collectionBody) {
+    animation: reveal 340ms ease-out;
+  }
+}
+@keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }

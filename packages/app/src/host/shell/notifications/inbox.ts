@@ -18,7 +18,9 @@ export const WORK_EVENT_KINDS = ["submission_received", "revision_sent", "mentor
 export type WorkEventKind = (typeof WORK_EVENT_KINDS)[number];
 /** The kind of notifications.course-announcements.list.get (NF-N-OBJAVA-WEB): a teacher posted an announcement in a course of the student. targetId is the announcement; the line leads to the course. */
 export const COURSE_ANNOUNCEMENT_KIND = "course_announcement" as const;
-export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND;
+/** The kind of notifications.retention-warnings.list.get (NF-S-ROK-BRISANJA-SRV): 30 days before the student's own work is deleted under its retention period. The line leads to "Moja arhiva". */
+export const RETENTION_WARNING_KIND = "retention_warning" as const;
+export type AnyInboxKind = InboxKind | typeof QUESTIONNAIRE_KIND | typeof MENTORSHIP_KIND | WorkEventKind | typeof COURSE_ANNOUNCEMENT_KIND | typeof RETENTION_WARNING_KIND;
 
 export type InboxItem = {
   readonly id: string;
@@ -39,6 +41,8 @@ export type InboxItem = {
   readonly studentName: string | null;
   /** course_announcement lines only: the course the announcement is in (the line leads there), else null. */
   readonly courseId: string | null;
+  /** retention_warning lines only: when the work is deleted, as the server reckoned it; absent or null elsewhere. */
+  readonly deletesAt?: string | null;
 };
 
 export type InboxRead =
@@ -60,6 +64,8 @@ export type InboxTransport = {
   listWorkEvents?: (before?: string) => Promise<InboxAnswer>;
   /** The student's course announcements (notifications.course-announcements.list.get); a stand-in may leave it out. */
   listAnnouncements?: (before?: string) => Promise<InboxAnswer>;
+  /** The student's retention warnings (notifications.retention-warnings.list.get); a stand-in may leave it out. */
+  listRetention?: (before?: string) => Promise<InboxAnswer>;
   markRead: (id: string) => Promise<InboxAnswer>;
   /** The server's archive: notifications.archive.post, restore.post, snooze.post (204 each) and muted-kinds.get/put. A stand-in may leave them out. */
   archive?: (id: string) => Promise<InboxAnswer>;
@@ -91,7 +97,10 @@ export function inboxItem(raw: unknown, kinds: readonly string[] = INBOX_KINDS):
   const courseId = r.kind === COURSE_ANNOUNCEMENT_KIND && typeof r.courseId === "string" && UUID.test(r.courseId) ? r.courseId.toLowerCase() : null;
   // An announcement line that does not name its course would lead nowhere: skipped like any item of another shape.
   if (r.kind === COURSE_ANNOUNCEMENT_KIND && courseId === null) return null;
+  // A warning without its day would say nothing: skipped like any item of another shape.
+  if (r.kind === RETENTION_WARNING_KIND && !isInstant(r.deletesAt)) return null;
   return {
+    ...(r.kind === RETENTION_WARNING_KIND ? { deletesAt: r.deletesAt as string } : {}),
     courseId, studentId, studentName: name !== "" && name.length <= 200 ? name : null,
     id: r.id.toLowerCase(), kind: r.kind as AnyInboxKind, targetId: r.targetId.toLowerCase(), createdAt: r.createdAt, readAt: r.readAt,
     archivedAt: typeof r.archivedAt === "string" ? r.archivedAt : null, snoozedUntil: typeof r.snoozedUntil === "string" ? r.snoozedUntil : null, archivable,
@@ -128,6 +137,13 @@ export async function readAnnouncementInbox(transport: InboxTransport, before?: 
   const list = transport.listAnnouncements;
   if (list === undefined) return { kind: "available", items: [], nextBefore: null };
   return readPage(await settle(() => list(before)), [COURSE_ANNOUNCEMENT_KIND]);
+}
+
+/** One page of the student's retention warnings; a transport without that route reads as an empty page. A refusal (a teacher's session) is "unavailable", which the bell never shows as an error. Never throws. */
+export async function readRetentionInbox(transport: InboxTransport, before?: string): Promise<InboxRead> {
+  const list = transport.listRetention;
+  if (list === undefined) return { kind: "available", items: [], nextBefore: null };
+  return readPage(await settle(() => list(before)), [RETENTION_WARNING_KIND]);
 }
 
 /** One page of the mentorship notifications; a transport without that route reads as an empty page. Never throws. */
@@ -186,6 +202,7 @@ export async function readUnreadIds(transport: InboxTransport): Promise<string[]
   await Promise.all([
     walk((before) => readInbox(transport, before)), walk((before) => readQuestionnaireInbox(transport, before)), walk((before) => readMentorshipInbox(transport, before)),
     walk((before) => readWorkEventInbox(transport, before)), walk((before) => readAnnouncementInbox(transport, before)),
+    walk((before) => readRetentionInbox(transport, before)),
   ]);
   return [...ids];
 }
@@ -260,6 +277,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     listMentorship: (before) => readOp("notifications.mentorship-opened.list.get", before),
     listWorkEvents: (before) => readOp("notifications.work-events.list.get", before),
     listAnnouncements: (before) => readOp("notifications.course-announcements.list.get", before),
+    listRetention: (before) => readOp("notifications.retention-warnings.list.get", before),
     archive: (id) => step("notifications.archive.post", id),
     restore: (id) => step("notifications.restore.post", id),
     snooze: async (id, until) => {
@@ -287,7 +305,7 @@ export function contractInbox(fetchImpl: Fetch = browserTransport): InboxTranspo
     return result.ok ? { ok: true, body: undefined } : { ok: false, status: result.status };
   }
 
-  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get", before: string | undefined): Promise<InboxAnswer> {
+  async function readOp(op: "notifications.list.get" | "notifications.questionnaires.list.get" | "notifications.mentorship-opened.list.get" | "notifications.work-events.list.get" | "notifications.course-announcements.list.get" | "notifications.retention-warnings.list.get", before: string | undefined): Promise<InboxAnswer> {
     let raw: unknown;
     const keep: Fetch = async (input, init) => {
       const response = await fetchImpl(input, init);
@@ -319,9 +337,11 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
     case "course_handover":
       return "/student/moji-kolegiji";
     case "course_announcement":
-      return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}`;
+      return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}#objava-${id}`;
     case "questionnaire_opened":
       return "/student/upitnici";
+    case "retention_warning":
+      return "/student/moji-zadaci/arhiva";
     case "mentorship_opened":
       return "/student/zahtjev-za-mentorstvo";
     // The teacher's lines: targetId is the assignment (submission_received, revision_sent) or the request (mentorship_requested).

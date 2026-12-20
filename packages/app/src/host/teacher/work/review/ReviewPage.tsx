@@ -1,11 +1,12 @@
 "use client";
 
-import { Card, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
+import { Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { useRegion } from "../../../settings/region/use-region";
+import type { Stamp } from "../../../settings/region/region";
 import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../../context";
@@ -14,6 +15,8 @@ import MobileReview from "../../mobile-review/MobileReview";
 import type { MatchCall } from "../../provenance/contract";
 import ProvenanceMap from "../../provenance/ProvenanceMap";
 import type { ProvenanceCall } from "../../provenance/read";
+import { replayLink } from "../../n09/entry";
+import { Icon } from "../../n06/StudioIcons";
 import { isSubmitted } from "../../n06/model";
 import type { RhythmCall } from "../../review/rhythm/read";
 import RhythmSection from "../../review/rhythm/RhythmSection";
@@ -34,13 +37,13 @@ const ALWAYS = (): boolean => true;
 const firstTab = (): TabId => (typeof window === "undefined" ? DEFAULT_TAB : tabOf(window.location.search));
 
 /** PG-11: the time of the print, set just before the browser prints (the button or the browser's own print). */
-function usePrintedAt(now: () => Date): string | null {
+function usePrintedAt(now: () => Date, stamp: Stamp): string | null {
   const [at, setAt] = useState<string | null>(null);
   useEffect(() => {
-    const before = () => flushSync(() => setAt(formatDateTimeHr(now().toISOString())));
+    const before = () => flushSync(() => setAt(stamp.dateTime(now().toISOString())));
     window.addEventListener("beforeprint", before);
     return () => window.removeEventListener("beforeprint", before);
-  }, [now]);
+  }, [now, stamp]);
   return at;
 }
 
@@ -61,8 +64,10 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
   const eventLog = useMemo(() => eventLogCall ?? eventLogReader(current), [eventLogCall, current]);
   const [read, setRead] = useState<HeaderRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [timelineSlot, setTimelineSlot] = useState<HTMLDivElement | null>(null);
   const [tab, setTab] = useState<TabId>(firstTab);
-  const printedAt = usePrintedAt(exportDeps?.now ?? NOW);
+  const region = useRegion("hr");
+  const printedAt = usePrintedAt(exportDeps?.now ?? NOW, region);
   useEffect(() => {
     let live = true;
     setRead(null);
@@ -104,7 +109,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "tekst", label: t.tabText, content: <div className={stack.cards}>
       {view(t.tabText, <>
         <p className="note">{t.textNote}</p>
-        <p><a href={workHref}>{t.textOpen}</a></p>
+        <p><a href={workHref}>{t.textOpen}<LinkArrow /></a></p>
       </>)}
       <Given documentId={documentId} extras={extras} />
     </div> },
@@ -123,13 +128,13 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     { id: "reprodukcija", label: t.tabReplay, content: <div className={stack.cards}>
       {view(t.tabReplay, <>
         <p className="note">{t.replayNote}</p>
-        <p><a href={`${workHref}/reprodukcija`}>{t.replayOpen}</a></p>
+        <p><a href={replayLink(`${workHref}/reprodukcija`, "review")}>{t.replayOpen}<LinkArrow /></a></p>
       </>)}
-      <Places documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
+      <Places key={documentId} timelineSlot={timelineSlot} reviewTab={tab} documentId={documentId} reads={reads} replayHref={`${workHref}/reprodukcija`} />
     </div> },
     { id: "usporedba", label: t.tabCompare, content: view(t.tabCompare, submitted ? <>
       <p className="note">{t.compareNote}</p>
-      <p><a href={`${workHref}/usporedba`}>{t.compareOpen}</a></p>
+      <p><a href={`${workHref}/usporedba`}>{t.compareOpen}<LinkArrow /></a></p>
     </> : <p className="note">{t.compareNotSubmitted}</p>) },
     { id: "izjava", label: t.tabDeclaration, content: <AiDeclarationSection submissionId={documentId} port={declarationPort} /> },
   ];
@@ -139,10 +144,17 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     <MobileReview label={x.region} touch="large">
       <div className={styles.review} data-review-print>
         <PageFrame title={headingOf(header)} lede={contextLine(header)} back={{ href: appHref(base, taskPath(header.facts.assignmentId)), label: t.backToTask }}>
+          {workPath !== "" && <div className={styles.playback} data-print-hide data-review-playback>
+            <div className={styles.replayActions}>
+              <a href={`${workHref}/sazetak`}>{t.summaryFull}</a>
+              <a className={styles.play} href={replayLink(`${workHref}/reprodukcija`, "review", undefined, tab)}><Icon name="play" />{t.tabReplay}</a>
+            </div>
+            <div ref={setTimelineSlot} data-review-sessions />
+          </div>}
           <div data-review-head>
             <Card level={2} title={t.stateTitle}>
               <div className={stack.stack}>
-                <p data-review-state>{stateOf(header)}</p>
+                <p data-review-state>{stateOf(header, region)}</p>
                 <p className="note" data-review-grade><b>{grade.strong}</b> {grade.note}</p>
                 {printedAt !== null && <div className={styles.printOnly} data-print-only>
                   <p className="meta">{x.printedAt(printedAt)}</p>

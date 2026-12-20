@@ -3,7 +3,9 @@ import { oneDot } from "../../../i18n/date-dot";
 export const courseStudentsMessages = {
   title: "Popis studenata",
   courseTitle: (course: string): string => `${course}: studenti`,
-  lead: "Svaki student kroz sve zadatke kolegija. Popis je poredan po prezimenu ili po stanju rada, nikad po brojevima. Stanje rada piše se riječima.",
+  lead: "Popis je poredan po prezimenu ili po stanju rada, nikad po brojevima.",
+  search: "Pretraži studente po imenu ili prezimenu",
+  clearFilters: "Prikaži sve studente",
   filter: "Prikaz",
   allGroups: "Svi",
   // NZ-11
@@ -20,6 +22,14 @@ export const courseStudentsMessages = {
   noName: "Ime nije dostupno",
   noWorks: "Nema zadataka.",
   noAssignmentTitle: "Naziv zadatka nije dostupan",
+  // NTE-KLG-1: the submitted count and the CSV of the shown list.
+  submittedOf: (submitted: number, total: number): string => `Predano ${submitted} od ${total}`,
+  exportCsv: "Izvezi prikazani popis (CSV)",
+  exportNote: "U datoteci su samo studenti koje sada vidite, s odabranim prikazom i stanjem.",
+  csvName: "Ime i prezime",
+  csvGroup: "Grupa",
+  csvSubmitted: "Predano",
+  csvFileFallback: "popis studenata",
   loading: "Učitavanje popisa studenata…",
   unavailable: "Popis studenata trenutačno nije dostupan. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
@@ -51,7 +61,7 @@ export const courseStudentsMessages = {
   allowReturn: "Dopusti povratak",
   cancel: "Odustani",
   // DIZ-KARTICE-STUDENTI: the card's chevron, the removal and the return behind it.
-  actionsFor: (name: string): string => `Upis studenta: ${name}`,
+  actionsPrefix: "Upis studenta:",
   removedHeading: "Uklonjeni u ovoj sesiji",
   removeTitle: (name: string): string => `Ukloniti studenta ${name} iz kolegija?`,
   returnTitle: (name: string): string => `Dopustiti studentu ${name} povratak u kolegij?`,

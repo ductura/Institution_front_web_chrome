@@ -27,7 +27,7 @@
 }
 .root[data-size="large"] .field { padding: 0 12px 0 20px; gap: 14px; }
 .field:hover { box-shadow: var(--sf-inset), 0 0 0 1px var(--sf-edge-hover); }
-.root:focus-within .field { background: var(--sf-well-focus); box-shadow: var(--sf-inset), 0 0 0 1px var(--sf-edge-focus), 0 0 0 5px var(--sf-halo); }
+.root:focus-within .field { background: var(--sf-well-focus); box-shadow: var(--sf-inset), 0 0 0 2px var(--sf-edge-focus), 0 0 0 5px var(--sf-halo); }
 .root[data-disabled] .field { opacity: 0.55; box-shadow: var(--sf-inset), 0 0 0 1px var(--sf-edge); }
 
 .icon, .lens svg, .field > svg { inline-size: var(--sf-ik); block-size: var(--sf-ik); }
@@ -38,7 +38,7 @@
   flex: 1; min-inline-size: 0; block-size: 100%; padding: 0; border: 0; outline: none; background: none;
   color: var(--ink); font: inherit; font-size: var(--sf-fs); -webkit-appearance: none; appearance: none;
 }
-.input:focus-visible { outline: none; } /* no gold inner ring and no line (Daniel 4. 12.): focus shows on the field, its ink edge and halo */
+.input:focus-visible { outline: none; } /* no gold inner ring and no line (Daniel 4. 12.): focus shows on the field, its 2 px ink edge and halo (WCAG 2.4.7, A11Y-PRETRAGA-FOKUS) */
 .input::placeholder { color: var(--ink-3); opacity: 1; }
 .input::-webkit-search-cancel-button, .input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
 .input:disabled { cursor: not-allowed; }
@@ -77,21 +77,29 @@
 .root[data-size="compact"][data-open] { inline-size: var(--sf-w); }
 .root[data-size="compact"][data-open]:focus-within { inline-size: var(--sf-wf); }
 .root[data-size="compact"][data-open] .field { padding-inline-end: 8px; background: var(--sf-well); box-shadow: var(--sf-inset), 0 0 0 1px var(--sf-edge-hover); }
-.root[data-size="compact"][data-open]:focus-within .field { background: var(--sf-well-focus); box-shadow: var(--sf-inset), 0 0 0 1px var(--sf-edge-focus), 0 0 0 5px var(--sf-halo); }
+.root[data-size="compact"][data-open]:focus-within .field { background: var(--sf-well-focus); box-shadow: var(--sf-inset), 0 0 0 2px var(--sf-edge-focus), 0 0 0 5px var(--sf-halo); }
 .root[data-size="compact"][data-open] .input { opacity: 1; transition-delay: 0.08s; }
 .root[data-size="compact"][data-open][data-has-text] .count { opacity: 1; margin-inline-end: 6px; }
 .root[data-size="compact"][data-open][data-has-text] .clear { opacity: 1; }
 
-/* suggestions panel */
+/* suggestions panel. Daniel 17. 12.: a panel opened in the page sits in the flow under the field and pushes
+   what follows down, as the notifications make room; only the compact magnifier (headers, rails) still floats. */
 .panel {
-  position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + 6px); z-index: 20;
-  inline-size: max(100%, 340px); max-inline-size: calc(100vw / var(--shell-zoom, 1) - 32px); max-block-size: min(calc(60vh / var(--shell-zoom, 1)), 22rem); overflow-y: auto;
+  position: static; inline-size: 100%; margin-block-start: 6px;
+  max-block-size: min(calc(60vh / var(--shell-zoom, 1)), 22rem); overflow-y: auto;
   padding: 6px; border-radius: 16px; background: var(--glass-raised, var(--raised)); color: var(--ink);
   -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), 0 18px 40px -16px rgba(0, 0, 0, 0.7);
-  transform-origin: top left; animation: panel-in 0.25s var(--sf-ease);
+  box-shadow: inset 0 0 0 1px var(--glass-rim);
+  animation: panel-grow 0.21s var(--sf-ease);
 }
-.root[data-align="end"] .panel { inset-inline-start: auto; inset-inline-end: 0; transform-origin: top right; }
+@keyframes panel-grow { from { opacity: 0; max-block-size: 0; } }
+.root[data-size="compact"] .panel {
+  position: absolute; inset-inline-start: 0; inset-block-start: calc(100% + 6px); z-index: 20; margin: 0;
+  inline-size: max(100%, 340px); max-inline-size: calc(100vw / var(--shell-zoom, 1) - 32px);
+  box-shadow: inset 0 0 0 1px var(--glass-rim), 0 18px 40px -16px rgba(0, 0, 0, 0.7);
+  transform-origin: top left; animation: panel-in 0.21s var(--sf-ease);
+}
+.root[data-size="compact"][data-align="end"] .panel { inset-inline-start: auto; inset-inline-end: 0; transform-origin: top right; }
 @keyframes panel-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
 .heading { margin: 8px 10px 4px; font-size: 11.5px; line-height: 1; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
 .option {
@@ -106,7 +114,7 @@
 .optionLabel { min-inline-size: 0; overflow-wrap: anywhere; }
 .optionLabel mark, .panel mark { background: color-mix(in srgb, var(--accent) 24%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .detail { margin-inline-start: auto; color: var(--ink-3); font-size: 12.5px; white-space: nowrap; }
-.empty { margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 14px; }
+.empty { overflow-wrap: anywhere; margin: 0; padding: 12px 10px; color: var(--ink-3); font-size: 14px; }
 .emptyWithAction { padding-block-end: 4px; }
 .emptyAction {
   display: block; margin: 0 10px 10px; padding: 4px 0; min-block-size: 32px; border: 0; background: transparent; color: var(--ink-2);
@@ -122,7 +130,11 @@
   .root, .root:focus-within { inline-size: 100%; }
   .root[data-size="compact"] { inline-size: var(--sf-h); }
   .root[data-size="compact"][data-open], .root[data-size="compact"][data-open]:focus-within { inline-size: min(var(--sf-wf), calc(100vw - 96px)); }
+  .panel { box-sizing: border-box; inline-size: 100%; max-block-size: min(var(--sf-space, 60dvh), 60dvh, 22rem); }
+  .root[data-size="compact"] .panel[data-above] { inset-block: auto calc(100% + 6px); }
+  .detail { max-inline-size: 45%; white-space: normal; overflow-wrap: anywhere; }
   .option { min-block-size: 44px; }
+  .root[data-fill] .emptyAction { min-block-size: 44px; }
 }
 @media (forced-colors: active) {
   .field { box-shadow: none; border: 1px solid CanvasText; }

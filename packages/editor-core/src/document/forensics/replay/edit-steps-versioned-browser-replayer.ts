@@ -1,20 +1,21 @@
 import { getSchema } from "@tiptap/core";
 import { Fragment, type Node as PmNode, type Schema } from "@tiptap/pm/model";
 
-import { createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../editor/schema";
+import { createEditorExtensionsV2, createEditorExtensionsV3, createEditorExtensionsV4, createEditorExtensionsV5 } from "../../../editor/schema";
 import { canonicalToTiptapV2, tiptapToCanonicalV2 } from "../../../editor/interop-v2";
 import { canonicalToTiptapV3, tiptapToCanonicalV3 } from "../../../editor/interop-v3";
-import { canonicalToTiptapV4, tiptapToCanonicalV4 } from "../../../editor/interop-v4";
+import { canonicalToTiptapV4, tiptapToCanonicalV4, tiptapToCanonicalV5 } from "../../../editor/interop-v4";
 import { validateVersionedDocument } from "../../document";
 import {
   EDIT_STEP_FORMAT_V2,
   EDIT_STEP_FORMAT_V3,
   EDIT_STEP_FORMAT_V4,
+  EDIT_STEP_FORMAT_V5,
   parseEditSteps,
   type EditStepV3,
   type EditStepV4,
 } from "../../document/edit-step";
-import { validateDocumentV4 } from "../../document/validate-v4";
+import { validateDocumentV4, validateDocumentV5 } from "../../document/validate-v4";
 import { MAX_DOCUMENT_SOURCES, type DocumentSource } from "../../document/schema";
 import { sha256WebCrypto } from "../crypto";
 import { EvidenceContentNotSupportedV2, type AsyncEvidenceStepReplayerV2 } from "../evidence-replay-v2";
@@ -22,11 +23,12 @@ import { canonicalizeJcs, type JcsJsonValue } from "../jcs";
 import { applyPmStep, checkContentStep, namesUnknownType, refuse } from "./edit-steps-v1-rules";
 import { checkBlockIdentity, checkContentStepV4, coverCanonical } from "./edit-steps-v4-rules";
 
-export type AcademicSchemaVersion = 2 | 3 | 4;
+export type AcademicSchemaVersion = 2 | 3 | 4 | 5;
 export const academicStepFormat = {
   2: EDIT_STEP_FORMAT_V2,
   3: EDIT_STEP_FORMAT_V3,
   4: EDIT_STEP_FORMAT_V4,
+  5: EDIT_STEP_FORMAT_V5,
 } as const;
 
 const schemas = new Map<AcademicSchemaVersion, Schema>();
@@ -35,7 +37,7 @@ function replaySchema(version: AcademicSchemaVersion): Schema {
   const cached = schemas.get(version);
   if (cached) return cached;
   const schema = getSchema(
-    version === 4 ? createEditorExtensionsV4() : version === 3 ? createEditorExtensionsV3() : createEditorExtensionsV2(),
+    version === 5 ? createEditorExtensionsV5() : version === 4 ? createEditorExtensionsV4() : version === 3 ? createEditorExtensionsV3() : createEditorExtensionsV2(),
   );
   schemas.set(version, schema);
   return schema;
@@ -134,8 +136,9 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
     transactionFormat,
     load(canonical) {
       let json: Record<string, unknown>;
-      if (version === 4) {
-        const valid = validateDocumentV4(canonical);
+      if (version >= 4) {
+        // v5 (ED-OGL-POPISI) is the v4 family with its own validator: a v4 document never loads as v5.
+        const valid = version === 5 ? validateDocumentV5(canonical) : validateDocumentV4(canonical);
         if (!valid.ok) refuse("invalid_document");
         json = canonicalToTiptapV4(valid.doc);
       } else {
@@ -164,7 +167,7 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
           doc = await applyCoverStep(doc, step);
           continue;
         }
-        const checks = version === 4 ? checkContentStepV4(doc, step) : checkContentStep(doc, step as never);
+        const checks = version >= 4 ? checkContentStepV4(doc, step) : checkContentStep(doc, step as never);
         for (const claim of checks) {
           if (await sha256WebCrypto(claim.canonical) !== claim.recorded) refuse("removed_range_hash");
         }
@@ -177,10 +180,10 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
       return doc;
     },
     toCanonical(doc) {
-      if (version === 4) {
+      if (version >= 4) {
         // Obligation 4 at any depth: every block, atoms and box paragraphs included, has its own id.
         checkBlockIdentity(doc);
-        const candidate = tiptapToCanonicalV4(doc.toJSON(), noNewId);
+        const candidate = (version === 5 ? tiptapToCanonicalV5 : tiptapToCanonicalV4)(doc.toJSON(), noNewId);
         if (!candidate.ok) refuse("invalid_document");
         if (!doc.eq(schema.nodeFromJSON(canonicalToTiptapV4(candidate.doc)))) refuse("invalid_document");
         return candidate.doc as unknown as JcsJsonValue;

@@ -59,8 +59,16 @@ const sameKind = (a: BlockJson, b: PmNode) => a.type === b.type.name && a.attrs.
 const isSplit = (slice: SliceJson) =>
   slice.openStart === 1 && slice.openEnd === 1 && slice.content.every((item) => !("content" in item));
 
-const isBlockSlice = (slice: SliceJson | undefined): slice is SliceJson =>
-  slice !== undefined && slice.content[0]?.type !== "text";
+/**
+ * A slice of blocks, not of inline content. An inline slice can start with an inline atom (a citation put in
+ * with its space after it), so the first node's kind is read from the schema, not from whether it is text.
+ */
+const isBlockSlice = (slice: SliceJson | undefined, $pos: ResolvedPos): slice is SliceJson => {
+  const first = slice?.content[0];
+  if (!first) return false;
+  const type = $pos.doc.type.schema.nodes[first.type];
+  return type === undefined ? first.type !== "text" : !type.isInline;
+};
 
 /** The steps that write `json`, a step the editor applied to the document `doc` holds. */
 export function writtenSteps(doc: PmNode, json: Json): Json[] {
@@ -75,8 +83,31 @@ export function writtenSteps(doc: PmNode, json: Json): Json[] {
     enterAtStart($from, to, slice) ??
     wholeBlocksFromStart(doc, from, $to, slice) ??
     fromBlockStart($from, $to, slice) ??
-    blocksAtBlockStart($from, $to, slice) ?? [withSliceIds(json, $from, $to, slice)]
+    blocksAtBlockStart($from, $to, slice) ??
+    closedBlocksAfterBlock($from, to, slice) ?? [withSliceIds(json, $from, $to, slice)]
   );
+}
+
+/**
+ * EVID-DROP-NOVI-BLOK: closed text blocks put in between two blocks or after the last one (text dropped or
+ * pasted below a heading lands as a paragraph of its own). The format writes no closed block after a block, so
+ * the change was refused and evidence stopped. Written, as `insertBefore` does, as a split at the end of the
+ * block before whose open end is the last new block; the block before keeps its markup and id, every new block
+ * is new. Only text blocks: any other block keeps the plain form, refused as before.
+ */
+function closedBlocksAfterBlock($from: ResolvedPos, to: number, slice: SliceJson | undefined): Json[] | null {
+  const before = $from.nodeBefore;
+  if (
+    to !== $from.pos || $from.parent.isTextblock || !before?.isTextblock ||
+    !isBlockSlice(slice, $from) || slice.openStart || slice.openEnd ||
+    !slice.content.every((item) => $from.doc.type.schema.nodes[item.type]?.isTextblock === true)
+  ) {
+    return null;
+  }
+  const blocks = slice.content.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
+  const written: SliceJson = { content: [markup(before, before.attrs.nodeId), ...blocks], openStart: 1, openEnd: 1 };
+  const at = $from.pos - 1;
+  return [{ stepType: "replace", from: at, to: at, slice: written, ...(isSplit(written) ? { structure: true } : {}) }];
 }
 
 /** `replaceAround` keeps the block it wraps, id included: the wrapper carries that id. */
@@ -104,7 +135,7 @@ function enterAtStart($from: ResolvedPos, to: number, slice: SliceJson | undefin
   const block = blockAt($from);
   if (
     !block || to !== $from.pos || $from.parentOffset !== 0 || block.content.size === 0 ||
-    !isBlockSlice(slice) || slice.content.length !== 2 || !isSplit(slice) || !sameKind(slice.content[1]!, block)
+    !isBlockSlice(slice, $from) || slice.content.length !== 2 || !isSplit(slice) || !sameKind(slice.content[1]!, block)
   ) {
     return null;
   }
@@ -139,7 +170,7 @@ function blocksAtBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJs
   const block = blockAt($from);
   if (
     !block || $from.parentOffset !== 0 || !blockAt($to) || $to.before() !== $from.before() ||
-    !isBlockSlice(slice) || slice.openStart !== 1 || slice.openEnd !== 1 || slice.content.length < 2 || isSplit(slice)
+    !isBlockSlice(slice, $from) || slice.openStart !== 1 || slice.openEnd !== 1 || slice.content.length < 2 || isSplit(slice)
   ) {
     return null;
   }
@@ -165,7 +196,7 @@ function blocksAtBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJs
  * go in front, then the old ones are removed. None of them keeps an id.
  */
 function wholeBlocksFromStart(doc: PmNode, from: number, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
-  if (from !== 0 || $to.depth !== 0 || $to.pos === 0 || !isBlockSlice(slice) || slice.openStart || slice.openEnd) {
+  if (from !== 0 || $to.depth !== 0 || $to.pos === 0 || !isBlockSlice(slice, $to) || slice.openStart || slice.openEnd) {
     return null;
   }
   const blocks = slice.content.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
@@ -188,7 +219,7 @@ function fromBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson |
   const last = blockAt($to);
   if (
     !blockAt($from) || $from.parentOffset !== 0 || !last || $to.before() <= $from.before() ||
-    $to.parentOffset >= last.content.size || isBlockSlice(slice)
+    $to.parentOffset >= last.content.size || isBlockSlice(slice, $to)
   ) {
     return null;
   }
@@ -209,7 +240,7 @@ function fromBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson |
  */
 function withSliceIds(json: Json, $from: ResolvedPos, $to: ResolvedPos, slice: SliceJson | undefined): Json {
   const written: Json = { ...json };
-  if (!isBlockSlice(slice)) return written;
+  if (!isBlockSlice(slice, $from)) return written;
   // v4: an atom block put over an atom block continues it (contract §9, point 3).
   const replaced = $to.pos - $from.pos === 1 ? $from.nodeAfter : null;
   if (replaced?.isAtom && !replaced.isInline && !slice.openStart && !slice.openEnd && slice.content.length === 1) {

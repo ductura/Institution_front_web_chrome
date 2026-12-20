@@ -17,17 +17,17 @@ type ProcessSummaryV1 = FastPathRecord["summary"];
 
 const TEXT_A: readonly TextBlock[] = [
   { kind: "heading", text: "Uvod" },
-  { kind: "paragraph", text: "Gradske knjižnice u izmišljenom gradu Lipovcu otvorene su šest dana u tjednu i primaju sve stanovnike bez članarine." },
-  { kind: "paragraph", text: "Rad opisuje kako su se čitaonice mijenjale u posljednjih deset godina i što o tome kažu izmišljeni zapisi gradskog vijeća." },
+  { kind: "paragraph", text: "Gradske knjižnice u oglednom gradu Lipovcu otvorene su šest dana u tjednu i primaju sve stanovnike bez članarine." },
+  { kind: "paragraph", text: "Rad opisuje kako su se čitaonice mijenjale u posljednjih deset godina i što o tome kažu ogledni zapisi gradskog vijeća." },
   { kind: "heading", text: "Analiza" },
   { kind: "paragraph", text: "Broj posudbi rastao je sporije od broja posjeta, jer su ljudi sve češće dolazili čitati i učiti na licu mjesta." },
-  { kind: "paragraph", text: "Izmišljeno istraživanje navodi da čitaonice popodne služe kao tihi prostor za učenje, a ujutro kao mjesto susreta." },
+  { kind: "paragraph", text: "Ogledno istraživanje navodi da čitaonice popodne služe kao tihi prostor za učenje, a ujutro kao mjesto susreta." },
   { kind: "paragraph", text: "Takva podjela dana traži drukčiji raspored osoblja nego što ga knjižnica ima danas." },
 ];
 
 const TEXT_B: readonly TextBlock[] = [
   { kind: "heading", text: "Uvod" },
-  { kind: "paragraph", text: "Ovaj izmišljeni rad pita mogu li male knjižnice u četvrtima zamijeniti jednu veliku središnju knjižnicu." },
+  { kind: "paragraph", text: "Ovaj ogledni rad pita mogu li male knjižnice u četvrtima zamijeniti jednu veliku središnju knjižnicu." },
   { kind: "heading", text: "Rasprava" },
   { kind: "paragraph", text: "Male knjižnice bliže su čitateljima, ali svaka ima manje knjiga i kraće radno vrijeme." },
   { kind: "paragraph", text: "Zaključak rada je da obje vrste trebaju jedna drugu i da ih treba planirati zajedno." },

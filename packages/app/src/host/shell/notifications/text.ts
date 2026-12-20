@@ -43,8 +43,12 @@ export const notificationKindText: Record<AnyInboxKind, string> = {
   questionnaire_opened: "Otvoren je novi upitnik",
   mentorship_opened: "Nastavnik je otvorio mentorstvo",
   course_announcement: "Nova obavijest kolegija",
+  retention_warning: "Rok čuvanja rada uskoro istječe",
   ...teacherKindText,
 };
+
+/** NF-S-ARHIVA-WEB: the retention warning with its day; the line leads to "Moja arhiva", where the work can be exported. */
+export const retentionWarningLine = (day: string): string => `Rad se briše ${day} po roku čuvanja. Izvezite ga iz arhive.`;
 
 /** A recorded submission whose latest state is a withdrawal: the line must not claim it is recorded. */
 export const submissionWithdrawnText = "Predaja je povučena";
@@ -83,13 +87,21 @@ export const bellLabels: NotificationBellLabels = {
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
-  hideOne: "Arhiviraj obavijest",
-  snooze: "Podsjeti me sutra ujutro",
+  hideOne: "Arhiviraj",
+  snooze: "Odgodi 1 h",
+  markWord: "Pročitano",
+  rowAction: (word, text) => `${word}: ${text}`,
+  filterSnoozed: (n) => (n === 0 ? "Odgođeno" : `Odgođeno (${n})`),
+  noneSnoozed: "Nema odgođenih obavijesti.",
+  returnsAt: (time) => `Vraća se u ${time}`,
+  snoozedSaid: (time) => `Obavijest je odgođena, vraća se u ${time}.`,
+  readSaid: "Označeno kao pročitano.",
+  returnedSaid: "Odgođena obavijest se vratila.",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike", mentorship: "Ne prikazuj mentorstvo",
   },
-  restore: "Vrati iz arhive",
+  restore: "Vrati",
   hiddenCount: (n) => `Arhivirano: ${n}`,
   archived: "Premješteno u arhivu.",
   undo: "Poništi",

@@ -6,17 +6,17 @@ import { createApi } from "../../../../../../src/client/api";
 import { createPlanApi, type Connect } from "./plan-api";
 import { mergeVersionedPlan } from "./plan-sync";
 
-const entry = (term: string, aliases?: string[]): PlanTerm => ({ term, definition: "izmišljeno objašnjenje", kind: "term", ...(aliases ? { aliases } : {}) });
+const entry = (term: string, aliases?: string[]): PlanTerm => ({ term, definition: "ogledno objašnjenje", kind: "term", ...(aliases ? { aliases } : {}) });
 const plan = (...terms: PlanTerm[]): DraftPlan => ({ ...EMPTY_PLAN, terms });
 
 describe("reading other names", () => {
   it("keeps the strings the server sent and leaves a term without them as before", () => {
     const read = planFromServer({ terms: [
-      { term: "Izmišljeni pojam", definition: "d", kind: "term", aliases: ["Izmišljeni naziv", 3, "", "Drugi izmišljeni naziv"] },
+      { term: "Ogledni pojam", definition: "d", kind: "term", aliases: ["Ogledni naziv", 3, "", "Drugi ogledni naziv"] },
       { term: "IP", definition: "d", kind: "abbreviation" },
       { term: "Treći", definition: "d", kind: "term", aliases: [] },
     ] });
-    expect(read.terms[0]!.aliases).toEqual(["Izmišljeni naziv", "Drugi izmišljeni naziv"]);
+    expect(read.terms[0]!.aliases).toEqual(["Ogledni naziv", "Drugi ogledni naziv"]);
     expect(read.terms[1]).not.toHaveProperty("aliases");
     expect(read.terms[2]).not.toHaveProperty("aliases");
   });
@@ -47,10 +47,10 @@ describe("the body sent to the server", () => {
       return new Response(JSON.stringify({ code: "unavailable" }), { status: 503, headers: { "content-type": "application/json" } });
     }) as typeof fetch;
     const connect = (() => createApi({ baseUrl: "https://izmisljeni.example", fetchImpl })) as unknown as Connect;
-    await createPlanApi(connect).write("d", plan(entry("Izmišljeni pojam", ["Izmišljeni naziv"])), "0");
+    await createPlanApi(connect).write("d", plan(entry("Ogledni pojam", ["Ogledni naziv"])), "0");
     expect(sent).toHaveLength(1);
     expect(sent[0]!.url).toContain("/d/");
-    expect((sent[0]!.body as { terms: PlanTerm[] }).terms[0]!.aliases).toEqual(["Izmišljeni naziv"]);
+    expect((sent[0]!.body as { terms: PlanTerm[] }).terms[0]!.aliases).toEqual(["Ogledni naziv"]);
   });
 });
 

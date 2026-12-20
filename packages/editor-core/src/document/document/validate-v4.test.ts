@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { CODE_LANGUAGES } from "./schema";
 import { validateDocumentV4 } from "./validate-v4";
 
 // Document v4 blocks, part 1 (docs/contracts/document-schema-v4.md §1 to §4;
@@ -44,6 +45,7 @@ describe("marks in text blocks (§3, class 50)", () => {
   const all = [
     "bold",
     "italic",
+    "underline",
     "sup",
     { color: "#f2d24b", type: "highlight" },
     { lang: "en", type: "lang" },
@@ -53,7 +55,7 @@ describe("marks in text blocks (§3, class 50)", () => {
   ];
 
   it("accepts every mark but sub together, in canonical order", () => {
-    accepts(para(text("Izmišljeni tekst", all)));
+    accepts(para(text("Ogledni tekst", all)));
     accepts(para(text("H", ["sub"])));
     accepts(para(text("x", [{ href: "mailto:netko@primjer.invalid", type: "link" }])));
     accepts(para(text("x", [{ pasteId: A, type: "paste" }])));
@@ -139,6 +141,23 @@ describe("code block (§4.2, class 53)", () => {
     accepts(doc({ type: "codeBlock", id: P, children: [] }));
   });
 
+  // KOD-JEZICI-WEB: the same closed list as the server (SHEMA-V4-FORMULA-KOD), so the editor never refuses a
+  // document the server accepts.
+  it("accepts every language of the closed list, the four added ones included", () => {
+    expect([...CODE_LANGUAGES]).toEqual(["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"]);
+    for (const language of CODE_LANGUAGES) {
+      accepts(doc({ type: "codeBlock", id: P, children: [text("x")], language }));
+    }
+  });
+
+  it("refuses a language in another spelling than the list", () => {
+    for (const language of ["C++", "CPP", "Matlab", "VHDL", "systemverilog", "", 1]) {
+      expect(errorsOf(doc({ type: "codeBlock", id: P, children: [], language }))).toEqual([
+        ["$.nodes[0].language", "CODE_LANGUAGE_INVALID"],
+      ]);
+    }
+  });
+
   it("keeps the provenance marks paste and imported on code (§3.1, B-7)", () => {
     accepts(
       doc({
@@ -156,6 +175,7 @@ describe("code block (§4.2, class 53)", () => {
   it("refuses a formatting mark, an atom, an unknown language and a long caption", () => {
     for (const marks of [
       ["bold"],
+      ["underline"],
       ["sup"],
       [{ lang: "en", type: "lang" }],
       ["italic", "imported"],
@@ -169,7 +189,7 @@ describe("code block (§4.2, class 53)", () => {
         doc({ type: "codeBlock", id: P, children: [{ type: "footnote", text: "Bilješka." }] }),
       ),
     ).toEqual([["$.nodes[0].children[0]", "CODE_CONTENT_INVALID"]]);
-    expect(errorsOf(doc({ type: "codeBlock", id: P, children: [], language: "cpp" }))).toEqual([
+    expect(errorsOf(doc({ type: "codeBlock", id: P, children: [], language: "C++" }))).toEqual([
       ["$.nodes[0].language", "CODE_LANGUAGE_INVALID"],
     ]);
     expect(
@@ -182,7 +202,7 @@ describe("box (§4.3, class 54)", () => {
   const inner = (id: string) => ({
     type: "paragraph",
     id,
-    children: [text("Izmišljena tvrdnja.")],
+    children: [text("Ogledna tvrdnja.")],
   });
 
   it("accepts every kind and two boxes of one kind in a row", () => {
@@ -244,8 +264,8 @@ describe("page break (§4.4, class 55) and v3 atoms in v4", () => {
   it("keeps the v3 atoms and their rules", () => {
     accepts(
       para(
-        { type: "citation", sourceId: A, locator: "str. 12", via: "Izmišljeni, 1973" },
-        { type: "footnote", text: "Izmišljena bilješka." },
+        { type: "citation", sourceId: A, locator: "str. 12", via: "Ogledni, 1973" },
+        { type: "footnote", text: "Ogledna bilješka." },
         { type: "crossReference", targetId: B },
       ),
     );

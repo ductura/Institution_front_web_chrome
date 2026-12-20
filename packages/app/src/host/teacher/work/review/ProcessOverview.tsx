@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Card } from "@ductura/ui";
+import { Button, Card, LinkArrow } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { readAssistantMatch, type MatchCall } from "../../provenance/contract";
@@ -70,7 +70,7 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
       <Card level={2} title={t.tabSummary}>
         <div className={stack.stack}>
           <p className="meta">{t.summaryIntro}</p>
-          <p><a href={summaryHref}>{t.summaryFull}</a></p>
+          <p><a href={summaryHref}>{t.summaryFull}<LinkArrow /></a></p>
         </div>
       </Card>
       <PartBlock id="pg-record" title={t.recordHeading} part={summary} onRetry={retrySummary}>
@@ -87,13 +87,13 @@ export default function ProcessOverview({ documentId, reads, matchCall = readAss
           <Kv label={t.assistantTransfers}>{assistantTransfers(d).length}</Kv>
           <Kv label={t.assistantConversations}>{conversations ?? t.notGiven}</Kv>
           <p className="meta">{t.assistantNote}</p>
-          <p><a href={declarationHref}>{t.assistantDeclaration}</a></p>
+          <p><a href={declarationHref}>{t.assistantDeclaration}<LinkArrow /></a></p>
         </>}
       </PartBlock>
       <PartBlock id="pg-match" title={t.matchHeading} part={match} onRetry={retryMatch}>
         {(m) => m.findings === 0 && m.percent <= 0 ? <p>{t.matchNone}</p> : <>
           <p>{t.matchFindings(m.findings)}</p>
-          {matchShareLine(m.percent) !== null && <p>{matchShareLine(m.percent)}</p>}
+          {matchShareLine(m.percent, m.counts) !== null && <p>{matchShareLine(m.percent, m.counts)}</p>}
           <p className="note">{t.matchNote}</p>
         </>}
       </PartBlock>

@@ -22,7 +22,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 
   async function mount(answer: StudentChange, withChange = true) {
     const change = vi.fn(async () => answer);
-    const reads = vi.fn(async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: STUDENTS } }));
+    const reads = vi.fn(async () => ({ kind: "ready" as const, data: { courseName: "Ogledni kolegij", students: STUDENTS } }));
     const port: CourseStudentsPort = withChange ? { read: reads, change } : { read: reads };
     const host = document.createElement("div");
     document.body.append(host);
@@ -33,9 +33,11 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
   const click = async (el: Element | undefined) => { await act(async () => { (el as HTMLElement).click(); }); };
   const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === label);
   // DIZ-KARTICE-STUDENTI: the removal and the return sit behind the card's named chevron.
-  const chevron = () => document.querySelector(`button[aria-label="${t.actionsFor("Ana Šarić")}"]`);
+  const chevron = () => [...document.querySelectorAll("button[aria-expanded]")].find(b => b.textContent?.startsWith(t.actionsPrefix + " Ana Šarić")) ?? null;
   const openCard = async () => {
     expect(button(t.remove)).toBeUndefined();
+    expect(chevron()?.hasAttribute("aria-labelledby")).toBe(false);
+    expect(chevron()?.textContent).toContain(t.noWorks);
     await click(chevron() ?? undefined);
     expect(chevron()?.getAttribute("aria-expanded")).toBe("true");
   };
@@ -54,7 +56,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 
   it("a removed student stays offered for return after the roster is read again", async () => {
     const { change, reads } = await mount("done");
-    reads.mockImplementation(async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: [] } }));
+    reads.mockImplementation(async () => ({ kind: "ready" as const, data: { courseName: "Ogledni kolegij", students: [] } }));
     await openCard();
     await click(button(t.remove));
     await click([...document.querySelectorAll("dialog button")].find((b) => b.textContent === t.remove));
@@ -88,7 +90,7 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
 describe("CourseStudents mounts the course's Asistent switch (F4-PM1-R07)", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
-  const roster = async () => ({ kind: "ready" as const, data: { courseName: "Izmišljeni kolegij", students: STUDENTS } });
+  const roster = async () => ({ kind: "ready" as const, data: { courseName: "Ogledni kolegij", students: STUDENTS } });
 
   it("shows the card with the server's state when a port is given, and not otherwise", async () => {
     const assistant = { read: vi.fn(async () => ({ kind: "ready" as const, enabled: true })), write: vi.fn() };

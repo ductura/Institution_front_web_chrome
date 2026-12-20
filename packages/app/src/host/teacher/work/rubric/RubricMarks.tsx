@@ -4,16 +4,32 @@ import { Button, OptionGroup, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LoadAlert } from "../../../states/States";
+import { AssessmentPublication } from "./AssessmentPublication";
+import { ObjectionAnswers } from "./ObjectionAnswers";
 import { rubricMarksHr as t } from "./messages.hr";
 import { readRubricMarks, saveMark, type Call, type MarksRead } from "./port";
 import { isChanged, joinRows, noteValue, NOTE_MAX, withMark, type Level, type Mark } from "./rubric-marks-model";
 
 const NONE = "none";
+
+type PublishProps = Parameters<typeof AssessmentPublication>[0];
+
+/**
+ * NF-N-PRIGOVOR-WEB: the publication to the student and, under it, the student's objections to it. A publication that
+ * replaces an earlier one (a correction, confirmed by the server) is what an answer "Ispravio sam procjenu" names.
+ */
+function PublishAndAnswer(props: Omit<PublishProps, "onPublished">) {
+  const [corrected, setCorrected] = useState<string | null>(null);
+  return <>
+    <AssessmentPublication {...props} onPublished={(p) => { if (p.replaces !== null) setCorrected(p.id); }} />
+    <ObjectionAnswers documentId={props.documentId} call={props.call} correctedPublicationId={corrected} onSessionEnd={props.onSessionEnd} />
+  </>;
+}
 type Form = { level: Level | null; note: string; busy: boolean; message: string | null };
 
 /**
  * The teacher's level mark per criterion of the assignment's rubric, on one work (WEB-V17-RUBRIC-MARK).
- * Renders nothing when the assignment has no rubric. Never shows a number, a sum, a grade or an order.
+ * Without a rubric only the text for the student can be published. Never shows a number, a sum, a grade or an order.
  */
 export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: string; call: Call; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
@@ -34,7 +50,13 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
   useEffect(() => { void load(); }, [load]);
 
   if (read === null) return <p role="status">{t.loading}</p>;
-  if (read.kind === "none") return null;
+  if (read.kind === "textOnly") {
+    return (
+      <section aria-label={t.heading}>
+        <PublishAndAnswer documentId={documentId} call={call} rubric={[]} rubricVersion={read.rubricVersion} marks={[]} onSessionEnd={onSessionEnd} />
+      </section>
+    );
+  }
   if (read.kind === "signedOut") return <p role="status">{t.signedOut}</p>;
   if (read.kind === "notFound") return <LoadAlert body={t.notFound} />;
   if (read.kind === "unavailable") {
@@ -91,6 +113,8 @@ export function RubricMarks({ documentId, call, onSessionEnd }: { documentId: st
           );
         })}
       </ul>
+      <PublishAndAnswer documentId={documentId} call={call} rubric={read.rubric} rubricVersion={read.rubricVersion}
+        marks={marks} onSessionEnd={onSessionEnd} />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 
 export const restoreMessages = {
   title: "Vrati raniju verziju",
@@ -24,13 +24,17 @@ export const restoreMessages = {
   stale: "Rad je u međuvremenu promijenjen. Osvježite povijest i pokušajte ponovno.",
   unavailable: "Verziju trenutačno nije moguće vratiti. Ništa nije promijenjeno.",
   signedOut: "Sesija je istekla. Prijavite se ponovno. Tekst ostaje spremljen na uređaju.",
-  pending: "Verzija je vraćena. Nova verzija čeka potvrdu poslužitelja.",
+  pending: "Tekst je vraćen. Potvrda vraćanja u povijesti još se čeka.",
+  // RESTORE-ODBIJENO-PORUKA-WEB: the server answered it will never take this restore label.
+  refused: "Tekst je vraćen i spremljen na poslužitelju, ali vraćanje nije moguće označiti u povijesti.",
+  unchanged: "Tekst ove verzije već je u radu.",
   restoredVersion: (from: number): string => `Nova verzija, vraćeno iz verzije ${from}`,
   restoredPending: (from: number): string => `Nova verzija, vraćeno iz verzije ${from}, čeka potvrdu poslužitelja`,
+  restoredRefused: (from: number): string => `Nova verzija, vraćeno iz verzije ${from}, nije označeno u povijesti`,
   confirmedLater: (from: number): string => `Poslužitelj je potvrdio spremanje. Verzija ${from} vraćena je kao nova verzija rada.`,
   restoredList: "Vraćene verzije",
   retry: "Pokušaj ponovno",
-  version: (revision: number, minute: string): string => `Verzija ${revision}, ${formatDateTime(minute, "hr")}`,
+  version: (revision: number, minute: string, stamp: Stamp = DEFAULT_STAMP): string => `Verzija ${revision}, ${stamp.dateTime(minute)}`,
   replayStep: (from: number): string => `Vraćena verzija ${from}`,
   replayNote: "Vraćanje je zaseban korak u reprodukciji, ne izmjena slovo po slovo.",
 } as const;

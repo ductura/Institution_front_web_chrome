@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { LinkArrow } from "@ductura/ui";
 
 import type { SummaryOutcome } from "@/client/process-summary";
 import { countHr } from "../../../../../../src/lib/i18n/hr";
 import { ClockIcon, PasteIcon, PathIcon, PencilIcon, SendIcon } from "../../public/landing/icons";
-import { at, characters, charactersGenitive, period, type ThresholdState } from "../n10/model";
+import { at, characters, charactersGenitive, measuredLine, period, type ThresholdRow, type ThresholdState } from "../n10/model";
 import { n10Messages } from "../n10/messages.hr";
 import { kindLabel } from "../provenance/origin-model";
 import { dayBars, largestListed } from "./facts-model";
@@ -15,6 +16,12 @@ import { workFrameMessages as text } from "./messages.hr";
 
 const STATE: Record<ThresholdState, string> = {
   in_line: n10Messages.rulesInLine, for_review: n10Messages.rulesForReview, exceeded: n10Messages.rulesExceeded,
+};
+
+/** „za pregled, izmjereno 24 % prema pravilu 20 %, nije dokaz autorstva”; the label alone without X and Y (NF-NAS-6B). */
+const ruleValue = (row: ThresholdRow): string => {
+  const measured = measuredLine(row);
+  return measured === null ? STATE[row.state] : `${STATE[row.state]}, ${measured}`;
 };
 
 function Section({ icon, title, extra, children }: { icon: ReactNode; title: string; extra?: string; children: ReactNode }) {
@@ -55,15 +62,15 @@ export default function WorkFacts({ documentId, current, summary, submittedAt, r
       <Section icon={icon(PencilIcon)} title={text.origin}>
         {facts === null ? null : facts.origin.kind !== "ok" ? <Unavailable />
           : facts.origin.rows.length === 0 ? <p className={styles.muted}>{text.originEmpty}</p>
-          : <dl className={styles.legend}>{facts.origin.rows.map((r) => <Row key={r.origin} label={kindLabel(r.origin)} value={STATE[r.state]} />)}</dl>}
+          : <dl className={styles.legend}>{facts.origin.rows.map((r) => <Row key={r.origin} label={kindLabel(r.origin)} value={ruleValue(r)} />)}</dl>}
       </Section>
       <Section icon={icon(PathIcon)} title={text.pathTitle}
         extra={facts?.path.kind === "ready" ? countHr(facts.path.count, "verzija", "verzije", "verzija") : undefined}>
         {facts === null ? null : facts.path.kind !== "ready" ? <Unavailable />
           : facts.path.last !== null && <dl className={styles.legend}><Row label={text.lastVersion} value={at(facts.path.last)} /></dl>}
         <ul className={styles.links}>
-          <li><a href={replayHref}>{text.linkReplay}</a></li>
-          {compareHref !== null && <li><a href={compareHref}>{text.linkCompare}</a></li>}
+          <li><a href={replayHref}>{text.linkReplay}<LinkArrow /></a></li>
+          {compareHref !== null && <li><a href={compareHref}>{text.linkCompare}<LinkArrow /></a></li>}
         </ul>
       </Section>
       <Section icon={icon(ClockIcon)} title={text.sessions} extra={s === null ? undefined : countHr(s.sessions.count, "sesija", "sesije", "sesija")}>

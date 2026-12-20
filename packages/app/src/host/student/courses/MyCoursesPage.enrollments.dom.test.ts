@@ -18,7 +18,10 @@ vi.mock("@/client/api", async (original) => ({
   createApi: () => async (id: string) => (id === "student.enrollments.get" ? enrollments() : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
+import * as nextRead from "../home/next-read";
 import { HostContext, type HostValue } from "../../context";
+import { ReturnContext } from "../../shared/return-state";
+import * as display from "../../settings/display/Appearance";
 import { MyCoursesPage } from "./CoursesPages";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,25 +29,57 @@ const HOST = { base: "/aplikacija", page: { path: "/student/moji-kolegiji" }, ro
 const A = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d61";
 const B = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0d62";
 const NO_TASK = "U ovom kolegiju zasad nema zadatka.";
-const task = { id: "t1", title: "Izmišljeni esej", dueAt: "2099-01-01T00:00:00.000Z", noticeFirst: false };
+const task = { id: "t1", title: "Ogledni esej", dueAt: "2099-01-01T00:00:00.000Z", noticeFirst: false };
 const enrolment = (courseId: string, courseName: string) => ({ courseId, courseName, academicYear: "2026/2027", group: null, enrolledAt: "2026-10-01T08:00:00.000Z" });
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; enrollments.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; enrollments.mockReset(); vi.restoreAllMocks(); });
 
-async function page(courses: unknown[]) {
+async function page(courses: unknown[], visits = new Map<string, Map<string, unknown>>(), facts: object = {}) {
   const { readCourses } = await import("./read");
-  (readCourses as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: "ready", courses, states: null });
+  (readCourses as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: "ready", courses, states: null, ...facts });
   const host = document.createElement("main");
   host.setAttribute("lang", "hr");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(MyCoursesPage, {}))); });
+  await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(ReturnContext.Provider, { value: visits }, h(MyCoursesPage, {})))); });
   return host;
 }
 const headings = (host: HTMLElement) => Array.from(host.querySelectorAll('section[aria-labelledby^="kolegij-"] h2')).map((e) => e.textContent);
 
 describe("Moji kolegiji with enrolments", () => {
+  it("shows a revision instead of an already submitted task and keeps the previous receipt in the expanded course", async () => {
+    const returns = vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([["t1", {
+      createdAt: "2026-12-20T08:00:00Z", dueAt: "2099-12-22T09:00:00Z",
+    }]]));
+    const host = await page([{ id: A, name: "Kolegij", assignments: [task] }], new Map(), {
+      states: new Map([["t1", "submitted"]]),
+      submitted: new Map([["t1", { submittedAt: "2026-12-19T08:00:00Z", afterDeadline: false }]]),
+    });
+    expect(returns).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain("0/1");
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Zadaci · Kolegij"]')!.click());
+    const row = host.querySelector('[data-id="t1"]')!;
+    expect(row.textContent).toContain("Rok za doradu: 22. prosinca 2099.");
+    expect(row.querySelector('a[aria-label^="Nastavi doradu"]')?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/t1");
+    expect(row.querySelector('a[aria-label^="Prethodna predaja"]')?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/t1/predaja/potvrda");
+  });
+
+  it("returns to the course selected by the Focus pager even after the list changes order", async () => {
+    vi.spyOn(display, "useAppearance").mockReturnValue(display.parseAppearance('{"look":"Focus"}'));
+    const visits = new Map<string, Map<string, unknown>>();
+    const courses = [A, B, "c"].map(id => ({ id, name: "Kolegij " + id, assignments: [] }));
+    enrollments.mockResolvedValue({ ok: true, status: 200, body: { enrollments: [] } });
+    const host = await page(courses, visits);
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Sljedeće"]')!.click());
+    expect(headings(host)).toEqual(["Kolegij " + B]);
+    act(() => root?.unmount());
+    host.remove();
+    const returned = await page([courses[0], courses[2], courses[1]], visits);
+    expect(headings(returned)).toEqual(["Kolegij " + B]);
+    expect(returned.textContent).toContain("3 od 3");
+  });
+
   it("shows an enrolled course without a task with the no-task message, and does not double a course both lists have", async () => {
     enrollments.mockResolvedValue({ ok: true, status: 200, body: { enrollments: [enrolment(A, "Kolegij sa zadatkom"), enrolment(B, "Kolegij bez zadatka")] } });
     const host = await page([{ id: A, name: "Kolegij sa zadatkom", assignments: [task] }]);
@@ -77,7 +112,7 @@ describe("Moji kolegiji with enrolments", () => {
     enrollments.mockImplementation(fail);
     const host = await page([{ id: A, name: "Kolegij sa zadatkom", assignments: [task] }]);
     expect(headings(host)).toEqual(["Kolegij sa zadatkom"]);
-    expect(host.textContent).toContain("Izmišljeni esej");
+    expect(host.textContent).toContain("Ogledni esej");
     expect(host.textContent).not.toContain(NO_TASK);
   });
 

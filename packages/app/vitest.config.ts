@@ -20,12 +20,15 @@ const forksOnly = [
   "src/host/editor/comments/ed42.dom.test.ts",
   "src/host/editor/comments/kinds-note.dom.test.ts",
   "src/host/editor/comments/suggestion-host.dom.test.ts",
+  "src/host/editor/comments/suggestion-acceptance.test.ts",
   "src/host/editor/comments/suggestions.dom.test.ts",
   "src/host/editor/evidence-protocol.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",
   "src/host/editor/sheet-export/SheetExport.dom.test.ts",
+  "src/host/editor/sheet-import/SheetImport.dom.test.ts",
+  "src/host/editor/sheet-import/plan.test.ts",
   "src/host/editor/sheet/SheetPage.test.ts",
   "src/host/editor/source-notebook/notebook.test.ts",
   "src/host/editor/sources-mention/mention-model.test.ts",
@@ -51,12 +54,12 @@ const forksOnly = [
   "src/host/teacher/n09/ReplayWindow.dom.test.ts",
   "src/host/teacher/review/event-log/event-log.dom.test.ts",
   "src/host/teacher/work/review/export.dom.test.ts",
-  // These pass in a VM context on Node 26 but not on Node 22 (CI): they load
-  // the spell checker, whose hunspell-asm requires nanoid through the CommonJS
-  // shim packages/id-compat, and nanoid 6 is ES-only. In a VM context on
-  // Node 22 that fails with "SyntaxError: Cannot use import statement outside
-  // a module" at id-compat/index.js. A new test that imports the student
-  // editor page, its toolbar or spelling and fails like that belongs here.
+  // These passed in a VM context on Node 26 but not on Node 22 (CI): they load
+  // the spell checker, which used hunspell-asm with nanoid through the CommonJS
+  // shim packages/id-compat ("SyntaxError: Cannot use import statement outside
+  // a module" at id-compat/index.js). LEKTA-PRAVOPIS-PREBACI replaced it with
+  // the pure JS checker and removed the shim; the list is kept as it was and
+  // is to be shortened in its own change, once each test is shown to pass.
   "src/host/editor/footnote/sheet-schema.test.ts",
   "src/host/editor/page-format/page-format-mount.test.ts",
   "src/host/editor/reading-settings/reading-settings-mount.test.ts",

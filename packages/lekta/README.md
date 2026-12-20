@@ -16,36 +16,45 @@ node scripts/lekta-sinkron.mjs --lekta <putanja> [--sha <commit>] --primijeni   
 Skripta uzme doslovni pin, na njega primijeni `PRILAGODBE.patch` i tek onda ispisuje dodano, promijenjeno
 i uklonjeno, popis neriješenih uvoza (granica paketa) i testove koji ostaju izvan paketa. `--primijeni`
 zapisuje i manifest u `LEKTA-PIN.json`: SHA-256 svake Lektine datoteke s pina (`izvor`) i popis datoteka
-koje zakrpa mijenja (`prilagodbe`); `ductura/pin.test.ts` drži paket uz taj manifest. Nakon izmjene
+koje zakrpa ili zamjena mijenja (`prilagodbe`); `ductura/pin.test.ts` drži paket uz taj manifest. Nakon izmjene
 adaptera: `--zapisi-prilagodbe` ponovno zapiše zakrpu; `--pristine <dir>` zapiše doslovni pin bez prilagodbi.
 
-## Prilagodbe (`PRILAGODBE.patch`): samo adapteri
+## Prilagodbe: Lektini ulazi, zamjene i mala zakrpa
 
-Lekta iz preglednika sama zove mrežu ili učitava statične datoteke. U Ducturi svaki takav poziv ide kroz
-adapter (`src/integration/ductura-adapteri.ts`, dodaje ga zakrpa), a Ductura ga postavlja u
-`ductura/adapteri.ts`:
+Od Lekte v2.2.18 (DAN-1657) mreža, analitika, pravopis i vrste rada idu kroz Lektine javne ulaze, bez zakrpe nad
+njezinim izvorom. Ductura ih postavlja u `ductura/adapteri.ts`, koji već pri uvozu sve zatvara:
+
+| Lektin ulaz | U Lekti | U Ducturi |
+| --- | --- | --- |
+| `config/network.ts` `setNetworkTransport`: `crossref-existence`, `crossref-enrichment` | Crossref izravno | Ductura API: `citations.verify-existence.get`, `citations.enrich.get` (`postaviDucturaAdaptere({ poziv })`) |
+| `setNetworkTransport`: `domestic-corpus`, `tool-analytics` | domaći korpus, POST na Lektinu analitiku uz privolu | `'disabled'`: nema rute, analitika isključena i bez pitanja o privoli |
+| `audits/spellcheck-runner.ts` `setHrCheckerFactory` | `hunspell-asm` i hr-dict kao statični asset | vlastita JS provjera (`dict/pogon.ts`, `dict/spell`, LEKTA-PRAVOPIS-JS) nad istim rječnikom, presude jednake Hunspellovim; bez nje „nije dostupna” |
+| `report/work-types.ts` | popis vrsta rada odvojen od cjenika | doslovno; cjenik (`report/pricing.ts`) više nije u paketu |
+
+Ostaju zamjene u cijelosti (`ductura/zamjene/<putanja u paketu>`; skripta ih stavlja preko pina, u `LEKTA-PIN.json`
+su među `prilagodbe`):
+
+| Datoteka | U Lekti | U Ducturi |
+| --- | --- | --- |
+| `config/network.ts` | nepostavljen prijenos znači preglednikov zadani mrežni poziv | isti ulaz, a nepostavljen prijenos je **zatvoren**, pa u paketu nema izravnog mrežnog poziva (uzvodno DAN-1660) |
+| `audits/spellcheck-default-loader.ts` | dinamički učitava Lektin Hunspell, rječnik i WASM | samo „Pravopisna provjera nije dostupna.” (DAN-1658) |
+| `config/deployment.ts` | URL i javni ključ Lektina backenda | **bez ikakvog URL-a i ključa**; prazno odredište znači „isključeno” |
+| `tests/tool-analytics.test.ts` | — | odredište zadano u testu (izmišljeni URL), prijenos koji prosljeđuje na lažni `fetch`; sve Lektine tvrdnje ostaju |
+
+Zamjene nisu u `PRILAGODBE.patch` jer zakrpa nosi i uklonjene retke, a Lektin URL i ključ ne smiju stajati nigdje u
+paketu. Zakrpa (oko 7 KB) ima još četiri bloka:
 
 | Lektina datoteka | U Lekti | U Ducturi |
 | --- | --- | --- |
-| `citations/verify-existence.ts` | Crossref izravno (`globalThis.fetch`) | prijenos `provjera-postojanja`: Ductura API, `citations.verify-existence.get` |
-| `citations/bibliography-enrichment.ts` | Crossref i domaći korpus izravno | prijenosi `obogacivanje-crossref` (`citations.enrich.get`) i `domaci-korpus` (nema rute, bez prijenosa) |
-| `tools/tool-analytics.ts` | POST na Lektinu analitiku uz privolu | prijenos `analitika-alata`, zadano nijedan: analitika isključena, bez pitanja o privoli |
-| `audits/spellcheck-runner.ts` | `hunspell-asm` i hr-dict kao statični asset | pravopisni pogon iz adaptera (isti Hunspell i rječnik daju isti ishod); bez pogona „nije dostupna” |
 | `integration/katedra-capture.ts` | sprema rezultat samo za sesiju iz Katedre | uvijek ishod običnog korisnika (`false`), nema Katedre |
-| `report/pricing.ts` | cjenik (iznosi, prozori slota, natpisi) | samo popis vrsta rada i `isReportWorkType` koje analiza treba, bez cjenika |
-| `tests/tool-analytics.test.ts` | — | prijenos vezan na zamijenjeni `fetch`, odredište zadano u testu (izmišljeni URL), sve Lektine tvrdnje ostaju; zamjena cijele datoteke |
-| `config/deployment.ts` | URL i javni ključ Lektina backenda, `functionEndpoint` gradi adresu | **bez ikakvog URL-a i ključa**: `supabaseUrl`, `supabaseAnonKey`, `localRepairRunner*` su prazni, `functionEndpoint` vraća prazno (prazno odredište znači „isključeno”, pa analitika ništa ne šalje); zamjena cijele datoteke |
 | `analysis/analyze-docx-client.ts` | uz izvedbu zapisuje dijagnostiku u `globalThis` | bez globalnog zapisa; dijagnostika ostaje u `lastUsedAnalysisPath()` i `inlineFallbackTotal()` |
-| `history/revision-snapshot.ts`, `citations/bibliography-enrichment.ts`, `repair/workflow-controller.ts`, `analysis/source-cross-check-client.ts`, `repair/submission-metadata-fixer.ts`, `repair/link-doi-fixer.ts`, `analysis/consistency-structure.ts`, `citations/verify-existence.ts` (rok), `analysis/cross-file-submission-consistency.ts`, `citations/import-references.ts` | nalazi Codex pregleda (vlak #1973, #1980, #1981, #1985, #1988) | ispravci u zakrpi; testovi u `ductura/codex-nalazi.test.ts`. Isti ispravci trebaju stići i u Lektu |
 | `analysis/analyze-docx.ts` | sliku za pregled gradi kao base64 URI iz niza | isti URI gradi `FileReader.readAsDataURL` (isti izlaz), pa u kodu nema URL-a koji nosi kod |
+| `analysis/consistency-structure.ts` | isto pojavljivanje može se brojati dvaput | Codex ispravak (`addOnce`), test u `ductura/codex-nalazi.test.ts`; uzvodno DAN-1659 |
 
-Zamjene u cijelosti (`config/deployment.ts`, `tests/tool-analytics.test.ts`) žive u `ductura/zamjene/<putanja u paketu>` i
-skripta ih stavlja preko pina; nisu u `PRILAGODBE.patch` jer zakrpa nosi i uklonjene retke, a Lektin URL i ključ ne smiju
-stajati nigdje u paketu. U `LEKTA-PIN.json` su među `prilagodbe`.
-
-Kad prijenos nije postavljen, Lektin kod radi kao Lekta bez mreže (`unchecked`, prazan popis). Ductura API
-klijent veže se kroz `postaviDucturaAdaptere({ poziv })`; dok rute SRV-CITAT-PROVJERA nisu u izvatku ugovora,
-testovi koriste lažnu rutu koja vraća Crossref odgovor kao poslužiteljski proxy.
+Kad prijenos nije postavljen, Lektin kod radi kao Lekta bez mreže (`unchecked`, prazan popis). Dok rute
+SRV-CITAT-PROVJERA nisu u izvatku ugovora, testovi koriste lažnu rutu koja vraća Crossref odgovor kao poslužiteljski
+proxy. `ductura/mreza-zatvorena.test.ts` čuva da nijedan uvoz paketa iz aplikacije ne dosegne mrežni ulaz ni zadani
+pravopis osim kroz `ductura/adapteri.ts`.
 
 Workeri (`analysis/analyze-docx-client.ts`, `source-cross-check-client.ts`) su doslovni: svaki pokreće svoj
 modul-worker iz istog builda, a bez Workera Lekta sama pada na glavnu nit s istim izlazom.
@@ -57,8 +66,8 @@ ostalim paketima se skenira), a uvoz same mape (`../tests`, `./tests`) je „tes
 prijavljuje imaju usku iznimku u `WAIVED_RULES` (`src/client/no-direct-api.test.ts`), vezanu na SHA-256 točnog
 sadržaja i samo za pravila koja se u njima javljaju, s razlogom u komentaru (Daniel 11. 12., PR #1941): dva workera,
 čitanje opisnika svojstava u `repair/contract/*`, preuzimanje datoteke u `tools/tool-ui.ts` i tekst koji samo liči na
-pravilo (`top`/`parent`, `.action ===`, `location`, riječi u komentarima). Stvarne upotrebe `global alias` (globalni
-zapis dijagnostike) i `code from URL` (`data:` URL slike) nisu u iznimkama: uklonjene su prilagodbom (tablica gore). Promjena bilo kojeg bajta takve datoteke
+pravilo (`top`/`parent`, `.action ===`, `location`, riječi u komentarima). Stvarne upotrebe nisu u iznimkama: `global alias` (globalni
+zapis dijagnostike) i `code from URL` (`data:` URL slike) uklanja zakrpa, a zadani mrežni poziv zamjena `config/network.ts` (tablice gore). Promjena bilo kojeg bajta takve datoteke
 (nova sinkronizacija) ruši iznimku dok je pregled ponovno ne potvrdi.
 
 ## Jednakost i brzina
@@ -120,5 +129,27 @@ Paket nema `typecheck` skriptu, pa ga `pnpm -r run typecheck` preskače (Lektin 
 
 `hr-dict/DICTIONARY-LICENSE.txt` u Lekti: „OpenOffice dictionary. Language: Croatian (hr HR). License:
 LGPL/SISSL license, 2003. Author: delacko@linux.hr (Denis Lackovic).” Daniel je 11. 12. odobrio iznimku za
-hr-dict kao nepromijenjenu datoteku podataka; uvodi se zasebnim zadatkom WEB-LEKTA-HRDICT, ne ovdje. Pogon
-`hunspell-asm` (MIT omotač, Hunspell je MPL/GPL/LGPL) nije ovisnost paketa: daje ga pravopisni adapter.
+hr-dict kao nepromijenjenu datoteku podataka; uvodi se zasebnim zadatkom WEB-LEKTA-HRDICT, ne ovdje. Pogon je
+vlastita JS provjera iz `dict/spell` (LEKTA-PRAVOPIS-PREBACI); `hunspell-asm` više nije ovisnost nijednog paketa.
+
+## Dopune rječniku (`dict/hr-dopune.ts`)
+
+Naše riječi kojih nema u hr-dictu (stručni i akademski nazivi) su u `dict/hr-dopune.ts`, pod licencom
+repozitorija. hr-dict se ne mijenja. Provjera (`createSpeller` u editoru, `stvoriHrDictPogon` u Lekti) učitava
+rječnik pa dopune (`dodajDopune`). Dopuna samo dodaje riječ i nikad ne mijenja presudu za riječ iz hr-dicta:
+`Speller.addRoot` odbija postojeću riječ i svaki oblik koji rječnik već prihvaća, zastavicu bez pravila nastavka i
+unos koji nije NFC.
+
+Kako dodati riječ:
+
+1. Nađi riječ u izvoru: Hrvatski pravopis (pravopis.hr), Hrvatski jezični portal (hjp.znanje.hr), Struna
+   (struna.ihjj.hr) ili službeni naziv iz Narodnih novina. Bez izvora riječ ne ulazi. Ne dodaju se imena
+   stvarnih studenata ni tekst iz stvarnih radova.
+2. Nađi u `dict/hr_HR.dic` riječ iste paradigme (model), npr. `evaluacija/365` za `validacija`, i prepiši
+   njezin broj zastavica.
+3. Dodaj redak `riječ/broj` u `HR_DOPUNE` (abecedno, NFC) i redak `riječ, model, izvor, url` (tabovi) u
+   `dict/hr-dopune-izvori.tsv`.
+4. Dodaj nekoliko ručno zapisanih oblika u `OBLICI` u `ductura/hr-dopune.test.ts` i pokreni
+   `pnpm --dir packages/lekta exec vitest run ductura/hr-dopune.test.ts ductura/hr-dict.test.ts ductura/pravopis.test.ts`.
+   Test odbija riječ koju hr-dict već zna, krivo napisanu inačicu postojeće riječi (č/ć, s/š, z/ž, d/đ,
+   dž/đ, ije/je), model s drugim zastavicama i riječ bez izvora.

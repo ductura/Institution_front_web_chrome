@@ -1,10 +1,14 @@
 "use client";
 
+import { LinkArrow } from "@ductura/ui";
 import type { ReactNode } from "react";
+
+import { ThemeSwitch } from "@ductura/ui";
 
 import { appHref } from "../../../../../src/components/shell/nav";
 import { messagesFor } from "../../../../../src/lib/i18n/locale";
 import { useLocale } from "../../i18n";
+import { DisplayPrefs } from "../public/DisplayPrefs";
 import { Mark } from "../public/landing/Mark";
 import { SignOutDialogButton } from "../SignOut";
 import s from "./SignIn.module.css";
@@ -111,7 +115,7 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
         <h3>{p.helpAaiTitle}</h3>
         <p>
           {p.helpAaiBody}{" "}
-          <a href={AAI_HELP_URL} rel="noopener noreferrer">{p.helpAaiLink}</a>
+          <a href={AAI_HELP_URL} target="_blank" rel="noopener noreferrer">{p.helpAaiLink}<LinkArrow external /></a>
         </p>
         <h3>{p.helpAccessTitle}</h3>
         <p>{extra.helpAccessBody}</p>
@@ -225,9 +229,12 @@ export default function SignInScreen({ view, href, onStart, base = "" }: SignInS
 
   return (
     <div className={s.screen}>
+      <DisplayPrefs />
       <header className={s.top}>
         {brand(32, false)}
-        <nav aria-label={messages.landing.header.nav}>
+        <nav aria-label={messages.landing.header.nav} className={s.topNav}>
+          {/* TEMA-1: the same moon and sun as the landing header. */}
+          <ThemeSwitch compact text={{ theme: app.profile.display.theme.label, themeDark: app.profile.display.theme.options.dark, themeLight: app.profile.display.theme.options.light }} />
           <a className={s.back} href="/" data-edge>{p.back}</a>
         </nav>
       </header>

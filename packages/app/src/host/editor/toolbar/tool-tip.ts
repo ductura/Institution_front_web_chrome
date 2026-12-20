@@ -21,6 +21,11 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   heading3: "Naslov potpoglavlja.",
   bold: "Podebljava označeni tekst.",
   italic: "Ukošuje označeni tekst.",
+  underline: "Podcrtava označeni tekst.",
+  strike: "Precrtava označeni tekst.",
+  sub: "Spušta označeni tekst u indeks, kao 2 u H₂O.",
+  sup: "Podiže označeni tekst u eksponent, kao 2 u m².",
+  clean: "Uklanja podebljano, kurziv, podcrtano, precrtano, indeks, eksponent i isticanje s označenog teksta.",
   bulletList: "Pretvara odlomak u popis s točkama.",
   numberedList: "Pretvara odlomak u numerirani popis.",
   quote: "Označeni odlomak postaje blok-citat.",
@@ -50,7 +55,8 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
 /** ED-DIZ (alatna traka, Daniel 9. 12.): the small label above the name, by the tool's id. */
 export const TOOL_GROUPS: Readonly<Record<string, string>> = {
   undo: "Pisanje", redo: "Pisanje", blockStyle: "Pisanje", paragraph: "Pisanje", heading1: "Pisanje", heading2: "Pisanje",
-  heading3: "Pisanje", bold: "Pisanje", italic: "Pisanje", marker: "Pisanje", bulletList: "Pisanje", numberedList: "Pisanje",
+  heading3: "Pisanje", bold: "Pisanje", italic: "Pisanje", underline: "Pisanje", strike: "Pisanje",
+  sub: "Pisanje", sup: "Pisanje", clean: "Pisanje", marker: "Pisanje", bulletList: "Pisanje", numberedList: "Pisanje",
   quote: "Pisanje",
   cite: "Izvori i bilješke", quick: "Izvori i bilješke", comment: "Izvori i bilješke", hole: "Izvori i bilješke", marks: "Izvori i bilješke",
   insert: "Umetanje", convert: "Umetanje", phrases: "Umetanje",

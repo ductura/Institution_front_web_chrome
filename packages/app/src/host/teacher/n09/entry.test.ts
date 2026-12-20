@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+
+import { commentReplayLink, commentReturn, replayEntry, replayLink, sessionForTarget, type ReplayTarget } from "./entry";
+
+const work = "/aplikacija/nastavnik/rad/abc";
+const student = "/aplikacija/student/radni-prostor/zadatak";
+const first = "2026-10-28T08:30:00.000Z";
+const last = "2026-10-28T09:00:00.000Z";
+const selected = { kind: "session", at: first } as const;
+const spans = [{ number: 2, startedAt: first, endedAt: last }];
+function query(href: string) { return href.slice(href.indexOf("?")); }
+
+describe("context passed to replay", () => {
+  it("round trips all scopes without using a user supplied return URL", () => {
+    const targets: ReplayTarget[] = [selected, { kind: "place", at: last }, { kind: "step", index: 340 }, { kind: "paragraph", id: "p:1" }];
+    for (const target of targets) {
+      const entry = replayEntry(query(replayLink(work + "/reprodukcija", "studio", target)), work, "teacher");
+      expect(entry.target).toEqual(target);
+      expect(entry.backHref).toBe(work + "?studio=1" + (target.kind === "paragraph" ? "&odlomak=p%3A1" : ""));
+    }
+    expect(replayLink("/r", "work")).toBe("/r");
+    expect(replayEntry("?iz=review", work, "teacher").backHref).toBe(work + "/pregled?kartica=reprodukcija");
+    expect(replayEntry(query(replayLink("/r", "review", { kind: "place", at: last })), work, "teacher").backHref)
+      .toBe(work + "/pregled?kartica=reprodukcija&mjesto=2026-10-28T09%3A00%3A00.000Z");
+    expect(replayEntry("?iz=comparison", work, "teacher").backHref).toBe(work + "/usporedba");
+  });
+
+  it("returns a session to a single valid work review tab", () => {
+    const search = query(replayLink("/r", "review", selected, "sazetak"));
+    expect(replayEntry(search, work, "teacher")).toEqual({ from: "review", target: selected, backHref: work + "/pregled?kartica=sazetak&sesija=" + encodeURIComponent(first) + "#traka-sesije" });
+    for (const invalid of [search + "&kartica=tekst", "?iz=review&kartica=//example.org"]) {
+      expect(replayEntry(invalid, work, "teacher").backHref).toBe(work + "/pregled?kartica=reprodukcija");
+    }
+  });
+
+  it("returns a comment only within the given work and paragraph, without using its quote", () => {
+    for (const role of ["student", "teacher"] as const) {
+      const current = role === "student" ? student : work;
+      const link = commentReplayLink(current + "/reprodukcija", "p:42", "t1")!;
+      const entry = replayEntry(query(link), current, role);
+      expect(entry.target).toEqual({ kind: "paragraph", id: "p:42" });
+      expect(entry.backHref).toBe(current + "?odlomak=p%3A42&nit=t1");
+      expect(commentReturn(query(entry.backHref))).toEqual({ paragraph: "p:42", thread: "t1" });
+    }
+    expect(commentReplayLink("/r", "p2", "a quote")).toBeNull();
+    expect(commentReplayLink("/r", "p2?a=b", "t1")).toBeNull();
+    expect(commentReturn("?odlomak=p2&nit=t1&nit=t2")).toBeNull();
+    expect(commentReturn("?odlomak=p2&nit=t1&studio=1")).toBeNull();
+  });
+
+  it("preserves the selected session in both roles", () => {
+    const back = "?sesija=2026-10-28T08%3A30%3A00.000Z#odabrana-sesija";
+    expect(replayEntry(query(replayLink("/r", "summary", selected)), work, "teacher").backHref).toBe(work + "/sazetak" + back);
+    // ED-MENTOR-POGLED: the separate teacher page is gone; an old "iz=teacherView" link returns to the work.
+    expect(replayEntry("?iz=teacherView&sesija=2026-10-28T08%3A30%3A00.000Z", student, "student").backHref).toBe(student);
+    expect(replayEntry(query(replayLink("/r", "receipt", selected)), student, "student").backHref).toBe(student + "/predaja/potvrda" + back);
+    expect(replayEntry(query(replayLink("/r", "submitted", selected)), work, "teacher").backHref).toBe(work + back);
+    expect(replayEntry("?iz=receipt", work, "teacher").backHref).toBe(work);
+    expect(replayEntry("?iz=submitted", student, "student").backHref).toBe(student);
+    expect(replayEntry("?iz=history", student, "student").backHref).toBe(student + "?povijest=1");
+    expect(replayEntry("?iz=mentor", student, "student").backHref).toBe(student + "?usporedi=1");
+    expect(replayEntry("?iz=submission", student, "student").backHref).toBe(student + "/predaja/pregled");
+  });
+
+  it("rejects cross-role, duplicate or untrusted returns and malformed targets", () => {
+    for (const search of ["?iz=studio", "?iz=//other", "?iz=history&iz=history", "?backHref=/other"]) {
+      expect(replayEntry(search, student, "student").backHref).toBe(student);
+    }
+    expect(replayEntry("?iz=teacherView", work, "teacher").backHref).toBe(work); // the removed origin falls back to the work
+    for (const search of ["?promjena=-1", "?promjena=1&promjena=1", "?promjena=3&odlomak=p", "?odlomak=%2Fother", "?mjesto=2026-02-31T12:00:00.000Z"]) {
+      expect(replayEntry(search, work, "teacher").target).toBeNull();
+    }
+    expect(replayLink("/r", "studio", { kind: "paragraph", id: "unsuitable text" })).toBe("/r?iz=studio");
+  });
+
+  it("resolves only one containing session, never the closest or an invented change", () => {
+    const place = { kind: "place", at: last } as const;
+    expect(sessionForTarget(selected, spans)).toBe(2);
+    expect(sessionForTarget(place, spans)).toBe(2);
+    expect(sessionForTarget({ kind: "session", at: last }, spans)).toBeNull();
+    expect(sessionForTarget(place, [...spans, { number: 3, startedAt: last, endedAt: last }])).toBeNull();
+    expect(sessionForTarget(selected, [])).toBeNull();
+    expect(sessionForTarget(null, spans)).toBeNull();
+  });
+});

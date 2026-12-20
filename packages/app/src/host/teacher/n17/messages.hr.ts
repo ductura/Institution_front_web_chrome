@@ -1,7 +1,11 @@
 // N-17 "Zbirni pregled" (WEB-2149, PARITET N-17): interface text as in the prototype and INVENTAR-nastavnik 3.6.
 export const n17Messages = {
   title: "Zbirni pregled",
-  lead: "Činjenice o predaji po zadatku, redom po prezimenu. Bez poretka po brojevima i bez ocjene.",
+  lead: "Broj predaja po kolegiju. Otvorite redak za pojedine zadatke i studente.",
+  other: "Ostalo bez predaje",
+  missing: "Podaci nisu potpuni",
+  noneInGroup: "Nema studenata",
+  ratio: (submitted: number, total: number) => `Predano ${submitted} od ${total}`,
   loading: "Učitavanje zbirnog pregleda…",
   unavailable: "Zbirni pregled trenutačno nije dostupan. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
@@ -26,6 +30,7 @@ export const n17Messages = {
   openFor: (name: string): string => `Otvori rad: ${name}`,
   // F4-PM2-R08 (D-50): the mark only, never a reason; the same words as teacher.accommodation in src/lib/i18n.
   accommodation: "(odobrena prilagodba)",
+  loadingMarks: "Učitavanje oznaka odobrene prilagodbe…",
   accommodationsUnavailable: "Oznake odobrene prilagodbe trenutačno nisu dostupne. Pokušajte ponovno.",
   // NAS-R15 (NZ-11)
   filters: {

@@ -60,19 +60,29 @@ describe("selectedRange (INT-26)", () => {
   });
 
   it("skips the label of an atom on both sides of the selection", () => {
-    const root = mount('<span>Kompost smanjuje otpad.</span><span data-atom="footnote"> [fusnota: Izmišljeno.]</span><span> Vidi</span>');
+    const root = mount('<span>Kompost smanjuje otpad.</span><span data-atom="footnote"> [fusnota: Ogledno.]</span><span> Vidi</span>');
     // From "otpad." to " Vi": the footnote's label lies between and is not counted.
     const selection = select(textOf(root, 0), 17, textOf(root, 2), 3);
     expect(selectedRange(root, selection)).toEqual({ nodeId: ID, start: 17, end: 26 });
   });
 
   it("selects back the same characters, never inside a label", () => {
-    const root = mount('<span>Kompost smanjuje otpad.</span><span data-atom="footnote"> [fusnota: Izmišljeno.]</span><span> Vidi</span>');
+    const root = mount('<span>Kompost smanjuje otpad.</span><span data-atom="footnote"> [fusnota: Ogledno.]</span><span> Vidi</span>');
     expect(selectInBlock(root, ID, 17, 26)).toBe(true);
-    expect(window.getSelection()!.toString()).toBe("otpad. [fusnota: Izmišljeno.] Vi");
+    expect(window.getSelection()!.toString()).toBe("otpad. [fusnota: Ogledno.] Vi");
     const range = window.getSelection()!.getRangeAt(0);
     expect(range.startContainer).toBe(textOf(root, 0));
     expect(range.endContainer).toBe(textOf(root, 2));
     expect(selectedRange(root, window.getSelection())).toEqual({ nodeId: ID, start: 17, end: 26 });
   });
+});
+
+it("selects just the text after adjacent labels through the last character, never a collapsed or reversed range", () => {
+  const root = mount('<span>Uvod</span><span data-atom="citation">(Autor)</span><sup data-atom="footnote">1</sup><mark>Kraj</mark>');
+  expect(selectInBlock(root, ID, 4, 8)).toBe(true);
+  expect(window.getSelection()?.toString()).toBe("Kraj");
+  for (const [start, end] of [[4, 4], [8, 8], [8, 4], [-1, 3], [4, 9], [0.5, 2]] as const) {
+    expect(selectInBlock(root, ID, start, end)).toBe(false);
+  }
+  expect(window.getSelection()?.toString()).toBe("Kraj");
 });

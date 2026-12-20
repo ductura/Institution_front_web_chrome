@@ -17,7 +17,7 @@ const doc = {
     { id: SRC_B, authors: [{ kind: "person", family: "Kovač" }], year: 2018 },
   ] },
   content: [
-    heading(1, "Izmišljeni naslov rada", "t"),
+    heading(1, "Ogledni naslov rada", "t"),
     para(text("Sažetak pod naslovom nije poglavlje.")),
     heading(2, "Uvod", "a"),
     para(text("Prvi odlomak uvoda "), cite(SRC_A)),

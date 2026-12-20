@@ -1,19 +1,22 @@
 // NF-S-OFFLINE-WEB-1: the shell service worker (public/sw.js) on `next start`. After the first visit the app opens
 // without a network on its own offline screen (axe-clean); no answer of the institution server and no page is ever
 // in the worker's cache; a confirmed sign-out deletes the cache. The institution server is faked with page.route.
+// NF-S-OFFLINE-WEB-1B: without a network a page of the host opens on the kept app shell (the base page the worker
+// fetched without credentials), which holds nothing of the person; the offline screen stays while no shell is kept.
 // Invented people and institutions only.
 import { readFileSync } from "node:fs";
 
 import AxeBuilder from "@axe-core/playwright";
 
 import { messagesHr } from "../../../locales/hr.ts";
+import { hostText } from "../src/text";
 import { WCAG_TAGS } from "./a11y/check";
 import type { BrowserContext } from "@playwright/test";
 
 import { expect, test, type Page } from "./fixtures/test";
 import { openAccountMenu } from "./rail-izbornik";
 
-const INSTITUTION = "Izmišljeni fakultet za testove";
+const INSTITUTION = "Ogledni fakultet za testove";
 const assignments = JSON.parse(readFileSync(new URL("../../../src/components/student/fixtures/student.assignments.get.json", import.meta.url), "utf8")) as {
   vectors: { name: string; response: { body: unknown } }[];
 };
@@ -46,7 +49,7 @@ async function fakeStudent(page: Page, context: BrowserContext) {
 
 async function fakeOn(page: Page | BrowserContext, seen: { logout: number }) {
   await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { role: "student", displayName: "Iva Izmišljena", institution: { slug: "izm", displayName: INSTITUTION } } }));
+    route.fulfill({ json: { role: "student", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: INSTITUTION } } }));
   await page.route("**/api/v1/notifications/questionnaires", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/mentorship-opened", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/muted-kinds", (route) => route.fulfill({ json: { kinds: [] } }));
@@ -60,7 +63,7 @@ async function fakeOn(page: Page | BrowserContext, seen: { logout: number }) {
   });
 }
 
-/** Waits until the shell worker controls the page and has kept the offline screen. */
+/** Waits until the shell worker controls the page and has kept the offline screen and the app shell. */
 async function shellReady(page: Page) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -69,6 +72,7 @@ async function shellReady(page: Page) {
     }
   });
   await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/aplikacija/offline.html")))).toBe(true);
+  await expect.poll(() => page.evaluate(async () => Boolean(await caches.match("/aplikacija")))).toBe(true);
 }
 
 /** Every URL kept in every cache of the origin, as paths with their query. */
@@ -87,11 +91,35 @@ async function kept(page: Page): Promise<{ cache: string; path: string; type: st
   });
 }
 
-test("after the first visit the app opens without a network on its offline screen, which passes axe", async ({ page, context }) => {
+test("after the first visit a page of the app opens without a network on the kept app shell, at its own address", async ({ page, context }) => {
   await fakeStudent(page, context);
   await page.goto("/aplikacija/student/moji-zadaci");
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
   await shellReady(page);
+  // Nothing of the institution server answers now: the host runs in the browser and cannot read the session.
+  await context.unrouteAll({ behavior: "ignoreErrors" });
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+
+  await context.setOffline(true);
+  for (const path of ["/aplikacija/student/moji-zadaci", "/aplikacija/student/radni-prostor/izmisljeni-rad-1", "/aplikacija"]) {
+    const response = await page.goto(path);
+    expect(response?.fromServiceWorker(), path).toBe(true);
+    expect(new URL(page.url()).pathname).toBe(path);
+    // The host itself (its skip link and its screen for a session it cannot read), not the offline screen.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(hostText.sessionUnavailableTitle);
+    await expect(page.getByRole("link", { name: messagesHr.shell.skipToContent })).toBeAttached();
+    await expect(page).not.toHaveTitle(messagesHr.offlineScreen.title);
+  }
+});
+
+test("without a kept app shell a page opens without a network on the offline screen, which passes axe", async ({ page, context }) => {
+  await fakeStudent(page, context);
+  await page.goto("/aplikacija/student/moji-zadaci");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  await shellReady(page);
+  await page.evaluate(async () => {
+    for (const name of await caches.keys()) await (await caches.open(name)).delete("/aplikacija");
+  });
 
   await context.setOffline(true);
   const text = messagesHr.offlineScreen;
@@ -132,9 +160,23 @@ test("no answer of the institution server and no page is ever in the worker's ca
   for (const { cache, path, type } of entries) {
     expect(cache).toMatch(/^ductura-ljuska-/);
     expect(path, path).not.toMatch(/\/api\//);
-    expect(SHELL.includes(path) || path.startsWith("/aplikacija/_next/static/"), path).toBe(true);
-    if (path !== "/aplikacija/offline.html") expect(type, path).not.toMatch(/text\/html|application\/json/);
+    expect(SHELL.includes(path) || path === "/aplikacija" || path.startsWith("/aplikacija/_next/static/"), path).toBe(true);
+    if (path !== "/aplikacija/offline.html" && path !== "/aplikacija") expect(type, path).not.toMatch(/text\/html|application\/json/);
   }
+  // The one kept page is the app shell, and nothing of the student is in it or in any other kept file.
+  expect(entries.filter(({ type }) => /text\/html/.test(type)).map(({ path }) => path).sort()).toEqual(["/aplikacija", "/aplikacija/offline.html"]);
+  const texts = await page.evaluate(async () => {
+    const out: string[] = [];
+    for (const name of await caches.keys()) {
+      const cache = await caches.open(name);
+      for (const request of await cache.keys()) {
+        const response = await cache.match(request);
+        if (response && /text|json|javascript/.test(response.headers.get("content-type") ?? "")) out.push(await response.text());
+      }
+    }
+    return out.join("\n");
+  });
+  for (const personal of ["Iva Ogledna", INSTITUTION, "izm"]) expect(texts.includes(`"${personal}"`) || texts.includes(`>${personal}<`), personal).toBe(false);
   // The build's scripts, styles and fonts the visited pages used are kept.
   expect(entries.some(({ path }) => /\/_next\/static\/.+\.js$/.test(path))).toBe(true);
   expect(entries.some(({ path }) => /\/_next\/static\/.+\.css$/.test(path))).toBe(true);
@@ -148,7 +190,7 @@ test("a confirmed sign-out deletes the worker's cache", async ({ page, context }
   await page.evaluate(async () => {
     const names = (await caches.keys()).filter((name) => name.startsWith("ductura-ljuska-"));
     const cache = await caches.open(names[0]!);
-    await cache.put("/aplikacija/__oznaka-osobe", new Response("Iva Izmišljena"));
+    await cache.put("/aplikacija/__oznaka-osobe", new Response("Iva Ogledna"));
   });
   expect((await kept(page)).some(({ path }) => path === "/aplikacija/__oznaka-osobe")).toBe(true);
 

@@ -3,10 +3,11 @@
 import { PageFrame, PageState } from "@ductura/ui";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { NewAnnouncement } from "./teacher/assignment-card/TeacherDashboard";
 
 import {
-  appHref, MentoredWorks, readMentoredWorks, readTeacherCourses, TeacherCourses,
-  type MentoredWorksCall, type TeacherCoursesCall,
+  appHref, readTeacherCourses,
+  type TeacherCoursesCall,
 } from "../../../../src/components/index.ts";
 import { messagesHr as t } from "../../../../locales/hr.ts";
 import { createApi, goToSignIn, leaveFor, readSession, signInHref } from "../../../../src/client/api.ts";
@@ -15,20 +16,22 @@ import type { Base } from "../bases";
 import { internalRoute, routeOf } from "../routes";
 import { hostText } from "../text";
 import { useHost } from "./context";
-import { AssignmentCards, CourseListCards, NewCourseLink } from "./teacher/assignment-card/AssignmentCards";
+import { CoursePicker } from "./teacher/assignment-card/CoursePicker";
+import { AssignmentCards, CourseListCards } from "./teacher/assignment-card/AssignmentCards";
 import { coursePagePath } from "./teacher/assignment-card/model";
 import { courseCopyMessages } from "./teacher/course-copy/messages.hr";
 import { courseCopyPath } from "./teacher/course-copy/model";
 import { courseRulesMessages } from "./teacher/course-rules/messages.hr";
 import { courseRulesPath } from "./teacher/course-rules/model";
+import { isvuGradesMessages } from "./teacher/isvu-grades/messages.hr";
 import { CourseTasks, InterruptedPublish } from "./teacher/assignment-facts/AssignmentFacts";
 import { assignmentCardMessages as card } from "./teacher/assignment-card/messages.hr";
-import { teacherShellHr } from "./teacher/shell/messages.hr";
 import { TeacherPage, type TeacherRead } from "./teacher/shell/TeacherPage";
 import { CourseQuestionnaires } from "./teacher/questionnaire/Questionnaires";
 import { CourseTeachingTeam } from "./teacher/teaching-team/TeachingTeam";
 import { CourseRhythm } from "./teacher/input-rhythm/mounts";
 import { WeeklyPlan } from "./student/courses/weekly-plan/WeeklyPlan";
+import desk from "./student/home/TasksDesk.module.css";
 import SignInScreen from "./signin/SignInScreen";
 import { signInViewOf, skipTarget } from "./signin/sign-in-view";
 
@@ -43,15 +46,6 @@ export function PendingPage() {
       <h1>{page.label}</h1>
       <p>{hostText.pending}</p>
     </section>
-  );
-}
-
-/** A public page not yet connected: outside the shell, so with its own main. */
-export function PublicPendingPage() {
-  return (
-    <main id="sadrzaj" tabIndex={-1}>
-      <PendingPage />
-    </main>
   );
 }
 
@@ -112,7 +106,6 @@ export function useTeacherRead<T>(base: Base, read: () => Promise<TeacherRead<T>
 }
 
 const coursesCall = () => createApi() as unknown as TeacherCoursesCall;
-const mentorshipsCall = () => createApi() as unknown as MentoredWorksCall;
 
 function useTeacherCourses(base: Base) {
   return useTeacherRead(base, async () => {
@@ -125,9 +118,11 @@ function useTeacherCourses(base: Base) {
 export function TeacherCoursesPage() {
   const { base } = useHost();
   const [read, retry] = useTeacherCourses(base);
-  return <TeacherPage title={card.title} lead={card.lead} loading={card.loading} read={read} retry={retry}
+  const years = read?.kind === "ready" ? new Set(read.value.map(course => course.academicYear)) : null;
+  const lead = years?.size === 1 ? `Akademska godina ${[...years][0]?.replace(/^(\d{4})\//, "$1./")}.` : "";
+  return <TeacherPage align="start" title={card.title} lead={lead} loading={card.loading} read={read} retry={retry}
     unavailable={card.unavailable} retryLabel={card.retry} notice={<InterruptedPublish onChecked={retry} />}
-    actions={(courses) => (courses.length > 0 ? <NewCourseLink /> : null)}
+    actions={(courses) => (courses.length > 0 ? <NewAnnouncement courses={courses} /> : null)}
     ready={(courses) => <CourseListCards courses={courses} />} />;
 }
 
@@ -138,8 +133,9 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
   const course = read?.kind === "ready" ? read.value.find((c) => c.id === courseId) ?? null : null;
   const here = appHref(base, coursePagePath(courseId));
   // The student's course page frame (PageFrame): the back link, the course as h1, its year and a line.
-  return <PageFrame title={course?.name ?? card.title} lede={course ? `${course.academicYear}. ${card.courseLead}` : undefined}
+  return <PageFrame align="start" title={course?.name ?? card.title} lede={course ? `${course.academicYear}. ${card.courseLead}` : undefined}
     back={{ href: appHref(base, "/nastavnik/moji-kolegiji"), label: card.backToCourses }}>
+    {course && read?.kind === "ready" && <CoursePicker courses={read.value} current={course.id} />}
     <InterruptedPublish onChecked={retry} />
     {read === null || read.kind === "signedOut" ? <PageState kind="loading" label={card.loading} />
       : read.kind === "notTeacher" ? <section className="card"><p className="note" role="status">{t.teacher.signedOut}</p></section>
@@ -151,29 +147,20 @@ export function TeacherCoursePage({ courseId }: { courseId: string }) {
         ? <section className="card"><p className="note" role="status">{card.courseMissing}</p></section>
         : <AssignmentCards courses={[course]} here={here} head={false}
           tasks={(c) => <CourseTasks course={c} />}
+          teamPanel={(c, onTeamChange) => <CourseTeachingTeam courseId={c.id} courseName={c.name} onTeamChange={onTeamChange} />}
+          setting={(c) => <CourseRhythm courseId={c.id} name={c.name} />}
           extra={(c) => <>
-            <CourseRhythm courseId={c.id} name={c.name} />
             <div className="acts"><a className="btn secondary small" href={appHref(base, courseRulesPath(c.id))} aria-label={courseRulesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
               {courseRulesMessages.cardLink}
             </a></div>
-            {c.assignments.length > 0 && <div className="acts"><a className="btn secondary small" href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
+            <div className="acts"><a className="btn secondary small" href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(c.id)}/izvoz-ocjena-u-isvu`)} aria-label={isvuGradesMessages.cardLink + ", " + c.name + ", " + c.academicYear}>
+              {isvuGradesMessages.cardLink}
+            </a></div>
+            {c.assignments.length > 0 && <div className="acts"><a className={desk.open} href={appHref(base, courseCopyPath(c.id))} aria-label={courseCopyMessages.cardLink + " " + c.name + ", " + c.academicYear}>
               {courseCopyMessages.cardLink}
             </a></div>}
-            <CourseTeachingTeam courseId={c.id} courseName={c.name} />
             <CourseQuestionnaires courseId={course.id} courseName={course.name} />
             <WeeklyPlan courseId={c.id} role="teacher" assignments={c.assignments.map((a) => ({ id: a.id, title: a.title }))} />
           </>} />}
   </PageFrame>;
-}
-
-/** N-16 "Radovi uz mentora" over teacher.mentorships.get. */
-export function MentoredWorksPage() {
-  const { base } = useHost();
-  const [read, retry] = useTeacherRead(base, async () => {
-    const result = await readMentoredWorks(mentorshipsCall());
-    return result.kind === "ready" ? { kind: "ready", value: result.works } : result;
-  });
-  const mw = t.mentoredWorks;
-  return <TeacherPage title={mw.title} lead={mw.lead} loading={teacherShellHr.loadingMentorships} read={read} retry={retry} unavailable={mw.unavailable} retryLabel={mw.retry}
-    ready={(works) => <MentoredWorks works={works} />} />;
 }

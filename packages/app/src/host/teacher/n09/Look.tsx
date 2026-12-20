@@ -1,10 +1,10 @@
 "use client";
 
-// "Aa" (REP-5): the frame (Grafit or Svijetli), the sheet (Papir or Tamni) and the size of the text, as in the replay prototype.
+// "Aa" (REP-5): the three prototype palettes, the frame, the sheet and the size of the text.
 // Each choice is a button that says whether it is chosen (aria-pressed).
 import type { SheetTheme } from "@/lib/ui/sheet-theme";
 
-import { ZOOMS, type Frame, type Zoom } from "./display";
+import { PALETTES, ZOOMS, type Frame, type Palette, type Zoom } from "./display";
 import { displayMessages as d } from "./display.messages.hr";
 import { DisplayDialog } from "./DisplayDialog";
 import styles from "./Display.module.css";
@@ -13,12 +13,20 @@ function Choice({ on, onClick, children }: { on: boolean; onClick: () => void; c
   return <button type="button" className={styles.choice} aria-pressed={on} onClick={onClick}>{children}</button>;
 }
 
-export function LookDialog({ frame, onFrame, sheet, onSheet, zoom, onZoom, onClose }: {
+export function LookDialog({ tint, onTint, palette, onPalette, frame, onFrame, sheet, onSheet, zoom, onZoom, onClose }: {
+  tint: boolean; onTint: (on: boolean) => void;
+  palette: Palette; onPalette: (palette: Palette) => void;
   frame: Frame; onFrame: (frame: Frame) => void; sheet: SheetTheme; onSheet: (sheet: SheetTheme) => void;
   zoom: Zoom; onZoom: (zoom: Zoom) => void; onClose: () => void;
 }) {
   return (
     <DisplayDialog id="rp-look" title={d.lookTitle} onClose={onClose}>
+      <div role="group" aria-labelledby="rp-look-palette">
+        <h3 id="rp-look-palette" className={styles.groupTitle}>{d.lookPalette}</h3>
+        <div className={styles.paletteMenu}>
+          {PALETTES.map((p) => <Choice key={p} on={palette === p} onClick={() => onPalette(p)}>{d.palette[p]}</Choice>)}
+        </div>
+      </div>
       <div role="group" aria-labelledby="rp-look-frame">
         <h3 id="rp-look-frame" className={styles.groupTitle}>{d.lookFrame}</h3>
         <div className={styles.menu}>
@@ -40,6 +48,7 @@ export function LookDialog({ frame, onFrame, sheet, onSheet, zoom, onZoom, onClo
         </div>
       </div>
       <p className={styles.note}>{d.lookNote}</p>
+      <Choice on={tint} onClick={() => onTint(!tint)}>{d.tint}</Choice>
     </DisplayDialog>
   );
 }

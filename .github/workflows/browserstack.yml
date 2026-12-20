@@ -1,0 +1,129 @@
+name: BrowserStack mobile
+on:
+  workflow_dispatch:
+    inputs:
+      device:
+        description: Uređaj za ručnu provjeru
+        type: choice
+        options: [both, iphone, samsung, iphone-replay, iphone-editor, samsung-editor]
+        default: both
+      replay_pr:
+        description: Broj otvorenog PR-a za iphone-replay (prazno za main)
+        type: string
+        required: false
+  workflow_run:
+    workflows: [Deploy staging]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: browserstack-mobile
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (vars.BROWSERSTACK_AFTER_DEPLOY == 'true' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.path == '.github/workflows/deploy-staging.yml' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+      revision: ${{ steps.check.outputs.revision }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.replay_pr }}
+          DEVICE: ${{ inputs.device }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            if [[ -n "$PR" ]]; then
+              [[ "$DEVICE" == iphone-replay && "$PR" =~ ^[1-9][0-9]*$ ]] || exit 1
+              revision=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" |
+                jq -er --arg repo "$GITHUB_REPOSITORY" 'select(.state == "open" and .head.repo.full_name == $repo) | .head.sha')
+              [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 1
+              echo "revision=$revision" >> "$GITHUB_OUTPUT"
+              echo "Replay PR #$PR at $revision"
+            fi
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A successful workflow can also mean the deploy job was skipped.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" > "$RUNNER_TEMP/jobs.json"
+          jq -r '"run=" + (any(.jobs[]; .name == "Deploy to staging" and .conclusion == "success") | tostring)' "$RUNNER_TEMP/jobs.json" >> "$GITHUB_OUTPUT"
+  player:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.gate.outputs.revision || github.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: inputs.device != 'samsung'
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: inputs.device != 'samsung'
+        with: { node-version: 22 }
+      - name: Build the isolated device fixture
+        if: inputs.device != 'samsung'
+        run: |
+          pnpm install --frozen-lockfile
+          cd packages/app
+          if [[ "${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}" == true ]]; then
+            node e2e/browserstack/build.mjs editor
+          else
+            node e2e/browserstack/build.mjs
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.device != 'samsung'
+        with:
+          name: replay-player
+          overwrite: true
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            packages/app/test-results/browserstack/player.js
+            packages/app/test-results/browserstack/player.css
+  mobile:
+    needs: [gate, player]
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: browserstack
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        phone: ${{ fromJSON((inputs.device == 'iphone' || inputs.device == 'iphone-replay' || inputs.device == 'iphone-editor') && '["iphone"]' || (inputs.device == 'samsung' || inputs.device == 'samsung-editor') && '["samsung"]' || '["iphone","samsung"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.phone == 'iphone' || inputs.device == 'samsung-editor'
+        with:
+          name: replay-player
+          path: packages/app/test-results/browserstack
+      - name: Test on a physical device
+        env:
+          EDITOR_ONLY: ${{ inputs.device == 'iphone-editor' || inputs.device == 'samsung-editor' }}
+          REPLAY_ONLY: ${{ inputs.device == 'iphone-replay' }}
+          STAGING_URL: ${{ inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: node scripts/ci/browserstack.mjs ${{ matrix.phone }}

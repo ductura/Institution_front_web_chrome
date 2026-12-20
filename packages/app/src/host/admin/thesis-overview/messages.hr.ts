@@ -12,6 +12,7 @@ export const thesisOverviewMessages = {
   emptyAll: "Ustanova još nema završnih ni diplomskih radova.",
   caption: "Završni i diplomski radovi ustanove",
   filterLabel: "Faza",
+  showAll: "Prikaži sve radove",
   filterAll: "Sve faze",
   loadMore: "Učitaj još",
   colType: "Vrsta rada",

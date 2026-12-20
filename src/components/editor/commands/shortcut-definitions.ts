@@ -24,8 +24,12 @@ export const SHORTCUT_GROUP_TITLES = { writing: "Pisanje", moving: "Kretanje i u
 export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "undo", group: "writing", label: "Poništi", keys: "Mod+Z", writes: true },
   { id: "redo", group: "writing", label: "Ponovi", keys: "Ctrl+Y", macKeys: "Cmd+Shift+Z", writes: true },
+  // ED-OGL-20-RUCNA-KOPIJA (sample: "Ctrl / ⌘ S, Spremi radnu kopiju"): "Ručna kopija" in the work's history
+  // (host/editor/work-history/manual-copy.ts); not for a submitted work.
+  { id: "manualCopy", group: "writing", label: "Spremi radnu kopiju", keys: "Mod+S", writes: true },
   { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
   { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
+  { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },
   { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
   { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },
   { id: "citePage", group: "writing", label: "Stranica u navodu, odmah iza navoda", keys: ":14 pa razmak", writes: true },
@@ -43,11 +47,11 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   { id: "find", group: "moving", label: "Traži i zamijeni", keys: "Mod+F" },
   { id: "moveSentence", group: "moving", label: "Premjesti rečenicu", keys: "Alt+↑ ili ↓", writes: true },
   { id: "moveChapter", group: "moving", label: "Premjesti poglavlje", keys: "Alt+Shift+↑ ili ↓", writes: true },
-  { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M", writes: true },
+  { id: "comment", group: "moving", label: "Komentar uz označeni tekst", keys: "Mod+Alt+M ili Alt+M", macKeys: "Cmd+Alt+M", writes: true },
   { id: "rightClick", group: "moving", label: "Komentar uz označeni tekst", keys: "desni klik", writes: true },
   { id: "toolbar", group: "moving", label: "Na alatnu traku; strelice lijevo i desno, Esc natrag u tekst", keys: "Alt+F10" },
   { id: "contextMenu", group: "moving", label: "Izbornik za mjesto na kojem je pokazivač", keys: "Shift+F10", writes: true },
-  { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+." },
+  { id: "focus", group: "view", label: "Način fokusa", keys: "Mod+. ili Alt+F", macKeys: "Cmd+." },
   // ED-112: the structure rail answers Ctrl+\ (EditorPanelLayout, structure-rail.ts).
   { id: "outline", group: "view", label: "Struktura rada", keys: "Mod+\\" },
   // ED-PANEL-PREKIDAC: the side panel answers Ctrl+Shift+\ (EditorPanelLayout, side-visibility.ts).
@@ -63,12 +67,13 @@ export function displayKeys(def: ShortcutDefinition, mac = false): string {
 }
 
 /** The groups for the list; a locked work omits the writing shortcuts, and a work before v4 the v4 ones. */
-export function shortcutListGroups(editable: boolean, mac = false, v4 = true): ShortcutListGroup[] {
+export function shortcutListGroups(editable: boolean, mac = false, v4 = true, underlineAvailable = false): ShortcutListGroup[] {
   return (Object.keys(SHORTCUT_GROUP_TITLES) as (keyof typeof SHORTCUT_GROUP_TITLES)[])
     .map((group) => ({
       id: group,
       title: SHORTCUT_GROUP_TITLES[group],
-      items: SHORTCUTS.filter((def) => def.group === group && (editable || !def.writes) && (v4 || !def.v4))
+      items: SHORTCUTS.filter((def) => def.group === group && (editable || !def.writes) && (v4 || !def.v4)
+        && (def.id !== "underline" || underlineAvailable))
         .map((def) => ({ id: def.id, label: def.label, keys: displayKeys(def, mac) })),
     }))
     .filter(({ items }) => items.length > 0);

@@ -29,3 +29,37 @@
 .links li .muted { margin-top: -10px; padding-bottom: 6px; }
 @media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
 
+.jumps { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.jumps a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: var(--fs-sm); text-underline-offset: 3px; }
+.target { scroll-margin-block-start: 6rem; }
+
+/* Daniel 18. 12.: the request was loose and spread over the whole width. One compact section: a hairline and a
+   short heading like "Moj plan", the date field no wider than the date needs, the reason at reading width and the
+   two hints as one quiet line each. Kept in this module, not a new file: a new CSS file reorders the built
+   stylesheets and moves the replay player by a pixel. */
+.requestPanel { display: grid; gap: 8px; max-inline-size: 68ch; padding-block-start: 10px; border-block-start: 1px solid var(--line); }
+.requestHead { margin: 0; font: 600 14px/1.3 var(--ff-ui); color: var(--ink); }
+.requestPanel > :global(.btn) { justify-self: start; }
+.requestForm { display: grid; gap: 10px; }
+.requestField { display: grid; gap: 4px; max-inline-size: 22rem; }
+.requestLabel { font: 500 13px/1.3 var(--ff-ui); color: var(--ink-2); }
+.requestMeta { margin: 0; font: 450 12.5px/1.45 var(--ff-ui); color: var(--ink-2); }
+.requestActs { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.previous { min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.previous > button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); cursor: pointer; }
+.previous > button:hover { text-decoration: underline; }
+.previous a { display: inline-flex; align-items: center; min-height: 44px; }
+.previous dl { display: grid; gap: 8px; margin: 8px 0; }
+.previous dt { color: var(--ink-2); }
+.previous dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.studentWeeks { padding-inline-start: 0; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.studentWeeks a { display: inline-flex; align-items: center; gap: 4px; max-inline-size: 100%; min-block-size: 44px; text-underline-offset: 3px; }
+.studentWeeks b { min-width: 0; }
+@media (max-width: 640px) {
+  .jumps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 4px; }
+  .jumps a { background: var(--well); border-radius: 10px; padding: 6px 10px; overflow-wrap: anywhere; }
+  .studentWeeks :is(li, h3) { min-width: 0; }
+  .studentWeeks .lit { padding-inline-start: 1em; }
+}

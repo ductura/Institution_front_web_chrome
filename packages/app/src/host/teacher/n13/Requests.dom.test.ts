@@ -17,7 +17,7 @@ const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, 
 const q = t.requests;
 
 const REQ = (id: string, studentId: string, over: Partial<DeadlineRequest> = {}): DeadlineRequest => ({
-  id, studentId, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: `Izmišljen razlog ${id}.`, state: "pending",
+  id, studentId, kind: "extension", proposedAt: "2026-11-20T22:59:00.000Z", reason: `Ogledni razlog ${id}.`, state: "pending",
   response: null, decidedBy: null, createdAt: "2026-11-06T09:00:00.000Z", decidedAt: null, recordId: null, ...over,
 });
 
@@ -53,6 +53,51 @@ describe("N13Extensions requests inbox", () => {
     await act(async () => { [...row.querySelectorAll("button")].find((b) => b.textContent === label)!.click(); });
   };
 
+  it("shows the common deadline and retains drafts while switching between a request and a new extension", async () => {
+    const { host, decideRequest } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: [REQ("r-1", "s-1")] })) });
+    expect(host.querySelector("time")?.textContent).toBe("14. 11. 2026. u 23:59");
+    const row = rows(host)[0]!;
+    await set(row.querySelector("textarea")!, "Provjera nacrta");
+    await click(row, t.hide);
+    expect(row.querySelector("[role=group]")?.hasAttribute("hidden")).toBe(true);
+    const editor = host.querySelector(`section[aria-label="${t.formTitle}"]`)!;
+    expect(editor.hasAttribute("hidden")).toBe(true);
+    await click(host, t.formTitle);
+    expect(editor.hasAttribute("hidden")).toBe(false);
+    await click(host, t.hideForm);
+    await click(row, t.review);
+    expect(row.querySelector("textarea")!.value).toBe("Provjera nacrta");
+    expect(decideRequest).not.toHaveBeenCalled();
+  });
+
+  it("does not submit an all-only reason after the student list recovers on refresh", async () => {
+    const record = vi.fn(async () => ({ kind: "nepoznato" as const }));
+    const port = fakeN13Port();
+    const read = vi.fn(port.read).mockResolvedValueOnce({ kind: "ready", data: { ...FAKE_DATA, students: null } });
+    const readRequests = vi.fn().mockResolvedValueOnce({ kind: "nepoznato" }).mockResolvedValue({ kind: "ready", requests: [] });
+    const { host } = await mount({ port: { read, record }, readRequests });
+    await click(host, t.formTitle);
+    const form = host.querySelector<HTMLElement>(`section[aria-label="${t.formTitle}"]`)!;
+    const reason = form.querySelector("select")!;
+    await set(reason, "all");
+    await click(form, t.quickStep(1));
+    expect(reason.value).toBe("all");
+    await click(host, t.retry);
+    expect(form.querySelector<HTMLInputElement>("input[value=one]")!.checked).toBe(true);
+    const student = form.querySelector<HTMLInputElement>("[role=combobox]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(student, "Ana");
+      student.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => form.querySelector<HTMLElement>("[role=option]")!.click());
+    expect(student.value).toBe("Ana Horvat");
+    expect(reason.value).toBe("");
+    expect(form.querySelector<HTMLInputElement>("input[type=datetime-local]")!.value).toBe("2026-11-15T23:59");
+    await click(form, t.save);
+    expect(host.textContent).toContain(t.missing);
+    expect(record).not.toHaveBeenCalled();
+  });
+
   it("lists only the open requests with name, proposed date and reason, and counts them for this task only", async () => {
     const list = [REQ("r-1", "s-1"), REQ("r-2", "s-2", { state: "approved" }), REQ("r-3", "s-4", { kind: "late_exception" })];
     const { host } = await mount({ readRequests: vi.fn(async () => ({ kind: "ready", requests: list })) });
@@ -60,7 +105,7 @@ describe("N13Extensions requests inbox", () => {
     const [first, second] = rows(host);
     expect(first!.textContent).toContain("Ana Horvat");
     expect(first!.textContent).toContain(`${q.proposed} 20. 11. 2026. u 23:59`);
-    expect(first!.textContent).toContain("Izmišljen razlog r-1.");
+    expect(first!.textContent).toContain("Ogledni razlog r-1.");
     expect(second!.textContent).toContain(q.kindLate);
     expect(rows(host)).toHaveLength(2);
     // PRODUCT §5: no figure per student on the page.

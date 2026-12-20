@@ -10,13 +10,13 @@ describe("alati: katalog i trag", () => {
   it("čita katalog i trag; nezavršeno pokretanje ostaje nezavršeno", () => {
     const data = parseTools(list([run("connection_check"), OLD_RUN]));
     expect(data?.tools.map((tool) => `${tool.tool}:${tool.available}`)).toEqual(["connection_check:true", "cache_clear:true", "stuck_job_restart:false"]);
-    expect(data?.runs.map(trailRow).map((row) => row.outcome)).toEqual(["završeno", "nije završeno"]);
+    expect(data?.runs.map((run) => trailRow(run)).map((row) => row.outcome)).toEqual(["završeno", "nije završeno"]);
     expect(trailRow(data!.runs[0]!).count).toBe("baza koje ne odgovaraju: 1");
     expect(trailRow(data!.runs[1]!).count).toBe("—");
   });
 
   it("ime ili adresa uz pokretanje ne prolaze; u tragu je samo oznaka računa", () => {
-    const data = parseTools(list([run("cache_clear", { actorName: "Iva Izmišljena", email: "iva@example.invalid" })]));
+    const data = parseTools(list([run("cache_clear", { actorName: "Iva Ogledna", email: "iva@example.invalid" })]));
     expect(JSON.stringify(data)).not.toMatch(/Iva|example/);
     expect(data?.runs[0]?.actorId).toBe("0b6d6f1e-3c1a-4f7e-9a51-2f4a7d3c9e10");
   });

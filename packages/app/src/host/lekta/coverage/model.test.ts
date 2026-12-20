@@ -4,7 +4,7 @@ import { COVERAGE_ROWS } from "./data";
 import { asCoverageFilter, buildCoverage, filterRows, summarize } from "./model";
 
 const catalog = [
-  { id: "u1", name: "Izmišljeno sveučilište", units: [
+  { id: "u1", name: "Ogledno sveučilište", units: [
     { id: "a", name: "Fakultet A", programs: ["Studij Jedan", "Studij Dva"] },
     { id: "b", name: "Fakultet B", programs: ["Studij Tri"] },
     { id: "c", name: "Fakultet C", programs: [] },

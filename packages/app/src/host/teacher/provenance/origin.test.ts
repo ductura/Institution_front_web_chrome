@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/terms.ts";
 import type { OriginComposition } from "./origin";
 import { originText } from "./origin-messages.hr";
-import { rhythmCell, shareOfRevision, shareRows, teacherShareRows, unknownLine } from "./origin-model";
+import { percentHr, rhythmCell, shareOfBasis, shareRows, teacherShareRows, unknownLine } from "./origin-model";
 
 // Moved from the removed teacher/origin-map (PIL-P1-PODUDARANJE-KARTA): the captions and rows that the student's
 // "Podrijetlo teksta" and N-10 read from here. Invented work; no real person or text.
@@ -19,8 +19,8 @@ const COMPOSITION: OriginComposition = {
     { kind: "pasted_unknown", codePoints: 30, percent: 3 },
   ],
   segments: [
-    { id: "s1", text: "Izmišljeni uvodni odlomak.", kind: "typed", at: "2026-11-18T09:00:00.000Z", gapsMs: [180, 220, 140] },
-    { id: "s2", text: "Izmišljeni zalijepljeni odlomak.", kind: "pasted_unknown", at: "2026-11-18T09:20:00.000Z" },
+    { id: "s1", text: "Ogledni uvodni odlomak.", kind: "typed", at: "2026-11-18T09:00:00.000Z", gapsMs: [180, 220, 140] },
+    { id: "s2", text: "Ogledni zalijepljeni odlomak.", kind: "pasted_unknown", at: "2026-11-18T09:20:00.000Z" },
   ],
 };
 
@@ -44,18 +44,30 @@ describe("WEB-0911 origin composition", () => {
     expect(rows.at(-1)?.label).toBe("Zalijepljeno, podrijetlo nepoznato, manje od 1 %");
   });
 
-  it("NF-NAS-6: gives the teacher every share with its basis, the student rows unchanged, and no total", () => {
+  it("NF-NAS-6B: gives the teacher every share with the server's basis in words, the student rows unchanged, and no total", () => {
     expect(teacherShareRows(COMPOSITION).map((r) => r.label)).toEqual([
-      "Tipkano u Ducturi, 62 % teksta ove verzije",
-      "Umetnuto iz pomoćnika, 10 % teksta ove verzije",
-      "Podudara se s odgovorom pomoćnika, 4 % teksta ove verzije",
-      "Uvezeno iz datoteke, 12 % teksta ove verzije",
-      "Zalijepljeno, podrijetlo poznato, 9 % teksta ove verzije",
-      "Zalijepljeno, podrijetlo nepoznato, 3 % teksta ove verzije",
+      "Tipkano u Ducturi, 62 % svih zabilježenih unosa u radu",
+      "Umetnuto iz pomoćnika, 10 % svih zabilježenih unosa u radu",
+      "Podudara se s odgovorom pomoćnika, 4 % svih zabilježenih unosa u radu",
+      "Uvezeno iz datoteke, 12 % svih zabilježenih unosa u radu",
+      "Zalijepljeno, podrijetlo poznato, 9 % svih zabilježenih unosa u radu",
+      "Zalijepljeno, podrijetlo nepoznato, 3 % svih zabilježenih unosa u radu",
     ]);
-    expect(shareOfRevision({ percent: 0, codePoints: 3 })).toBe("manje od 1 % teksta ove verzije");
+    expect(shareOfBasis({ percent: 0, codePoints: 3 })).toBe("manje od 1 % svih zabilježenih unosa u radu");
     expect(shareRows(COMPOSITION)[0]?.label).toBe("Tipkano u Ducturi, 62 %");
-    expect(teacherShareRows(COMPOSITION).map((r) => r.label).join(" ")).not.toMatch(/ukupno|vjerojatn|autor/i);
+    expect(teacherShareRows(COMPOSITION).map((r) => r.label).join(" ")).not.toMatch(/ukupno|vjerojatn|autor|verzij/i);
+  });
+
+  it("NF-NAS-6B: adds the counts of the share and of the basis when the server sends them", () => {
+    const basis = { characters: 6900, changes: 41 };
+    expect(shareOfBasis({ percent: 18, codePoints: 1240 }, basis)).toBe("18 % svih zabilježenih unosa u radu, 1\u00a0240 od 6\u00a0900 znakova");
+    expect(shareOfBasis({ percent: 18.4, codePoints: 1270 }, basis)).toBe("18,4 % svih zabilježenih unosa u radu, 1\u00a0270 od 6\u00a0900 znakova");
+    expect(shareOfBasis({ percent: 50, codePoints: 1 }, { characters: 2, changes: 1 })).toBe("50 % svih zabilježenih unosa u radu, 1 od 2 znaka");
+    expect(shareOfBasis({ percent: 0, codePoints: 1 }, { characters: 2001, changes: 9 })).toBe("manje od 1 % svih zabilježenih unosa u radu, 1 od 2\u00a0001 znaka");
+    const counted = { ...COMPOSITION, basis: { characters: 1000, changes: 20 } };
+    expect(teacherShareRows(counted)[0]?.label).toBe("Tipkano u Ducturi, 62 % svih zabilježenih unosa u radu, 620 od 1\u00a0000 znakova");
+    expect(percentHr(0, 0)).toBe("0 %");
+    expect(percentHr(12.25, 0)).toBe("12,3 %");
   });
 
   it("shows the rhythm only as gaps of the segment and only while it is recorded", () => {
@@ -65,6 +77,8 @@ describe("WEB-0911 origin composition", () => {
   });
 
   it("holds no forbidden term (PRODUCT §5)", () => {
-    for (const value of Object.values(originText)) expect(findForbiddenTerms(value, "hr")).toEqual([]);
+    for (const value of Object.values(originText)) {
+      expect(findForbiddenTerms(typeof value === "string" ? value : value("1", "2", "znaka"), "hr")).toEqual([]);
+    }
   });
 });

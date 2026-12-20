@@ -1,20 +1,26 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CommandPalette, RailArt, usePaletteShortcut } from "@ductura/ui";
+import { CommandPalette, RailArt } from "@ductura/ui";
 
 import { createApi } from "../../../../../../src/client/api";
 import { readMyAssignments, type MyAssignmentsRead } from "../../../../../../src/components/student/my-assignments-read.ts";
 import { contractInbox, readAnnouncementInbox, readInbox, readMentorshipInbox, readQuestionnaireInbox, type InboxItem, type InboxRead, type InboxTransport } from "../notifications/inbox";
 import { readStudentHistory, type HistoryCall } from "../../student/submission/history/contract";
 import { lastIsWithdrawal } from "../../student/submission/history/model";
-import { searchIndex, type SearchData } from "./search-model";
+import { ariaKeyshortcuts } from "../shortcuts/shell-shortcuts";
+import { useRegion } from "../../settings/region/use-region";
+import { useShellShortcut, useShortcutSettings } from "../shortcuts/use-shortcut-settings";
+import { targetRoleItem } from "./role-target";
+import type { Stamp } from "../../settings/region/region";
+import { searchIndex, type SearchIndex } from "./search-model";
 import { searchText } from "./messages.hr";
 import styles from "./StudentSearch.module.css";
 
 /** How the search reads; the contract by default, stand-ins in tests. */
 export type SearchReads = {
+  readonly works?: () => Promise<ReadonlyMap<string, string>>;
   readonly assignments: () => Promise<MyAssignmentsRead>;
   readonly inbox: InboxTransport;
   /** The submission history, read for recorded submissions to tell a withdrawn one; a stand-in may leave it out. */
@@ -27,10 +33,14 @@ const HISTORY_LIMIT = 5;
 const contractReads = (): SearchReads => ({
   assignments: () => readMyAssignments(createApi() as unknown as Parameters<typeof readMyAssignments>[0]),
   inbox: contractInbox(),
+  works: async () => {
+    const reply = await createApi()("student.assignment-work.get", { params: undefined, query: undefined, body: undefined });
+    return new Map(reply.ok ? reply.body.assignments.map(a => [a.assignmentId, a.workState] as const) : []);
+  },
   history: () => createApi() as unknown as HistoryCall,
 });
 
-type Status = { kind: "idle" | "loading" | "unavailable" } | { kind: "ready"; data: SearchData };
+type Status = { kind: "idle" | "loading" | "unavailable" } | { kind: "ready"; data: SearchIndex };
 
 const itemsOf = (read: InboxRead): readonly InboxItem[] => (read.kind === "available" ? read.items : []);
 
@@ -49,63 +59,115 @@ async function withdrawnOf(items: readonly InboxItem[], history: (() => HistoryC
   return new Set(found.filter((id): id is string => id !== null));
 }
 
-/**
- * The student's search (STU-PRETRAGA): Ctrl+K or the button in the shell opens the palette over
- * their tasks, courses and newest notifications. It reads only on the first open (and again after
- * a failed read), so a page that is never searched costs no call. A notification read that fails
- * leaves tasks and courses searchable; a failed read of the tasks says so and is tried on the next open.
- */
-export function StudentSearch({ navigate, reads }: { navigate: (to: string) => void; reads?: SearchReads }) {
-  const source = useMemo(() => reads ?? contractReads(), [reads]);
+async function readStudent(source: SearchReads, stamp: Stamp): Promise<SearchIndex> {
+  const unavailable = (): InboxRead => ({ kind: "unavailable" });
+  const [assignments, works, ...pages] = await Promise.all([
+    source.assignments(),
+    source.works?.().catch(() => undefined),
+    readInbox(source.inbox).catch(unavailable),
+    readAnnouncementInbox(source.inbox).catch(unavailable),
+    readQuestionnaireInbox(source.inbox).catch(unavailable),
+    readMentorshipInbox(source.inbox).catch(unavailable),
+  ]);
+  if (assignments.kind !== "ready") throw new Error("assignments unavailable");
+  const notifications = pages.flatMap(itemsOf)
+    .filter((n) => n.archivedAt === null)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const withdrawn = await withdrawnOf(notifications, source.history);
+  return searchIndex({ courses: assignments.courses, notifications, withdrawn, works }, Date.now(), stamp);
+}
+
+type Props = {
+  navigate: (to: string) => void;
+  pages?: readonly { href: string; label: string }[];
+  role?: "teacher" | "admin" | "operator" | "student";
+  reads?: SearchReads;
+};
+
+/** The shell remounts this palette when the person or role changes. The editor has its own shortcuts. */
+export function StudentSearch({ navigate, reads, pages, role = "student" }: Props) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [query, setQuery] = useState("");
+  const [people, setPeople] = useState<Status>({ kind: "idle" });
   const busy = useRef(false);
-
-  const load = useCallback(async () => {
-    if (busy.current) return;
-    busy.current = true;
-    setStatus({ kind: "loading" });
-    const unavailable = (): InboxRead => ({ kind: "unavailable" });
-    const [assignments, ...pages] = await Promise.all([
-      source.assignments(),
-      readInbox(source.inbox).catch(unavailable),
-      readAnnouncementInbox(source.inbox).catch(unavailable),
-      readQuestionnaireInbox(source.inbox).catch(unavailable),
-      readMentorshipInbox(source.inbox).catch(unavailable),
-    ]);
-    if (assignments.kind !== "ready") {
-      busy.current = false;
-      setStatus({ kind: "unavailable" });
-      return;
-    }
-    const notifications = pages.flatMap(itemsOf)
-      .filter((n) => n.archivedAt === null)
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-    const withdrawn = await withdrawnOf(notifications, source.history);
-    busy.current = false;
-    setStatus({ kind: "ready", data: { courses: assignments.courses, notifications, withdrawn } });
-  }, [source]);
-
+  // The index is read once per opening, so it takes the region as it is then (a later change shows from the next reading).
+  const regionNow = useRegion("hr");
+  const region = useRef(regionNow);
+  region.current = regionNow;
   const show = useCallback((next: boolean) => {
     setOpen(next);
-    if (next && (status.kind === "idle" || status.kind === "unavailable")) void load();
-  }, [load, status.kind]);
-  usePaletteShortcut(useCallback(() => show(!open), [show, open]));
+    if (!next) {
+      setQuery("");
+      setPeople({ kind: "idle" });
+    }
+    if (!next || busy.current || role === "operator" || (role === "student" && status.kind === "ready")) return;
+    busy.current = true;
+    setPeople({ kind: "idle" });
+    setStatus({ kind: "loading" });
+    const data = role === "student"
+      ? readStudent(reads ?? contractReads(), region.current)
+      : import("./role-items").then(m => m.readRoleItems(role, region.current));
+    void data.then(
+      result => setStatus({ kind: "ready", data: result }),
+      () => setStatus({ kind: "unavailable" }),
+    ).finally(() => { busy.current = false; });
+  }, [role, reads, status.kind]);
+  // POST-WEB-PRECACI-LOGIKA: the shortcut follows the person's settings (off, layout) the moment they are saved.
+  useShellShortcut("palette", useCallback(() => show(!open), [show, open]));
+  const { settings: shortcutSettings } = useShortcutSettings();
 
-  const index = useMemo(() => (status.kind === "ready" ? searchIndex(status.data, Date.now()) : null), [status]);
-  const emptyText = status.kind === "ready" ? searchText.empty : status.kind === "unavailable" ? searchText.unavailable : searchText.loading;
+  // Delay rosters until there is a real query. Read them only once per search.
+  const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
+  const peopleReady = people.kind === "ready";
+  useEffect(() => {
+    if (!includePeople || peopleReady || status.kind !== "ready" || (role !== "teacher" && role !== "admin")) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      setPeople({ kind: "loading" });
+      void import("./role-items").then(m => m.readPeople(role, status.data, () => live)).then(
+        data => { if (live) setPeople({ kind: "ready", data }); },
+        () => { if (live) setPeople({ kind: "unavailable" }); },
+      );
+    }, 180);
+    return () => { live = false; clearTimeout(timer); };
+  }, [includePeople, peopleReady, role, status]);
+
+  const index = useMemo(() => {
+    const source = includePeople && people.kind === "ready" ? people.data : status.kind === "ready" ? status.data : undefined;
+    const commands = [...(source?.commands ?? [])];
+    const routes = new Map(source?.routes);
+    for (const { href, label } of pages ?? []) {
+      const id = "page:" + href;
+      if (routes.has(id)) continue;
+      routes.set(id, href);
+      commands.push({ id, label, group: searchText.pages });
+    }
+    return { commands, routes };
+  }, [status, pages, includePeople, people]);
+  const message = status.kind === "unavailable" ? searchText.unavailable
+    : status.kind === "loading" ? searchText.loading
+    : includePeople && people.kind === "unavailable" ? searchText.peopleUnavailable
+    : includePeople && people.kind === "ready" && people.data.incompleteRosters ? searchText.incompleteRosters
+    : includePeople && !peopleReady ? searchText.loading : undefined;
+  const label = searchText.labels[role];
 
   return (
     <>
-      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={() => show(true)}>
+      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts={ariaKeyshortcuts("palette", shortcutSettings)}
+        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
+          // A pointer click need not focus a button. Give Dialog the right return target.
+          event.currentTarget.focus({ preventScroll: true });
+          show(true);
+        }}>
         <RailArt name="search" className={styles.art} />
         <span className={styles.label} aria-hidden="true">{searchText.button}</span>
       </button>
-      <CommandPalette open={open} commands={index?.commands ?? []} title={searchText.title} inputLabel={searchText.inputLabel}
-        placeholder={searchText.placeholder} emptyText={emptyText} onClose={() => setOpen(false)}
+      <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
+        placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
-          const route = index?.routes.get(id);
+          const route = index.routes.get(id);
+          if (role === "teacher" || role === "admin") targetRoleItem(id);
           if (route !== undefined) navigate(route);
         }} />
     </>

@@ -26,6 +26,20 @@ describe("student.submission-history.get (PO-38, PO-39)", () => {
     expect(withdrawal.receipt?.payload.receiptSchema).toBe("ductus-submission-withdrawal-receipt-v1");
   });
 
+  it("reads a team submission that carries the team confirmation time (contract 1.331.0)", async () => {
+    const read = await readStudentHistory(answering("team-history"), ASSIGNMENT);
+    expect(read.kind).toBe("ready");
+    if (read.kind !== "ready") return;
+    expect(read.history.events.map((e) => e.kind)).toEqual(["submission"]);
+  });
+
+  it("reads one's own submissions, where the server sends teamConfirmedAt as null on every one", async () => {
+    const { body } = vector("history").response as { body: { events: { kind: string }[] } };
+    const withNull = { ...body, events: body.events.map((e) => (e.kind === "submission" ? { ...e, teamConfirmedAt: null } : e)) };
+    const read = await readStudentHistory(async () => ({ ok: true, status: 200, body: withNull }), ASSIGNMENT);
+    expect(read.kind).toBe("ready");
+  });
+
   it("reads an empty history and a switched-off withdrawal", async () => {
     expect(await readStudentHistory(answering("empty"), ASSIGNMENT)).toMatchObject({ kind: "ready", history: { withdrawalAllowed: false, events: [] } });
   });
@@ -70,6 +84,14 @@ describe("Moje predaje (E-11c)", () => {
     const rows = historyRows([sub(2, B, "2026-12-02T10:00:00.000Z"), sub(1, A, "2026-12-01T10:00:00.000Z")]);
     expect(rows.map((r) => [r.attempt, r.state.kind])).toEqual([[2, "current"], [1, "earlier"]]);
     expect(historyRows([])).toEqual([]);
+  });
+
+  it("uses the attempt and withdrawal order to break timestamp ties", () => {
+    const at = "2026-12-21T10:00:00.000Z";
+    const events = [sub(2, B, at), wd(1, A, at), sub(1, A, at)];
+    expect(historyRows(events).map(r => [r.attempt, r.revision, r.state.kind])).toEqual([[2, 4, "current"], [1, 3, "withdrawn"]]);
+    expect(lastIsWithdrawal(events)).toBe(false);
+    expect(lastIsWithdrawal([wd(2, B, at), ...events])).toBe(true);
   });
 
   it("holds no forbidden term", () => {

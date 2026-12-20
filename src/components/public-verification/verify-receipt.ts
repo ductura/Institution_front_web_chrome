@@ -2,6 +2,10 @@ import { browserTransport, createApi, type ApiOptions } from "../../client/api";
 
 import type { VerificationCode } from "./code";
 
+/**
+ * `keyId` is the server's opaque label of the verifying key (SRV-JAVNA-POTVRDA-KLJUC: the first 16 hex digits of
+ * the SHA-256 of the public key), never the signer's own key id. The page shows it as the server sends it.
+ */
 export type VerificationResult =
   | { kind: "matched"; submittedAt: string; signedAt: string; keyId: string }
   | { kind: "notMatched" | "unavailable" | "rateLimited" };

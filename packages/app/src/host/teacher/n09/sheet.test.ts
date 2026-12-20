@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ParagraphHistoryEntry } from "@/client/replay-record/replay-player";
 
-import { blockPieces, originsAt, type Origin } from "./sheet";
+import { blockPieces, originsAt, originsBefore, type Origin } from "./sheet";
 
 type Source = Extract<ParagraphHistoryEntry, { entry: "change" }>["source"];
 const change = (index: number, source: Source, before: string | null, after: string | null): ParagraphHistoryEntry =>
@@ -38,6 +38,14 @@ describe("originsAt", () => {
     expect(originsAt(HISTORY, 2, "something else")).toBeNull();
     expect(originsAt([change(1, "paste", "", "xy"), change(2, "editor", "xy", null)], 2, "")).toBeNull();
   });
+
+  it("does not carry pasted origins over a gap even when the checkpoint has identical paragraph text", () => {
+    const history: ParagraphHistoryEntry[] = [change(1, "paste", "", "xy"), { entry: "gap", gap: "resumed", beforeIndex: 2 }, change(2, "editor", "xy", "xy!")];
+    expect(originsAt(history, 1, "xy")).toEqual([P, P]);
+    expect(originsBefore(history, 2, "xy")).toBeNull();
+    expect(originsAt(history, 2, "xy!")).toEqual([T, T, T]);
+    expect(originsBefore(HISTORY, 3, "aXYb")).toEqual([T, P, P, T]);
+  });
 });
 
 describe("blockPieces", () => {
@@ -66,4 +74,12 @@ describe("blockPieces", () => {
     expect(pieces[1]).toBeNull();
     expect(pieces[2]).toEqual([{ kind: "plain", text: "c", pasted: false }, { kind: "inserted", text: "d", pasted: true }, { kind: "caret" }]);
   });
+});
+
+it("keeps the edges of a large paste without passing each character as an argument", () => {
+  const block = "ž😀".repeat(90000);
+  const origins = originsAt([change(1, "paste", "ab", "a" + block + "b")], 1, "a" + block + "b");
+  expect(origins?.length).toBe(180002);
+  expect(origins?.slice(0, 2)).toEqual([T, P]);
+  expect(origins?.slice(-2)).toEqual([P, T]);
 });

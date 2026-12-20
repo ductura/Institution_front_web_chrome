@@ -4,7 +4,7 @@ import { createHash, generateKeyPairSync, sign as nodeSign } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { emptyDocument } from "../../packages/editor-core/src/document/document";
-import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V3_SHA256, REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { MAX_EVIDENCE_SEGMENT_BYTES } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import type { EvidenceReceiptPayloadV2, SignedEvidenceReceiptV2 } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -177,6 +177,15 @@ describe("F-8 3c: the commit envelope", () => {
     expect(decodeBase64("QQ")).toBeNull();
     expect(decodeBase64("QR==")).toBeNull();
     expect(decodeBase64("QQ==\n")).toBeNull();
+  });
+
+  it("preserves every byte of a large document across base64 chunks and both padding lengths", () => {
+    for (const length of [240_001, 240_002]) {
+      const bytes = Uint8Array.from({ length }, (_, i) => i % 256);
+      const encoded = Buffer.from(bytes).toString("base64");
+      expect(decodeBase64(encoded)).toEqual(bytes);
+      expect(encodeBase64(bytes)).toBe(encoded);
+    }
   });
 });
 
@@ -498,6 +507,18 @@ describe("F-8 3c: the open route", () => {
   });
 
   // KR-V4-WEB (API 1.195.0): the schema of the work is `workSchemaVersion ?? schemaVersion`.
+  it("allows underline only on an editable v4 work that advertised support on this open", async () => {
+    const v4 = { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, submitted: false };
+    const read = (body: Record<string, unknown>, version: string | null) => openWork(ASSIGNMENT,
+      scripted(Response.json(openBody(body), { headers: version === null ? {} : { "ductura-underline": version } })).fetchImpl);
+    expect(await read(v4, "v4")).toMatchObject({ status: "opened", underlineAvailable: true });
+    for (const outcome of [await read(v4, null), await read(v4, "v3"), await read({}, "v4"),
+      await read({ ...v4, submitted: true }, "v4")]) {
+      expect(outcome).toMatchObject({ status: "opened" });
+      expect(outcome).not.toHaveProperty("underlineAvailable");
+    }
+  });
+
   it("reads a confirmed v4 work: workSchemaVersion 4, no schemaVersion, the v4 revision zero hash, a text work", () => {
     for (const kind of [{}, { workKind: "text" }, { documentKind: "text" }]) {
       const work = openedWorkFrom(openBody({ workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V4_SHA256, ...kind }));
@@ -521,6 +542,34 @@ describe("F-8 3c: the open route", () => {
     ["workSchemaVersion as a string", { workSchemaVersion: "4", revisionZeroHash: REVISION_ZERO_V4_SHA256 }],
   ])("an unconfirmed 4 or a contradiction is refused or stays below v4: %s", (_name, over) => {
     expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(4);
+  });
+
+  // ED-OGL-POPISI: the gate for v5 is the gate for v4, with the v5 revision zero. The open answer's contract
+  // (generated from the server) now states workSchemaVersion 5, so a confirmed v5 work opens; nothing else with 5 does.
+  it("reads a confirmed v5 work: workSchemaVersion 5, no schemaVersion, the v5 revision zero hash, a text work", () => {
+    for (const kind of [{}, { workKind: "text" }, { documentKind: "text" }]) {
+      const work = openedWorkFrom(openBody({ workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, ...kind }));
+      expect(work?.schemaVersion).toBe(5);
+      expect(work?.revisionZeroHash).toBe(REVISION_ZERO_V5_SHA256);
+      expect(work).not.toHaveProperty("documentKind");
+    }
+  });
+
+  it("refuses every other answer with 5, and the v5 hash beside any other version", () => {
+    for (const over of [
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V4_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: "b".repeat(64) },
+      { workSchemaVersion: 5 },
+      { workSchemaVersion: 5, schemaVersion: 3, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, workKind: "slides" },
+      { workSchemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256, workKind: "spreadsheet", sheetSchemaVersion: 1 },
+      { workSchemaVersion: 4, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+    ]) expect(openedWorkFrom(openBody(over))).toBeNull();
+    for (const over of [
+      { workSchemaVersion: "5", revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+      { schemaVersion: 5, revisionZeroHash: REVISION_ZERO_V5_SHA256 },
+    ]) expect(openedWorkFrom(openBody(over))?.schemaVersion).not.toBe(5);
   });
 
   it("refuses an answer whose 4 is not confirmed, or whose two versions disagree", () => {

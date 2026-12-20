@@ -34,13 +34,13 @@
     "before": {
       "documentId": "4c412c4a-0745-43bc-ab9d-21ae97c38864",
       "revision": 7,
-      "text": "Izmišljeni odlomak o kompostu 1795525403093\nIzmišljeni odlomak bez mreže 1795525406893\nIzmišljeni odlomak za traku 1795525412358\nObični izmišljeni odlomak 1795525412561\nIzmišljeni odlomak za poništavanje 1795525415741\nPristupačan izmišljeni odlomak 1795525418692\nPristupačan izmišljeni odlomak 1795525421657 U izmišljenom vrtu nastaje kompost (VS-1 e5f05af5-5038-445a-bcfb-f980509651c5).",
+      "text": "Ogledni odlomak o kompostu 1795525403093\nOgledni odlomak bez mreže 1795525406893\nOgledni odlomak za traku 1795525412358\nObični ogledni odlomak 1795525412561\nOgledni odlomak za poništavanje 1795525415741\nPristupačan ogledni odlomak 1795525418692\nPristupačan ogledni odlomak 1795525421657 U oglednom vrtu nastaje kompost (VS-1 e5f05af5-5038-445a-bcfb-f980509651c5).",
       "hash": "aed76d592cb55a15aa5ca4f4db78352ea2265ee8057ec68612041c9ba67b5ce2"
     },
     "after": {
       "documentId": "4c412c4a-0745-43bc-ab9d-21ae97c38864",
       "revision": 7,
-      "text": "Izmišljeni odlomak o kompostu 1795525403093\nIzmišljeni odlomak bez mreže 1795525406893\nIzmišljeni odlomak za traku 1795525412358\nObični izmišljeni odlomak 1795525412561\nIzmišljeni odlomak za poništavanje 1795525415741\nPristupačan izmišljeni odlomak 1795525418692\nPristupačan izmišljeni odlomak 1795525421657 U izmišljenom vrtu nastaje kompost (VS-1 e5f05af5-5038-445a-bcfb-f980509651c5).",
+      "text": "Ogledni odlomak o kompostu 1795525403093\nOgledni odlomak bez mreže 1795525406893\nOgledni odlomak za traku 1795525412358\nObični ogledni odlomak 1795525412561\nOgledni odlomak za poništavanje 1795525415741\nPristupačan ogledni odlomak 1795525418692\nPristupačan ogledni odlomak 1795525421657 U oglednom vrtu nastaje kompost (VS-1 e5f05af5-5038-445a-bcfb-f980509651c5).",
       "hash": "aed76d592cb55a15aa5ca4f4db78352ea2265ee8057ec68612041c9ba67b5ce2"
     },
     "match": true
@@ -69,7 +69,7 @@
     {
       "id": "VS-1.5",
       "status": "PROLAZ",
-      "evidence": "jedinstvena izmišljena rečenica upisana u editor"
+      "evidence": "jedinstvena ogledna rečenica upisana u editor"
     },
     {
       "id": "VS-1.6",
@@ -121,21 +121,21 @@
       "errors": []
     },
     {
-      "file": "zavrsna-predaja-studenta",
+      "file": "zlatni-put-1-student",
       "label": "INT-03 (A08 predaja)",
       "status": "PROLAZ",
       "tests": 1,
       "errors": []
     },
     {
-      "file": "zavrsni-pregled-nastavnika",
+      "file": "zlatni-put-2-mentor",
       "label": "INT-04 (A09 RLS)",
       "status": "PROLAZ",
       "tests": 2,
       "errors": []
     },
     {
-      "file": "tok-administrator-ustanove",
+      "file": "zlatni-put-3-ustanova",
       "label": "INT-05 (A02–A04 administrator)",
       "status": "PROLAZ",
       "tests": 1,

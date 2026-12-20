@@ -63,7 +63,7 @@ export function conditionMatches(cond: readonly CondPart[], base: string, prefix
   const off = prefix ? 0 : base.length - n;
   for (let i = 0; i < n; i++) {
     const part = cond[i];
-    if (part && part.chars.includes(base[off + i]) === part.neg) return false;
+    if (part && part.chars.includes(base.charAt(off + i)) === part.neg) return false;
   }
   return true;
 }
@@ -71,7 +71,7 @@ export function conditionMatches(cond: readonly CondPart[], base: string, prefix
 function parseCondition(src: string, line: number): CondPart[] {
   const parts: CondPart[] = [];
   for (let i = 0; i < src.length; i++) {
-    const c = src[i];
+    const c = src.charAt(i);
     if (c === ".") parts.push(null);
     else if (c === "[") {
       const end = src.indexOf("]", i + 1);
@@ -119,7 +119,8 @@ export function parseAff(text: string): AffData {
   const lines = text.replace(/^﻿/u, "").split(/\r?\n/u);
   lines.forEach((raw, i) => {
     const line = i + 1;
-    const f = raw.trim().split(/\s+/u);
+    // Fields past f[0] are read only after need(n) has checked that they exist.
+    const f = raw.trim().split(/\s+/u) as [string, string, string, string, string, ...string[]];
     const d = f[0];
     if (!d || d.startsWith("#")) return;
     const need = (n: number) => {
@@ -219,7 +220,8 @@ export function parseAff(text: string): AffData {
   };
   const unsupported = new Map<string, string>();
   for (const [name, v] of declared) {
-    if (UNSUPPORTED_FLAG_DIRECTIVES.has(name)) unsupported.set(split(v)[0], name);
+    const first = split(v)[0];
+    if (first !== undefined && UNSUPPORTED_FLAG_DIRECTIVES.has(name)) unsupported.set(first, name);
   }
   const parseFlags = (field: string): Flags => {
     if (field === "") return NO_FLAGS;
@@ -242,7 +244,7 @@ export function parseDic(text: string, aff: AffData, into: Map<string, Flags[]>)
   let start = 0;
   if (/^\s*\d+\s*$/u.test(lines[0] ?? "")) start = 1;
   for (let i = start; i < lines.length; i++) {
-    const entry = lines[i].trim().split(/[\t ]/u)[0];
+    const entry = (lines[i] ?? "").trim().split(/[\t ]/u)[0];
     if (!entry) continue;
     const slash = entry.indexOf("/", 1);
     const word = slash < 0 ? entry : entry.slice(0, slash);

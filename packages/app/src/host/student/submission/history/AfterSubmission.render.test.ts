@@ -88,6 +88,11 @@ describe("Moje predaje (PR-15)", () => {
     const items = [...host!.querySelectorAll("[data-testid=my-submissions] > li")];
     expect(items.map((li) => li.querySelector("p")?.textContent)).toEqual(["Predaja 2, 20. 12. 2026. u 23:05", "Predaja 1, 20. 12. 2026. u 22:14"]);
     expect(items[0]!.textContent).toContain("Trenutno važeća predaja.");
+    expect(items[0]!.closest("#povijest-predaja")?.getAttribute("tabindex")).toBe("-1");
+    expect(items[0]!.getAttribute("aria-current")).toBe("true");
+    expect(items[1]!.hasAttribute("aria-current")).toBe(false);
+    expect(items[0]!.textContent).toContain("Verzija teksta V9");
+    expect(items[1]!.textContent).toContain("Verzija teksta V7");
     expect(items[0]!.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/a1/predaja/potvrda");
     expect(items[1]!.textContent).toContain("Povučena 20. 12. 2026. u 22:40.");
     const download = items[1]!.querySelector("button")!;

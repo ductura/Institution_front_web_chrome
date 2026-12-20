@@ -19,8 +19,8 @@ const DRAFT = {
   confirm: false,
 };
 const STATE = {
-  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Izmišljeni obrazac.",
-  currentForm: { ...FORM, text: "Izmišljeni obrazac." }, draft: DRAFT, payload: null, declarationSha256: null, uploads: [],
+  state: "draft", submitted: false, currentRevision: 2, version: 4, formText: "Ogledni obrazac.",
+  currentForm: { ...FORM, text: "Ogledni obrazac." }, draft: DRAFT, payload: null, declarationSha256: null, uploads: [],
   declarationRequired: true, teacherQuestion: null, questionAnswer: null,
 };
 const CONVERSATIONS = [
@@ -30,8 +30,8 @@ const CONVERSATIONS = [
 ];
 const MESSAGES = {
   [C1]: [
-    { seq: 2, id: "m2", requestId: "r1", role: "provider_response", content: "Izmišljeni odgovor.", contentSha256: H("b"), createdAt: "2026-11-18T09:01:00.000Z", requestState: "completed" },
-    { seq: 1, id: "m1", requestId: "r1", role: "student_paragraph", content: "Izmišljeni odlomak.", contentSha256: H("a"), createdAt: "2026-11-18T09:00:30.000Z", requestState: "completed" },
+    { seq: 2, id: "m2", requestId: "r1", role: "provider_response", content: "Ogledni odgovor.", contentSha256: H("b"), createdAt: "2026-11-18T09:01:00.000Z", requestState: "completed" },
+    { seq: 1, id: "m1", requestId: "r1", role: "student_paragraph", content: "Ogledni odlomak.", contentSha256: H("a"), createdAt: "2026-11-18T09:00:30.000Z", requestState: "completed" },
   ],
   [C2]: [
     { seq: 1, id: "m3", requestId: "r2", role: "student_paragraph", content: "Drugi odlomak.", contentSha256: H("c"), createdAt: "2026-11-20T10:00:30.000Z", requestState: "completed" },
@@ -98,7 +98,7 @@ describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => 
     // The step reads it back as attached; the statement's next write does not drop it.
     const view = shown(await s.ports.read(ASSIGNMENT));
     expect(view.chats.find((c) => c.conversationId === C1)?.attached).toBe(true);
-    expect(await s.ports.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Izmišljena pomoć." })).toEqual({ kind: "saved" });
+    expect(await s.ports.statement.saveHumanHelp(ASSIGNMENT, { kind: "content", text: "Ogledna pomoć." })).toEqual({ kind: "saved" });
     expect(s.state().draft.ai.attachments).toEqual([ref]);
     // And the confirmation carries it too.
     expect(await s.ports.confirm(ASSIGNMENT)).toBe("saved");
@@ -129,7 +129,7 @@ describe("conversations on the declaration (F4-PRE-R02, declaration-v2)", () => 
   it("reads a conversation's messages for PD-2, by seq", async () => {
     const s = v2Server();
     const entries = await s.ports.chat!(C1);
-    expect(entries?.map((e) => [e.who, e.text])).toEqual([["you", "Izmišljeni odlomak."], ["ai", "Izmišljeni odgovor."]]);
+    expect(entries?.map((e) => [e.who, e.text])).toEqual([["you", "Ogledni odlomak."], ["ai", "Ogledni odgovor."]]);
     expect(await s.ports.chat!("00000000-0000-4000-8000-0000000000ff")).toBeNull();
   });
 

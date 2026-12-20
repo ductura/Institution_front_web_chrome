@@ -1,3 +1,4 @@
+import { receiptWork } from "../../../shared/rounds/receipt";
 // The teacher's history of submissions and withdrawals, and the switch in the assignment settings
 // (WEB-1903; plan P-D3). WEB-2003: the switch uses the server's operations
 // teacher.submission-withdrawal.get and .post (contract excerpt). LOK-WEB-21: the history read is
@@ -15,6 +16,7 @@ export type HistoryCall = (
 /** One entry of the server's history; receipts stay with the server's evidence, not on screen. */
 export type HistoryEvent = {
   readonly kind: "submission" | "withdrawal";
+  readonly documentId?: string;
   readonly id: string;
   readonly attempt: number;
   readonly submissionId: string;
@@ -58,7 +60,7 @@ export async function readSubmissionHistory(call: HistoryCall, assignmentId: str
       return result.status === 404 ? { kind: "greska", code: "not_found" } : UNKNOWN;
     }
     if (result.status !== 200 || !matchesSchema(HISTORY, result.body)) return UNKNOWN;
-    const events = (result.body as { events: (HistoryEvent & { receipt: unknown })[] }).events.map(toEvent);
+    const events = (result.body as { events: (HistoryEvent & { receipt: unknown })[] }).events.map(raw => ({ ...toEvent(raw), ...receiptWork(raw, assignmentId) }));
     return new Set(events.map((e) => e.id)).size === events.length ? { kind: "ready", events } : UNKNOWN;
   } catch {
     return UNKNOWN;

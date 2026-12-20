@@ -10,7 +10,8 @@ import { act, createElement, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { FootnoteDialog } from "../../../../../../src/components/editor/footnotes/FootnoteDialog.tsx";
 import { useV3EditorDialogs } from "../../../../../../src/components/editor/footnotes/useV3EditorDialogs.tsx";
 import { FootnoteDialogHost } from "./FootnoteHost";
@@ -43,7 +44,7 @@ async function run(Dialog: ComponentType<never>) {
   document.body.append(element);
   editor = new Editor({
     element, extensions: createEditorExtensionsV3(),
-    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni odlomak." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni odlomak." }] }] },
   });
   editor.commands.setTextSelection(5);
   let open: ((kind: "footnote" | "crossReference") => boolean) | undefined;
@@ -58,7 +59,7 @@ async function run(Dialog: ComponentType<never>) {
   await act(async () => { root.render(createElement(Harness)); });
 
   await act(async () => { open!("footnote"); });
-  await type("Prva izmišljena napomena.");
+  await type("Prva ogledna napomena.");
   await click("Umetni");
   const inserted = JSON.stringify(editor.getJSON());
   const focusAfterInsert = editor.view.dom.contains(document.activeElement);
@@ -71,7 +72,7 @@ async function run(Dialog: ComponentType<never>) {
     editor!.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   });
   await click("Uredi");
-  await type("Druga izmišljena napomena.");
+  await type("Druga ogledna napomena.");
   await click("Spremi");
   const edited = JSON.stringify(editor.getJSON());
   const focusAfterEdit = editor.view.dom.contains(document.activeElement);
@@ -86,9 +87,9 @@ describe("footnote dialog in the editor", () => {
     const after = await run(FootnoteDialogHost as never);
     expect(after.inserted).toBe(before.inserted);
     expect(after.edited).toBe(before.edited);
-    expect(after.inserted).toContain("Prva izmišljena napomena.");
-    expect(after.edited).toContain("Druga izmišljena napomena.");
-    expect(after.edited).not.toContain("Prva izmišljena napomena.");
+    expect(after.inserted).toContain("Prva ogledna napomena.");
+    expect(after.edited).toContain("Druga ogledna napomena.");
+    expect(after.edited).not.toContain("Prva ogledna napomena.");
   });
 
   it("returns focus to the editor when the dialog closes", async () => {
@@ -104,7 +105,7 @@ async function openThenDismiss(dismiss: () => Promise<void>) {
   document.body.append(element);
   editor = new Editor({
     element, extensions: createEditorExtensionsV3(),
-    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Izmišljeni odlomak." }] }] },
+    content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [{ type: "text", text: "Ogledni odlomak." }] }] },
   });
   editor.commands.setTextSelection(5);
   editor.view.focus();
@@ -121,7 +122,7 @@ async function openThenDismiss(dismiss: () => Promise<void>) {
   await act(async () => { root.render(createElement(Harness)); });
   await act(async () => { open!("footnote"); });
   expect(document.querySelector("dialog")).toBeTruthy();
-  await type("Izmišljena napomena koja se ne umeće.");
+  await type("Ogledna napomena koja se ne umeće.");
   await dismiss();
   const result = {
     dialogGone: document.querySelector("dialog") === null,
@@ -160,9 +161,9 @@ describe("footnote mark in the editor", () => {
     editor = new Editor({
       element, extensions: createEditorExtensionsV3(),
       content: { type: "doc", content: [{ type: "paragraph", attrs: { [NODE_ID_ATTRIBUTE]: ID }, content: [
-        { type: "text", text: "Izmišljeni odlomak." },
-        { type: "footnote", attrs: { text: "Prva izmišljena napomena." } },
-        { type: "footnote", attrs: { text: "Druga izmišljena napomena." } },
+        { type: "text", text: "Ogledni odlomak." },
+        { type: "footnote", attrs: { text: "Prva ogledna napomena." } },
+        { type: "footnote", attrs: { text: "Druga ogledna napomena." } },
       ] }] },
     });
     const Harness = () => createElement("div", null, useV3EditorDialogs(editor, 3, FootnoteDialogHost as never).dialog);
@@ -181,7 +182,7 @@ describe("footnote mark in the editor", () => {
     expect(mark.getAttribute("aria-label")).toBe("Fusnota 2");
     await act(async () => { mark.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
     const preview = document.querySelector('[role="dialog"][aria-label="Fusnota 2"]');
-    expect(preview?.textContent).toContain("Druga izmišljena napomena.");
+    expect(preview?.textContent).toContain("Druga ogledna napomena.");
     expect(preview?.contains(document.activeElement)).toBe(true);
     expect(document.querySelector("dialog")).toBeNull();
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", cancelable: true })); });
@@ -196,5 +197,59 @@ describe("footnote mark in the editor", () => {
     await act(async () => { marks()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true })); });
     expect(document.querySelector("dialog, [role=dialog]")).toBeNull();
     await act(async () => { root.unmount(); });
+  });
+});
+
+describe("cross-reference jump", () => {
+  it.each(["touch", "keyboard"])("follows a figure by %s without editing or misplacing focus", async (input) => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    editor = new Editor({
+      element, extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", content: [
+        { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000002" }, content: [{ type: "crossReference", attrs: { targetId: ID } }] },
+        { type: "image", attrs: { nodeId: ID, title: "Ogledni prikaz", widthPercent: 50, align: "center",
+          attachmentId: "", attachmentSha256: "", landscape: false } },
+        { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000003" } },
+      ] },
+    });
+    const before = JSON.stringify(editor.getJSON());
+    const Harness = () => createElement("div", null, useV3EditorDialogs(editor, 4).dialog);
+    mount = document.createElement("div");
+    document.body.append(mount);
+    const root = createRoot(mount);
+    try {
+      await act(async () => { root.render(createElement(Harness)); });
+      const marker = editor.view.dom.querySelector<HTMLElement>("[data-cross-reference]")!;
+      const figure = editor.view.nodeDOM(editor.state.doc.firstChild!.nodeSize) as HTMLElement;
+      let scrolled = false;
+      figure.scrollIntoView = () => { scrolled = true; };
+      await act(async () => {
+        if (input === "touch") {
+          const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+          marker.dispatchEvent(down);
+          expect(down.defaultPrevented).toBe(true);
+          marker.click();
+        } else marker.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      });
+      const follow = button("Idi na cilj")!;
+      expect(document.activeElement).toBe(follow);
+      if (input === "touch") {
+        const press = new Event("pointerdown", { bubbles: true });
+        Object.defineProperty(press, "pointerType", { value: "touch" });
+        await act(async () => {
+          follow.dispatchEvent(press);
+          follow.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+        });
+        expect(editor.view.hasFocus()).toBe(false);
+      } else await click("Idi na cilj");
+      expect(scrolled).toBe(true);
+      expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+      expect(editor.state.selection.from).toBe(editor.state.doc.firstChild!.nodeSize);
+      expect(JSON.stringify(editor.getJSON())).toBe(before);
+    } finally {
+      await act(async () => { root.unmount(); });
+      element.remove();
+    }
   });
 });

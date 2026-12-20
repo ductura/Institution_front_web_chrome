@@ -6,27 +6,78 @@
  */
 
 import type { Editor } from "@tiptap/core";
+import { closeHistory } from "@tiptap/pm/history";
 import type { NodeType } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 
 import { NODE_ID_ATTRIBUTE } from "./interop";
 
-/**
- * Enter in a block of `type`, or false to leave the key to the editor: at the
- * end of the block a new block of the same type, on an empty block a
- * paragraph. Elsewhere the editor's own split already keeps the type.
- */
+const breakKey = new PluginKey<null>("writingBreak");
+
+/** A structural Enter or level change must not undo the words typed just before or after it.
+ * The closing transaction carries no steps and leaves the document intact. */
+export function breakHistory(): Plugin<null> {
+  return new Plugin({
+    key: breakKey,
+    appendTransaction(transactions, _old, state) {
+      return transactions.some((tr) => tr.docChanged && tr.getMeta(breakKey))
+        ? closeHistory(state.tr)
+        : null;
+    },
+  });
+}
+
+export function separateBreak(tr: Transaction) {
+  closeHistory(tr).setMeta(breakKey, true);
+}
+
+/** Top-level paragraphs, headings and the middle of a flat item. Selection,
+ * composition, code, nested content and atoms keep their own key handling. */
+export function writingEnter(editor: Editor): boolean {
+  const { $from, empty } = editor.state.selection;
+  const { parent } = $from;
+  if (!editor.isEditable || editor.view.composing || !empty || $from.depth !== 1) return false;
+  const heading = parent.type.name === "heading";
+  if (!heading && parent.type.name !== "paragraph") {
+    if (!["bulletItem", "orderedItem", "quote"].includes(parent.type.name)) return false;
+    if ($from.parentOffset === 0 || $from.parentOffset === parent.content.size) return false;
+  }
+  return editor.commands.command(({ tr, commands }) => {
+    const endOfHeading = heading && $from.parentOffset === parent.content.size;
+    const changed = heading && !parent.content.size
+      ? commands.setNode("paragraph")
+      : commands.splitBlock({ keepMarks: !endOfHeading });
+    if (changed) {
+      if (endOfHeading) tr.setStoredMarks([]);
+      separateBreak(tr);
+    }
+    return changed;
+  });
+}
+
+/** Continue the item or quote at either edge. A split at the start must
+ * leave the old text in its original block instead of demoting the first
+ * half to a paragraph. A nested item preserves its level, never its id. */
 export function textBlockEnter(editor: Editor, type: string): boolean {
   const { state } = editor;
   const { $from, empty } = state.selection;
-  const block = state.schema.nodes[type];
-  if (!empty || !block || $from.parent.type !== block) return false;
-  if ($from.parent.content.size === 0) return editor.commands.setNode("paragraph");
-  if ($from.parentOffset < $from.parent.content.size) return false;
+  const { parent } = $from;
+  if (!editor.isEditable || editor.view.composing || !empty || parent.type.name !== type) return false;
+  if ($from.parentOffset !== 0 && $from.parentOffset !== parent.content.size) return false;
   const marks = state.storedMarks ?? $from.marks();
-  return editor.commands.command(({ tr, dispatch }) => {
-    // The new block has no id: the identity plugin gives it its own.
-    if (dispatch) tr.split($from.pos, 1, [{ type: block }]).ensureMarks(marks).scrollIntoView();
+  return editor.commands.command(({ tr, dispatch, commands }) => {
+    if (!parent.content.size) {
+      const changed = commands.setNode("paragraph");
+      if (changed) separateBreak(tr);
+      return changed;
+    }
+    if (dispatch) {
+      const attrs = parent.attrs.level === undefined ? null : { level: parent.attrs.level };
+      if ($from.parentOffset === 0) tr.insert($from.before(), parent.type.create(attrs));
+      else tr.split($from.pos, 1, [{ type: parent.type, attrs }]);
+      tr.ensureMarks(marks).scrollIntoView();
+      separateBreak(tr);
+    }
     return true;
   });
 }

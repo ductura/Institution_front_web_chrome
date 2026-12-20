@@ -8,6 +8,14 @@ import { PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
 import MentorWorkloadRoute from "./routes";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root | null = null;
@@ -45,6 +53,10 @@ describe("Opterećenje mentora", () => {
     expect(urls.some((u) => u.endsWith("/institution/mentor-workload"))).toBe(true);
     expect(host!.querySelector("h1")?.textContent).toBe("Opterećenje mentora");
     expect(host!.querySelectorAll("tbody tr")).toHaveLength(2);
+    const summaries = host!.querySelectorAll("td[data-summary]");
+    expect(Array.from(summaries, cell => cell.textContent)).toEqual(["Za pregled 2", "Za pregled 0"]);
+    expect(summaries[0]?.querySelector('[aria-hidden="true"]')?.textContent?.trim()).toBe("Za pregled");
+    expect(summaries[0]?.getAttribute("data-label")).toBe("Radovi koji čekaju pregled");
     expect(text()).toContain("Ana Mentora");
     expect(text()).toContain("Bez prikazanog imena");
     expect(text()).toContain("Stanje na dan:");
@@ -88,6 +100,9 @@ describe("Opterećenje mentora", () => {
     await mount();
     expect(text()).toContain("Prijenos mentorstva i zamjena");
     expect(text()).toContain("još nisu dostupni");
-    expect(host!.querySelectorAll("button")).toHaveLength(0);
+    const note = [...host!.querySelectorAll("h2")].find((h) => h.textContent?.includes("Prijenos mentorstva"));
+    expect(note).toBeDefined();
+    expect(note!.parentElement!.querySelectorAll("button")).toHaveLength(0);
+    expect([...host!.querySelectorAll("button")].some(b => /prenes|zamijen|prijenos|zamjena/i.test(b.textContent ?? ""))).toBe(false);
   });
 });

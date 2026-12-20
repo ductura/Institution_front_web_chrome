@@ -17,6 +17,10 @@
 import { useHelpViewRequest } from "./help/help-request";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { Editor } from "@tiptap/react";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { ReadingSlot } from "./WorkspaceTopBar";
+import { setMentorView, useMentorView } from "./experience/mentor-view";
+import { requestPanel } from "./layout-prefs/open-panel";
 
 import { openWork, type OpenOutcome } from "@/client/evidence-ingest";
 import { useOnline } from "@/client/online-status";
@@ -46,11 +50,12 @@ import StatusBarLive from "./StatusBarLive";
 import CommentPanel from "./CommentPanel";
 import RevisionPanel from "./RevisionPanel";
 import { EditorPanelLayout } from "./SidePanels";
+import { WorkHead } from "./work-head/WorkHead";
 import { SubmissionRehearsal, type SubmissionRehearsalProps } from "./submission-rehearsal/SubmissionRehearsal";
 import { BelowBar } from "./layout-prefs/below-bar";
-import type { LeftSections } from "./layout-prefs/LeftPanel";
+import { SheetChapterAction, type LeftSections } from "./layout-prefs/LeftPanel";
 import { WorkPrintExport, type RenderPdf } from "./print-export/docx-download/WorkPrintExport";
-import { PRINT_PREVIEW_EVENT } from "./print-export/print-event";
+import { offerPrintPreview, PRINT_PREVIEW_EVENT } from "./print-export/print-event";
 import { TriggerPopover } from "./triggers/TriggerPopover";
 import { CoverCardMount } from "./pages/cover-card-mount";
 
@@ -59,6 +64,7 @@ export type ToolbarSlot = (ctx: {
   workPartsKey: string; assignmentId: string; documentId: string; footnoteDialog?: FootnoteDialogComponent;
   /** The server-confirmed schema version of the work; footnotes open only for 3. */
   confirmedWorkSchemaVersion?: number;
+  underlineAvailable?: boolean;
   trailingTools: ReactNode;
   openHelp: (view: EditorHelpView) => void;
   openCommands: () => void;
@@ -98,7 +104,7 @@ export type HostSections = {
 
 export type OpenRead =
   | { readonly kind: "opening" }
-  | { readonly kind: "ready"; readonly documentId: string; readonly scope: string; readonly session: SessionMark; readonly schemaVersion?: number;
+  | { readonly kind: "ready"; readonly documentId: string; readonly scope: string; readonly session: SessionMark; readonly schemaVersion?: number; readonly underlineAvailable?: true;
     /** ED-22 (NF2-P26): the server's minute of the last signed save, said while another tab holds the work. */
     readonly lastSignedAt?: string }
   /** ED-01b: the cause of a failed open, said with its one way out. */
@@ -111,6 +117,7 @@ export function openReadOf(outcome: OpenOutcome, scope: string, session: Session
   switch (outcome.status) {
     case "opened":
       return { kind: "ready", documentId: outcome.work.documentId, scope, session,
+        ...(outcome.underlineAvailable ? { underlineAvailable: true as const } : {}),
         ...(outcome.work.schemaVersion === undefined ? {} : { schemaVersion: outcome.work.schemaVersion }),
         ...(outcome.work.lastSignedAt === undefined ? {} : { lastSignedAt: outcome.work.lastSignedAt }) };
     case "unauthenticated":
@@ -180,6 +187,8 @@ function Note({ read, assignmentId, base, onRetry }: {
 
 export default function EditorPageWork({
   assignmentId,
+  noticeAcknowledged = false,
+  publishHeld = false,
   base = "",
   course,
   title,
@@ -190,6 +199,8 @@ export default function EditorPageWork({
   renderPdf,
   statusExtra,
   statusTrailing,
+  statusZoom,
+  statusProfile,
   useSupplements,
   triggers,
   literature,
@@ -199,7 +210,15 @@ export default function EditorPageWork({
   toolbar,
   startContent,
 }: {
+  /** STUD-3: the host's text size control; given, the status bar is the student package's (see StatusBar `zoom`). */
+  statusZoom?: ReactNode;
+  /** STUD-3: the faculty's short name for the package bar's "<profile> Lekta" label. */
+  statusProfile?: string | null;
   assignmentId: string;
+  /** Only the current assignment's server-confirmed acknowledgment permits publishing. */
+  noticeAcknowledged?: boolean;
+  /** A host showing a teacher preview in this same editor must pause the publisher. */
+  publishHeld?: boolean;
   /** F4-V17-R01: the blocks a work with no stored text starts with (the faculty template's skeleton); null for none. */
   startContent?: (assignmentId: string) => Promise<readonly unknown[] | null>;
   /** The host's base path, for the links of a failed open (ED-01b); "" at the root. */
@@ -255,10 +274,11 @@ export default function EditorPageWork({
       <SessionObserver tag={read.session.tag} at={read.session.at} />
       {/* The confirmed schema version is part of the key: another version mounts a new sheet (PIL-K-SHEMA-V3). */}
       <LocalDocumentProvider key={`${read.session.tag}:${read.scope}:${read.documentId}:${read.schemaVersion ?? ""}`} scope={read.scope} documentId={read.documentId} assignmentId={assignmentId} session={read.session} schemaVersion={read.schemaVersion}
+        livePublish={noticeAcknowledged} publishHeld={publishHeld}
         startContent={startContent ? () => startContent(assignmentId) : undefined}>
         <WorkSurface course={course} title={title} topBar={topBar} headerNote={headerNote} length={length}
-          assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
-          statusExtra={statusExtra} statusTrailing={statusTrailing} useSupplements={useSupplements} />
+          assignmentId={assignmentId} documentId={read.documentId} scope={read.scope} session={read.session} schemaVersion={read.schemaVersion} underlineAvailable={read.underlineAvailable === true} lastSignedAt={read.lastSignedAt} saveSummary={Boolean(sessionControls)} renderPdf={renderPdf} hostSections={hostSections} leftSections={leftSections} footnoteDialog={footnoteDialog} toolbar={toolbar} triggers={triggers} literature={literature}
+          statusExtra={statusExtra} statusTrailing={statusTrailing} statusZoom={statusZoom} statusProfile={statusProfile} useSupplements={useSupplements} />
         {sessionControls?.(read)}
       </LocalDocumentProvider>
     </>
@@ -267,7 +287,9 @@ export default function EditorPageWork({
 
 const noSupplements = (): SubmissionRehearsalProps["supplements"] => undefined;
 
-function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, useSupplements }: {
+function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, documentId, scope, session, schemaVersion, underlineAvailable, lastSignedAt, saveSummary, renderPdf, hostSections, leftSections, footnoteDialog, toolbar, triggers, literature, statusExtra, statusTrailing, statusZoom, statusProfile, useSupplements }: {
+  statusZoom?: ReactNode;
+  statusProfile?: string | null;
   course: string;
   title: string;
   topBar?: ReactNode;
@@ -278,6 +300,7 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   scope: string;
   session: SessionMark;
   schemaVersion?: number;
+  underlineAvailable: boolean;
   lastSignedAt?: string;
   saveSummary: boolean;
   renderPdf?: RenderPdf;
@@ -300,6 +323,37 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   const useRows = useSupplements ?? noSupplements;
   const supplements = useRows();
   const [printOpen, setPrintOpen] = useState(false);
+  const [reading, setReading] = useState(false);
+  // ED-MENTOR-POGLED: the sample's role switch (engine.js toggleRole). Off when a work opens and when it closes (engine.js:17).
+  const mentor = useMentorView();
+  useEffect(() => { setMentorView(false); return () => setMentorView(false); }, [documentId]);
+  useEffect(() => {
+    if (!mentor) return;
+    setReading(false);
+    // tab='mentor', filter='open': the right panel turns to the Mentor tab, which shows its open topics.
+    requestPanel("comments");
+  }, [mentor]);
+  const locked = reading || mentor;
+  // A temporary ProseMirror veto leaves the provider in charge of the lock, session and submission.
+  // Removing the veto never enables a sheet the provider has made read-only.
+  useEffect(() => {
+    if (!locked || !editor || editor.isDestroyed) return;
+    const key = new PluginKey("studentReading");
+    editor.commands.blur();
+    editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
+    const leave = (event: KeyboardEvent) => {
+      // ED-OGL-15: one step per Esc, focus mode before reading (sample app.js:212), whichever listener runs first.
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('dialog[open], [role=dialog], [role=menu], [data-focus="true"]')) {
+        setReading(false);
+        setMentorView(false);
+      }
+    };
+    document.addEventListener("keydown", leave);
+    return () => {
+      document.removeEventListener("keydown", leave);
+      if (!editor.isDestroyed) editor.unregisterPlugin(key);
+    };
+  }, [editor, locked]);
   const signedOut = useLocalSignedOut();
   const submitted = useLocalSubmitted();
   // ED-06: "Izvezi ▾ → Pregled ispisa" opens this page's print preview.
@@ -307,7 +361,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     if (signedOut) return;
     const asked = (event: Event) => { event.preventDefault(); setPrintOpen(true); };
     document.addEventListener(PRINT_PREVIEW_EVENT, asked);
-    return () => document.removeEventListener(PRINT_PREVIEW_EVENT, asked);
+    const withdraw = offerPrintPreview();
+    return () => { withdraw(); document.removeEventListener(PRINT_PREVIEW_EVENT, asked); };
   }, [signedOut]);
   const ctx: HostSectionContext = { editor, assignmentId, documentId, session, submitted, signedOut, scope };
   const { phase, state, receiptVerified } = useLocalSaveRead();
@@ -320,12 +375,23 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
   // ED-CIJELI B42: the Upute group opens the Pomoc dialog (writing view) through a request.
   useHelpViewRequest(setView);
   const [guideTarget, setGuideTarget] = useState<HTMLDivElement | null>(null);
+  // With immediatelyRender: false, TipTap attaches after the first commit.
+  // Keep the opening sheet for that commit instead of mounting the panels,
+  // toolbar and dialogs twice, first with a missing editor.
+  if (!editor && phase === "loading") {
+    return (
+      <EditorPage course={course} title={title} topBar={topBar} banner={headerNote} status={<StatusBar save={null} length={length} />}>
+        <SheetNote>{t.workspace.openLoading}</SheetNote>
+      </EditorPage>
+    );
+  }
   const workPartsKey = `ductura.editor.work-parts:${JSON.stringify([scope, documentId])}`;
   const trailingTools = <>
-    <EditorHelpMenu onSelect={setView} guideTarget={guideTarget} />
+    <EditorHelpMenu onSelect={setView} />
     {!signedOut && <WorkPrintExport documentId={documentId} title={title} course={course} renderPdf={renderPdf} open={printOpen} onOpenChange={setPrintOpen} overlayTarget={guideTarget} />}
   </>;
   return (
+    <ReadingSlot.Provider value={editor && !signedOut ? { active: reading, change: setReading } : null}>
     <EditorPanelLayout title={title} aboveTitle={hostSections?.sheetTop?.(ctx)} headerNote={headerNote} focusInTools={Boolean(toolbar)} toolsInHeader={Boolean(toolbar && topBar)} leftSections={typeof leftSections === "function" ? leftSections({ documentId }) : leftSections}
       header={<>
         <a className={editorLayoutStyles.skipEditor} href="#tekst-rada" onClick={(event) => {
@@ -335,23 +401,27 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
         }}>Preskoči na tekst rada</a>
         {topBar ?? <p>{course} / {title}</p>}
       </>}
-      tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <div className={helpStyles.toolbar} data-student-tools="">
-        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, openHelp: setView, openCommands,
+      tools={toolbar ? <EditorCommands>{(commandTrigger, openCommands) => <>
+        {reading && <button className={editorLayoutStyles.resume} type="button" onClick={() => setReading(false)}>Zatvori čitanje</button>}
+        <div className={helpStyles.toolbar} data-student-tools="" hidden={reading} inert={locked}>
+        {toolbar({ workPartsKey, assignmentId, documentId, footnoteDialog, confirmedWorkSchemaVersion: schemaVersion, underlineAvailable, openHelp: setView, openCommands,
           trailingTools: <>{trailingTools}{commandTrigger}</> })}
         <BelowBar><div ref={setGuideTarget} style={{ display: "contents" }} /></BelowBar>
-      </div>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
+      </div></>}</EditorCommands> : <EditorCommands><div className={helpStyles.toolbar}>
         <EditorToolbar footnoteDialog={footnoteDialog} workPartsKey={workPartsKey} confirmedWorkSchemaVersion={schemaVersion} />
         {trailingTools}
       </div></EditorCommands>}
       status={<StatusBarLive evidence length={length} online={saveSummary ? online : undefined} pending={pending} liveWords={Boolean(statusExtra)}
         onRecorded={() => setView("recorded")}
+        zoom={statusZoom} profile={statusProfile}
         trailing={submitted || signedOut ? null : statusTrailing}>{statusExtra}</StatusBarLive>}
       rightSections={{ sources: literature ? <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} bibliography={false}>{literature({ documentId })}</EditorSourceProofs> : <EditorSourceProofs assignmentId={assignmentId} documentId={documentId} />,
         comments: hostSections?.comments ? hostSections.comments(ctx) : <CommentPanel documentId={documentId} session={session} />,
         review: hostSections?.review?.(ctx),
         assistant: hostSections?.assistant ? hostSections.assistant(ctx) : <AssistantComingSoonCard />,
         footer: hostSections?.footer?.(ctx), hints: hostSections?.hints?.(ctx) }}
-      renderWork={(closeDrawer) => <>
+      renderWork={(closeDrawer) => phase === "loading" ? <SheetNote>{t.workspace.openLoading}</SheetNote> : <>
+        <WorkHead assignmentId={assignmentId} title={title} readOnly={submitted || signedOut} />
         {!signedOut && <SubmissionRehearsal editor={editor} assignmentId={assignmentId} documentId={documentId}
           sessionTag={session.tag} session={session} onJumpToDocument={closeDrawer}
           supplements={supplements} onPrintPreview={() => setPrintOpen(true)} />}
@@ -366,11 +436,13 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
       <span id="tekst-rada" tabIndex={-1} />
       <LocalEditor lastSignedAt={lastSignedAt} />
       {hostSections?.sheetBottom?.(ctx)}
+      {!submitted && !signedOut && !locked && <SheetChapterAction />}
       {triggers ? triggers({ documentId }) : <TriggerPopover editor={editor} />}
       <EditorHelpDialogs view={view} onClose={() => setView(null)} help={help} documentId={documentId} assignmentId={assignmentId}
         fresh={phase === "ready" && editor?.isEmpty}
         notice={{ course, title, length: length?.range ?? undefined, instructions: hostSections?.instructions?.(ctx) ?? null }} />
     </EditorPanelLayout>
+    </ReadingSlot.Provider>
   );
 }
 
@@ -388,3 +460,5 @@ function useReconnected(online: boolean, pending: number | null, settled: boolea
   }, [online, pending, settled, shown]);
   return shown;
 }
+
+

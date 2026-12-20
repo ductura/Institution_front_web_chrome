@@ -38,10 +38,10 @@ test("the preview can retry and DOCX downloads the file returned by the client",
     ? route.fulfill({ status: 503 })
     : route.fulfill({ contentType: "application/pdf", body: onePagePdf() }));
   await page.route((url) => url.pathname + url.search === docxPath, (route) => ++downloads === 1
-    ? route.fulfill({ contentType: "text/html", body: "<p>Izmišljena pogreška</p>" })
+    ? route.fulfill({ contentType: "text/html", body: "<p>Ogledna pogreška</p>" })
     : route.fulfill({
       contentType: docxType, headers: { "X-Export-Snapshot-Sha256": snapshotSha256 },
-      body: "Izmišljeni seminarski rad",
+      body: "Ogledni seminarski rad",
     }));
 
   await page.setViewportSize({ width: 360, height: 750 });
@@ -63,8 +63,8 @@ test("the preview can retry and DOCX downloads the file returned by the client",
   const downloadPromise = page.waitForEvent("download");
   await word.click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("Izmišljeni rad.docx");
-  expect(await readFile(await download.path(), "utf8")).toBe("Izmišljeni seminarski rad");
+  expect(download.suggestedFilename()).toBe("Ogledni rad.docx");
+  expect(await readFile(await download.path(), "utf8")).toBe("Ogledni seminarski rad");
   await expect(dialog.getByRole("status")).toHaveText("Otisak izvoza: 1234567890ab…");
   const previewUrl = await preview.getAttribute("src");
   await dialog.getByRole("button", { name: "Zatvori" }).click();

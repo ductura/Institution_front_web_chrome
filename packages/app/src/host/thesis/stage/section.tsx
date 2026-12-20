@@ -9,9 +9,11 @@ import { createApi, goToSignIn } from "@/client/api";
 import { Button, Select, TextField } from "@ductura/ui";
 
 import type { SectionRead, SectionViewProps, ThesisSectionDef } from "../model";
+import { useRegion } from "../../settings/region/use-region";
 import { checkStage, fieldOf, formatDefense, STAGES, stepsOf, type Stage, type StageView } from "./model";
 import { stageHr as t } from "./messages.hr";
 import { readStage, writeStage } from "./read";
+import { RepositorySection } from "./repository";
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -27,6 +29,7 @@ export async function readSection(documentId: string, call: Api = defaultCall())
 const FAILURE = { invalid: t.errors.invalid, forbidden: t.errors.forbidden, notFound: t.errors.notFound, unknown: t.errors.unknown } as const;
 
 export function StageSection({ documentId, role, value, reload, call = defaultCall }: SectionViewProps<StageView> & { call?: () => Api }) {
+  const region = useRegion("hr");
   const [shown, setShown] = useState<StageView>(value);
   const [stage, setStage] = useState<Stage>(value.stage);
   const [local, setLocal] = useState(fieldOf(value.defenseAt));
@@ -57,7 +60,7 @@ export function StageSection({ documentId, role, value, reload, call = defaultCa
     }
   }
 
-  const when = formatDefense(shown.defenseAt);
+  const when = formatDefense(shown.defenseAt, region);
   return (
     <div>
       {shown.stage === "none" ? <p>{t.stageNone}</p> : null}
@@ -80,6 +83,7 @@ export function StageSection({ documentId, role, value, reload, call = defaultCa
         </form>
       ) : <p>{t.studentNote}</p>}
       {note !== null ? <p role={note.tone === "alert" ? "alert" : "status"}>{note.text}</p> : null}
+      {role === "student" && shown.stage === "defended" ? <RepositorySection documentId={documentId} /> : null}
     </div>
   );
 }

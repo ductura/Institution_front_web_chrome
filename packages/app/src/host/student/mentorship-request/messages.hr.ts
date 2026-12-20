@@ -58,3 +58,5 @@ export const mentorshipRequestText = {
   retarget: "Zatraži drugog mentora",
   retargetNote: "Odaberite drugog nastavnika i pošaljite zahtjev.",
 } as const;
+
+export const refreshRequests = "Osvježi popis zahtjeva";

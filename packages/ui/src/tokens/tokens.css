@@ -8,6 +8,88 @@
 @import "../styles/prototip-raspored.css";
 
 /*
+ * TEMA-1: the sign-in screen (#prijava-kartica) and the public home page
+ * (#pocetna-naslov) carry the frame switch, so the light theme reaches them
+ * too. globals.css (byte for byte the Ductus source) still leaves them out of
+ * its light rule; this repeats that rule's values for them. tokens.test.ts
+ * checks that the two blocks stay the same.
+ */
+:root[data-theme="light"]:has(#prijava-kartica, #pocetna-naslov) {
+  --ground: #f3f2ee;
+  --chrome: #faf9f6;
+  --raised: #faf9f6;
+  --hover: #ecebe5;
+  --selected: #ecebe5;
+  --rule: #cfccc4;
+  --rule-2: #e2e0d9;
+  --well: #ecebe5;
+  --ink: #242422;
+  --ink-2: #55534d;
+  --ink-3: #5c5a54;
+  --accent: #806529;
+  --accent-ink: #fcfbf8;
+  --accent-soft: #efe9dc;
+  --warn: #7a5420;
+  --synced: #355b81;
+  --sheet: #fcfbf8;
+  --ink-muted: #5c5a54;
+  --accent-hover: #6b5420;
+  --error: #9c3f33;
+  --warn-soft: #f3e6cf;
+  --synced-soft: #e3edf6;
+  --cmt: #7a5420;
+  --cmt-ink: #7a5420;
+  --cmt-bg: #e9c58b40;
+  --card: #fcfbf8;
+  --raised-rule: #85827a;
+  --link-rule: #8a7550;
+  --field: #fcfbf8;
+  --field-rule: #85827a;
+  --field-placeholder: #5c5a54;
+  --error-soft: #f7e4dd;
+  --p-internal: #4a6fa5;
+  --p-unknown: #6e6a62;
+  --p-template: #9a9488;
+  --p-ai: #8a6a2f;
+  --lift: 0 1px 1px #0001, 0 12px 34px -10px #0002;
+  color-scheme: light;
+}
+
+/*
+ * DIZ-KONTRAST-MORE: higher contrast is a browser setting kept before sign-in,
+ * so it reaches the sign-in and public home screens too, in both frames.
+ * prototype.css leaves them out of its two rules; these repeat those rules'
+ * values for them, after the light rule above so they win at equal
+ * specificity. tokens.test.ts checks that the blocks stay the same.
+ */
+:root[data-display-contrast="more"]:has(#prijava-kartica, #pocetna-naslov) {
+  --ink-2: var(--ink);
+  --ink-3: var(--ink);
+  --ink-muted: var(--ink);
+  --field-placeholder: var(--ink-2);
+  --rule: #b3aea3;
+  --rule-2: #8c887f;
+  --field-rule: #c9c5bb;
+  --raised-rule: #c9c5bb;
+  --link-rule: currentColor;
+  --glass-fill: linear-gradient(transparent, transparent);
+  --glass-blur: none;
+  --glass-scrim-blur: none;
+  --glass-bar: var(--chrome);
+  --glass-panel: var(--chrome);
+  --glass-raised: var(--raised);
+  --glass-card: var(--card);
+  --ambient: linear-gradient(transparent, transparent);
+}
+
+:root[data-theme="light"][data-display-contrast="more"]:has(#prijava-kartica, #pocetna-naslov) {
+  --rule: #85827a;
+  --rule-2: #a19d94;
+  --field-rule: #55534d;
+  --raised-rule: #55534d;
+}
+
+/*
  * Error text follows the sheet, never the shell (WCAG 1.4.3 on the paper).
  * Without these, a light sheet inside the dark shell inherits the dark
  * shell's light --error (#f0a08f) and the alert text falls below 4.5:1.

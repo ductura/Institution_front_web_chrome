@@ -7,11 +7,11 @@ const PATH = `/student/radni-prostor/${ID}/predaja`;
 
 async function student(page: Page, workState: "not_started" | "in_progress" | "submitted", noticeFirst = false) {
   await page.route("**/api/v1/me", (route) => route.fulfill({
-    json: { role: "student", institution: { displayName: "Izmišljeni fakultet" } },
+    json: { role: "student", institution: { displayName: "Ogledni fakultet" } },
   }));
   await page.route("**/api/v1/student/assignments", (route) => route.fulfill({
-    json: { courses: [{ id: COURSE, name: "Izmišljeni kolegij", assignments: [
-      { id: ID, title: "Izmišljeni esej o pčelarstvu", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst },
+    json: { courses: [{ id: COURSE, name: "Ogledni kolegij", assignments: [
+      { id: ID, title: "Ogledni esej o pčelarstvu", dueAt: "2099-12-15T22:59:00.000Z", noticeFirst },
     ] }] },
   }));
   await page.route("**/api/v1/student/assignment-work", (route) => route.fulfill({

@@ -28,7 +28,7 @@
  *   (`commitRouteFor`); every other segment goes where it always went.
  */
 
-import { REVISION_ZERO_V4_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
+import { REVISION_ZERO_V4_SHA256, REVISION_ZERO_V5_SHA256 } from "../../packages/editor-core/src/document/document/revision-zero";
 import { MAX_DOCUMENT_SNAPSHOT_BYTES } from "../../packages/editor-core/src/document/document/snapshot";
 import { exceedsEvidenceSegmentLimit } from "../../packages/editor-core/src/document/forensics/evidence-chain-v2";
 import { isReceiptClientTransactionId } from "../../packages/editor-core/src/document/forensics/evidence-receipt";
@@ -43,7 +43,7 @@ import {
 import { parseCommitOutcome } from "../../packages/editor-core/src/serverSync/contract";
 import type { DrainOutcome, SignedCommitReceiptVerifier } from "../../packages/editor-core/src/sync/drain";
 
-import { createApi, errorBody, RESPONSES, type ApiOptions, type ProtocolVersion } from "./api";
+import { browserTransport, createApi, errorBody, RESPONSES, type ApiOptions, type ProtocolVersion } from "./api";
 import { matchesSchema, type Schema } from "./schema-check";
 
 /**
@@ -77,7 +77,7 @@ export type OpenedWork = {
    * when the server did not state it. 4 only for a text work the server
    * confirmed as v4 with the v4 revision zero hash (KR-V4-WEB, `workSchemaVersion`).
    */
-  schemaVersion?: 1 | 2 | 3 | 4;
+  schemaVersion?: 1 | 2 | 3 | 4 | 5;
   /** The server's hash of the work's revision zero; a v3 work at a later revision is verified with it (PIL-K-SPREMANJE-V3). */
   revisionZeroHash?: string;
   /** WEB-V13-DNEVNIK-SINKRONIZACIJA: "slides" when the work is a slides work by `workKind ?? documentKind ?? "text"`; absent otherwise. */
@@ -87,7 +87,7 @@ export type OpenedWork = {
 };
 
 export type OpenOutcome =
-  | { status: "opened"; work: OpenedWork }
+  | { status: "opened"; work: OpenedWork; underlineAvailable?: true }
   /** Not signed in, no such work for this person, notice not acknowledged (F-7). */
   | { status: "unauthenticated" | "not_found" | "not_accepting" }
   /** The app is older than the server's protocol: reload it. */
@@ -155,7 +155,11 @@ export function encodeBase64(bytes: Uint8Array): string {
 export function decodeBase64(text: unknown): Uint8Array | null {
   if (typeof text !== "string" || !BASE64.test(text)) return null;
   try {
-    const bytes = Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    // atob returns one code unit per byte. Copy directly to avoid a string iterator
+    // and callback allocating work for every byte of a long document.
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
     return encodeBase64(bytes) === text ? bytes : null;
   } catch {
     return null;
@@ -321,11 +325,16 @@ function kindOfOpened(value: { workKind?: unknown; documentKind?: unknown }): un
  * `schemaVersion` (which never says 4) and the v4 revision zero hash; any
  * other answer with 4 is refused, as every answer with 4 was before.
  */
-function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | undefined | "refused" {
+function confirmedSchemaVersion(value: Record<string, unknown>): 1 | 2 | 3 | 4 | 5 | undefined | "refused" {
   const { schemaVersion, workSchemaVersion } = value;
   if (workSchemaVersion === 4) {
     return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V4_SHA256 &&
       kindOfOpened(value) === "text" ? 4 : "refused";
+  }
+  // ED-OGL-POPISI: 5 in the same way, only with the v5 revision zero; the server issues no v5 work yet.
+  if (workSchemaVersion === 5) {
+    return schemaVersion === undefined && value.revisionZeroHash === REVISION_ZERO_V5_SHA256 &&
+      kindOfOpened(value) === "text" ? 5 : "refused";
   }
   if (workSchemaVersion !== undefined && workSchemaVersion !== schemaVersion) return "refused";
   return schemaVersion === 1 || schemaVersion === 2 || schemaVersion === 3 ? schemaVersion : undefined;
@@ -373,16 +382,26 @@ export function openedWorkFrom(value: unknown): OpenedWork | null {
 export async function openWork(
   assignmentId: string, fetchImpl?: FetchLike, options: { start?: boolean } = {},
 ): Promise<OpenOutcome> {
+  // A capability belongs only to this online open, never to the offline journal.
+  let underline = false;
+  const transport: FetchLike = async (url, init) => {
+    const response = await (fetchImpl ?? browserTransport)(url, init);
+    underline = response.headers.get("ductura-underline") === "v4";
+    return response;
+  };
   const answer = await send(
     "evidence.open.post", options.start === true ? { assignmentId, start: true } : { assignmentId },
-    fetchImpl, DUCTUS_PROTOCOL_VERSION,
+    transport, DUCTUS_PROTOCOL_VERSION,
   );
   if (answer === "lost" || (typeof answer !== "string" && answer.http === 0)) return { status: "unavailable", offline: true };
   if (typeof answer === "string") return { status: "unavailable" };
   const status = isObject(answer.body) ? answer.body.status : undefined;
   if (answer.http === 200) {
     const work = openedWorkFrom(answer.body);
-    return work ? { status: "opened", work } : { status: "unavailable" };
+    if (!work) return { status: "unavailable" };
+    return underline && (work.schemaVersion === 4 || work.schemaVersion === 5) && !work.submitted
+      ? { status: "opened", work, underlineAvailable: true }
+      : { status: "opened", work };
   }
   if (answer.http === 401 && status === "unauthenticated") return { status };
   if (answer.http === 404 && status === "not_found") return { status };

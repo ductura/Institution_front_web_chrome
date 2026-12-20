@@ -6,7 +6,7 @@ type Answer = { ok: true; status: number; body: unknown } | { ok: false; status:
 // The test double stands where createApi() stands; it answers by operation.
 const api = (answer: Answer) => vi.fn(async () => answer) as never;
 const fail = (status: number, code: string): Answer => ({ ok: false, status, code });
-const ENTRY = { date: "2026-04-10", hours: 2, text: "Izmišljeni zapis" } as const;
+const ENTRY = { date: "2026-04-10", hours: 2, text: "Ogledni zapis" } as const;
 
 describe("readPlacements", () => {
   it("returns the practices of the answer", async () => {

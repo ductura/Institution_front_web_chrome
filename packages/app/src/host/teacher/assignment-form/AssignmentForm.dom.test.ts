@@ -18,7 +18,7 @@ vi.mock("../assignment-facts/publish-recovery", async (importOriginal) => ({
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 afterEach(() => sessionStorage.clear());
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
-const course = { id: "c1", name: "Izmišljeni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
+const course = { id: "c1", name: "Ogledni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" } as const;
 const groups = { kind: "ready", groups: [{ id: "g1", name: "Grupa A" }, { id: "g2", name: "Grupa B" }] } as const;
 
 describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
@@ -42,11 +42,53 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
   const box = (name: string, value: string) => document.querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!;
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
   const fillBasics = async (host: HTMLElement) => {
-    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Izmišljeni seminar");
+    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Ogledni seminar");
     const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     await typeInto(when[0]!, "2027-01-10T10:00");
     await typeInto(when[1]!, "2027-01-30T16:00");
   };
+
+  it("previews edits and Zagreb time without publishing, and notifies the course picker only after a manual edit", async () => {
+    const publish = vi.fn();
+    const onPhaseChange = vi.fn();
+    const onDirtyChange = vi.fn();
+    const host = await mount({ publish, onPhaseChange, onDirtyChange, loadGroups: async () => groups });
+    const sample = () => host.querySelector('[data-testid="assignment-sample"]')!;
+    expect(sample().textContent).toContain("Rok nije određen");
+    expect(onDirtyChange).not.toHaveBeenCalled();
+    await click(box("pr-late", "no"));
+    expect(onDirtyChange).toHaveBeenCalledWith(true);
+    expect(sample().textContent).toContain("Nakon roka ne možete predati rad.");
+    await fillBasics(host);
+    const words = host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]');
+    await typeInto(words[0]!, "400");
+    await typeInto(words[1]!, "650");
+    expect(sample().textContent).toContain("400–650 riječi");
+    expect(sample().textContent).toContain("30.01.2027. u 16:00");
+    await click(button(f.review));
+    expect(sample().textContent).toContain("Ogledni seminar");
+    expect(onPhaseChange).toHaveBeenLastCalledWith("review");
+    await click(button(f.backToForm));
+    expect(onPhaseChange).toHaveBeenLastCalledWith("form");
+    expect(sample().textContent).toContain("400–650 riječi");
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("opens a folded panel if its declaration question blocks review", async () => {
+    const host = await mount({ loadGroups: async () => groups });
+    await fillBasics(host);
+    const field = host.querySelector<HTMLTextAreaElement>('textarea[name="zs-question"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "x".repeat(501));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const panel = field.closest("details")!;
+    panel.open = false;
+    await click(button(f.review));
+    expect(panel.open).toBe(true);
+    expect(document.activeElement).toBe(field);
+    expect(host.querySelector("#po-h2")).toBeNull();
+  });
 
   it("sends the narrowed groups, summary-only and no outside tools, then sets the changed switches", async () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
@@ -134,7 +176,7 @@ describe("AssignmentForm publish outcome (F4-NAS-R13, NAS-19)", () => {
     root = createRoot(host);
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(AssignmentForm, { course, loadGroups: async () => ({ kind: "ready", groups: [] }), setRules: async () => [], ...props } as never))); });
     const set = async (el: HTMLInputElement, value: string) => { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); }); };
-    await set([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Izmišljeni seminar");
+    await set([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Ogledni seminar");
     const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     await set(when[0]!, "2027-01-10T10:00");
     await set(when[1]!, "2027-01-30T16:00");
@@ -197,7 +239,7 @@ describe("AssignmentForm rubric (WEB-V17-RUBRIC-FORM)", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(AssignmentForm, { course, loadGroups: async () => ({ kind: "ready", groups: [] }), ...props } as never))); });
-    await type([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Izmišljeni seminar");
+    await type([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Ogledni seminar");
     const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     await type(when[0]!, "2027-01-10T10:00");
     await type(when[1]!, "2027-01-30T16:00");
@@ -250,7 +292,7 @@ describe("AssignmentForm rubric take-over guards", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   const ok = (body: unknown) => ({ ok: true, status: 200, body });
-  const COURSES = { courses: [{ id: "c1", name: "Izmišljeni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", assignments: [{ id: "b2", title: "Drugi zadatak" }] }] };
+  const COURSES = { courses: [{ id: "c1", name: "Ogledni kolegij", academicYear: "2026/2027", aiPolicy: "prohibited", assignments: [{ id: "b2", title: "Drugi zadatak" }] }] };
   const source = { version: 2, criteria: [{ id: "src", title: "Iz drugog", levels: [1, 2, 3].map((n) => ({ label: `R ${n}`, descriptor: "" })) }] };
   const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === label)!;
   const typeInto = async (el: HTMLInputElement, value: string) => {
@@ -270,7 +312,7 @@ describe("AssignmentForm rubric take-over guards", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(AssignmentForm, { course, publish, setRules: async () => [], setRubricFor: async () => "none", loadGroups: async () => ({ kind: "ready", groups: [] }), rubricClient, ...extra } as never))); });
-    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Izmišljeni seminar");
+    await typeInto([...host.querySelectorAll("input")].find((i) => i.maxLength === 160)!, "Ogledni seminar");
     const when = host.querySelectorAll<HTMLInputElement>('input[type="datetime-local"]');
     await typeInto(when[0]!, "2027-01-10T10:00");
     await typeInto(when[1]!, "2027-01-30T16:00");

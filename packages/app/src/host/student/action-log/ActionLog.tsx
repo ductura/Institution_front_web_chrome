@@ -53,13 +53,13 @@ export default function ActionLog({ here }: { here: string }) {
 
   const rows = state.kind === "ready" ? rowsOf(state.entries) : [];
   return (
-    <section aria-labelledby="action-log-title" className={css.section}>
+    <section aria-labelledby="action-log-title" className={`${css.section} ${css.log}`}>
       <h2 id="action-log-title">{t.title}</h2>
       <p className={css.lede}>{t.lead}</p>
       {state.kind === "loading" ? <PageState kind="loading" label={t.loading} lines={2} /> : null}
       {state.kind === "signedOut" ? <p role="alert" className={css.notice}>{t.signedOut}</p> : null}
       {state.kind === "unavailable" ? <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={() => setAttempt((x) => x + 1)} /> : null}
-      {state.kind === "ready" && rows.length === 0 ? <PageState kind="empty" text={t.empty} /> : null}
+      {state.kind === "ready" && rows.length === 0 ? <p className={css.logEmpty}>{t.empty}</p> : null}
       {state.kind === "ready" && rows.length > 0 ? (
         <Card title={t.range}>
           <table aria-label={t.table}>

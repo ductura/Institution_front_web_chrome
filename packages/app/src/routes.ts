@@ -5,8 +5,13 @@ import { HOW_IT_WORKS_HREF, homeHref, navFor, type NavBar, type ShellRole } from
 import { messagesHr as t } from "../../../locales/hr.ts";
 import { consultationMessages } from "../../../src/components/teacher/consultation-records/messages.hr.ts";
 import { coverageMessages } from "./host/lekta/coverage/messages.hr.ts";
+import { teacherImportMessages } from "./host/admin/isvu/teacher-import/messages.hr.ts";
 import { mentorWorkloadMessages } from "./host/admin/mentor-workload/messages.hr.ts";
+import { thesisReportMessages } from "./host/admin/thesis-overview/report/messages.hr.ts";
+import { izvjestajMessages } from "./host/lekta/izvjestaj/messages.hr.ts";
 import { izvoriMessages } from "./host/lekta/izvori/messages.hr.ts";
+import { popravakMessages } from "./host/lekta/popravak/messages.hr.ts";
+import { povijestMessages } from "./host/lekta/povijest/messages.hr.ts";
 import { n11Messages } from "./host/teacher/n11/messages.hr.ts";
 import { interviewMessages } from "./host/teacher/interview/messages.hr.ts";
 import { n10Messages } from "./host/teacher/n10/messages.hr.ts";
@@ -17,6 +22,7 @@ import type { SessionRole } from "../../../src/client/api.ts";
 import { BASE, type Base } from "./bases";
 import { studentDataExportMessages } from "./host/institution/student-data-export/messages.hr";
 import { studentDataDownloadMessages } from "./host/public/student-data-download/messages.hr";
+import { archiveText } from "./host/student/portfolio/archive-messages.hr";
 import { publicVerificationHr } from "../../../src/components/public-verification/messages.hr.ts";
 import { VERIFY_PATH } from "./host/public/verify/model";
 import { courseStudentsMessages } from "./host/teacher/n04/messages.hr";
@@ -33,39 +39,56 @@ import { submissionsMessages } from "./host/teacher/submissions/messages.hr";
 import { accessDeniedHr, pageLabelsHr, profileHr } from "./i18n/messages.hr";
 import { originText } from "./host/teacher/provenance/origin-messages.hr";
 import { interviewMessages as studentInterviewText } from "./host/student/interview/messages.hr";
+import { feedbackHistoryText } from "./host/student/feedback-history/messages.hr";
+import { announcementMessages } from "./host/institution/announcements/messages.hr";
 import { usageMessages } from "./host/institution/usage-metrics/messages.hr";
+import { workAccessMessages } from "./host/institution/work-access/messages.hr";
 import { facultySettingsMessages } from "./host/admin/faculty-settings/messages.hr";
 import { courseOpeningsMessages } from "./host/admin/course-openings/messages.hr";
+import { MESSAGES_HR as examTermsMessages } from "./host/admin/faculty-exam-terms/model";
+import { newYearMessages } from "./host/admin/new-year/messages.hr";
 import { myRightsMessages } from "./host/public/my-rights/messages.hr";
+import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/messages.hr";
+import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { INFRASTRUCTURE, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, CONSOLE_LOG, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { topologyPageMessages } from "./host/operator/topology/pageMessages.hr";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
 import { guideMessages } from "./host/operator/guide/messages.hr";
+import { ADMIN_GUIDE, TEACHER_GUIDE } from "./host/help/guide";
+import { teacherGuideHr } from "./host/teacher/guide/messages.hr";
+import { adminGuideHr } from "./host/admin/guide/messages.hr";
+import { editorRepairMessages } from "./host/operator/editor-repair/messages.hr";
+import { appSwitchMessages } from "./host/operator/app-switch/messages.hr";
+import { infrastructurePermissionMessages } from "./host/operator/infrastructure-permission/messages.hr";
 import { liveSessionsMessages } from "./host/operator/sessions-live/messages.hr";
 import { healthMessages } from "./host/operator/health/messages.hr";
+import { alarmsMessages } from "./host/operator/alarms/messages.hr";
+import { institutionsMessages } from "./host/operator/institutions/messages.hr";
+import { INSTITUTIONS } from "./host/operator/institutions/path";
 import { eventsMessages } from "./host/operator/events/messages.hr";
+import { consoleLogMessages } from "./host/operator/console-log/messages.hr";
+import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
-import { teacherViewText } from "./host/student/work/teacher-view/messages.hr";
 import { reviewMessages } from "./host/teacher/work/review/messages.hr";
-import { practiceJournalText } from "./host/student/practice-journal/messages.hr";
-import { qualExportText } from "./host/student/qual-export/messages.hr";
 import { qualCodingText } from "./host/student/qual-coding/messages.hr";
-import { qualMaterialsText } from "./host/student/qual-materials/messages.hr";
-import { questionnaireText } from "./host/student/questionnaire/messages.hr";
 import { peerReviewText } from "./host/student/peer-review/messages.hr";
 import { workTeamText } from "./host/student/work-team/messages.hr";
+import { addinWordText } from "./host/student/addin-word/messages.hr";
 import { coursePageText } from "./host/student/courses/messages.hr";
 import { teacherTeamText } from "./host/teacher/work-team/messages.hr";
 import { teacherPeerReviewText } from "./host/teacher/peer-review/messages.hr";
 import { codeTestsText } from "./host/teacher/code-tests/messages.hr";
 import { analysisPageMessages } from "./host/analysis/messages.hr";
+import { SECURITY_CONTACT_PATH, securityContactPage } from "./host/legal/security-contact";
 import { INFO_PAGES } from "./host/public/pages/content.hr";
+import { rubricAnalyticsMessages } from "./host/teacher/rubric-analytics/messages.hr";
 import { isOldAddress, movedAddress, sharedMovedAddress } from "./host/addresses";
 
-export { BASES, type Base } from "./bases";
+export {  type Base } from "./bases";
 
 /** The base of every path: /aplikacija is the only prefix the app is served under (D-318). */
 export function baseOf(_pathname: string): Base {
@@ -138,7 +161,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, INFRASTRUCTURE, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, ALARMS, APP_SWITCH, CONSOLE_LOG, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -151,6 +174,15 @@ export const NETWORK_ENGINEER_START = SYSTEM_HEALTH;
  * pages); the operator gains nothing. The server still decides each read: a refusal shows as such.
  */
 export const OPERATOR_ACCOUNTS: readonly SessionRole[] = ["network_engineer", "institution_admin"];
+/** OPER-PREKIDAC: the switch of the whole application is the operator's alone (Daniel 10. 12.), not a faculty's. */
+export const APP_SWITCH_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
+/** LM-POPRAVI-ADMIN-WEB-LOGIKA: the repair switch is the application administrator's, never the faculty's administrator's; the server still refuses everyone else (403). */
+export const EDITOR_REPAIR_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
+/**
+ * OPER-INFRA-DODJELA: the permission "infrastruktura" is granted and revoked by the platform's operator alone (the
+ * server's migration: not the faculty's administrator), so the page opens for the operator's account kind only.
+ */
+export const INFRASTRUCTURE_PERMISSION_ACCOUNTS: readonly SessionRole[] = ["network_engineer"];
 /** M1.8: where a refused page leads, with the refusal ("Nemate ovlasti za ovaj prikaz"). */
 export const NO_ACCESS = "/nema-ovlasti?kind=denied";
 /** WEB-OPERATER-POCETNA: the operator's pages have no index of their own; this path forwards to the first one the account may open. */
@@ -190,11 +222,15 @@ export const PAGES: readonly Page[] = [
   { path: "/student/moji-kolegiji/[courseId]", label: coursePageText.title, kind: "pending", roles: ["student"], current: "/student/moji-kolegiji" },
   // WEB-1404: the student's request for a mentor; in the rail only for final-year students (nav.ts, Daniel 3. 12.).
   { path: "/student/zahtjev-za-mentorstvo", label: hostText.mentorshipRequest, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // NF-S-ARHIVA-WEB: "Moja arhiva", the student's own works also of closed courses; reached from the bell's retention_warning.
+  { path: "/student/moji-zadaci/arhiva", label: archiveText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // WEB-V19-DNEVNIK-STUDENT: the student's journal of a professional practice.  Entered from nav.ts (F4-V18-22-R01).
   // WEB-V19-DNEVNIK-MENTOR: the mentor's side of the journal, entered from N-16 by a link.
   { path: "/nastavnik/radovi-uz-mentora/dnevnik-prakse", label: hostText.mentorPracticeJournal, kind: "pending", roles: ["teacher"], current: "/nastavnik/radovi-uz-mentora" },
   // WEB-V19-GRUPA: the student's team on one assignment, entered from the assignment's notice by a link.
   { path: "/student/zadatak/[id]/moj-tim", label: workTeamText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
+  // PROC-DODATAK-WORD: linking one Word document to the assignment (addin-link-v1), entered from the assignment's notice by a link.
+  { path: "/student/zadatak/[id]/dokument-iz-worda", label: addinWordText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   // WEB-V19-RECENZIJA-STUDENT: the student's anonymous peer review of one assignment, entered from the assignment's notice by a link.
   { path: "/student/zadatak/[id]/recenzija-radova", label: peerReviewText.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
   { path: "/student/zadatak/[id]/recenzija-radova/primljene", label: peerReviewText.received.title, kind: "pending", roles: ["student"], current: "/student/moji-zadaci" },
@@ -221,11 +257,10 @@ export const PAGES: readonly Page[] = [
   { path: "/student/radni-prostor/[assignmentId]/dnevnik-pristupa", label: t.accessLog.context, kind: "pending", roles: ["student"] },
   { path: "/student/radni-prostor/[assignmentId]/reprodukcija", label: t.replay.titleStudent, kind: "pending", roles: ["student"] },
   // PIL-P1-SASTAV-STUDENT: the student sees the same composition as the teacher (P-1 rule 2.2).
-  // F4-EDI-R14: "Kako vidi nastavnik", the student's own work read only.
-  { path: "/student/radni-prostor/[assignmentId]/kako-vidi-nastavnik", label: teacherViewText.title, kind: "pending", roles: ["student"] },
   { path: "/student/radni-prostor/[assignmentId]/podrijetlo-teksta", label: originText.title, kind: "pending", roles: ["student"] },
   // PIL-K-RAZGOVOR: the student's side of the teacher's interview preparation (N-14, WEB-1531).
   { path: "/student/radni-prostor/[assignmentId]/razgovor-o-radu", label: studentInterviewText.pageTitle, kind: "pending", roles: ["student"] },
+  { path: "/student/radni-prostor/[assignmentId]/povratno", label: feedbackHistoryText.title, kind: "pending", roles: ["student"] },
   // FUN-NAV-KOLEGIJI-KODOVI: its own page, "Kolegiji i kodovi za upis", with its own current (the item is added to nav.ts later).
   { path: COURSE_CODES_PATH, label: courseCodesMessages.title, kind: "teacherCourseCodes", roles: ["teacher"], current: COURSE_CODES_PATH },
   // Daniel 9. 12.: the page of one course, opened from its compact card on N-01.
@@ -234,6 +269,8 @@ export const PAGES: readonly Page[] = [
   { path: "/nastavnik/moji-kolegiji/[courseId]/popis-studenata", label: courseStudentsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // FUN-GRUPA-WEB: the teacher's page of one group, reached from the course roster (N-04).
   { path: "/nastavnik/moji-kolegiji/[courseId]/grupe/[grupa]", label: groupOverviewMessages.titleFallback, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
+  // NTE-NOV-3: "Analitika rubrike" of one assignment, reached from the group overview.
+  { path: "/nastavnik/moji-kolegiji/[courseId]/rubrika/[assignmentId]", label: rubricAnalyticsMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // FUN-BANKA-WEB-STRANICA: the teacher's own comment bank, without opening a work.
   { path: "/nastavnik/banka-komentara", label: bankPageMessages.title, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   // PIL-K-ZBIRNO: the course aggregate (N-17), reached from the course roster (N-04).
@@ -277,29 +314,59 @@ export const PAGES: readonly Page[] = [
   { path: "/ustanova/postavke-fakulteta/asistent", label: facultySettingsMessages.assistant.title, kind: "pending", roles: ["admin"], current: "/ustanova/postavke-fakulteta" },
   // NF-A-OTVARANJA-WEB: the courses teachers opened, decided by the administrator; reached from the overview's settings links.
   { path: "/ustanova/otvoreni-kolegiji", label: courseOpeningsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-NOVA-GODINA-WEB: the new academic year in four steps, for the administrator; reached from the overview's settings links.
+  { path: "/ustanova/nova-godina", label: newYearMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // PIL-KORISTENJE-WEB: the aggregate view of use (institution.usage-metrics.get); reached from the overview's settings links.
   { path: "/ustanova/koristenje-sustava", label: usageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-OBAVIJEST-WEB: the administrator's notice to teachers, students, a year of study or a course (notifications.institution-announcements.post).
+  { path: "/ustanova/obavijesti", label: announcementMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-TRAG-PRISTUPA-WEB: who opened which work and when (institution.work-access.get); reached from the overview's settings links.
+  { path: "/ustanova/trag-pristupa", label: workAccessMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-MENTOR-OPTEREC: how many mentees and reviews waiting each mentor has; reached from the overview's settings links.
   { path: "/ustanova/opterecenje-mentora", label: mentorWorkloadMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-IZVJESCE-DEKANAT-WEB: the aggregate report of the theses for the dean's office; reached from the overview's settings links.
+  { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
+  // NF-A-UVOZ-NASTAVNIKA-WEB: the import of teachers from a CSV list; reached from the overview's settings links.
+  { path: "/ustanova/uvoz-nastavnika", label: teacherImportMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-USTANOVA: which institutions and studies Lekta has a profile for; reached from the overview's settings links.
   { path: "/ustanova/pokrivenost-profila", label: coverageMessages.title, kind: "pending", roles: ["admin"], current: "/ustanova/pregled" },
   // WEB-LEKTA-IZVORI: the work against the student's own sources, in the browser only; reached from Lekta's tools.
+  // WEB-LEKTA-DOCX: the whole Lekta report of a .docx by the rules of the student's faculty, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/izvjestaj", label: izvjestajMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
+  // WEB-LEKTA-POPRAVAK: the automatic repair of the form of a .docx, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/popravak", label: popravakMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   { path: "/student/lektini-alati/izvori", label: izvoriMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
+  // WEB-LEKTA-POVIJEST: progress between the versions of a work and the mentor's Word comments as tasks, in the browser only; reached from Lekta's tools.
+  { path: "/student/lektini-alati/povijest", label: povijestMessages.title, kind: "pending", roles: ["student"], current: "/student/lektini-alati" },
   // WEB-V22-RUTE: the trial ISVU roster link, for the administrator, the grade export (teacher of the course) and the public entry from Studomat.
   { path: "/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu", label: pageLabelsHr.isvuGrades, kind: "pending", roles: ["teacher"], current: "/nastavnik/moji-kolegiji" },
   { path: "/ulaz/studomat", label: pageLabelsHr.studomatEntry, kind: "pending", roles: [], public: true },
+  // UPUTE-NASTAVNIK-ADMIN: the teacher's and the administrator's guides, static text; reached from the rail's foot.
+  { path: TEACHER_GUIDE, label: teacherGuideHr.title, kind: "pending", roles: ["teacher"], current: TEACHER_GUIDE },
+  { path: ADMIN_GUIDE, label: adminGuideHr.title, kind: "pending", roles: ["admin"], current: ADMIN_GUIDE },
   // NF-7 OA-5: "Moja prava", static help for everyone signed in.
   { path: "/moja-prava", label: myRightsMessages.title, kind: "pending", roles: [], current: "/moja-prava" },
   // WEB-NUZ-OPERATER (NF-7 OA-1, OA-12): the operator's view of the institution, the pilot's aggregates only.
   // QA-ADMIN-VIDI-OPERATER: every page under /operater is open to the faculty's administrator too (OPERATOR_ACCOUNTS).
   { path: OPERATOR_HOME, label: pilotMetricsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_HOME },
+  // NF-O-POTROSNJA-WEB: seats and use per institution and month; reached from the pilot's measures.
+  { path: CONSUMPTION, label: consumptionMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSUMPTION },
+  // NF-O-USTANOVE-WEB: the console of institutions (list, new institution, state of onboarding); the server decides each read and write.
+  { path: INSTITUTIONS, label: institutionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INSTITUTIONS },
   // NF-O-STRANICE-PRAVA: the log of actions, the problem reports and the institution's mark (NF-7 OA-3, OA-7,
   // WEB-USTANOVA-ZNAK) are the administrator's pages of the navigation above, no longer the operator's.
   // F4-PM2-R16 (E2): the operator's pages: the state of the system, its events and the confirmation by a security key.
   { path: SYSTEM_HEALTH, label: healthMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_HEALTH },
+  { path: SYSTEM_TOPOLOGY, label: topologyPageMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_TOPOLOGY },
   // DIZ-INFRA: the board of the servers' load; the server opens it only to an account with the grant "infrastruktura".
   { path: INFRASTRUCTURE, label: infrastructureMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INFRASTRUCTURE },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
+  { path: OPERATOR_LOG, label: operatorLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_LOG },
+  // KONZ-PRIKAZ-WEB: the console's log of actions; the server decides who may read it.
+  { path: CONSOLE_LOG, label: consoleLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSOLE_LOG },
+  // NF-O-ALARMI-WEB: the alarms and incidents, reached from the state of the system.
+  { path: ALARMS, label: alarmsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: ALARMS },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
   // WEB-OP-SESIJE-UZIVO: the live sessions; the operator reads every institution, the administrator only their own (the server decides).
   { path: LIVE_SESSIONS, label: liveSessionsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: LIVE_SESSIONS },
@@ -310,6 +377,14 @@ export const PAGES: readonly Page[] = [
   { path: OPERATOR_SETTINGS, label: operatorSettingsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_SETTINGS },
   // MI-UPUTE: the network engineer's handbook, static text.
   { path: OPERATOR_GUIDE, label: guideMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_GUIDE },
+  // OPER-PREKIDAC (Daniel 10. 12.): one switch for the whole system, so the operator alone opens it, not the faculty's
+  // administrator (APP_SWITCH_ACCOUNTS); the server still refuses everyone else (403).
+  { path: APP_SWITCH, label: appSwitchMessages.title, kind: "pending", roles: [], accounts: APP_SWITCH_ACCOUNTS, current: APP_SWITCH },
+  // LM-POPRAVI-ADMIN-WEB-LOGIKA (Daniel 19. 12.): Lekta's repair in the editor per faculty, in the application administrator's interface.
+  { path: EDITOR_REPAIR, label: editorRepairMessages.title, kind: "pending", roles: [], accounts: EDITOR_REPAIR_ACCOUNTS, current: EDITOR_REPAIR },
+  // OPER-INFRA-DODJELA (Daniel 10. 12.): granting and revoking "infrastruktura", reached from the infrastructure board,
+  // so it marks that item; the operator alone (INFRASTRUCTURE_PERMISSION_ACCOUNTS), the server refuses everyone else (403).
+  { path: INFRASTRUCTURE_PERMISSION, label: infrastructurePermissionMessages.title, kind: "pending", roles: [], accounts: INFRASTRUCTURE_PERMISSION_ACCOUNTS, current: INFRASTRUCTURE },
   // DAN-1520: the public home page after the owner's concept; public, it is the way in.
   { path: "/naslovnica", label: workText.landing.header.home, kind: "pending", roles: [], public: true },
   { path: "/stanje", label: t.statusPage.pageTitle, kind: "pending", roles: [], public: true },
@@ -322,6 +397,8 @@ export const PAGES: readonly Page[] = [
   { path: "/o-aplikaciji", label: t.landing.demo.pageTitle, kind: "pending", roles: [], public: true },
   // D-318 (DAN-1574): the five public information pages of the address map; public, they read no session.
   ...INFO_PAGES.map((page): Page => ({ path: page.path, label: page.title, kind: "pending", roles: [], public: true })),
+  // SIG-PRIJAVA-RANJIVOSTI: how to report a vulnerability; public, it reads no session.
+  { path: SECURITY_CONTACT_PATH, label: securityContactPage.title, kind: "pending", roles: [], public: true },
   // WEB-1302: the student's one-time download; public, the token in the link is the only key.
   { path: "/izvoz-podataka/[token]", label: studentDataDownloadMessages.labels.title, kind: "pending", roles: [], public: true },
   // WEB-2111 (R-41, V-5, C-6): the check of a receipt; public, anyone holding the receipt checks it.

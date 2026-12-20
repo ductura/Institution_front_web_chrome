@@ -3,15 +3,15 @@
 // teacher.work-team-contribution.get). A refusal is never an empty answer: "not found" (another course's,
 // unknown and malformed ids read the same), "signed out" and "unavailable" are states of their own, and a
 // write whose answer was lost is "unknown", never "saved".
-import type { createApi, Input } from "@/client/api";
-import { attempt, isNotFound, isSignedOut, type ContributionRead, type Formation } from "../../student/work-team/read";
+import type { ApiResult, createApi, Input } from "@/client/api";
+import { attempt, isNotFound, isSignedOut } from "../../student/work-team/read";
 
 export { readContribution as readTeamContribution } from "./contribution";
 export type { ContributionRead, Formation } from "../../student/work-team/read";
 
 type Api = ReturnType<typeof createApi>;
 
-export type Setting = { readonly enabled: boolean; readonly minSize: number; readonly maxSize: number; readonly formation: Formation };
+export type Setting = Extract<ApiResult<"institution.assignment-team-setting.get">, { ok: true }>["body"];
 export type Person = { readonly studentId: string; readonly givenName: string; readonly familyName: string };
 export type Member = Person & { readonly workState: "not_started" | "in_progress" | "submitted" };
 export type TeamsView = { readonly teams: readonly { readonly teamId: string; readonly members: readonly Member[] }[]; readonly unassigned: readonly Person[] };

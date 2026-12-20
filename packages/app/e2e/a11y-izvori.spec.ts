@@ -32,7 +32,11 @@ for (const theme of ["dark", "light"] as const) {
       await setTheme(page, theme);
       await sheet.click();
       await page.keyboard.press("Control+End");
-      await page.keyboard.insertText(" Izmišljena tvrdnja [izvor] i izmišljeni navod (Horvat, 2021).");
+      await page.keyboard.insertText(" Ogledna tvrdnja [izvor] i ogledni navod (Horvat, 2021).");
+      const sources = page.getByRole("tab", { name: "Izvori", exact: true });
+      await sources.focus();
+      await page.keyboard.press("Enter");
+      await expect(sources).toHaveAttribute("aria-selected", "true");
       // The "Navodi bez izvora: 2" status line of the sources row is gone (SourcesMention no longer draws it); the count
       // is now the list's own name, so finding the region by that name checks it.
       const places = page.getByRole("region", { name: "Navodi bez izvora (2)" });

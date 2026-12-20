@@ -23,8 +23,8 @@ export function TextField({ label, hint, error, busy = false, invalid = false, c
     id,
     readOnly: busy || rest.readOnly,
     "aria-busy": busy || undefined,
-    "aria-invalid": error || invalid ? true : undefined,
-    "aria-describedby": note ? `${id}-note` : undefined,
+    "aria-invalid": error || invalid ? true : rest["aria-invalid"],
+    "aria-describedby": [note && `${id}-note`, rest["aria-describedby"]].filter(Boolean).join(" ") || undefined,
   } as const;
   return (
     <div className={[styles.field, className].filter(Boolean).join(" ")}>

@@ -9,14 +9,17 @@ export type CoverNote = { readonly rule: string | null; readonly onEdit: () => v
 export function CoverPage({ cover, note }: { cover: Cover; note?: CoverNote }) {
   return (
     <section aria-label="Naslovnica" className={styles.cover}>
-      <p className={styles.top}>{cover.university}<br />{cover.unit}{cover.study && <><br />{cover.study}</>}</p>
+      <p className={styles.top}>
+        {cover.university}{cover.university && cover.unit && <br />}{cover.unit}
+        {cover.study && (cover.university || cover.unit) && <br />}{cover.study}
+      </p>
       <div>
         <p className={styles.name}>{cover.student}</p>
         <h1>{cover.title}</h1>
         <p className={styles.kind}>{cover.kind}</p>
         {cover.mentor && <p className={styles.mentor}>{t.mentorLabel} {cover.mentor}</p>}
       </div>
-      <p className={styles.bottom}>{cover.place}, {cover.date}</p>
+      <p className={styles.bottom}>{[cover.place, cover.date].filter(Boolean).join(", ")}</p>
       {note && (
         <div className={styles.note}>
           <button type="button" className={styles.noteLink} onClick={note.onEdit}>{t.coverEdit}</button>

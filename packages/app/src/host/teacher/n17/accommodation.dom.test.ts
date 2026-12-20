@@ -18,7 +18,7 @@ const row = (studentId: string, name: string, extra: Partial<N17Row> = {}): N17R
   studentId, name, group: null, submitted: false, requestedMinute: null, afterDeadline: false, evidenceRecord: null, ...extra,
 });
 const card = (rows: readonly N17Row[], extra: Partial<N17Card> = {}): N17Card => ({
-  assignmentId: "a1", title: "Kućno kompostiranje", courseName: "Izmišljeni kolegij", dueAt: DUE, rows, ...extra,
+  assignmentId: "a1", title: "Kućno kompostiranje", courseName: "Ogledni kolegij", dueAt: DUE, rows, ...extra,
 });
 
 let root: Root | null = null;
@@ -36,7 +36,7 @@ async function show(cards: readonly N17Card[]): Promise<HTMLElement> {
 
 describe("N-17 accommodation mark (F4-PM2-R08)", () => {
   it("joins the mark to its student and leaves it absent when the marks were not read", () => {
-    const rows = [row("s1", "Ana Izmišljenić"), row("s2", "Iva Izmišljenić")];
+    const rows = [row("s1", "Ana Oglednić"), row("s2", "Iva Oglednić")];
     const [ana, iva] = joinRows(rows, { dueAt: DUE, works: null, submissions: null, extensions: null, accommodations: new Map([["s1", true], ["s2", false]]) }, 0);
     expect(ana!.accommodation).toBe(true);
     expect(iva!.accommodation).toBe(false);
@@ -45,15 +45,51 @@ describe("N-17 accommodation mark (F4-PM2-R08)", () => {
   });
 
   it("shows the mark only next to the marked student", async () => {
-    const page = await show([card([row("s1", "Ana Izmišljenić", { accommodation: true }), row("s2", "Iva Izmišljenić", { accommodation: false })])]);
+    const page = await show([card([row("s1", "Ana Oglednić", { accommodation: true }), row("s2", "Iva Oglednić", { accommodation: false })])]);
     const cells = [...page.querySelectorAll('[data-testid="n17-row-card"]')].map((card) => card.querySelector("div")!.firstElementChild!.textContent);
-    expect(cells).toEqual([`Ana Izmišljenić ${text.accommodation}`, "Iva Izmišljenić"]);
+    expect(cells).toEqual([`Ana Oglednić ${text.accommodation}`, "Iva Oglednić"]);
     expect(page.textContent).not.toContain(text.accommodationsUnavailable);
   });
 
   it("says once that the marks are unavailable, and marks no one", async () => {
-    const page = await show([card([row("s1", "Ana Izmišljenić"), row("s2", "Iva Izmišljenić")], { accommodationsUnavailable: true })]);
+    const page = await show([card([row("s1", "Ana Oglednić"), row("s2", "Iva Oglednić")], { accommodationsUnavailable: true })]);
     expect(page.textContent!.split(text.accommodationsUnavailable).length - 1).toBe(1);
     expect(page.textContent).not.toContain(text.accommodation);
   });
+});
+
+it("counts each filter within the other selection and keeps an empty group until cleared", async () => {
+  const page = await show([card([
+    row("s1", "Ana Oglednić", { group: "A", phase: "writing" }),
+    row("s2", "Iva Oglednić", { group: "B", submitted: true }),
+  ])]);
+  const selects = page.querySelectorAll<HTMLSelectElement>('[data-testid="n17-filters"] select');
+  const change = (select: HTMLSelectElement, value: string) => act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  change(selects[1]!, "A");
+  expect(selects[0]!.textContent).toContain("Predano (0)");
+  change(selects[0]!, "submitted");
+  expect(selects[1]!.value).toBe("A");
+  expect(selects[1]!.textContent).toContain("A (0)");
+  expect(selects[1]!.textContent).toContain("B (1)");
+  expect(page.textContent).toContain(text.filters.noMatch);
+  act(() => [...page.querySelectorAll("button")].find(b => b.textContent === text.filters.clear)!.click());
+  expect(page.querySelectorAll('[data-testid="n17-row-card"]')).toHaveLength(2);
+});
+
+it("counts submissions across assignments, keeps their denominator and distinguishes unavailable reads", async () => {
+  const page = await show([
+    card([row("s1", "Ana", { submitted: true }), row("s2", "Iva", { phase: "writing" })]),
+    card([row("s1", "Ana", { phase: "notStarted" })], { assignmentId: "a2" }),
+    card([], { assignmentId: "a3", courseName: "Drugi kolegij", rows: null }),
+  ]);
+  const line = page.querySelector('[data-testid="n17-submission-count"]')!;
+  expect(line.textContent).toBe("Predano 1 od 3");
+  expect(line.querySelectorAll("i")).toHaveLength(3);
+  expect(page.textContent).toContain(text.missing);
+  const state = page.querySelector<HTMLSelectElement>('[data-testid="n17-filters"] select')!;
+  act(() => { state.value = "submitted"; state.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(line.textContent).toBe("Predano 1 od 3");
 });

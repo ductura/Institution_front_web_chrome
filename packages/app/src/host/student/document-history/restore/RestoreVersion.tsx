@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button, DiffView } from "@ductura/ui";
 
+import { useRegion } from "../../../settings/region/use-region";
 import { diffParts, type CompareRead, type Version } from "../../time-machine/model";
 import { headRevision, restorableVersions, restoreVersion, type RestoreOutcome, type RestorePort } from "./model";
 import { restoreMessages as text } from "./messages.hr";
@@ -24,10 +25,11 @@ export default function RestoreVersion({
   /** ED-17: the history's comparison (`work.compare.get`), for the preview before "Da, vrati". */
   compare?: (from: number, to: number) => Promise<CompareRead>;
   /** A restore is in the sheet, confirmed or waiting for the receipt; the caller keeps its label (INT-21). */
-  onRecorded?: (fromRevision: number, confirmed: boolean) => void;
+  onRecorded?: (fromRevision: number, confirmed: boolean, receipt?: () => Promise<"confirmed" | "signedOut" | "waiting" | "refused">) => void;
   /** The list is older than the server's head: the caller reads it again (PIL-D7-OBNOVA). */
   onStale?: () => void;
 }) {
+  const region = useRegion("hr");
   const [picked, setPicked] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -66,7 +68,7 @@ export default function RestoreVersion({
     setFrom(revision);
     if (outcome.kind === "saved" || outcome.kind === "pending") {
       setPicked("");
-      onRecorded?.(revision, outcome.kind === "saved");
+      onRecorded?.(revision, outcome.kind === "saved", outcome.kind === "pending" ? outcome.receipt : undefined);
     }
     if (outcome.kind === "saved") onRestored?.();
     if (outcome.kind === "stale") onStale?.();
@@ -82,14 +84,14 @@ export default function RestoreVersion({
             {text.chooseLabel}
             <select value={picked} disabled={busy} onChange={(e) => { setPicked(e.target.value); setConfirming(false); setResult(null); }}>
               <option value="">{text.choose}</option>
-              {options.map((v) => <option key={v.revision} value={String(v.revision)}>{text.version(v.revision, v.savedMinute)}</option>)}
+              {options.map((v) => <option key={v.revision} value={String(v.revision)}>{text.version(v.revision, v.savedMinute, region)}</option>)}
             </select>
           </label>
           <Button disabled={picked === "" || busy} onClick={() => setConfirming(true)}>{text.action}</Button>
           {confirming ? (
             <div role="alertdialog" aria-labelledby="vrati-naslov">
               <h3 id="vrati-naslov">{text.confirmTitle}</h3>
-              {chosen ? <p><b>{text.version(chosen.revision, chosen.savedMinute)}</b></p> : null}
+              {chosen ? <p><b>{text.version(chosen.revision, chosen.savedMinute, region)}</b></p> : null}
               <p>{text.confirmBody}</p>
               {diff === null ? null : (
                 <section aria-label={text.diffTitle} data-restore-diff={diff.kind}>
@@ -116,6 +118,7 @@ export default function RestoreVersion({
       <div aria-live="polite">
         {busy ? <p role="status">{text.restoring}</p> : null}
         {result?.kind === "saved" ? <p role="status">{text.done(from)}</p> : null}
+        {result?.kind === "unchanged" ? <p role="status">{text.unchanged}</p> : null}
         {result?.kind === "stale" ? <p role="alert">{text.stale}</p> : null}
         {result?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p> : null}
         {/* "pending" is announced by RestoreHost, which also says when the receipt comes (INT-21). */}

@@ -16,14 +16,14 @@ describe("E-3/E-4 model", () => {
   it("names work type and mentor, or nothing", () => {
     expect(workTypeLabel("essay")).toBe("Esej");
     expect(workTypeLabel("nepoznato")).toBeNull();
-    expect(mentorLabel({ id: "m", givenName: "Iva", familyName: "Izmišljenić" })).toBe("Mentor: Iva Izmišljenić");
+    expect(mentorLabel({ id: "m", givenName: "Iva", familyName: "Oglednić" })).toBe("Mentor: Iva Oglednić");
     expect(mentorLabel(null)).toBeNull();
   });
   it("joins work kind and mentor for E-3, and says nothing for what the answer lacks (STU-R14)", () => {
-    const mentor = { id: "m", givenName: "Iva", familyName: "Izmišljenić" };
-    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Izmišljenić");
+    const mentor = { id: "m", givenName: "Iva", familyName: "Oglednić" };
+    expect(workMeta({ workType: "essay", mentor })).toBe("Esej, Mentor: Iva Oglednić");
     expect(workMeta({ workType: "essay", mentor: null })).toBe("Esej");
-    expect(workMeta({ mentor })).toBe("Mentor: Iva Izmišljenić");
+    expect(workMeta({ mentor })).toBe("Mentor: Iva Oglednić");
     expect(workMeta({ workType: "nepoznato" })).toBeNull();
     expect(workMeta({})).toBeNull();
   });
@@ -64,7 +64,7 @@ describe("E-3/E-4 model", () => {
     expect(homeNearTag).toBe(nearTag);
   });
   it("marks practice only when the server says isPractice: true (P-D1)", () => {
-    const base = { id: "a", title: "Izmišljeni probni esej", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false };
+    const base = { id: "a", title: "Ogledni probni esej", dueAt: "2026-12-01T10:00:00Z", noticeFirst: false };
     expect(practiceOf({ ...base, isPractice: true })).toBe(true);
     expect(practiceOf({ ...base, isPractice: false })).toBe(false);
     expect(practiceOf(base)).toBe(false);
@@ -252,6 +252,7 @@ describe("matchCourses (VIZ-UPIS-MJESTO-3)", () => {
     expect(matchCourses(courses, "FONET").map((c) => c.id)).toEqual(["a"]);
     expect(matchCourses(courses, "casovi").map((c) => c.id)).toEqual(["b"]);
     expect(matchCourses(courses, "dakov").map((c) => c.id)).toEqual(["c"]);
+    expect(matchCourses(courses, "hrvatskoga  casovi").map(c => c.id)).toEqual(["b"]);
   });
   it("a blank query matches nothing, and an unknown one too", () => {
     expect(matchCourses(courses, "")).toEqual([]);

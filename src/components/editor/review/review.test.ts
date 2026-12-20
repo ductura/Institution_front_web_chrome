@@ -1,11 +1,13 @@
 import { Schema } from "@tiptap/pm/model";
 import { describe, expect, it } from "vitest";
 
-import { knownCheckIds, runChecks, sentencesOf } from "./checks";
+import { knownCheckIds, runChecks, sentencesOf, withAdvice } from "./checks";
 import { digestOf } from "./digest";
 import { ignore, kindCounts, kindsOff, readIgnored, restore, splitIgnored, toggleKind, writeIgnored } from "./ignored";
 import { readReviewDoc, reviewDocOf, type BlockInput } from "./model";
 import { inScope, validScope } from "./scope";
+import { readRehearsal } from "../submission-rehearsal/rehearsal-model";
+import { numbersWithoutSource } from "../../../../packages/app/src/host/editor/right/pregled-tools";
 import { detailOf, digestText, rowsOf, summaryLine } from "./view";
 
 const h = (text: string, level = 1, id = `h-${text}`): BlockInput => ({ kind: "heading", text, level, id });
@@ -13,7 +15,7 @@ const p = (text: string, id: string, citations = 0): BlockInput => ({ kind: "par
 const words = (n: number) => Array.from({ length: n }, (_, i) => `riječ${"abcdefghij"[i % 10]}`).join(" ");
 
 const work = reviewDocOf([
-  h("Uvod"), p("Cilj rada je opisati kućno kompostiranje u izmišljenom gradu i pokazati kako ga uvesti u svako kućanstvo.", "u1"),
+  h("Uvod"), p("Cilj rada je opisati kućno kompostiranje u oglednom gradu i pokazati kako ga uvesti u svako kućanstvo.", "u1"),
   h("Analiza"),
   h("Podaci", 2),
   p("U gradu živi 12 000 stanovnika i 40% njih kompostira.", "a1"),
@@ -28,6 +30,31 @@ describe("which checks run", () => {
     expect(runChecks(work, null).length).toBeGreaterThan(0);
     expect(runChecks(work, []).length).toBe(0);
     expect(runChecks(work, ["nepoznato"]).length).toBe(0);
+  });
+
+  it("WEB-LEKTA-SAVJETI: Lekta's advice runs only when a list names it; Pregled's list (withAdvice) always does", () => {
+    const doc = reviewDocOf([
+      { kind: "heading", text: "Uvod", level: 1 },
+      { kind: "paragraph", text: "Razgovarali smo sa autorom knjige." },
+      { kind: "paragraph", text: "Više na https://primjer.hr/stranica u tekstu." },
+    ]);
+    const advice = (list: readonly string[] | null) => runChecks(doc, list).filter((f) => ["lang", "numcons", "cite"].includes(f.kind));
+    // Not by default: Proba predaje, Upute and Brojke bez izvora call runChecks with the server's list or null.
+    expect(advice(null)).toEqual([]);
+    expect(advice(["num"])).toEqual([]);
+    for (const enabled of [null, ["num"]]) {
+      const found = advice(withAdvice(enabled));
+      expect(found.some((f) => f.kind === "lang" && f.block === 1), String(enabled)).toBe(true);
+      expect(found.some((f) => f.kind === "cite" && f.block === 2), String(enabled)).toBe(true);
+    }
+    expect(withAdvice([])).toEqual([]);
+    expect(withAdvice(["num", "lang"])).toEqual(["num", "lang", "numcons", "cite"]);
+    const lang = advice(withAdvice(["num"]))[0]!;
+    expect(lang.severity).toBe("advisory");
+    expect(detailOf(lang)).toMatch(/^Savjet: .*„s”/u);
+    // The student can still switch a kind off ("Ne javljaj ovu vrstu").
+    const off = toggleKind([], "lang");
+    expect(splitIgnored(advice(withAdvice(["num"])), off).open.some((f) => f.kind === "lang")).toBe(false);
   });
 
   it("runs only the enabled kinds", () => {
@@ -272,5 +299,39 @@ describe("reading the editor document", () => {
     expect(model.blocks.map((b) => [b.id, b.kind, b.citations, b.chapter])).toEqual([["h1", "heading", 0, 0], ["p1", "paragraph", 1, 0], ["h2", "heading", 0, 1]]);
     expect(model.blocks[1]!.pos).toBe(doc.child(0).nodeSize);
     expect(runChecks(model, ["num"])).toHaveLength(0);
+  });
+});
+
+describe("WEB-LEKTA-SAVJETI: Lekta's advice stays in Pregled", () => {
+  const schema = new Schema({
+    nodes: {
+      doc: { content: "block+" },
+      text: { group: "inline" },
+      heading: { group: "block", content: "inline*", attrs: { level: { default: 1 }, nodeId: { default: null } } },
+      paragraph: { group: "block", content: "inline*", attrs: { nodeId: { default: null } } },
+    },
+  });
+  const doc = schema.node("doc", null, [
+    schema.node("heading", { level: 1, nodeId: "h1" }, [schema.text("Uvod")]),
+    schema.node("paragraph", { nodeId: "p1" }, [schema.text("Razgovarali smo sa autorom. Konstrukcija ima 13 okvira od čelika i stup visine 2 m.")]),
+    schema.node("paragraph", { nodeId: "p2" }, [schema.text("Kasnije je 16 okvira od čelika postavljeno na stup visine 2,5 m, a prihod je 40% veći. Više na https://primjer.hr/vrt u tekstu.")]),
+  ]);
+  const ADVICE = ["lang", "numcons", "cite"];
+
+  it("Pregled's list finds all three kinds in this text", () => {
+    const kinds = new Set(runChecks(readReviewDoc(doc), withAdvice(["num"])).map((f) => f.kind));
+    for (const kind of ADVICE) expect(kinds.has(kind as never), kind).toBe(true);
+  });
+
+  it("Proba predaje does not show them, with the server's list or none", () => {
+    for (const enabled of [null, ["num", "long"]]) {
+      expect(readRehearsal(doc, enabled).advice.filter((f) => ADVICE.includes(f.kind))).toEqual([]);
+    }
+  });
+
+  it("Brojke bez izvora keeps only its numbers", () => {
+    const rows = numbersWithoutSource(readReviewDoc(doc), { kind: "work" });
+    expect(rows.length).toBeGreaterThan(0);
+    expect(runChecks(readReviewDoc(doc), ["num"]).every((f) => f.kind === "num")).toBe(true);
   });
 });

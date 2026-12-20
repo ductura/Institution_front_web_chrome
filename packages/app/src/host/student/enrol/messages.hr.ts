@@ -9,10 +9,23 @@ export const enrolText = {
   openAssignment: "Otvori zadatak",
   noAssignment: "Upisani ste u kolegij, ali u njemu zasad nema otvorenog zadatka. Kad ga nastavnik objavi, vratite se na ovu stranicu.",
   another: "Upiši drugi kolegij",
+  // STE-UPS-1: the confirmation before the enrolment names the course.
+  confirmTitle: "Provjerite kolegij",
+  confirmQuestion: "Upisujete kolegij {course}. Je li to taj kolegij?",
+  confirmYes: "Da, upiši me",
+  confirmNo: "Ne, vrati me",
+  hint: "Upišite kod ili zalijepite poveznicu iz QR koda. Razmaci, crtice i velika ili mala slova nisu bitni.",
 };
 
 export const noticeText = {
   ruleByTeacher: "Pravilo je postavio nastavnik kolegija.",
+  // AI-RAZINA-OBAVIJEST-IME: the notice names the version's tool rule itself, not only its purposes; words as the editor's
+  // "Pravila za ovaj zadatak" card (editor/assistant-rules), so the student reads the same rule before and while writing.
+  level: {
+    prohibited: "Razina: alati nisu dopušteni.",
+    partially_allowed: "Razina: alati su djelomično dopušteni.",
+    encouraged: "Razina: alati su dopušteni.",
+  },
   ruleByMentor: "Pravilo je postavio {mentor}.",
   course: "Kolegij: {course}.",
   differsFromFaculty: "Razlikuje se od pravila fakulteta.",

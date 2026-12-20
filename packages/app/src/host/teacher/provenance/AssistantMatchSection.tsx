@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Button, DataTable, type DataTableColumn } from "@ductura/ui";
 
+import { useRegion } from "../../settings/region/use-region";
 import { readAssistantMatch, type MatchCall } from "./contract";
 import { matchText as t } from "./match-messages.hr";
 import { explainedCount, matchRows, shareLabel, type MatchRead, type MatchRow } from "./match-model";
@@ -44,6 +45,7 @@ export default function AssistantMatchSection({ documentId, call = readAssistant
 export function AssistantMatchView({ read, onRetry, level = 3, shareListed = false, panel = false }: {
   read: MatchRead | null; onRetry: () => void; level?: 2 | 3; shareListed?: boolean; panel?: boolean;
 }) {
+  const region = useRegion("hr");
   const panelClass = panel ? "sec-panel" : undefined;
   const Heading = level === 2 ? "h2" : "h3";
   if (read === null || read.kind === "none" || read.kind === "notFound" || read.kind === "signedOut") return null;
@@ -58,11 +60,11 @@ export function AssistantMatchView({ read, onRetry, level = 3, shareListed = fal
   return (
     <section aria-labelledby="assistant-match-h" data-assistant-match="ready" className={panelClass}>
       <Heading id="assistant-match-h">{t.heading}</Heading>
-      {!(shareListed && read.percent > 0) && <p data-assistant-match-share><b>{shareLabel(read.percent)}</b></p>}
+      {!(shareListed && read.percent > 0) && <p data-assistant-match-share><b>{shareLabel(read.percent, read.counts)}</b></p>}
       <p className="note">{t.intro}</p>
       <p className="note">{t.neutral}</p>
       {read.findings.length > 0 && <p data-assistant-match-explained>{t.explainedOf(explainedCount(read.findings).explained, read.findings.length)}</p>}
-      <DataTable caption={t.caption} columns={COLUMNS} rows={matchRows(read.findings)} rowKey={(row) => row.key} empty={t.noConversation} />
+      <DataTable caption={t.caption} columns={COLUMNS} rows={matchRows(read.findings, region)} rowKey={(row) => row.key} empty={t.noConversation} />
     </section>
   );
 }

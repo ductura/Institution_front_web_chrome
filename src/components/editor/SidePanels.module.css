@@ -1,35 +1,17 @@
 /* "Upute" and "Rad" of design editor-v11 §5.1, on the shared tokens (app/globals.css, D-123). */
+/* ED-OGL-16: the sample's right-panel pane (workspace.js `workPane`): the helpers of panels/parts.tsx on the pane's own
+   padding, no 12 px base and no rules between the parts. */
 .panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  font-size: 12px;
-  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .part {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.part + .part {
-  padding-top: 12px;
-  border-top: 1px solid var(--rule-2);
-}
-
-.label {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
+  display: block;
 }
 
 .title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font: 500 1.28rem/1.28 var(--ff-display);
   color: var(--ink);
 }
 
@@ -44,41 +26,21 @@
   white-space: pre-wrap;
 }
 
+/* The sample's `.muted, .note` (editor.css 38, 177). */
 .meta {
-  font-size: 12px;
+  display: block;
+  font-size: 0.855rem;
+  line-height: 1.52;
   color: var(--ink-3);
+  margin: 10px 0 0;
 }
 
 .list,
 .actions,
 .stages {
   margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.list {
-  padding-left: 18px;
-}
-
-.actions,
-.stages {
   padding: 0;
   list-style: none;
-}
-
-.actions li {
-  padding: 5px 0;
-  font-size: 12.5px;
-}
-
-.stage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  padding: 4px 0;
 }
 
 .stageName {
@@ -115,22 +77,6 @@
 }
 
 .panelHeading { display: flex; justify-content: space-between; align-items: center; gap: 4px; color: var(--ink-2); }
-/* ED-DIZ (panel) "Prilagodi panel": each choice under a small caps label, the layouts as three cards side by side,
-   a choice of a few as one segmented track (the chapter's state), the ordered parts as a ruled list. */
-.settings { display: grid; gap: 14px; margin-block-start: 2px; }
-.layoutChoices, .choiceSet { min-inline-size: 0; border: 0; padding: 0; margin: 0; }
-.layoutChoices legend, .choiceSet legend {
-  padding: 0; margin-block-end: 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3);
-}
-.layoutCards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.layoutCards > button {
-  display: grid; align-content: start; gap: 3px; padding: 9px 10px; border: 1px solid var(--rule); border-radius: var(--radius-sm, 6px);
-  background: transparent; font: inherit; color: var(--ink); text-align: start; cursor: pointer;
-}
-.layoutCards > button:hover { background: var(--hover); }
-.layoutCards > button strong { font-size: 13px; font-weight: 600; }
-.layoutCards > button span { font-size: 12px; line-height: 1.4; color: var(--ink-3); }
-.layoutCards > button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); box-shadow: inset 0 0 0 1px var(--accent); }
 .seg { display: flex; padding: 2px; border-radius: var(--radius, 8px); background: var(--well, var(--hover)); }
 .seg > button {
   flex: 1; min-block-size: 30px; padding: 0 8px; border: 0; border-radius: var(--radius-sm, 6px); background: transparent;
@@ -138,20 +84,9 @@
 }
 .seg > button:hover:not([aria-pressed="true"]) { color: var(--ink); }
 .seg > button[aria-pressed="true"] { background: var(--chrome, var(--raised)); color: var(--ink); font-weight: 500; box-shadow: 0 0 0 1px var(--rule); }
-.settingsPair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.settingsPair:has(> :only-child) { grid-template-columns: minmax(0, 1fr); }
-.rowParts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
-.settings label { min-block-size: 30px; font-size: 13px; }
-.partList { border-block-start: 1px solid var(--rule-2); }
 @media (max-width: 640px) {
-  .layoutCards, .settingsPair, .rowParts { grid-template-columns: minmax(0, 1fr); }
   .seg > button { min-block-size: 40px; white-space: normal; }
 }
-.chapterCards { display: grid; gap: 6px; margin: 8px 0; }
-.chapterCards button { justify-content: space-between; text-align: start; }
-.chapterCards button[aria-current] { background: var(--selected); }
-.chapterCards h2 { margin: 6px 0 0; font-size: 13px; }
-.chapterCardRow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: stretch; }
 
 /* The foot row stands below the scrolling area, never over it (prototype editor.css .pbody / .pfoot). */
 .rightLayout { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
@@ -188,26 +123,27 @@
 .iconStrip { display: flex; flex-direction: column; width: 66px; flex: none; gap: 4px; padding: 8px 4px; border-left: 1px solid var(--rule-2); }
 .iconStrip button { display: grid; justify-items: center; gap: 3px; font-size: 10.5px; padding: 6px 0; }
 .iconStrip button[aria-pressed="true"] { background: var(--selected); }
-/* The panel stands in the layout above 1160 px and is a drawer up to it (BREAKPOINTS.panel). */
-@media (min-width: 1161px) {
-  .rightLayout[data-layout="c"] .rightScroll { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 66px; }
-  .rightLayout[data-layout="c"] .rightSettings { position: static; grid-area: 2 / 2; border-left: 1px solid var(--rule-2); text-align: center; }
-  .iconStrip { grid-area: 1 / 2; }
-  .rightLayout[data-layout="c"] .rightContent { grid-area: 1 / 1 / 3; }
-}
-@media (max-width: 1160px) {
-  .iconStrip { flex-direction: row; width: auto; margin-right: 40px; border-left: 0; border-bottom: 1px solid var(--rule-2); overflow-x: auto; }
-  .iconStrip button { flex: 1; min-width: 44px; min-height: 48px; padding-inline: 3px; }
-}
+/* Follow the actual host: continuous work keeps the column to 920 px, while
+   a page-fit host may open a drawer earlier. Saved layout C works in both. */
+.rightLayout[data-layout="c"][data-drawer="false"] .rightScroll { display: grid; grid-template: auto 1fr / minmax(0, 1fr) 66px; }
+.rightLayout[data-layout="c"][data-drawer="false"] .rightSettings { position: static; grid-area: 2 / 2; border-left: 1px solid var(--rule-2); text-align: center; }
+.rightLayout[data-drawer="false"] .iconStrip { grid-area: 1 / 2; }
+.rightLayout[data-layout="c"][data-drawer="false"] .rightContent { grid-area: 1 / 1 / 3; }
+.rightLayout[data-drawer="true"] .iconStrip { flex-direction: row; width: auto; margin-right: 40px; border-left: 0; border-bottom: 1px solid var(--rule-2); overflow-x: auto; }
+.rightLayout[data-drawer="true"] .iconStrip button { flex: 1; min-width: 44px; min-height: 48px; padding-inline: 3px; }
 
 .workspaceSide.collapsedPanel { width: 66px; }
 .workspace > [data-editor-chrome] > header { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
 .workspace > [data-editor-chrome] > button { flex: none; }
-.workspace[data-focus="true"] > [data-editor-chrome],
+.workspace[data-focus="true"]:not([data-work-experience]) > [data-editor-chrome],
 .workspace[data-focus="true"] .workspaceSide { display: none; }
+/* ED-OGL-15 (sample editor.css:69, 226): the work layout's focus mode hides the bar and both sides; the tool row
+   stays, with its side toggles hidden, and its focus button leaves focus mode. */
+.workspace[data-work-experience][data-focus="true"] > [data-editor-chrome]:not([data-editor-tools]),
+.workspace[data-work-experience][data-focus="true"] [data-side-toggle] { display: none; }
 /* ED-PANEL-PREKIDAC: the hidden side panel stays mounted (its unsent replies live in it) and takes no room. */
 .workspace .workspaceSide[hidden] { display: none; }
-.workspace[data-focus="true"] main { padding-top: 48px; }
+.workspace[data-focus="true"]:not([data-work-experience]) main { padding-top: 48px; }
 .focusControls { position: fixed; inset: 4px 8px auto auto; display: grid; justify-items: end; gap: 4px; z-index: 2; }
 .bottomDrawer > dialog {
   inset: auto 0 0;
@@ -219,11 +155,90 @@
 }
 @keyframes slidePanelUp { from { transform: translateY(104%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .bottomDrawer > dialog { animation: none; } }
+/* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
+@media (max-width: 760px) {
+  /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */
+  .bottomDrawer > dialog { --sheet-height: 70dvh; height: min(calc(var(--sheet-height) / var(--editor-scale, 1)), 100%); border-radius: 20px 20px 0 0; }
+  /* The package shortens the sheet (57 of 70) while a conversation is open, so more of the text shows. */
+  .bottomDrawer > dialog:has(:where([data-panel-content]:not([hidden]) article[data-state][aria-label])) { --sheet-height: 57dvh; }
+  /* The package's sheet has the close mark at the right of the icon tabs. */
+  :global(:root[data-editor-look]) .bottomDrawer.bottomDrawer > dialog[data-drawer-side="right"] > :first-child { left: auto; right: 0; }
+  /* The package's `.rightTabs`: mark over label, no frame, spread over the row, the open one gold with an underline, a rule below. */
+  /* The row stands still and takes the sheet's own ground; the panel's content scrolls under it. */
+  .bottomDrawer .rightScroll { display: flex; flex-direction: column; overflow: hidden; }
+  .bottomDrawer .rightScroll > [hidden] { display: none; }
+  .bottomDrawer .rightScroll > [data-panel-content] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 12px; }
+  .bottomDrawer .iconStrip.iconStrip { flex: none; margin: 0 44px 0 0; padding: 0 6px 0 14px; gap: 2px; height: 58px; overflow: visible; background: none; border-bottom: 1px solid var(--rule-2); }
+  .bottomDrawer .iconStrip.iconStrip > button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; flex: 1 1 0; min-width: 0; min-height: 44px; height: 100%; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--ink-2); font-size: 11.5px; font-weight: 520; }
+  .bottomDrawer .iconStrip.iconStrip > button[aria-selected="true"] { background: none; color: var(--accent); }
+  .bottomDrawer .iconStrip.iconStrip > button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 -1px 0; height: 2px; border-radius: 4px; background: var(--accent); }
+  .bottomDrawer .iconStrip.iconStrip > button > svg { width: 19px; height: 19px; }
+  /* The panel's settings are not in the tab row: they stand at the right of the panel's own title, under the tabs. */
+  .bottomDrawer .rightSettings.rightSettings { top: 66px; right: 10px; left: auto; }
+  .bottomDrawer .rightContent h2 { padding-right: 44px; }
+  /* The package's left drawer (mobile.css `#left`) hangs under the head and ends on the dock (which it carries on its foot). */
+  .leftSheet > dialog { top: 57px; height: calc(100dvh / var(--editor-scale, 1) - 57px); width: min(350px, 88vw); }
+}
+
+@media (max-width: 382px) {
+  .bottomDrawer .iconStrip.iconStrip { padding-inline: 8px 4px; }
+  .bottomDrawer .iconStrip.iconStrip > button { font-size: .685rem; }
+}
+
+/* In landscape the dock and tabs would use most of the short conversation sheet. Keep both in view. */
+@media screen and (max-width: 760px) and (max-height: 540px) {
+  .bottomDrawer > dialog:has([data-student-dock="sheet"]) {
+    --sheet-height: 100dvh;
+    max-height: min(calc(100dvh / var(--editor-scale, 1)), 100%);
+    border-radius: 0;
+  }
+  .bottomDrawer .iconStrip.iconStrip { height: 46px; }
+  .bottomDrawer .iconStrip.iconStrip > button { gap: 2px; }
+  .bottomDrawer .rightSettings.rightSettings { top: 54px; }
+  .leftSheet > dialog { top: 46px; height: calc(100dvh / var(--editor-scale, 1) - 46px); }
+}
+
+/* STUD-1: the phone's bottom dock (package mobile.css `#dock`): five buttons, mark over label, the open one in
+   gold on a shade. Touch targets stay 44 px and more (NF2-P4). */
+.dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 2px;
+  min-height: 59px;
+  box-sizing: border-box;
+  padding: 5px 6px calc(5px + env(safe-area-inset-bottom, 0px));
+  background: var(--chrome);
+  border-top: 1px solid var(--rule-2);
+}
+.dock > button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  flex: 1;
+  min-height: 48px;
+  min-width: 44px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 11px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: .73rem;
+  cursor: pointer;
+}
+.dock > button[data-dock="write"] { max-width: 67px; }
+.dock > button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dock > button[aria-current="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
+.dock > button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (min-width: 761px) { .dock { display: none; } }
+/* The sheet's own dock sits on its foot, edge to edge, while the sheet's content scrolls above it. */
+.sheetDock { position: sticky; bottom: 0; z-index: 1; margin: 0; }
 
 /* #732 item 8: 12 px is the floor for interface text, 13 px on a phone (app/globals.css). */
 @media (max-width: 640px) {
   .panel,
-  .label,
   .meta,
   .actions li,
   .stageName,
@@ -233,30 +248,50 @@
   }
 }
 
-/* ED-39 "Prilagodi panel": the note under the title, and "Gustoća: Zbijeno" (prototype .rail.dense, .rp-dense). */
-/* ED-70 "Donji dijelovi": one part per row, its checkbox at the start, ↑ ↓ at the end. */
-.partRow { display: flex; align-items: center; gap: 2px; min-height: 34px; border-block-end: 1px solid var(--rule-2); }
-.partRow > :first-child { flex: 1; }
-.partRow > :first-child > p { margin: -4px 0 6px 26px; font-size: 12px; color: var(--ink-3); }
-.partRow > button {
-  display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border: 0; border-radius: var(--radius-sm, 6px);
-  background: transparent; font: inherit; font-size: 13px; color: var(--ink-2); cursor: pointer;
-}
-.partRow > button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
-.partRow > button:disabled { opacity: 0.3; cursor: default; }
-.settingsNote { margin: 0; color: var(--ink-3); font-size: 12px; }
 .density { display: contents; }
 .density[data-density="dense"] :global(.outline__link) { min-height: 28px; padding-top: 1px; padding-bottom: 1px; }
-.density[data-density="dense"] .chapterCards { gap: 3px; margin: 4px 0; }
 .density[data-density="dense"] :global(.panel-tabs__panel) { padding: 10px; font-size: 12.5px; }
 @media (max-width: 640px) {
   .density[data-density="dense"] :global(.outline__link) { min-height: 40px; }
 }
 
-/* ED-CIJELI §2.1 layout C (prototype `.rcc`, `.rcm`, `.rbar`): a chapter card's words against the goal, and its bar, under the title. */
-.cardBody { display: grid; gap: 2px; min-inline-size: 0; }
-.cardMeta { display: grid; gap: 4px; }
-.cardMeta small { font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
-.cardMeta .cardBar { position: static; display: block; inset: auto; margin: 2px 0 0; }
-/* Layout B (prototype `.rbdet`): the active chapter's details stand under its own row. */
-.rowDetails { list-style: none; margin: 0 0 6px; padding: 4px 8px 6px 26px; }
+/* Selecting text adds a ninth control. Keep the keyboard action reachable in both layouts. */
+.typingDock {
+  min-height: 50px;
+  padding: 3px 4px calc(3px + env(safe-area-inset-bottom, 0px));
+  justify-content: flex-start;
+}
+.typingDock > button, .typingStyle {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--ink-2);
+}
+.typingDock > button[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--chrome)); }
+.typingDock > button:disabled { opacity: .48; }
+.typingStyle { position: relative; display: grid; place-items: center; }
+.typingDock > button:last-child { min-width: 44px; }
+@media (max-width: 419px) {
+  .typingDock:has(> :nth-child(9)) { gap: 0; padding-inline: 0; }
+}
+@media (max-width: 373px) {
+  .typingDock { gap: 0; padding-inline: 0; }
+}
+.typingStyle select { appearance: none; padding: 0; border: 0; min-width: 0; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.typingStyle:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.workspace .landscapeKeyboard { display: none; }
+
+@media screen and (min-width: 761px) and (max-width: 920px) and (max-height: 540px) and (any-pointer: coarse) {
+  .workspace:has(article :global(.ProseMirror)[contenteditable="true"]:focus) .landscapeKeyboard {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    border: 0;
+  }
+}

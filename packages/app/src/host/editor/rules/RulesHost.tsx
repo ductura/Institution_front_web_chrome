@@ -11,6 +11,7 @@ import { fill, rulesHr as t } from "./messages.hr";
 import { readRealRules, type RealRules } from "../rules-real/assignment-rules-read";
 import { readFormatRules, type RulesRead } from "../format-check/format-rules-port";
 import { facultyViewOf, valueText, type FacultyView } from "./faculty-rules-model";
+import { RequirementsCheck } from "./requirements-check/RequirementsCheck";
 import { setActiveProfile } from "../areas/skeleton/active-profile";
 import { readStudentProfileTools } from "../../../../../../src/client/profile-tools.ts";
 import { AREA_ORDER, DEFAULT_PROFILE_ID, UNITS, profileById, profilesOf, unitById, type RuleProfile, type ToolKey } from "./profiles";
@@ -146,6 +147,7 @@ function RulesList({ real, format, asked, realTools, profile, items, ticked, loc
         {" "}{real ? (facultyView?.kind === "ready" ? t.real.profileNoteGiven : t.real.profileNote) : t.lekta.note}
       </p>
       {asked ? <FacultyRulesSection view={facultyView} /> : null}
+      {asked && facultyView?.kind === "ready" ? <RequirementsCheck format={format} /> : null}
       {real ? (
         <section aria-label={t.real.title} data-real-rules="">
           <h3>{t.real.title}</h3>

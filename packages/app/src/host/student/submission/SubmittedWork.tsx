@@ -31,10 +31,6 @@ async function readSubmittedDocument(documentId: string, revision: number): Prom
   }
 }
 
-export async function readSubmittedText(documentId: string, revision: number): Promise<readonly SubmittedBlock[] | null> {
-  return submittedBlocksOf(await readSubmittedDocument(documentId, revision));
-}
-
 async function readLoaded(documentId: string, revision: number): Promise<Loaded | null> {
   const raw = await readSubmittedDocument(documentId, revision);
   const blocks = submittedBlocksOf(raw);
@@ -53,6 +49,11 @@ function Runs({ runs }: { runs: readonly SubmittedRun[] }): ReactNode {
   });
 }
 
+/** A v5 list item's level as an indent; every other block is left as it was. */
+function levelStyle(b: SubmittedBlock): { "data-level"?: number; style?: { marginInlineStart: string } } {
+  return b.listLevel ? { "data-level": b.listLevel, style: { marginInlineStart: `${b.listLevel * 1.5}em` } } : {};
+}
+
 function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
   const out: ReactNode[] = [];
   for (let i = 0; i < blocks.length; i += 1) {
@@ -61,21 +62,21 @@ function Blocks({ blocks }: { blocks: readonly SubmittedBlock[] }): ReactNode {
       const items: SubmittedBlock[] = [];
       while (i < blocks.length && blocks[i]!.kind === "bullet") { items.push(blocks[i]!); i += 1; }
       i -= 1;
-      out.push(<ul key={items[0]!.id}>{items.map((item) => <li key={item.id}><Runs runs={item.runs} /></li>)}</ul>);
+      out.push(<ul key={items[0]!.id}>{items.map((item) => <li key={item.id} {...levelStyle(item)}><Runs runs={item.runs} /></li>)}</ul>);
     } else if (b.kind === "heading") {
       const H = (`h${Math.min(b.level + 1, 6)}`) as "h2";
       out.push(<H key={b.id}><Runs runs={b.runs} /></H>);
     } else if (b.kind === "quote") {
       out.push(<blockquote key={b.id}><Runs runs={b.runs} /></blockquote>);
     } else {
-      out.push(<p key={b.id}><Runs runs={b.runs} /></p>);
+      out.push(<p key={b.id} {...levelStyle(b)}>{b.number ? `${b.number} ` : null}<Runs runs={b.runs} /></p>);
     }
   }
   return out;
 }
 
 /** The real editor with editable false; the same `manuscript` class and ProseMirror styles as the student sheet. */
-function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorContent; assignmentId?: string }) {
+function ReadOnlyEditor({ source, assignmentId, onEditor }: { source: SubmittedEditorContent; assignmentId?: string; onEditor?: (editor: Editor | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   useEffect(() => {
@@ -99,8 +100,9 @@ function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorConte
       },
     });
     setEditor(editor);
-    return () => { setEditor(null); editor.destroy(); };
-  }, [source]);
+    onEditor?.(editor);
+    return () => { onEditor?.(null); setEditor(null); editor.destroy(); };
+  }, [source, onEditor]);
   // Codex review of 1724e833: the citations show their author, year and locator in the institution's style, as while
   // writing; the node itself renders an empty span.
   // The notes and the list of literature stand under the text, read-only, as on the writing sheet (sheetBottom): in
@@ -114,7 +116,16 @@ function ReadOnlyEditor({ source, assignmentId }: { source: SubmittedEditorConte
   );
 }
 
-export function SubmittedWork({ documentId, revision, assignmentId }: { documentId: string | undefined; revision: number | undefined; assignmentId?: string }) {
+export function SubmittedWork({ documentId, revision, assignmentId, showToolbar = true, onEditor, onWordCount }: {
+  documentId: string | undefined;
+  revision: number | undefined;
+  assignmentId?: string;
+  /** The shared workspace already supplies the locked toolbar. */
+  showToolbar?: boolean;
+  onEditor?: (editor: Editor | null) => void;
+  /** Count the immutable snapshot, including the plain-renderer fallback. */
+  onWordCount?: (words: number | null) => void;
+}) {
   const [shown, setShown] = useState<Shown>(documentId === undefined || revision === undefined ? { kind: "unavailable" } : { kind: "loading" });
   useEffect(() => {
     if (documentId === undefined || revision === undefined) { setShown({ kind: "unavailable" }); return; }
@@ -126,19 +137,20 @@ export function SubmittedWork({ documentId, revision, assignmentId }: { document
   }, [documentId, revision]);
 
   const words = shown.kind === "text" ? wordsOf(shown.blocks) : null;
+  useEffect(() => { onWordCount?.(words); }, [onWordCount, words]);
   return (
     <div data-submitted-work="">
-      <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
+      {showToolbar && <div role="toolbar" aria-label={t.bar} data-submitted-bar="">
         {t.tools.map((label) => <button key={label} type="button" disabled aria-label={label} title={label}>{label}</button>)}
         <span>{t.barNote}</span>
         {words !== null && <span> {t.words.replace("{count}", String(words))}</span>}
-      </div>
+      </div>}
       {shown.kind === "loading" && <p role="status">{t.loading}</p>}
       {shown.kind === "unavailable" && <p role="status">{t.unavailable}</p>}
       {shown.kind === "text" && (shown.editor
-        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} />
+        ? <ReadOnlyEditor source={shown.editor} assignmentId={assignmentId} onEditor={onEditor} />
         : (
-          <article aria-label={t.text} data-submitted-text="">
+          <article aria-label={t.text} data-submitted-text="" tabIndex={0}>
             <Blocks blocks={shown.blocks} />
           </article>
         ))}

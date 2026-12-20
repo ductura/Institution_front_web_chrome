@@ -2,7 +2,7 @@
 
 // PD-1 on step 3 and 5 (WEB-2108, VIZ-S4): the process summary in the prototype's panel, the eleven
 // sections as `.sb-state` blocks, each marked observed or declared (Ductura_student.html, `summary()`).
-import { Button, StepActions, StepDetails, StepKv, StepLoading, StepPanel, StepSection, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
+import { Button, StepActions, StepDetails, StepKv, StepLoading, StepPanel, StepSection, LinkArrow, TaskCard, TaskCardList, ToastRegion, Tag, useToasts } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { createApi } from "../../../../../../../src/client/api.ts";
@@ -152,8 +152,7 @@ function Figures({ items, note }: { items: readonly { label: string; value: stri
  * text for the student and the teacher (PRODUCT §5 rule 5); nothing here holds the submission (rule 11).
  */
 export default function SummaryPanel(props: SummaryPanelProps) {
-  const { summary, submitted, confirmed, workHref, kind } = props;
-  const notes = <Notes {...props} />;
+  const { summary, kind } = props;
   if (summary.kind !== "ready") {
     return (
       <StepPanel id="sb-sum-h" level={2} title={t.title} tag={kind} busy={summary.kind === "loading"}>
@@ -163,10 +162,17 @@ export default function SummaryPanel(props: SummaryPanelProps) {
           <StepActions><Button tone="secondary" onClick={props.onRetry}>{t.retry}</Button></StepActions>
         </>}
         {summary.kind === "unavailable" && <p className="note">{t.unavailable}</p>}
-        {summary.kind !== "loading" && notes}
+        {summary.kind !== "loading" && <Notes {...props} />}
       </StepPanel>
     );
   }
+  return <ReadySummary {...props} summary={summary} />;
+}
+
+// Mount the extra reads only once the summary is ready. A retry unmounts them and cancels stale updates.
+function ReadySummary(props: SummaryPanelProps & { summary: Extract<SummaryRead, { kind: "ready" }> }) {
+  const { summary, submitted, confirmed, workHref, kind } = props;
+  const notes = <Notes {...props} />;
   const raw = summary.summary;
   const s = panelSections(raw, { submitted });
   const { disputes } = props;
@@ -204,7 +210,7 @@ export default function SummaryPanel(props: SummaryPanelProps) {
         {s.pastes.items.length === 0 ? <p>{t.pastes.none}</p> : (
           <TaskCardList label={t.pastes.title}>{s.pastes.items.map((line, i) => (
             <Event key={i} section="pastes" index={i} marked={marked} slot={SLOT.pastes} from={raw.pastes.listed[i]?.at.from ?? ""}
-              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}</a>} />
+              title={line} meta={t.pastes.origin} action={<a href={workHref}>{t.pastes.place}<LinkArrow /></a>} />
           ))}</TaskCardList>
         )}
         <p className="meta">{s.pastes.meta}</p>
@@ -250,7 +256,7 @@ export default function SummaryPanel(props: SummaryPanelProps) {
           </>
         )}</Extra>
         <p className="meta">{t.provenance.meta}</p>
-        <a href={workHref}>{t.provenance.link}</a>
+        <a href={workHref}>{t.provenance.link}<LinkArrow /></a>
       </Part>
     </>
   );

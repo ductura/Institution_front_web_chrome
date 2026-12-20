@@ -5,10 +5,12 @@ import vectors from "./migration-contract-vectors.generated.json" with { type: "
 
 const baseUrl = "https://ductura.example.invalid";
 const profile = vectors.find((v) => v.route === "profile.me.get" && v.name === "teacher-without-name")!.response.body;
+const legacyProfile = Object.fromEntries(Object.entries(profile).filter(([key]) => key !== "unit" && key !== "mentorshipEligible"));
+const currentProfile = { ...legacyProfile, unit: null, mentorshipEligible: false };
 const doc = "izmisljeni-rad-1";
 const assignmentId = "00000000-0000-4000-8000-0000000000a1";
 const studentId = "00000000-0000-4000-8000-0000000000e1";
-const work = { documentId: doc, assignmentId, studentId, studentName: "Iva Izmišljena", state: "ceka",
+const work = { documentId: doc, assignmentId, studentId, studentName: "Iva Ogledna", state: "ceka",
   prevDocumentId: null, nextDocumentId: null };
 const reply = (status: number, body: unknown) => Response.json(body, { status });
 
@@ -26,9 +28,88 @@ describe("teacher work access", () => {
     ]);
   });
 
+  // The actual server reply that blocked INT-04 includes both fields. They are optional in API v1,
+  // so older replies still work; the current reply must reach the same teacher/session checks.
+  it.each([
+    ["the previous profile shape", {}],
+    ["no institution unit", { unit: null }],
+    ["an institution unit", { unit: { slug: "demo-fakultet", displayName: "Demo fakultet (test)" } }],
+    ["an unnamed institution unit", { unit: { slug: "demo-fakultet", displayName: null } }],
+    ["mentor eligibility", { mentorshipEligible: true }],
+    ["no mentor eligibility", { mentorshipEligible: false }],
+    ["both current profile fields", { unit: null, mentorshipEligible: false }],
+  ])("opens the teacher's work with %s", async (_name, fields) => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
+      .mockResolvedValueOnce(reply(200, { ...legacyProfile, ...fields }));
+
+    expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({
+      kind: "ready", value: { tag: legacyProfile.sessionTag, at: expect.any(Number) },
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["an undeclared profile field", { unexpectedField: true }],
+    ["an undeclared unit field", { unit: { slug: "demo-fakultet", displayName: null, unexpectedField: true } }],
+    ["a unit that is not an object", { unit: "demo-fakultet" }],
+    ["a missing unit name", { unit: { slug: "demo-fakultet" } }],
+    ["a unit name of another type", { unit: { slug: "demo-fakultet", displayName: 1 } }],
+    ["an empty unit slug", { unit: { slug: "", displayName: null } }],
+    ["an invalid unit slug", { unit: { slug: "Demo Fakultet", displayName: null } }],
+    ["an oversized unit slug", { unit: { slug: "a".repeat(121), displayName: null } }],
+    ["a text eligibility flag", { mentorshipEligible: "false" }],
+    ["a null eligibility flag", { mentorshipEligible: null }],
+    ["a missing session tag", { sessionTag: undefined }],
+    ["an invalid session tag", { sessionTag: "invalid" }],
+    ["no roles", { roles: [] }],
+    ["an unknown role", { roles: ["administrator"] }],
+  ])("keeps the profile closed for %s", async (_name, fields) => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
+      .mockResolvedValueOnce(reply(200, { ...currentProfile, ...fields }));
+
+    expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind: "unavailable" });
+  });
+
+  it("still requires the teacher role after the access check allows the request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
+      .mockResolvedValueOnce(reply(200, { ...currentProfile, roles: ["student"] }));
+
+    expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind: "notTeacher" });
+  });
+
+  it.each([[401, "signedOut"], [403, "unavailable"], [503, "unavailable"]])(
+    "still stops when the subsequent profile read returns %i", async (status, kind) => {
+      const fetchImpl = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
+        .mockResolvedValueOnce(reply(status, { error: "unavailable" }));
+
+      expect(await readTeacherWorkAccess({ baseUrl, fetchImpl })).toEqual({ kind });
+    },
+  );
+
+  it("accepts the new closed profile without granting access through mentorship eligibility", async () => {
+    const read = (fields: Record<string, unknown>) => {
+      const fetchImpl = vi.fn<typeof fetch>()
+        .mockResolvedValueOnce(reply(200, { access: "allowed", scope: "a".repeat(64) }))
+        .mockResolvedValueOnce(reply(200, Object.assign({}, profile, fields)));
+      return readTeacherWorkAccess({ baseUrl, fetchImpl });
+    };
+    expect((await read({ mentorshipEligible: false, unit: null })).kind).toBe("ready");
+    expect((await read({ mentorshipEligible: true, unit: { slug: "demo-1", displayName: null } })).kind).toBe("ready");
+    expect((await read({ mentorshipEligible: true, roles: ["student"] })).kind).toBe("notTeacher");
+    for (const invalid of [
+      { mentorshipEligible: "true" }, { unit: { slug: "?", displayName: null } },
+      { unit: { slug: "demo", displayName: null, extra: true } }, { extra: true },
+    ]) expect((await read(invalid)).kind).toBe("unavailable");
+  });
+
   it.each([
     [200, { access: "denied", scope: "a".repeat(64) }, "notTeacher"],
     [401, { error: "unauthorized" }, "signedOut"],
+    [403, { error: "forbidden" }, "notTeacher"],
     [503, { error: "unavailable" }, "unavailable"],
   ])("stops before the profile read for %i %j", async (status, body, kind) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(status, body));

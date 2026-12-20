@@ -5,7 +5,7 @@ import { writeZip } from '../src/repair/zip-codec.ts';
 
 // WEB-LEKTA-IZVORI: the host's door into Lekta's check against the student's own sources; izvori.d.mts describes
 // exactly these. Invented text only.
-const SHARED = 'izmišljena rečenica o mjerenju protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrošnje';
+const SHARED = 'ogledna rečenica o mjerenju protoka vode u gradskom vodovodu tijekom ljetnih mjeseci pokazuje stabilan rast potrošnje';
 const WORK = `Uvodni odlomak bez ičega posebnog.\n\n${SHARED} u svim četvrtima grada.\n\nIzmjereno je 42 kW i 310 mm tijekom pokusa.`;
 
 /** A DOCX whose document.xml holds these paragraphs; a manual line break (Shift+Enter) is written as `|br|`. */

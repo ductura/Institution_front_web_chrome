@@ -5,8 +5,9 @@ import {
   deriveBibliography, formatCitation, type Bibliography,
 } from "../../../../../../editor-core/src/document/citation/index.ts";
 import type {
-  CanonicalDocumentV2, CanonicalDocumentV4, DocumentNodeV4, InlineNodeV4,
+  CanonicalDocumentV2, CanonicalDocumentV3, CanonicalDocumentV4, CanonicalDocumentV5, DocumentNodeV4, InlineNodeV4,
 } from "../../../../../../editor-core/src/document/document/schema.ts";
+import { deriveChapters } from "../../../../../../editor-core/src/document/document/chapters.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID } from "../../../editor/citation-styles/catalog";
 import { v4ViewMessages as text } from "./messages.hr";
 
@@ -15,12 +16,13 @@ export type References = {
   readonly citations: ReadonlyMap<InlineNodeV4, string>;
   /** The number of each footnote atom, in document order. */
   readonly footnoteNumbers: ReadonlyMap<InlineNodeV4, number>;
+  readonly chapterNumbers: ReadonlyMap<string, string>;
   readonly footnotes: readonly string[];
   /** Entries of the list of literature, each in the style's order. */
   readonly literature: readonly string[];
 };
 
-export const NO_REFERENCES: References = { citations: new Map(), footnoteNumbers: new Map(), footnotes: [], literature: [] };
+export const NO_REFERENCES: References = { citations: new Map(), footnoteNumbers: new Map(), chapterNumbers: new Map(), footnotes: [], literature: [] };
 
 type Inlines = { readonly children: readonly InlineNodeV4[] };
 const hasChildren = (node: unknown): node is Inlines => Array.isArray((node as Inlines).children);
@@ -34,14 +36,25 @@ function inlineBlocks(nodes: readonly DocumentNodeV4[]): Inlines[] {
 }
 
 /**
- * The citations, footnotes and literature of a v4 document. A citation of a source the document does not list is
+ * The citations, footnotes and literature of a v3 or v4 document. A citation of a source the document does not list is
  * shown as `citationOrphan`; a source cited more than once is listed once.
  */
-export function referencesOf(document: CanonicalDocumentV4): References {
+export function referencesOf(document: CanonicalDocumentV3 | CanonicalDocumentV4 | CanonicalDocumentV5): References {
   const style = citationStyleOf(DEFAULT_STYLE_ID);
   const blocks = inlineBlocks(document.nodes);
   const atoms = blocks.flatMap((block) => block.children);
-  if (style === null || !atoms.some((a) => a.type === "citation" || a.type === "footnote")) return NO_REFERENCES;
+  const chapterNumbers = new Map<string, string>();
+  if (atoms.some((atom) => atom.type === "crossReference")) {
+    // Only the heading levels and ids determine chapter numbering.
+    const headings = document.nodes.flatMap((node) => node.type === "heading"
+      ? [{ type: node.type, id: node.id, level: node.level, children: [] }] : []);
+    for (const chapter of deriveChapters({ schemaVersion: 1, nodes: headings }).chapters) {
+      chapterNumbers.set(chapter.blockId, chapter.number);
+    }
+  }
+  if (style === null || !atoms.some((a) => a.type === "citation" || a.type === "footnote")) {
+    return { ...NO_REFERENCES, chapterNumbers };
+  }
   // deriveBibliography reads only `nodes[].children` and `sources`: the blocks that hold atoms are enough.
   const bibliography: Bibliography = deriveBibliography(
     { schemaVersion: 2, nodes: blocks, sources: document.sources } as unknown as CanonicalDocumentV2, style);
@@ -55,5 +68,5 @@ export function referencesOf(document: CanonicalDocumentV4): References {
       footnoteNumbers.set(atom, footnotes.length);
     }
   }
-  return { citations, footnoteNumbers, footnotes, literature: bibliography.entries.map((entry) => entry.text) };
+  return { citations, footnoteNumbers, chapterNumbers, footnotes, literature: bibliography.entries.map((entry) => entry.text) };
 }

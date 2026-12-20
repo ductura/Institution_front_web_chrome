@@ -2,7 +2,7 @@
 // through the course cards, the aggregate, the work and its review, and the mentorship, on the
 // scenario's own server with no answer faked in the test (test-fakes/viz-nastavnik.ts,
 // viz-mentorstvo.ts). Every person, course, text and identifier is invented.
-import { axe, setTheme } from "./a11y/check";
+import { axe, setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 import { DOKUMENT_T1 } from "../test-fakes/viz-predaja";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
@@ -34,6 +34,8 @@ for (const width of [390, 1280]) {
       await teacher(page);
       // Daniel 9. 12.: "Moji kolegiji" lists compact cards; the course's own page holds its role, code and tasks.
       await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+      await page.getByText("Upravljanje kolegijima", { exact: true }).click();
+      await page.getByRole("button", { name: "Proširi sve" }).click();
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
       await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
@@ -53,7 +55,7 @@ for (const width of [390, 1280]) {
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${PREDANI_RAD}$`));
       // The live text is read with its ETag: no "unavailable", the work's own words.
       await expect(main(page).getByText("Veza radi")).toBeVisible();
-      await expect(main(page).getByText("Na kraju, izmišljeni odlomak teksta rada.")).toBeVisible();
+      await expect(main(page).getByText("Na kraju, ogledni odlomak teksta rada.")).toBeVisible();
       await expect(main(page).getByText(/Tekst rada trenutačno nije dostupan/)).toHaveCount(0);
       await axe(page, info, `rad-${width}-${theme}`);
     });
@@ -69,7 +71,7 @@ for (const width of [390, 1280]) {
       await axe(page, info, `pregled-${width}-${theme}`);
       await page.goto(`/aplikacija/nastavnik/rad/${PREDANI_RAD}/priprema-razgovora`);
       await setTheme(page, theme);
-      await expect(main(page).getByText("Izmišljeno objašnjenje: odlomak je nastao nakon razgovora s mentorom.")).toBeVisible();
+      await expect(main(page).getByText("Ogledno objašnjenje: odlomak je nastao nakon razgovora s mentorom.")).toBeVisible();
       await axe(page, info, `priprema-${width}-${theme}`);
     });
 
@@ -77,13 +79,17 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await teacher(page);
       await page.goto("/aplikacija/nastavnik/radovi-uz-mentora");
+      await page.getByText("Rokovi i termini", { exact: true }).click();
       await setTheme(page, theme);
       await expect(main(page).getByText("Rok predaje: 8. 11. 2026. u 23:59")).toBeVisible();
       await expect(main(page).getByText("Za ovo mentorstvo još nema rokova ni termina.")).toBeVisible();
       await axe(page, info, `mentorstva-${width}-${theme}`);
       await follow(page, "Otvori rad");
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${DOKUMENT_T1}$`));
-      await expect(main(page).getByText("Student A, Rad").first()).toBeVisible();
+      // ED-NASTAVNIK-ISTA-LJUSKA: a draft being written opens in the student's own frame (STUD-0): its bar keeps the student
+      // and the work's kind for screen readers only, and the sheet shows the author above the text.
+      await expect(main(page).locator("[data-teacher-live] header").getByText(/^Student A, /)).toBeAttached();
+      await expect(main(page).getByText("Student A", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText(/^U pisanju/).first()).toBeVisible();
       await axe(page, info, `mentorski-rad-${width}-${theme}`);
     });
@@ -94,12 +100,15 @@ test("NZ-18: the aggregate links each submitted work, and the extension lists th
   await page.setViewportSize({ width: 1280, height: 900 });
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/zbirni-pregled");
-  await expect(main(page).getByRole("link", { name: "Demo Kompost" }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
+  await page.getByRole("button", { name: "Proširi sve" }).click();
+  await main(page).getByRole("button", { name: /Demo Kompost/ }).first().click();
+  await expect(main(page).getByRole("link", { name: /Otvori rad: Demo Kompost/ }).first()).toHaveAttribute("href", `/aplikacija/nastavnik/rad/${PREDANI_RAD}`);
   await expect(main(page).getByRole("link", { name: "Produljenje" }).first()).toBeVisible();
   await axe(page, info, "zbirni");
   await page.goto(`/aplikacija/nastavnik/zadatak/${T1}/produljenje`);
   const extended = main(page).getByRole("list", { name: "Produljeni rokovi" }).getByRole("listitem").filter({ hasText: "Demo Kompost" }).filter({ hasText: "28. 12. 2026." });
   await expect(extended).toBeVisible();
+  await settle(page);
   await axe(page, info, "produljenje");
 });
 

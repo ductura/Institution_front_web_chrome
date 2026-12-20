@@ -113,7 +113,28 @@ export const Preview = memo(function Preview() {
           </button>
         </div>
         <span className={styles.local}>{t.local}</span>
+        <div className={styles.demo} role="group" aria-label={t.demo.group} data-x="demo">
+          <button type="button" className={styles.demoRun} data-x="demo-run" aria-pressed="false">
+            <svg className={styles.demoIcon} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path className={styles.demoPlay} d="M7 4.5v15l12-7.5z" />
+              <path className={styles.demoHalt} d="M6 6h12v12H6z" />
+            </svg>
+            <span data-x="demo-run-label">{t.demo.run}</span>
+          </button>
+          <button type="button" className={styles.demoReset} data-x="demo-reset">
+            {t.demo.reset}
+          </button>
+        </div>
       </div>
+      <div className={styles.confirm} role="alertdialog" aria-labelledby="prikaz-potvrda" data-x="demo-confirm" hidden>
+        <b id="prikaz-potvrda">{t.demo.confirmTitle}</b>
+        <span data-x="demo-confirm-text" />
+        <button type="button" className={styles.keep} data-x="demo-keep">
+          {t.demo.keep}
+        </button>
+        <button type="button" className={styles.overwrite} data-x="demo-overwrite" />
+      </div>
+      <p className={styles.demoNote} data-x="demo-note" role="status" aria-live="polite" />
 
       <div className={styles.window}>
         <div className={styles.space}>
@@ -558,7 +579,9 @@ function start(root: HTMLElement): () => void {
 
   let versions = VERSIONS;
   let lastVersion = 0;
-  let touched = false;
+  let demoOn = false;
+  /* True once the visitor changed the text themselves; the demonstration never sets it. */
+  let dirty = false;
   let recorded = "";
   let edited = false;
   let checkId = 0;
@@ -969,6 +992,7 @@ function start(root: HTMLElement): () => void {
     if (stamp.dataset.s !== "radi") stamp.querySelector("small")!.textContent = fill(t.versionN, { n: versions });
   }
   function change() {
+    if (!demoOn) dirty = true;
     stateEl.textContent = t.saving;
     savedEl.classList.add(styles.saving!);
     clearTimeout(saveTimer);
@@ -1419,18 +1443,99 @@ function start(root: HTMLElement): () => void {
   const initial = pis.innerHTML;
   const autoTimers: number[] = [];
   const later = (f: () => void, ms: number) => autoTimers.push(after(f, ms));
+  const runBtn = $("demo-run");
+  const runLabel = $("demo-run-label");
+  const resetBtn = $("demo-reset");
+  const confirmEl = $("demo-confirm");
+  const demoNote = $("demo-note");
+  const showRunning = (running: boolean) => {
+    runBtn.setAttribute("aria-pressed", String(running));
+    runBtn.dataset.running = String(running);
+    runLabel.textContent = running ? t.demo.stop : t.demo.run;
+  };
+  /* Stops the demonstration (a no-op when it is not running); any touch of the example also stops it. */
   function stop() {
-    if (touched) return;
-    touched = true;
+    if (!demoOn) return;
+    demoOn = false;
     autoTimers.forEach(clearTimeout);
+    autoTimers.length = 0;
+    halt();
+    showRunning(false);
   }
-  root.addEventListener("pointerdown", stop, on);
-  root.addEventListener("keydown", stop, on);
+  const touch = (e: Event) => {
+    if ((e.target as Element).closest('[data-x="demo"], [data-x="demo-confirm"]')) return;
+    stop();
+  };
+  root.addEventListener("pointerdown", touch, on);
+  root.addEventListener("keydown", touch, on);
+  function say(text: string) {
+    demoNote.textContent = text;
+  }
+  /* Puts the starting text back (and plays the demonstration when asked); the visitor's text is gone after this. */
+  function restart(play: boolean) {
+    stop();
+    halt();
+    clearTimeout(saveTimer);
+    pis.innerHTML = initial;
+    desk.scrollTop = 0;
+    dirty = false;
+    versions = VERSIONS;
+    show("student");
+    figures();
+    saved();
+    if (play) {
+      demoOn = true;
+      showRunning(true);
+      say(t.demo.started);
+      round();
+    } else say(t.demo.restored);
+  }
+  let pending: { play: boolean; from: HTMLElement } | null = null;
+  function ask(play: boolean, from: HTMLElement) {
+    if (!dirty) {
+      restart(play);
+      return;
+    }
+    pending = { play, from };
+    $("demo-confirm-text").textContent = play ? t.demo.confirmRun : t.demo.confirmReset;
+    $("demo-overwrite").textContent = play ? t.demo.overwriteRun : t.demo.overwriteReset;
+    confirmEl.hidden = false;
+    $("demo-keep").focus();
+  }
+  function settleAsk(overwrite: boolean) {
+    const p = pending;
+    pending = null;
+    confirmEl.hidden = true;
+    if (!p) return;
+    if (overwrite) restart(p.play);
+    else say(t.demo.kept);
+    p.from.focus();
+  }
+  runBtn.addEventListener(
+    "click",
+    () => {
+      if (demoOn) {
+        stop();
+        say(t.demo.stopped);
+      } else ask(true, runBtn);
+    },
+    on,
+  );
+  resetBtn.addEventListener("click", () => ask(false, resetBtn), on);
+  $("demo-keep").addEventListener("click", () => settleAsk(false), on);
+  $("demo-overwrite").addEventListener("click", () => settleAsk(true), on);
+  confirmEl.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key === "Escape") settleAsk(false);
+    },
+    on,
+  );
   function type(text: string, done: () => void) {
     const p = pis.lastElementChild!;
     let i = 0;
     const step = () => {
-      if (touched) return;
+      if (!demoOn) return;
       p.append(text[i++]!);
       change();
       follow(p);
@@ -1440,11 +1545,7 @@ function start(root: HTMLElement): () => void {
     step();
   }
   function round() {
-    if (touched) return;
-    pis.innerHTML = initial;
-    desk.scrollTop = 0;
-    show("student");
-    figures();
+    if (!demoOn) return;
     later(
       () =>
         type(t.essay.typed, () =>
@@ -1469,7 +1570,10 @@ function start(root: HTMLElement): () => void {
                             later(play, 1800);
                             later(changeLetter, played + 1600);
                             later(() => void teacher(), played + 4800);
-                            later(round, played + 8200);
+                            later(() => {
+                              stop();
+                              say(t.demo.stopped);
+                            }, played + 8200);
                           }, 1400),
                         );
                       }, 600),
@@ -1483,20 +1587,10 @@ function start(root: HTMLElement): () => void {
       1200,
     );
   }
-  const io = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      if (!reduced()) round();
-    },
-    { threshold: 0.2 },
-  );
-  io.observe(root);
 
   return () => {
     dead = true;
     ac.abort();
-    io.disconnect();
     timeouts.forEach(clearTimeout);
     clearInterval(clockTimer);
     cancelAnimationFrame(frame);

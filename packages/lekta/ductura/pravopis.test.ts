@@ -302,5 +302,26 @@ describe("citac formata na malim rjecnicima", () => {
     expect(distance("kuća", "kuać")).toBeLessThan(2);
     expect(distance("", "abc")).toBe(3);
     expect(distance("qa", "wa", ["qwe"])).toBeLessThan(distance("qa", "pa", ["qwe"]));
+    // Letters past the flat table (U+0180 and up) use the fallback map: neighbours 0.8, others 1.
+    expect(distance("aǅ", "aǆ", ["ǅǆ"])).toBe(0.8);
+    expect(distance("aǅ", "ač", ["ǅǆ"])).toBe(1);
+    // With a bound: the length gap alone, or a whole row above it, gives up early.
+    expect(distance("a", "abcd", [], 2)).toBe(Infinity);
+    expect(distance("abcd", "wxyz", [], 1.5)).toBe(Infinity);
+    expect(distance("kuca", "kuća", [], 1)).toBe(0.4);
+  });
+
+  it("distance s granicom: tocna vrijednost do granice, iznad nje samo vise od granice", () => {
+    const letter = fc.constantFrom("a", "b", "c", "č", "ć", "q", "w", "ǅ", "ǆ");
+    const word = fc.array(letter, { maxLength: 9 }).map((l) => l.join(""));
+    fc.assert(
+      fc.property(word, word, fc.constantFrom(0, 0.4, 1, 1.5, 3), (a, b, bound) => {
+        const exact = distance(a, b, ["qwe", "ǅǆ"]);
+        const bounded = distance(a, b, ["qwe", "ǅǆ"], bound);
+        if (exact <= bound) expect(bounded).toBe(exact);
+        else expect(bounded).toBeGreaterThan(bound);
+      }),
+      { numRuns: 3000, seed: 4242 },
+    );
   });
 });

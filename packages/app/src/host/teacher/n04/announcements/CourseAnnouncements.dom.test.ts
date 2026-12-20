@@ -12,6 +12,8 @@ import CourseAnnouncements from "./CourseAnnouncements";
 import type { AnnouncementsPort, Group, PostOutcome } from "./model";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
 const COURSE = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e10";
 const G1 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e11";
 const G2 = "8b9c0d1e-2f3a-4b4c-9d5e-6f7a8b9c0e12";
@@ -55,6 +57,121 @@ async function fill(host: HTMLElement, title = "Promjena termina", body = "Preda
 }
 
 describe("Nova objava", () => {
+  it("limits the filtered roster shortcut to the resolved group", async () => {
+    history.replaceState(null, "", "#objava-grupi");
+    const s = setup({ groupName: "Grupa B" });
+    const host = await mount(s.props);
+    expect(host.querySelector('[data-testid="objava-cilj"]')?.textContent).toBe("Grupa B");
+    expect(host.querySelector("select")).toBeNull();
+    expect(window.location.hash).toBe("");
+    expect(s.post).not.toHaveBeenCalled();
+  });
+
+  it("does not fall back to a course post when the selected group disappears", async () => {
+    history.replaceState(null, "", "#objava-grupi");
+    const s = setup({ groupName: "Grupa B", groups: [] });
+    const host = await mount(s.props);
+    expect(host.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('[role="status"]'));
+    expect(document.activeElement?.textContent).toContain("Objava se ne može poslati.");
+    expect(window.location.hash).toBe("");
+    expect(s.post).not.toHaveBeenCalled();
+  });
+
+  it("keeps a closed draft separate for each roster group and clears only a confirmed post", async () => {
+    const s = setup({ post: async () => ({ kind: "posted", announcement: row(1, { groupId: G1 }) }) });
+    const host = await mount({ ...s.props, groupName: "Grupa A" });
+    const group = async (groupName: string) => {
+      await act(async () => { root?.render(h(CourseAnnouncements, { ...s.props, groupName })); });
+      await act(async () => button(host, "Nova objava").click());
+    };
+    await fill(host, "Samo za A", "Poruka za A");
+    await act(async () => button(host, "Odustani").click());
+    await group("Grupa B");
+    expect(field(host, "Naslov").value).toBe("");
+    await type(field(host, "Naslov"), "Samo za B");
+    await act(async () => button(host, "Odustani").click());
+    await group("Grupa A");
+    expect(field(host, "Naslov").value).toBe("Samo za A");
+    await act(async () => button(host, "Pregled").click());
+    await act(async () => button(host, "Objavi").click());
+    expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Samo za A", body: "Poruka za A", groupId: G1 });
+    await group("Grupa B");
+    expect(field(host, "Naslov").value).toBe("Samo za B");
+    await act(async () => button(host, "Odustani").click());
+    await group("Grupa A");
+    expect(field(host, "Naslov").value).toBe("");
+  });
+
+  it("requires a fresh recipient choice when a previously selected group no longer exists", async () => {
+    const s = setup();
+    const host = await mount(s.props);
+    await fill(host);
+    await type(field(host, "Kome se šalje"), G1);
+    await act(async () => button(host, "Odustani").click());
+    await act(async () => { root?.render(h(CourseAnnouncements, { ...s.props, groupName: "Grupa B" })); });
+    const gone = setup({ groups: [] });
+    await act(async () => { root?.render(h(CourseAnnouncements, gone.props)); });
+    await act(async () => button(host, "Nova objava").click());
+    expect(field(host, "Naslov").value).toBe("Promjena termina");
+    expect(field(host, "Kome se šalje").value).toBe(G1);
+    await act(async () => button(host, "Pregled").click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("Odaberite grupu");
+    expect(gone.post).not.toHaveBeenCalled();
+    await type(field(host, "Kome se šalje"), "");
+    await act(async () => button(host, "Pregled").click());
+    expect(host.textContent).toContain("Šalje se: Cijeli kolegij");
+  });
+
+  it("opens and focuses the course composer from the dashboard without sending", async () => {
+    history.replaceState(null, "", "#nova-objava");
+    const { props, post } = setup();
+    const host = await mount(props);
+    expect(document.activeElement).toBe(field(host, "Naslov"));
+    expect(window.location.hash).toBe("");
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it("shows a single recipient choice in the dashboard and describes the final action with course and group", async () => {
+    const s = setup();
+    const closeComposer = vi.fn();
+    const host = await mount({ ...s.props, courseName: "Seminar", closeComposer });
+    expect(host.querySelector("dialog")).toBeNull();
+    await type(field(host, "Kome se šalje"), G2);
+    await type(field(host, "Naslov"), "Termin");
+    await type(field(host, "Tekst objave"), "Novi termin");
+    await act(async () => button(host, "Pregled").click());
+    const recipient = button(host, "Objavi").getAttribute("aria-describedby")!;
+    expect(document.getElementById(recipient)?.textContent).toBe("Seminar – Šalje se: Grupa B");
+    expect(s.post).not.toHaveBeenCalled();
+    await act(async () => button(host, "Natrag na uređivanje").click());
+    expect(field(host, "Kome se šalje").value).toBe(G2);
+    await act(async () => button(host, "Odustani").click());
+    expect(closeComposer).toHaveBeenCalledTimes(1);
+  });
+
+  it("focuses validation and preview, restores the launcher on Escape and retains the unsent draft", async () => {
+    const s = setup();
+    const host = await mount(s.props);
+    await fill(host, "Termin", "");
+    const dialog = host.querySelector("dialog[open]")!;
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    await act(async () => button(host, "Pregled").click());
+    const body = field(host, "Tekst objave");
+    expect(document.activeElement).toBe(body);
+    expect(body.getAttribute("aria-describedby")?.split(" ")).toContain(dialog.querySelector('[role="alert"]')!.id);
+    await type(body, "U srijedu");
+    expect(body.hasAttribute("aria-invalid")).toBe(false);
+    await act(async () => button(host, "Pregled").click());
+    expect(document.activeElement).toBe(dialog.querySelector("h3"));
+    await act(async () => { dialog.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(host.querySelector("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button(host, "Nova objava"));
+    await act(async () => button(host, "Nova objava").click());
+    expect(field(host, "Tekst objave").value).toBe("U srijedu");
+    expect(s.post).not.toHaveBeenCalled();
+  });
+
   it("is closed at first, lists the earlier announcements, and has no axe findings open", async () => {
     const s = setup({ pages: [{ kind: "ready", page: { announcements: [row(1), row(2, { groupId: G1 })], nextBefore: null } }] });
     const host = await mount(s.props);
@@ -62,7 +179,7 @@ describe("Nova objava", () => {
     const titles = [...host.querySelectorAll('[data-testid="objava"] h3')].map((e) => e.textContent);
     expect(titles).toEqual(["Raniji naslov 1", "Raniji naslov 2"]);
     expect(host.textContent).toContain("Cijeli kolegij");
-    expect(host.textContent).toContain("Grupa Grupa A");
+    expect(host.textContent).toContain("Grupa A");
     expect(await violations(host)).toEqual([]);
     await act(async () => button(host, "Nova objava").click());
     expect(await violations(host)).toEqual([]);
@@ -72,7 +189,7 @@ describe("Nova objava", () => {
     const s = setup();
     const host = await mount(s.props);
     await act(async () => button(host, "Nova objava").click());
-    expect([...field(host, "Kome se šalje").options].map((o) => o.textContent)).toEqual(["Cijeli kolegij", "Grupa Grupa A", "Grupa Grupa B"]);
+    expect([...field(host, "Kome se šalje").options].map((o) => o.textContent)).toEqual(["Cijeli kolegij", "Grupa A", "Grupa B"]);
     await type(field(host, "Naslov"), "Promjena termina");
     await type(field(host, "Tekst objave"), "Predavanje je u srijedu.");
     await act(async () => button(host, "Pregled").click());
@@ -107,7 +224,7 @@ describe("Nova objava", () => {
     await type(field(host, "Naslov"), "Promjena termina");
     await type(field(host, "Tekst objave"), "Predavanje je u srijedu.");
     await act(async () => button(host, "Pregled").click());
-    expect(host.textContent).toContain("Šalje se: Grupa Grupa A");
+    expect(host.textContent).toContain("Šalje se: Grupa A");
     expect(host.textContent).not.toContain("Objava je poslana.");
     await act(async () => button(host, "Objavi").click());
     expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 });
@@ -195,18 +312,33 @@ describe("Nova objava on a group's page", () => {
     const host = await mount(s.props);
     expect([...host.querySelectorAll('[data-testid="objava"] h3')].map((e) => e.textContent)).toEqual(["Raniji naslov 1", "Raniji naslov 2"]);
     await fill(host);
-    expect(host.querySelector('[data-testid="objava-cilj"]')?.textContent).toBe("Grupa Grupa A");
+    expect(host.querySelector('[data-testid="objava-cilj"]')?.textContent).toBe("Grupa A");
     expect(host.querySelector("select")).toBeNull();
     await act(async () => button(host, "Pregled").click());
     await act(async () => button(host, "Objavi").click());
     expect(s.post).toHaveBeenCalledWith(COURSE, { title: "Promjena termina", body: "Predavanje je u srijedu.", groupId: G1 });
   });
 
+  it("keeps a group composer disabled until the recipient has been resolved", async () => {
+    const s = setup({ groupName: "Grupa B" });
+    let resolve!: (groups: Group[]) => void;
+    const pending = new Promise<Group[]>(done => { resolve = done; });
+    const host = await mount({ ...s.props, port: { ...s.port, groups: () => pending } });
+    expect(button(host, "Nova objava").disabled).toBe(true);
+    expect(host.textContent).toContain("Učitavanje grupa");
+    expect(s.read).not.toHaveBeenCalled();
+    await act(async () => resolve(GROUPS));
+    expect(button(host, "Nova objava").disabled).toBe(false);
+    await act(async () => button(host, "Nova objava").click());
+    expect(host.querySelector('[data-testid="objava-cilj"]')?.textContent).toBe("Grupa B");
+    expect(s.post).not.toHaveBeenCalled();
+  });
+
   it("never falls back to the whole course: a group the course does not have cannot be posted to", async () => {
     const s = setup({ groupName: "Nepoznata grupa" });
     const host = await mount(s.props);
     expect(button(host, "Nova objava").disabled).toBe(true);
-    expect(host.textContent).toContain("moguće objaviti samo za cijeli kolegij");
+    expect(host.textContent).toContain("Objava se ne može poslati.");
     expect(s.post).not.toHaveBeenCalled();
   });
 });

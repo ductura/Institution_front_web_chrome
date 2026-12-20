@@ -5,18 +5,22 @@
 // before sending. The list changes only after the server confirmed the post (B-6). A signed-out answer keeps the
 // text and offers AAI@EduHr sign-in; an answer that does not prove the post says so and does not resend by itself.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button, Select, TextArea, TextField } from "@ductura/ui";
+import { Button, Dialog, Select, TextArea, TextField } from "@ductura/ui";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { AnnouncementList, type AnnouncementsReader } from "../../../student/courses/AnnouncementList";
 import { MAX_BODY, MAX_TITLE } from "../../../student/courses/announcements";
 import { EMPTY_DRAFT, problemOf, serverPort, sortedGroups, type AnnouncementsPort, type Draft, type Group, type Problem } from "./model";
 import { newAnnouncementText as t } from "./messages.hr";
+import ui from "./CourseAnnouncements.module.css";
 
 type Note = { readonly tone: "status" | "alert"; readonly bold: string; readonly rest: string | null };
 
 export type CourseAnnouncementsProps = {
   readonly courseId: string;
+  readonly courseName?: string | undefined;
+  readonly closeComposer?: () => void;
+  readonly onBusyChange?: (busy: boolean) => void;
   /** The group's page: the announcement is for this group, found by name among the course's groups. */
   readonly groupName?: string;
   readonly port?: AnnouncementsPort;
@@ -25,11 +29,28 @@ export type CourseAnnouncementsProps = {
   readonly signIn?: () => void;
 };
 
-export default function CourseAnnouncements({ courseId, groupName, port = serverPort, read, signIn }: CourseAnnouncementsProps) {
+// Keep unsent text only while this page is mounted. A filter change must not transfer
+// a draft or an open confirmation to another recipient.
+export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(() => new Map());
+  const key = JSON.stringify([props.courseId, props.groupName]);
+  const setDraft = useCallback((draft: Draft) => {
+    setDrafts(previous => {
+      const next = new Map(previous);
+      if (draft === EMPTY_DRAFT) next.delete(key);
+      else next.set(key, draft);
+      return next;
+    });
+  }, [key]);
+  return <AnnouncementComposer key={key} {...props} draft={drafts.get(key) ?? EMPTY_DRAFT} setDraft={setDraft} />;
+}
+
+function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, port = serverPort, read, signIn, draft, setDraft }:
+  CourseAnnouncementsProps & { draft: Draft; setDraft: (draft: Draft) => void }) {
   const [groups, setGroups] = useState<readonly Group[] | null | undefined>(undefined);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(closeComposer));
   const [previewing, setPreviewing] = useState(false);
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+  const groupWarning = useRef<HTMLParagraphElement>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
@@ -38,6 +59,36 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
   const live = useRef(true);
   const opener = useRef<HTMLButtonElement>(null);
   const id = useId();
+  const surface = useRef<HTMLElement>(null);
+  const previewTitle = useRef<HTMLHeadingElement>(null);
+  const titleField = useRef<HTMLInputElement>(null);
+  const lastView = useRef("closed");
+  const fixed = groupName === undefined ? undefined : groups?.find((g) => g.name === groupName);
+  // The roster shortcut must wait for the filtered group to resolve.
+  useEffect(() => {
+    if (closeComposer) return;
+    const enter = () => {
+      if (window.location.hash !== (groupName === undefined ? "#nova-objava" : "#objava-grupi")) return;
+      if (groupName !== undefined && groups === undefined) return;
+      if (groupName === undefined || fixed) setOpen(true);
+      else {
+        groupWarning.current?.focus({ preventScroll: true });
+        groupWarning.current?.scrollIntoView?.({ block: "center" });
+      }
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    };
+    enter();
+    window.addEventListener("hashchange", enter);
+    return () => window.removeEventListener("hashchange", enter);
+  }, [courseId, groupName, closeComposer, fixed, groups]);
+  useEffect(() => {
+    const view = !open ? "closed" : previewing ? "preview" : "edit";
+    if (lastView.current === view) return;
+    lastView.current = view;
+    if (view === "closed") opener.current?.focus();
+    else if (previewing) previewTitle.current?.focus();
+    else titleField.current?.focus();
+  }, [groupName, open, previewing]);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
   useEffect(() => {
@@ -46,31 +97,45 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
     return () => { current = false; };
   }, [courseId, port]);
 
-  const fixed = groupName === undefined ? undefined : groups?.find((g) => g.name === groupName);
   // On a group's page the target is that group; if its id cannot be found nothing is sent to "the whole course" by mistake.
-  const groupPageBlocked = groupName !== undefined && groups !== undefined && fixed === undefined;
+  const groupPageBlocked = groupName !== undefined && fixed === undefined;
+  const missingTarget = groupName === undefined && draft.groupId !== "" && !groups?.some(g => g.id === draft.groupId);
   const effective: Draft = fixed === undefined ? draft : { ...draft, groupId: fixed.id };
   const targetName = effective.groupId === "" ? t.wholeCourse : t.groupOption(groups?.find((g) => g.id === effective.groupId)?.name ?? groupName ?? "");
 
   const goSignIn = () => (signIn ?? (() => goToSignIn(typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`)))();
 
+  const titleInvalid = problem === "needTitle" || problem === "titleTooLong";
+  const bodyInvalid = problem === "needBody" || problem === "bodyTooLong";
+  useEffect(() => {
+    if (problem) surface.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [problem]);
+  const dismiss = () => {
+    if (busy) return;
+    setOpen(false);
+    setPreviewing(false);
+    setProblem(null);
+    closeComposer?.();
+  };
+
   const toPreview = () => {
-    const found = problemOf(effective, groupName !== undefined);
+    const found = groupPageBlocked || missingTarget ? "needGroup" : problemOf(effective, groupName !== undefined);
     setProblem(found);
     if (found === null) { setPreviewing(true); setNote(null); }
   };
 
   const send = useCallback(async () => {
-    if (busy) return;
+    if (busy || groupPageBlocked || missingTarget) return;
     setBusy(true);
-    const outcome = await port.post(courseId, effective);
+    onBusyChange?.(true);
+    const outcome = await port.post(courseId, effective).catch(() => ({ kind: "unknown" } as const));
     if (!live.current) return;
     setBusy(false);
+    onBusyChange?.(false);
     if (outcome.kind === "posted") {
       setNote({ tone: "status", bold: t.posted, rest: t.postedRest });
       setOpen(false); setPreviewing(false); setDraft(EMPTY_DRAFT); setProblem(null);
       setVersion((n) => n + 1);
-      opener.current?.focus();
     } else if (outcome.kind === "signedOut") {
       setSignedOut(true);
       setNote({ tone: "alert", bold: t.signedOut, rest: null });
@@ -78,56 +143,81 @@ export default function CourseAnnouncements({ courseId, groupName, port = server
     else if (outcome.kind === "notFound") setNote({ tone: "alert", bold: t.notFound, rest: null });
     else if (outcome.kind === "invalid") { setNote({ tone: "alert", bold: t.invalid, rest: null }); setPreviewing(false); }
     else { setNote({ tone: "alert", bold: t.unknown, rest: t.unknownRest }); setVersion((n) => n + 1); }
-  }, [busy, courseId, effective, port]);
+  }, [busy, courseId, effective, groupPageBlocked, missingTarget, port, onBusyChange]);
 
   const groupNames = new Map((groups ?? []).map((g) => [g.id, g.name] as const));
   const options = [{ value: "", label: t.wholeCourse }, ...(groups ?? []).map((g) => ({ value: g.id, label: t.groupOption(g.name) }))];
 
-  return (
-    <section aria-label={t.heading} data-testid="nova-objava">
-      {!open && <Button ref={opener} tone="secondary" disabled={groupPageBlocked} onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>}
-      {groupPageBlocked && <p className="note" role="status">{t.groupsUnavailable}</p>}
+  if (missingTarget) options.unshift({ value: draft.groupId, label: groups === undefined ? t.groupsLoading : t.missingTarget });
+  const feedback = (
+    <>
       {note !== null && (
         <p className="note" role={note.tone === "alert" ? "alert" : "status"} data-testid="objava-poruka"><b>{note.bold}</b>{note.rest === null ? null : <> {note.rest}</>}</p>
       )}
       {signedOut && <Button tone="secondary" onClick={goSignIn}>{t.signIn}</Button>}
+    </>
+  );
+  const composer = (
+    <div className={ui.composer}>
+      {feedback}
       {open && !previewing && (
         <form noValidate aria-label={t.heading} data-testid="objava-obrazac" onSubmit={(e) => { e.preventDefault(); toPreview(); }}>
-          <p className="meta">{t.lead}</p>
           {groupName === undefined && (
             <>
               {groups === undefined && <p className="note" role="status">{t.groupsLoading}</p>}
               {groups === null && <p className="note" role="status">{t.groupsUnavailable}</p>}
-              <Select label={t.targetLabel} options={options} value={draft.groupId} busy={groups === undefined}
-                onChange={(e) => setDraft({ ...draft, groupId: e.target.value })} />
+              <Select label={t.targetLabel} options={options} value={draft.groupId}
+                disabled={groups === undefined}
+                onChange={(e) => { setProblem(null); setDraft({ ...draft, groupId: e.target.value }); }} />
             </>
           )}
-          {groupName !== undefined && <p className="meta" data-testid="objava-cilj">{t.groupOption(groupName)}</p>}
-          <TextField label={t.titleLabel} hint={t.titleHint} value={draft.title} maxLength={MAX_TITLE * 2}
-            invalid={problem === "needTitle" || problem === "titleTooLong"} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
-          <TextArea label={t.bodyLabel} hint={t.bodyHint} value={draft.body} rows={6} maxLength={MAX_BODY * 2}
-            invalid={problem === "needBody" || problem === "bodyTooLong"} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+          {groupName !== undefined && <p className={ui.target}>{t.targetLabel} – <strong data-testid="objava-cilj">{t.groupOption(groupName)}</strong></p>}
+          <TextField ref={titleField} required label={t.titleLabel} hint={t.titleHint} value={draft.title} maxLength={MAX_TITLE * 2}
+            invalid={titleInvalid} aria-describedby={titleInvalid ? `${id}-problem` : undefined}
+            onChange={(e) => { setProblem(null); setDraft({ ...draft, title: e.target.value }); }} />
+          <TextArea required label={t.bodyLabel} hint={t.bodyHint} value={draft.body} rows={6} maxLength={MAX_BODY * 2}
+            invalid={bodyInvalid} aria-describedby={bodyInvalid ? `${id}-problem` : undefined}
+            onChange={(e) => { setProblem(null); setDraft({ ...draft, body: e.target.value }); }} />
           {problem !== null && <p className="note" role="alert" id={`${id}-problem`}>{t.problem[problem]}</p>}
-          <div className="sb-acts">
+          <div className={ui.actions}>
             <Button type="submit">{t.preview}</Button>
-            <Button type="button" tone="secondary" onClick={() => { setOpen(false); setProblem(null); opener.current?.focus(); }}>{t.cancel}</Button>
+            <Button type="button" tone="secondary" onClick={dismiss}>{t.cancel}</Button>
           </div>
         </form>
       )}
       {open && previewing && (
-        <section aria-label={t.previewHeading} data-testid="objava-pregled">
-          <h3>{t.previewHeading}</h3>
-          <p className="meta">{t.previewTarget(targetName)}</p>
+        <section className={ui.preview} aria-label={t.previewHeading} data-testid="objava-pregled">
+          <h3 ref={previewTitle} tabIndex={-1}>{t.previewHeading}</h3>
+          <p className={ui.target} id={`${id}-recipient`}>{courseName && <span>{courseName} – </span>}<strong>{t.previewTarget(targetName)}</strong></p>
           <h4 data-testid="objava-pregled-naslov">{effective.title.trim()}</h4>
-          <p style={{ whiteSpace: "pre-line" }} data-testid="objava-pregled-tekst">{effective.body.trim()}</p>
-          <div className="sb-acts">
-            <Button busy={busy} onClick={() => void send()}>{busy ? t.sending : t.send}</Button>
+          <p className={ui.body} data-testid="objava-pregled-tekst">{effective.body.trim()}</p>
+          <p className={ui.lead}>{t.lead}</p>
+          <div className={ui.actions}>
+            <Button disabled={groupPageBlocked} aria-describedby={`${id}-recipient`} busy={busy} onClick={() => void send()}>{busy ? t.sending : t.send}</Button>
             <Button tone="secondary" disabled={busy} onClick={() => setPreviewing(false)}>{t.edit}</Button>
           </div>
         </section>
       )}
-      <AnnouncementList role="teacher" courseId={courseId} groupNames={groupNames} onlyGroupId={fixed?.id ?? null}
-        version={version} {...(read === undefined ? {} : { read })} onSignedOut={() => setSignedOut(true)} />
+    </div>
+  );
+
+  return (
+    <section ref={surface} className={ui.surface} aria-label={t.heading} data-testid="nova-objava">
+      {!open && <div className={ui.heading}>
+        {!closeComposer && groupName === undefined && <h2>{t.communication}</h2>}
+        <Button ref={opener} tone={groupName === undefined ? "primary" : "secondary"}
+          aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked}
+          onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>
+      </div>}
+      {groupPageBlocked && <p ref={groupWarning} tabIndex={-1} className="note" role="status">{groups === undefined ? t.groupsLoading : t.groupUnavailable}</p>}
+      {!open && feedback}
+      {closeComposer ? (open && composer) : (
+        <Dialog sheet title={t.heading} open={open} onClose={dismiss} dismissible={!busy} initialFocus={titleField}>
+          {composer}
+        </Dialog>
+      )}
+      {!closeComposer && !groupPageBlocked && <AnnouncementList role="teacher" courseId={courseId} groupNames={groupNames} onlyGroupId={fixed?.id ?? null}
+        version={version} {...(read === undefined ? {} : { read })} onSignedOut={() => setSignedOut(true)} />}
     </section>
   );
 }

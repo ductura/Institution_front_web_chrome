@@ -1,15 +1,11 @@
-/**
- * Reads the versioned document of a work for the text elements (WEB-2153). The shared live reader
- * accepts only document v1, so a v2/v3 text (citations, footnotes) never reaches the page; this one
- * asks the same contract operation (`live.document.get`) and accepts any version, still only from
- * the exact JCS bytes whose SHA-256 equals the ETag. Anything else is "unavailable", never shown in part.
- */
+/** Read text elements when the live view cannot display a versioned work, including v2.
+ * Verify the canonical bytes before showing any citation or footnote. */
+import { liveDocumentDigest } from "@/client/live-reader";
 import { browserTransport, createApi, type ProtocolVersion } from "@/client/api";
 import { verifyVersionedDocumentSnapshot } from "../../../../../editor-core/src/document/document/snapshot";
 import type { VersionedDocument } from "../../../../../editor-core/src/document/document";
 
 const PROTOCOL = "1" satisfies ProtocolVersion;
-const ETAG = /^"([0-9a-f]{64})"$/;
 
 export type ElementsRead =
   | { kind: "document"; document: VersionedDocument }
@@ -35,8 +31,8 @@ export async function readVersionedDocument(documentId: string, fetcher: typeof 
     return { kind: "unavailable" };
   }
   if (status === 204) return { kind: "empty" };
-  const sum = ETAG.exec(etag ?? "")?.[1];
-  if (status !== 200 || sum === undefined || bytes === null) return { kind: "unavailable" };
+  const sum = liveDocumentDigest(etag);
+  if (status !== 200 || sum === null || bytes === null) return { kind: "unavailable" };
   const snapshot = await verifyVersionedDocumentSnapshot(bytes);
   return snapshot.ok && snapshot.sha256 === sum ? { kind: "document", document: snapshot.document } : { kind: "unavailable" };
 }

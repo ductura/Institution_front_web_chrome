@@ -18,6 +18,8 @@ Rezultat builda upisan je u opis PR-a (odjeljak „Trag”).
 
 ## 2. Postavke projekta u Vercelu
 
+Staging na Vercelu u Cloudflareu ostaje **DNS only** (bez proxyja). Produkcija (Render iza Cloudflarea) opisana je u [DEPLOY.md](DEPLOY.md).
+
 | Postavka | Vrijednost |
 | --- | --- |
 | Repo | `ductura/Institution_front_web_chrome` |
@@ -31,20 +33,9 @@ Rezultat builda upisan je u opis PR-a (odjeljak „Trag”).
 
 Staging je samostalan deploy bez edgea i preloadera (`VERCEL=1`): korijen `/` preusmjerava na `/aplikacija`, a `/api/v1/*` prolazi kroz vlastitu API rutu koja potpisuje adresu klijenta i prosljeđuje je na `INSTITUTION_SERVER_URL`.
 
-### BLOKER: automatski deploy `main` je isključen
+### Ručna objava staginga
 
-`packages/app/vercel.json` ima:
-
-```json
-"git": { "deploymentEnabled": { "**": false, "migracija/kopija-ductus-front": true } }
-```
-
-Dok to stoji, Vercel ne gradi `main` (ni PR-ove). Za demo na `main` treba jedno od dvoga:
-
-1. u `vercel.json` dodati `"main": true` u `deploymentEnabled` (promjena zajedničke datoteke izvan putanje ovog zadatka; ide kao zaseban mali PR ili odluka orkestratora), ili
-2. u Vercelu ručno pokrenuti deploy `main` (Deployments → Redeploy / `vercel deploy` s Danielova računa).
-
-Ovaj zadatak `vercel.json` nije mijenjao.
+U `packages/app/vercel.json` postavka `git.deploymentEnabled` ima samo pravilo `"**": false`. Vercel ne pokreće objave iz Git grana. Za objavu iz GitHub Actions slijedi §6.
 
 ## 3. Popis varijabli (samo imena)
 
@@ -68,7 +59,7 @@ Pročitano iz koda; tajne nikad u repou.
 ## 4. Što Daniel mora napraviti
 
 1. U Vercelu projekt za `packages/app` (Root Directory) vezati na ovaj repo i `main`.
-2. Riješiti bloker iz §2 (`deploymentEnabled` za `main` ili ručni deploy).
+2. Ostaviti automatsku objavu svih grana isključenu (§2).
 3. Upisati varijable iz §3 (Environment: Preview ili Production, ovisno o tome što je „staging”): barem `INSTITUTION_SERVER_URL`, `DUCTURA_EDGE_IP_KEY` i `OIDC_ISSUER`; `NEXT_PUBLIC_*` nakon izmjene traže novi build.
 4. Na serveru staginga postaviti `APP_ORIGIN` i povratnu adresu odjave na adresu ovog deploya (korijen `/` vodi na `/aplikacija`), te isti `DUCTURA_EDGE_IP_KEY`.
 5. Provjera nakon deploya: `/aplikacija` se otvara, `/` preusmjerava, `/aplikacija/stanje` čita `platform.status.get`, `/aplikacija/prijava` vodi na AAI@EduHr, a sigurnosna zaglavlja iz `next.config.ts` stižu.
@@ -76,16 +67,19 @@ Pročitano iz koda; tajne nikad u repou.
 
 ## 5. Otvoreno
 
-- `deploymentEnabled` u `vercel.json` (§2) čeka odluku.
 - Stvarna staging adresa servera i ključ nisu poznati agentu; build je rađen s lažnim vrijednostima.
 - Deploy radi Daniel.
 
-## 6. Automatski deploy nakon spajanja u `main` (CD-STAGING-AUTO)
+## 6. Ručna objava provjerenog `maina`
 
-Daniel 9. 12. 2026.: kod ide na staging sam nakon svakog spajanja u `main`, ali samo uz zeleni `ci-ok` na točnom headu. Workflow: `.github/workflows/deploy-staging.yml` (**Deploy staging**); provjera: `test/unit/deploy-staging.test.js`.
+CI se i dalje pokreće automatski. Spajanje promjena i završetak CI-ja ne pokreću objavu. Dok je staging pauziran, nemoj pokretati objavu.
 
-- **Kada:** kad završi CI za push u `main` (`workflow_run`), ili ručno (`workflow_dispatch`, bez inputa) za trenutačni `main`. PR i druge grane nikad.
-- **Vrata (`gate`):** najnoviji `ci-ok` aplikacije GitHub Actions na točno tom SHA-u je `success`, i taj SHA je još uvijek vrh `main`. Crven, otkazan ili nedovršen `ci-ok` ne deploya ništa (upozorenje u logu). Head koji više nije vrh `main` ne deploya se; deploya se noviji vrh, ali samo ako je i njegov `ci-ok` zelen. Ako je noviji vrh crven, staging ostaje na zadnjem uspješno deployanom buildu (ne na tom starijem headu) dok sljedeći vrh ne dobije zeleni `ci-ok` ili dok se deploy ne pokrene ručno nad zelenim vrhom.
+1. Pričekaj uspješan `ci-ok` za najnoviji commit na `mainu`.
+2. U GitHub Actions odaberi **Deploy staging → Run workflow → main → Run workflow**.
+3. Provjeri je li korak **Deploy to staging** uspio. Ako se `main` promijenio, pričekaj nove provjere pa ponovno pokreni postupak za novu verziju.
+
+Workflow `.github/workflows/deploy-staging.yml` prihvaća samo ručno pokretanje s grane `main`. Provjerava najnoviji rezultat `ci-ok` za odabrani SHA i zaustavlja objavu ako nije uspješan ili se vrh grane promijenio. Testovi su u `test/unit/deploy-staging.test.js`.
+
 - **Kako:** Vercel REST API gradi točno taj commit iz GitHuba (`gitSource`, `ref: main`, `sha`) kao **preview**, nikad produkciju. Kad je build `READY` i Vercel potvrdi isti SHA, host iz `STAGING_URL` usmjerava se na taj deploy (alias), Vercel API potvrđuje da alias pokazuje upravo na njega, a zatim se provjerava `/api/v1/health` (200; health sam ne nosi SHA). Ako je u međuvremenu `main` napredovao, alias se ne mijenja. Deploy koji ne smije ostati (nije preview, build ne završi, izgrađen je drugi commit) otkazuje se, a ako je već izgrađen, briše se, prije nego što job padne.
 - **Bez koda repoa uz tajne:** job s tajnama nema checkout ni akcija; izvodi samo svoju skriptu. Log ne ispisuje adrese (maskira host, projekt i deploy).
 - **Nikad automatski:** migracije, seed i reset baze (ostaju ručni korak uz Daniela; ovaj repo ih nema) i produkcija. Produkcija ostaje ručna, jedan klik uz Danielovo odobrenje u GitHub Environments, tek kad postoje backup, rollback i nadzor. Workflow za produkciju ne postoji; produkcijska domena (`ductura.org` i poddomene) odbija se i kao `STAGING_URL`.
@@ -93,9 +87,9 @@ Daniel 9. 12. 2026.: kod ide na staging sam nakon svakog spajanja u `main`, ali 
 
 Postavke koje postavlja samo onaj kome Daniel to izričito odobri (Settings → Environments):
 
-1. Environment `staging` (bez obveznih odobravatelja, da deploy ide sam) **obavezno** s „Deployment branches and tags” → „Selected branches and tags” → samo `main`. Bez toga tajne environmenta dobiva i job s bilo koje grane koji navede `environment: staging`. Tajne staviti tek nakon tog ograničenja.
+1. Environment `staging` **obavezno** s „Deployment branches and tags” → „Selected branches and tags” → samo `main`. Bez toga tajne environmenta dobiva i job s bilo koje grane koji navede `environment: staging`. Tajne staviti tek nakon tog ograničenja.
 2. Tajne environmenta `staging`: `VERCEL_TOKEN` s najmanjim ovlastima: opseg samo tim kojem pripada projekt staginga, a ako Vercel dopušta ograničenje na projekt, samo projekt staginga; s rokom isteka, nikad osobni token cijelog računa; `VERCEL_ORG_ID` (`team_…` ili ID osobnog računa), `VERCEL_PROJECT_ID` (`prj_…`).
 3. Repo tajna `STAGING_URL` već postoji za smoke (§4.6); ista vrijednost, samo podrijetlo `https://host`.
 4. U Vercelu: varijable iz §3 u okruženju **Preview** (staging je preview s aliasom), host iz `STAGING_URL` dodan kao domena tima, Vercel GitHub aplikacija ima pristup ovom repou, zaštita deploya isključena za taj host.
 
-Nakon prvog automatskog deploya po želji ručno pokrenuti **Staging smoke** (§4.6).
+Nakon ručne objave po želji ručno pokrenuti **Staging smoke** (§4.6).

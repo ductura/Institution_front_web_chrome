@@ -38,7 +38,7 @@ export function InstitutionLoading({ context, locale }: { context: InstitutionLo
             <div className={styles.faculty}>
               <BrandMark key={context.slug} brand={brand} />
               <h1>{context.institution}</h1>
-              {brand.university !== null && <p className={styles.label}>{brand.university}</p>}
+              <div className={styles.label}>{brand.university}</div>
               <p className={styles.role}>{t.role}</p>
             </div>
           )}

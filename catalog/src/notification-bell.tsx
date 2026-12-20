@@ -38,12 +38,12 @@ const LABELS: NotificationBellLabels = {
   popOut: "Proširi na cijelu stranicu",
   popIn: "Vrati u bočnu ploču",
   more: (text) => `Mogućnosti: ${text}`,
-  hideOne: "Arhiviraj obavijest",
+  hideOne: "Arhiviraj",
   muteKind: {
     assignment: "Ne prikazuj verzije", deadline: "Ne prikazuj rokove", comment: "Ne prikazuj komentare",
     submission: "Ne prikazuj predaje", course: "Ne prikazuj kolegije", questionnaire: "Ne prikazuj upitnike", mentorship: "Ne prikazuj mentorstvo",
   },
-  restore: "Vrati iz arhive",
+  restore: "Vrati",
   hiddenCount: (n) => `Arhivirano: ${n}`,
   archived: "Premješteno u arhivu.",
   undo: "Poništi",
@@ -51,9 +51,9 @@ const LABELS: NotificationBellLabels = {
 
 // Invented entries only; the links lead nowhere outside the catalogue.
 const ENTRIES: NotificationEntry[] = [
-  { id: "n1", text: "Novi komentar na radu", when: "20. 11. 2026. 14:05", read: false, href: "#rad-izmisljeni-1", kind: "comment", at: "2026-11-20T13:05:00.000Z" },
-  { id: "n2", text: "Nova verzija zadatka", when: "19. 11. 2026. 09:30", read: false, href: "#rad-izmisljeni-2", kind: "assignment", at: "2026-11-19T08:30:00.000Z" },
-  { id: "n3", text: "Zabilježena predaja", when: "17. 11. 2026. 18:12", read: true, href: "#rad-izmisljeni-3", kind: "submission", at: "2026-11-17T17:12:00.000Z" },
+  { id: "n1", text: "Novi komentar na radu", when: "20. 11. 2026. 14:05", read: false, href: "#rad-ogledni-1", kind: "comment", at: "2026-11-20T13:05:00.000Z" },
+  { id: "n2", text: "Nova verzija zadatka", when: "19. 11. 2026. 09:30", read: false, href: "#rad-ogledni-2", kind: "assignment", at: "2026-11-19T08:30:00.000Z" },
+  { id: "n3", text: "Zabilježena predaja", when: "17. 11. 2026. 18:12", read: true, href: "#rad-ogledni-3", kind: "submission", at: "2026-11-17T17:12:00.000Z" },
 ];
 
 // The list is a fixed popover: in the catalogue the bell stays closed so it covers no other entry,

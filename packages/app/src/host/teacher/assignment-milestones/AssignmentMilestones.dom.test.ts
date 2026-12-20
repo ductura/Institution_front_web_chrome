@@ -62,6 +62,19 @@ describe("AssignmentMilestones", () => {
     expect(host.textContent).toContain("10. 11. 2099.");
   });
 
+  it("shows the assignment span and restores the saved order without a write on discard", async () => {
+    const { host, client } = await mount(() => ok({ milestones: [one, two] }));
+    expect([...host.querySelectorAll("dd")].map((cell) => cell.textContent)).toEqual(["1. 10. 2099.", "20. 12. 2099."]);
+    await click(host.querySelector("summary")!);
+    expect(host.querySelector("details[open]")?.textContent).toContain(one.description);
+    await click(button(t.remove(one.title)));
+    expect(titles()).toEqual([two.title]);
+    await click(button(t.discard));
+    expect(titles()).toEqual([one.title, two.title]);
+    expect(button(t.save).disabled).toBe(true);
+    expect(putBodies(client)).toEqual([]);
+  });
+
   it("says so when the assignment has no milestones", async () => {
     const { host } = await mount(() => ok({ milestones: [] }));
     expect(host.textContent).toContain(t.empty);

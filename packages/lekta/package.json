@@ -12,9 +12,11 @@
     "./audits/*": "./src/audits/*.ts",
     "./tools/*": "./src/tools/*.ts",
     "./citations/*": "./src/citations/*.ts",
+    "./provjera-citata": "./ductura/provjera-citata.ts",
     "./title-pages/*": "./src/title-pages/*.ts",
     "./history/*": "./src/history/*.ts",
-    "./repair/*": "./src/repair/*.ts"
+    "./repair/*": "./src/repair/*.ts",
+    "./spell": "./dict/spell/engine.ts"
   },
   "scripts": {
     "sinkron": "node ../../scripts/lekta-sinkron.mjs",
@@ -28,7 +30,6 @@
     "@vitest/coverage-v8": "5.1.2",
     "fast-check": "4.11.0",
     "happy-dom": "21.0.4",
-    "hunspell-asm": "4.0.2",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

@@ -142,9 +142,9 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
 
 describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
   const ports = (revision: number): SubmittedPorts => ({
-    readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision, nodes: [{ children: [{ text: "Izmišljeni tekst od pet riječi." }] }] }) as never,
+    readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision, nodes: [{ children: [{ text: "Ogledni tekst od pet riječi." }] }] }) as never,
     readSummary: async () => ({ kind: "unavailable" }),
-    listNotes: async () => ({ ok: true, status: 200, body: { notes: [{ id: "n1", text: "Izmišljena napomena.", createdAt: "2026-11-04T10:00:00.000Z" }] } }),
+    listNotes: async () => ({ ok: true, status: 200, body: { notes: [{ id: "n1", text: "Ogledna napomena.", createdAt: "2026-11-04T10:00:00.000Z" }] } }),
     gate: async () => ({ kind: "confirmed", detail: "bound", confirmedAt: "2026-11-04T10:00:00.000000Z" }),
     readCode: async () => ({ kind: "ok", code: "DK7M-4Q9P-X2HT-R8VN" }),
   });
@@ -152,6 +152,7 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
 
   it("the version, the words of that version, the declaration and the notes", async () => {
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: ports(3), onSignIn: () => undefined }));
+    expect(host!.querySelector('a[href="#povijest-predaja"]')?.textContent).toBe("Moje predaje");
     expect(lines()).toEqual(["Verzija teksta: V3", "Riječi: 5", "Izjava: potvrđena 4. 11. 2026. u 11:00", "Napomene uz rad: 1"]);
   });
 
@@ -161,6 +162,41 @@ describe("PR-11: SubmittedReceipt reads what the receipt stands for", () => {
     expect(host!.textContent).toContain("DK7M-4Q9P-X2HT-R8VN");
     await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w", homeHref: "/", ports: { ...ports(3), readCode: async () => ({ kind: "unavailable" as const }) }, onSignIn: () => undefined }));
     expect(host!.textContent).not.toContain("Kod potvrde");
+  });
+
+  it.each([[3, 2, true], [4, 2, false], [3, 19, false]] as const)("checks revision V%i and session day %i against the receipt", async (revision, date, matches) => {
+    const items = [1, date].map(n => ({
+      from: `2026-11-${String(n).padStart(2, "0")}T08:00:00.000Z`, to: `2026-11-${String(n).padStart(2, "0")}T08:15:00.000Z`,
+    }));
+    const readSummary = async () => ({ kind: "ok", summary: { sessions: { items } } }) as never;
+    const view = await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w",
+      homeHref: "/", ports: { ...ports(revision), readSummary }, onSignIn: () => undefined }));
+    const overview = view.querySelector('[aria-label="Pregled predanog rada"]')!;
+    expect(overview.textContent).toContain("Predana verzija V3");
+    expect(link("Reprodukcija aktualnog rada").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt");
+    expect(link("Reprodukcija predane verzije").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&promjena=0&predano=3");
+    expect(!!overview.querySelector("select")).toBe(matches);
+    if (matches) {
+      act(() => overview.querySelector("button")!.click());
+      expect(link("Pokreni sesiju").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&sesija=2026-11-01T08%3A00%3A00.000Z&predano=3");
+    }
+  });
+
+  it("pins the summary replay to the receipt even after the working revision changes", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 503 }));
+    try {
+      const readSummary = async () => ({ kind: "ok", summary: {
+        summaryFormat: "ductus-process-summary-v1", recordState: "complete",
+        sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 1,
+          items: [{ from: "2026-11-01T08:00:00.000Z", to: "2026-11-01T08:15:00.000Z" }] },
+        pastes: { evidenceKind: "observed", listedAboveCharacters: 200, smallerCount: 0, listed: [] },
+        gaps: { evidenceKind: "observed", items: [] },
+      } }) as never;
+      await render(createElement(SubmittedReceipt, { read: RECEIPT, retryHref: "/r", workHref: "/w",
+        homeHref: "/", ports: { ...ports(4), readSummary }, onSignIn: () => undefined }));
+      await act(async () => link(t.openSummary).click());
+      expect(link("Otvori reprodukciju i sve detalje").getAttribute("href")).toBe("/w/reprodukcija?iz=receipt&predano=3");
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("the words of another revision are not counted as submitted", async () => {

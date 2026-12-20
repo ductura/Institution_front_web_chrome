@@ -2,21 +2,27 @@
 // Export and print stay as the faculty's rules say; this only changes what is drawn.
 import { toolbarBehaviourHr as t } from "./messages.hr";
 
-export const TEXT_ZOOMS = [0.9, 1, 1.15, 1.3, 1.5] as const;
+// ED-OGL-7: the range of the sample, 85 to 170 percent. A button steps by 10 percent, a slider by 5 percent.
+export const ZOOM_MIN = 0.85;
+export const ZOOM_MAX = 1.7;
+export const ZOOM_STEP = 0.1;
+export const ZOOM_SLIDER_STEP = 0.05;
 export const DEFAULT_ZOOM = 1;
 export const ZOOM_KEY = "ductura.toolbar.zoom.v1";
 
-/** Any value is moved to the nearest step; anything that is not a number is the default. */
+const toPercent = (zoom: number): number => Math.round(zoom * 100);
+
+/** Any value is rounded to 5 percent and held inside 85 to 170; anything that is not a number is the default. */
 export function snapZoom(value: unknown): number {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
   if (!Number.isFinite(n)) return DEFAULT_ZOOM;
-  return TEXT_ZOOMS.reduce((best, z) => (Math.abs(z - n) < Math.abs(best - n) ? z : best), DEFAULT_ZOOM as number);
+  const percent = Math.round((n * 100) / 5) * 5;
+  return Math.min(toPercent(ZOOM_MAX), Math.max(toPercent(ZOOM_MIN), percent)) / 100;
 }
 
-/** One step smaller (-1) or larger (1); at the ends the size stays. */
+/** One step smaller (-1) or larger (1) by 10 percent; at the ends the size stays. */
 export function stepZoom(current: number, direction: -1 | 1): number {
-  const at = TEXT_ZOOMS.indexOf(snapZoom(current) as (typeof TEXT_ZOOMS)[number]);
-  return TEXT_ZOOMS[Math.min(TEXT_ZOOMS.length - 1, Math.max(0, at + direction))] ?? DEFAULT_ZOOM;
+  return snapZoom(snapZoom(current) + direction * ZOOM_STEP);
 }
 
 export const zoomPercent = (zoom: number): number => Math.round(snapZoom(zoom) * 100);
@@ -31,7 +37,20 @@ export function loadZoom(storage: Pick<Storage, "getItem"> | null = zoomStorage(
   }
 }
 
+// One source for the text size: the toolbar's Prikaz and the status bar's "- 100 % +" both read `zoomNow` through
+// `subscribeZoom` (useSyncExternalStore) and both write through `saveZoom`, which tells every listener.
+let remembered: number | null = null;
+const listeners = new Set<() => void>();
+export function subscribeZoom(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+/** The size now: what was saved in this visit, else what this browser keeps. */
+export const zoomNow = (): number => remembered ?? loadZoom();
+
 export function saveZoom(zoom: number, storage: Pick<Storage, "setItem"> | null = zoomStorage()): void {
+  remembered = snapZoom(zoom);
+  listeners.forEach((listener) => listener());
   try {
     storage?.setItem(ZOOM_KEY, String(snapZoom(zoom)));
   } catch {

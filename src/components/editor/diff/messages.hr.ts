@@ -4,6 +4,14 @@ const formatMinute = new Intl.DateTimeFormat("hr-HR", {
 const plural = new Intl.PluralRules("hr-HR");
 const wordCount = (n: number) => `${n} ${plural.select(n) === "one" ? "riječ" : "riječi"}`;
 
+/** "N nepromijenjenih odlomaka" in the right Croatian form; only says what is hidden. */
+export function unchangedParagraphs(n: number): string {
+  const last = n % 10, tens = n % 100;
+  const word = last === 1 && tens !== 11 ? "nepromijenjeni odlomak"
+    : last >= 2 && last <= 4 && (tens < 12 || tens > 14) ? "nepromijenjena odlomka" : "nepromijenjenih odlomaka";
+  return `${n} ${word}`;
+}
+
 export const comparisonHr = {
   title: "Usporedba verzija",
   submissions: "Usporedi predaje",
@@ -14,7 +22,8 @@ export const comparisonHr = {
   compareWith: "Usporedi s …",
   from: "Od",
   to: "Do",
-  onlyChanges: "Samo promjene",
+  onlyChanges: "Samo promijenjeno",
+  unchangedParagraphs,
   loadingVersions: "Učitavanje verzija…",
   loadingComparison: "Učitavanje usporedbe…",
   versionsError: "Verzije se nisu učitale.",
@@ -26,6 +35,13 @@ export const comparisonHr = {
   noChanges: "Nema razlike između odabranih verzija.",
   truncated: "Prikazan je samo dio razlika.",
   replay: "Otvori reprodukciju",
+  sideBySide: "Dva lista usporedo",
+  sideTitle: "Usporedba usporedo",
+  before: "Prije",
+  after: "Poslije",
+  backToList: "Natrag na usporedbu",
+  addedMark: "Dodano: ",
+  removedMark: "Uklonjeno: ",
   retry: "Pokušaj ponovno",
   close: "Zatvori",
   roundOk: "U redu",
