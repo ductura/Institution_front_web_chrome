@@ -3,7 +3,8 @@
 import { backgroundPoll, stagingHost } from "@/client/staging-poll";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Card, DataTable, Dialog, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, Notice, PageFrame, RouteLoading, type DataTableColumn } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { browserTransport, createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -444,7 +445,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
           </section>
         )}
       </Card>
-      <Dialog
+      <StudentConfirmation
         open={confirming !== null && confirming === pairedId && canEnd}
         title={t.confirmEnd.title}
         onClose={cancelConfirmation}
@@ -457,7 +458,7 @@ export default function AddinWordPage({ assignmentId, call = defaultCall }: { as
         )}
       >
         <p>{t.confirmEnd.body}</p>
-      </Dialog>
+      </StudentConfirmation>
     </>,
   );
 }

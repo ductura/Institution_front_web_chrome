@@ -77,6 +77,146 @@ describe("PracticeJournalPage in the browser", () => {
     expect(push).toHaveBeenCalledExactlyOnceWith("/student/moji-zadaci");
   });
 
+  it("only dismisses safely after a deliberate single-finger downward swipe on the mobile heading", async () => {
+    await render(journal().call);
+    await typeEntry("Privremeni tekst");
+    await act(async () => host.querySelector<HTMLAnchorElement>("a[href$='/student/moji-zadaci']")!.click());
+    const title = host.querySelector("dialog h2")!;
+    const touch = (element: Element, event: string, x: number, y: number, primary = true) => {
+      element.dispatchEvent(Object.assign(new Event(event, { bubbles: true }),
+        { pointerId: 1, pointerType: "touch", isPrimary: primary, clientX: x, clientY: y }));
+    };
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    try {
+      await act(async () => {
+        touch(title, "pointerdown", 10, 10);
+        touch(title, "pointerup", 100, 110);
+        touch(title, "pointerdown", 10, 10);
+        touch(title, "pointercancel", 10, 80);
+        touch(title, "pointerup", 10, 110);
+        touch(title, "pointerdown", 10, 10);
+        touch(title, "pointerdown", 20, 10, false);
+        touch(title, "pointerup", 10, 110);
+        touch(host.querySelector("dialog p")!, "pointerdown", 10, 10);
+        touch(title, "pointerup", 10, 110);
+      });
+      expect(host.querySelector("dialog")).not.toBeNull();
+      await act(async () => {
+        touch(title, "pointerdown", 10, 10);
+        touch(title, "pointerup", 10, 110);
+      });
+      expect(host.querySelector("dialog")).toBeNull();
+      expect(push).not.toHaveBeenCalled();
+      expect(host.querySelector("textarea")!.value).toBe("Privremeni tekst");
+      expect(guarded()).toBe(true);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("keeps a draft through a lost POST and failed check, then detects a matching server entry without posting again", async () => {
+    let reads = 0;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => {
+        reads += 1;
+        if (reads === 2) throw Error("offline");
+        return ok({ entries: reads === 1 ? [] : [{ ...ENTRY, date: "2026-04-15", hours: 1 }], signoffs: [] });
+      },
+      "practice.entries.post": () => { throw Error("response lost"); },
+    });
+    await render(d.call);
+    await typeEntry(ENTRY.text);
+    await click(t.save);
+    expect(text()).toContain(t.unknown);
+    await click(t.check);
+    expect(text()).toContain(t.checkFailed);
+    expect(host.querySelector("textarea")!.value).toBe(ENTRY.text);
+    expect(guarded()).toBe(true);
+    await click(t.check);
+    expect(text()).toContain(t.matchTitle);
+    await click(t.keep);
+    expect(host.querySelector("textarea")!.value).toBe(ENTRY.text);
+    await click(t.check);
+    await click(t.removeDraft);
+    expect(host.querySelector("textarea")!.value).toBe("");
+    expect(host.querySelector("[data-testid=entry]")!.textContent).toContain(ENTRY.text);
+    expect(guarded()).toBe(false);
+    expect(text()).not.toContain(t.saved);
+    expect(d.calls.filter(c => c.id === "practice.entries.post")).toHaveLength(1);
+  });
+
+  it.each(["Noviji nacrt", ""])("checks the submitted text while preserving the newer form value %j", async (newer) => {
+    let posted = false;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: posted ? [{ ...ENTRY, date: "2026-04-15", hours: 1 }] : [], signoffs: [] }),
+      "practice.entries.post": () => { posted = true; throw Error("response lost"); },
+    });
+    await render(d.call);
+    await typeEntry(ENTRY.text);
+    await click(t.save);
+    await typeEntry(newer);
+    await click(t.check);
+    expect(text()).toContain(t.previousMatched);
+    expect(text()).not.toContain(t.removeDraft);
+    expect(text()).not.toContain(t.saved);
+    expect(host.querySelector("textarea")!.value).toBe(newer);
+    expect(guarded()).toBe(newer !== "");
+    expect(d.calls.filter(c => c.id === "practice.entries.post")).toHaveLength(1);
+  });
+
+  it("ignores synchronous duplicate submission and still checks the final journal slot on return", async () => {
+    let full = false;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [
+        { ...PLACEMENT, entryCount: full ? 400 : 399 }, { ...PLACEMENT, placementId: "p2" },
+      ] }),
+      "practice.entries.get": () => ok({ entries: full ? [{ ...ENTRY, date: "2026-04-15", hours: 1 }] : [], signoffs: [] }),
+      "practice.entries.post": () => {
+        if (full) return ok({ entryId: "e3" }, 201);
+        full = true;
+        throw Error("response lost");
+      },
+    });
+    await render(d.call);
+    await typeEntry(ENTRY.text);
+    await act(async () => {
+      for (let i = 0; i < 2; i++) host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(d.calls.filter(c => c.id === "practice.entries.post")).toHaveLength(1);
+    await click(t.openPlacement);
+    await typeEntry("Druga praksa");
+    await click(t.save);
+    await click(t.openPlacement);
+    await click(t.check);
+    expect(text()).toContain(t.matchTitle);
+    expect(d.calls.filter(c => c.id === "practice.entries.post")).toHaveLength(2);
+  });
+
+  it("checks a correction separately from the original and writes again only after explicit save", async () => {
+    let writes = 0;
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT, { ...PLACEMENT, placementId: "p2" }] }),
+      "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }),
+      "practice.entries.post": () => ++writes === 1 ? { ok: false, code: "unavailable", status: 503 } : ok({ entryId: "e2" }, 201),
+    });
+    await render(d.call);
+    await typeEntry("Odvojeni nacrt");
+    await click(t.correct);
+    await click(t.save);
+    await click(t.openPlacement);
+    expect(text()).not.toContain(t.unknown);
+    await click(t.openPlacement);
+    expect(text()).toContain(t.unknown);
+    await click(t.check);
+    expect(text()).toContain(t.notMatched);
+    expect(writes).toBe(1);
+    await click(t.save);
+    expect(writes).toBe(2);
+    expect(text()).toContain(t.savedCorrection);
+    expect(host.querySelector("textarea")!.value).toBe("Odvojeni nacrt");
+    expect(guarded()).toBe(true);
+  });
+
   it("adjusts an open confirmation when the keyboard moves and does not follow pinch zoom", async () => {
     const viewport = Object.assign(new EventTarget(), { height: 360, offsetTop: 16, scale: 1 });
     vi.stubGlobal("visualViewport", viewport);

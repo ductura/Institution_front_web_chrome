@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Button, Card, Dialog, LinkArrow, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { Button, Card, LinkArrow, PageFrame, PageState, RouteLoading, Select, Tag, TextArea, TextField } from "@ductura/ui";
+import { StudentConfirmation } from "../StudentConfirmation";
 
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -151,7 +152,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
       {openId !== null && materials.some((m) => m.id === openId) && (
         <Viewer key={openId} id={openId} call={call} here={here} onClose={() => setOpenId(null)} onGone={() => { setOpenId(null); setNote({ tone: "alert", text: t.gone }); reload(); }} />
       )}
-      <Dialog
+      <StudentConfirmation
         open={asking !== null} title={t.confirmTitle} dismissible={!busy} onClose={() => setAsking(null)}
         actions={asking === null ? null : (
           <>
@@ -166,7 +167,7 @@ export default function QualMaterialsPage({ call = defaultCall }: { call?: () =>
               : t.confirmBody.replace("{title}", asking.title).replace("{segments}", String(asking.segmentCount))}
           </p>
         )}
-      </Dialog>
+      </StudentConfirmation>
     </PageFrame>
   );
 }
