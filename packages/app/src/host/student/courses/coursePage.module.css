@@ -158,3 +158,21 @@
 .requestField [role="grid"] { table-layout: fixed; width: 100%; }
 .requestField [role="grid"] :is(td, th) { padding-inline: 0; }
 .requestField [role="grid"] button[data-day] { width: 100%; min-width: 0; padding-inline: 0; }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .requestField input[type="text"], .requestForm textarea {
+    font-size: max(16px, 1rem);
+    scroll-margin-block: 5rem 1rem;
+  }
+  .requestField button:not([data-day]) {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+  }
+  /* A minimum width would push a seven-column calendar outside narrow rows. */
+  .requestField [role="grid"] button[data-day] { min-block-size: 44px; }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .tasks button[aria-controls^="zahtjev-"] { inline-size: 44px; block-size: 44px; }
+  .jumps a { min-inline-size: 44px; }
+}

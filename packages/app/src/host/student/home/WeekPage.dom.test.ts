@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+import { computed, parseCss } from "../css-test-helpers";
 import { ReturnContext } from "../../shared/return-state";
 import { revisionWeekRows, WeekDesk, withoutDone } from "./WeekPage";
 import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
@@ -236,6 +237,20 @@ describe("Moj tjedan", () => {
     expect(labels).toContainEqual(["Prethodni", "Prethodni tjedan"]);
     expect(labels).toContainEqual(["Sljedeći", "Sljedeći tjedan"]);
     expect(button(host, "Ovaj tjedan")).toBeDefined();
+  });
+
+  it("keeps week and month controls touch-sized on narrow screens and rotated phones", () => {
+    const rules = parseCss(readFileSync(join(process.cwd(), "src/host/student/home/WeekPage.module.css"), "utf8"));
+    const touch = "(max-width: 768px), (pointer: coarse)";
+    const view = '.controls > [role="group"]';
+    for (const selector of [view + " > button", ".stepLabel", ".navBtn", ".context .taskLink", ".context .meta a", ".instructionsToggle"]) {
+      expect(computed(rules, selector, touch)["min-block-size"]).toBe("44px");
+    }
+    expect(computed(rules, ".navBtn", touch)["min-inline-size"]).toBe("44px");
+    for (const selector of ['[data-slide] > span[aria-hidden="true"]', ':not([data-slide]) > button[aria-pressed="true"]']) {
+      expect(computed(rules, view + selector).background).toBe("#e7e7e5");
+    }
+    expect(computed(rules, view + ' > button[aria-pressed="true"]').color).toBe("#20201f");
   });
 
   it("lays the days out as rows, never seven narrow columns, and never breaks a word in the middle", () => {

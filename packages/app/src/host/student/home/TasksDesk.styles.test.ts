@@ -59,3 +59,20 @@ it("keeps the active task filter silver before measurement and while sliding", (
   expect(computed(rules, '.desk .filters > button[aria-pressed="true"]').color).toBe("#20201f");
   expect(computed(rules, ".desk")["--gold"]).toBe("#dec18a");
 });
+
+it("keeps plan controls usable beyond the narrow card breakpoint, including landscape touch", () => {
+  const touch = "(max-width: 900px), (pointer: coarse)";
+  for (const selector of [".desk .gtop", ".desk .filters > button", ".desk .previousReceipt", ".desk .planProgress",
+    ".desk .planLink", ".desk .planAct", ".desk .stepLabel", ".desk .stepInput", ".desk .stepDay", ".desk .stepRemove"]) {
+    expect(computed(rules, selector, touch)["min-block-size"], selector).toBe("44px");
+  }
+  for (const selector of [".desk .stepRemove", ".desk .filters > button", ".desk .planAct", ".desk .planProgress"]) {
+    expect(computed(rules, selector, touch)["min-inline-size"], selector).toBe("44px");
+  }
+  for (const selector of [".desk .stepInput", ".desk .stepDay"]) {
+    expect(computed(rules, selector, touch)["font-size"]).toBe("max(16px, 1rem)");
+  }
+  expect(computed(rules, ".desk .actions", touch)["--task-pin-column"]).toBe("44px");
+  expect(computed(rules, ":global(html[data-look][data-face]) .desk .actions > :is(button, a)", touch)["min-block-size"]).toBe("44px");
+  expect(computed(rules, ".desk .stepInput")["font-size"]).toBeUndefined();
+});
