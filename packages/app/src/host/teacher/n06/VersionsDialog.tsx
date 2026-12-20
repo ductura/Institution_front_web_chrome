@@ -12,6 +12,7 @@ import { n11Messages as t } from "../n11/messages.hr";
 import { nextCountPair, versionCounts } from "./version-counts";
 import type { Facts } from "./model";
 import { Icon } from "./StudioIcons";
+import { SubmissionRounds } from "./SubmissionRounds";
 import { ReviewDialog } from "./ReviewDialogs";
 import s from "./review-dialogs.module.css";
 
@@ -25,13 +26,17 @@ function SubmissionDate({ at, words }: { at: string; words?: number | null }) {
   return <time dateTime={at} title={full}>{date}{summary && <small>{summary}</small>}</time>;
 }
 
-export function LiveHistoryDialog({ workHref, versions, close, sessions }: {
-  workHref: string; versions: readonly N11Version[]; close: () => void; sessions: () => void;
+export function LiveHistoryDialog({ documentId, assignmentId, workHref, versions, close, sessions }: {
+  documentId: string; assignmentId: string; workHref: string; versions: readonly N11Version[]; close: () => void; sessions: () => void;
 }) {
+  const [history, setHistory] = useState(false);
+  if (history) return <SubmissionRounds key={assignmentId + ":" + documentId} documentId={documentId} assignmentId={assignmentId}
+    close={close} back={() => setHistory(false)} />;
   const submitted = submittedVersions(versions);
   const replay = workHref + "/reprodukcija";
   return <ReviewDialog title="Povijest rada" close={close}>
     <div className={s.historyActions}>
+      <button type="button" onClick={() => setHistory(true)}><Icon name="file" />Sve predaje</button>
       <button type="button" onClick={sessions}><Icon name="layers" />Sesije pisanja</button>
       <a href={replay}><Icon name="play" />Reprodukcija</a>
     </div>
@@ -129,20 +134,23 @@ function EarlierText({ readPair, pair }: { readPair: ReadPair; pair: Pair }) {
   </article>;
 }
 
-export default function VersionsDialog({ receipt, documentId, replayHref, versions, edition, currentWords, close, facts }: {
-  replayHref: string; currentWords?: number; edition?: number | "live" | null;
+export default function VersionsDialog({ receipt, documentId, assignmentId, replayHref, versions, edition, currentWords, close, facts }: {
+  assignmentId: string; replayHref: string; currentWords?: number; edition?: number | "live" | null;
   receipt: NonNullable<Facts["receipt"]>; documentId: string; versions: readonly N11Version[];
   close: () => void; facts: () => void;
 }) {
   const list = submittedVersions([...versions.filter(v => v.revision < receipt.version),
     {kind: "submission", revision: receipt.version, savedMinute: receipt.submittedAt}]);
   const region = useRegion("hr");
+  const [history, setHistory] = useState(false);
   const [choose, setChoose] = useState(false);
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState(receipt.version);
   const [pair, setPair] = useState<Pair | null>(null);
   const older = from ?? list[1]?.revision;
-  const { rows, counts, read } = useComparisons(documentId, receipt.version, list.map(v => v.revision).join(","), !choose && !pair, currentWords !== undefined);
+  const { rows, counts, read } = useComparisons(documentId, receipt.version, list.map(v => v.revision).join(","), !history && !choose && !pair, currentWords !== undefined);
+  if (history) return <SubmissionRounds key={assignmentId + ":" + documentId} documentId={documentId} assignmentId={assignmentId}
+    close={close} back={() => setHistory(false)} />;
   const title = pair ? (pair.compare ? "V" + pair.from + " i V" + pair.to : "Verzija " + pair.from)
     : choose ? "Usporedi predane verzije" : "Predane verzije";
   const options = (rows: readonly N11Version[]) => rows.map(v =>
@@ -160,6 +168,7 @@ export default function VersionsDialog({ receipt, documentId, replayHref, versio
         <button className={s.primary} disabled={older >= to} onClick={() => setPair({from: older, to, compare: true})}>Usporedi</button></footer>
     </> : <>
       <div className={s.historyActions}>
+        <button type="button" onClick={() => setHistory(true)}><Icon name="file" />Sve predaje</button>
         {list.length > 1 && <button type="button" onClick={() => setChoose(true)}>
           <Icon name="compare" />Usporedi verzije</button>}
         <a href={pinReplay(replayHref, receipt.version)}><Icon name="play" />Reprodukcija V{receipt.version}</a>
