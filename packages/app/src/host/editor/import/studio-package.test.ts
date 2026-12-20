@@ -1,4 +1,4 @@
-import { studioFixture } from "./studio-fixture";
+import { studioFixture } from "../../../../e2e/studio-fixture";
 import { expect, it } from "vitest";
 import { readStudioFile, selectedPackage } from "./studio-package";
 import codec from "./studio-codec.js";

@@ -1,6 +1,6 @@
 // Test-only. Construct deterministic Studio examples in memory; no user files or ZIP snapshots.
 import { crc32, deflateSync } from "node:zlib";
-import codec from "./studio-codec.js";
+import codec from "../src/host/editor/import/studio-codec.js";
 
 export function testPng(width: number, metadata: boolean, height = 1, color = 0) {
   const uint = (value: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(value); return b; };

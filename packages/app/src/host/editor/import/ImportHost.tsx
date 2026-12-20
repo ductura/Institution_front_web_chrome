@@ -55,7 +55,7 @@ function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) 
 type Api = NonNullable<Parameters<typeof previewImport>[2]>;
 type Props = { documentId: string; assignmentId?: string; api?: Api };
 
-export function ImportHost({ documentId, assignmentId, api }: Props) {
+export function ImportHost({ documentId, assignmentId, api: client }: Props) {
   const editor = useLocalEditor();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
@@ -91,11 +91,11 @@ export function ImportHost({ documentId, assignmentId, api }: Props) {
       if (mine !== latest.current) return;
       return setState(text === null ? { step: "choose", error: ipynbHr.refused.unreadable } : file.size > IPYNB_MAX_BYTES ? { step: "choose", error: ipynbHr.refused.tooLarge } : afterNotebook(file.name, text));
     }
-    const result = await previewImport(documentId, file, api);
+    const result = await previewImport(documentId, file, client);
     if (mine !== latest.current) return;
     setState(afterPreview(result));
     if (result.kind === "preview" && result.preview.format === "docx") {
-      const docxReview = await reviewDocxImport(documentId, file, api);
+      const docxReview = await reviewDocxImport(documentId, file, client);
       if (mine !== latest.current || !docxReview) return;
       setState((current) => current.step === "preview" && current.preview === result.preview
         ? { ...current, preview: { ...current.preview, docxReview } }
@@ -107,7 +107,7 @@ export function ImportHost({ documentId, assignmentId, api }: Props) {
     const pending: ImportState = { step: "confirming", preview: state.preview };
     const mine = ++latest.current;
     setState(pending);
-    const result = await confirmImport(documentId, state.preview, api);
+    const result = await confirmImport(documentId, state.preview, client);
     if (mine !== latest.current) return;
     const next = afterConfirm(pending, result);
     if (next.step === "done") {
@@ -155,7 +155,7 @@ export function ImportHost({ documentId, assignmentId, api }: Props) {
       <span role="status" className="sr-only">{done}</span>
       {open && studio && target ? (
         <StudioImport editor={editor} target={target} documentId={documentId} assignmentId={assignmentId}
-          api={api} initialFile={studio.file} onClose={close} onDone={(message) => {
+          client={client} initialFile={studio.file} onClose={close} onDone={(message) => {
             setDone(message);
             close();
           }} />
@@ -192,7 +192,7 @@ export function ImportHost({ documentId, assignmentId, api }: Props) {
             <input ref={input} id="uvoz-datoteka" type="file" accept=".docx,.pdf,.ipynb,.ductura" aria-describedby="uvoz-greska" />
             <p>{ipynbHr.hint}</p>
             <Button tone="quiet" onClick={() => enterStudio()}>{studioHr.title}</Button>
-            <CloudVersions documentId={documentId} call={api} onPreview={(next) => setState({ step: "preview", preview: next })} />
+            <CloudVersions documentId={documentId} call={client} onPreview={(next) => setState({ step: "preview", preview: next })} />
           </>}
           <p id="uvoz-greska" role="alert">{error}</p>
         </Dialog>

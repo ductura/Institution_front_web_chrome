@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { studioFixture, testPng } from "./studio-fixture";
+import { studioFixture, testPng } from "../../../../e2e/studio-fixture";
 import { File as LocalFile, Blob as LocalBlob } from "node:buffer";
 import { webcrypto } from "node:crypto";
 import { Editor } from "@tiptap/core";

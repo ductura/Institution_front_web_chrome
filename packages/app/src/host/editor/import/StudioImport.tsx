@@ -13,7 +13,7 @@ import styles from "./StudioImport.module.css";
 type Props = {
   documentId: string;
   assignmentId?: string;
-  api?: Parameters<typeof confirmStudioImport>[4];
+  client?: Parameters<typeof confirmStudioImport>[4];
   editor: Parameters<typeof captureStudioTarget>[0];
   target: ReturnType<typeof captureStudioTarget>;
   initialFile?: File;
@@ -30,10 +30,17 @@ function Picture({ block }: { block: StudioBlock }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     const png = block.assets.find((asset) => asset.type === "image/png");
-    if (!png || !URL.createObjectURL) return;
-    const src = URL.createObjectURL(new Blob([Uint8Array.from(png.bytes)], { type: "image/png" }));
-    setUrl(src);
-    return () => URL.revokeObjectURL(src);
+    setUrl("");
+    if (!png) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setUrl(reader.result);
+    };
+    reader.readAsDataURL(new Blob([Uint8Array.from(png.bytes)], { type: "image/png" }));
+    return () => {
+      reader.onload = null;
+      if (reader.readyState === FileReader.LOADING) reader.abort();
+    };
   }, [block]);
   return url ? <img alt={block.title} src={url} /> : null;
 }
@@ -50,7 +57,7 @@ function BlockPreview({ block }: { block: StudioBlock }) {
   );
 }
 
-export function StudioImport({ documentId, assignmentId, api, editor, target, initialFile, onClose, onDone }: Props) {
+export function StudioImport({ documentId, assignmentId, client, editor, target, initialFile, onClose, onDone }: Props) {
   const [file, setFile] = useState(initialFile);
   const [blocks, setBlocks] = useState<StudioBlock[]>([]);
   const [ids, setIds] = useState(new Set<string>());
@@ -116,7 +123,7 @@ export function StudioImport({ documentId, assignmentId, api, editor, target, in
         if (!plan.accepted.length) return setError(t.duplicate);
         const requested = resume ?? selectedBlocks(selected, new Set(plan.accepted));
         outgoing = requested;
-        const receipt = await confirmStudioImport(documentId, requested, history && count > 0, assignmentId, api, task);
+        const receipt = await confirmStudioImport(documentId, requested, history && count > 0, assignmentId, client, task);
         if (task !== transfer.current) return;
         const accepted = acceptedSelection(requested, receipt.acceptedIds, receipt.skippedIds, history);
         if (!accepted) return setError(t.received);

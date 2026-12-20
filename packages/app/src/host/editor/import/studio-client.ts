@@ -48,7 +48,7 @@ function studioPng(raw: Uint8Array) {
 // parsing or preview. Request bytes are reproducible for a lost-response retry.
 export async function confirmStudioImport(
   documentId: string, blocks: StudioBlock[], includeHistory: boolean,
-  assignmentId?: string, api = createApi(), transfer: StudioTransfer = {},
+  assignmentId?: string, call = createApi(), transfer: StudioTransfer = {},
 ): Promise<StudioReceipt> {
   const { bytes, packageHash } = await selectedPackage(blocks,includeHistory);
   const visual = blocks.flatMap(block => {
@@ -61,7 +61,7 @@ export async function confirmStudioImport(
   const saved = transfer.checkpoint;
   if (saved && (saved.documentId !== documentId || saved.assignmentId !== assignmentId ||
       saved.receipt.packageHash !== packageHash)) throw new Error(incomplete);
-  const receipt = saved?.receipt ?? await requestReceipt(api, documentId, blocks, bytes, packageHash);
+  const receipt = saved?.receipt ?? await requestReceipt(call, documentId, blocks, bytes, packageHash);
   checkActive();
   transfer.checkpoint = { documentId, assignmentId, receipt };
   const accepted = new Set(receipt.acceptedIds);
@@ -74,7 +74,7 @@ export async function confirmStudioImport(
     if (!assignmentId) throw new Error(incomplete);
     const sha256 = await codec.sha256(block.png);
     checkActive();
-    const answer = await postViaApi(api, assignmentId)({ bytes: block.png, type: "image/png", sha256 }).catch(() => null);
+    const answer = await postViaApi(call, assignmentId)({ bytes: block.png, type: "image/png", sha256 }).catch(() => null);
     if (!answer || !isSourceId(answer.attachmentId)) throw new Error(incomplete);
     attachments[block.id] = answer;
   }
@@ -84,9 +84,9 @@ export async function confirmStudioImport(
 }
 
 async function requestReceipt(
-  api: ReturnType<typeof createApi>, documentId: string, blocks: StudioBlock[], bytes: Uint8Array, packageHash: string,
+  call: ReturnType<typeof createApi>, documentId: string, blocks: StudioBlock[], bytes: Uint8Array, packageHash: string,
 ): Promise<StudioReceipt> {
-  const result = await api("work.imports.studio.post", {
+  const result = await call("work.imports.studio.post", {
     params: { documentId }, query: undefined, body: { fileBase64: toBase64(bytes), packageHash },
   }).catch(() => null);
   if (!result?.ok) {

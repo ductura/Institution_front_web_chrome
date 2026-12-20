@@ -187,7 +187,7 @@ const DucturaPaket=(()=>{
    if(!TIMINGS.includes(e.timing))out.push(where+': timing');
    if(!GRANULARITY.includes(e.granularity))out.push(where+': granularity');
    if(e.hash!==undefined&&e.hash!==null&&!HEX.test(e.hash))out.push(where+': hash');
-   if(e.parent!==undefined&&e.parent!==null&&!/^evt_[A-Za-z0-9_-]{1,80}$/.test(e.parent))out.push(where+': parent');
+   if(e.parent!==undefined&&e.parent!==null&&!/^evt_[A-Za-z0-9_-]{1,80}$/.test(e.parent))out.push(where+': veza na prethodni događaj');
    if(e.group!==undefined&&e.group!==null&&!str(e.group,120))out.push(where+': group');
    if(e.payload!==undefined&&e.payload!==null&&!str(e.payload,255))out.push(where+': payload');
    if(!PRIVACY.includes(e.privacy))out.push(where+': privacy');
@@ -251,7 +251,7 @@ const DucturaPaket=(()=>{
    for(const [i,b] of blocks.entries()){
      if(!isObj(b)||!KINDS.includes(b.kind))throw new PackageError('blok','Nepoznata vrsta bloka.');
      if(!str(b.title,200))throw new PackageError('blok','Blok mora imati naslov do 200 znakova.');
-     if(b.data===undefined)throw new PackageError('blok','Blok nema sadržaj.');
+     if(undefined===b.data)throw new PackageError('blok','Blok nema sadržaj.');
      if(b.fromVariant!==undefined&&b.fromVariant!==null&&!/^var_[A-Za-z0-9_-]{1,80}$/.test(b.fromVariant))throw new PackageError('blok','Neispravna oznaka varijante.');
      const assets=[];
      for(const a of b.assets||[]){
