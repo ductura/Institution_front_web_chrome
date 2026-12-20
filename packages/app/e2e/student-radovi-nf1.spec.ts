@@ -84,7 +84,23 @@ for (const width of [390, 1280]) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
 
       // P-5: the state filter narrows and a closed value only.
+      const filters = page.getByRole("button", { name: /Filtri i prikaz/ });
+      const order = page.getByRole("group", { name: "Prikaz popisa" });
+      await expect(page.getByRole("search").getByRole("searchbox")).toBeVisible();
+      if (width === 390) {
+        await expect(page.getByLabel("Stanje")).toBeHidden();
+        await expect(order).toBeHidden();
+        await filters.click();
+      } else {
+        await expect(filters).toBeHidden();
+      }
+      await expect(order).toBeVisible();
       await page.getByLabel("Stanje").selectOption("predano");
+      if (width === 390) {
+        await filters.click();
+        await expect(order).toBeHidden();
+        await expect(filters).toContainText("Predano");
+      }
       await page.getByRole("button", { name: "Prikaži" }).click();
       await expect(page).toHaveURL(/stanje=predano/);
       await expect(rows).toHaveCount(1);

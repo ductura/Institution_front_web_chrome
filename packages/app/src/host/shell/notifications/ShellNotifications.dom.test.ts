@@ -623,7 +623,7 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the bell", () => {
     const read: string[] = [];
     await mount(transport(read));
     const link = [...document.querySelectorAll("a")].find((a) => a.textContent?.includes("Nova obavijest kolegija"))!;
-    expect(link.getAttribute("href")).toBe(`/aplikacija/student/moji-kolegiji/${COURSE}`);
+    expect(link.getAttribute("href")).toBe(`/aplikacija/student/moji-kolegiji/${COURSE}#objava-${line.targetId}`);
     act(() => link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true })));
     await flush();
     expect(read).toEqual([line.id]);

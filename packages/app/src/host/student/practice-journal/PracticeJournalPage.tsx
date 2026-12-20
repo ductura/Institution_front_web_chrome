@@ -9,12 +9,23 @@ import { useHost } from "../../context";
 import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
 import { hostText } from "../../../text";
+import styles from "./journal.module.css";
+import { StudentConfirmation } from "../StudentConfirmation";
+import { JournalLeaveGuard } from "./JournalLeaveGuard";
 import { practiceJournalText as t } from "./messages.hr";
 import {
-  checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
+  MAX_TEXT, hoursOf, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
   activePlacements, copiedDraft, yesterdaysEntry, HOUR_STEPS, todayOf, type Draft, type FieldError,
 } from "./model";
 import { addEntry, readEntries, readPlacements, type AddOutcome, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
+
+type JournalDraft = { initialDate: string; fresh: Draft; correction?: { entry: Entry; draft: Draft } };
+function hasChanges({ fresh, correction, initialDate }: JournalDraft): boolean {
+  if (fresh.text !== "" || fresh.date !== initialDate || hoursOf(fresh.hours) !== 1) return true;
+  if (!correction) return false;
+  const { entry, draft } = correction;
+  return draft.text !== entry.text || draft.date !== entry.date || hoursOf(draft.hours) !== entry.hours;
+}
 
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
@@ -22,7 +33,7 @@ const defaultCall = (): Api => createApi();
 const OUTCOME_TEXT: Readonly<Record<Exclude<AddOutcome["kind"], "saved" | "signedOut">, string>> = {
   notFound: t.notFound, closed: t.closed, conflict: t.conflict, invalid: t.invalid, unknown: t.unknown,
 };
-const EMPTY_DRAFT = (date: string): Draft => ({ date, hours: "1", text: "" });
+const emptyJournal = (date: string): JournalDraft => ({ initialDate: date, fresh: { date, hours: "1", text: "" } });
 
 /**
  * Student: "Dnevnik prakse" (WEB-V19-DNEVNIK-STUDENT, S-nn). The practices of the student, the entries of one
@@ -37,6 +48,9 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   const today = todayOf(now());
   const [placements, setPlacements] = useState<PlacementsRead | null>(null);
   const [attempt, setAttempt] = useState(0);
+  // Session only. Never write private journal text to browser storage.
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, JournalDraft>>(new Map());
+  const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,12 +72,14 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
+  const unsaved = new Set([...drafts].filter(([, draft]) => hasChanges(draft)).map(([id]) => id));
+  const guard = unsaved.size > 0 ? <JournalLeaveGuard /> : null;
   if (placements === null || placements.kind === "signedOut") {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<PageState kind="loading" label={t.loading} /></PageFrame>;
   }
   if (placements.kind === "unavailable") {
     return (
-      <PageFrame title={t.title} lede={t.lead} back={backLink}>
+      <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
         <Card level={2} title={t.title}>
           <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />
         </Card>
@@ -71,13 +87,13 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
     );
   }
   if (placements.placements.length === 0) {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
   }
   const list = placements.placements;
   const current = list.find((p) => p.placementId === selected) ?? list[0]!;
   const hasActive = activePlacements(list, today).length > 0;
   return (
-    <PageFrame title={t.title} lede={t.lead} back={backLink}>
+    <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
       <Card level={2} title={t.placementsTitle}>
         {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
         <TaskCardList>
@@ -86,6 +102,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
               meta={(
                 <>
                   <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
+                  {unsaved.has(p.placementId) && <Tag tone="warn">{t.unsaved}</Tag>}{" "}
                   <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
                   <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
                     {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}
@@ -94,25 +111,35 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
                 </>
               )}
               action={p.placementId === current.placementId ? <span>{t.currentPlacement}</span> : (
-                <Button tone="quiet" aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</Button>
+                <Button tone="quiet" disabled={busy} aria-label={`${t.openPlacement}: ${p.organisationName}`} onClick={() => setSelected(p.placementId)}>{t.openPlacement}</Button>
               )} />
           ))}
         </TaskCardList>
       </Card>
-      <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload} />
+      <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload}
+        busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? emptyJournal(lastEntryDate(current, today))}
+        remember={next => setDrafts(previous => {
+          const updated = new Map(previous);
+          if (next.correction || hasChanges(next)) updated.set(current.placementId, next);
+          else updated.delete(current.placementId);
+          return updated;
+        })} />
     </PageFrame>
   );
 }
 
-function Journal({ placement, today, call, here, onChanged }: { placement: Placement; today: string; call: () => Api; here: string; onChanged: () => void }) {
+function Journal({ placement, today, call, here, onChanged, session, remember, busy, setBusy }: {
+  placement: Placement; today: string; call: () => Api; here: string; onChanged: () => void;
+  session: JournalDraft; remember: (next: JournalDraft) => void; busy: boolean; setBusy: (busy: boolean) => void;
+}) {
   const region = useRegion("hr");
   const [read, setRead] = useState<EntriesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT(lastEntryDate(placement, today)));
-  const [correcting, setCorrecting] = useState<Entry | null>(null);
+  const draft = session.correction?.draft ?? session.fresh;
+  const correcting = session.correction?.entry ?? null;
+  const [confirmCopy, setConfirmCopy] = useState(false);
   const [error, setError] = useState<{ field: string; error: FieldError } | null>(null);
   const [note, setNote] = useState<{ tone: "status" | "alert"; text: string } | null>(null);
-  const [busy, setBusy] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   // Entries are added only while the practice lasts (the message says so); a past one is read-only.
   const open = placementState(placement, today) === "active" && read?.kind === "ok";
@@ -129,13 +156,38 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt, placement.placementId]);
 
+  // Mobile keyboards resize the visual viewport without always resizing the page.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !viewport) return;
+    const reveal = () => {
+      const field = document.activeElement;
+      if (viewport.scale !== 1 || !(field instanceof HTMLTextAreaElement) || !formRef.current?.contains(field)) return;
+      const rect = field.getBoundingClientRect();
+      if (rect.height + 60 <= viewport.height && rect.bottom > viewport.offsetTop + viewport.height) {
+        field.scrollIntoView?.({ block: "start", inline: "nearest" });
+      }
+    };
+    viewport.addEventListener("resize", reveal);
+    return () => viewport.removeEventListener("resize", reveal);
+  }, [open]);
+
+  function edit(next: Draft) {
+    setError(null);
+    setConfirmCopy(false);
+    if (note?.tone === "status") setNote(null);
+    remember(correcting ? { ...session, correction: { entry: correcting, draft: next } } : { initialDate: session.initialDate, fresh: next });
+  }
+  useEffect(() => {
+    if (error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
+  }, [error]);
   const fieldError = (field: string) => (error?.field === field ? t.errors[error.error] : undefined);
   // The answer of the server sits inside a card (the form's, or the entries' when the form is not offered).
   const noteEl = note === null ? null : note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>;
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || confirmCopy) return;
     setNote(null);
     const checked = checkDraft(draft, placement, today);
     if (!checked.ok) { setError({ field: checked.field, error: checked.error }); return; }
@@ -146,8 +198,7 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
     if (outcome.kind === "saved") {
       setNote({ tone: "status", text: correcting === null ? t.saved : t.savedCorrection });
-      setDraft(EMPTY_DRAFT(lastEntryDate(placement, today)));
-      setCorrecting(null);
+      remember(correcting ? { initialDate: session.initialDate, fresh: session.fresh } : emptyJournal(lastEntryDate(placement, today)));
     } else {
       setNote({ tone: "alert", text: OUTCOME_TEXT[outcome.kind] });
     }
@@ -157,10 +208,10 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
   }
 
   function startCorrection(entry: Entry) {
-    setCorrecting(entry);
+    setConfirmCopy(false);
     setError(null);
     setNote(null);
-    setDraft({ date: entry.date, hours: String(entry.hours).replace(".", ","), text: entry.text });
+    remember({ ...session, correction: { entry, draft: { date: entry.date, hours: String(entry.hours).replace(".", ","), text: entry.text } } });
     formRef.current?.scrollIntoView?.({ block: "center" });
     formRef.current?.querySelector("textarea")?.focus();
   }
@@ -168,8 +219,11 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
   const yesterday = open && read?.kind === "ok" && correcting === null ? yesterdaysEntry(read.entries, placement, today) : null;
   function copyYesterday() {
     if (yesterday === null) return;
-    setError(null);
-    setDraft(copiedDraft(yesterday, placement, today));
+    if (!confirmCopy && (draft.text !== "" || draft.hours !== "1" || draft.date !== session.initialDate)) {
+      setConfirmCopy(true);
+      return;
+    }
+    edit(copiedDraft(yesterday, placement, today));
     setNote({ tone: "status", text: t.copied });
   }
 
@@ -188,7 +242,7 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
     const through = signedThroughOf(read.signoffs);
     body = (
       <>
-        <Card level={2} title={t.entriesTitle}>
+        <div className={styles.target} id="praksa-zapisi" tabIndex={-1}><Card level={2} title={t.entriesTitle}>
           {!open && noteEl}
           {read.kind === "ok" && placementState(placement, today) === "ended" && <p role="status">{t.endedNote}</p>}
           {read.entries.length === 0 ? <p>{t.noEntries}</p> : groupByDate(read.entries).map((day) => (
@@ -208,16 +262,16 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
                       </>
                     )}
                     action={open ? (
-                      <Button tone="quiet" disabled={busy} aria-label={t.correctAria.replace("{date}", region.date(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</Button>
+                      <Button tone="quiet" disabled={busy || correcting !== null} aria-label={t.correctAria.replace("{date}", region.date(entry.date))} onClick={() => startCorrection(entry)}>{t.correct}</Button>
                     ) : undefined}
-                    foot={<p>{entry.text}</p>} />
+                    foot={<p className={styles.text}>{entry.text}</p>} />
                 ))}
               </TaskCardList>
             </section>
           ))}
           {through !== null && <p>{t.signedThrough.replace("{date}", region.date(through))}</p>}
-        </Card>
-        <Card level={2} title={t.signoffsTitle}>
+        </Card></div>
+        <div className={styles.target} id="praksa-potpisi" tabIndex={-1}><Card level={2} title={t.signoffsTitle}>
           {signoffs.length === 0 ? <p>{t.noSignoffs}</p> : (
             <TaskCardList>
               {signoffs.map((s) => (
@@ -230,31 +284,46 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
               ))}
             </TaskCardList>
           )}
-        </Card>
+        </Card></div>
       </>
     );
   }
 
   return (
     <>
+      {read?.kind === "ok" && <nav aria-label={t.journalNavigation} className={styles.jumps}>
+        {open && <a href="#praksa-unos">{correcting ? t.correct : t.formTitle}</a>}
+        <a href="#praksa-zapisi">{t.entriesTitle}</a>
+        <a href="#praksa-potpisi">{t.signoffsTitle}</a>
+      </nav>}
       {open && (
-        <Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}>
+        <div className={styles.target} id="praksa-unos" tabIndex={-1}><Card level={2} title={correcting === null ? t.formTitle : t.formTitleCorrection.replace("{date}", region.date(correcting.date))}>
           {noteEl}
-          <form ref={formRef} onSubmit={(event) => void send(event)} noValidate>
-            {error?.field === "form" && <p role="alert">{t.errors[error.error]}</p>}
+          <form className={styles.form} ref={formRef} onSubmit={(event) => void send(event)} noValidate>
+            {error?.field === "form" && <p role="alert" tabIndex={-1}>{t.errors[error.error]}</p>}
+            <div className={styles.fields}>
             <TextField label={t.fieldDate} type="date" value={draft.date} busy={busy} min={placement.startsOn} max={lastEntryDate(placement, today)}
-              error={fieldError("date")} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+              error={fieldError("date")} onChange={(e) => edit({ ...draft, date: e.target.value })} />
             <Select label={t.fieldHours} disabled={busy} error={fieldError("hours")} value={draft.hours.replace(",", ".")} options={HOUR_STEPS.map((h) => ({ value: String(h), label: String(h).replace(".", ",") }))}
-              onChange={(e) => setDraft({ ...draft, hours: e.target.value })} />
-            <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint} value={draft.text} error={fieldError("text")}
-              onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
-            <p>
+              onChange={(e) => edit({ ...draft, hours: e.target.value })} />
+            </div>
+            {draft.date && <p className={styles.daily}>{t.selectedDay} · <b>{t.hours.replace("{h}", String(recordedHours(read.entries, draft.date)).replace(".", ","))}</b></p>}
+            <TextArea label={t.fieldText} busy={busy} hint={t.fieldTextHint.replace("{count}", String([...draft.text.normalize("NFC")].length)).replace("{max}", String(MAX_TEXT))} value={draft.text} error={fieldError("text")}
+              onChange={(e) => edit({ ...draft, text: e.target.value })} />
+            <div className={styles.actions}>
               <Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button>{" "}
               {yesterday !== null && <Button tone="quiet" disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</Button>}{" "}
-              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setCorrecting(null); setDraft(EMPTY_DRAFT(lastEntryDate(placement, today))); }}>{t.cancelCorrection}</Button>}
-            </p>
+              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ initialDate: session.initialDate, fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
+            </div>
           </form>
-        </Card>
+          <StudentConfirmation open={confirmCopy} title={t.replaceQuestion} onClose={() => setConfirmCopy(false)}
+            actions={<>
+              <Button onClick={() => setConfirmCopy(false)}>{t.keep}</Button>
+              <Button tone="quiet" onClick={copyYesterday}>{t.replace}</Button>
+            </>}>
+            <p>{t.replaceBody}</p>
+          </StudentConfirmation>
+        </Card></div>
       )}
       {body}
     </>

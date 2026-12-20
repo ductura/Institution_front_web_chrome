@@ -22,6 +22,11 @@ import { addinWordText } from "../addin-word/messages.hr";
 import { addinWordPath } from "../addin-word/model";
 
 export default function NoticePage({ assignmentId }: { assignmentId: string }) {
+  // Navigation can reuse the page. Unmount both the read and its confirmation before showing another assignment.
+  return <AssignmentNotice key={assignmentId} assignmentId={assignmentId} />;
+}
+
+function AssignmentNotice({ assignmentId }: { assignmentId: string }) {
   const { base } = useHost();
   const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}`);
   const [attempt, setAttempt] = useState(0);

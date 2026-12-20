@@ -339,8 +339,8 @@
   .sideSheets { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .timeline button { transition: color .16s, background-color .16s, border-color .16s; }
-  .side[open] { animation: showComparison .18s ease-out; }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .timeline button { transition: color .16s, background-color .16s, border-color .16s; }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .side[open] { animation: showComparison var(--motion-feedback, 280ms) var(--motion-ease, ease-out); }
   @keyframes showComparison { from { opacity: 0; transform: translateY(7px); } }
 }
 @media (prefers-reduced-motion: reduce) {

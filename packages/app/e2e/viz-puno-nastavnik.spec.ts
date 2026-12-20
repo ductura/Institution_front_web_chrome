@@ -39,8 +39,12 @@ for (const width of [390, 1280]) {
       await setTheme(page, theme);
       await main(page).getByRole("link", { name: /^Otvori kolegij: / }).first().click();
       await expect(page).toHaveURL(/\/nastavnik\/moji-kolegiji\/[^/]+$/);
+      // The compact submissions panel keeps enrolment and role details under Više za kolegij.
+      const more = main(page).getByText("Više za kolegij", { exact: true });
+      await more.press("Enter");
       await expect(main(page).getByText("nositelj (Vi)").first()).toBeVisible();
       await expect(main(page).getByText("Vrijedi do 31. 12. 2026. u 23:59.").first()).toBeVisible();
+      await more.press("Enter");
       // Daniel 8. 12.: each assignment is a task card; its facts and entries open in place behind the chevron, by keyboard.
       const chevrons = main(page).getByRole("button", { name: /^Pojedinosti zadatka: / });
       for (let i = 0; i < (await chevrons.count()); i++) {

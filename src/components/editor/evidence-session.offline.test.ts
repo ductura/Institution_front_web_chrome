@@ -194,6 +194,29 @@ describe("WEB-SAVE-STATUS-OFFLINE-UZROK: a commit left hanging by the network is
     expect(session.snapshot().state).toBe("LOCAL_DURABLE");
   });
 
+  it("distinguishes a lost response from an HTTP error and drops the hint on the next edit", async () => {
+    for (const lost of [true, false]) {
+      const online = network();
+      const net = server(R0, (body, accept) => {
+        online.set(false);
+        if (!lost) return new Response(null, { status: 503 });
+        accept(body);
+        return new Error("offline");
+      });
+      const { session, journal } = setup(net, online);
+      await ready(session);
+      await sheetFor(session).write("ž");
+      await session.settled();
+      expect(session.snapshot().state).toBe("ERROR");
+      expect(session.snapshot().awaitingReply).toBe(lost ? true : undefined);
+      expect(session.snapshot().receiptVerified).toBe(false);
+      expect((await journal.readEvidence(DOC)).pending).toHaveLength(1);
+      session.edit();
+      expect(session.snapshot().awaitingReply).toBeUndefined();
+      session.close();
+    }
+  });
+
   it("close() lets go of the offline listener", async () => {
     const online = network();
     const { session } = setup(server(), online);

@@ -330,6 +330,23 @@ it("layout a: the \"Literatura\" row shows only with a reference list and leads 
   expect(jumped).toHaveBeenCalled();
 });
 
+it.each(["a", "b", "c"] as const)("layout %s keeps a Literatura chapter and a distinct link to the generated sources", (layout) => {
+  const host = twoChapters();
+  const editor = local.editor as Editor;
+  expect(insertChapter(editor, "Literatura", 2, "end")).toBe(true);
+  const list = document.createElement("section");
+  list.setAttribute("data-sheet-bibliography", "");
+  list.scrollIntoView = vi.fn();
+  document.body.append(list);
+  act(() => root!.render(<LeftPanel layout={layout} settings={null} onJump={() => undefined} sections={{}} />));
+  expect(host.querySelectorAll(".outline__link")).toHaveLength(3);
+  expect(host.querySelector(".outline")?.textContent).toContain("Literatura");
+  const row = host.querySelector<HTMLButtonElement>('[data-rail-row="literature"]')!;
+  expect(row.textContent).toBe("Popis izvora");
+  act(() => row.click());
+  expect(list.scrollIntoView).toHaveBeenCalledOnce();
+});
+
 // STUD-2 (package rows "Struktura rada", "Moje bilješke", "Povijest rada"): every part keeps its id and lands in one of the three.
 it("layout a: the parts sit under the package's three rows, and a reveal opens the row too", () => {
   const host = twoChapters();
@@ -423,4 +440,49 @@ it("the Prikaz menu: picking a way of listing reports it and closes the menu", (
   act(() => second.click());
   expect(picked).toEqual(["b"]);
   expect(view.open).toBe(false);
+});
+
+it("replaces the empty rail on live updates and closes the mobile panel before following the heading", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const closed = vi.fn();
+  const jump = vi.fn();
+  const draw = (id: string) => act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={closed}
+    sections={{ reader: { jump, headings: id ? [{ id, title: "Uvod", number: "1", level: 2, pos: 0 }] : [] } }} />));
+  draw("");
+  expect(host.querySelector(".outline__link")).toBeNull();
+  draw("first");
+  draw("updated");
+  const button = host.querySelector<HTMLButtonElement>(".outline__link")!;
+  expect(button.textContent).toContain("Uvod");
+  act(() => button.click());
+  expect(closed).toHaveBeenCalledOnce();
+  await new Promise(requestAnimationFrame);
+  expect(jump).toHaveBeenCalledWith("updated");
+  expect(host.querySelector("[role=progressbar]")).toBeNull();
+  expect(host.querySelector(".outline__add")).toBeNull();
+});
+
+it("keeps all first-level reader chapters and jumps to each stable destination", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const jump = vi.fn();
+  const headings = [
+    { id: "uvod", level: 1, title: "Uvod", number: "1", pos: 0 },
+    { id: "cilj", level: 2, title: "Cilj", number: "1.1", pos: 1 },
+    { id: "metoda", level: 1, title: "Metoda", number: "2", pos: 2 },
+  ] as const;
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ reader: { jump, headings: [...headings] } }} />));
+  const links = Array.from(host.querySelectorAll<HTMLButtonElement>(".outline__link"));
+  expect(links.map(link => link.querySelector(".rt")?.textContent)).toEqual(headings.map(h => h.title));
+  for (const link of links) act(() => link.click());
+  await new Promise(requestAnimationFrame);
+  expect(jump.mock.calls.map(([id]) => id)).toEqual(headings.map(h => h.id));
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ reader: { jump, headings: headings.filter(h => h.level === 1) } }} />));
+  expect(host.querySelectorAll(".outline__link")).toHaveLength(2);
+  expect(host.querySelector("nav .rail-empty")).toBeNull();
 });

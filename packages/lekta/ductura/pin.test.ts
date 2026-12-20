@@ -45,26 +45,21 @@ describe("paket je doslovni Lektin pin uz popisane prilagodbe", () => {
       expect(PAKET, p).toContain(p);
       if (pin.izvor[p]) expect(sha256(p), p).not.toBe(pin.izvor[p]);
     }
-    // Prilagodbe su adapteri (mreza, analitika, pravopis), zamjene bez Katedre, cjenika i URL-a backenda, dvije uklonjene upotrebe (globalni zapis, data: URL) i ispravci Codex nalaza (bibliography-enrichment, revision-snapshot, workflow-controller, source-cross-check-client, submission-metadata-fixer, link-doi-fixer, consistency-structure, verify-existence, cross-file-submission-consistency, import-references; testovi u ductura/codex-nalazi.test.ts).
+    // Od Lekte v2.2.18 mreza, analitika, pravopis i tipovi rada idu kroz Lektine ulaze (setNetworkTransport,
+    // setHrCheckerFactory, report/work-types.ts; ductura/adapteri.ts), a Codex nalazi su ispravljeni uzvodno.
+    // Ostaju: zamjene bez URL-a backenda (config/deployment.ts, njegov test), bez zadanog mreznog poziva
+    // (config/network.ts: nepostavljen prijenos je zatvoren) i bez Lektinog rjecnika i WASM-a
+    // (spellcheck-default-loader.ts), bez Katedre (katedra-capture.ts, analyze-docx-client.ts), FileReader umjesto
+    // data: URL-a (analyze-docx.ts) i jedan Codex ispravak koji Lekta jos nema (consistency-structure.ts;
+    // test u ductura/codex-nalazi.test.ts).
     expect(pin.prilagodbe).toEqual([
       "src/analysis/analyze-docx-client.ts",
       "src/analysis/analyze-docx.ts",
       "src/analysis/consistency-structure.ts",
-      "src/analysis/cross-file-submission-consistency.ts",
-      "src/analysis/source-cross-check-client.ts",
-      "src/audits/spellcheck-runner.ts",
-      "src/citations/bibliography-enrichment.ts",
-      "src/citations/import-references.ts",
-      "src/citations/verify-existence.ts",
+      "src/audits/spellcheck-default-loader.ts",
       "src/config/deployment.ts",
-      "src/history/revision-snapshot.ts",
-      "src/integration/ductura-adapteri.ts",
+      "src/config/network.ts",
       "src/integration/katedra-capture.ts",
-      "src/repair/link-doi-fixer.ts",
-      "src/repair/submission-metadata-fixer.ts",
-      "src/repair/workflow-controller.ts",
-      "src/report/pricing.ts",
-      "src/tools/tool-analytics.ts",
       "tests/tool-analytics.test.ts",
     ]);
   });

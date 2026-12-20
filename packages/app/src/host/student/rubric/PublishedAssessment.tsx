@@ -11,14 +11,12 @@ import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
 import { ObjectionPanel } from "./objection/ObjectionPanel";
-
-function dateOf(iso: string): string {
-  return new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zagreb" }).format(new Date(iso));
-}
+import { useRegion } from "../../settings/region/use-region";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
 export function AssessmentView({ read, retry, objection }: { read: AssessmentRead | null; retry: () => void; objection?: ReactNode }) {
   const { publishedAssessment: t } = useLocale().app;
+  const region = useRegion("hr");
   if (read === null || read.kind === "signedOut") return <Card level={2} title={t.heading}><RouteLoading label={t.loading} /></Card>;
   if (read.kind === "unavailable") {
     return <Card level={2} title={t.heading}><div data-testid="assessment-state">
@@ -29,7 +27,7 @@ export function AssessmentView({ read, retry, objection }: { read: AssessmentRea
       <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
   }
   return <Card level={2} title={t.heading}>
-    <p data-testid="assessment-published">{oneDot(t.published.replace("{date}", dateOf(read.publishedAt)))}</p>
+    <p data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
       {read.selections.map((s) => <li key={s.id} data-testid="assessment-level">

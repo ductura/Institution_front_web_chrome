@@ -9,6 +9,7 @@ import type ContractVectors from "../../../src/client/migration-contract-vectors
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { mentorWorkHr } from "../../../src/components/editor/mentor/work-state/messages.hr";
+import { consultationHr as printText } from "../../../src/components/teacher/comments/messages.hr";
 import { messagesHr as t } from "../../../src/lib/i18n/messages.hr";
 import { n07Messages } from "../src/host/teacher/n07/messages.hr";
 import { preSubmitMessages } from "../src/host/teacher/pre-submit/messages.hr";
@@ -16,6 +17,7 @@ import { preSubmitMessages } from "../src/host/teacher/pre-submit/messages.hr";
 import { teacherCommentsMessages as comments } from "../src/host/teacher/comments/messages.hr";
 import { n09Messages as replay } from "../src/host/teacher/n09/messages.hr";
 import { n10Messages as summary } from "../src/host/teacher/n10/messages.hr";
+import { workDigestMessages as digest } from "../src/host/teacher/work-digest/messages.hr";
 import { n12Messages as consultationMessages } from "../src/host/teacher/n12/messages.hr";
 import { workFrameMessages as frame } from "../src/host/teacher/n06/messages.hr";
 
@@ -240,7 +242,10 @@ test("the anchored comment is shown after the server confirms and returns it", a
     await form.getByRole("textbox", { name: comments.newTitle, exact: true }).fill(comment);
     await form.getByRole("button", { name: comments.newSubmit }).click();
     await expect(form.getByRole("button", { name: comments.newSubmitting })).toBeVisible();
-    await expect(page.getByText(comments.empty)).toBeVisible();
+    // While the composer is open, the empty prompt is hidden. No thread exists until the server confirms.
+    await expect(form.getByRole("textbox", { name: comments.newTitle, exact: true })).toHaveValue(comment);
+    await expect(page.getByText(comments.empty)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: comments.title, exact: true }).getByRole("article")).toHaveCount(0);
   } finally {
     finish();
   }
@@ -1430,6 +1435,42 @@ test("a submitted defence keeps the warning and prepares a comment from the teac
 
 test.describe("Touch navigation", () => {
   test.use({ hasTouch: true, isMobile: true });
+  test("mobile comment tools keep print, keyboard focus and the mentor drawer separate", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const { seen } = await fakeServer(page);
+    await page.goto(work);
+    await page.getByRole("button", { name: "Komentari 0", exact: true }).tap();
+    const panel = page.getByRole("region", { name: comments.title, exact: true });
+    await expect(panel.getByText(comments.empty)).toBeVisible();
+    const toggle = panel.getByRole("button", { name: comments.tools, exact: true });
+    const print = panel.getByRole("button", { name: printText.title, exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(print).toBeHidden();
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.getByRole("button", { name: t.comments.refresh })).toBeVisible();
+    await expect(panel.locator("[data-comment-tools]")).toBeInViewport();
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await print.tap();
+    const preview = page.getByRole("dialog", { name: printText.title, exact: true });
+    await expect(preview.getByText(printText.empty)).toBeVisible();
+    await expect(preview.getByRole("heading")).toBeInViewport();
+    expect(await preview.evaluate(dialog => {
+      const box = dialog.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - window.innerWidth / 2);
+    })).toBeLessThanOrEqual(1);
+    await expect(preview.getByRole("button", { name: printText.print, exact: true })).toBeDisabled();
+    expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(print).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toBeFocused();
+    await expect(panel.locator("[data-new-comment]")).toBeVisible();
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+
   test("mentor on a phone switches views without changing roles and opens replay for the selected paragraph", async ({ page }) => {
     const { seen } = await fakeServer(page);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -2011,4 +2052,29 @@ test("a submitted review keeps V7 locked and restores the private plan on a phon
   await expect(paper).toContainText(text);
   expect(await paper.evaluate(el => el instanceof HTMLElement && el.isContentEditable)).toBe(false);
   expect(writes).toEqual([]);
+});
+
+// NTE-RS-1: "Sažetak rada na jednoj stranici" heads the N-10 page once the summary is read: five rows, each with its
+// value and explanation, over the contract's own vectors (process summary, its details, the assignment's range).
+test("the summary page opens with the one-page work digest, every indicator explained", async ({ page }, info) => {
+  const pick = (route: string, name: string) => vectors.find((v) => v.route === route && v.name === name)!.response.body;
+  const assignment = { ...pick("institution.assignment.get", "current"), assignmentId: workBody.assignmentId, wordMin: 2, wordMax: 10 };
+  const { seen } = await fakeServer(page);
+  await page.route("**/api/v1/process-summary", (route) => route.fulfill({ json: pick("projection.process-summary.post", "summary") }));
+  await page.route("**/api/v1/process-summary/details", (route) => route.fulfill({ json: pick("projection.process-summary-details.post", "summary") }));
+  await page.route(`**/api/v1/institution/assignments/${workBody.assignmentId}`, (route) => route.fulfill({ json: assignment }));
+  await page.goto(`${work}/sazetak`);
+  await expect(page.getByRole("heading", { level: 2, name: digest.heading })).toBeVisible();
+  const rows = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText("5 riječi");
+  await expect(rows.nth(0)).toContainText("Zadatak traži 2 do 10 riječi.");
+  await expect(rows.nth(0)).toContainText(digest.words.explain);
+  await expect(rows.nth(1)).toContainText("1 h 15 min");
+  await expect(rows.nth(2)).toContainText("0 citiranih izvora");
+  await expect(rows.nth(3)).toContainText(digest.lekta.explain);
+  await expect(rows.nth(4)).toContainText(digest.record.complete);
+  await expect(rows.nth(4)).toContainText(digest.record.explain);
+  expect(seen).toContain(`/api/v1/live/${documentId}`);
+  await axe(page, info, "nte-rs-1-sazetak-rada");
 });

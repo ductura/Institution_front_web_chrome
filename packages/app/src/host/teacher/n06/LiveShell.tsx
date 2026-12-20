@@ -1,5 +1,7 @@
 "use client";
 
+import { DucturaMark } from "@ductura/ui";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
@@ -18,10 +20,10 @@ import type { RevisionDraft } from "../revision/RevisionSection";
 import { WORK_TYPES, type Context } from "../work/review/model";
 import { PlanDialog } from "./ReviewDialogs";
 import { PlanContext, usePlanChoices } from "./PlanContext";
-import { BrandMark, Icon } from "./StudioIcons";
+import { Icon } from "./StudioIcons";
 import type { Facts } from "./model";
-import type { OutlineEntry } from "./outline-model";
-import WorkOutline from "./WorkOutline";
+import { readerHeadings, type OutlineEntry } from "./outline-model";
+import { goToHeading } from "./WorkOutline";
 import StudioWorkspace from "./StudioWorkspace";
 import StudioDialog, { type StudioTool } from "./StudioDialog";
 import { studioReturn } from "./StudioReplay";
@@ -50,6 +52,22 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const manuscript = useRef<HTMLDivElement>(null);
   const [student, setStudent] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
+  const planComments = useRef<HTMLDivElement>(null);
+  const planFacts = useRef<HTMLDivElement>(null);
+  function leavePlan(thread?: number) {
+    setPlanOpen(false);
+    setStudent(false);
+    requestPanel(thread === undefined ? "work" : "comments");
+    // The target may be inside the newly mounted phone sheet or hidden by the student preview.
+    requestAnimationFrame(() => {
+      if (thread !== undefined) {
+        planComments.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: thread }));
+      } else {
+        planFacts.current?.focus({ preventScroll: true });
+        planFacts.current?.scrollIntoView?.({ block: "start" });
+      }
+    });
+  }
   // The mentor's private Studio stays with the live draft, as in the reading frame (StudioFrame).
   const [studio, setStudio] = useState<"studio" | "native" | null>(null);
   const [replayParagraph, setReplayParagraph] = useState("");
@@ -78,7 +96,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     <header className={`${bar.bar} ${bar.one}`} aria-label={t.barLabel} data-one-bar="" data-teacher-live="">
       <span className={bar.lead}>
         <a className={`${bar.mark} ${bar.brand}`} href={appHref(base, "/nastavnik/moji-kolegiji")} aria-label={t.back}>
-          <BrandMark /><span className={`${bar.wordmark} ${live.wordmark}`} aria-hidden="true">Ductura</span>
+          <DucturaMark className={bar.markIcon} /><span className={`${bar.wordmark} ${live.wordmark}`} aria-hidden="true">Ductura</span>
         </a>
         <span className={bar.named}>
           <span className={bar.titleRow}><span className={bar.title} title={title}>{title}</span></span>
@@ -88,7 +106,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       <div className={bar.center} />
       <nav className={bar.tabs} aria-label={t.tabsLabel}>
         <span className={`${bar.tab} ${bar.tabOn}`} aria-current="page"><Icon name="file" />{t.review}</span>
-        <a className={bar.tab} href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" />{t.replay}</a>
+        <a className={`${bar.tab} ${live.replay}`} href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" />{t.replay}</a>
       </nav>
       <div className={bar.group}>
         <span className={bar.acts}>
@@ -107,9 +125,9 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   );
   const teacher = {
     mentorTab: false,
-    comments: <>{changes && <div data-tool="changes">{changes}</div>}<div data-tool="comments">{comments}</div></>,
+    comments: <>{changes && <div data-tool="changes">{changes}</div>}<div ref={planComments} data-tool="comments">{comments}</div></>,
     review: <div data-tool="mentor">{aside}</div>,
-    work: <div data-tool="facts">{banners}{connection}{details}</div>,
+    work: <div ref={planFacts} data-tool="facts" tabIndex={-1}>{banners}{connection}{details}</div>,
     ...(below != null ? { sources: <div data-tool="sources">{below}</div> } : {}),
   };
   return (
@@ -119,7 +137,9 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         <StudentWorkFrame base={base} title={title} readOnly toolbarIntro="locked"
           byline={{ kind, author: facts.studentName, course: context?.course ?? null }}
           header={<ShellView editable={false} historyAvailable={false}>{header}</ShellView>} headerNote={student ? <p role="status">{t.studentNote}</p> : undefined} status={status}
-          leftSections={{ top: <WorkOutline entries={outline} />, faculty: null, history: timeline }}
+          leftSections={{ reader: { headings: readerHeadings(outline), jump: (id) => {
+            if (manuscript.current) goToHeading(manuscript.current, id);
+          } }, faculty: null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
           rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
           <div ref={manuscript}>{children}</div>
@@ -128,7 +148,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       </PlanContext.Provider>
       <PlanDialog placed={placed} visible={planOpen} close={() => setPlanOpen(false)} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
-        follow={() => setPlanOpen(false)} facts={() => setPlanOpen(false)} submitted={false} prepare={prepareRevision} />
+        follow={leavePlan} facts={() => leavePlan()} submitted={false} prepare={prepareRevision} />
       <StudioWorkspace key={"studio:" + workHref} workHref={workHref} replayParagraph={replayParagraph} documentId={documentId}
         assignmentId={facts.assignmentId} visible={studio === "studio"} wheelEnabled={!student && !selection && !planOpen && studio === null}
         onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} sources={sources} versions={versions}

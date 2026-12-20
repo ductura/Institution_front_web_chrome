@@ -42,19 +42,24 @@ export function useV3EditorDialogs(
       setRequest({ kind, mode: "read", pos, node, anchor, document: view.state.doc });
       return true;
     };
+    // A touch or assistive click can have zero coordinates or land on a wrapped
+    // label's edge. Resolve the actual atom before falling back to hit testing.
+    const markPos = (event: KeyboardEvent | MouseEvent) => {
+      const mark = event.target instanceof Element ? event.target.closest("[data-footnote], [data-cross-reference]") : null;
+      const holder = mark?.parentNode;
+      if (!mark || !holder || !view.dom.contains(mark)) return null;
+      const pos = view.posAtDOM(holder, Array.prototype.indexOf.call(holder.childNodes, mark));
+      return view.nodeDOM(pos) === mark ? pos : null;
+    };
     const click = (event: MouseEvent) => {
+      const pos = markPos(event);
+      if (pos !== null && inspect(pos)) { event.preventDefault(); return; }
       const hit = view.posAtCoords(new DOMRect(event.clientX, event.clientY));
       if (hit && hit.inside >= 0 && inspect(hit.inside)) event.preventDefault();
     };
     // Both inline marks are focusable buttons: Enter and Space inspect them too.
-    const markPos = (event: KeyboardEvent) => {
-      const mark = event.target instanceof Element ? event.target.closest("[data-footnote], [data-cross-reference]") : null;
-      const holder = mark?.parentNode;
-      if (!mark || !holder || !view.dom.contains(mark)) return null;
-      return view.posAtDOM(holder, Array.prototype.indexOf.call(holder.childNodes, mark));
-    };
     const key = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.isComposing || event.defaultPrevented || (event.key !== "Enter" && event.key !== " ")) return;
       const { selection } = view.state;
       const pos = markPos(event) ?? (selection instanceof NodeSelection ? selection.from : null);
       if (pos !== null && inspect(pos)) {
@@ -62,9 +67,18 @@ export function useV3EditorDialogs(
         event.stopPropagation();
       }
     };
+    // Cancel the compatibility mouse press before ProseMirror focuses the
+    // editable surface. Leave touchstart untouched so swiping can still scroll.
+    const press = (event: MouseEvent) => {
+      if (event.button !== 0 || !(event.target instanceof Element) || !event.target.closest("[data-cross-reference]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    view.dom.addEventListener("mousedown", press, true);
     view.dom.addEventListener("click", click);
     view.dom.addEventListener("keydown", key, true);
     return () => {
+      view.dom.removeEventListener("mousedown", press, true);
       view.dom.removeEventListener("click", click);
       view.dom.removeEventListener("keydown", key, true);
     };
@@ -134,15 +148,28 @@ export function useV3EditorDialogs(
   } else {
     const targetId = request.node.attrs.targetId;
     const dom = active.view.nodeDOM(request.pos);
-    const follow = (id: string) => {
-      if (active.isDestroyed) return;
-      const target = crossReferenceTargets(active.state.doc).find((candidate) => candidate.id === id);
-      if (!target) return;
+    const follow = (id: string, touch: boolean) => {
+      if (active.isDestroyed || active.state.doc !== request.document) return false;
+      const matches = crossReferenceTargets(active.state.doc).filter((candidate) => candidate.id === id);
+      const target = matches[0];
+      if (!target || matches.length !== 1) return false;
       const chain = active.chain();
       if (active.state.doc.nodeAt(target.pos)?.isTextblock) chain.setTextSelection(target.pos + 1);
       else chain.setNodeSelection(target.pos);
-      chain.scrollIntoView().run();
-      closeToEditor();
+      if (!chain.scrollIntoView().run()) return false;
+      if (target.group !== "figures") closeToEditor();
+      else {
+        close();
+        // Selection changes while the popover has focus need an explicit scroll.
+        // On touch, do not focus the editable surface and reopen the keyboard.
+        requestAnimationFrame(() => {
+          if (active.isDestroyed || active.state.doc !== request.document || active.state.selection.from !== target.pos) return;
+          if (!touch) active.view.focus();
+          const figure = active.view.nodeDOM(target.pos);
+          if (figure instanceof HTMLElement) figure.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
+      }
+      return true;
     };
     const remove = writable() ? () => {
       const applied = change();

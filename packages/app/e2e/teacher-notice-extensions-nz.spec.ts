@@ -40,7 +40,8 @@ const EXTENSIONS = [
 
 async function teacher(page: Page, version: Record<string, unknown> = VERSION) {
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
-    role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+    roles: ["teacher"], displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
+    journalScope: "a".repeat(64), sessionTag: "b".repeat(64),
   })));
   await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [COURSE] })));
   await page.route(`**/api/v1/institution/assignments/${A1}`, (route) => route.request().method() === "GET" ? route.fulfill(json(version)) : route.fallback());
@@ -62,6 +63,7 @@ const preview = (page: Page) => page.getByRole("region", { name: "Ovako će stud
 test("NZ-7a: the preview allows all five real purposes, in the order of the article, with the student's word range", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+  await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
   const block = preview(page);
   await expect(block).toBeVisible();
   await expect(block.getByRole("definition")).toHaveText([
@@ -79,6 +81,7 @@ for (const purpose of AI_PURPOSES) {
   test(`NZ-7a: a version allowing only ${purpose} shows it as allowed, as the student sees it`, async ({ page }) => {
     await teacher(page, { ...VERSION, aiPurposes: [purpose] });
     await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/uredi`);
+    await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
     await expect(preview(page).getByRole("definition").nth(1)).toHaveText(`Asistent je dopušten za: ${labels[purpose]}`);
   });
 }
@@ -88,13 +91,15 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const list = page.getByRole("region", { name: "Produljeni rokovi" });
   await expect(list.getByRole("list", { name: "Produljeni rokovi" })).toBeVisible();
-  // DIZ-KARTICE-PRODULJENJA: each extension is a card; what the student reads is behind its chevron.
+  // The summary keeps the new date visible and discloses the old one with its reason.
   const rows = list.getByTestId("n13-extension");
   await expect(rows).toHaveCount(2);
-  for (const more of await rows.locator("button[aria-expanded]").all()) await more.click();
-  await expect(rows.nth(0)).toContainText("Student vidi: Bio 15. 12. 2099. u 23:59, razlog: Tehnička poteškoća");
+  await expect(rows.nth(0).getByText(/Student vidi:/)).toBeHidden();
+  await rows.nth(0).locator("summary").press("Enter");
+  await rows.nth(1).locator("summary").press("Enter");
+  await expect(rows.nth(0).getByText("Student vidi: Bio 15. 12. 2099. u 23:59, razlog: Tehnička poteškoća", { exact: true })).toBeVisible();
+  await expect(rows.nth(1).getByText("Razlog koji je zabilježio drugi nastavnik ne vidite; student ga vidi.", { exact: true })).toBeVisible();
   await expect(rows.nth(1)).toContainText("Student vidi: Bio 20. 12. 2099. u 23:59, razlog: (nije prikazano Vama)");
-  await expect(rows.nth(1)).toContainText("Razlog koji je zabilježio drugi nastavnik ne vidite; student ga vidi.");
 
   // Keyboard only: type a name into the filter, Enter picks the first offered student, Escape clears the pick.
   const filter = list.getByRole("combobox", { name: "Prikaži produljenja za" });
@@ -119,6 +124,69 @@ test("NZ-6: the filter, by keyboard, keeps one student's extensions and those fo
   await expect(rows).toHaveCount(2);
 });
 
+test("NZ-6: keyboard scope changes keep valid reasons and send the two distinct extension bodies", async ({ page }) => {
+  await teacher(page);
+  const sent: unknown[] = [];
+  await page.route(`**/api/v1/teacher/assignments/${A1}/deadline-extensions`, (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const body = route.request().postDataJSON() as { scope: string; studentId?: string; dueAt: string; reasonId: string };
+    sent.push(body);
+    return route.fulfill(json({
+      extension: { ...EXTENSIONS[0], ...body, studentId: body.studentId ?? null },
+      existingSubmissionsUnchanged: false,
+    }, 201));
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
+  const open = page.getByRole("button", { name: "Novo produljenje", exact: true });
+  const form = page.getByRole("region", { name: "Novo produljenje", exact: true });
+  await open.click();
+  const one = form.getByRole("radio", { name: "Jedan student" });
+  const all = form.getByRole("radio", { name: "Svi studenti zadatka (3)" });
+  const student = form.getByRole("combobox", { name: "Student", exact: true });
+  const due = form.getByLabel("Novi rok", { exact: true });
+  const reason = form.getByLabel("Razlog", { exact: true });
+  const save = form.getByRole("button", { name: "Zabilježi produljenje" });
+  await expect(one).toBeChecked();
+  await expect(page.getByRole("dialog", { name: "Novo produljenje" })).toBeVisible();
+  expect(await axe(page)).toEqual([]);
+  await reason.selectOption("technical");
+  await one.press("ArrowRight");
+  await expect(all).toBeChecked();
+  await expect(student).toBeHidden();
+  await expect(reason).toHaveValue("technical");
+  await reason.selectOption("all");
+  await all.press("ArrowLeft");
+  await expect(one).toBeChecked();
+  await expect(reason).toHaveValue("");
+  await expect(reason.locator('option[value="all"]')).toHaveCount(0);
+  await student.fill("ana");
+  await student.press("Enter");
+  await expect(student).toHaveValue("Ana Oglednić");
+  await due.fill("24. 12. 2099. 23:59");
+  await reason.selectOption("technical");
+  await save.click();
+  await expect(form).toBeHidden();
+  await expect(page.getByText("Produljenje je zabilježeno.", { exact: true })).toBeVisible();
+  await open.click();
+  await all.check();
+  await due.fill("25. 12. 2099. 23:59");
+  await reason.selectOption("all");
+  await save.click();
+  await expect(form).toBeHidden();
+  await expect(page.getByText("Produljenje je zabilježeno.", { exact: true })).toBeVisible();
+  expect(sent).toEqual([
+    { scope: "one", studentId: S1, dueAt: "2099-12-24T22:59:00.000Z", reasonId: "technical" },
+    { scope: "all", dueAt: "2099-12-25T22:59:00.000Z", reasonId: "all" },
+  ]);
+  await open.click();
+  const cancel = form.getByRole("link", { name: "Odustani" });
+  await expect(cancel).toHaveAttribute("href", "/aplikacija/nastavnik/moji-kolegiji");
+  await cancel.click();
+  await expect(page).toHaveURL(/\/aplikacija\/nastavnik\/moji-kolegiji\/?$/u);
+  expect(sent).toHaveLength(2);
+});
+
 for (const width of [390, 1280]) {
   for (const theme of ["dark", "light"] as const) {
     test(`axe and keyboard focus: NZ-7a preview and NZ-6 list, ${width} px, ${theme}`, async ({ page }) => {
@@ -126,6 +194,7 @@ for (const width of [390, 1280]) {
       await teacher(page);
       for (const path of ["uredi", "produljenje"]) {
         await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/${path}`);
+        if (path === "uredi") await page.locator("details[data-setting] > summary").filter({ hasText: "Obavijest studentima" }).click();
         await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
         await expect(path === "uredi" ? preview(page) : page.getByRole("list", { name: "Produljeni rokovi" })).toBeVisible();
         expect(await axe(page)).toEqual([]);

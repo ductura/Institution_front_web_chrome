@@ -51,7 +51,7 @@ export type QueuedRow = PendingTransaction<QueuedTransaction>;
  * a dropped socket, a 5xx from something in between. It is deliberately NOT a
  * `CommitStatus`: the server never says this, the caller infers it.
  */
-export type TransportError = { status: "transport_error" };
+export type TransportError = { status: "transport_error"; unanswered?: true };
 
 /**
  * WEB-429-SYNC: the server (or its edge) answered 429: too many requests,

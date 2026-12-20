@@ -1,7 +1,7 @@
 "use client";
 
-import { Button, Checkbox, LinkArrow, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { Button, Dialog, Checkbox, LinkArrow, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { goToSignIn } from "../../../../../../src/client/api";
 import { createTeachingTeam, groupName, MAX_GROUP_NAME, type TeachingTeamPort, type TeachingTeamView } from "../../../../../../src/client/teaching-team";
@@ -17,20 +17,23 @@ type Person = HolderView["assistants"][number];
 type Action = () => ReturnType<TeachingTeamPort["saveAssistants"]>;
 type Save = (action: Action, success: string) => Promise<void>;
 
-const assistantColumn: DataTableColumn<Person> = { id: "name", header: text.assistant, rowHeader: true, cell: (row) => row.name };
-const studentColumn: DataTableColumn<Person> = { ...assistantColumn, header: text.student };
+const studentColumn: DataTableColumn<Person> = { id: "name", header: text.student, rowHeader: true, cell: (row) => row.name };
 const rowKey = (row: Person) => row.id;
 
-function MembershipTable({ caption, column, rows, memberLabel, selected, onChange, empty, busy }: {
-  caption: string; column: DataTableColumn<Person>; rows: Person[]; memberLabel: string; selected: string[];
+function MembershipList({ caption, rows, selected, onChange, empty, busy, hint }: {
+  caption: string; rows: Person[]; selected: string[]; hint?: (id: string) => string | undefined;
   onChange: (next: string[]) => void; empty: string; busy: boolean;
 }) {
-  const membership: DataTableColumn<Person> = {
-    id: "member", header: memberLabel,
-    cell: (row) => <Checkbox label={row.name} checked={selected.includes(row.id)} disabled={busy}
-      onChange={(event) => onChange(event.currentTarget.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} />,
-  };
-  return <DataTable caption={caption} columns={[column, membership]} rows={rows} rowKey={rowKey} empty={empty} />;
+  return (
+    <fieldset className={styles.members}>
+      <legend>{caption}</legend>
+      {rows.length === 0 && <p>{empty}</p>}
+      {rows.map((row) => (
+        <Checkbox key={row.id} label={row.name} hint={hint?.(row.id)} checked={selected.includes(row.id)} disabled={busy}
+          onChange={(event) => onChange(event.currentTarget.checked ? [...selected, row.id] : selected.filter((id) => id !== row.id))} />
+      ))}
+    </fieldset>
+  );
 }
 
 function sameMembers(a: string[], b: string[]) {
@@ -69,23 +72,30 @@ function GroupTeacher({ port, save, busy, groupId, taken, teachers }: {
   );
 }
 
-export function TeachingTeamContent({ view, port, save, busy, groupId, setGroupId }: {
+export function TeachingTeamContent({ view, port, save, busy, groupId, setGroupId, roles, onDirty }: {
+  roles?: ReactNode; onDirty?: (value: boolean) => void;
   view: TeachingTeamView; port: TeachingTeamPort; save: Save; busy: boolean;
   groupId: string; setGroupId: (id: string) => void;
 }) {
   if (view.role === "assistant") {
-    return <>
+    return <div className={styles.editor}>
+      <h3>{text.groups} <span>{view.groups.length}</span></h3>
       {view.groups.length === 0 ? <p>{text.noAssignedGroups}</p> : view.groups.map((group) => (
         <DataTable key={group.id} caption={text.groupStudents(group.name)} columns={[studentColumn]}
           rows={group.students} rowKey={rowKey} empty={text.noStudents} />
       ))}
-      <NewGroup port={port} save={save} busy={busy} />
-    </>;
+      <details className={styles.create}>
+        <summary>{text.newGroup}</summary>
+        <NewGroup port={port} save={save} busy={busy} />
+      </details>
+      {roles}
+    </div>;
   }
-  return <HolderEditor view={view} port={port} save={save} busy={busy} groupId={groupId} setGroupId={setGroupId} />;
+  return <HolderEditor view={view} port={port} save={save} busy={busy} groupId={groupId} setGroupId={setGroupId} roles={roles} onDirty={onDirty} />;
 }
 
-function HolderEditor({ view, port, save, busy, groupId, setGroupId }: {
+function HolderEditor({ view, port, save, busy, groupId, setGroupId, roles, onDirty }: {
+  roles?: ReactNode; onDirty?: (value: boolean) => void;
   view: HolderView; port: TeachingTeamPort; save: Save; busy: boolean;
   groupId: string; setGroupId: (id: string) => void;
 }) {
@@ -100,40 +110,99 @@ function HolderEditor({ view, port, save, busy, groupId, setGroupId }: {
   const teamChanged = !sameMembers(assistants, view.assistantIds);
   const groupChanged = !sameMembers(members.assistants, currentMembers.assistants) ||
     !sameMembers(members.students, currentMembers.students);
+  const [editing, setEditing] = useState(false);
+  const [editingTeam, setEditingTeam] = useState(false);
+  const teamEditorId = useId();
+  const editorId = useId();
+  const changed = teamChanged || groupChanged;
+  useEffect(() => {
+    onDirty?.(changed);
+    return () => onDirty?.(false);
+  }, [changed, onDirty]);
+  const free = view.students.filter((row) => row.groupId === null);
+  const locked = busy || teamChanged || groupChanged;
+  const counts = new Map<string, number>();
+  for (const { groupId: id } of view.students) if (id !== null) counts.set(id, (counts.get(id) ?? 0) + 1);
+  const team = view.assistants.filter((row) => view.assistantIds.includes(row.id));
+  const names = new Map(team.map(({ id, name }) => [id, name]));
+  const groupsOf = (id: string) => names.has(id)
+    ? view.groups.filter((item) => item.assistantIds.includes(id)).map((item) => item.name).join(", ") || text.noGroup
+    : undefined;
   return (
-    <div className={styles.editor}>
-      <MembershipTable caption={text.assistants} column={assistantColumn} rows={view.assistants} memberLabel={text.inTeam}
-        selected={assistants} onChange={setAssistants} empty={text.noAssistants} busy={busy || groupChanged} />
-      <div className={styles.actions}>
-        <Button type="button" disabled={busy || !teamChanged}
-          onClick={() => void save(() => port.saveAssistants(assistants), text.teamSaved)}>{text.saveTeam}</Button>
-        {teamChanged && <Button type="button" tone="quiet" disabled={busy}
-          onClick={() => setAssistants(view.assistantIds)}>{text.discard}</Button>}
-      </div>
-      <NewGroup port={port} save={save} busy={busy || teamChanged || groupChanged} />
-      <AutoSplit view={view} port={port} save={save} busy={busy || teamChanged || groupChanged} />
-      {group ? <>
-        <GroupTeacher key={group.id} port={port} save={save} busy={busy || teamChanged || groupChanged} groupId={group.id}
-          taken={group.assistantIds} teachers={view.assistants} />
-        <Select label={text.group} value={group.id} disabled={busy || groupChanged}
-          options={view.groups.map(({ id, name }) => ({ value: id, label: name }))}
-          onChange={(event) => { setGroupDraft(null); setGroupId(event.currentTarget.value); }} />
-        <MembershipTable caption={text.groupAssistants(group.name)} column={assistantColumn}
-          rows={view.assistants.filter((row) => view.assistantIds.includes(row.id))} memberLabel={text.inGroup}
-          selected={members.assistants} onChange={(next) => setGroupDraft({ ...members, assistants: next })}
-          empty={text.noAssistants} busy={busy || teamChanged} />
-        <MembershipTable caption={text.groupStudents(group.name)} column={studentColumn}
-          rows={view.students.filter((row) => row.groupId === null || row.groupId === group.id)} memberLabel={text.inGroup}
-          selected={members.students} onChange={(next) => setGroupDraft({ ...members, students: next })}
-          empty={text.noStudents} busy={busy || teamChanged} />
-        <p>{text.groupHint}</p>
-        <div className={styles.actions}>
-          <Button type="button" disabled={busy || !groupChanged}
-            onClick={() => void save(() => port.saveGroup(group.id, members.assistants, members.students), text.groupSaved)}>{text.saveGroup}</Button>
-          {groupChanged && <Button type="button" tone="quiet" disabled={busy}
-            onClick={() => setGroupDraft(null)}>{text.discard}</Button>}
+    <div className={editing || editingTeam ? styles.editor : styles.columns}>
+      <div className={styles.editor} hidden={editingTeam}>
+        <div className={styles.heading}>
+          <h3>{text.groups} <span>{view.groups.length}</span></h3>
+          <details className={styles.create} hidden={editing}>
+            <summary>{text.newGroup}</summary>
+            <NewGroup port={port} save={save} busy={locked} />
+          </details>
         </div>
-      </> : <p>{text.noGroups}</p>}
+        {group ? <div>
+          {view.groups.map((item) => {
+            const active = editing && group.id === item.id;
+            return <div key={item.id} hidden={editing && !active}>
+              <button type="button" className={styles.row} disabled={locked} aria-expanded={active}
+                aria-controls={active ? editorId : undefined} onClick={() => {
+                  setGroupDraft(null);
+                  setGroupId(item.id);
+                  setEditing(!active);
+                }}>
+                <span><strong>{item.name}</strong><small>{item.assistantIds.map((id) => names.get(id)).join(", ") || text.noStaff}</small></span>
+                <span className={styles.count}>{counts.get(item.id) ?? 0}</span>
+                <span>{active ? text.close : text.edit}</span><LinkArrow />
+              </button>
+              {item.id === group.id && <div hidden={!editing} id={editorId}>
+                <div className={styles.editor}>
+                  <GroupTeacher key={group.id} port={port} save={save} busy={locked} groupId={group.id}
+                    taken={group.assistantIds} teachers={view.assistants} />
+                  <MembershipList caption={text.groupAssistants(group.name)} rows={team}
+                    selected={members.assistants} onChange={(next) => setGroupDraft({ ...members, assistants: next })}
+                    empty={text.noAssistants} busy={busy || teamChanged} />
+                  <MembershipList caption={text.groupStudents(group.name)}
+                    rows={view.students.filter((row) => row.groupId === null || row.groupId === group.id)}
+                    selected={members.students} onChange={(next) => setGroupDraft({ ...members, students: next })}
+                    empty={text.noStudents} busy={busy || teamChanged} />
+                  <p>{text.groupHint}</p>
+                  <div className={styles.actions}>
+                    <Button type="button" disabled={busy || !groupChanged}
+                      onClick={() => void save(() => port.saveGroup(group.id, members.assistants, members.students), text.groupSaved)}>{text.saveGroup}</Button>
+                    {groupChanged && <Button type="button" tone="quiet" disabled={busy}
+                      onClick={() => setGroupDraft(null)}>{text.discard}</Button>}
+                  </div>
+                </div>
+              </div>}
+            </div>;
+          })}
+        </div> : <p>{text.noGroups}</p>}
+        <div className={styles.editor} hidden={editing}>
+          <h3>{text.unassigned} <span>{free.length}</span></h3>
+          <AutoSplit view={view} port={port} save={save} busy={locked} />
+          {free.length > 0 && <ul className={styles.free}>{free.map((row) => <li key={row.id}>{row.name}</li>)}</ul>}
+        </div>
+      </div>
+      <div className={styles.editor} hidden={editing}>
+        <div className={styles.heading}>
+          <h3>{text.collaborators} <span>{team.length}</span></h3>
+          <button type="button" className={styles.change} disabled={locked} aria-expanded={editingTeam}
+            aria-controls={teamEditorId} onClick={() => setEditingTeam(!editingTeam)}>
+            {editingTeam ? text.close : text.editTeam}
+          </button>
+        </div>
+        {!editingTeam && (team.length ? <ul className={styles.free}>{team.map(row =>
+          <li key={row.id}>{row.name}<small>{groupsOf(row.id)}</small></li>)}</ul> : <p>{text.noStaff}</p>)}
+        <div id={teamEditorId} className={styles.editor} hidden={!editingTeam}>
+          <MembershipList caption={text.inTeam} rows={view.assistants} hint={groupsOf}
+            selected={assistants} onChange={setAssistants} empty={text.noAssistants} busy={busy || groupChanged} />
+          <div className={styles.actions}>
+            <Button type="button" disabled={busy || !teamChanged}
+              onClick={() => void save(() => port.saveAssistants(assistants), text.teamSaved)}>{text.saveTeam}</Button>
+            {teamChanged && <Button type="button" tone="quiet" disabled={busy}
+              onClick={() => setAssistants(view.assistantIds)}>{text.discard}</Button>}
+          </div>
+        </div>
+        {roles}
+      </div>
     </div>
   );
 }
@@ -155,7 +224,12 @@ export function TeamRoles({ role, mentorHref }: { role: TeachingTeamView["role"]
   );
 }
 
-function Panel({ courseId, busy, setBusy }: { courseId: string; busy: boolean; setBusy: (busy: boolean) => void }) {
+type TeamEvents = { onTeamChange?: (view: TeachingTeamView | null) => void };
+
+function Panel({ courseId, busy, setBusy, onTeamChange, onDirty }: TeamEvents & {
+  onDirty: (value: boolean) => void;
+  courseId: string; busy: boolean; setBusy: (busy: boolean) => void;
+}) {
   const { base } = useHost();
   const [port] = useState(() => createTeachingTeam(courseId));
   const [read, setRead] = useState<Awaited<ReturnType<TeachingTeamPort["read"]>> | null>(null);
@@ -164,6 +238,11 @@ function Panel({ courseId, busy, setBusy }: { courseId: string; busy: boolean; s
   const [groupId, setGroupId] = useState("");
   const [feedback, setFeedback] = useState<{ error: boolean; label: string } | null>(null);
   const pending = useRef(false);
+  const notify = useRef(onTeamChange);
+  useEffect(() => { notify.current = onTeamChange; }, [onTeamChange]);
+  useEffect(() => {
+    if (read !== null) notify.current?.(read.kind === "ready" ? read.view : null);
+  }, [read]);
 
   useEffect(() => {
     let active = true;
@@ -205,8 +284,13 @@ function Panel({ courseId, busy, setBusy }: { courseId: string; busy: boolean; s
       {busy && <p role="status">{text.saving}</p>}
       {feedback && <p role={feedback.error ? "alert" : "status"}>{feedback.label}</p>}
       {read === null ? <p role="status">{text.loading}</p>
-        : read.kind === "ready" ? <><TeamRoles role={read.view.role} mentorHref={appHref(base, "/nastavnik/radovi-uz-mentora")} /><TeachingTeamContent key={revision} view={read.view} port={port} save={save}
-          busy={busy} groupId={groupId} setGroupId={setGroupId} /></>
+        : read.kind === "ready" ? <TeachingTeamContent key={revision} view={read.view} port={port} save={save}
+          busy={busy} groupId={groupId} setGroupId={setGroupId} onDirty={onDirty} roles={
+            <details className={styles.roles}>
+              <summary>{text.rolesTitle}</summary>
+              <TeamRoles role={read.view.role} mentorHref={appHref(base, "/nastavnik/radovi-uz-mentora")} />
+            </details>
+          } />
         : <>
           <p role="alert">{text.error[read.kind]}</p>
           {read.kind !== "signedOut" && <div><Button type="button" onClick={() => {
@@ -219,15 +303,23 @@ function Panel({ courseId, busy, setBusy }: { courseId: string; busy: boolean; s
   );
 }
 
-export function CourseTeachingTeam({ courseId, courseName }: { courseId: string; courseName: string }) {
+export function CourseTeachingTeam({ courseId, courseName, onTeamChange }: TeamEvents & { courseId: string; courseName: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const panelId = useId();
+  const [dirty, setDirty] = useState(false);
   return (
     <div>
       <button type="button" className={desk.more} disabled={busy} aria-label={`${text.title}, ${courseName}`}
-        aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>{text.title}<svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
-      <div id={panelId} hidden={!open}>{open && <Panel courseId={courseId} busy={busy} setBusy={setBusy} />}</div>
+        aria-expanded={open} aria-haspopup="dialog" onClick={() => setOpen(true)}>{text.title}<svg className={desk.chev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6" /></svg></button>
+      <Dialog open={open} title={text.title} wide dismissible={!busy && !dirty} onClose={() => setOpen(false)}>
+        <div className={styles.screen}>
+          <button type="button" className={styles.back} disabled={busy || dirty} onClick={() => setOpen(false)}>
+            <span aria-hidden="true">←</span> {text.back}
+          </button>
+          <span>{courseName}</span>
+        </div>
+        <Panel courseId={courseId} busy={busy} setBusy={setBusy} onTeamChange={onTeamChange} onDirty={setDirty} />
+      </Dialog>
     </div>
   );
 }

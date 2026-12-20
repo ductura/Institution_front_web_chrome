@@ -1,5 +1,4 @@
 import { OglIcon } from "@/components/editor/ogl-dialog/parts";
-import { DucturaMark } from "@ductura/ui";
 
 // The sample's Lucide glyphs (public/ogledni-rad/vendor/icons.js, ISC).
 // The live status keeps its pulse because the sample has no live indicator.
@@ -27,10 +26,6 @@ const icons = {
   check: "Check",
   close: "X",
 } as const;
-
-export function BrandMark() {
-  return <DucturaMark />;
-}
 
 export function Icon({ name, size = 18 }: { name: keyof typeof icons; size?: number }) {
   const glyph = icons[name];

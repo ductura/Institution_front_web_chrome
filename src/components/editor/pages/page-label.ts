@@ -15,3 +15,14 @@ export function pageLabel(page: number, introPage: number, romanFront = false): 
   }
   return label;
 }
+
+/** The contents and the feet share one projection, including the pages with no printed number. */
+export function pageNumbers(pages: number, intro: number | undefined, format: {numberStart: "all" | "intro"; known: {numbering: boolean}; romanFront?: boolean}, cover: boolean, toc: boolean) {
+  const all = format.numberStart === "all" && format.known.numbering;
+  const prefix = all ? Number(cover) + Number(toc) : format.romanFront && toc ? 1 : 0;
+  const first = format.numberStart === "intro" ? (intro ?? Infinity) + prefix : 1;
+  return {
+    labels: Array.from({ length: pages }, (_, i) => pageLabel(i + 1 + prefix, first, format.romanFront)),
+    toc: toc && prefix ? pageLabel(prefix, first, format.romanFront) : null,
+  };
+}

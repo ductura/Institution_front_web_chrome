@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { checkReplay, loadReplay } from './browserstack-replay.mjs';
+import { checkNotifications } from './browserstack-notifications.mjs';
 import { checkEditor } from './browserstack-editor.mjs';
 import { exercise } from './browserstack-scenario.mjs';
 
@@ -10,7 +11,9 @@ const devices = {
 const phone = process.argv[2];
 const replayOnly = process.env.REPLAY_ONLY === 'true';
 const editorOnly = process.env.EDITOR_ONLY === 'true';
-const offline = replayOnly || editorOnly;
+const notificationsOnly = process.env.NOTIFICATIONS_ONLY === 'true';
+const offline = notificationsOnly || replayOnly || editorOnly;
+if (notificationsOnly && (phone !== 'iphone' || replayOnly || editorOnly)) throw new Error('Expected dedicated iPhone run');
 if (editorOnly && replayOnly) throw new Error('Editor requires a dedicated run');
 if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
 if (!Object.hasOwn(devices, phone)) throw new Error('Expected iphone or samsung');
@@ -329,8 +332,8 @@ try {
     ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
-      projectName: 'Ductura', buildName: (editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: editorOnly ? 'Student editor ' + deviceName : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
+      projectName: 'Ductura', buildName: (notificationsOnly ? 'Notifications ' : editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
+      sessionName: notificationsOnly ? 'Student notifications iPhone' : editorOnly ? 'Student editor ' + deviceName : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
@@ -345,7 +348,9 @@ try {
     await command('/url', { url: 'https://example.com/' });
     const mark = step => { stage = step; };
     await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
-    if (editorOnly) {
+    if (notificationsOnly) {
+      await checkNotifications({ ...actions, execute, until });
+    } else if (editorOnly) {
       if (phone === 'samsung') await execute(`
         const trace = window.__imeTrace = [];
         const record = kind => {

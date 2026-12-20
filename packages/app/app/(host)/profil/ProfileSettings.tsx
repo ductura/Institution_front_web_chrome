@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Card, KeyValueList, PageFrame } from "@ductura/ui";
 
@@ -8,8 +8,9 @@ import { readSession } from "../../../../../src/client/api.ts";
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 
 import { useHost } from "../../../src/host/context";
-import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
+import { useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
+import { StudentSettingsLinks, StudentSettingsSection } from "../../../src/host/settings/profile/StudentSettingsLinks";
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
 import { DisplaySettings } from "../../../src/host/settings/display/DisplaySettings";
 import { RegionSettings } from "../../../src/host/settings/region/RegionSettings";
@@ -25,9 +26,13 @@ import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSett
  * (POST-WEB-REGIJA); the name from AAI@EduHr (read only); and the in-app
  * notification settings behind their port.
  */
-export function ProfileSettings({ notifications = unavailableNotificationSettings }: { notifications?: NotificationSettingsPort }) {
+export function ProfileSettings({ notifications }: { notifications?: NotificationSettingsPort }) {
   const { app } = useLocale();
-  const { base } = useHost();
+  const { base, role: hostRole } = useHost();
+  const student = hostRole === "student";
+  const section = (id: string, content: ReactNode) => student
+    ? <StudentSettingsSection id={id}>{content}</StudentSettingsSection>
+    : id === "postavke-obavijesti" ? <div id={id}>{content}</div> : content;
   const p = app.profile;
   const [name, setName] = useState<string | null | undefined>(undefined);
   const [role, setRole] = useState<ShellRole | null>(null);
@@ -47,42 +52,42 @@ export function ProfileSettings({ notifications = unavailableNotificationSetting
   return (
     <section className="page">
       <PageFrame title={p.title} lede={p.intro}>
+        {student && <StudentSettingsLinks />}
 
         {/* POST-WEB-REGIJA: the language, the zone, the date and time shapes and the first day of the week. */}
-        <RegionSettings />
+        {section("postavke-regija", <RegionSettings />)}
 
         {/* POST-WEB-ZADANI-PRIKAZI-IZGLED: the page after sign-in and the default views of the lists. */}
-        <ViewDefaultsSettings role={role} />
+        {section("postavke-prikazi", <ViewDefaultsSettings role={role} />)}
 
         {/* POST-WEB-NASTAVNIK-ZADANO-IZGLED: the teacher's defaults for a new assignment, the review and notices. */}
         {role === "teacher" ? <TeachingDefaultsSettings /> : null}
 
         {/* POST-WEB-PRECACI-IZGLED: the shell's keyboard shortcuts, on or off, single key and layout. */}
-        <ShortcutsSettings />
+        {section("postavke-precaci", <ShortcutsSettings />)}
 
         {/* STU-POSTAVKE-PRIKAZA: text size, theme, motion, contrast and spacing, kept in this browser. */}
-        <DisplaySettings />
+        {section("postavke-izgled", <DisplaySettings />)}
 
-        <Card level={2} title={p.name.heading}>
+        {section("postavke-ime", <Card level={2} title={p.name.heading}>
           <KeyValueList items={[{ id: "name", label: p.name.label, value: name === undefined ? app.host.loading : name ?? p.name.none }]} />
           <p>{p.name.hint}</p>
           {/* DIZ-IZBORNIK-ULAZI: what happens with the person's data, also from the profile, not only from the foot. */}
           <p><a href={appHref(base, "/moja-prava")}>{app.pages.myRights}</a></p>
-        </Card>
+        </Card>)}
 
         {/* WEB-POSTAVKE-PROFIL: the state and the picture shown at the avatar of the shell. */}
-        <ProfileFaceSettings />
+        {section("postavke-profil", <ProfileFaceSettings />)}
 
         {/* IDE-2FA-WEB-LOGIKA: switching the second factor on, and new recovery codes. */}
-        <SecondFactorSettings />
+        {section("postavke-potvrda", <SecondFactorSettings />)}
 
-        <div id="postavke-obavijesti">
+        {section("postavke-obavijesti", (
           <Card level={2} title={p.notifications.heading}>
             <NotificationSettingsForm notifications={notifications} />
           </Card>
-        </div>
+        ))}
       </PageFrame>
     </section>
   );
 }
-

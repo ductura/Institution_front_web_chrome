@@ -257,10 +257,11 @@
   height: min(100%, 44px);
   padding-inline: clamp(5px, 1vw, 14px);
   border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--fg); text-decoration: none; gap: 6px;
 }
-.header .tabs a.playAction:hover { background: var(--accent-hover); color: var(--accent-ink); }
+.header .tabs a.playAction svg { color: var(--active); }
+.header .tabs a.playAction:hover { background: color-mix(in srgb, var(--fg) 12%, transparent); color: var(--fg); }
 .header .tabs a.playAction:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
 
 /* The signed text stays in view. The optional process history remains mounted
@@ -313,17 +314,16 @@
 
 /* Animate only the affordances. Do not reflow the text or move its comment anchors. */
 @media (prefers-reduced-motion: no-preference) {
-  .header :is(button,a), .toolbar :is(button,a), .dock button, .panel .close,
-  .ribbon > button, .submission > summary span {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) :is(.header :is(button,a), .toolbar :is(button,a), .dock button, .panel .close, .ribbon > button, .submission > summary span) {
     transition: background-color .16s, color .16s, opacity .16s, border-color .16s;
   }
-  .submission > summary svg:last-child { transition: transform .2s ease-out; }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .submission > summary svg:last-child { transition: transform var(--motion-feedback, 280ms) var(--motion-ease, ease-out); }
 }
 
 @media (max-width:1050px) and (prefers-reduced-motion: no-preference) {
-  .panel { transition: transform .2s ease-out; }
-  .frame[data-drawer="left"] .rail { animation: openRail .2s ease-out; }
-  .shade { animation: showShade .16s ease-out; }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .panel { transition: transform var(--motion-feedback, 280ms) var(--motion-ease, ease-out); }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .frame[data-drawer="left"] .rail { animation: openRail var(--motion-feedback, 280ms) var(--motion-ease, ease-out); }
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .shade { animation: showShade .16s ease-out; }
 }
 @keyframes openRail { from { transform: translateX(-100%); } }
 @keyframes showShade { from { opacity: 0; } }

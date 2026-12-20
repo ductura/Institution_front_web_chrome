@@ -66,6 +66,15 @@ test('a file the timing table does not know still runs, once, at the median cost
   assert.deepEqual(plan(files, broken, 6).flat().sort(), [...files].sort());
 });
 
+test('two unmeasured files do not concentrate on the same comparable shard', () => {
+  const measured = { b: 100, c: 100, d: 100, e: 200 };
+  const input = ['a1', 'a2', ...Object.keys(measured)];
+  const shards = plan(input, measured, 2);
+  assert.deepEqual(shards.map((s) => s.filter((f) => f.startsWith('a')).length), [1, 1]);
+  assert.deepEqual(shards.flat().sort(), input);
+  assert.deepEqual(plan([...input].reverse(), measured, 2), shards);
+});
+
 test('fewer files than shards, and a bad shard count', () => {
   assert.deepEqual(plan(files.slice(0, 2), timings, 6).flat().sort(), files.slice(0, 2));
   for (const bad of [0, -1, 1.5, Number.NaN]) assert.throws(() => plan(files, timings, bad), /shard count/);
@@ -236,4 +245,12 @@ test('the real table spreads the sixteen shards evenly, every listed test on exa
   assert.ok(Math.max(...loads) - Math.min(...loads) < mean * 0.1, `shard loads ${loads.join(', ')}`);
   const unknown = listed.filter((f) => table[f] === undefined);
   assert.ok(unknown.length <= listed.length / 5, `refresh pw-shard-timings.json, unmeasured: ${unknown.join(', ')}`);
+});
+
+test('unmeasured files share the uncertainty without overloading an already slow shard', () => {
+  const listed = ['a', 'b', 'c', 'y', 'z'];
+  const unknownCounts = (a) => plan(listed, { a, y: 500, z: 500 }, 2)
+    .map((s) => s.filter((f) => f === 'b' || f === 'c').length);
+  assert.deepEqual(unknownCounts(700), [1, 1]);
+  assert.deepEqual(unknownCounts(3500), [0, 2]);
 });

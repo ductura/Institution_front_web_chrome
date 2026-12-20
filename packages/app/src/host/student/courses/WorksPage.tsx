@@ -7,7 +7,7 @@
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
-import { Button, CalmGroup, Details, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
+import { Button, CalmGroup, Details, LinkArrow, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -15,9 +15,11 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 
 import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
+import { archiveText } from "../portfolio/archive-messages.hr";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
+import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
 import { readCourses, type CoursesCall } from "./read";
 import { courseSlot } from "../home/desk";
 import { NumbersStatus, NumbersStrip, useMyNumbers } from "../my-numbers/MyNumbers";
@@ -25,6 +27,7 @@ import { myNumbersText } from "../my-numbers/messages.hr";
 import ActionLog from "../action-log/ActionLog";
 import { StagesStatus, WorkStages, useCourseStages } from "../course-stages/CourseStages";
 import own from "./courses.module.css";
+import styles from "./WorksPage.module.css";
 import { createApi } from "../../../../../../src/client/api.ts";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useCallback, type ReactNode } from "react";
@@ -47,6 +50,7 @@ const GROUPS = [
 export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const { base } = useHost();
   const [read, setRead] = useState<CoursesRead | null>(null);
+  const [filtersOpen, setFiltersOpen] = useReturnState("works:filtersOpen", false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // NF-1 P-5: `?stanje=` is read here (the route passes q and godina); a value outside the closed set is "sve".
@@ -54,12 +58,21 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readCourses(createApi() as unknown as CoursesCall, true).then((r) => { if (live) setRead(r); });
+    // A discarded Strict Mode mount must not start a second set of course requests.
+    queueMicrotask(() => {
+      if (!live) return;
+      void readCourses(createApi() as unknown as CoursesCall, true).then((r) => { if (live) setRead(r); });
+    });
     return () => { live = false; };
   }, [attempt]);
   const here = appHref(base, "/student/moji-radovi");
   const ready = read !== null && read.kind === "ready";
-  const items = ready ? worksOf(read.courses, read.states) : [];
+  const { revisions, settled } = useCourseRevisionState(read);
+  // A returned work can move from Submitted to the first group once its new deadline arrives.
+  useReturnScroll(ready && settled);
+  // Project once, before filtering, folding overdue work and sorting by deadline.
+  const view = ready ? revisionView(read.courses, read.states, revisions) : null;
+  const items = view ? worksOf(view.courses, view.states) : [];
   const extensions = useExtensions(read);
   const kindOf = (item: (typeof items)[number]) => rowKind(item.noticeFirst, item.state);
   const now = new Date();
@@ -74,6 +87,8 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const filtered = filter.q !== "" || filter.year !== "" || stateFilter !== "sve";
   const noResults = items.length > 0 && shown.length === 0;
   const missingStates = noResults && stateFilter !== "sve" && narrowed.some(item => item.state === null);
+  // Offer only a single change that recovers a match while preserving the student's query.
+  const recovery = noResults && !missingStates ? recoverWorks(here, filter, stateFilter, narrowed.length, items, kindOf, pastDue) : null;
   const years = yearsOf(items);
   if (filter.year !== "" && !years.includes(filter.year)) years.push(filter.year);
   const card = (item: (typeof items)[number], foot?: ReactNode) => {
@@ -95,37 +110,43 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         {kind === "submitted" || whenHr(due) === "" ? null : <span>{`Rok ${whenHr(due)}`}</span>}
       </>
     );
-    return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
-      extension={extensions.get(item.assignmentId) ?? null} foot={foot} />;
+    return <TaskItem key={item.assignmentId} returnRow a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
+      submitted={submitted} revision={revisions.get(item.assignmentId)} extension={extensions.get(item.assignmentId) ?? null} foot={foot} />;
   };
   return (
     <Frame title={w.title} lede={null} align="start">
       <p className="visually-hidden">{`${w.lede} ${myNumbersText.lead}`}</p>
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
-      {ready && items.length === 0 ? (
-        <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
-
-      ) : null}
-      {ready && items.length > 0 ? (
-        <>
-          <form key={JSON.stringify([filter.q, filter.year, stateFilter])} className={own.filter} method="get" action={here} role="search">
-            <SearchField label={w.search} name="q" defaultValue={filter.q} maxLength={200} />
-            <Select label={w.year} name="godina" defaultValue={filter.year} autoComplete="off"
-              placeholder={w.allYears} options={years.map((y) => ({ value: y, label: yearLabel(y) }))} />
-            <Select label={t.filterState} name="stanje" defaultValue={stateFilter} autoComplete="off"
-              options={STATE_FILTERS.map((f) => ({ value: f, label: t.filterStates[f] }))} />
-            <Button type="submit" tone="secondary">{w.apply}</Button>
-            {filtered && (!noResults || missingStates) ? <a className={own.reset} href={here}>{w.reset}</a> : null}
-          </form>
-          {missingStates ? (
-            <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
-          ) : noResults ? (
-            <PageState kind="empty" text={<span role="status">{w.noMatch}</span>} action={
-              <a className={own.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
-            } />
-          ) : <WorkGroups current={current} late={late} kindOf={kindOf} card={card} onlySubmitted={stateFilter === "predano"} />}
-        </>
-      ) : null}
+      {ready && (
+        <div className={styles.desk}>
+          <div className={styles.archive}>
+            <a className={styles.archiveLink} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">
+              {archiveText.title}<LinkArrow />
+            </a>
+            <span className={styles.archiveHint} id="archive-hint">Radovi iz završenih kolegija i izvoz za portfelj</span>
+          </div>
+          {items.length === 0 ? (
+            <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
+          ) : (
+            <>
+              <WorkFilters key={JSON.stringify([filter.q, filter.year, stateFilter])} here={here} filter={filter} years={years}
+                stateFilter={stateFilter} reset={filtered && (!noResults || missingStates)}
+                open={filtersOpen} onToggle={() => setFiltersOpen(open => !open)} />
+              {missingStates ? (
+                <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
+              ) : noResults ? (
+                <div className={styles.noMatch}>
+                  <p role="status">{w.noMatch}</p>
+                  <div className={styles.recovery}>
+                    {recovery && <a className={styles.reset} href={recovery.href}>{recovery.label}</a>}
+                    <a className={styles.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
+                  </div>
+                </div>
+              ) : <WorkGroups filtersOpen={filtersOpen} current={current} late={late} kindOf={kindOf} card={card} onlySubmitted={stateFilter === "predano"} />}
+            </>
+          )}
+        </div>
+      )}
       {ready && !filtered ? (
         // Daniel 18. 12.: the sample is one row like a work row, title, two short lines and its own button, with room.
         <section aria-labelledby="sample-work-heading" className={own.sample}>
@@ -148,7 +169,54 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   );
 }
 
+// Keep one native GET form at all widths. Folding it never drops the selected values.
+function WorkFilters({ here, filter, years, stateFilter, reset, open, onToggle }: {
+  here: string; filter: WorksFilter; years: readonly string[]; stateFilter: StateFilter;
+  reset: boolean; open: boolean; onToggle: () => void;
+}) {
+  // Keep the draft only for this history entry and signed-in shell. The URL still decides which rows are shown.
+  const [query, setQuery] = useReturnState("works:query", filter.q);
+  const [year, setYear] = useReturnState("works:year", filter.year);
+  const [state, setState] = useReturnState("works:state", stateFilter);
+  const selected = [yearLabel(year), state === "sve" ? "" : t.filterStates[state]].filter(Boolean);
+  return (
+    <form className={styles.filters} method="get" action={here} role="search" data-open={open}>
+      <SearchField label={w.search} name="q" value={query} onChange={setQuery} maxLength={200} />
+      <button className={styles.toggle} type="button" aria-expanded={open} aria-controls="work-filters" onClick={onToggle}>
+        <span>Filtri i prikaz{selected.length > 0 && <small>{selected.join(" · ")}</small>}</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      <div id="work-filters" className={styles.criteria}>
+        <Select label={w.year} name="godina" value={year} onChange={event => setYear(event.currentTarget.value)}
+          autoComplete="off" placeholder={w.allYears} options={years.map((y) => ({ value: y, label: yearLabel(y) }))} />
+        <Select label={t.filterState} name="stanje" value={state} onChange={event => setState(stateFilterOf(event.currentTarget.value))}
+          autoComplete="off" options={STATE_FILTERS.map((f) => ({ value: f, label: t.filterStates[f] }))} />
+      </div>
+      <Button type="submit" tone="secondary">{w.apply}</Button>
+      {reset && <a className={styles.reset} href={here}>{w.reset}</a>}
+    </form>
+  );
+}
+
 type Item = ReturnType<typeof worksOf>[number];
+
+function recoverWorks(here: string, filter: WorksFilter, state: StateFilter, inYear: number,
+  items: Item[], kindOf: (item: Item) => RowKind, pastDue: (item: Item) => boolean) {
+  const params = new URLSearchParams();
+  if (filter.q.trim()) params.set("q", filter.q);
+  if (state !== "sve" && inYear > 0) {
+    if (filter.year) params.set("godina", filter.year);
+    if (params.size) return { href: `${here}?${params}`, label: `Sva stanja (${hrCount(inYear, t.workForms)})` };
+  }
+  if (!filter.year || (!params.size && state === "sve")) return null;
+  const acrossYears = filterWorks(items, { ...filter, year: "" })
+    .filter(item => matchesState(kindOf(item), state, pastDue(item)));
+  if (!acrossYears.length) return null;
+  if (state !== "sve") params.set("stanje", state);
+  return { href: `${here}?${params}`, label: `Sve akademske godine (${hrCount(acrossYears.length, t.workForms)})` };
+}
 
 const dueTime = (item: Item) => {
   const time = Date.parse(effectiveDue(item.dueAt, item.extendedDueAt));
@@ -169,12 +237,11 @@ export function arrangeWorks(list: readonly Item[], order: ListSort, completed: 
  * DIZ-POPIS-RADOVI (Daniel 12. 12.): one card per work. The work's figures and its stages sit under its card, so the
  * title is said once; they are read once for the page. A row with no work yet (a notice, not started) has no foot.
  */
-function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }: {
-  current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
+function WorkGroups({ filtersOpen, current: all, late: allLate, kindOf, card, onlySubmitted }: {
+  filtersOpen: boolean; current: readonly Item[]; late: readonly Item[]; kindOf: (item: Item) => RowKind; card: (item: Item, foot?: ReactNode) => ReactNode;
   /** The state filter asks for submitted works only, so they cannot be hidden. */
   onlySubmitted: boolean;
 }) {
-  useReturnScroll();
   const [mode, setMode] = useReturnState("works:mode", "state");
   // DIZ-POPISI-KONTROLE: the order and whether submitted works show; the words are those of the view settings.
   // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: both start from the person's default views (a sort this list lacks shows the due date).
@@ -184,6 +251,8 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
   const arrange = (list: readonly Item[]) => arrangeWorks(list, order, completed || onlySubmitted, kindOf);
   const current = arrange(all);
   const late = arrange(allLate);
+  const found = all.length + allLate.length;
+  const hidden = found - current.length - late.length;
   const [picked, pick] = useReturnState("works:focus", "");
   const index = Math.max(0, current.findIndex(item => item.assignmentId === picked));
   const [lateOpen, setLateOpen] = useReturnState("works:late", true);
@@ -207,7 +276,7 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
     <>
       <NumbersStatus read={numbers} />
       <StagesStatus stages={stages} />
-      <ListControls label={t.listControls}
+      <ListControls className={filtersOpen ? undefined : styles.folded} label={t.listControls}
         sort={{ label: t.sortLabel, value: order, onChange: setOrder,
           options: [{ value: "rok", label: t.sortByDue }, { value: "naziv", label: t.sortByTitle }] }}
         completed={{ label: t.showCompleted, checked: completed || onlySubmitted, onChange: setCompleted,
@@ -215,7 +284,11 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
         <InlineChoice<string> label="Grupiranje" value={mode} onChange={setMode}
           options={[{ value: "state", label: "Po statusu" }, { value: "course", label: "Po kolegiju" }, { value: "flat", label: "Bez grupiranja" }]} />
       </ListControls>
-      {current.length === 0 && late.length === 0 ? <p role="status" className="meta">{t.allCompletedHidden}</p> : null}
+      <div className={styles.results}>
+        <span role="status">{hidden === found ? "Svi pronađeni radovi su predani." : `Pronađeno ${hrCount(found, t.workForms)}.`}
+          {hidden > 0 && hidden < found && ` Skriveno ${hrCount(hidden, t.workForms)}.`}</span>
+        {hidden > 0 && <Button tone="secondary" onClick={() => setCompleted(true)}>Uključi predane radove</Button>}
+      </div>
       <FocusList items={current} pager={[index, next => pick(current[next]!.assignmentId)]}>
       {(visible) => mode === "flat" ? <TaskCardList label={w.title}>{visible.map(withFoot)}</TaskCardList>
         : mode === "course" ? Array.from(new Set(visible.map(item => item.courseName))).map(name => {
@@ -234,7 +307,7 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
         const rows = visible.filter((item) => g.has(kindOf(item)));
         return rows.length === 0 ? null : (
           <section key={g.key} aria-labelledby={`radovi-${g.key}`}>
-            <h2 id={`radovi-${g.key}`} className={own.groupTitle}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
+            <h2 id={`radovi-${g.key}`} className={`${own.groupTitle} ${styles.groupTitle}`}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
             <TaskCardList label={t.filterStates[g.key]}>{rows.map(withFoot)}</TaskCardList>
           </section>
         );

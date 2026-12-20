@@ -10,15 +10,14 @@ import {
   fileObjection, OBJECTION_MAX, readObjections, sortObjections, textLength, validText,
   type FileOutcome, type Objection, type ObjectionWindow, type ObjectionsRead,
 } from "./model";
+import { useRegion } from "../../../settings/region/use-region";
 
 type Api = ReturnType<typeof createApi>;
 export type CriterionChoice = { readonly id: string; readonly title: string };
 
-const when = (iso: string) => new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Zagreb" }).format(new Date(iso));
-const day = (iso: string) => new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zagreb" }).format(new Date(iso));
-
 /** The state of one objection, always in words (never colour alone), with the teacher's answer once it exists. */
 export function ObjectionItem({ o, criterion }: { o: Objection; criterion: string }) {
+  const { date: day } = useRegion("hr");
   return <li data-testid="objection-item">
     <strong>{criterion}</strong>
     <p style={{ whiteSpace: "pre-wrap" }}>{o.text}</p>
@@ -41,6 +40,7 @@ export function ObjectionItem({ o, criterion }: { o: Objection; criterion: strin
 export function ObjectionPanel({ documentId, call, criteria, onSignedOut }: {
   documentId: string; call: Api; criteria: readonly CriterionChoice[]; onSignedOut?: () => void;
 }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<ObjectionsRead | null>(null);
   const [closedNow, setClosedNow] = useState(false);
   const [text, setText] = useState("");
@@ -102,8 +102,8 @@ export function ObjectionPanel({ documentId, call, criteria, onSignedOut }: {
     <h4>{t.heading}</h4>
     <p>{t.lead}</p>
     {win !== null && (open
-      ? <p data-testid="objection-window">{t.openUntil(when(win.openUntil))}</p>
-      : <p data-testid="objection-closed">{closedNow ? t.closedNow : t.closed(when(win.openUntil))}</p>)}
+      ? <p data-testid="objection-window">{t.openUntil(region.dateTime(win.openUntil))}</p>
+      : <p data-testid="objection-closed">{closedNow ? t.closedNow : t.closed(region.dateTime(win.openUntil))}</p>)}
     {rows.length === 0 ? <p data-testid="objection-none">{t.none}</p> : <>
       <h5>{t.listHeading}</h5>
       <ul data-testid="objection-list">{rows.map((o) => <ObjectionItem key={o.id} o={o} criterion={labelOf(o)} />)}</ul></>}

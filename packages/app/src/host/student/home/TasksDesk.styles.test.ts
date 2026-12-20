@@ -1,0 +1,44 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { computed, parseCss } from "../css-test-helpers";
+
+const sheet = readFileSync(new URL("./TasksDesk.module.css", import.meta.url), "utf8");
+const rules = parseCss(sheet);
+
+describe("task list layout and motion", () => {
+  it("keeps numbers on the group headings and leaves the view switch text-only", () => {
+    expect(computed(rules, ".num").display).toBe("none");
+    const count = computed(rules, ".gcount");
+    expect(count.color).toBe("var(--gold)");
+    expect(count.background).toBeUndefined();
+    expect(count["font-variant-numeric"]).toBe("tabular-nums");
+    expect(computed(rules, ".sr").display).not.toBe("none");
+  });
+
+  it("allows unbroken course codes to fit the row", () => {
+    expect(computed(rules, ".eyebrow")["overflow-wrap"]).toBe("anywhere");
+    expect(computed(rules, ".eyebrow")["min-inline-size"]).toBe("0");
+    expect(computed(rules, ".ghead")["overflow-wrap"]).toBe("anywhere");
+  });
+
+  it("keeps native disclosure and requires motion opt-in for the height transition", () => {
+    const motion = sheet.slice(sheet.indexOf("@supports selector(details::details-content)"), sheet.indexOf(".ghead {"));
+    expect(motion).toContain("(prefers-reduced-motion: no-preference)");
+    expect(motion).toContain("interpolate-size: allow-keywords");
+    for (const setting of ['data-animation="less"', 'data-animation="off"', 'data-display-motion="reduce"', 'data-look="Focus"']) {
+      expect(motion).toContain(setting);
+    }
+    const reduce = "(prefers-reduced-motion: reduce)";
+    expect(computed(rules, ".item", reduce).animation).toBe("none");
+    expect(computed(rules, ".details", reduce).animation).toBe("none");
+    expect(computed(rules, ".gchev", reduce).transition).toBe("none");
+  });
+});
+
+it("avoids animating focused plan fields and retains touch targets on the compact row", () => {
+  expect(sheet).toContain(".details[data-focus-plan] { animation: none; }");
+  expect(sheet).toContain("prefers-reduced-motion: no-preference");
+  for (const selector of [".item > .plan .planProgress", ".item > .plan .planAct"]) {
+    expect(computed(rules, selector)["min-block-size"]).toBe("44px");
+  }
+});

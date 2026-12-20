@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { Button, CalmGroup, CalmRow, CalmRows, Select, TextArea } from "@ductura/ui";
+import { useId, useState } from "react";
+import { Button, Select, TextArea } from "@ductura/ui";
 
 import type { DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
+import styles from "./deadline-extension-layout.module.css";
 import { n13Messages as t } from "./messages.hr";
 import { kindText, openRequests, type RequestsRead } from "./requests-api";
 
@@ -17,10 +18,12 @@ const REASONS = [
 
 export type DecideRequest = (requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
 
-/** One open request as a calm row; the decision form sits under it, so nothing is hidden behind a click. */
+/** The decision opens inline and can be folded without losing a drafted response. */
 function RequestRow({ request, who, decide, disabled }: {
   request: NonNullable<Exclude<RequestsRead, "unavailable">>[number]; who: string; decide: DecideRequest; disabled: boolean;
 }) {
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(false);
   const [reasonId, setReasonId] = useState("");
   const [response, setResponse] = useState("");
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
@@ -41,12 +44,20 @@ function RequestRow({ request, who, decide, disabled }: {
   }
 
   return (
-    <CalmRow marks={{ "data-testid": "n13-request" }} title={`${who}, ${kindText(request)}`}
-      meta={`${text.proposed} ${momentHr(request.proposedAt)}, ${text.askedAt} ${momentHr(request.createdAt)}`}
-      details={(
-        <div role="group" aria-label={text.decideRow(who)}>
+    <li data-testid="n13-request">
+      <div className={styles.requestLine}>
+        <div>
+          <strong>{who}</strong>
+          <span className={styles.subline}>{text.until} {momentHr(request.proposedAt)}</span>
+        </div>
+        <Button tone="secondary" aria-expanded={expanded} aria-controls={panelId}
+          onClick={() => setExpanded(!expanded)}>{expanded ? t.hide : t.review}</Button>
+      </div>
+      <div className={styles.decision} id={panelId} hidden={!expanded} role="group" aria-label={text.decideRow(who)}>
+          <p>{kindText(request)}, {text.askedAt} {momentHr(request.createdAt)}</p>
+          <p>{text.proposed} {momentHr(request.proposedAt)}</p>
           <p className="meta">{text.reasonOf}: {request.reason}</p>
-          <p className="meta">{text.proposedHint}</p>
+          <p className="meta">{text.proposedHint} {text.privacy}</p>
           <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
             onChange={(e) => setReasonId(e.target.value)} />
           <TextArea label={text.response} hint={text.responseHint} value={response} rows={2} onChange={(e) => setResponse(e.target.value)} />
@@ -55,8 +66,8 @@ function RequestRow({ request, who, decide, disabled }: {
             <Button onClick={() => void send("approve")} busy={busy === "approve"}>{busy === "approve" ? text.deciding : text.approve}</Button>
             <Button tone="secondary" onClick={() => void send("decline")} busy={busy === "decline"}>{busy === "decline" ? text.deciding : text.decline}</Button>
           </div>
-        </div>
-      )} />
+      </div>
+    </li>
   );
 }
 
@@ -72,19 +83,22 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
   const counted = read !== null && read !== "unavailable" && open.length > 0;
   return (
     <section aria-label={text.title}>
-      <CalmGroup foldable={false} headingLevel={2} heading={text.title} note={counted ? <span data-testid="n13-requests-count">{text.open(open.length)}</span> : undefined}>
-        <p className="note">{text.lead}</p>
+      <div className={styles.heading}>
+        <h2>{text.title}</h2>
+        {counted && <span className={styles.count} data-testid="n13-requests-count">
+          <span className={styles.sr}>{text.open}: </span>{open.length}
+        </span>}
+      </div>
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
           <>
             <p className="note" role="alert">{text.unavailable}</p>
             <div className="sb-acts"><Button tone="secondary" onClick={onRetry}>{t.retry}</Button></div>
           </>
         ) : open.length === 0 ? <p className="note" data-testid="n13-requests-empty">{text.empty}</p> : (
-          <CalmRows label={text.title}>
+          <ul className={styles.rows} aria-label={text.title}>
             {open.map((r) => <RequestRow key={r.id} request={r} who={nameOf(r.studentId)} decide={decide} disabled={disabled} />)}
-          </CalmRows>
+          </ul>
         )}
-      </CalmGroup>
     </section>
   );
 }

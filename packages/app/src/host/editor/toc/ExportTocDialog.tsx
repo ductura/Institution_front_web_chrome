@@ -13,7 +13,7 @@ import { useTocExportRequest } from "./toc-export-request";
 
 /** One row of the dialog: the number and the title, "Bez naslova" for an empty heading. */
 export function exportTocLine(number: string, title: string): string {
-  return `${number} ${title.trim() === "" ? t.untitled : title}`.trim();
+  return `${number} ${title.trim() || t.untitled}`.trim();
 }
 
 export function ExportTocDialog({ editor }: { editor: TocEditor | null }) {

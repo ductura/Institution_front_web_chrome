@@ -90,6 +90,7 @@ test("approval: the request leaves the inbox and the extension shows at once in 
   await expect(rows(page).first()).toContainText("Ogledni razlog zahtjeva 51.");
 
   const first = rows(page).first();
+  await first.getByRole("button", { name: "Pregledaj" }).click();
   await first.getByLabel("Razlog odobrenja").selectOption("justified");
   await first.getByLabel("Odgovor studentu (neobavezno)").fill("Dogovoreno.");
   await first.getByRole("button", { name: "Odobri" }).click();
@@ -107,6 +108,7 @@ test("decline: nothing is added to the extensions and the response goes with the
   const state = await server(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const second = rows(page).nth(1);
+  await second.getByRole("button", { name: "Pregledaj" }).click();
   await second.getByLabel("Odgovor studentu (neobavezno)").fill("Rok ostaje.");
   await second.getByRole("button", { name: "Odbij" }).click();
   await expect(page.getByTestId("n13-request-note")).toContainText("Zahtjev je odbijen.");
@@ -119,6 +121,7 @@ test("a refused approval keeps the request open and says why; approving needs a 
   const state = await server(page, { refuseApproval: true });
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
   const first = rows(page).first();
+  await first.getByRole("button", { name: "Pregledaj" }).click();
   await first.getByRole("button", { name: "Odobri" }).click();
   await expect(first.getByRole("alert")).toHaveText("Za odobrenje odaberite razlog.");
   expect(state.decisions).toEqual([]);
@@ -141,7 +144,9 @@ test("the task card of 'Moji kolegiji' says the open count of the task, and no f
 test("by keyboard: the reason, the response and both buttons are reached in order", async ({ page }) => {
   await server(page);
   await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
-  await rows(page).first().getByLabel("Razlog odobrenja").focus();
+  await rows(page).first().getByRole("button", { name: "Pregledaj" }).press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(rows(page).first().getByLabel("Razlog odobrenja")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(rows(page).first().getByLabel("Odgovor studentu (neobavezno)")).toBeFocused();
   await page.keyboard.press("Tab");
@@ -158,6 +163,11 @@ for (const width of [390, 1280]) {
       await page.goto(`/aplikacija/nastavnik/zadatak/${A1}/produljenje`);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await expect(rows(page)).toHaveCount(2);
+      expect(await axe(page)).toEqual([]);
+      const first = rows(page).first();
+      await expect(first.getByRole("button", { name: "Odobri" })).toBeHidden();
+      await first.getByRole("button", { name: "Pregledaj" }).click();
+      await expect(first.getByRole("button", { name: "Odobri" })).toBeVisible();
       expect(await axe(page)).toEqual([]);
       expect(await hiddenFocus(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
