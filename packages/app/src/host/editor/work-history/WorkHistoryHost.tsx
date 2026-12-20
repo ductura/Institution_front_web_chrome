@@ -2,7 +2,8 @@
 
 // ED-16 (NF2-P14): mounted with the work's session controls, where the document is known. It answers
 // the "Povijest i usporedba" request of every entry (header, view menu, Ctrl+K, left panel) with the
-// one dialog, over the real time-machine port and the shared comparison client.
+// one dialog, over the real time-machine port and the shared comparison client. It also answers Ctrl+S
+// ("Ručna kopija", ED-OGL-20-RUCNA-KOPIJA).
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { createApi } from "../../../../../../src/client/api.ts";
@@ -14,6 +15,8 @@ import { useLocalEditorIfAny, useLocalSubmittedIfAny } from "@/components/editor
 import { clientTimeMachinePort } from "../../student/time-machine/client-port";
 import { versionText, type TimeMachinePort, type VersionText } from "../../student/time-machine/model";
 import { WorkHistoryDialog, type WorkHistoryDialogProps } from "./WorkHistoryDialog";
+import { postTimeMachineCheckpoint } from "../../../../../../src/client/time-machine.ts";
+import { ManualCopyKey } from "./ManualCopyKey";
 
 export type WorkHistoryHostProps = {
   readonly documentId: string;
@@ -58,7 +61,12 @@ export function WorkHistoryHost({ documentId, replayHref, port, client, canSave,
   const readCurrent = useCallback((): VersionText => (editor === null || editor.isDestroyed ? { kind: "unreadable" }
     : versionText(JSON.stringify({ doc: editor.getJSON() }))), [editor]);
   if (!known) return null;
-  return <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={open} onClose={() => setOpen(false)} documentId={documentId}
+  // ED-OGL-20-RUCNA-KOPIJA: Ctrl+S keeps "Ručna kopija" only inside the editor's document (where the tab's unconfirmed
+  // changes are known); the teacher's editor does not mount this host, as the sample's mentor makes no copy.
+  return <>
+    {editor !== null ? <ManualCopyKey documentId={documentId} may={mayPoint} save={saveCheckpoint ?? postTimeMachineCheckpoint} /> : null}
+    <WorkHistoryDialog readCurrent={editor === null ? undefined : readCurrent} open={open} onClose={() => setOpen(false)} documentId={documentId}
     port={realPort} client={realClient} replayHref={replayHref} canSave={mayPoint}
-    {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />;
+    {...(saveCheckpoint === undefined ? {} : { saveCheckpoint })} />
+  </>;
 }
