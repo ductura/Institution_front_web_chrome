@@ -12,7 +12,9 @@ export type TaskRow = {
   readonly title: string;
   readonly course: string;
   readonly kind: RowKind;
-  /** Deadline as the assignment gives it: the extended one replaces the original. */
+  /** Active return, if any. The previous submission remains available for its receipt. */
+  readonly revision?: ReturnedWork;
+  /** The revision deadline (empty if none), else the extended or original assignment deadline. */
   readonly dueAt: string;
   readonly extended: boolean;
   /** The assignment's own deadline, before any extension the teacher gave this student. */
@@ -158,9 +160,10 @@ export function enrollRoute(code: string): string {
 }
 
 /** The button label of a row (btn()): "Otvori rad", "Pročitaj upute" or "Otvori zadatak". */
-export function rowAction(kind: RowKind, unknown = false): { label: string; primary: boolean } {
+export function rowAction(kind: RowKind, unknown = false, revision?: ReturnedWork): { label: string; primary: boolean } {
   // DIZ-ZADACI-SREDINA: the button says what the state allows; an unknown state promises neither "Nastavi" nor "Potvrda".
   if (unknown && (kind === "rad" || kind === "predano")) return { label: t.openTask, primary: true };
+  if (kind === "rad" && revision) return { label: t.next.revise, primary: true };
   if (kind === "predano") return { label: t.receipt, primary: false };
   if (kind === "obavijest") return { label: t.readNotice, primary: false };
   return { label: kind === "rad" ? t.resume : t.openTask, primary: true };
@@ -243,11 +246,22 @@ const instant = (iso: string | null | undefined): number => {
  * its submission time is known and earlier than the return; an unknown time is not guessed as open, and
  * neither is a row whose state is not known (DIZ-ZADACI-STATUS: it may have been handed in again).
  */
-export function openRevision(row: TaskRow, returned: ReturnedWork | undefined): boolean {
+export function openRevision(row: Pick<TaskRow, "kind" | "submitted" | "unknown">, returned: ReturnedWork | undefined): boolean {
   if (returned === undefined || row.unknown === true) return false;
-  if (row.kind !== "predano") return true;
+  // Keep required notices first. A missing work state also maps to "zadatak", not evidence of an open work.
+  if (row.kind !== "predano") return row.kind === "rad";
   const handedIn = row.submitted?.submittedAt;
   return typeof handedIn === "string" && Date.parse(handedIn) < Date.parse(returned.createdAt);
+}
+
+/** Project fresh assignment rows once, before sorting, counting, filtering or drawing the calendar. */
+export function withRevisions(rows: TaskRow[], returns: NextInput["returns"]): TaskRow[] {
+  if (!returns?.size) return rows;
+  return rows.map((row) => {
+    const revision = returns.get(row.id.toLowerCase());
+    if (!revision || !openRevision(row, revision)) return row;
+    return { ...row, kind: "rad", revision, dueAt: revision.dueAt ?? "", extended: false, extension: null };
+  });
 }
 
 /** The row with the smallest key; a tie keeps the read's order. */
@@ -266,7 +280,7 @@ const rowStep = (reason: NextReason, row: TaskRow): NextStep =>
  */
 export function nextStep({ rows, now, returns, unread }: NextInput): NextStep {
   const revisions = rows.flatMap((row) => {
-    const returned = returns?.get(row.id.toLowerCase());
+    const returned = row.revision ?? returns?.get(row.id.toLowerCase());
     return returned !== undefined && openRevision(row, returned) ? [{ row, returned }] : [];
   });
   // The nearest revision deadline leads; one without a deadline after those with one; on a tie the older return.

@@ -1,0 +1,116 @@
+.workspace {
+  width: 100%;
+  min-width: 0;
+  container: assignment / inline-size;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.columns, .editor, .finish, .review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  min-width: 0;
+  align-items: start;
+}
+.columns { gap: 28px; }
+.editor :is(section, fieldset, label, legend, div, input, textarea, select),
+.review :is(section, div, dl, dt, dd) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.editor :is(input:not([type="checkbox"], [type="radio"], [aria-hidden="true"]), select, textarea) {
+  width: 100%;
+  min-height: 44px;
+}
+.columns :is(button, a) {
+  white-space: normal;
+  min-height: 44px;
+}
+.editor > section, .fold, .sample, .finish {
+  padding-top: 20px;
+  border-top: 1px solid var(--rule-2);
+}
+.editor > section { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.editor > section:first-child { padding-top: 0; border-top: 0; }
+.editor > section > h2, .sample h2, .review > h2 {
+  margin: 0;
+  font: 500 1.65rem/1.2 var(--ff-display);
+  letter-spacing: -.025em;
+}
+.fold { padding-top: 0; }
+.fold > summary {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  list-style: none;
+  gap: 12px;
+  cursor: pointer;
+  font: 550 1rem/1.35 var(--ff-ui);
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: "+"; color: var(--accent); font-size: 21px; }
+.fold[open] > summary::after { transform: rotate(45deg); }
+.fold > summary:is(:hover, :focus-visible) { color: var(--accent); }
+.fold > * + * { margin-block: 10px 0; }
+.sample {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--ink-2);
+  font: 400 .95rem/1.5 var(--ff-ui);
+}
+.sample :is(p,h2,h3) { margin: 0; }
+.sample :is(h2,h3,strong) { color: var(--ink); }
+.sample h3 { font: 500 clamp(1.7rem, 3.5vw, 2.45rem)/1.14 var(--ff-display); letter-spacing: -.035em; }
+.sample .instructions {
+  white-space: pre-wrap;
+  max-height: min(15em, 36vh);
+  overflow: auto;
+  color: var(--ink);
+  font: 400 1.2rem/1.55 var(--ff-display);
+}
+.sample .course { color: var(--accent); margin-top: 12px; }
+.sample .due { margin-top: 8px; }
+.due strong { display: block; font-size: 1.05rem; font-weight: 550; }
+.review > dl > div { border-bottom: 1px solid var(--rule-2); padding-block: 10px; }
+.review > h2 { scroll-margin-block-start: 86px; }
+@container assignment (min-width: 775px) {
+  .columns { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 32px; }
+  .columns > .sample {
+    position: sticky;
+    top: 84px;
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-inline-start: 1px solid var(--rule-2);
+  }
+  .columns > .sample:first-child { padding-inline: 0 28px; border-inline: 0; border-inline-end: 1px solid var(--rule-2); }
+  .finish { grid-column: 1; }
+}
+@container assignment (max-width: 520px) {
+  .editor :is(input, select, textarea) { font-size: max(16px, 1rem); }
+  .columns :is(.finish, .review) :is(button, a) { flex: 1 1 100%; }
+  .editor section > div:has(input[type="datetime-local"]) { grid-template-columns: minmax(0,1fr); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .fold > summary::after {
+    transition: transform 280ms ease;
+  }
+}
+.jump {
+  display: none;
+  padding: 0;
+  min-height: 44px;
+  background: none;
+  border: none;
+  text-align: start;
+  color: var(--accent);
+  font: 550 1rem/1.35 var(--ff-ui);
+  cursor: pointer;
+}
+.jump, .sample h2 { scroll-margin-block-start: 86px; }
+@container assignment (width < 775px) {
+  .jump { display: block; margin-block-end: 10px; }
+}

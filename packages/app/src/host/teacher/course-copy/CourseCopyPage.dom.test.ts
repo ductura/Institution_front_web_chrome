@@ -68,6 +68,25 @@ describe("course transfer form", () => {
     expect(host.querySelector("button[type=submit]")?.hasAttribute("disabled")).toBe(kind === "conflict");
   });
 
+  it("updates each labelled deadline on input and blocks a shift outside the allowed range", async () => {
+    const { host, copy, submit } = await open();
+    const input = host.querySelector("input")!;
+    expect(input.inputMode).toBe("numeric");
+    const update = (value: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const dates = () => Array.from(host.querySelectorAll("li small"), (el) => el.parentElement?.textContent?.slice(el.textContent?.length ?? 0));
+    expect(dates()).toHaveLength(2);
+    expect(dates()[0]).not.toBe(dates()[1]);
+    update("0");
+    expect(dates()[0]).toBe(dates()[1]);
+    update("732");
+    expect(dates()[1]).toBe(t.noDate);
+    await submit();
+    expect(copy).not.toHaveBeenCalled();
+  });
+
   it("asks the administrator when no target is available", async () => {
     const { host } = await open([source]);
     expect(host.querySelector("[role=status]")?.textContent).toBe(t.noTarget);
