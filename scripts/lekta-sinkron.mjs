@@ -222,7 +222,8 @@ if (fs.existsSync(PATCH)) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "lekta-primjena-"));
   writeTree(tmp, pristine);
   // Zakrpa ima a/a/ i b/b/ prefikse (git diff --no-index a b); primjenjuje se u kopiji pina, nikad u Lekti.
-  execFileSync("git", ["apply", "--whitespace=nowarn", "-p2", PATCH], { cwd: tmp });
+  // core.autocrlf=false: on Windows git apply would otherwise write CRLF into patched files, and CI rejects CRLF in the index.
+  execFileSync("git", ["-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", "-p2", PATCH], { cwd: tmp });
   wanted.clear();
   for (const [p, buf] of readTree(tmp)) wanted.set(p, buf);
   fs.rmSync(tmp, { recursive: true, force: true });
