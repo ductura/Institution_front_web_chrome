@@ -59,6 +59,34 @@ describe("NotificationBell archive", () => {
     expect(document.body.textContent).not.toContain(labels.noneRead);
   });
 
+  it("returns keyboard focus to the row after dismissing its options", () => {
+    mount();
+    const more = button("Mogućnosti: Novi komentar na radu");
+    act(() => more.click());
+    button(labels.muteKind.comment).focus();
+    act(() => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
+    expect(document.activeElement).toBe(more);
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("links expanded related entries to their toggle and undoes the entire group", () => {
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const item = { read: false, href: "/x", when: "3. 11.", kind: "comment" as const };
+    const entries = [{ ...item, id: "a", text: "Noviji" }, { ...item, id: "b", text: "Stariji" }];
+    act(() => root!.render(<NotificationBell entries={entries} unread={2} status="ready" labels={labels} defaultOpen onOpenEntry={() => {}} />));
+    const expand = button(labels.showRest(1));
+    act(() => expand.click());
+    expect(document.getElementById(expand.getAttribute("aria-controls")!)?.textContent).toContain("Stariji");
+    act(() => button(labels.hideOne).click());
+    expect(views()).toContain("Arhivirano (2)");
+    expect(document.querySelector('[aria-live="polite"]')?.textContent).toContain(labels.count(2));
+    act(() => button("Poništi").click());
+    expect(views()).toContain("Arhivirano (0)");
+    expect(document.body.textContent).toContain("Stariji");
+  });
+
   it("moves a line to its own view and takes it back with Poništi", () => {
     mount();
     act(() => button(labels.hideOne).click());
@@ -362,6 +390,19 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     expect(views()[3]).toBe("Odgođeno (0)");
     expect(status()).toBe("Odgođena obavijest se vratila.");
     expect(document.body.textContent).toContain(B);
+  });
+
+  it("keeps undo available while focused and expires it after moving away", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    mountHarness();
+    act(() => button(`Arhiviraj: ${A}`).click());
+    const undo = button("Poništi");
+    act(() => undo.focus());
+    act(() => { vi.advanceTimersByTime(7000); });
+    expect(document.activeElement).toBe(undo);
+    act(() => undo.blur());
+    act(() => { vi.advanceTimersByTime(7000); });
+    expect(undo.isConnected).toBe(false);
   });
 
   it("archives with Poništi that takes it back", () => {
