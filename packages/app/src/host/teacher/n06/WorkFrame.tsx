@@ -18,6 +18,7 @@ import styles from "./frame.module.css";
 import { appHref } from "@/components/shell/nav";
 import { liveWorkHref } from "@/components/teacher/LiveWorkFrame";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { duePassed, extensionPath, gapsBanner, isLate, isSubmitted, links, sequence, showNotSubmittedBanner, stateLine, type Facts, type ProcessGap } from "./model";
 import { readFrame, type FrameRead } from "./read";
 import { taskHeading, useTaskContext } from "./task-context";
@@ -41,6 +42,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   outline?: readonly OutlineEntry[];
 }) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const [read, setRead] = useState<FrameRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   // F4-NAS-R16: a confirmed revision change re-reads the facts (new "Zatražena dorada · rok") without the skeleton,
@@ -96,11 +98,11 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   }
   const facts: Facts = read.facts;
   const title = taskHeading(facts.studentName, context);
-  const items = sequence(facts);
+  const items = sequence(facts, region);
   const submitted = isSubmitted(facts) && facts.receipt !== null ? facts.receipt : null;
   const stamp = submitted === null ? text.stampLive : text.stampSubmitted(submitted.version);
   const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
-  const gapText = isSubmitted(facts) ? gapsBanner(gaps) : null;
+  const gapText = isSubmitted(facts) ? gapsBanner(gaps, region) : null;
   const step = (id: string | null, label: string, rel: "prev" | "next") => {
     const href = liveWorkHref(id);
     return href === null ? <span aria-disabled="true" className="btn secondary">{label}</span>
@@ -116,7 +118,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
               <p className={styles.stamp} data-s={submitted === null ? "live" : "ok"}>{stamp}</p>
             </div>
             {isLate(facts) && <p><StateTag state="late" /></p>}
-            <p>{stateLine(facts)}</p>
+            <p>{stateLine(facts, region)}</p>
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}
             <nav className={styles.links} aria-label={text.linksLabel}>

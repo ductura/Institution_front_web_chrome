@@ -4,19 +4,20 @@
 // server's `title`; the student sees the consent and cannot change it; every write shows its outcome as a message.
 import { useState } from "react";
 
-import { ActionRow, Button, Notice, Select, Tag, TextArea, formatDate } from "@ductura/ui";
+import { ActionRow, Button, Notice, Select, Tag, TextArea } from "@ductura/ui";
 
+import { useRegion } from "../../settings/region/use-region";
 import { createApi } from "../../../../../../src/client/api";
 import type { SectionViewProps, ThesisRole, ThesisSectionDef } from "../model";
 import { allowedStates, COMMENT_MAX, setConsent, setFormState, type Outcome } from "./actions";
 import { formsHr as t } from "./messages.hr";
 import { readForms, type Call, type FormsValue, type FormState, type ThesisForm } from "./read";
 
-const when = (iso: string | null) => (iso === null ? "" : formatDate(iso, "hr"));
 export type Source = "form" | "consent";
 export const say = (o: Outcome, source: Source) => (o === "saved" ? t.saved : o === "unchanged" ? (source === "consent" ? t.consentUnchanged : t.unchanged) : t[o]);
 
 function FormRow({ form, role, documentId, call, onDone }: { form: ThesisForm; role: ThesisRole; documentId: string; call: Call; onDone: (o: Outcome, source: Source) => void }) {
+  const region = useRegion("hr");
   const [busy, setBusy] = useState(false);
   const [next, setNext] = useState<FormState>(form.state);
   const options = allowedStates(role, form.state);
@@ -29,7 +30,7 @@ function FormRow({ form, role, documentId, call, onDone }: { form: ThesisForm; r
   return (
     <li data-testid={`form-${form.code}`}>
       <strong>{form.title}</strong> <Tag tone={form.state === "accepted" ? "accent" : "neutral"}>{t.states[form.state]}</Tag>
-      {form.changedByPart !== null && <small> {t.changedBy[form.changedByPart]} {when(form.changedAt)}</small>}
+      {form.changedByPart !== null && <small> {t.changedBy[form.changedByPart]} {(form.changedAt === null ? "" : region.date(form.changedAt))}</small>}
       {role === "student" && form.state === "accepted" && <p>{t.readOnlyAccepted}</p>}
       {role === "student" && options.length === 1 && (
         <Button tone="secondary" disabled={busy} onClick={() => void run(options[0]!)}>
@@ -48,6 +49,7 @@ function FormRow({ form, role, documentId, call, onDone }: { form: ThesisForm; r
 }
 
 function Consent({ value, role, documentId, call, onDone }: { value: FormsValue["consent"]; role: ThesisRole; documentId: string; call: Call; onDone: (o: Outcome, source: Source) => void }) {
+  const region = useRegion("hr");
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const run = async (given: boolean) => {
@@ -76,7 +78,7 @@ function Consent({ value, role, documentId, call, onDone }: { value: FormsValue[
       {value.history.length === 0 ? <p>{t.noHistory}</p> : (
         <ul>
           {value.history.map((h, i) => (
-            <li key={`${h.changedAt}-${i}`}>{h.given ? t.historyGiven : t.historyWithdrawn} {when(h.changedAt)}{h.comment !== null ? `: ${h.comment}` : ""}</li>
+            <li key={`${h.changedAt}-${i}`}>{h.given ? t.historyGiven : t.historyWithdrawn} {(h.changedAt === null ? "" : region.date(h.changedAt))}{h.comment !== null ? `: ${h.comment}` : ""}</li>
           ))}
         </ul>
       )}
