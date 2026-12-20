@@ -20,6 +20,9 @@ import { protoDateTime, protoToday } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
+import { TaskItem } from "./CoursesPages";
+import { PreviousSubmission } from "./PreviousSubmission";
+import { useReturnsFor } from "./useCourseRevisions";
 import { AnnouncementList } from "./AnnouncementList";
 import RequestPanel from "./extension-request/RequestPanel";
 import { WeeklyPlan } from "./weekly-plan/WeeklyPlan";
@@ -80,7 +83,7 @@ function Header({ c }: { c: CourseHeader }) {
 // deadline's leaf, the title, one line (the deadline, and the state or that it passed), the link and the time left.
 function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Date }) {
   const { base } = useHost();
-  const done = a.workState === "submitted" || a.workState === "returned";
+  const done = a.workState === "submitted";
   const days = done ? null : daysUntil(a.dueAt, now);
   const late = days !== null && Date.parse(a.dueAt) < now.getTime();
   const route = a.workState === "submitted" ? `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}/predaja/potvrda` : `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
@@ -91,7 +94,7 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
     <TaskCard as="li" slot={slot} leaf={leafOf(a.dueAt, tone)} title={a.title} metaId={whenId}
       meta={<>
         <span>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span>
-        {done ? <span>{a.workState === "returned" ? t.returned : t.submitted}</span>
+        {done ? <span>{t.submitted}</span>
           : late ? <span data-tone="late">{coursesText.deadlinePassed.replace("{date}", dayOf(a.dueAt))}</span> : null}
       </>}
       action={
@@ -107,7 +110,10 @@ function TaskRow({ a, slot, now }: { a: CourseAssignment; slot: number; now: Dat
 }
 
 function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; slot: number; now: Date }) {
-  const done = assignments.filter((a) => a.workState === "submitted" || a.workState === "returned").length;
+  // The course contract distinguishes a live return from a resubmission. Never reuse
+  // the original task deadline if the revision deadline cannot be read.
+  const returns = useReturnsFor(assignments.some(a => a.workState === "returned") ? assignments : null);
+  const done = assignments.filter((a) => a.workState === "submitted").length;
   return (
     <section className={page.tasks} aria-labelledby="kolegij-zadaci">
       <div className={page.head}>
@@ -115,7 +121,12 @@ function Tasks({ assignments, slot, now }: { assignments: CourseAssignment[]; sl
         {assignments.length === 0 ? null : <span className={page.muted}>{t.tasksDone.replace("{n}", String(done)).replace("{total}", String(assignments.length))}</span>}
       </div>
       {assignments.length === 0 ? <p className={own.note}>{t.noTasks}</p> : (
-        <TaskCardList label={t.tasks}>{assignments.map((a) => <TaskRow key={a.assignmentId} a={a} slot={slot} now={now} />)}</TaskCardList>
+        <TaskCardList label={t.tasks}>{assignments.map((a) => a.workState === "returned"
+          ? <TaskItem key={a.assignmentId} kind="work" course={null} slot={slot} now={now}
+              a={{ id: a.assignmentId, title: a.title, noticeFirst: false, dueAt: a.dueAt }}
+              foot={<PreviousSubmission task={a} returnedAt={returns.get(a.assignmentId.toLowerCase())?.createdAt} />}
+              revision={returns.get(a.assignmentId.toLowerCase()) ?? { dueAt: null }} />
+          : <TaskRow key={a.assignmentId} a={a} slot={slot} now={now} />)}</TaskCardList>
       )}
     </section>
   );

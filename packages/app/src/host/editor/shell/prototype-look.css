@@ -933,3 +933,12 @@
   :root[data-editor-look] aside [data-rail-sections] > details[data-rail-group] > summary { min-block-size: 33px; padding-block: 6px; }
   :root[data-editor-look] aside button[data-rail-foot]:has([data-foot-meter]) { gap: 7px; padding-block: 11px 12px; }
 }
+/* Match the manuscript on screen without changing the faculty's A4 metrics or print rules. */
+@media screen {
+  [data-editor-look] [data-work-scroll] > article.sheet[data-pages="a4"][data-sheet-theme] {
+    --sheet: var(--work-paper);
+    --ink: var(--work-ink);
+    background-color: var(--sheet);
+    color: var(--ink);
+  }
+}

@@ -27,3 +27,34 @@
 .option:has(.input:focus-visible) { outline: var(--focus-width) solid var(--accent); outline-offset: 2px; }
 .actions { display: flex; margin-top: var(--space-4); }
 @media (prefers-reduced-motion: reduce) { .option, .mark { transition: none; } }
+
+.chooser, .editor, .intro, .picker, .confirm {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+.editor, .chooser, .intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5, 20px);
+}
+.chooser { width: min(100%, 42rem); }
+.chooser h2 { margin: 0; font: 480 1.65rem/1.2 var(--ff-display); }
+.chooser .option { min-block-size: 48px; }
+.text small { display: block; color: var(--ink-2); margin-block-start: 4px; font-size: var(--fs-sm); font-weight: 400; }
+.intro { grid-template-columns: minmax(0, 1fr) minmax(0, 45%); align-items: end; }
+.intro p { margin: 0; color: var(--ink-2); line-height: 1.5; }
+.intro strong { font-weight: 550; }
+.intro .picker select {
+  min-height: 46px;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  box-sizing: border-box;
+  text-overflow: ellipsis;
+  font-size: max(1rem,16px);
+}
+.confirm a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .2em; }
+@media (max-width: 720px) {
+  .intro { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .chooser .actions button { width: 100%; min-height: 46px; }
+}

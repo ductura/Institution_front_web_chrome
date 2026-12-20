@@ -15,7 +15,7 @@ import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { useHomeClock } from "./clock";
 import { CodeForm } from "./CodeForm";
-import { todayLine } from "./format";
+import { protoDateTime, todayLine } from "./format";
 import { useStoredChoice } from "./stored";
 import { TasksDesk, TasksSkeleton } from "./TasksDesk";
 import { SemesterLoad } from "./SemesterLoad";
@@ -23,7 +23,7 @@ import styles from "./Home.module.css";
 import { homeText as t } from "./messages.hr";
 import { mergeEnrollments, readEnrollments, type EnrollmentsCall } from "../courses/enrollments";
 import { readHomeExtras, serverHistory } from "../courses/read";
-import { coursesWithoutTask, flatRows, nextStep, ORDERS, type Extras, type NextStep, type Order, type ReturnedWork, type UnreadNotice } from "./model";
+import { coursesWithoutTask, flatRows, nextStep, withRevisions, ORDERS, type Extras, type NextStep, type Order, type ReturnedWork, type UnreadNotice } from "./model";
 import { readReturns, readUnread } from "./next-read";
 
 
@@ -43,11 +43,14 @@ function Hero({ now }: { now: number | null }) {
  */
 function Next({ step }: { step: NextStep }) {
   const { base } = useHost();
+  const due = step.reason === "dorada" && step.dueAt ? protoDateTime(step.dueAt) : "";
   return (
     <section className={styles.next} aria-labelledby="home-next" data-next-step={step.reason}>
       <div className={styles.nextText}>
         <h2 id="home-next">{t.next.heading}</h2>
+        {step.row && <strong>{step.row.title}</strong>}
         <p className={styles.note}>{t.next.reasons[step.reason]}</p>
+        {due && <p className={styles.note}>{t.revisionDue.replace("{due}", due)}</p>}
       </div>
       {step.route === null || step.label === null ? null : (
         <a className="btn" href={appHref(base, step.route)} aria-label={t.next.linkName(step.label, step.row === null ? null : step.row.title)}>{step.label}<LinkArrow /></a>
@@ -128,14 +131,15 @@ export function HomePage() {
       live = false;
     };
   }, [attempt]);
-  const [extras, setExtras] = useState<Extras>(null);
+  // Undefined is pending. A settled failure stays null so it cannot hide the next action forever.
+  const [extras, setExtras] = useState<Extras>(undefined);
   useEffect(() => {
-    setExtras(null);
+    setExtras(undefined);
     if (read === null || read.kind !== "ready") return;
     let live = true;
     const call = createApi();
     void readHomeExtras(call as unknown as Parameters<typeof readHomeExtras>[0], serverHistory, read.courses as unknown as Parameters<typeof readHomeExtras>[2], read.states)
-      .then((result) => { if (live) setExtras(result); }).catch(() => undefined);
+      .then((result) => { if (live) setExtras(result); }).catch(() => { if (live) setExtras(null); });
     return () => { live = false; };
   }, [read]);
 
@@ -175,11 +179,14 @@ export function HomePage() {
     body = <LoadAlert title={t.errorHeading} body={t.errorBody} retry={{ label: t.retry, onRetry: () => setAttempt((n) => n + 1) }} />;
   } else if (read.courses.length === 0) body = <Empty />;
   else {
-    const rows = flatRows(read.courses, read.states, extras);
+    const rows = withRevisions(flatRows(read.courses, read.states, extras), returns);
+    // A submitted row with a return needs its submission time before we can say all work is done.
+    const checkingReturns = sideReads < 2 || (extras === undefined &&
+      rows.some(row => row.kind === "predano" && returns?.has(row.id.toLowerCase())));
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
-      {sideReads < 2 ? null : <Next step={nextStep({ rows, now, returns, unread })} />}
-      <TasksDesk rows={rows} now={now} base={base} order={order} onOrder={setOrder}
+      {checkingReturns ? null : <Next step={nextStep({ rows, now, returns, unread })} />}
+      <TasksDesk checkingReturns={checkingReturns} rows={rows} now={now} base={base} order={order} onOrder={setOrder}
         onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
       {/* STU-OPTERECENJE-WEB: its own region after the task list, from every row (not the search or the filter). */}
       <SemesterLoad rows={rows} now={now} />

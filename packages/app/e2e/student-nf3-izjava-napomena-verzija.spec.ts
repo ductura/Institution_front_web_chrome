@@ -239,7 +239,7 @@ for (const width of [390, 1280]) {
     await editor.focus();
     await page.keyboard.press("End");
     await page.keyboard.type(" Ogledna rečenica koja još nije stigla na poslužitelj.");
-    await expect(page.locator('footer[aria-label="Stanje rada"]')).toContainText(/čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+    await expect(page.locator('footer[aria-label="Stanje rada"]')).toContainText(/čeka vezu: \d+ izmjen/, { timeout: 15_000 });
     await context.setOffline(false);
     // Step 3: the server has confirmed revision 2 of this document; the device holds the change after it.
     await page.route("**/api/v1/evidence/open", (route) => route.fulfill({ json: { ...OPENED, documentId } }));

@@ -4,6 +4,7 @@
 .mast, .byline { display: none; }
 
 @media screen {
+  .paper:global(.sheet):not([data-paged]) { --ff-manuscript: Newsreader, Georgia, serif; }
   .frame[data-focus="true"] { --work-paper-width: var(--work-focus-paper-width); }
   .frame :global(main):has(> .paper:not([data-paged])) { padding: 0 var(--work-stage-padding); }
   .frame :global([data-work-scroll]):has(> .paper:not([data-paged])) {
@@ -76,6 +77,7 @@
   .byline .details { flex-basis: 100%; min-width: 0; }
   .byline span + span { margin-inline-start: 9px; }
   .frame .paper:not([data-paged]) :is(.writing, :global(.ProseMirror), :global([data-submitted-text]:not([data-submitted-editor]))) {
+    color: var(--work-ink);
     font-family: var(--writing, var(--ff-manuscript));
     font-size: calc(clamp(1.09rem, 2.77cqw, 1.32rem) * var(--tz, 1));
     min-height: 30vh;

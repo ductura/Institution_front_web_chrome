@@ -2,15 +2,16 @@
 // KOL-WEB-STRANICA: the course page draws what student.course.get gives and leaves out every null, and has the
 // shared states. Invented data only.
 import axe from "axe-core";
+import vectors from "../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
+const { assignments, history, course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -43,7 +44,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -58,6 +59,53 @@ const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
 
 describe("Stranica kolegija", () => {
+  it("keeps a returned work actionable without falling back to its original due date or counting it as done", async () => {
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Esej", "returned", "2020-03-02T10:00:00.000Z")], passingRules: null }));
+    expect(host.textContent).toContain("Predano 0 od 1");
+    expect(host.textContent).toContain("Vraćeno na doradu");
+    expect(host.textContent).not.toContain("Rok je prošao");
+    expect(host.textContent).not.toContain("2020");
+    expect(host.querySelector('a[aria-label="Nastavi doradu: Esej"]')?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${T1}`);
+    expect(host.querySelector('button[aria-label^="Zahtjev za produljenje"]')).toBeNull();
+  });
+
+  const previousTask = "00000000-0000-4000-8000-0000000000a1";
+  async function expand(noticeFirst: boolean, vector: string) {
+    assignments.mockResolvedValue(ok({ courses: [{ id: ID, assignments: [{ id: previousTask, noticeFirst }] }] }));
+    const answer = vectors.find(v => v.route === "student.submission-history.get" && v.name === vector)!;
+    history.mockResolvedValue(ok(answer.response.body));
+    const host = await page(ok({ course: bare, assignments: [task(previousTask, "Esej", "returned"), task(T2, "Drugi", "in_progress")], passingRules: null }));
+    expect(assignments).not.toHaveBeenCalled();
+    expect(history).not.toHaveBeenCalled();
+    const buttons = host.querySelectorAll<HTMLButtonElement>('button[aria-label^="Prethodna predaja"]');
+    expect(buttons).toHaveLength(1);
+    await act(async () => buttons[0]!.click());
+    return host;
+  }
+
+  it("opens a bound historical receipt on demand without linking to a live submission", async () => {
+    const host = await expand(false, "team-history");
+    expect(history).toHaveBeenCalledTimes(1);
+    expect(history).toHaveBeenCalledWith({ params: { assignmentId: previousTask }, query: undefined, body: undefined });
+    expect(host.querySelector('a[href^="/aplikacija/provjera#r=5b0c3e2a-7d14-4f6b-9a8e-1c2d3e4f5a01&o="]')?.textContent).toBe("Provjera potvrde");
+    expect(host.textContent).not.toMatch(/[0-9a-f]{64}/u);
+    expect(host.textContent).toContain("Vrijeme predaje");
+    expect(host.querySelector('a[href$="/predaja/potvrda"]')).toBeNull();
+    expect(await violations(host)).toEqual([]);
+  });
+
+  it("keeps instructions ahead of history when a notice awaits acknowledgement", async () => {
+    const host = await expand(true, "team-history");
+    expect(history).not.toHaveBeenCalled();
+    expect(host.querySelector(`a[href="/aplikacija/student/zadatak/${previousTask}"]`)?.textContent).toBe("Pročitaj upute");
+  });
+
+  it("never substitutes a withdrawn receipt when the newest attempt has no receipt", async () => {
+    const host = await expand(false, "history");
+    expect(host.textContent).toContain("Pokušaj ponovno");
+    expect(host.querySelector('a[href*="/provjera"]')).toBeNull();
+  });
+
   it("offers keyboard destinations only for available course sections", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Esej", "in_progress")], passingRules: null }));
     const jumps = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a[href^="#kolegij-"]'));
