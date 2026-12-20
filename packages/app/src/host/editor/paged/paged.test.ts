@@ -94,6 +94,44 @@ describe("pageBreaks", () => {
     expect(stays.breaks[0]).toEqual({ pos: 31, page: 2, fill: 0, inline: true });
   });
 
+  it("moves an opening paragraph when the masthead leaves just one line", () => {
+    const layout = { firstUsed: 670, fromIntro: false };
+    const next = { pos: 0, page: 2, fill: 30 };
+    expect(pageBreaks([text(0, 1)], 700, layout).breaks).toEqual([]);
+    // A three-line paragraph cannot split into two valid fragments even when two lines fit.
+    expect(pageBreaks([text(0, 3)], 700, { ...layout, firstUsed: 650 }).breaks)
+      .toEqual([{ ...next, fill: 50 }]);
+    expect(pageBreaks([text(0, 80)], 700, layout).breaks).toEqual([
+      next, { pos: 351, page: 3, fill: 0, inline: true }, { pos: 701, page: 4, fill: 0, inline: true },
+    ]);
+  });
+
+  it("keeps at least two lines of an opening paragraph per fragment as the sheet reflows", () => {
+    for (const scale of [0.47, 1, 1.375]) {
+      for (const count of [2, 3, 4, 5, 35, 36, 37, 71, 72, 80]) {
+        for (const remaining of [0, 1, 2, 3, 5, 34, 35]) {
+          const block = text(0, count);
+          const lines = block.lines!().map((line) => ({ ...line, top: line.top * scale }));
+          const resized = { ...block, height: block.height * scale, lines: () => lines };
+          const result = pageBreaks([resized], 700 * scale, { firstUsed: (35 - remaining) * 20 * scale, fromIntro: false });
+          const starts = [0, ...result.breaks.map((b) => b.inline ? (b.pos - 1) / 10 : 0), count];
+          for (let i = 0; i < result.pages; i++) {
+            const length = starts[i + 1]! - starts[i]!;
+            const capacity = i === 0 ? remaining : 35;
+            expect(length).toBeLessThanOrEqual(capacity);
+            const minimum = count < 4 ? count : 2;
+            if (i === 0 && remaining < minimum) expect(length).toBe(0);
+            else expect(length).toBeGreaterThanOrEqual(2);
+          }
+        }
+      }
+    }
+  });
+
+  it("does not add an empty sheet if two opening lines cannot fit even without the masthead", () => {
+    expect(pageBreaks([text(0, 4)], 30, { firstUsed: 5, fromIntro: false }).breaks).toEqual([]);
+  });
+
   it("does not create an empty opening page for a group too tall for even a fresh page", () => {
     const blocks = [head(0, 50), para(10, 800)];
     expect(pageBreaks(blocks, 700, { firstUsed: 30, fromIntro: false }).breaks).toEqual([]);

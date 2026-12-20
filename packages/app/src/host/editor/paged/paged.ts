@@ -132,9 +132,13 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
     const headingAtTop = groupAtTop && i === groupEnd && !block.heading;
     const forced = i > 0 && (blocks[i - 1]?.manual || intro);
     const over = !block.heading && !block.manual && used + block.height > pageHeight + 0.5;
-    // A tall masthead can leave less than two lines below the very first heading.
-    // Move the group only if a fresh sheet can actually accommodate it.
-    const canCut = i > 0 || (groupStart && used > 0 && needed <= pageHeight + 0.5);
+    // A masthead can leave too little room even when the work starts with a
+    // plain paragraph. Try splitting here first, then move it and retry only
+    // if a fresh sheet can hold its first legal fragment.
+    const canCut = i > 0 || (used > 0 && (
+      (groupStart && needed <= pageHeight + 0.5) ||
+      (over && block.lines && keptWith(block, pageHeight) <= pageHeight + 0.5)
+    ));
     if (forced || (canCut && !headingAtTop && !block.manual && used + needed > pageHeight + 0.5)) {
       if (!forced && over && split(block)) continue;
       cut(block.pos);
