@@ -133,7 +133,7 @@ export const ParagraphV5 = ParagraphV4.extend({
           return isAlignment(align) ? align : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
-          isAlignment(attributes.align) ? { "data-align": attributes.align } : {},
+          ({ "data-align": isAlignment(attributes.align) ? attributes.align : "left" }),
       },
       indent: {
         default: 0,

@@ -38,6 +38,7 @@ const apply = () => act(() => host.querySelector("button")!.click());
 it("keeps older works free of v5 commands", () => {
   mount(4);
   expect(host.querySelector("select")).toBeNull();
+  expect(editor.view.dom.querySelector("p[data-align]")).toBeNull();
 });
 
 it("applies both fields in one undo step and omits defaults in the saved document", () => {
@@ -48,6 +49,7 @@ it("applies both fields in one undo step and omits defaults in the saved documen
   expect(editor.getJSON()).toEqual(before);
   apply();
   expect(close).toHaveBeenCalledOnce();
+  expect(editor.view.dom.querySelector("p")?.getAttribute("data-align")).toBe("left");
   const read = tiptapToCanonicalV5(editor.getJSON());
   expect(read.ok).toBe(true);
   if (!read.ok) throw new Error("invalid document");
