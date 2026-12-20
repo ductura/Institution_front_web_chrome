@@ -16,7 +16,7 @@ import { appHref } from "../../../../../src/components/shell/nav.ts";
 import EditorPage, { SheetAlert, SheetNote, SheetRetry } from "../../../../../src/components/editor/EditorPage.tsx";
 import { editorWorkRead, frameFailureOf } from "../../../../../src/components/editor/EditorPage.read.ts";
 import EditorPageWork from "../../../../../src/components/editor/EditorPageWork.tsx";
-import { browserOfflineDeps, frameOf, offlineFrame, rememberFrame } from "../../../../../src/components/editor/offline-open.ts";
+import { browserOfflineDeps, forgetFrame, frameOf, offlineFrame, rememberFrame } from "../../../../../src/components/editor/offline-open.ts";
 import { ReadOnlyMentor } from "../../../../../src/components/editor/mentor/work-state/ReadOnlyMentor.tsx";
 import { readSubmittedWork } from "../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
 import StatusBar from "../../../../../src/components/editor/StatusBar.tsx";
@@ -27,7 +27,7 @@ import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } fr
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { WorksDialog } from "./works-dialog/WorksDialog";
-import { withMentoredAssignments } from "../../../../../src/components/student/mentored-assignments.ts";
+import { frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
 import { PracticeBadge, SaveState } from "@ductura/ui";
@@ -120,7 +120,7 @@ import { ErrorCard, FrameStatus, LoadingCard, OfflineBanner, SubmittedBanner, mo
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 // ED-OGL-12: the toolbar's style button asks the SampleADialogsHost mounted below for "Stil odlomka".
 const openStyleDialog = () => { requestSampleA("style"); };
-const UNREACHED = { ok: false, status: 0 } as const;
+const UNREACHED = { ok: false, status: 0, code: "unexpected" } as const;
 
 /** What the sheet holds when no editor is mounted. */
 function sheetBody(variant: WorkspaceVariant, assignmentId: string, title: string | null, reread: () => void, spreadsheet = false, submitted?: { documentId?: string; revision?: number }): ReactNode {
@@ -198,24 +198,30 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
     if (attempt > 0) setShown({ kind: "loading" });
     const here = appHref(base, `/student/radni-prostor/${assignmentId}`);
     void (async () => {
-      const client = withMentoredAssignments(createApi());
-      const [assignmentsAnswer, workAnswer, wordRange] = await Promise.all([
+      const client = createApi();
+      const [courses, mentored, workAnswer, wordRange] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
+        client("student.mentored-assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
         readWordRange(assignmentId),
       ]);
       if (!live) return;
       // ED-OFFLINE-OTVORI: no network at all, so a work this person already opened here mounts from its kept frame.
       const offline = browserOfflineDeps();
-      const kept = frameFailureOf(assignmentsAnswer, workAnswer) === "offline" ? offlineFrame(assignmentId, offline) : null;
+      const source = frameSource(assignmentId, courses, mentored, workAnswer);
+      const assignmentsAnswer = source.assignments;
+      const kept = source.offline ? offlineFrame(assignmentId, offline) : null;
       const assignments = kept === null ? assignmentsAnswer : { ok: true, status: 200, body: kept.assignments } as const;
       const work = kept === null ? workAnswer : { ok: true, status: 200, body: kept.work } as const;
       const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
       if (read.kind === "ready" && kept === null && assignmentsAnswer.ok && workAnswer.ok) {
         rememberFrame(assignmentId, frameOf(assignmentId, assignmentsAnswer.body, workAnswer.body), offline);
+      } else if (source.notice || source.submitted || read.kind === "denied" || read.kind === "notFound") {
+        // A later total outage must not reopen an obsolete in-progress frame.
+        forgetFrame(assignmentId, offline);
       }
       if (read.kind === "signedOut") return goToSignIn(here);
-      if (read.kind === "noticeFirst") return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
+      if (read.kind === "noticeFirst" || (read.kind === "unavailable" && source.notice)) return router.replace(nextPath(base, `/student/zadatak/${assignmentId}`));
       if (read.kind === "notFound") return setShown({ kind: "notFound" });
       // Design alignment 27. 11. 2026. (A3): a 403 is not a read error; the heading and the way back to one's own space.
       if (read.kind === "denied") {
