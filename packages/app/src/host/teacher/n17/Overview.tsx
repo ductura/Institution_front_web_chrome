@@ -12,6 +12,7 @@ import { DataTable, LinkArrow, SegmentedControl, Select, TaskCard, TaskCardLink,
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { goToSignIn } from "../../../../../../src/client/api";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
   afterDeadlineText, allRows, cardDeadline, filteredRows, groupFilterOptions, stateFilterOptions, type N17StateFilter, deadlineText, loadN17, recordText, revisionText, sortedRows, stateText, summaryLine, timeText,
@@ -171,6 +172,7 @@ function SubmissionLine({ cards, group }: { cards: readonly N17Card[]; group: st
 
 /** One student of an assignment: the name, then one line of the facts the table had; the work is its one link. */
 function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; assignmentId: string }) {
+  const region = useRegion("hr");
   const href = workHref(row);
   const who = row.name ?? text.noName;
   const id = `n17-${assignmentId}-${row.studentId}`;
@@ -179,7 +181,7 @@ function StudentCard({ row, base, assignmentId }: { row: N17Row; base: string; a
       title={<>{who}{row.accommodation === true ? <> <span>{text.accommodation}</span></> : null}</>}
       meta={<>
         <span>{stateText(row)}</span>
-        {row.submitted ? <span>{`${text.columns.submittedAt}: ${timeText(row)}`}</span> : null}
+        {row.submitted ? <span>{`${text.columns.submittedAt}: ${timeText(row, region)}`}</span> : null}
         {row.submitted && row.afterDeadline ? <span data-tone="late">{text.columns.afterDeadline}</span> : null}
         {/* The assignment says its deadline above; a student says one only when it was extended for them. */}
         {row.deadlineExtended === true ? <span>{deadlineText(row)}</span> : null}
@@ -196,6 +198,7 @@ function MarkedRows({ card, rows, active, base, table }: {
   table: boolean;
   card: N17Card; rows: readonly N17Row[]; active: boolean; base: string;
 }) {
+  const region = useRegion("hr");
   const tableVisit = useTableVisit("overview:" + card.assignmentId);
   const [result, setResult] = useState<{ card: N17Card; marks: ReadonlyMap<string, boolean> | null }>();
   useEffect(() => {
@@ -220,7 +223,7 @@ function MarkedRows({ card, rows, active, base, table }: {
             { id: "student", header: text.columns.student, rowHeader: true, sortValue: row => row.name,
               cell: row => <>{row.name ?? text.noName}{(marks?.get(row.studentId) ?? row.accommodation) && <> {text.accommodation}</>}</> },
             { id: "deadline", header: text.columns.deadline, cell: deadlineText, sortValue: row => row.dueAt ? Date.parse(row.dueAt) : null },
-            { id: "submitted", header: text.columns.submittedAt, cell: timeText, sortValue: row => row.submitted && row.requestedMinute ? Date.parse(row.requestedMinute) : null },
+            { id: "submitted", header: text.columns.submittedAt, cell: row => timeText(row, region), sortValue: row => row.submitted && row.requestedMinute ? Date.parse(row.requestedMinute) : null },
             { id: "state", header: text.columns.state, cell: stateText, sortValue: stateText },
           ]}
           details={row => (

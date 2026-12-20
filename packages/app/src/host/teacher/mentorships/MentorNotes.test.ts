@@ -83,7 +83,7 @@ describe("MentorNotes (MEN-R14)", () => {
   it("shows the date in Zagreb time and keeps line breaks of a note", async () => {
     stored.set(MENTORSHIP, [{ ...note(1, "Prvi redak\nDrugi redak"), createdAt: "2026-11-10T23:30:00.000Z" }]);
     const host = await show(server());
-    expect(host.textContent).toContain("11. studenoga 2026.");
+    expect(host.textContent).toContain("11.11.2026.");
     expect(host.querySelectorAll("li br").length).toBeGreaterThanOrEqual(2);
   });
 

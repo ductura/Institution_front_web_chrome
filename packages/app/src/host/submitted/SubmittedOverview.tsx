@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
 import type { ProcessSummaryV1 } from "@/client/process-summary";
 import { workFrameMessages as t } from "../teacher/n06/messages.hr";
 import { Icon } from "../teacher/n06/StudioIcons";
 import { sessionRows, totals } from "../teacher/n06/timeline-model";
 import { duration } from "../teacher/n10/model";
 import { replayLink } from "../teacher/n09/entry";
+import { useRegion } from "../settings/region/use-region";
 import s from "./overview.module.css";
 import replay from "./replay.module.css";
 
@@ -23,6 +23,7 @@ type Props = {
 
 /** Keep the actual paper, comments and submission actions mounted. This is only navigation and a reading of existing data. */
 export default function SubmittedOverview({ revision, submittedAt, sessions, role, replayHref, heading, children }: Props) {
+  const region = useRegion("hr");
   const gradient = useId();
   const picker = useRef<HTMLSelectElement>(null);
   // A document-level summary can already include work from the next round.
@@ -65,7 +66,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
       {heading}
       <div className={replay.strip}>
         <div><strong className={replay.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
-          <time dateTime={submittedAt}>{formatDateTimeHr(submittedAt)}</time>
+          <time dateTime={submittedAt}>{region.dateTime(submittedAt)}</time>
         </div>
         <a className={replay.play} href={replayLink(replayHref, origin, { kind: "step", index: 0 }) + "&predano=" + revision}>
           <Icon name="play" />Reprodukcija predane verzije

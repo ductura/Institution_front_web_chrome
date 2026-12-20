@@ -13,6 +13,7 @@ import {
 import { n11Messages as text } from "./messages.hr";
 import { Kv, workPageStyles as styles } from "../n07/WorkPage";
 import stack from "../work/card-stack.module.css";
+import { useRegion } from "../../settings/region/use-region";
 import { useTaskCrumb } from "../n06/task-context";
 
 function Result({ port, documentId, from, to, signInHref }: { port: N11Port; documentId: string; from: number; to: number; signInHref: string }) {
@@ -54,6 +55,7 @@ function Picker({ port, documentId, submitted, replayHref, signInHref }: {
     const earlier = typeof window === "undefined" ? null : comparisonFrom(window.location.search);
     return olderChoices(submitted).some(v => v.revision === earlier) ? earlier : defaultFrom(submitted);
   });
+  const region = useRegion("hr");
   const newest = submitted[0];
   if (newest === undefined || from === null) {
     return <PageState kind="empty" text={text.empty} action={<a href={pinReplay(replayHref, newest?.revision)}>{text.emptyAction}<LinkArrow /></a>} />;
@@ -62,12 +64,12 @@ function Picker({ port, documentId, submitted, replayHref, signInHref }: {
     <>
       <Card level={2} title={text.pickTitle}>
         <div className={stack.stack}>
-          <p><b>{currentLine(newest)}</b></p>
+          <p><b>{currentLine(newest, region)}</b></p>
           <a href={pinReplay(replayHref, newest.revision) + "&ranija=" + from}>{text.replayLatest}</a>
           <div className="field" style={{ maxWidth: 460 }}>
             <label htmlFor="f-cmp">{text.selectLabel}</label>
             <select className="input" id="f-cmp" aria-describedby="f-cmp-hint" value={from} onChange={(e) => setFrom(Number(e.currentTarget.value))}>
-              {olderChoices(submitted).map((v) => <option key={v.revision} value={v.revision}>{optionLabel(v)}</option>)}
+              {olderChoices(submitted).map((v) => <option key={v.revision} value={v.revision}>{optionLabel(v, region)}</option>)}
             </select>
             <span className="meta" id="f-cmp-hint">{text.selectHint}</span>
           </div>

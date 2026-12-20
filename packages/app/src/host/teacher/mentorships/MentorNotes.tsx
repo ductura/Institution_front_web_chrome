@@ -7,7 +7,7 @@
 import { Button, Card, TextArea } from "@ductura/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { formatDateHr } from "@/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { mentorNotesText as t } from "./messages.hr";
 import { addNote, NOTE_MAX, readNotes, type NotesCall, type NotesRead, type NoteOutcome } from "./notes-port";
 
@@ -17,6 +17,7 @@ const said: Record<Exclude<NoteOutcome, "saved" | "signedOut">, string> = {
 
 export function MentorNotes({ mentorshipId, name, call, onSignedOut }:
   { mentorshipId: string; name: string; call: () => NotesCall; onSignedOut?: () => void }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<NotesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [text, setText] = useState("");
@@ -64,7 +65,7 @@ export function MentorNotes({ mentorshipId, name, call, onSignedOut }:
         <p className="note">{t.lead}</p>
         {read?.kind === "ready" && (read.notes.length === 0 ? <p>{t.empty}</p> : (
           <ul>{read.notes.map((n) => (
-            <li key={n.id}><span className="meta">{formatDateHr(n.createdAt)}</span><br />
+            <li key={n.id}><span className="meta">{region.date(n.createdAt)}</span><br />
               {n.body.split("\n").map((line, i) => <span key={i}>{i > 0 && <br />}{line}</span>)}</li>
           ))}</ul>
         ))}
