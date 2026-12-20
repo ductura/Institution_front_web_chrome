@@ -59,6 +59,18 @@ describe("/student/nastavi-pisati with several works in progress", () => {
     expect(meta.textContent).toContain(t.due);
   });
 
+  it("opens at the last place and says what changed since (STE-NAS-1)", async () => {
+    window.localStorage.setItem(`ductura.resume.${A1}`, JSON.stringify({ blockId: "b-7", offset: 12, leftWords: 100, leftComments: 0, nowWords: 520, nowComments: 2 }));
+    try {
+      const host = await mount();
+      const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+      expect(links[0]!.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A1}?mjesto=b-7.12`);
+      expect(links[1]!.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A2}`);
+      expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)!.textContent).toContain(`${t.sinceLast} +420 riječi, 2 nova komentara`);
+      expect(document.getElementById(links[1]!.getAttribute("aria-describedby")!)!.textContent).not.toContain(t.sinceLast);
+    } finally { window.localStorage.clear(); }
+  });
+
   it("has no axe violations", async () => {
     const host = await mount();
     const result = await axe.run(host, { runOnly: { type: "tag", values: TAGS }, rules: { "color-contrast": { enabled: false } } });

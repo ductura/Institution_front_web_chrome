@@ -153,6 +153,7 @@ export const pageLabelsEn = {
   operatorGuide: "Guide",
   teacherGuide: "Teacher's guide",
   adminGuide: "Administrator's guide",
+  guideAgain: "Replay the Ductura guide",
   appSwitch: "Application switch",
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",

@@ -12,7 +12,7 @@ import { hostText } from "../../../text";
 import { practiceJournalText as t } from "./messages.hr";
 import {
   checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
-  activePlacements, HOUR_STEPS, todayOf, type Draft, type FieldError,
+  activePlacements, copiedDraft, yesterdaysEntry, HOUR_STEPS, todayOf, type Draft, type FieldError,
 } from "./model";
 import { addEntry, readEntries, readPlacements, type AddOutcome, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
 
@@ -163,6 +163,14 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
     formRef.current?.querySelector("textarea")?.focus();
   }
 
+  const yesterday = open && read?.kind === "ok" && correcting === null ? yesterdaysEntry(read.entries, placement, today) : null;
+  function copyYesterday() {
+    if (yesterday === null) return;
+    setError(null);
+    setDraft(copiedDraft(yesterday, placement, today));
+    setNote({ tone: "status", text: t.copied });
+  }
+
   let body;
   if (read === null || read.kind === "signedOut") body = <RouteLoading label={t.loadingEntries} />;
   else if (read.kind === "notFound") body = <Card level={2} title={t.entriesTitle}><LoadAlert body={t.placementGone} /></Card>;
@@ -240,6 +248,7 @@ function Journal({ placement, today, call, here, onChanged }: { placement: Place
               onChange={(e) => setDraft({ ...draft, text: e.target.value })} />
             <p>
               <Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button>{" "}
+              {yesterday !== null && <Button tone="quiet" disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</Button>}{" "}
               {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setCorrecting(null); setDraft(EMPTY_DRAFT(lastEntryDate(placement, today))); }}>{t.cancelCorrection}</Button>}
             </p>
           </form>

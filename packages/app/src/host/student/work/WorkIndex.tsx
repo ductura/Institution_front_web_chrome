@@ -14,6 +14,14 @@ import { protoDateTime } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { workText as t } from "./messages.hr";
 import { indexRead, type IndexRead } from "./model";
+import { deltaText, resumeDelta, resumePath } from "./resume/model";
+import { readPlace } from "./resume/store";
+
+// The place the editor left on this device (STE-NAS-1); none when the editor has not written one.
+const placeOf = (id: string) => readPlace(typeof window === "undefined" ? undefined : safeStorage(), id);
+function safeStorage(): Storage | undefined {
+  try { return window.localStorage; } catch { return undefined; }
+}
 
 const NONE = { params: undefined, query: undefined, body: undefined } as const;
 const UNREACHED = { ok: false, status: 0 } as const;
@@ -41,7 +49,7 @@ export function WorkIndex() {
       if (!live) return;
       const next = indexRead(assignments as never, work as never, zadatak);
       if (next.kind === "signedOut") return goToSignIn(appHref(base, "/student/nastavi-pisati"));
-      if (next.kind === "go") return router.replace(nextPath(base, `/student/radni-prostor/${next.assignmentId}`));
+      if (next.kind === "go") return router.replace(nextPath(base, resumePath(next.assignmentId, placeOf(next.assignmentId))));
       setRead(next);
     })();
     return () => { live = false; };
@@ -76,13 +84,17 @@ export function WorkIndex() {
   return frame(
     // DIZ-KARTICE-RADOVI (Daniel 8. 12.): each work in progress is the "Moji zadaci" card in its course's hue.
     <TaskCardList label={t.inProgress}>
-      {read.items.map((item) => (
+      {read.items.map((item) => {
+        const place = placeOf(item.id);
+        const delta = place === null ? null : resumeDelta(place);
+        return (
         <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
-          metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}</>}
-          action={<TaskCardLink href={appHref(base, `/student/radni-prostor/${item.id}`)} aria-label={t.openFor.replace("{title}", item.title)}
+          metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}{delta === null ? null : <span>{`${t.sinceLast} ${deltaText(delta)}`}</span>}</>}
+          action={<TaskCardLink href={appHref(base, resumePath(item.id, place))} aria-label={t.openFor.replace("{title}", item.title)}
             aria-describedby={`rad-${item.id}`}>{t.open}</TaskCardLink>}
           time={timeLeftOf(item.dueAt, now, timeLabels)} />
-      ))}
+        );
+      })}
     </TaskCardList>,
     t.indexIntro,
   );
