@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  calendarDay, addDays, applyFilters, courseOptions, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, rangeOf, stepAnchor, timeText, weekdayText, weekStart,
+  calendarDay, addDays, busyWeeks, applyFilters, courseOptions, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, rangeOf, stepAnchor, timeText, weekdayText, weekStart,
   type CalendarItem,
 } from "./model";
 
@@ -97,5 +97,23 @@ describe("links and lines", () => {
     expect(metaText(item({}))).toBe("Rok zadatka, Ogledni kolegij");
     expect(metaText(item({ kind: "extension", state: "requested", label: "Ogledna oznaka" }))).toBe("Produljenje roka, Ogledni kolegij, Zatraženo, Ogledna oznaka");
     expect(metaText(item({ kind: "mentorship_due", courseName: null }))).toBe("Rok mentoriranog rada");
+  });
+});
+
+describe("weeks with deadlines of several courses", () => {
+  const other = { courseId: C2, courseName: "Drugi kolegij", assignmentId: "00000000-0000-4000-8000-0000000000a2" };
+  it("reports a week only when two different courses have a deadline in it", () => {
+    const weeks = busyWeeks([item({}), item({ ...other, day: "2026-12-12" }), item({ day: "2026-12-16" })]);
+    expect(weeks).toEqual([{ from: "2026-12-07", to: "2026-12-13", courses: ["Drugi kolegij", "Ogledni kolegij"] }]);
+  });
+  it("ignores one course twice, other weeks, items without a course and non-deadline kinds", () => {
+    expect(busyWeeks([item({}), item({ day: "2026-12-11" })])).toEqual([]);
+    expect(busyWeeks([item({}), item({ ...other, day: "2026-12-14" })])).toEqual([]);
+    expect(busyWeeks([item({}), item({ courseId: null, courseName: null })])).toEqual([]);
+    expect(busyWeeks([item({}), item({ ...other, kind: "consultation" }), item({ ...other, kind: "extension" })])).toEqual([]);
+  });
+  it("counts a milestone deadline and splits Sunday from the next Monday", () => {
+    expect(busyWeeks([item({ day: "2026-12-13" }), item({ ...other, kind: "milestone_due", day: "2026-12-07" })])).toHaveLength(1);
+    expect(busyWeeks([item({ day: "2026-12-13" }), item({ ...other, day: "2026-12-14" })])).toEqual([]);
   });
 });

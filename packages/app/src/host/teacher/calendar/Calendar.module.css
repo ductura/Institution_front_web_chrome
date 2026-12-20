@@ -166,3 +166,7 @@
     transition: color 220ms ease, background-color 280ms ease;
   }
 }
+
+.calendar .busy { margin: 0 0 12px; color: var(--ink); font: 400 var(--fs-ui)/1.45 var(--ff-ui); }
+.calendar .busy h2 { margin: 0 0 4px; font: 600 var(--fs-ui)/1.45 var(--ff-ui); }
+.calendar .busy ul { margin: 0; padding-left: 18px; }
