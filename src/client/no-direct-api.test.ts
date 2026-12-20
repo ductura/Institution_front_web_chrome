@@ -131,7 +131,7 @@ export const WAIVED_RULES: Readonly<Record<string, { readonly rules: readonly st
       rules: Object.freeze(["worker"]),
       sha256: "8d1b5a7d37ee3e5ecf8536b904adbd979bfe2c16e6c584ebccf1994873b2adef",
     },
-    // DAN-1657 (Lekta v2.2.18): fetch: the words fetchImpl and typeof fetch (an option type); requests go only through the transport of config/network.ts (Ductura zamjena: closed unless ductura/adapteri.ts sets one).
+    // DAN-1657 (Lekta v2.2.18): fetch: the words fetchImpl and typeof fetch only (a caller option and its type, no call to the global); without the option the default transport comes from config/network.ts (Ductura zamjena: closed unless ductura/adapteri.ts sets one).
     "packages/lekta/src/citations/bibliography-enrichment.ts": {
       rules: Object.freeze(["fetch"]),
       sha256: "367cacc7ca3327b6d0d93c7a6cf5306f0f7e0f9b18880f7a8e595d4da20d39dc",
