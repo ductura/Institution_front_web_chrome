@@ -5,6 +5,7 @@ import { BASE_PATH } from "../../../bases";
 import { OglIcon } from "@/components/editor/ogl-dialog/parts";
 import { Icon as SampleIcon } from "../../editor/shell/sample-icons";
 import { Icon as StudioIcon } from "./StudioIcons";
+import { isTextBlock } from "./reading-blocks";
 import { ReviewDialog } from "./ReviewDialogs";
 import d from "./review-dialogs.module.css";
 
@@ -68,6 +69,7 @@ export function SearchDialog({ blocks, outline, jump, close }: {
   const headings = new Map(outline.map((e) => [e.id, e.text]));
   let chapter = "";
   const matches = term ? Array.from(blocks).flatMap(([id, node]) => {
+    if (!isTextBlock(node)) return [];
     chapter = headings.get(id) ?? chapter;
     const text = node.textContent ?? "";
     const at = text.toLocaleLowerCase("hr").indexOf(term);

@@ -33,7 +33,7 @@ function mount(width: number) {
   act(() => root.render(h(LiveShell, {
     documentId: "test", facts: { studentName: null, assignmentId: "test", state: "nije_predano",
       previousId: null, nextId: null, receipt: null },
-    context: null, outline: [], workHref: "/test", details: "Ogledni podaci", children: "Rad",
+    context: null, outline: [], workHref: "/test", details: "Ogledni podaci", children: h("div", { "data-node-id": "outer" }, h("p", { "data-node-id": "inner" }, "Rad u okviru")),
     banners: null, aside: null, below: null, status: null, timeline: "Sesije",
     versions: [
       { kind: "submission", revision: 3, savedMinute: "2026-11-18T10:00:00Z" },
@@ -108,6 +108,11 @@ it.each([390, 1440])("opens live Studio destinations including hidden panels at 
   const input = document.querySelector<HTMLInputElement>('dialog input[type="search"]')!;
   expect(input.labels?.[0]?.textContent).toBe("Pronađi");
   expect(document.activeElement).toBe(input);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Rad u okviru");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.querySelectorAll("dialog mark")).toHaveLength(1);
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "traženi pojam");
     input.dispatchEvent(new Event("input", { bubbles: true }));

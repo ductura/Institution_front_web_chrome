@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { OglButton, OglEntry, OglField } from "@/components/editor/ogl-modal/OglModal";
 import styles from "./teacher-read-aloud.module.css";
+import { textBlocks, visibleParagraph } from "./reading-blocks";
 import { ReviewDialog } from "./ReviewDialogs";
 import { createReadAloud, type ReadAloudState, type ReadAloudController } from "../../editor/read-aloud/controller";
 import { readAloudHr as t } from "../../editor/read-aloud/messages.hr";
@@ -31,7 +32,7 @@ function localHost(voice: SpeechSynthesisVoice): ReadAloudHost {
 
 // Capture before the dialog takes focus. Clip each piece to the work, excluding notes between blocks.
 function passage(root: HTMLElement | null) {
-  const blocks = Array.from(root?.querySelectorAll<HTMLElement>("[data-node-id]") ?? []);
+  const blocks = textBlocks(root);
   const selection = window.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
   const start = range && blocks.find(block => block.contains(range.startContainer));
@@ -46,10 +47,7 @@ function passage(root: HTMLElement | null) {
       parts.push(piece.toString());
     }
   }
-  const current = start ?? blocks.find(block => {
-    const rect = block.getBoundingClientRect();
-    return rect.bottom > 0 && rect.top < window.innerHeight;
-  }) ?? blocks[0];
+  const current = start ?? visibleParagraph(root, blocks) ?? blocks[0];
   return { selection: parts.join("\n").trim(), paragraph: current?.textContent?.trim() ?? "" };
 }
 
@@ -104,8 +102,7 @@ export function TeacherReadAloud({ manuscript, className }: { manuscript: RefObj
     setPicked(null);
     reader.current.start(text);
   };
-  const whole = () => start(Array.from(manuscript.current?.querySelectorAll("[data-node-id]") ?? [],
-    block => block.textContent?.trim()).filter(Boolean).join("\n"));
+  const whole = () => start(textBlocks(manuscript.current).map(block => block.textContent?.trim()).filter(Boolean).join("\n"));
   const label = active ? t.voice.dialogTitle + ", " + (state === "paused" ? t.status.paused : t.status.reading) : t.menu;
   return <>
     <button data-teacher-voice="" className={className} type="button" aria-haspopup="dialog" onClick={open} aria-label={label} title={label}

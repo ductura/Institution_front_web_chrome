@@ -106,3 +106,38 @@ it("does not offer a selection crossing into the notes", () => {
   });
   expect(document.querySelector("dialog")?.textContent).not.toContain("Čitaj odabir");
 });
+
+it.each([
+  ["Čitaj odabir", ["redak."]],
+  ["Čitaj odlomak", ["Prvi redak."]],
+  ["Čitaj cijeli rad", ["Prvi redak.", "Drugi redak."]],
+] as const)("reads nested paragraphs once for %s", (action, expected) => {
+  const { speech } = mount(true, root => {
+    root.innerHTML = '<div data-node-id="a" data-box="note"><p data-node-id="b">Prvi redak.</p><p data-node-id="c">Drugi redak.</p></div>';
+    const text = root.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 5);
+    range.setEnd(text, 11);
+    window.getSelection()!.addRange(range);
+  });
+  click(action);
+  for (const [i, line] of expected.entries()) {
+    const utterance = speech.speak.mock.calls[i]![0];
+    expect(utterance.text).toBe(line);
+    act(() => { utterance.onend(); });
+  }
+  expect(speech.speak).toHaveBeenCalledTimes(expected.length);
+});
+
+it("skips paragraphs clipped above a scrolling pane", () => {
+  const { speech } = mount(true, root => {
+    root.style.overflowY = "auto";
+    root.getBoundingClientRect = () => new DOMRect(0, 142, 320, 380);
+    root.innerHTML = '<p data-node-id="1">Iznad.</p><p data-node-id="2">Vidljiv.</p>';
+    root.querySelectorAll("p").forEach((el, i) => {
+      el.getBoundingClientRect = () => new DOMRect(0, i ? 160 : 80, 320, 32);
+    });
+  });
+  click("Čitaj odlomak");
+  expect(speech.speak.mock.calls[0]![0].text).toBe("Vidljiv.");
+});
