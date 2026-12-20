@@ -1,5 +1,5 @@
 // PORUKE-WEB: the pure part of the conversations page. The contract returns identifiers only (memberIds,
-// senderId) and /api/v1/me names no account id, so names come from what the person's role may already read
+// senderId) and the session read (profile.me.get) names no account id, so names come from what the person's role may already read
 // (the teacher's course students, the student's mentor candidates) and the caller's own id is learnt, never guessed.
 import type { Conversation, Message } from "@/client/messages";
 
