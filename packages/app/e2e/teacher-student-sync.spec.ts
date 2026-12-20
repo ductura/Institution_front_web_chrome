@@ -142,6 +142,13 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await expect(card).toContainText(quote);
     await card.getByRole("button", { name: studentText.reply, exact: true }).click();
     await card.getByRole("textbox", { name: studentText.replyLabel }).fill(answer);
+    if (mobile) {
+      const send = card.getByRole("button", { name: studentText.send, exact: true });
+      await expect.poll(() => send.evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.bottom - 3));
+      })).toBe(true);
+    }
     if (both) {
       const field = card.getByRole("textbox", { name: studentText.replyLabel });
       await field.press("Escape");
