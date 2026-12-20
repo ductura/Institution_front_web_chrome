@@ -13,18 +13,21 @@
   border-bottom: 1px solid var(--rule);
 }
 .overview[data-role-view="student"] {
-  background: var(--surface);
-  padding: clamp(16px, 3vw, 24px);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  --fg: var(--ink);
+  --note: var(--ink-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
   min-width: 0;
-  isolation: isolate;
-  overflow: hidden;
 }
-.heading { margin-bottom: 14px; }
-.heading span, .figure figcaption { color: var(--note); font-size: .875rem; }
-.heading h2, .overview h3, .stats dd { font-family: var(--ff-reading, Georgia, serif); font-weight: 550; line-height: 1.12; letter-spacing: -.025em; }
-.heading h2 { font-size: clamp(1.5rem, 5cqi, 2rem); margin: 6px 0 0; text-wrap: balance; }
+.heading h2 {
+  margin: 0;
+  font: 500 clamp(1.6rem, 5cqi, 2.25rem)/1.15 var(--ff-display, Georgia, serif);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.figure figcaption { color: var(--note); font-size: .875rem; }
+.overview h3, .stats dd { font-family: var(--ff-reading, Georgia, serif); font-weight: 550; line-height: 1.12; letter-spacing: -.025em; }
 .overview h3 { font-size: 1.55rem; margin: 18px 0; }
 .tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
 .overview a, .tools button, .picker button, .choice {
@@ -93,49 +96,55 @@
 }
 
 .overview .compact {
-  margin: 0;
-  padding: 12px 0 0;
-  border-bottom: 0;
-  gap: 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+  gap: 4px 16px;
 }
 .compact > div:first-child {
   display: flex;
   flex-wrap: wrap;
   gap: 3px 12px;
-  align-items: baseline;
+  align-items: center;
 }
-.compact time { margin: 0; }
-.actions { display: flex; align-items: stretch; gap: 8px; max-width: 100%; }
-.actions button {
+.compact strong { color: var(--fg); }
+.compact strong svg { color: var(--gold); }
+.compact time { margin: 0; color: var(--note); font-variant-numeric: tabular-nums; }
+.actions { display: flex; align-items: center; gap: 20px; max-width: 100%; }
+.actions button, .compact .actions a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  color: var(--fg);
+  gap: 6px;
   background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   min-height: 44px;
-  font: 550 .875rem/1.4 var(--ff-ui, system-ui);
+  font: 550 .875rem/1.35 var(--ff-ui, system-ui);
   cursor: pointer;
 }
-.actions button:is(:hover, [aria-expanded=true]) { border-color: var(--gold); }
-.actions button:focus-visible, .compact .tools a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.actions button { color: var(--fg); min-width: 52px; }
+.compact .actions a { color: var(--gold); width: auto; min-width: 0; text-align: left; }
+.compact .actions a:hover { background: transparent; text-decoration: underline; }
+.actions button:is(:hover, [aria-expanded=true]) { color: var(--gold); }
+.actions button:focus-visible, .compact a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .compact .tools[hidden] { display: none; }
-.compact .tools {
-  width: 100%;
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 4px;
+.compact .tools { margin: 0; width: 100%; justify-content: space-between; gap: 0 14px; }
+.compact .tools a {
+  justify-content: start; border: 0; border-radius: 0; background: transparent;
+  color: var(--fg); font: 500 .875rem/1.35 var(--ff-ui, system-ui);
+  text-align: left; text-decoration: underline; text-decoration-color: var(--rule); padding: 0;
 }
-.compact .tools a { justify-content: start; border: 0; text-align: left; padding: 6px 8px; }
-.compact .tools a:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--gold) 8%, transparent); }
-@container (max-width: 38rem) {
-  .actions { width: 100%; }
-  .compact .actions a { flex: 1; min-width: 0; width: auto; padding-inline: 8px; }
+.compact .tools a:is(:hover, :focus-visible) { color: var(--gold); text-decoration-color: currentColor; }
+.overview[data-role-view="student"] .session { background: transparent; padding: 0; border-radius: 0; }
+.overview[data-role-view="student"] .session a { border: 0; }
+@container (max-width: 39rem) {
+  .actions { width: 100%; justify-content: space-between; gap: 10px; }
+  .compact .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .compact .tools a:first-child { grid-column: 1 / -1; }
 }
-@container (max-width: 22rem) {
+@container (max-width: 18rem) {
   .actions .qualifier { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .compact .tools { grid-template-columns: minmax(0, 1fr); }
 }

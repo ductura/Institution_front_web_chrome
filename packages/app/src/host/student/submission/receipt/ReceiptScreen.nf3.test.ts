@@ -239,3 +239,12 @@ describe("the receipt of a work without a receipt", () => {
     expect(link(t.toWork).getAttribute("href")).toBe("/w");
   });
 });
+
+it("presents the signed receipt as labelled rows without a panel and keeps the PDF near the code", async () => {
+  const view = await render(screen({ code: "DK7M-TEST" }));
+  const section = view.querySelector('section[aria-labelledby="sb-h"]')!;
+  expect(section.matches(".panel")).toBe(false);
+  expect(section.querySelector("dl dt")?.textContent).toBe(t.code);
+  expect(section.querySelector("dl dd")?.textContent).toBe("DK7M-TEST");
+  expect(section.textContent!.indexOf(t.pdf)).toBeLessThan(section.textContent!.indexOf(t.fingerprintTitle));
+});

@@ -108,8 +108,7 @@ export default function SubmittedReceipt({ ports = SERVER, onSignIn, title, cour
       <SubmittedOverview role="student" revision={revision} submittedAt={screen.read.receipt.payload.requestedAt} replayHref={replay}
         sessions={matches && summary.kind === "ready" ? summary.summary.sessions.items : undefined}
         heading={<div className={styles.heading}>
-          <span>{course || "Predani rad"}</span>
-          <h2>{title || "Pregled predaje"}</h2>
+          <h2>{title || course || "Pregled predaje"}</h2>
         </div>}>
         <a href={screen.workHref}>Otvori rad</a>
         <a href={screen.workHref + "/podrijetlo-teksta"}>Podrijetlo teksta</a>

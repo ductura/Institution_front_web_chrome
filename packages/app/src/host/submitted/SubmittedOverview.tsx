@@ -70,13 +70,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
     </a>
   );
   const tools = (
-    <nav id={toolsId} className={s.tools} aria-label="Alati predanog rada" hidden={role === "student" && !expanded}
-      onKeyDown={event => {
-        if (event.key === "Escape" && expanded) {
-          setExpanded(false);
-          toggle.current?.focus();
-        }
-      }}>
+    <nav id={toolsId} className={s.tools} aria-label="Alati predanog rada" hidden={role === "student" && !expanded}>
       <a href={replayLink(replayHref, origin)}>{t.linkReplay} aktualnog rada</a>
       {children}
     </nav>
@@ -85,7 +79,13 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
   return (
     <section className={s.overview} aria-label="Pregled predanog rada" data-role-view={role}>
       {heading}
-      <div className={role === "student" ? replay.strip + " " + s.compact : replay.strip}>
+      <div className={role === "student" ? replay.strip + " " + s.compact : replay.strip}
+        onKeyDown={event => {
+          if (event.key === "Escape" && expanded) {
+            setExpanded(false);
+            toggle.current?.focus();
+          }
+        }}>
         <div><strong className={replay.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
           <time dateTime={submittedAt}>{region.dateTime(submittedAt)}</time>
         </div>
