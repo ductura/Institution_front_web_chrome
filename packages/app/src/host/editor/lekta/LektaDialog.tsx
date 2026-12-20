@@ -11,6 +11,7 @@ import { CoverDialog } from "@/components/editor/pages/CoverDialog";
 import { applyCover, coverDraftOf, readCover, sheetHasCover } from "@/components/editor/pages/cover-v4";
 import { fontText, numbersText, spacingText } from "@/components/editor/pages/format-text";
 import type { PageFormat } from "@/components/editor/pages/page-format";
+import { SectionPreview } from "../paged/SectionPreview";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { useSettledDoc } from "@/components/editor/use-editor-read";
 import type { RulesRead } from "../format-check/format-rules-port";
@@ -52,7 +53,7 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
       const done = applyCover(editor, draft);
       return done === "set" || done === "unchanged";
     }} onClose={back} />;
-  if (view === "format") return <PageFormatDialog format={format} onClose={back} />;
+  if (view === "format") return <PageFormatDialog format={format} onClose={back}><SectionPreview editor={editor} /></PageFormatDialog>;
 
   const row = (id: string, label: string, detail: string, run: () => void, disabled = false) => (
     <button type="button" className={styles.row} data-bare="" data-lekta={id} disabled={disabled} onClick={run}>
