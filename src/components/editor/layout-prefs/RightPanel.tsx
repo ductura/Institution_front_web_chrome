@@ -4,9 +4,9 @@ import { Button, Details, TabCount } from "@ductura/ui";
 import { useEditorState } from "@tiptap/react";
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
-import { currentHeading, numberedHeadings } from "@/editor";
 import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
+import { chapterAt } from "../chapter-at";
 import { useWorkspaceEditor } from "../experience/WorkspaceDocument";
 import styles from "../SidePanels.module.css";
 import { WORK_PANEL_ORDER } from "../experience/work-experience";
@@ -58,17 +58,15 @@ function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: 
   const chapter = useEditorState({ editor, selector: ({ editor: instance }) => {
     if (!instance || instance.isDestroyed) return null;
     const { doc, selection } = instance.state;
-    const headings = numberedHeadings(doc).filter(({ level }) => level === 2);
-    const index = currentHeading(headings, selection.from);
-    const heading = headings[index];
-    if (!heading) return null;
-    const end = headings[index + 1]?.pos ?? doc.content.size;
+    const scope = chapterAt(doc, selection.from);
+    if (!scope) return null;
     const lines: string[] = [];
-    doc.forEach((node, offset) => {
-      if (offset <= heading.pos || offset >= end || node.type.name !== "paragraph" || !node.textContent.trim()) return;
+    doc.nodesBetween(scope.from, scope.to, (node) => {
+      if (node.type.name !== "paragraph" || !node.textContent.trim()) return false;
       lines.push(node.textContent.trim().split(/(?<=[.!?])\s/u, 1)[0]!);
+      return false;
     });
-    return { title: `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`, lines };
+    return { title: scope.title, lines };
   } });
   const reported = useContextAlerts();
   // prune.js `ctxAlerts`: what the mentor wrote since the last look is counted by the panel itself, and shown first.
