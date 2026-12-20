@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { adoptStyle } from "./adopted-style";
-import { DEFAULT_VIEW, shellCss, shellRailPx, widthPx } from "./shell-model";
+import { DEFAULT_VIEW, shellCss, shellPanelWidth, shellRailWidth } from "./shell-model";
 
 /** A document with constructed stylesheets, as the browser has them (the test runs without a DOM). */
 function fakeDocument() {
@@ -31,7 +31,7 @@ describe("adoptStyle (WEB-CSP-INLINE-STIL)", () => {
   it("gives the shell's first view both panels at the narrow width, so the sheet keeps its true size", () => {
     const { doc, sheets } = fakeDocument();
     adoptStyle(shellCss(DEFAULT_VIEW), doc);
-    expect(sheets()[0]).toContain(`--rail-w: ${shellRailPx("narrow")}px`);
-    expect(sheets()[0]).toContain(`--panel-w: ${widthPx("panel", "narrow")}px`);
+    expect(sheets()[0]).toContain(`--rail-w: ${shellRailWidth("narrow")} `);
+    expect(sheets()[0]).toContain(`--panel-w: ${shellPanelWidth("narrow")} `);
   });
 });
