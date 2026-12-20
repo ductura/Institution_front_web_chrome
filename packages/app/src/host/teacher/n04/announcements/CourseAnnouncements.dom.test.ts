@@ -142,7 +142,7 @@ describe("Nova objava", () => {
     await type(field(host, "Tekst objave"), "Novi termin");
     await act(async () => button(host, "Pregled").click());
     const recipient = button(host, "Objavi").getAttribute("aria-describedby")!;
-    expect(document.getElementById(recipient)?.textContent).toBe("Seminar · Šalje se: Grupa B");
+    expect(document.getElementById(recipient)?.textContent).toBe("Seminar – Šalje se: Grupa B");
     expect(s.post).not.toHaveBeenCalled();
     await act(async () => button(host, "Natrag na uređivanje").click());
     expect(field(host, "Kome se šalje").value).toBe(G2);

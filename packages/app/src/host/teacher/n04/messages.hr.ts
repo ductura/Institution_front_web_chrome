@@ -61,7 +61,7 @@ export const courseStudentsMessages = {
   allowReturn: "Dopusti povratak",
   cancel: "Odustani",
   // DIZ-KARTICE-STUDENTI: the card's chevron, the removal and the return behind it.
-  actionsFor: (name: string): string => `Upis studenta: ${name}`,
+  actionsPrefix: "Upis studenta:",
   removedHeading: "Uklonjeni u ovoj sesiji",
   removeTitle: (name: string): string => `Ukloniti studenta ${name} iz kolegija?`,
   returnTitle: (name: string): string => `Dopustiti studentu ${name} povratak u kolegij?`,

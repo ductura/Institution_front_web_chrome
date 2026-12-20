@@ -341,3 +341,5 @@
   .shortcuts {font-size: .875rem}
   .shortcuts a {gap:5px}
 }
+
+.actionPrefix { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }

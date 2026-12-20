@@ -183,7 +183,7 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
         <div className={layout.shortcuts}>
           <a className={layout.back} href={appHref(base, `/nastavnik/moji-kolegiji/${encodeURIComponent(courseId)}`)}>Natrag na kolegij</a>
           <a className={layout.summary} href={appHref(base, aggregatePath(courseId))}>{text.aggregateLink}</a>
-          {announcements && <a className="btn" href={visibleGroup && typeof announcements === "function" ? "#objava-grupi" : "#nova-objava"}>{newAnnouncementText.open}{visibleGroup && typeof announcements === "function" ? " · " + visibleGroup : ""}</a>}
+          {announcements && <a className="btn" href={visibleGroup && typeof announcements === "function" ? "#objava-grupi" : "#nova-objava"}>{newAnnouncementText.open}{visibleGroup && typeof announcements === "function" ? " – " + visibleGroup : ""}</a>}
         </div>
       )}
       ready={(roster) => roster.students.length === 0 ? (
@@ -270,9 +270,10 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                         </label>
                       )}
                       {interactive ? (
-                        <button className={layout.toggle} type="button" aria-label={port.change ? text.actionsFor(name) : name}
-                          aria-describedby={`n04-state-${studentId}`} aria-expanded={expanded}
+                        <button className={layout.toggle} type="button"
+                          aria-expanded={expanded}
                           aria-controls={`n04-upis-${studentId}`} onClick={() => setManaging(expanded ? null : studentId)}>
+                          {port.change && <span className={layout.actionPrefix}>{text.actionsPrefix} </span>}
                           {identity}
                         </button>
                       ) : <div className={layout.staticRow}>{identity}</div>}
