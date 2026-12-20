@@ -5635,4 +5635,18 @@ export type MigrationOperations = {
     success: { status: 200; body: { "enabled": boolean; "changedAt": string | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "forbidden" | "unavailable";
   };
+  "work.imports.studio.get": {
+    params: { "documentId": string; "blockId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "importId": string; "packageHash": string; "blockId": string; "kind": "text" | "sketch" | "ink" | "model" | "code" | "image"; "hash": string; "exportedAt": string; "importedAt": string; "history": ({ "at": string; "hash": string; "timing": "recorded" | "file-mtime" | "estimated" | "sample" })[] | null }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "work.imports.studio.post": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "fileBase64": string; "packageHash": string };
+    success: { status: 200; body: { "importId": string; "packageHash": string; "acceptedIds": (string)[]; "skippedIds": (string)[]; "repeated": boolean }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "invalid_document" | "import_not_allowed" | "not_found" | "unavailable";
+  };
 };

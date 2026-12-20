@@ -40,6 +40,7 @@ function changesOf(histories: Histories): [number, Change][] {
     for (const e of history) {
       if (e.entry !== "change") continue;
       const at = byIndex.get(e.index) ?? { source: e.source, inserted: 0, removed: 0, blockIds: [],
+        ...(e.studio && { studio: e.studio }),
         ...(e.restore === undefined ? {} : { restore: e.restore }), ...(e.suggestion === undefined ? {} : { suggestion: e.suggestion }) };
       at.inserted += characters(e.inserted);
       at.removed += characters(e.removed);
@@ -63,9 +64,9 @@ export function marksOf(histories: Histories): VideoMark[] {
 /** A replacement shorter than this (the larger side, in characters) is a correction of typing, not a mark of its own. */
 export const REPLACE_MARK_CHARS = 3;
 
-export type RailMarkKind = "paste" | "delete" | "replace" | "restore" | "suggestion";
+export type RailMarkKind = "studio" | "paste" | "delete" | "replace" | "restore" | "suggestion";
 export type RailMark = ReplayAnnotation & { index: number; kind: RailMarkKind; chars: number; source: EvidenceSourceV2 };
-type AnnotatedChange = Pick<ReplayPlayerChange, "index" | "source" | "restore" | "suggestion">;
+type AnnotatedChange = Pick<ReplayPlayerChange, "index" | "source" | "studio" | "restore" | "suggestion">;
 
 /** Overlapping annotations remain reachable from either legend, including when the same step pasted or removed text. */
 export const hasRailKind = (mark: RailMark, kind: RailMarkKind): boolean =>
@@ -80,16 +81,18 @@ export function railMarksOf(histories: Histories, changes: readonly AnnotatedCha
   const own = new Map(marksOf(histories).map((mark) => [mark.index, mark] as const));
   const all = new Map(changesOf(histories));
   for (const change of changes) {
-    if (change.restore === undefined && change.suggestion === undefined) continue;
+    if (!change.studio && change.restore === undefined && change.suggestion === undefined) continue;
     const found = all.get(change.index) ?? { source: change.source, inserted: 0, removed: 0, blockIds: [] };
-    all.set(change.index, { ...found, ...(change.restore === undefined ? {} : { restore: change.restore }),
+    all.set(change.index, { ...found, ...(change.studio && { studio: change.studio }), ...(change.restore === undefined ? {} : { restore: change.restore }),
       ...(change.suggestion === undefined ? {} : { suggestion: change.suggestion }) });
   }
   const marks: RailMark[] = [];
   for (const [index, c] of [...all].sort((a, b) => a[0] - b[0])) {
     const mark = own.get(index);
     const annotation = { ...(c.restore === undefined ? {} : { restore: c.restore }), ...(c.suggestion === undefined ? {} : { suggestion: c.suggestion }) };
-    if (mark !== undefined) marks.push({ index, kind: mark.kind, chars: mark.chars, source: mark.source, ...annotation });
+    if (c.studio === "continuation") continue;
+    if (c.studio) marks.push({ index, kind: "studio", studio: c.studio, source: c.source, chars: c.inserted });
+    else if (mark !== undefined) marks.push({ index, kind: mark.kind, chars: mark.chars, source: mark.source, ...annotation });
     else if (!pasted(c.source) && c.removed > 0 && c.inserted > 0 && Math.max(c.removed, c.inserted) >= REPLACE_MARK_CHARS)
       marks.push({ index, kind: "replace", chars: Math.max(c.removed, c.inserted), source: c.source, ...annotation });
     else if (c.restore !== undefined || c.suggestion !== undefined)
@@ -172,7 +175,7 @@ export const markPercent = (steps: readonly number[], index: number): number | n
  * changes `first` to `last`; `apart` says it is in another paragraph than the piece before it. Nothing says who wrote it.
  */
 export type SessionPiece =
-  | { kind: "text" | "paste" | "delete"; text: string; first: number; last: number; apart: boolean; ends: [index: number, end: number][] }
+  | { kind: "studio" | "text" | "paste" | "delete"; text: string; first: number; last: number; apart: boolean; ends: [index: number, end: number][] }
   | { kind: "gap"; gap: ReplayGap; first: number; last: number; apart: boolean };
 
 /**
@@ -197,14 +200,14 @@ export function cutAt(piece: Extract<SessionPiece, { ends: unknown }>, n: number
 export function sessionPieces(
   histories: Histories, gaps: readonly { gap: ReplayGap; beforeIndex: number }[], first: number, last: number,
 ): SessionPiece[] {
-  const parts: { index: number; order: number; block: string; kind: "text" | "paste" | "delete"; text: string }[] = [];
+  const parts: { index: number; order: number; block: string; kind: "studio" | "text" | "paste" | "delete"; text: string }[] = [];
   for (const [block, history] of histories) {
     for (const e of history) {
       if (e.entry !== "change" || e.index < first || e.index > last) continue;
       const removed = e.removed.replace(/\s+/g, " ");
       const inserted = e.inserted.replace(/\s+/g, " ");
       if (removed.trim() !== "") parts.push({ index: e.index, order: 0, block, kind: "delete", text: removed });
-      if (inserted !== "") parts.push({ index: e.index, order: 1, block, kind: pasted(e.source) ? "paste" : "text", text: inserted });
+      if (inserted !== "") parts.push({ index: e.index, order: 1, block, kind: e.studio ? "studio" : pasted(e.source) ? "paste" : "text", text: inserted });
     }
   }
   parts.sort((a, b) => a.index - b.index || a.order - b.order);
@@ -220,7 +223,7 @@ export function sessionPieces(
     const apart = block !== null && block !== p.block;
     const before = pieces[pieces.length - 1];
     // A paste is never joined to its neighbour: each piece is one logged paste, so a mark on it speaks of that change alone.
-    if (before !== undefined && before.kind === p.kind && p.kind !== "paste" && !apart) {
+    if (before !== undefined && before.kind === p.kind && p.kind !== "paste" && p.kind !== "studio" && !apart) {
       // One space where two would meet, so the ends stay true to the text.
       before.text += before.text.endsWith(" ") && p.text.startsWith(" ") ? p.text.slice(1) : p.text;
       before.last = p.index;

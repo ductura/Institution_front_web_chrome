@@ -48,7 +48,7 @@ const PUBLIC_NAMES = [
     // a stored document put in place is not text the author entered (ORIG-VRSTA-WEB)
     "isStoredLoad",
     // the marks of a change, kept by the transaction's identity, not as a meta (ORIG-REGISTAR-WEB)
-    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "isCitationForm",
+    "aiTransferOfTransaction", "asAiTransfer", "asCitationForm", "asFindReplace", "asStudioImport", "isCitationForm",
     "isFindReplaceTransaction",
 ];
 
