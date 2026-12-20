@@ -357,3 +357,12 @@
 .printList strong { font-size: .86rem; font-weight: 550; color: var(--active); }
 .printList blockquote { margin: 6px 0; color: var(--subtle); font: italic 400 1rem/1.45 "Ductura Display", Georgia, serif; }
 .printList p { margin: 5px 0 0; color: var(--fg); font: 400 .925rem/1.45 "Ductura UI", sans-serif; }
+
+@media (min-width: 921px) {
+  .toolsBody [data-along] { display: grid; justify-items: center; text-align: center; gap: 4px; }
+  .toolsBody [data-along] > [role=group] { width: fit-content; max-width: 100%; }
+}
+.printList p > b { font-weight: 600; color: var(--active); }
+.printList p[data-author="student"] > b { color: #81cdb4; }
+:global([data-theme=light]) .printList p[data-author="student"] > b { color: #216952; }
+.printList p[data-author] { white-space: pre-wrap; overflow-wrap: anywhere; }

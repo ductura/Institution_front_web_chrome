@@ -157,6 +157,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
       {documentId && !preview && <SharedPlan submittedRevision={submitted ? revision : null} contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
       {preview && note && <OglInfoBox title="Poruka uz plan">{note}</OglInfoBox>}
       {!rows.length && <OglEmpty>Nema odabranih zadataka.</OglEmpty>}
+      {!preview && rows.length > 0 && <h3 className={plan.draftHeading}>Nacrt uputa za studenta</h3>}
       {rows.map((row, i) => <div key={row.id} className={plan.task} data-kind={row.category}>
         <OglIcon name="CircleDashed" />
         <div className={plan.body}>

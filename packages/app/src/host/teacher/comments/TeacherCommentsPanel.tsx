@@ -475,7 +475,7 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
               <li key={entry.id} className={printStyles.entry}>
                 <strong>{entry.label}</strong>
                 <blockquote>{entry.quote}</blockquote>
-                {entry.messages.map(({ id, text }) => <p key={id}>{text}</p>)}
+                {entry.messages.map(({ id, author, role, body }) => <p key={id} data-author={role}><b>{author}: </b>{body}</p>)}
               </li>
             ))}
           </ol>
