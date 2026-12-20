@@ -30,6 +30,10 @@ export const courseStudentsMessages = {
   csvGroup: "Grupa",
   csvSubmitted: "Predano",
   csvFileFallback: "popis studenata",
+  // NTE-KLG-1B: the last activity and the graded count per student.
+  lastActivity: (when: string): string => `Zadnja aktivnost: ${when}`,
+  noActivity: "Zadnja aktivnost: još nema",
+  gradedOf: (graded: number, submitted: number): string => `Ocijenjeno ${graded} od ${submitted}`,
   loading: "Učitavanje popisa studenata…",
   unavailable: "Popis studenata trenutačno nije dostupan. Pokušajte ponovno.",
   retry: "Pokušaj ponovno",
