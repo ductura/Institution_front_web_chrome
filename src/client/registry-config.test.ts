@@ -39,7 +39,7 @@ const GREEN_TOKEN = "GH_TOKEN: ${{ github.token }}";
 const MOBILE = ".github/workflows/browserstack.yml";
 const MOBILE_ENV = [
   GREEN_TOKEN,
-  "STAGING_URL: ${{ inputs.device != 'iphone-notifications' && inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}",
+  "STAGING_URL: ${{ inputs.device != 'iphone-teacher' && inputs.device != 'iphone-notifications' && inputs.device != 'iphone-replay' && inputs.device != 'iphone-editor' && inputs.device != 'samsung-editor' && secrets.STAGING_URL || '' }}",
   "BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}",
   "BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}",
 ];
