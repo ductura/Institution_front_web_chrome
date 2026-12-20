@@ -3,6 +3,7 @@
 import { Button, DataTable, Details, Skeleton, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useMemo, useState } from "react";
 
+import { useRegion } from "../../../settings/region/use-region";
 import { WorkPanel } from "../../n07/WorkPage";
 import { rhythmMessages as t } from "./messages.hr";
 import { gapsText, rowsOf, visibleRows, type RhythmRow, type RhythmState } from "./model";
@@ -38,8 +39,9 @@ const COLUMNS: readonly DataTableColumn<RhythmRow>[] = [
 ];
 
 export function RhythmView({ state, onRetry }: { state: RhythmState; onRetry: () => void }) {
+  const region = useRegion("hr");
   const [pages, setPages] = useState(1);
-  const rows = useMemo(() => (state.kind === "ready" ? rowsOf(state.bursts) : []), [state]);
+  const rows = useMemo(() => (state.kind === "ready" ? rowsOf(state.bursts, region) : []), [state, region]);
   const shown = visibleRows(rows, pages);
   return (
     <WorkPanel id="rhythm-h" title={t.title} level={2} busy={state.kind === "loading"}>

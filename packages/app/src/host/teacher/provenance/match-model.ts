@@ -1,6 +1,6 @@
 // The pure part of the assistant match (PIL-P1-PODUDARANJE-KARTA; WEB-1230; P-1 rule 13). No verdict, no score:
 // the share is the server's own percent and the rows follow the server's order.
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 import { matchText as t } from "./match-messages.hr";
 import type { OriginBasis } from "./origin";
@@ -62,14 +62,14 @@ export function explainedCount(findings: readonly MatchFinding[]): { readonly ex
 }
 
 /** One row per finding, in the server's order, never sorted or counted by size. */
-export function matchRows(findings: readonly MatchFinding[]): readonly MatchRow[] {
+export function matchRows(findings: readonly MatchFinding[], stamp: Stamp = DEFAULT_STAMP): readonly MatchRow[] {
   return findings.map((f, index) => ({
     // The schema does not make (segmentRef, messageId) unique; the position keeps the key unique.
     key: `${index}:${f.segmentRef}:${f.messageId}`,
     words: t.words(f.runWords),
-    recorded: formatDateTimeHr(f.recordedAt),
-    attached: formatDateTimeHr(f.attachedAt),
+    recorded: stamp.dateTime(f.recordedAt),
+    attached: stamp.dateTime(f.attachedAt),
     explained: f.explanation != null,
-    explanation: f.explanation == null ? t.noExplanation : `${f.explanation.text} (${t.writtenAt(formatDateTimeHr(f.explanation.writtenAt))})`,
+    explanation: f.explanation == null ? t.noExplanation : `${f.explanation.text} (${t.writtenAt(stamp.dateTime(f.explanation.writtenAt))})`,
   }));
 }

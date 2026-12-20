@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { RevisionRequest } from "@/client/revision-requests";
 import { zagrebWall } from "@/lib/i18n/zagreb";
 import { watchReviewUpdates } from "@/components/review-updates";
+import { useRegion } from "../../settings/region/use-region";
 import { isSubmitted, revisionDueText, type Facts, type RevisionDue } from "../n06/model";
 import { readFrame, readRevisionDue } from "../n06/read";
 import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toast";
@@ -54,6 +55,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
   /** The frame places the button in the heading actions and the banner under the heading, as the prototype does. */
   children: (slots: RevisionSlots) => ReactNode;
 }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<Read>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [draft, setDraft] = useState<RevisionDraft | null>(null);
@@ -136,7 +138,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
       {banner !== null && (
         <div className={`banner ${styles.review}`}>
           <p role="status"><b>{banner.head}</b></p>
-          {due && <p className="meta">{revisionDueText(due)}</p>}
+          {due && <p className="meta">{revisionDueText(due, region)}</p>}
           {request?.anchor?.quote && <details>
             <summary>{t.excerpt}</summary>
             <blockquote>{request.anchor.quote}</blockquote>

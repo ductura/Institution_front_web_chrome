@@ -4,7 +4,7 @@
 // when the read does not give them they are shown as such ("nedostupno"), never guessed. No network call here.
 import type { CardRole } from "../assignment-card/model";
 import { compareHr } from "../../../../../editor-core/src/document/text/compare-hr";
-import { formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { deadlineOf, whenHr, type Extension } from "../assignment-facts/model";
 import type { FollowUpStudent } from "../assignment-facts/read";
 import { n17Messages as text } from "./messages.hr";
@@ -82,9 +82,9 @@ export function stateText(row: N17Row): string {
 }
 
 /** NZ-10: "5. 11. 2026. u 21:14, verzija 2", in the short form of the prototype; "nema" when not submitted. */
-export function timeText(row: N17Row): string {
+export function timeText(row: N17Row, stamp: Stamp = DEFAULT_STAMP): string {
   if (!row.submitted || row.requestedMinute === null) return text.none;
-  const when = whenHr(row.requestedMinute) ?? formatDateTimeHr(row.requestedMinute);
+  const when = whenHr(row.requestedMinute) ?? stamp.dateTime(row.requestedMinute);
   return typeof row.version === "number" && Number.isInteger(row.version) && row.version > 0 ? `${when}, ${text.version(row.version)}` : when;
 }
 

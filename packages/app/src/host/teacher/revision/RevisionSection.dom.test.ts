@@ -79,7 +79,7 @@ describe("doradaBanner of an open request", () => {
   it("F4-NAS-R16: names the deadline of the work's open return next to the request; none without a return", async () => {
     frame.due = { round: 1, dueAt: "2026-11-20T22:59:00.000Z" };
     await show(portWith(() => [request("open")], async () => "ok").port);
-    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+    expect(host!.querySelector(".banner")!.textContent).toContain("Zatražena dorada, rok 20.11.2026. u 23:59");
     act(() => root?.unmount()); host?.remove();
     frame.due = { round: 1, dueAt: null };
     await show(portWith(() => [request("open")], async () => "ok").port);
