@@ -10,7 +10,6 @@ import { homeText } from "../src/host/student/home/messages.hr";
 import { WCAG_TAGS } from "./a11y/check";
 import { generatedDefaults } from "./fixtures/contract-api";
 import { localCopies } from "./fixtures/local-copies";
-import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
 const t = homeText.offline;
@@ -84,7 +83,9 @@ async function firstVisit(context: BrowserContext, commits: Phase[]) {
   // Again under the worker, so the editor's files are kept too.
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
-  await skipGuide(page);
+  // The configured storage state already dismisses onboarding. Verify it directly
+  // instead of waiting five seconds for an absent button on each visit.
+  await expect(page.getByRole("dialog")).toBeHidden();
   await editor(page).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Ogledna prva rečenica.");
@@ -120,7 +121,7 @@ test("closed, offline, opened: the desk lists the work opened here, she writes o
   await list.getByRole("link", { name: t.openName.replace("{title}", TITLE) }).click();
   await expect(editor(cold)).toBeVisible({ timeout: 20_000 });
   await expect(editor(cold)).toContainText("Ogledna prva rečenica.");
-  await skipGuide(cold);
+  await expect(cold.getByRole("dialog")).toBeHidden();
   await editor(cold).click();
   await cold.keyboard.press("End");
   await cold.keyboard.type(" Ogledna rečenica bez mreže.");
