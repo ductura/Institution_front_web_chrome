@@ -6,7 +6,13 @@
 @media screen {
   .paper:global(.sheet):not([data-paged]) { --ff-manuscript: Newsreader, Georgia, serif; }
   .frame[data-focus="true"] { --work-paper-width: var(--work-focus-paper-width); }
-  .frame :global(main):has(> .paper:not([data-paged])) { padding: 0 var(--work-stage-padding); }
+  /* Use the same screen area before the A4 engine measures the page. Print
+     and the faculty's margins inside the sheet keep their own geometry. */
+  .frame :global(main):has(> .paper) { padding: 0 var(--work-stage-padding); }
+  .frame :global([data-work-scroll]) > .paper[data-paged] {
+    max-width: var(--work-paper-width);
+    margin-inline: auto;
+  }
   .frame :global([data-work-scroll]):has(> .paper:not([data-paged])) {
     container-type: inline-size;
     overscroll-behavior: contain;
@@ -182,7 +188,7 @@
 /* The defaults follow the sample at desktop and tablet widths. A reader's
    explicit width presets keep their fixed dimensions. */
 @media screen {
-  .frame.autoColumns:has(.paper:not([data-paged])) {
+  .frame.autoColumns:has(.paper) {
     --rail-w: var(--work-rail-width) !important;
     --panel-w: var(--work-panel-width) !important;
   }

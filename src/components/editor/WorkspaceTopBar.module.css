@@ -294,6 +294,10 @@
   .one .group, .one .acts { gap: 5px; }
 }
 @media (max-width: 430px) {
+  .one:has([data-student-replay="work"]) .brand .wordmark { font-size: 1.32rem; }
+  .one:has([data-mentor-switch][aria-pressed]) .brand .wordmark { display: none; }
+}
+@media (max-width: 389px) {
   .one:has([data-student-replay="work"]) .brand .wordmark { display: none; }
 }
 @media (max-width: 359px) {

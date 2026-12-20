@@ -17,13 +17,20 @@ import { SubmittedWork } from "./SubmittedWork";
 import { submittedWorkHr } from "./submitted-work.messages.hr";
 
 /** The receipt's snapshot supplies the outline; this workspace never opens a writing journal. */
-export function SubmittedWorkWorkspace({ assignmentId, documentId, revision, banner, status, ...frame }: Omit<ComponentProps<typeof StudentWorkFrame>, "children" | "readOnly" | "toolbarIntro" | "status"> & {
+type SubmittedProps = Omit<ComponentProps<typeof StudentWorkFrame>, "children" | "readOnly" | "toolbarIntro" | "status"> & {
   assignmentId: string;
   documentId: string | undefined;
   revision: number | undefined;
   banner: ReactNode;
   status: ReactNode | ((words: number | null) => ReactNode);
-}) {
+};
+
+export function SubmittedWorkWorkspace(props: SubmittedProps) {
+  // A new receipt must not inherit the previous text, word count or preview while it loads.
+  return <ReceiptWorkspace key={JSON.stringify([props.assignmentId, props.documentId, props.revision])} {...props} />;
+}
+
+function ReceiptWorkspace({ assignmentId, documentId, revision, banner, status, ...frame }: SubmittedProps) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [words, setWords] = useState<number | null>(null);
   useSubmittedMentorPreview(words === null ? undefined : documentId, revision);

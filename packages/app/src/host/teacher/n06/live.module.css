@@ -22,6 +22,10 @@
   .live .stamp > svg { display: none; }
   .live header[data-teacher-live] button[data-student-switch] { display: inline-flex; }
 }
+@media (min-width: 390px) and (max-width: 430px) {
+  .live header[data-teacher-live] .stamp > svg { display: block; }
+  .live .stamp > span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
 @media (max-width: 380px) {
   .live .stamp { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 }
