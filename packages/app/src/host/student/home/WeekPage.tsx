@@ -13,13 +13,17 @@ import { useHost } from "../../context";
 import type { Base } from "../../../bases";
 import { useHomeClock } from "./clock";
 import { rowClock } from "./format";
-import { flatRows, rowRoute, type TaskRow } from "./model";
+import { flatRows, rowRoute, withRevisions, type TaskRow } from "./model";
+import { readReturns } from "./next-read";
+import { readSubmitted, type CoursesCall } from "../courses/read";
 import { homeText as t } from "./messages.hr";
 import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
 import { TasksSkeleton } from "./TasksDesk";
 import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
-import { SegmentedControl } from "@ductura/ui";
+import { ListControls, SegmentedControl } from "@ductura/ui";
+import { useDefaultedState } from "../../settings/views/use-default-state";
+import { useViewDefaults } from "../../settings/views/use-view-defaults";
 import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
 
@@ -43,6 +47,15 @@ export function itemsByDay(days: readonly string[], rows: readonly TaskRow[], pl
     deadlines.sort((a, b) => Date.parse(a.row.dueAt) - Date.parse(b.row.dueAt));
   }
   return [...buckets.values()];
+}
+
+/** DIZ-POPISI-KONTROLE: without submitted works and finished steps, unless what is done is shown. */
+export function withoutDone(rows: readonly TaskRow[], plans: ReadonlyMap<string, readonly Step[]>, completed: boolean) {
+  if (completed) return { rows, plans };
+  return {
+    rows: rows.filter((row) => row.kind !== "predano"),
+    plans: new Map([...plans].map(([id, steps]) => [id, steps.filter((step) => !step.done)] as const)),
+  };
 }
 
 /**
@@ -91,10 +104,15 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
             return (
               <li key={row.id} className={styles.item}>
                 <span className={styles.course}>{row.course}</span>
-                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}{row.revision ? ` · ${t.next.revise}` : null}</a>
                 <span className={styles.meta}>
                   {clock === null ? null : <span>{w.deadlineAt.replace("{time}", clock.time)}</span>}
                   {row.kind === "predano" ? <span>{w.submitted}</span> : null}
+                  {row.revision && row.submitted ? (
+                    <a href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={`${t.previousReceipt} · ${row.title}`}>
+                      {t.previousReceipt}
+                    </a>
+                  ) : null}
                   {passed ? <span>{w.passed}</span> : null}
                   {row.unknown === true ? <span>{w.stateUnknown}</span> : null}
                 </span>
@@ -114,7 +132,7 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
                 <span>{step.text}</span>
               </label>
               <span className={styles.course}>{row.course}</span>
-              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}{row.revision ? ` · ${t.next.revise}` : null}</a>
             </li>
           ))}
         </ul>
@@ -128,15 +146,20 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
  * FUN-MOJ-TJEDAN: the week by day, Monday to Sunday: the deadlines due on each day and the steps of Moj plan the
  * student set for it. The plan never moves a deadline; finished steps say nothing of the submission.
  */
-export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
+export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[]; now: number; base: Base }) {
   const todayDay = zagrebDayOf(now) ?? "1970-01-01";
   const [start, setStart] = useReturnState("week:start", () => weekStart(todayDay));
-  const [monthly, setMonthly] = useReturnState("week:monthly", false);
+  // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: the month view and the hidden-done switch start from the person's default views.
+  const views = useViewDefaults(null);
+  const [monthly, setMonthly] = useDefaultedState("week:monthly", views.calendar.effective === "mjesec");
   const [selected, select] = useReturnState("week:selected", todayDay);
   useReturnScroll();
   const thisWeek = weekStart(todayDay);
   const days = useMemo(() => weekDays(start), [start]);
-  const { plans, unsaved, toggle } = usePlans(rows);
+  const { plans: allPlans, unsaved, toggle } = usePlans(allRows);
+  // DIZ-POPISI-KONTROLE: hiding what is done leaves out submitted works and finished steps, in both views.
+  const [completed, setCompleted] = useDefaultedState("week:completed", views.showCompleted.value);
+  const { rows, plans } = useMemo(() => withoutDone(allRows, allPlans, completed), [allRows, allPlans, completed]);
   const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
   const heading = useRef<HTMLHeadingElement>(null);
   const nextDay = useMemo(() => {
@@ -156,13 +179,16 @@ export function WeekDesk({ rows, now, base }: { rows: readonly TaskRow[]; now: n
   const title = w.weekOf.replace("{title}", weekTitle(start));
   return (
     <section className={styles.desk} aria-label={w.heading}>
-      <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
-        options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
-        onChange={(mode) => {
-          if (mode === "month") select(weekStart(selected) === start ? selected : start);
-          else setStart(weekStart(selected));
-          setMonthly(mode === "month");
-        }} />
+      <ListControls label={w.listControls} className={styles.controls}
+        completed={{ label: w.showCompleted, checked: completed, onChange: setCompleted }}>
+        <SegmentedControl slide label="Prikaz rokova" value={monthly ? "month" : "week"}
+          options={[{ value: "week", label: "Tjedan" }, { value: "month", label: "Kalendar" }]}
+          onChange={(mode) => {
+            if (mode === "month") select(weekStart(selected) === start ? selected : start);
+            else setStart(weekStart(selected));
+            setMonthly(mode === "month");
+          }} />
+      </ListControls>
       {monthly ? (
         <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
           now={now} base={base} toggle={toggle} unsaved={unsaved} />
@@ -292,20 +318,37 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
   );
 }
 
-/** Student: "Moj tjedan". The same read of the student's works as "Moji zadaci"; no call of its own. */
+/** Read submission times only if a return must be compared with a recorded submission. */
+export async function revisionWeekRows(read: Extract<WorksRead, { kind: "ready" }>, rows: TaskRow[]) {
+  if (!read.states || !rows.length) return rows;
+  const returns = await readReturns();
+  if (!returns?.size) return rows;
+  if (!rows.some(row => row.kind === "predano" && returns.has(row.id.toLowerCase()))) return withRevisions(rows, returns);
+  const submitted = await readSubmitted(createApi() as unknown as CoursesCall, read.states);
+  return withRevisions(flatRows(read.courses, read.states, { submitted, extensions: new Map() }), returns);
+}
+
+/** Student: "Moj tjedan". Show the regular schedule even if the optional revision read fails. */
 export function WeekPage() {
   const { base } = useHost();
   // Refreshed while the page stays open, so a passed deadline, "Danas" and "Ovaj tjedan" follow the clock.
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
+  const [rows, setRows] = useState<TaskRow[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => { if (live) setRead(result); });
+    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
+      if (!live) return;
+      setRead(result);
+      if (result.kind !== "ready") return;
+      const initial = flatRows(result.courses, result.states);
+      setRows(initial);
+      void revisionWeekRows(result, initial).then(updated => { if (live) setRows(updated); }).catch(() => undefined);
+    });
     return () => { live = false; };
   }, [attempt]);
-  const rows = useMemo(() => (read !== null && read.kind === "ready" ? flatRows(read.courses, read.states) : []), [read]);
 
   let body;
   if (read === null || now === null) body = <TasksSkeleton label={t.loading} />;

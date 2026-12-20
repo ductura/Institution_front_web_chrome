@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 import { ReturnContext } from "../../shared/return-state";
-import { WeekDesk } from "./WeekPage";
+import { revisionWeekRows, WeekDesk, withoutDone } from "./WeekPage";
 import { installFakePlanServer, settlePlans, type FakePlanServer } from "./plan-fake.test-support";
 import { setPlanClient } from "./plan-store";
-import type { TaskRow } from "./model";
+import { flatRows, type TaskRow } from "./model";
+import * as nextRead from "./next-read";
+import * as courseRead from "../courses/read";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | undefined;
@@ -285,4 +287,91 @@ it("skips empty weeks to the earliest step, then the next Zagreb deadline", asyn
 it("does not offer a jump with only past or invalid dates", async () => {
   const host = await mount([row(A, "Esej", "2026-12-03T10:00:00Z"), row(B, "Drugi rad", "invalid")]);
   expect(host.textContent).not.toContain("Preskoči na");
+});
+
+describe("withoutDone (DIZ-POPISI-KONTROLE)", () => {
+  const done = row(B, "Probni rad", "2026-12-18T10:00:00.000Z", { kind: "predano" });
+  const open = row(A, "Probni esej", "2026-12-17T22:59:00.000Z");
+  const steps = new Map([[A, [{ id: "s1", text: "Prvi korak", day: "2026-12-16", done: true }, { id: "s2", text: "Drugi korak", day: "2026-12-16", done: false }]]]) as never;
+
+  it("keeps everything while what is done is shown", () => {
+    const kept = withoutDone([open, done], steps, true);
+    expect(kept.rows).toHaveLength(2);
+    expect(kept.plans).toBe(steps);
+  });
+
+  it("leaves out submitted works and finished steps when hidden", () => {
+    const kept = withoutDone([open, done], steps, false);
+    expect(kept.rows.map((r) => r.id)).toEqual([A]);
+    expect(kept.plans.get(A)?.map((s) => s.id)).toEqual(["s2"]);
+  });
+});
+
+describe("revision deadlines", () => {
+  const read = {
+    kind: "ready" as const, states: new Map([[A, "submitted" as const]]),
+    courses: [{ id: B, name: "Kolegij", assignments: [
+      { id: A, title: "Probni esej", noticeFirst: false, dueAt: "2026-12-14T11:00:00Z" },
+    ] }],
+  };
+  const initial = flatRows(read.courses, read.states);
+  const returned = { createdAt: "2026-12-15T10:00:00Z", dueAt: "2026-12-16T23:15:00Z" };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("uses the Zagreb revision day in both views and keeps the previous receipt separately", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([[A, returned]]));
+    vi.spyOn(courseRead, "readSubmitted").mockResolvedValue(new Map([
+      [A, { submittedAt: "2026-12-14T09:00:00Z", afterDeadline: false }],
+    ]));
+    const list = await revisionWeekRows(read, initial);
+    expect(withoutDone(list, new Map(), false).rows).toHaveLength(1);
+    const host = await mount(list);
+    expect(day(host, "Ponedjeljak").textContent).not.toContain("Probni esej");
+    const check = (scope: Element) => {
+      expect(scope.textContent).toContain("do 00:15");
+      const links = [...scope.querySelectorAll("a")];
+      expect(links[0]?.textContent).toContain("Nastavi doradu");
+      const work = "/aplikacija/student/radni-prostor/" + A;
+      expect(links.map(a => a.getAttribute("href"))).toEqual([work, work + "/predaja/potvrda"]);
+    };
+    check(day(host, "Četvrtak"));
+    await click(button(host, "Kalendar"));
+    await click(host.querySelector('button[aria-label*="17. prosinca"]'));
+    check(host.querySelector("#month-agenda")!);
+  });
+
+  it("keeps a resubmitted work closed and does not infer a revision from missing times", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([[A, returned]]));
+    const times = vi.spyOn(courseRead, "readSubmitted").mockResolvedValueOnce(new Map([
+      [A, { submittedAt: "2026-12-15T11:00:00Z", afterDeadline: true }],
+    ])).mockResolvedValue(new Map());
+    for (let i = 0; i < 2; i++) {
+      const list = await revisionWeekRows(read, initial);
+      expect(list[0]?.kind).toBe("predano");
+      expect(list[0]?.dueAt).toBe(initial[0]?.dueAt);
+    }
+    expect(times).toHaveBeenCalledTimes(2);
+  });
+
+  it("retains planned dates without inventing a deadline for an undated revision", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([[A, { ...returned, dueAt: null }]]));
+    const times = vi.spyOn(courseRead, "readSubmitted");
+    const states = new Map([[A, "in_progress" as const]]);
+    const list = await revisionWeekRows({ ...read, states }, flatRows(read.courses, states));
+    server.seed(A, [{ id: "s1", text: "Provjeriti izvore", done: false, day: "2026-12-17" }]);
+    const host = await mount(list);
+    expect(times).not.toHaveBeenCalled();
+    expect(day(host, "Ponedjeljak").textContent).not.toContain("Probni esej");
+    const step = day(host, "Četvrtak");
+    expect(step.textContent).toContain("Provjeriti izvore");
+    expect(step.querySelector("a")?.textContent).toContain("Nastavi doradu");
+    expect(step.querySelector("a")?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/" + A);
+  });
+
+  it("skips submission times if the revision service is unavailable", async () => {
+    vi.spyOn(nextRead, "readReturns").mockResolvedValue(null);
+    const times = vi.spyOn(courseRead, "readSubmitted");
+    expect(await revisionWeekRows(read, initial)).toBe(initial);
+    expect(times).not.toHaveBeenCalled();
+  });
 });

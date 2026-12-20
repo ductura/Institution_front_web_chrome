@@ -2,9 +2,9 @@
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
+import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn, pinReplay } from "../n09/entry";
-import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,10 +22,11 @@ import { BrandMark, Icon } from "./StudioIcons";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
-import { PlanContext } from "./PlanContext";
+import { PlanContext, usePlanChoices } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
 import { studioReturn } from "./StudioReplay";
+import { focusGrading, gradingTarget } from "./grading-keys";
 import type { N11Version } from "../n11/model";
 import MarginMap from "./MarginMap";
 import s from "./studio.module.css";
@@ -48,7 +49,7 @@ type Props = StudioSlots & {
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
 };
 
-type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts";
+type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
@@ -60,6 +61,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const panel = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | "versions" | null>(null);
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
+  const [showSubmission, setShowSubmission] = useState(() => typeof window !== "undefined" &&
+    window.location.hash === "#odabrana-sesija" && new URLSearchParams(window.location.search).has("sesija"));
   const [collapsed, setCollapsed] = useState(false);
   const [host, setHost] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -74,20 +77,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   // The reader can open a live draft while a receipt for an earlier submission still exists.
   const replayRevision = studioEdition === "live" ? undefined : studioEdition ?? receipt?.version;
   const separate = receipt && typeof studioEdition === "number" && studioEdition !== receipt.version;
-  const open = placed.filter(({ thread }) => thread.state !== "resolved" && thread.comments[0]?.body?.trim());
-  // A finished defence stays readable as a discussion. Include it only by explicit choice.
-  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread]));
-  const included = (number: number) => {
-    const thread = byNumber.get(number);
-    return thread ? choices.get(thread.id) ?? (thread.comments[0]?.role === "teacher" && !defenceRound(thread)?.closed) : false;
-  };
-  const plan = open.filter(({ thread }) => included(thread.number));
-  const omitCreated = (id: string) => setChoices(list => new Map(list).set(id, false));
-  const toggle = (number: number) => {
-    const thread = byNumber.get(number);
-    if (thread) setChoices(list => new Map(list).set(thread.id, !included(number)));
-  };
+  const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
   const cameBack = useRef(false);
   const [replayParagraph, setReplayParagraph] = useState("");
   useEffect(() => {
@@ -110,11 +100,17 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       } else if (event.key === "Escape") {
         if (drawer) hide();
         else { setPreview(false); setFocus(false); }
+      } else {
+        // NTE-UPU-2: Alt+K the criteria marks, Alt+G the working grade.
+        const target = gradingTarget(event);
+        if (!target) return;
+        event.preventDefault();
+        reveal(target);
       }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [drawer]);
+  }, [drawer, narrow]);
 
   useEffect(() => {
     if (!narrow) hide();
@@ -122,6 +118,14 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
+    if (tool === "criteria" || tool === "grade") {
+      close();
+      setFocus(false);
+      setPreview(false);
+      if (narrow) setDrawer("right");
+      requestAnimationFrame(() => focusGrading(root.current ?? document, tool));
+      return;
+    }
     if (tool === "studio" && !studioAvailable) return setDialog("native");
     if (tool === "studio" || tool === "appearance" || tool === "search") return setDialog(tool);
     close();
@@ -190,6 +194,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     <button aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
   </div>;
   const reading = focus || preview;
+  const confirmed = readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version
+    ? receipt : null;
   const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
@@ -253,15 +259,26 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {preview && <p className={s.notice}>Prikaz teksta bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.</p>}
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
             <div ref={manuscript}>
-              <StudioPaper context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
-                {!reading && readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version &&
-                  <SubmittedOverview key={documentId + ":" + receipt.version} role="teacher" revision={receipt.version} submittedAt={receipt.submittedAt}
-                    sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
-                    <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
-                    <a href={workHref + "/usporedba"}>Usporedi verzije</a>
-                    <a href={workHref + "/sazetak"}>Sažetak procesa</a>
-                    <button type="button" onClick={() => setDialog("plan")}>Plan dorade</button>
-                  </SubmittedOverview>}
+              <StudioPaper submitted={!!confirmed} context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
+                {!reading && confirmed &&
+                  <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
+                    <summary>
+                      <Icon name="check" size={16} />
+                      <span>Predani rad V{confirmed.version}</span>
+                      <span>Sesije i alati</span>
+                      <Icon name="down" size={15} />
+                    </summary>
+                    <SubmittedOverview key={documentId + ":" + confirmed.version} role="teacher" revision={confirmed.version} submittedAt={confirmed.submittedAt}
+                      sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
+                      <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
+                      <a href={workHref + "/usporedba"}>Usporedi verzije</a>
+                      <a href={workHref + "/sazetak"}>Sažetak procesa</a>
+                      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("plan")}>Plan dorade</button>
+                      <button type="button" onClick={() => reveal("facts")}>Predaja i dorada</button>
+                      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("versions")}>Predane verzije</button>
+                      <ConsultationsLink href={workHref + "/konzultacije"} documentId={documentId}>Zapisnici konzultacija</ConsultationsLink>
+                    </SubmittedOverview>
+                  </details>}
                 {children}
               </StudioPaper>
             </div>

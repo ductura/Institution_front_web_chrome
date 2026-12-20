@@ -205,7 +205,9 @@ describe("WorkEditorPage by kind of work", { timeout: 120000 }, () => {
     await open();
     expect(mounted.startContent).toBeTypeOf("function");
     const blocks = await mounted.startContent!(ID);
-    expect(blocks?.length).toBe(3);
+    // ED-POCETNI-PAPIR: only the chapters; the title page is the paged cover, not body text.
+    expect(blocks?.length).toBe(2);
+    expect(blocks?.[0]).toMatchObject({ type: "heading", attrs: { level: 2 } });
     expect(JSON.stringify(blocks)).toContain("Uvod");
     template.answer = { ok: false, status: 404 };
     expect(await mounted.startContent!(ID)).toBeNull();

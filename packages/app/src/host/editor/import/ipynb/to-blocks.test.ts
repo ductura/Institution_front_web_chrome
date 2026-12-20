@@ -26,6 +26,10 @@ describe("notebookToBlocks", () => {
   it("takes the language from the kernel only when it is on the list", () => {
     expect(convert([code("a")]).blocks[0]).toMatchObject({ type: "codeBlock", language: "python", caption: null, imported: true });
     expect(convert([code("a")], "julia").blocks[0]).toMatchObject({ language: null });
+    // KOD-JEZICI-WEB: the added languages, and the C++ kernel's own name for its language.
+    expect(convert([code("a")], "matlab").blocks[0]).toMatchObject({ language: "matlab" });
+    expect(convert([code("a")], "C++").blocks[0]).toMatchObject({ language: "cpp" });
+    expect(convert([code("a")], "systemverilog").blocks[0]).toMatchObject({ language: null });
   });
   it("keeps stream and text/plain as a block captioned Izlaz and drops and counts the rest", () => {
     const { blocks, discarded } = convert([code("print(1)", [

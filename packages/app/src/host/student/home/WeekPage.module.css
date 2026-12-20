@@ -5,6 +5,8 @@
 .lead { margin: 0; color: var(--ink-3); font-size: 15px; }
 .state { display: grid; gap: 12px; }
 .desk { display: grid; gap: 16px; min-width: 0; }
+/* DIZ-POPISI-KONTROLE: the view switch on the left, "Prikaži dovršeno" on the right, one row while it fits. */
+.controls { justify-content: space-between; align-items: center; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .weekTitle { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; color: var(--ink); }
 .nav { display: flex; flex-wrap: nowrap; gap: 8px; }

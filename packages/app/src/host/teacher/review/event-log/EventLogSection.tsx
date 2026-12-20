@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { WorkPanel } from "../../n07/WorkPage";
 import { eventLogMessages as t } from "./messages.hr";
+import { useRegion } from "../../../settings/region/use-region";
 import { checkEventLog, visibleRows, type EventLog, type EventLogState, type EventRow, type Note } from "./model";
 import { readEventLog, type EventLogCall } from "./read";
 
@@ -16,16 +17,17 @@ import { readEventLog, type EventLogCall } from "./read";
  * record, never about the student. Loading, an error and an empty record are different states.
  */
 export default function EventLogSection({ documentId, call = readEventLog }: { documentId: string; call?: EventLogCall }) {
+  const region = useRegion("hr");
   const [state, setState] = useState<EventLogState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     setState({ kind: "loading" });
     void call(documentId)
-      .then(async (read): Promise<EventLogState> => (read.kind === "ready" ? { kind: "ready", log: await checkEventLog(documentId, read) } : read))
+      .then(async (read): Promise<EventLogState> => (read.kind === "ready" ? { kind: "ready", log: await checkEventLog(documentId, read, undefined, region) } : read))
       .then((next) => { if (active) setState(next); }, () => { if (active) setState({ kind: "unavailable" }); });
     return () => { active = false; };
-  }, [call, documentId, attempt]);
+  }, [call, documentId, attempt, region]);
   return <EventLogView state={state} onRetry={() => setAttempt((n) => n + 1)} />;
 }
 

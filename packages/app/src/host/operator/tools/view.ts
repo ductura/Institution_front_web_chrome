@@ -1,5 +1,4 @@
-import { formatDateTime } from "@ductura/ui";
-
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import type { ToolResult, ToolRun } from "./contract";
 import { toolsMessages as t } from "./messages.hr";
 
@@ -19,10 +18,10 @@ export function resultRows(result: ToolResult): ResultRow[] {
 /** One run of the trail in words: a run without an outcome is "not finished", never done. */
 export type TrailRow = { readonly id: string; readonly started: string; readonly tool: string; readonly actor: string; readonly outcome: string; readonly count: string };
 
-export function trailRow(run: ToolRun): TrailRow {
+export function trailRow(run: ToolRun, stamp: Stamp = DEFAULT_STAMP): TrailRow {
   return {
     id: run.runId,
-    started: formatDateTime(run.startedAt, "hr"),
+    started: stamp.dateTime(run.startedAt),
     tool: t.tools[run.tool].name,
     actor: run.actorId,
     outcome: run.outcome === null ? t.outcomes.open : t.outcomes[run.outcome],

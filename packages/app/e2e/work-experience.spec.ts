@@ -202,6 +202,8 @@ for (const theme of ["dark", "light"] as const) {
   test(`sample manuscript is the new and started work standard (${theme})`, async ({ page }, info) => {
     test.setTimeout(120_000);
     await keepTheme(page, theme);
+    // ED-PAPIR-WORD: the A4 page is the default view; the sample's sheet is the paper view ("2", the earlier default), which this compares.
+    await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
     const calls = await institution(page, "not_started");
     await sample(page, theme);
     const reference = new Map<number, Measures>();
@@ -303,7 +305,10 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     await expect(feet.first()).toHaveText("II");
     await expect(feet.nth(1)).toHaveText("1");
     const gap = editor.locator(".ductura-page-gap__g").first();
-    await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
+    // The band is set in whole pixels; the sheet may zoom by a hair to fit between the sample's columns (ED-SIRINE-PANELA).
+    const band = width === 1440 ? 26 : 16;
+    await expect.poll(() => gap.evaluate((el) => getComputedStyle(el).getPropertyValue("--pg-gap").trim())).toBe(`${band}px`);
+    await expect.poll(() => gap.evaluate((el) => parseFloat(getComputedStyle(el).height))).toBeCloseTo(band, 0);
     await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
     // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
     await expect.poll(() => gap.evaluate((el) => {

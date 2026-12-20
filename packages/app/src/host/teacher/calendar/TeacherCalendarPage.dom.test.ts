@@ -71,6 +71,17 @@ describe("TeacherCalendarPage in the browser", () => {
     expect(host.textContent).toContain("23:59");
   });
 
+  it("notes a week with deadlines of two courses, and stays silent for one course", async () => {
+    const two = [...ITEMS.slice(1), row({ title: "Treći zadatak", courseId: C2, courseName: "Ekologija grada", day: "2026-12-11", at: "2026-12-11T22:59:00.000Z", assignmentId: "00000000-0000-4000-8000-0000000000a2" })];
+    const { host } = await mount([{ status: 200, body: { items: two } }]);
+    expect(host.textContent).toContain(t.busy.heading);
+    expect(host.textContent).toContain(t.busy.week("7. 12. 2026.", "13. 12. 2026.", "Ekologija grada, Ogledni kolegij"));
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+    const quiet = await mount([{ status: 200, body: { items: ITEMS } }]);
+    expect(quiet.host.textContent).not.toContain(t.busy.heading);
+  });
+
   it("narrows the week without rereading and restores the chosen date on return", async () => {
     const { host, urls, render } = await mount([{ status: 200, body: { items: ITEMS } }]);
     const days = () => [...host.querySelectorAll(`[aria-label="${t.chooseDay}"] button`)];

@@ -59,11 +59,19 @@ const text = (value: string): Block["content"] => (value === "" ? undefined : [{
  */
 export function templateBlocks(template: WorkTemplate, labels: Readonly<Record<TitleField, string>>): readonly Block[] {
   const page: Block[] = template.titlePage.map((f) => ({ type: "paragraph", content: text(`${labels[f]}: `) }));
-  const sections = template.sections.flatMap((s): Block[] => [
+  return [...page, ...chapterBlocks(template)];
+}
+
+/**
+ * ED-POCETNI-PAPIR: the chapters alone, one heading and one hint paragraph per section. The
+ * sheet starts with these; the title page is the paged cover (NASLOVNICA-PODACI), which already
+ * carries the faculty, student, course and mentor, so the body does not repeat it.
+ */
+export function chapterBlocks(template: WorkTemplate): readonly Block[] {
+  return template.sections.flatMap((s): Block[] => [
     { type: "heading", attrs: { level: HELP_CHAPTER_LEVEL }, content: text(s.title) },
     { type: "paragraph", content: text(s.hint) },
   ]);
-  return [...page, ...sections];
 }
 
 /**
@@ -73,13 +81,12 @@ export function templateBlocks(template: WorkTemplate, labels: Readonly<Record<T
  */
 export function startContentFor(
   read: (assignmentId: string) => Promise<TemplateRead>,
-  labels: Readonly<Record<TitleField, string>>,
 ): (assignmentId: string) => Promise<readonly Block[] | null> {
   return async (assignmentId) => {
     let answer: TemplateRead;
     try { answer = await read(assignmentId); } catch { return null; }
     if (answer.kind !== "ready") return null;
-    const blocks = templateBlocks(answer.template, labels);
+    const blocks = chapterBlocks(answer.template);
     return blocks.length === 0 ? null : blocks;
   };
 }

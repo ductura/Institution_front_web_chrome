@@ -15,6 +15,8 @@ const ASSIGNMENTS = { courses: [
   { name: "Drugi ogledni kolegij", assignments: [{ id: A2, title: "Ogledni seminar", dueAt: "2099-02-10T12:00:00.000Z", noticeFirst: false }] },
 ] };
 const WORK = { assignments: [{ assignmentId: A1, workState: "in_progress" }, { assignmentId: A2, workState: "in_progress" }] };
+import { readReturnsByAssignment } from "../submission/revision/contract";
+vi.mock("../submission/revision/contract", () => ({ readReturnsByAssignment: vi.fn(async () => null) }));
 vi.mock("../../../../../../src/client/api.ts", async (original) => ({
   ...(await original<object>()),
   createApi: () => async (op: string) => ({ ok: true, status: 200, body: op === "student.assignments.get" ? ASSIGNMENTS : WORK }),
@@ -57,6 +59,30 @@ describe("/student/nastavi-pisati with several works in progress", () => {
     const meta = document.getElementById(links[0]!.getAttribute("aria-describedby")!)!;
     expect(meta.textContent).toContain("Ogledni kolegij");
     expect(meta.textContent).toContain(t.due);
+  });
+
+  it("opens at the last place and says what changed since (STE-NAS-1)", async () => {
+    window.localStorage.setItem(`ductura.resume.${A1}`, JSON.stringify({ blockId: "b-7", offset: 12, leftWords: 100, leftComments: 0, nowWords: 520, nowComments: 2 }));
+    try {
+      const host = await mount();
+      const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("a"));
+      expect(links[0]!.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A1}?mjesto=b-7.12`);
+      expect(links[1]!.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A2}`);
+      expect(document.getElementById(links[0]!.getAttribute("aria-describedby")!)!.textContent).toContain(`${t.sinceLast} +420 riječi, 2 nova komentara`);
+      expect(document.getElementById(links[1]!.getAttribute("aria-describedby")!)!.textContent).not.toContain(t.sinceLast);
+    } finally { window.localStorage.clear(); }
+  });
+
+  it("shows a revision instead of the original deadline and preserves the saved writing place", async () => {
+    vi.mocked(readReturnsByAssignment).mockResolvedValueOnce(new Map([[A1, { createdAt: "2099-01-11T12:00:00Z", dueAt: null }]]));
+    window.localStorage.setItem(`ductura.resume.${A1}`, JSON.stringify({ blockId: "b-7", offset: 12, leftWords: 100, leftComments: 0, nowWords: 520, nowComments: 2 }));
+    try {
+      const host = await mount();
+      const link = host.querySelector('a[aria-label="Nastavi doradu: Ogledni esej"]');
+      expect(link?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${A1}?mjesto=b-7.12`);
+      expect(document.getElementById(`rad-${A1}`)?.textContent).not.toContain(t.due);
+      expect(document.getElementById(`rad-${A2}`)?.textContent).toContain(t.due);
+    } finally { window.localStorage.removeItem(`ductura.resume.${A1}`); }
   });
 
   it("has no axe violations", async () => {

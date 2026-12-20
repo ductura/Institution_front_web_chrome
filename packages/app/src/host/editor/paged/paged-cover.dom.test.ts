@@ -7,8 +7,8 @@ import { pagedCover, reflowsOnPhone } from "./PagedSheet";
 describe("reflowsOnPhone", () => {
   it("reflows the text without pages up to the phone width and keeps the pages above it", () => {
     expect(reflowsOnPhone(400)).toBe(true);
-    expect(reflowsOnPhone(640)).toBe(true);
-    expect(reflowsOnPhone(641)).toBe(false);
+    expect(reflowsOnPhone(760)).toBe(true);
+    expect(reflowsOnPhone(761)).toBe(false);
     expect(reflowsOnPhone(1440)).toBe(false);
     expect(reflowsOnPhone(0)).toBe(false);
   });

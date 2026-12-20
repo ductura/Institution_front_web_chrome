@@ -1,7 +1,7 @@
 // WEB-V19-RECENZIJA-STUDENT: the pure rules of the peer-review screens. Nothing here counts, sorts by an
 // amount, ranks, marks or names a person (val19-razlika V19-11): works are "Rad 1, 2, …" by position,
 // received reviews are in the order they were sent.
-import { formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 import { peerReviewText } from "./messages.hr";
 import type { ReceivedView, TasksView, WorkView } from "./read";
 
@@ -55,10 +55,10 @@ export function buildReview(rubrics: WorkView["rubrics"], draft: Draft): Built {
 export const workNumber = (index: number): number => index + 1;
 
 /** "19. listopada 2026. u 14:05" (V19, A3). */
-export const dueLabel = (iso: string): string => formatDateTimeHr(iso);
+export const dueLabel = (iso: string, stamp: Stamp = DEFAULT_STAMP): string => stamp.dateTime(iso) || iso;
 
 /** A day only ("19. listopada 2026."): where only the day matters (V19, A3). */
-export const dayLabel = (iso: string): string => formatDateHr(iso);
+export const dayLabel = (iso: string, stamp: Stamp = DEFAULT_STAMP): string => stamp.date(iso) || iso;
 
 /** The reviews in the order they were sent (time, not quality). */
 export const inSentOrder = (reviews: ReceivedView["reviews"]): ReceivedView["reviews"] =>

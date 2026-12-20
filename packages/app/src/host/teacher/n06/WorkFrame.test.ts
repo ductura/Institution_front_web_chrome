@@ -14,7 +14,7 @@ const courses = vi.hoisted(() => ({ read: vi.fn() }));
 const frame = vi.hoisted(() => ({ facts: null as unknown, onChanged: undefined as (() => void) | undefined, reads: 0 }));
 
 vi.mock("./read", () => ({ readFrame: async () => { frame.reads += 1; return { kind: "ready", facts: frame.facts }; } }));
-vi.mock("@/client/api", () => ({ createApi: () => () => Promise.reject(new Error("unused")) }));
+vi.mock("@/client/api", async (importOriginal) => ({ ...(await importOriginal<object>()), createApi: () => () => Promise.reject(new Error("unused")) }));
 // F4-NAS-R12: the deadline (NAS-R05) and the title come from one teacher.courses.get read (readContext).
 vi.mock("../work/review/read", () => ({ readContext: courses.read }));
 vi.mock("../revision", () => ({
@@ -102,7 +102,7 @@ describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
     frame.facts = { ...(frame.facts as Facts), revisionDue: { round: 1, dueAt: "2026-11-20T22:59:00.000Z" } };
     await act(async () => { frame.onChanged!(); });
     expect(frame.reads).toBe(2);
-    expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20. studenoga 2026. u 23:59");
+    expect(view.querySelector("ol")!.textContent).toContain("Zatražena dorada, rok 20.11.2026. u 23:59");
   });
 });
 

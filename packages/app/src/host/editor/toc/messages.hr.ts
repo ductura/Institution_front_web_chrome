@@ -22,4 +22,7 @@ export const tocHr = {
   sheetListings: "Popis ispisa",
   sheetListing: "Ispis",
   sheetPrikazUntitled: "bez naslova",
+  // ED-OGL-24: the sample's dialog "Sadržaj pri izvozu" (tools.js `toc`).
+  exportTitle: "Sadržaj pri izvozu",
+  exportNote: "Statični popis naslova ažurira se pri svakom izvozu.",
 } as const;

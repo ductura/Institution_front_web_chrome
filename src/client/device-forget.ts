@@ -15,6 +15,12 @@ export const EXIT_COPY_KEY_PREFIX = "ductura:editor-exit:";
 /** Who the open notes of this browser belong to: the person's opaque journal scope (64 hex), never an id. */
 export const DEVICE_OWNER_KEY = "ductura.device-owner";
 
+/**
+ * The copy of the person's server settings (./personal-settings). Not kept at sign-out, and dropped
+ * when another person signs in on a browser closed without signing out (claimDevice).
+ */
+export const PERSONAL_CACHE_KEY = "ductura.personal-settings.v1";
+
 /** Notes put aside at sign-out: `ductura.kept:<scope>:<original key>`. */
 export const KEPT_NOTES_PREFIX = "ductura.kept:";
 
@@ -42,12 +48,21 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",
+  // STE-ZAD-2: the tasks shown and the own order of Moji zadaci (packages/app/src/host/student/home/desk-extras.ts).
+  "ductura.tasks.v1:",
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
+  // POST-WEB-OSOBNO-PORT: the copy of the person's server settings (PERSONAL_CACHE_KEY above).
+  "ductura.personal-settings.v1",
+  // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
+  "ductura.resume.",
 ];
 
-/** Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote. */
+/**
+ * Keys and prefixes (ending in "." or ":") that stay: how the app looks, never what a person wrote.
+ * PERSONAL_CACHE_KEY is not here on purpose: it is the person's, and the server sends it again.
+ */
 export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.theme",
   "ductura.display.v1",
@@ -207,6 +222,14 @@ export function claimDevice(scope: string, local: NoteStore | null = localStore(
   } catch {
     // Storage that cannot even be read shows nothing.
     return true;
+  }
+  if (owner !== scope) {
+    // Another person's (or nobody's known) copy of server settings is never anyone's first frame.
+    try {
+      local.removeItem(PERSONAL_CACHE_KEY);
+    } catch {
+      // The server's answer replaces it at once anyway.
+    }
   }
   try {
     if (owner !== null && owner !== scope && !putNotesAside(local, owner)) return false;

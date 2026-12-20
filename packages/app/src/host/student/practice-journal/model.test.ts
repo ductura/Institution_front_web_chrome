@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activePlacements, checkDraft, correctedIds, countText, groupByDate, hoursOf, isIsoDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst, todayOf } from "./model";
+import { activePlacements, checkDraft, correctedIds, countText, groupByDate, hoursOf, isIsoDate, isSigned, lastEntryDate, placementState, copiedDraft, dayBefore, yesterdaysEntry, signedThroughOf, signoffsNewestFirst, todayOf } from "./model";
 import type { Entry, Placement, Signoff } from "./read";
 
 const P: Placement = { placementId: "p1", mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 3, signedThrough: null };
@@ -91,5 +91,31 @@ describe("entries and signatures", () => {
     expect(signedThroughOf([s1, s2])).toBe("2026-04-20");
     expect(signedThroughOf([])).toBeNull();
     expect(signoffsNewestFirst([s1, s2]).map((s) => s.signoffId)).toEqual(["s2", "s1"]);
+  });
+});
+
+describe("copying yesterday's entry", () => {
+  const e = (id: string, date: string, createdAt: string, corrects: string | null = null): Entry => ({ ...entry(id, date, createdAt, corrects), hours: 1.5, text: `Zapis ${id}` });
+  it("finds the day before, across month and year ends, and nothing for a non-date", () => {
+    expect(dayBefore("2026-03-01")).toBe("2026-02-28");
+    expect(dayBefore("2027-01-01")).toBe("2026-12-31");
+    expect(dayBefore("2026-02-30")).toBeNull();
+  });
+  it("takes the last uncorrected entry of yesterday only", () => {
+    const list = [e("a", "2026-04-14", "2026-04-14T09:00:00Z"), e("b", "2026-04-14", "2026-04-14T10:00:00Z"), e("c", "2026-04-13", "2026-04-13T10:00:00Z")];
+    expect(yesterdaysEntry(list, P, TODAY)?.entryId).toBe("b");
+    // b is corrected by a newer entry: the correction is the current version
+    expect(yesterdaysEntry([...list, e("d", "2026-04-14", "2026-04-14T11:00:00Z", "b")], P, TODAY)?.entryId).toBe("d");
+    expect(yesterdaysEntry([e("a", "2026-04-14", "2026-04-14T09:00:00Z"), e("x", "2026-04-14", "2026-04-14T10:00:00Z", "a")], P, TODAY)?.entryId).toBe("x");
+  });
+  it("offers nothing when yesterday has no entry or lies outside the period", () => {
+    expect(yesterdaysEntry([e("c", "2026-04-13", "2026-04-13T10:00:00Z")], P, TODAY)).toBeNull();
+    expect(yesterdaysEntry([], P, TODAY)).toBeNull();
+    expect(yesterdaysEntry([e("a", "2026-03-01", "2026-03-01T10:00:00Z")], P, "2026-03-02")).toBeNull();
+    expect(yesterdaysEntry([e("a", "2026-07-01", "2026-07-01T10:00:00Z")], P, "2026-07-02")).toBeNull();
+  });
+  it("fills hours and text, and puts the new entry on the newest allowed date", () => {
+    expect(copiedDraft({ hours: 1.5, text: "T" }, P, TODAY)).toEqual({ date: TODAY, hours: "1,5", text: "T" });
+    expect(copiedDraft({ hours: 2, text: "T" }, { endsOn: "2026-04-10" }, TODAY).date).toBe("2026-04-10");
   });
 });
