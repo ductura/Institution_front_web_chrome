@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type Ref, useImperativeHandle, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CommandPalette, RailArt } from "@ductura/ui";
 
@@ -78,14 +78,30 @@ async function readStudent(source: SearchReads, stamp: Stamp): Promise<SearchInd
 }
 
 type Props = {
+  opener?: Ref<() => void>;
   navigate: (to: string) => void;
   pages?: readonly { href: string; label: string }[];
   role?: "teacher" | "admin" | "operator" | "student";
   reads?: SearchReads;
 };
 
+export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
+  const { settings: shortcutSettings } = useShortcutSettings();
+  return (
+    <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts={ariaKeyshortcuts("palette", shortcutSettings)}
+        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
+          // A pointer click need not focus a button. Give Dialog the right return target.
+          event.currentTarget.focus({ preventScroll: true });
+          onOpen();
+        }}>
+        <RailArt name="search" className={styles.art} />
+        <span className={styles.label} aria-hidden="true">{searchText.button}</span>
+      </button>
+  );
+}
+
 /** The shell remounts this palette when the person or role changes. The editor has its own shortcuts. */
-export function StudentSearch({ navigate, reads, pages, role = "student" }: Props) {
+export function StudentSearch({ opener, navigate, reads, pages, role = "student" }: Props) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [query, setQuery] = useState("");
@@ -115,7 +131,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
   }, [role, reads, status.kind]);
   // POST-WEB-PRECACI-LOGIKA: the shortcut follows the person's settings (off, layout) the moment they are saved.
   useShellShortcut("palette", useCallback(() => show(!open), [show, open]));
-  const { settings: shortcutSettings } = useShortcutSettings();
+  useImperativeHandle(opener, () => () => show(true), [show]);
 
   // Delay rosters until there is a real query. Read them only once per search.
   const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
@@ -154,15 +170,7 @@ export function StudentSearch({ navigate, reads, pages, role = "student" }: Prop
 
   return (
     <>
-      <button type="button" className={styles.button} aria-haspopup="dialog" aria-keyshortcuts={ariaKeyshortcuts("palette", shortcutSettings)}
-        aria-label={searchText.button} data-rail-label={searchText.button} data-rail-art="search" onClick={event => {
-          // A pointer click need not focus a button. Give Dialog the right return target.
-          event.currentTarget.focus({ preventScroll: true });
-          show(true);
-        }}>
-        <RailArt name="search" className={styles.art} />
-        <span className={styles.label} aria-hidden="true">{searchText.button}</span>
-      </button>
+      {!opener && <SearchTrigger onOpen={() => show(true)} />}
       <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
         placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {

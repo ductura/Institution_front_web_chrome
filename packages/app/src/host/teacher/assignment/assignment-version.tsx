@@ -90,7 +90,7 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
 
   return (
     <AssignmentPage framed title={t.title} read={read} retry={retry} unavailable={t.unavailable} missing={t.missing}>
-      {(current, href) => <div className={ui.version}>
+      {(current, href) => <div className={ui.version} data-task-step="version">
         <div className={ui.toolbar}>
           <div className={ui.identity}>
             <span>Polazna verzija {current.versionNo}</span>
@@ -99,24 +99,24 @@ export default function AssignmentVersionPage({ assignmentId }: { assignmentId: 
           {!publishedDates ? <AssignmentCopy current={current} href={href} startOpen={copy} />
             : copyPublished ? <PublishedCopy version={publishedDates} path={path} href={href} />
             : <Button tone="quiet" onClick={() => setCopyPublished(true)}>{copyText.title}</Button>}
+          <details className={ui.jump}>
+            <summary>Dijelovi zadatka</summary>
+            <nav aria-label="Dijelovi zadatka" onClick={event => {
+              if (!(event.target instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              const target = document.getElementById(event.target.hash.slice(1));
+              const panel = target?.closest<HTMLDetailsElement>("details[data-setting]");
+              if (panel) panel.open = true;
+            }}>
+              <a href="#uredivanje">Uredi zadatak</a>
+              <a href="#promjene">Pregled izmjena</a>
+              <a href="#obavijest-zadatka">Obavijest studentima</a>
+              <a href="#predaja-zadatka">Pravila predaje</a>
+              <a href="#kriteriji-zadatka">Kriteriji vrednovanja</a>
+              <a href="#medurokovi">Međurokovi</a>
+              <a href="#pitanje-izjava">Pitanje uz izjavu</a>
+            </nav>
+          </details>
         </div>
-        <details className={ui.jump}>
-          <summary>Dijelovi zadatka</summary>
-          <nav aria-label="Dijelovi zadatka" onClick={event => {
-            if (!(event.target instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-            const target = document.getElementById(event.target.hash.slice(1));
-            const panel = target?.closest<HTMLDetailsElement>("details[data-setting]");
-            if (panel) panel.open = true;
-          }}>
-            <a href="#uredivanje">Uredi zadatak</a>
-            <a href="#promjene">Pregled izmjena</a>
-            <a href="#obavijest-zadatka">Obavijest studentima</a>
-            <a href="#predaja-zadatka">Pravila predaje</a>
-            <a href="#kriteriji-zadatka">Kriteriji vrednovanja</a>
-            <a href="#medurokovi">Međurokovi</a>
-            <a href="#pitanje-izjava">Pitanje uz izjavu</a>
-          </nav>
-        </details>
         <div className={ui.editor} id="uredivanje" tabIndex={-1}>
           <AssignmentVersionForm current={current} backHref={href("/nastavnik/moji-kolegiji")} onReload={retry} onPublished={setPublished} />
         </div>

@@ -144,11 +144,6 @@
   .columns :is(.finish, .review) :is(button, a) { flex: 1 1 100%; }
   .editor section > div:has(input[type="datetime-local"]) { grid-template-columns: minmax(0,1fr); }
 }
-@media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .fold > summary::after {
-    transition: transform 280ms ease;
-  }
-}
 .jump {
   display: none;
   padding: 0;
@@ -163,4 +158,42 @@
 .jump, .sample h2 { scroll-margin-block-start: 86px; }
 @container assignment (width < 775px) {
   .jump { display: block; margin-block-end: 10px; }
+}
+
+/* Field hints stay associated with their controls for screen readers. */
+.guidance > p:not([data-error]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.editor section:has(> .zone) {
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline;
+}
+.zone { grid-area: 1 / 2; font: 400 .8rem/1.4 var(--ff-ui); color: var(--ink-2); }
+.editor section:has(> .zone) > div { grid-column: 1/-1; }
+.editor > section textarea { min-block-size: 4.6rem; field-sizing: content; max-block-size: 15rem; }
+.editor > section > div:has(select) { align-items: start; }
+.sample > .course { margin-top: 0; }
+.sample h3, .sample .reviewTitle { font-size: 1.95rem; }
+.sample > h2:not(.reviewTitle) { font-size: 1.5rem; }
+.sample .instructions { font-size: 1.22rem; }
+.review > dl { margin: 0; }
+.review dl > div { padding-block: 9px; gap: 3px 12px; }
+.review > dl > div > dd { text-align: end; margin-inline-start: auto; }
+@container assignment (min-width: 775px) {
+  .columns { grid-template-columns: minmax(0,1.58fr) minmax(0,1fr); column-gap: 6cqi; }
+  .columns > .sample { padding-inline-start: 4cqi; }
+  .columns > .sample:first-child { padding-inline-end: 4cqi; }
+  .columns:has(> .review) { column-gap: 4cqi; }
+}
+@container assignment (max-width: 520px) {
+  .editor > section > div:has(select), .editor > section:has(> .zone) > div { grid-template-columns: minmax(0,1fr); }
+  .sample:has(.reviewTitle) { gap: 12px; }
+}
+@container assignment (max-width: 320px) {
+  .zone { grid-area: auto; grid-row: 2; }
+  .editor section:has(> .zone) { grid-template-columns: minmax(0,1fr); }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
@@ -28,7 +28,7 @@ import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-ba
 import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
-import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
+import { StudentSearch as ShellSearch, SearchTrigger } from "./shell/search/StudentSearch";
 import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
@@ -58,6 +58,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   navigate: (to: string, replace?: boolean) => void;
   children: ReactNode;
 }) {
+  const openSearch = useRef<(() => void) | null>(null);
   const [session, setSession] = useState<SessionRead | null>(null);
   const keepsSignIn = signedOutPage !== null;
   const catalogues = useLocale();
@@ -153,6 +154,9 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
       <EditorSignOutSlot>
+        {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
+        {bar !== null && !ownsSearch && <ShellSearch opener={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
         <WithPins>{(pins) => (
         <SideShell
           role={role}
@@ -182,8 +186,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             ...guideLink(role, link, catalogues.app.pages),
           ]}
           help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
-          tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
-            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
+          tools={<>{bar !== null && !ownsSearch && <SearchTrigger onOpen={() => openSearch.current?.()} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}

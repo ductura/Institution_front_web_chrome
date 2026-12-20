@@ -28,3 +28,16 @@
   .intro, .choiceRow { grid-template-columns: minmax(0,1fr); gap: 14px; }
   .choiceRow button { width: 100%; }
 }
+
+.editor .intro { align-items: center; grid-template-columns: minmax(0,1fr) minmax(12rem,32%); }
+.picker label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (max-width: 860px) {
+  .editor .intro { grid-template-columns: minmax(0,1fr); }
+  .picker { width: fit-content; }
+}

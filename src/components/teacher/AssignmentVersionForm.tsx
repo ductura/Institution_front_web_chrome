@@ -143,7 +143,7 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
   const error = result && result.kind !== "published" ? n.errors[result.kind] : null;
   const blocked = check.kind === "invalid" ? n.errors.invalid
     : check.kind === "widening" ? n.widening
-    : check.kind === "unchanged" ? n.unchanged : null;
+    : check.kind === "unchanged" ? "Ovdje ćete vidjeti razlike čim promijenite neko polje." : null;
 
   return (
     <form className={styles.layout} onSubmit={submit} aria-labelledby="izmjene">
@@ -226,13 +226,15 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
 
       <aside className={styles.preview} aria-labelledby="promjene">
         <h2 id="promjene">{n.previewHeading}</h2>
-        {published ? null : <p className={styles.hint}>{n.lead.replace("{n}", String(next))}</p>}
+        {published || check.kind === "unchanged" ? null : <p className={styles.hint}>{n.lead.replace("{n}", String(next))}</p>}
         {check.kind === "ready" ? <Changes current={current} body={check.body} changes={check.changes} /> : null}
-        {blocked && !published ? <p className={styles.notice} role="status">{blocked}</p> : null}
+        {blocked && !published ? <p className={check.kind === "unchanged" ? styles.hint : styles.notice} role="status">
+          {blocked}
+        </p> : null}
         {check.kind === "ready" && !published ? (
           <p className={`${styles.hint} ${own.consequence}`}>{n.consequence.replace("{n}", String(next))}</p>
         ) : null}
-        <button className="btn" type="submit" disabled={locked || check.kind !== "ready"}>
+        <button className="btn" type="submit" hidden={check.kind === "unchanged"} disabled={locked || check.kind !== "ready"}>
           {pending ? n.pending : n.publish.replace("{n}", String(next))}
         </button>
         {error ? <p className={styles.notice} role="alert">{error}</p> : null}

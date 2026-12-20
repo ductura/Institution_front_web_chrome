@@ -210,6 +210,7 @@ test("form (WEB-2146): errors are listed in one box, nothing is published before
   await review.click();
   await expect(page.getByRole("button", { name: "Objavi zadatak" })).toBeVisible();
   await page.getByRole("button", { name: "Natrag na obrazac" }).click();
+  await expect(page.getByLabel("Naslov zadatka", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveValue("Ogledni zadatak za povratak");
   await expect(page.getByLabel("Otvaranje", { exact: true })).toHaveValue("10. 1. 2027. 10:00");
 });
@@ -269,3 +270,20 @@ for (const width of [320, 390, 1280]) {
     expect(posts).toBe(1);
   });
 }
+
+test("assignment settings remain usable with reduced motion and a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await teacherSession(page);
+  await page.route("**/api/v1/teacher/courses", route => route.fulfill({ json: fixtures["teacher.courses.get"] }));
+  await page.goto(`${newPath}?kolegij=${course.id}`);
+  const form = page.locator('[data-task-step="form"]');
+  const summary = form.locator("#zs-3");
+  await summary.click();
+  await expect(form.locator("details[open] #zs-3")).toBeVisible();
+  expect(await form.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
+  expect(await summary.evaluate(el => parseFloat(getComputedStyle(el, "::after").transitionDuration))).toBeLessThan(0.01);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await summary.click();
+  await expect(form.locator("details[open] #zs-3")).toHaveCount(0);
+});

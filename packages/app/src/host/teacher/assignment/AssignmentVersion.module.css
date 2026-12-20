@@ -95,12 +95,6 @@
 .editor fieldset > p { margin: 0; }
 .editor details fieldset { gap: 12px; }
 .editor details p { margin: 0; }
-@media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .settings > details[open] > div {
-    animation: unfold 260ms ease-out;
-  }
-  @keyframes unfold { from { transform:translateY(-4px); } }
-}
 @container version (min-width: 790px) {
   .editor > form { grid-template-columns: minmax(0, 1.8fr) minmax(0,1fr); gap: 6%; }
   .editor > form > aside { position: sticky; top: 84px; box-shadow: -1px 0 var(--rule-2); padding-inline-start: 4cqi; }
@@ -115,3 +109,25 @@
 .settings > details:has(> [id="medurokovi"]:empty),
 .version:has([id="medurokovi"]:empty) .jump a[href="#medurokovi"],
 .version > [id="medurokovi"]:not(:empty) + .unavailable { display: none; }
+
+.version[data-task-step] .identity :is(span,strong) { display: inline; font: inherit; color: var(--ink-2); }
+.identity span::after { content: " · "; }
+.editor > form > section > :is(h2,p:first-of-type) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.editor > form > section > fieldset { gap: 14px; }
+.editor > form > section > fieldset > label { gap: 5px; }
+.editor > form > section > fieldset textarea { min-block-size: 4.6rem; field-sizing: content; max-block-size: 15rem; }
+.editor aside button[hidden] { display: none; }
+.editor > form > aside > p { line-height: 1.5; }
+@container version (min-width: 790px) {
+  .editor > form { grid-template-columns: minmax(0,1.58fr) minmax(0,1fr); }
+  .settings { width: 57.56%; }
+}
+.toolbar .jump { border: none; }
+.toolbar .jump[open] { flex: 1 0 100%; }
+.toolbar .jump summary { gap: 8px; }

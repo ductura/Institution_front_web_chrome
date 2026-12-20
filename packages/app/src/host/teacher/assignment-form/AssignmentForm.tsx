@@ -91,6 +91,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const summary = useRef<HTMLParagraphElement>(null);
   const [draft, setDraft] = useState<FormDraft>(initialDraft);
   const [phase, setPhase] = useState<Phase>("form");
+  const wasReview = useRef(false);
   const reviewIntro = useRef<HTMLParagraphElement>(null);
   const previewHeading = useRef<HTMLHeadingElement>(null);
   const previewShortcut = useRef<HTMLButtonElement>(null);
@@ -106,6 +107,10 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   useEffect(() => {
     onPhaseChange?.(phase);
     if (phase === "review") reviewIntro.current?.focus();
+    if (phase === "form" && wasReview.current) {
+      previewShortcut.current?.parentElement?.querySelector<HTMLInputElement>("input")?.focus();
+    }
+    wasReview.current = phase === "review";
     if (phase === "published") onDirtyChange?.(false);
   }, [phase, onPhaseChange, onDirtyChange]);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -263,7 +268,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const preview = (
     <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
       {phase === "form" && <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>}
-      <p className={layout.course}>{course.name} / {documentKindHr.options[kindOf(draft.documentKind)]}</p>
+      <p className={layout.course}>{course.name} · {documentKindHr.options[kindOf(draft.documentKind)]}</p>
       {phase === "form" ? <h3>{draft.title.trim() || f.fields.title}</h3> : <h2 className={layout.reviewTitle}>{draft.title.trim()}</h2>}
       <p className={layout.instructions}>{draft.instructions.trim() || "Ovdje će se prikazati upute za rad."}</p>
       <p>{a.workTypes[draft.workType as "seminar_paper" | "essay"]}{range && `, ${range}`}</p>
@@ -338,7 +343,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
     return (
       <>
         <div className={layout.reviewIntro}>
-          <p tabIndex={-1} ref={reviewIntro}>{course.name} / <span>{groupsText}</span></p>
+          <p tabIndex={-1} ref={reviewIntro}>{course.name} · <span>{groupsText}</span></p>
           <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
         </div>
         {uncertain && host && (
@@ -351,7 +356,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
             </ActionRow>
           </Notice>
         )}
-        <div className={layout.workspace}>
+        <div className={layout.workspace} data-task-step={phase}>
           <div className={layout.columns}>
             {preview}
             <section className={layout.review} aria-labelledby="po-h2">
@@ -394,9 +399,9 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
         {!onPhaseChange && <SummaryList rows={[{ id: "course", label: f.course, value: `${course.name}, ${course.academicYear}` }]} />}
 
         <Section id="zs-1" title={f.sections.basics}>
-          <TextField placeholder="Unesite naslov" label={f.fields.title} value={draft.title} maxLength={160} autoComplete="off" hint={f.fields.titleHint}
+          <TextField placeholder="Unesite naslov" label={f.fields.title} value={draft.title} maxLength={160} autoComplete="off" hint={f.fields.titleHint} className={layout.guidance}
             {...invalid("title")} onChange={(event) => set("title", event.target.value)} />
-          <TextArea placeholder="Što student treba napraviti?" label={f.fields.description} rows={3} value={draft.instructions} maxLength={20_000}
+          <TextArea placeholder="Što student treba napraviti?" label={f.fields.description} rows={2} value={draft.instructions} maxLength={20_000}
             {...invalid("instructions")} onChange={(event) => set("instructions", event.target.value)} />
           <FieldGrid>
             <Select label={f.fields.workType} value={draft.workType} options={workOptions}
@@ -407,15 +412,16 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
 
         <Section id="zs-2" title={f.sections.schedule}>
           <FieldGrid>
-            <TextField label={f.fields.opens} type="datetime-local" value={draft.opensAt} hint={f.fields.opensHint}
+            <TextField label={f.fields.opens} type="datetime-local" value={draft.opensAt} hint={f.fields.opensHint} className={layout.guidance}
               {...invalid("opensAt")} onChange={(event) => set("opensAt", event.target.value)} />
-            <TextField label={f.fields.due} type="datetime-local" value={draft.dueAt} hint={duePrefilled && draft.dueAt !== "" ? f.fields.duePrefilled : f.fields.dueHint}
+            <TextField label={f.fields.due} type="datetime-local" value={draft.dueAt} className={duePrefilled && draft.dueAt ? "" : layout.guidance} hint={duePrefilled && draft.dueAt !== "" ? f.fields.duePrefilled : f.fields.dueHint}
               {...invalid("dueAt")} onChange={(event) => { touched.current.due = true; setDuePrefilled(false); set("dueAt", event.target.value); }} />
-            <TextField label={f.fields.wordMin} inputMode="numeric" value={draft.wordMin}
+            <TextField placeholder="Po želji" label={f.fields.wordMin} inputMode="numeric" value={draft.wordMin}
               onChange={(event) => set("wordMin", event.target.value)} />
-            <TextField label={f.fields.wordMax} inputMode="numeric" value={draft.wordMax}
+            <TextField placeholder="Po želji" label={f.fields.wordMax} inputMode="numeric" value={draft.wordMax}
               {...invalid("wordMax")} onChange={(event) => set("wordMax", event.target.value)} />
           </FieldGrid>
+          <span className={layout.zone}>Vrijeme u Zagrebu</span>
         </Section>
 
         {groups?.kind === "unavailable" && <p className="meta" role="status">{f.groups.unavailable}</p>}
@@ -485,7 +491,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   return (
     <>
       {!onPhaseChange && <p className="lede">{f.intro}</p>}
-      <div className={layout.workspace}>
+      <div className={layout.workspace} data-task-step={phase}>
         <button className={layout.jump} ref={previewShortcut} type="button" onClick={() => previewHeading.current?.focus()}>
           Prikaži studentski pretpregled
         </button>
