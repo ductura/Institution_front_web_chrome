@@ -110,6 +110,9 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   // The published client predates opt-in moderation and returned review attempts.
   // Validate moderated and previousReviewId with the 1.353.0 extract.
   "peer-review.round.put", "student.peer-review.post",
+  // AI-RAZINE-KOLEGIJ-SRV (SRV #1846): the package's course bodies name no `aiLevelKey` (the institution's AI level
+  // for the course); the extract's routes take it. A course without one still goes by the package.
+  "institution.courses.post", "institution.admin-courses.post",
 ]);
 
 /** contracts 3.0.0 refuses an absent query for a GET with a query schema; its own client sends `input.query ?? {}`. */
