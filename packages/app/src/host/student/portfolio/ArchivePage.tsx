@@ -16,7 +16,6 @@ import { StudentDenied } from "../read/denied";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
 import { archiveText as t } from "./archive-messages.hr";
 import { canRequest, dayText, exportViewOf, groupArchive, keptSubmission, type HeldToken } from "./archive-model";
-import { submittedDate } from "./model";
 import { entryOf, type PortfolioOne } from "./port";
 
 export const ARCHIVE_PATH = "/student/moji-zadaci/arhiva";
@@ -86,6 +85,7 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
 }
 
 function ArchiveEntry({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
+  const region = useRegion("hr");
   const kept = keptSubmission(work);
   const last = work.submissions.at(-1);
   const deletes = work.deletesOn === null ? null : dayText(work.deletesOn);
@@ -93,7 +93,7 @@ function ArchiveEntry({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) 
     <Card title={work.assignmentTitle}>
       <p data-archive-deletes="">{deletes === null ? t.noDeletion : t.deletesOn(deletes)}</p>
       {last === undefined ? <p>{t.notSubmitted}</p> : (
-        <p>{t.submitted(submittedDate(last.submittedAt))}{last.afterDeadline ? `, ${t.afterDeadline}` : ""}</p>
+        <p>{t.submitted(region.date(last.submittedAt))}{last.afterDeadline ? `, ${t.afterDeadline}` : ""}</p>
       )}
       {last?.withdrawn ? <p>{t.withdrawn}</p> : null}
       {kept !== null ? <WorkExport work={work} deps={deps} /> : null}

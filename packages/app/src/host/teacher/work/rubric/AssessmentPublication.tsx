@@ -12,6 +12,7 @@ import {
 } from "./publication-model";
 import { publishAssessment, type Published, type PublishAnswer } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
+import { useRegion } from "../../../settings/region/use-region";
 
 type Failure = Exclude<PublishAnswer, { kind: "published" }>["kind"];
 
@@ -25,6 +26,7 @@ export function AssessmentPublication({ documentId, call, rubric, rubricVersion,
   /** NF-N-PRIGOVOR-WEB: told the server-confirmed publication (its id, and what it replaces) so a correction can answer an objection. */
   onPublished?: (publication: Published) => void;
 }) {
+  const region = useRegion("hr");
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [text, setText] = useState("");
   const [confirming, setConfirming] = useState<PublicationInput | null>(null);
@@ -61,7 +63,7 @@ export function AssessmentPublication({ documentId, call, rubric, rubricVersion,
     }
   };
 
-  const date = published === null ? null : publishedDate(published);
+  const date = published === null ? null : publishedDate(published, region);
   return (
     <section aria-label={t.heading}>
       <h3>{t.heading}</h3>
