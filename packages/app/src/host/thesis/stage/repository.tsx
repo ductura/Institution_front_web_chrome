@@ -10,7 +10,7 @@ import { Button, Select, TextField } from "@ductura/ui";
 
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
 import { pdfBytes, readRepositoryPackage, type RepositoryPackage, type RepositoryPackageRead } from "../../../../../../src/client/repository-package";
-import { formatDateTime } from "@ductura/ui";
+import { useRegion } from "../../settings/region/use-region";
 import { checkChoice, gapsOf, LICENCES, metadataFile, type Access, type Licence } from "./repository-model";
 import { repositoryHr as t } from "./repository-messages.hr";
 
@@ -19,6 +19,7 @@ type Save = (blob: Blob, filename: string) => void;
 const todayZagreb = (): string => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zagreb" }).format(new Date());
 
 function Metadata({ pkg }: { pkg: RepositoryPackage }) {
+  const region = useRegion("hr");
   const m = pkg.metadata;
   const row = (label: string, value: string | null | undefined) => (
     <li key={label}><strong>{label}</strong>: {value === null || value === undefined || value === "" ? t.missing : value}</li>
@@ -35,7 +36,7 @@ function Metadata({ pkg }: { pkg: RepositoryPackage }) {
         {row(t.fields.creator, m.creator)}
         {row(t.fields.advisor, m.advisor)}
         {row(t.fields.committee, committee)}
-        {row(t.fields.date, m.date === null ? null : formatDateTime(m.date, "hr"))}
+        {row(t.fields.date, m.date === null ? null : region.dateTime(m.date))}
         {row(t.fields.type, m.type)}
         {row(t.fields.publisher, m.publisher)}
         {row(t.fields.language, m.language)}

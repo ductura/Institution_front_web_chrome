@@ -64,7 +64,7 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     await typeInto(words[0]!, "400");
     await typeInto(words[1]!, "650");
     expect(sample().textContent).toContain("400–650 riječi");
-    expect(sample().textContent).toContain("30. siječnja 2027. u 16:00");
+    expect(sample().textContent).toContain("30.01.2027. u 16:00");
     await click(button(f.review));
     expect(sample().textContent).toContain("Ogledni seminar");
     expect(onPhaseChange).toHaveBeenLastCalledWith("review");
