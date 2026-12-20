@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { citationStyleOf } from "../../citation-styles/catalog";
 import { citationStyleText } from "../../citation-styles/messages.hr";
@@ -95,6 +95,33 @@ describe("return to the note in the work", () => {
       expect(returnToNote(root, 4, 3)).toBe(false);
       expect(document.activeElement).toBe(marks[1]);
     } finally { root.remove(); }
+  });
+
+  it("follows a focused note across rotation until the reader navigates away", async () => {
+    const { returnToNote } = await import("./note-return");
+    const root = document.createElement("article");
+    root.innerHTML = '<span data-footnote tabindex="0"></span>';
+    document.body.append(root);
+    const mark = root.querySelector("span")!;
+    const show = vi.fn();
+    mark.scrollIntoView = show;
+    let notify = () => {};
+    const disconnect = vi.fn();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(fn: () => void) { notify = fn; }
+      observe() {}
+      disconnect = disconnect;
+    });
+    try {
+      expect(returnToNote(root, 1, 1)).toBe(true);
+      notify();
+      expect(show).toHaveBeenCalledTimes(1);
+      vi.stubGlobal("innerWidth", window.innerWidth + 100);
+      notify();
+      expect(show).toHaveBeenCalledTimes(2);
+      document.dispatchEvent(new Event("pointerdown"));
+      expect(disconnect).toHaveBeenCalledOnce();
+    } finally { root.remove(); vi.unstubAllGlobals(); }
   });
 
   it("keeps the submitted sheet static even when a jump handler exists", () => {

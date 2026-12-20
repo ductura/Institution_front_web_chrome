@@ -1,4 +1,6 @@
 /* ED-CIJELI: "Literatura" and the notes on the sheet (prototype editor.css #bib, #bib .note, .fnl), under the text. */
+.bib, .fnl { overflow-wrap: anywhere; }
+
 .bib {
   margin-top: 2.4em;
   padding-top: 1.2em;

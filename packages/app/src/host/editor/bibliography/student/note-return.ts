@@ -11,6 +11,29 @@ export function returnToNote(root: HTMLElement, number: number, total: number): 
     }, { once: true });
   }
   mark.focus({ preventScroll: true });
-  mark.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  const reveal = () => mark.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+  reveal();
+  // Rotation can put the old centre below the shorter screen. Follow only the
+  // active jump and stop as soon as the reader starts navigating independently.
+  const doc = mark.ownerDocument;
+  const win = doc.defaultView;
+  if (win && doc.activeElement === mark && typeof win.ResizeObserver === "function") {
+    let width = win.innerWidth;
+    const controller = new win.AbortController();
+    const observer = new win.ResizeObserver(() => {
+      if (!mark.isConnected || doc.activeElement !== mark) return stop();
+      if (width === win.innerWidth) return;
+      width = win.innerWidth;
+      reveal();
+    });
+    function stop() {
+      controller.abort();
+      observer.disconnect();
+    }
+    const options = { signal: controller.signal, passive: true, capture: true };
+    mark.addEventListener("blur", stop, options);
+    for (const event of ["pointerdown", "wheel", "keydown"]) doc.addEventListener(event, stop, options);
+    observer.observe(doc.documentElement);
+  }
   return true;
 }
