@@ -94,6 +94,12 @@
   margin: auto calc(-1 * var(--mentor-pad)) calc(-1 * var(--mentor-bottom, 24px)); padding: 13px var(--mentor-pad);
   border-block-start: 1px solid var(--rule-2); background: var(--chrome);
 }
+/* Keep the student’s Send and Cancel buttons clear of the sticky navigation. */
+@media (max-width: 920px) {
+  :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads:has([data-reply-editor]) + .mentor-tab__foot {
+    position: static;
+  }
+}
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__step {
   display: grid; place-items: center; inline-size: 35px; block-size: 36px; min-block-size: 0; padding: 0; border: 1px solid var(--rule-2); border-radius: 8px; background: none; color: var(--ink-2);
 }

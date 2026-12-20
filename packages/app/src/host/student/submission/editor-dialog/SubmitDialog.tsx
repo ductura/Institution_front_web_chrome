@@ -56,6 +56,10 @@ export type SubmitDialogProps = {
 export const EDITOR_CONFIRM_ID = "sb-editor-confirm";
 const CONFIRM_WHY_ID = "sb-editor-confirm-why";
 const CONFIRM_LINE_ID = "sb-editor-confirm-line";
+const BLOCK_ID = "sb-editor-block";
+const LOADING_ID = "sb-editor-loading";
+const REVIEW_ID = "sb-editor-review";
+const LOCK_ID = "sb-editor-lock";
 
 export default function SubmitDialog({ open, ...props }: SubmitDialogProps) {
   // Each opening reads the work, the gate and the declaration afresh, as step 4 and PD-10 do.
@@ -97,14 +101,14 @@ type Step = 0 | 2;
 // ED-OGL-6: the sample's `entry(act, ok ? 'Check' : ok === false ? 'CircleAlert' : 'Info', title, desc)` rows of
 // `submit()` (ogledni-rad review.js): the whole row is one button.entry with ChevronRight, a stop carries CircleAlert,
 // a warning Info. Where the row leads ("Idi na mjesto u radu" ...) stays in its name for assistive technology.
-function Row({ row, onGo }: { readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
+function Row({ row, onGo, descriptionId }: { readonly descriptionId: string | undefined; readonly row: CheckRow; readonly onGo: (go: CheckGo) => void }) {
   const label = row.go.kind === "pos" ? t.goToPlace : row.go.kind === "reload" ? t.goReload : t.goToFacts;
   const block = row.severity === "block";
   return (
     <button type="button" className={og.entry} data-severity={row.severity} data-go={row.go.kind}
       title={label} onClick={() => onGo(row.go)}>
       <OglIcon name={block ? "CircleAlert" : "Info"} />
-      <span>
+      <span id={descriptionId}>
         <b><span className={styles.srOnly}>{block ? t.blocks : t.warns}</span>{row.title}</b>
         <small className={styles.sub}>{row.detail}<span className={styles.srOnly}>{`, ${label}`}</span></small>
       </span>
@@ -118,7 +122,8 @@ function Group({ title, rows, onGo }: { readonly title: string; readonly rows: r
   return (
     <section aria-label={title}>
       <h3 className={og.group}>{title}</h3>
-      {rows.map((row) => <Row key={row.id} row={row} onGo={onGo} />)}
+      {rows.map((row, i) => <Row key={row.id} row={row} onGo={onGo}
+        descriptionId={i === 0 && row.severity === "block" ? BLOCK_ID : undefined} />)}
     </section>
   );
 }
@@ -190,19 +195,22 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     const ready = notRequired && decl.ready?.declared === null ? null : decl.ready;
     const why = s.offline ? st.offline : !s.confirmed ? s.declarationWhy : null;
     const blockedNow = stop || !proceed;
+    // Keep the reason attached even when a long revision review puts it off screen.
+    const reason = blocks.length ? BLOCK_ID : loading ? LOADING_ID : proceed ? undefined
+      : s.canSend && ready ? CONFIRM_LINE_ID : s.describedBy;
     return (
       <Dialog open sheet wide title={st.submit} onClose={close} initialFocus={intro} dismissible={!held}
         >
         <span ref={anchor} className={og.scope} hidden />
-        <div className={styles.stack}>
+        <div className={styles.stack} data-submit-stage="review">
         <div className={styles.infoBox} tabIndex={-1}>
           <b>{title}</b>
           <p>{fill(t.infoLine, { words: s.words, due: s.dueText })}</p>
         </div>
-        <p ref={intro} tabIndex={-1} className={styles.intro}>
+        <p ref={intro} tabIndex={-1} className={styles.intro} aria-live="polite" aria-atomic="true">
           {verdict === "blocked" ? <><b>{t.blocked}</b> {t.blockedRest}</> : verdict === "loading" ? null : verdict === "warnings" ? t.canWithWarnings : t.nothingBlocks}
         </p>
-        {loading && <StepLoading message={st.loading} />}
+        {loading && <div id={LOADING_ID}><StepLoading message={st.loading} /></div>}
         <Group title={t.blocksGroup} rows={blocks} onGo={go} />
         <Group title={t.warnsGroup} rows={warns} onGo={go} />
         {s.work.kind === "unavailable" && <Button tone="secondary" size="small" onClick={() => void s.load()}>{st.retry}</Button>}
@@ -249,7 +257,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         <div className={og.foot}>
           <button type="button" className={og.quiet} onClick={close}>{t.cancel}</button>
           <button type="button" className={`${og.primary} ${blockedNow ? styles.held : ""}`} aria-disabled={blockedNow || undefined}
-            aria-describedby={stop ? undefined : proceed ? undefined : s.canSend ? CONFIRM_LINE_ID : s.describedBy} onClick={() => { if (!stop) toConfirm(); }}>
+            aria-describedby={reason} onClick={() => { if (!stop) toConfirm(); }}>
             <OglIcon name="Send" />{t.confirmSubmit}
           </button>
         </div>
@@ -266,7 +274,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
         error={newer.notSent && !s.sending ? fill(st.newer.notSent, { n: newer.confirmed.revision }) : undefined}
         >
         <span ref={anchor} className={og.scope} hidden />
-        <div className={styles.stack}>
+        <div className={styles.stack} data-submit-stage="version">
           <p className="note">{st.newer.text}</p>
           {s.late && <p className="note">{dialogLateLine(s.timing)}</p>}
           {s.sending && <p className="note" role="status"><StepSpinner /> {s.retry.seconds !== null ? <RetryWaitText seconds={s.retry.seconds} /> : s.sendingLatest ? st.newer.sendingLatest : st.inProgress}</p>}
@@ -304,10 +312,10 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
     <Dialog open sheet title={st.dialogTitle} onClose={close} initialFocus={intro} dismissible={!s.sending}
       >
       <span ref={anchor} className={og.scope} hidden />
-      <div className={styles.stack}>
+      <div className={styles.stack} data-submit-stage="confirm">
         {/* F4-PRE-R02: the conversations go with a confirmed declaration only; unknown counts as none named. */}
-        <p className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
-        <p className="note">{st.noLonger}</p>
+        <p id={REVIEW_ID} className="note">{dialogSentence(title, s.gate.kind === "confirmed", attached, s.words)}</p>
+        <p id={LOCK_ID} className="note">{st.noLonger}</p>
         {s.late && (
           <>
             <p className="note">{dialogLateLine(s.timing)}</p>
@@ -324,7 +332,7 @@ function Opened({ assignmentId, title, stage, dueAt, timing, onClose, checks, on
           <button type="button" className={`${og.quiet} ${s.sending ? styles.held : ""}`} aria-disabled={s.sending || undefined} onClick={back}>{t.back}</button>
           <button type="button" ref={submitButton} className={`${og.primary} ${s.sending || (s.lateHold && !s.sending) || !s.canConfirm ? styles.held : ""}`}
             aria-busy={s.sending || undefined} aria-disabled={s.sending || (s.lateHold && !s.sending) || !s.canConfirm || undefined}
-            aria-describedby={s.lateHold && !s.sending ? LATE_WHY_ID : undefined}
+            aria-describedby={s.sending ? WHY_ID : s.lateHold ? LATE_WHY_ID : `${REVIEW_ID} ${LOCK_ID}`}
             onClick={() => { if (!s.sending && !s.lateHold && s.canConfirm) void submit(); }}><OglIcon name="Send" />{s.sending ? st.inProgress : st.submit}</button>
         </div>
       </div>
