@@ -120,6 +120,14 @@ for (const width of [390, 1440]) {
     await expect(dialog).toContainText("Word i PDF nastali su iz iste verzije rada.");
     await expect(dialog.getByRole("button", { name: "Prethodni list" })).toBeDisabled();
     expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(sheet.locator("figcaption")).toHaveCSS("height", "1px");
+    const zoom = dialog.getByRole("combobox", { name: "Povećanje pregleda" });
+    await zoom.selectOption("200");
+    await expect.poll(() => sheet.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await zoom.selectOption("100");
+    expect(await sheet.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(calls).toBe(1);
     for (const [label, bytes, extension] of [
       ["Preuzmi PDF", body.pdfBase64, ".pdf"], ["Word iz ovog pregleda", body.docxBase64, ".docx"],
     ] as const) {
