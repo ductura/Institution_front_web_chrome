@@ -161,6 +161,18 @@ label.title { cursor: pointer; }
 /* No dot before the course (Daniel 13. 12.: točke nigdje). */
 .eyebrow { display: inline-flex; align-items: center; }
 .due { font-variant-numeric: tabular-nums; }
+.previousReceipt {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-size: .875rem;
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+}
+.previousReceipt:hover { color: var(--ink); }
+@media (pointer: coarse) { .previousReceipt { min-height: 44px; } }
 .when [data-tone="near"] { color: var(--gold); }
 .when [data-tone="late"] { color: var(--error); font-weight: 600; }
 .when [data-tone="first"] { color: var(--ink-2); }

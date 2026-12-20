@@ -159,7 +159,7 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
  */
 export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
-  const { label } = rowAction(row.kind, row.unknown === true);
+  const { label } = rowAction(row.kind, row.unknown === true, row.revision);
   // A submitted row must never present the deadline as the time of submission.
   const displayAt = row.kind === "predano" ? row.submitted?.submittedAt ?? "" : row.dueAt;
   const clock = rowClock(displayAt, now);
@@ -170,7 +170,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const lateText = deadline?.kind === "late" ? t.deadlinePassedShort.replace("{date}", shortDate(row.dueAt)) : null;
   const extension = extensionLine(row, dueText);
   // DIZ-ZADACI-STATUS: an unknown state is said as such, and its passed deadline is stated without the late tone.
-  const state = row.unknown === true ? t.stateUnknown : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
+  const state = row.unknown === true ? t.stateUnknown : row.revision ? t.revisionState : row.kind === "rad" ? t.continueMeta : row.kind === "zadatak" ? t.notStarted : null;
   const lateTone = deadline?.kind === "late" && row.unknown !== true ? "late" : undefined;
   // E-2h: the row's link names the task and is described by the line with the deadline and its tags.
   const whenId = lead ? `po-rok-n-${row.id}` : `po-rok-${row.id}`;
@@ -185,7 +185,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
-  const leadState = row.unknown === true ? t.leadState.unknown : row.kind === "predano" ? null : t.leadState[row.kind];
+  const leadState = row.unknown === true ? t.leadState.unknown : row.revision ? t.revisionState : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
     <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
       {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
@@ -213,7 +213,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
             : dueText(row.dueAt) === "" ? null
             : <span className={styles.due} data-tone={urgency(row, now) === "near" ? "near" : undefined}>
                 {/* Daniel 6. 12.: the leaf shows the day, so the line says the deadline for assistive technology only. */}
-                <span className={styles.sr}>{(row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
+                <span className={styles.sr}>{(row.revision ? t.revisionDue : row.extended ? t.extendedDue : t.due).replace("{due}", dueText(row.dueAt))}</span>
                 {/* The near tag reads the same as on Moji kolegiji (PAR2-A3), apart from its comma. */}
                 {nearText === null ? null : <><span className={styles.sr}>, </span><span className={styles.sr}>{near}</span></>}
               </span>}
@@ -222,6 +222,10 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
           {row.kind === "obavijest" ? <span data-tone="first">{t.noticeFirst}</span> : null}
           <PracticeBadge practice={row.practice} />
         </span>
+        {row.revision && row.submitted ? (
+          <a className={styles.previousReceipt} href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))}
+            aria-label={t.openFor.replace("{action}", t.previousReceipt).replace("{title}", row.title)}>{t.previousReceipt}</a>
+        ) : null}
       </span>
       {/* DIZ-ZADACI-SREDINA: the deadline's time in bold with its day under it; the hero shows it large. For the eye only. */}
       {clock === null ? <span className={styles.clock} aria-hidden="true" /> : lead ? (
@@ -252,7 +256,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} toggleId={toggleId} assignmentId={row.id} dueAt={row.kind === "predano" ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} assignmentId={row.id} dueAt={row.kind === "predano" || row.revision ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }
@@ -289,7 +293,8 @@ type Group = { readonly key: string; readonly heading: string; readonly slot: nu
  * a collapsible list for each group; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
-export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
+export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false }: {
+  checkingReturns?: boolean;
   rows: readonly TaskRow[];
   now: number;
   base: Base;
@@ -302,7 +307,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates }: {
   const [query, setQuery] = useReturnState("tasks:query", "");
   const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
   const { selected, filter, change, results } = useTaskFilter();
-  const allDone = rows.length > 0 && rows.every((row) => row.kind === "predano");
+  const allDone = !checkingReturns && rows.length > 0 && rows.every((row) => row.kind === "predano");
   const statesKnown = onRetryStates === undefined;
   const stats = useMemo(() => new Map(courseStats(statesKnown ? rows : []).map((stat) => [stat.course, stat])), [rows, statesKnown]);
   const searched = useMemo(() => rows.filter(taskMatcher(query)), [rows, query]);
