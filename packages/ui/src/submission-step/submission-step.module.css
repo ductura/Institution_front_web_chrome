@@ -47,6 +47,55 @@
   .steps li[aria-current="step"] { padding: 5px 4px; }
 }
 
+/* The receipt is a status strip, not a row of links back into a submitted work. */
+.steps[data-receipt] {
+  container-type: inline-size;
+  width: 100%;
+  flex-wrap: nowrap;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font: 500 13px/1.2 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps[data-receipt] li {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.stepLabel { margin-inline-start: .32em; }
+.steps[data-receipt] li[aria-current="step"] {
+  flex: 0 0 auto;
+  padding-inline: 16px;
+  background: #e7e7e5;
+  color: #181917;
+}
+
+:global(:root[data-theme="light"]) .steps[data-receipt] li[aria-current="step"] {
+  background: #242522;
+  color: #fff;
+}
+
+@container (min-width: 25em) and (max-width: 34em) {
+  .steps[data-receipt] li { padding-inline: 3px; font-size: 12.5px; }
+  .steps[data-receipt] li[aria-current="step"] { padding-inline: 10px; }
+  .stepNumber { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .stepLabel { margin: 0; }
+}
+@container (width < 25em) {
+  .steps[data-receipt] li:not([aria-current]) { flex: 1 1 0; padding-inline: 0; }
+  .steps[data-receipt] li:not([aria-current]) .stepLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    margin: -1px;
+  }
+}
+
 /* The glass card of Moji zadaci (Card): glass-card on the glass rim with the sheen, the blur on a layer.
    Scoped to the frame so it outranks the global .panel. */
 .wrap .page .panel {

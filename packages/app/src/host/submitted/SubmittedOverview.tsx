@@ -25,6 +25,9 @@ type Props = {
 export default function SubmittedOverview({ revision, submittedAt, sessions, role, replayHref, heading, children }: Props) {
   const region = useRegion("hr");
   const gradient = useId();
+  const toolsId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const picker = useRef<HTMLSelectElement>(null);
   // A document-level summary can already include work from the next round.
   const rows = useMemo(() => {
@@ -61,16 +64,41 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
     return `C${mid},${prev.y} ${mid},${y} ${x},${y}`;
   }).join(" ");
 
+  const play = (
+    <a className={replay.play} href={replayLink(replayHref, origin, { kind: "step", index: 0 }) + "&predano=" + revision}>
+      <Icon name="play" /><span>Reprodukcija<span className={s.qualifier}> predane verzije</span></span>
+    </a>
+  );
+  const tools = (
+    <nav id={toolsId} className={s.tools} aria-label="Alati predanog rada" hidden={role === "student" && !expanded}>
+      <a href={replayLink(replayHref, origin)}>{t.linkReplay} aktualnog rada</a>
+      {children}
+    </nav>
+  );
+
   return (
     <section className={s.overview} aria-label="Pregled predanog rada" data-role-view={role}>
       {heading}
-      <div className={replay.strip}>
+      <div className={role === "student" ? replay.strip + " " + s.compact : replay.strip}
+        onKeyDown={event => {
+          if (event.key === "Escape" && expanded) {
+            setExpanded(false);
+            toggle.current?.focus();
+          }
+        }}>
         <div><strong className={replay.version}><Icon name="check" size={16} />Predana verzija V{revision}</strong>
           <time dateTime={submittedAt}>{region.dateTime(submittedAt)}</time>
         </div>
-        <a className={replay.play} href={replayLink(replayHref, origin, { kind: "step", index: 0 }) + "&predano=" + revision}>
-          <Icon name="play" />Reprodukcija predane verzije
-        </a>
+        {role === "student" ? <>
+          <div className={s.actions}>
+            {play}
+            <button type="button" ref={toggle} aria-expanded={expanded} aria-controls={toolsId}
+              onClick={() => setExpanded(!expanded)}>
+              Više<Icon name={expanded ? "up" : "down"} size={16} />
+            </button>
+          </div>
+          {tools}
+        </> : play}
       </div>
       {sum && current && <>
         <h3>{t.timeline}</h3>
@@ -128,10 +156,7 @@ export default function SubmittedOverview({ revision, submittedAt, sessions, rol
           </a>
         </div>
       </>}
-      <nav className={s.tools} aria-label="Alati predanog rada">
-        <a href={replayLink(replayHref, origin)}>{t.linkReplay} aktualnog rada</a>
-        {children}
-      </nav>
+      {role === "teacher" && tools}
     </section>
   );
 }
