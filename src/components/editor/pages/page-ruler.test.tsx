@@ -34,3 +34,28 @@ it("never describes a fallback margin as a verified measurement", () => {
     expect(textSize(format)).toBe("16 × 24,7 cm");
   }
 });
+
+it("previews the cover, contents and first body footer without changing the format", () => {
+  for (const [facts, expected] of [
+    [[], ["", "", "1"]],
+    [["Sve stranice se numeriraju."], ["1", "2", "3"]],
+    [["Numeracija od Uvoda."], ["", "", "1"]],
+    [["Numeracija od Uvoda, prije toga rimski brojevi."], ["", "I", "1"]],
+  ] as const) {
+    const format = derivePageFormat({ facts });
+    const before = JSON.stringify(format);
+    const html = openDialog(format);
+    expect(html).toContain(t.pageExample);
+    expect(Array.from(html.matchAll(/<b data-align="center">([^<]*)<\/b>/g), (match) => match[1])).toEqual(expected);
+    expect(JSON.stringify(format)).toBe(before);
+  }
+});
+
+it("shows right aligned footers and both vertical margins on the example", () => {
+  const format = derivePageFormat({ facts: ["Broj stranice dolje desno."] });
+  const html = openDialog({ ...format, margins: { top: 2.2, bottom: 3, left: 3, right: 2 } });
+  expect(html).toContain(t.pageHeader + " <strong>2,2 cm</strong>");
+  expect(html).toContain(t.pageFooter + " <strong>3 cm</strong>");
+  expect(html).toContain('<b data-align="right">1</b>');
+  expect(html).toContain(t.noNumber);
+});
