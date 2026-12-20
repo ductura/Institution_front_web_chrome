@@ -366,8 +366,24 @@ try {
           console.log('Teacher button', label, hit ? 'native' : 'web');
         },
         enter: async (selector, text) => {
-          await actions.tap(selector);
-          await until(() => execute('return document.activeElement === document.querySelector(arguments[0])', selector));
+          // The composer gives the title initial focus. A second tap during Safari's
+          // keyboard animation may hit another element after the viewport moves.
+          const focused = () => execute('return document.activeElement === document.querySelector(arguments[0])', selector);
+          const title = selector.endsWith(' input');
+          const field = title ? 'title' : 'body';
+          mark('teacher check focus ' + field);
+          if (!await focused()) {
+            const hit = await nativeControls(async ({ visible, click }) => {
+              const id = await visible(title ? 'type == "XCUIElementTypeTextField" AND label BEGINSWITH "Naslov"' : 'type == "XCUIElementTypeTextView" AND label BEGINSWITH "Tekst objave"');
+              if (!id) return false;
+              await click(id);
+              return true;
+            });
+            if (!hit) await actions.tap(selector);
+          }
+          mark('teacher verify focus ' + field);
+          await until(focused);
+          mark('teacher enter ' + field);
           await command(await element(selector) + '/value', { text, value: [...text] });
         },
       });

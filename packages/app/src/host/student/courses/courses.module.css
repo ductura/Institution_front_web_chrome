@@ -117,3 +117,20 @@
   .sampleRow { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-4, 16px); }
   .sampleOpen { justify-self: start; }
 }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .previousReceipt {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+    text-underline-offset: .2em;
+  }
+  .courseRow button[aria-controls^="zadaci-"],
+  .courseSearch input[type="search"] ~ button {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+  .courseSearch input[type="search"] { font-size: max(16px, 1rem); }
+  .courseSearch input[type="search"] ~ button { margin-inline: -6px; }
+  .courseSearch input[type="search"] ~ button svg { inline-size: 16px; block-size: 16px; }
+}

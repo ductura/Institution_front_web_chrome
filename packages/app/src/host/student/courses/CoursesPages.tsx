@@ -151,7 +151,7 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
         {revision ? <>
           <span>{homeText.revisionState}</span>
           {whenHr(due) && <span>{homeText.revisionDue.replace("{due}", whenHr(due))}</span>}
-          {submitted && <a href={appHref(base, rowRoute({ id: a.id, kind: "predano" }))}
+          {submitted && <a className={own.previousReceipt} href={appHref(base, rowRoute({ id: a.id, kind: "predano" }))}
             aria-label={t.openNamed.replace("{action}", homeText.previousReceipt).replace("{title}", a.title)}>{homeText.previousReceipt}</a>}
         </> : line ?? (kind === "submitted" ? <span>{submittedLine(submitted, whenHr)}</span> : whenHr(due) === "" ? null : <span>{t.dueLabel.replace("{time}", whenHr(due))}</span>)}
         {line === undefined && near !== null ? <Tag tone="warn">{near}</Tag> : null}
@@ -197,7 +197,7 @@ function MyCourseCard({ c, states, now, heading, revisions, submitted }: {
   const next = nextDeadline(c, states, now);
   const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
-    <li data-return-row={`course:${c.id}`}><section aria-labelledby={id}>
+    <li className={own.courseRow} data-return-row={`course:${c.id}`}><section aria-labelledby={id}>
       <TaskCard
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}

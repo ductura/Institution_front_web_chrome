@@ -54,7 +54,7 @@
 .dialog .hint { margin: 14px 0 0; font-size: .85rem; }
 .options { display: flex; gap: 6px; flex-wrap: wrap; padding: 3px; background: var(--bg); border-radius: 11px; margin: 6px 0 16px; }
 .options button { flex: 1 1 105px; min-width: 0; padding: 5px 8px; min-height: 37px; font-size: .9rem; color: var(--muted); }
-.options button[aria-pressed=true], .options button[aria-pressed=true]:hover:not(:disabled) { background: var(--selection); color: var(--gold); }
+.options button[aria-pressed=true], .options button[aria-pressed=true]:hover:not(:disabled) { background: var(--selection); color: var(--option-ink, var(--gold)); }
 .results { max-height: 52dvh; overflow: auto; margin-top: 12px; scroll-padding-block: 6px; }
 .dialog .jump, .dialog .result {
   display: flex; width: 100%; justify-content: flex-start; gap: 9px; text-align: left; padding: 9px 6px; border-radius: 0;
@@ -170,3 +170,8 @@
 
 /* Keep the close button in view when a comparison scrolls into place. */
 .dialog[data-wide][open] { overflow: clip; }
+
+.options[data-silver=true] {
+  --selection: #e7e7e5;
+  --option-ink: #252624;
+}

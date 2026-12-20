@@ -831,6 +831,7 @@ test("the teacher can search the current text and change the sheet independently
   const view = page.getByRole("dialog", { name: "Prikaz rada" });
   await view.getByRole("button", { name: "Tamni", exact: true }).click();
   await view.getByRole("button", { name: "Svijetlo", exact: true }).click();
+  await expect(view.getByRole("group", { name: "Sučelje" }).getByRole("button", { pressed: true })).toHaveCSS("background-color", "rgb(231, 231, 229)");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(page.locator('[data-paper="dark"]')).toContainText(text);
   await view.getByRole("button", { name: "Povećaj tekst" }).click();
