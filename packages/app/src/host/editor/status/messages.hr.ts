@@ -3,6 +3,19 @@ import { pluralHr } from "../../../../../../src/lib/i18n/hr.ts";
 /** The host's wording for the status bar and the submission rehearsal rows (prototype app.js, tools.js). */
 export const statusHostHr = {
   selected: (words: number) => `označeno: ${words} ${pluralHr(words, "riječ", "riječi", "riječi")}`,
+  pageJump: {
+    title: "Idi na stranicu",
+    label: "Stranica u trenutačnom prikazu",
+    hint: "Broj stranice može se razlikovati od rednog broja lista. Prijelom pri izvozu može se promijeniti.",
+    cover: "Naslovnica",
+    contents: "Sadržaj",
+    unnamed: "Bez broja",
+    sheet: (index: number) => `list ${index}`,
+    go: "Prikaži",
+    back: "Vrati se na prethodno mjesto",
+    changed: "Raspored stranica se promijenio. Odaberite stranicu ponovno.",
+    none: "Za odabir stranice u izborniku Prikaz uključite razmake između stranica.",
+  },
   noHoles: "ništa za provjeru",
   // S1 (prototype features.js noteSelf): "Poruka sebi" at the right edge of the status bar; the same note ResumeCard shows.
   selfNote: {
