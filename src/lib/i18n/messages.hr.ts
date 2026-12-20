@@ -1711,6 +1711,7 @@ export const hr = {
       offline: "Izvan mreže. Tekst se sprema na uređaju.",
     },
     waiting: "čeka vezu: {n}",
+    awaitingReply: "Spremljeno na uređaju. Čekamo potvrdu poslužitelja.",
     reconnectSending: "Šalje se {n}.",
     reconnectSendingText: "Šalje se tekst s ovog uređaja.",
     offlineWaiting: "Čeka slanje: {n}.",

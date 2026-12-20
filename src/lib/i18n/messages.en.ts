@@ -1577,6 +1577,7 @@ const en = {
       offline: "Offline. The text is saved on this device.",
     },
     waiting: "waiting for a connection: {n}",
+    awaitingReply: "Saved on this device. Waiting for server confirmation.",
     reconnectSending: "Sending {n}.",
     reconnectSendingText: "Sending the text from this device.",
     offlineWaiting: "Waiting to be sent: {n}.",

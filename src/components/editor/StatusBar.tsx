@@ -207,6 +207,7 @@ export default function StatusBar({
   trailing,
   online,
   waiting = null,
+  awaitingReply = false,
   said = null,
   zoom,
   profile,
@@ -229,15 +230,19 @@ export default function StatusBar({
   online?: boolean;
   /** Offline only: what waits to be sent, as `waitingText` writes it. */
   waiting?: string | null;
+  awaitingReply?: boolean;
   said?: string | null;
 }) {
   const scope = length === undefined ? null : scopeText(length.words, length.range);
   const calm = online !== undefined;
   const waitingLine = online === false && waiting ? waiting : undefined;
+  const activeChip = (value: StatusSave) => awaitingReply && !value.blocked && value.state === "LOCAL_DURABLE"
+    ? <Chip text={t.workspace.awaitingReply} dot="local" live={!calm} />
+    : <Chip {...chipOf(shownSaveState(value), value.blocked, online !== false, waitingLine)} live={!calm} />;
   if (zoom !== undefined) {
     const chip = readOnly ? <Chip text={t.workspace.readOnly} dot="ok" live={!calm} />
       : save === null ? <Chip text={idleText ?? t.workspace.statusNoJournal} dot="local" live={!calm} />
-      : <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />;
+      : activeChip(save);
     return (
       <PackageBar words={length?.words ?? null} chip={chip} said={calm ? (said ?? "") : null} zoom={zoom} profile={profile ?? null} afterSave={afterSave} trailing={trailing}
         scope={scope} announce={length === undefined ? null : <ScopeAnnounce words={length.words} range={length.range} />}>{children}</PackageBar>
@@ -250,7 +255,7 @@ export default function StatusBar({
       ) : save === null ? (
         <Chip text={t.workspace.statusNoJournal} dot="local" live={!calm} />
       ) : (
-        <Chip {...chipOf(shownSaveState(save), save.blocked, online !== false, waitingLine)} live={!calm} />
+        activeChip(save)
       )}
       {afterSave}
       {calm ? <span className={styles.said} role="status">{said ?? ""}</span> : null}
