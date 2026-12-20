@@ -3,6 +3,7 @@
 // reading, and the comparison of sent versions only. The server is the VIZ "puno" scenario with the
 // version reads answered per test. Every text and identifier is invented.
 import { axe, hiddenFocus, setTheme } from "./a11y/check";
+import { allTools } from "./fixtures/bar-tool";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { generatedServer } from "./viz/server";
@@ -77,7 +78,12 @@ async function openHistory(page: Page) {
   } else {
     // Folded by the prototype's fit() (ED-CIJELI): Više is a menu, Prikaz one of its items.
     await page.getByRole("toolbar").first().getByRole("button", { name: "Više", exact: true }).press("Enter");
-    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Prikaz ›/u }).press("Enter");
+    const palette = allTools(page);
+    await expect(palette.dialog).toBeVisible();
+    // "Prikaz" alone first matches Sadržaj ("prikaži ili sakrij"); the group's name narrows it to the bar's Prikaz.
+    await palette.search.fill("Prikaz alatna");
+    await expect(palette.list.getByRole("option", { name: "Prikaz", exact: true, selected: true })).toBeVisible();
+    await page.keyboard.press("Enter");
   }
   await page.getByRole("menuitem", { name: "Povijest rada" }).click();
 }

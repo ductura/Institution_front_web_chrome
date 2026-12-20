@@ -15,6 +15,7 @@ import { AllToolsDialog } from "./AllTools";
 import { OpenFindContext } from "./open-find";
 import { editorCommandsHr as t } from "./messages.hr";
 import { paletteActions } from "./palette";
+import { moreEntries } from "../../../../packages/app/src/host/editor/toolbar/more-entries";
 import { useDialogRequest } from "./dialog-request";
 import { requestShortcutList } from "./shortcut-definitions";
 import { editorShortcut, shortcutGroups } from "./shortcuts";
@@ -94,7 +95,14 @@ export default function EditorCommands({ children }: { children: ReactNode | ((t
   const [findDialog, setFindDialog] = useState(false);
   useDialogRequest("findReplace", () => setFindDialog(true), !!editor);
 
-  const actions = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
+  const own = editor && dialog === "palette" ? paletteActions(editor, () => setDialog(requestShortcutList() ? null : "shortcuts"), () => setFinding(true)) : [];
+  // ED-SVI-ALATI: the bar's "⋯" opens this window, so what its Više listed stands here as one group (a name the palette
+  // already runs is not repeated). It runs after the window has closed and given the focus back, as Više's entries did.
+  const runnable = new Set([t.palette.toLocaleLowerCase("hr"), ...own.filter((action) => !action.disabled).map((action) => action.label.toLocaleLowerCase("hr"))]);
+  const actions = dialog === "palette" ? [...own, ...moreEntries().filter((entry) => !runnable.has(entry.label.toLocaleLowerCase("hr"))).map((entry) => ({
+    id: `bar:${entry.id}`, label: entry.label, hint: entry.hint, disabled: entry.disabled, group: t.allTools.bar,
+    run: () => { setTimeout(entry.run, 0); },
+  }))] : [];
   const close = () => setDialog(null);
   const openPalette = () => { if (editor) setDialog("palette"); };
   const closeFind = () => {

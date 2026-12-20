@@ -12,7 +12,7 @@ import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
-import { clickBarTool } from "./fixtures/bar-tool";
+import { allTools, clickBarTool } from "./fixtures/bar-tool";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
 const manuscript = structuredClone(FIXTURE_V4);
@@ -54,7 +54,9 @@ async function openWork(page: Page, width: number) {
 const row = (page: Page) => page.locator("[data-student-tools]");
 // The bar's own Više (a phone also shows "Brzi alati" with a Više of its own); it is drawn only while a tool lives in it.
 const moreButton = (page: Page) => row(page).locator('[data-toolbar-action="more"]');
-const moreMenu = (page: Page) => page.getByRole("menu", { name: "Više", exact: true });
+// "⋯" opens the "Svi alati" palette; what the bar folds is listed there (group "Alatna traka") as options.
+const moreMenu = (page: Page) => allTools(page).dialog;
+const moreOption = (page: Page, name: RegExp) => allTools(page).list.getByRole("option", { name }).first();
 const horizontalOverflow = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -75,13 +77,13 @@ test.describe("customising the toolbar", () => {
     const italicRow = dialog.getByRole("listitem").filter({ has: page.getByText("Kurziv", { exact: true }) });
     await expect(italicRow.getByRole("button", { name: "Na traci" })).toHaveAttribute("aria-pressed", "true");
     await italicRow.getByRole("button", { name: "Na traci" }).click();
-    await expect(italicRow.getByRole("button", { name: "U izborniku Više" })).toHaveAttribute("aria-pressed", "false");
+    await expect(italicRow.getByRole("button", { name: "U prozoru Svi alati" })).toHaveAttribute("aria-pressed", "false");
     await dialog.getByRole("button", { name: "Gotovo" }).click();
     await expect(dialog).toHaveCount(0);
 
     await expect(italic).toHaveCount(0);
     await moreButton(page).click();
-    await expect(moreMenu(page).getByRole("menuitem", { name: /^Kurziv\b/u })).toBeVisible();
+    await expect(moreOption(page, /^Kurziv\b/u)).toBeVisible();
     await page.keyboard.press("Escape");
 
     await page.reload();
@@ -152,8 +154,8 @@ for (const width of [400, 768]) {
       await moreButton(page).click();
       const menu = moreMenu(page);
       await expect(menu).toBeVisible();
-      await expect(menu.getByRole("menuitem", { name: /^Prilagodi alatnu traku\b/u })).toBeVisible();
-      await expect(menu.getByRole("menuitem", { name: /^Prikaz i čitanje\b/u })).toBeVisible();
+      await expect(moreOption(page, /^Prilagodi alatnu traku\b/u)).toBeVisible();
+      await expect(moreOption(page, /^Postavke čitanja\b|^Prikaz i čitanje\b/u)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
       await expect(moreButton(page)).toBeFocused();
@@ -184,7 +186,7 @@ for (const width of [400, 768]) {
       expect(await allBold()).toBe(false);
 
       await moreButton(page).click();
-      await moreMenu(page).getByRole("menuitem", { name: /^Podebljano\b/u }).click();
+      await moreOption(page, /^Podebljano\b/u).click();
       await expect.poll(allBold).toBe(true);
       await expect.poll(() => horizontalOverflow(page)).toBeLessThanOrEqual(0);
     });

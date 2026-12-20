@@ -3,6 +3,7 @@ import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { pickAllTool } from "./fixtures/bar-tool";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -55,10 +56,8 @@ for (const width of [1440, 400]) {
       const insert = page.locator('button[data-tool="insert"]');
       if (await insert.isVisible()) await insert.click();
       else {
-        // Folded by the prototype's fit(): Više is a menu, the folded tool one of its items.
-        await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
-          .getByRole("button", { name: "Više", exact: true }).click();
-        await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Umetni\b/u }).click();
+        // Folded by the prototype's fit(): "⋯" opens Svi alati, the folded tool one of its options.
+        await pickAllTool(page, /^Umetni\b/u);
       }
       // The item carries its hint ("poglavlje, tablica, slika"), as the prototype's insert menu.
       await page.getByRole("dialog", { name: "Umetni", exact: true }).getByRole("button", { name: /^Unakrsna uputnica/u }).click({ timeout: 5000 });
