@@ -129,3 +129,27 @@ export function metaText(item: CalendarItem): string {
   if (item.label !== null) parts.push(item.label);
   return parts.join(", ");
 }
+
+/** Kinds that are a deadline of a course; consultations, extensions and exceptions are not. */
+const DEADLINE_KINDS: readonly ItemKind[] = ["assignment_due", "milestone_due"];
+
+export type BusyWeek = { readonly from: string; readonly to: string; readonly courses: readonly string[] };
+
+/**
+ * Weeks (Monday to Sunday) in which deadlines of two or more different courses fall. Only deadlines of named
+ * courses count; the courses are listed alphabetically. A plain notice, never ranked or coloured (PRODUCT §5.2, §6.4).
+ */
+export function busyWeeks(items: readonly CalendarItem[]): readonly BusyWeek[] {
+  const weeks = new Map<string, Map<string, string>>();
+  for (const item of items) {
+    if (!DEADLINE_KINDS.includes(item.kind) || item.courseId === null) continue;
+    const start = weekStart(item.day);
+    const courses = weeks.get(start) ?? new Map<string, string>();
+    courses.set(item.courseId, item.courseName ?? item.courseId);
+    weeks.set(start, courses);
+  }
+  return [...weeks]
+    .filter(([, courses]) => courses.size >= 2)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([from, courses]) => ({ from, to: addDays(from, 6), courses: [...courses.values()].sort((a, b) => a.localeCompare(b, "hr")) }));
+}

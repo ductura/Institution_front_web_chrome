@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { SummaryOutcome } from "@/client/process-summary";
 import { PlanWork } from "./ReviewDialogs";
 import StudioFrame, { type StudioSlots } from "./StudioFrame";
+import LiveShell from "./LiveShell";
 import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
@@ -142,6 +143,28 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
           <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
             {details}{banners}<p className="note">{text.notStarted}</p>{rev.dialog}
           </WorkPage>
+        );
+        const timeline = (
+          <div id="sazetak-procesa">
+            <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
+              summaryHref={appHref(base, `${workPath}/sazetak`)} />
+          </div>
+        );
+        const status = <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />;
+        // ED-NASTAVNIK-ISTA-LJUSKA: a draft the student is still writing opens in the student's own frame.
+        // An empty draft opens here too, so its first paragraph arrives without remounting Studio.
+        if ((slots.readable || (slots.emptyDraft && facts.state === "nije_predano" && !facts.receipt)) && submitted === null &&
+          !isSubmitted(facts) && (slots.studioEdition ?? "live") === "live") return (
+          <PlanWork.Provider value={{ documentId, revision: planRevision }}>
+            <LiveShell documentId={documentId} facts={facts} context={context} outline={outline} workHref={appHref(base, workPath)}
+              details={details} banners={banners} aside={<div className={styles.aside}>{aside}</div>} below={below} status={status}
+              timeline={timeline} reviewDocument={slots.reviewDocument} comments={slots.comments} changes={slots.changes}
+              connection={slots.connection} placed={slots.placed} prepareRevision={rev.prepare} versions={slots.versions}
+              sources={slots.sources} selection={slots.selection} onStudioComment={slots.onStudioComment}>
+              {body}
+            </LiveShell>
+            {rev.dialog}
+          </PlanWork.Provider>
         );
         return <PlanWork.Provider value={{ documentId, revision: slots.readable ? planRevision : null }}>
           <StudioFrame documentId={documentId} prepareRevision={rev.prepare} {...slots} facts={facts} context={context} outline={outline} summary={summary}

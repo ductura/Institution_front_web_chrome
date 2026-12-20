@@ -4,7 +4,6 @@ import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn, pinReplay } from "../n09/entry";
-import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,7 +21,7 @@ import { BrandMark, Icon } from "./StudioIcons";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
-import { PlanContext } from "./PlanContext";
+import { PlanContext, usePlanChoices } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
 import { studioReturn } from "./StudioReplay";
@@ -75,20 +74,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   // The reader can open a live draft while a receipt for an earlier submission still exists.
   const replayRevision = studioEdition === "live" ? undefined : studioEdition ?? receipt?.version;
   const separate = receipt && typeof studioEdition === "number" && studioEdition !== receipt.version;
-  const open = placed.filter(({ thread }) => thread.state !== "resolved" && thread.comments[0]?.body?.trim());
-  // A finished defence stays readable as a discussion. Include it only by explicit choice.
-  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread]));
-  const included = (number: number) => {
-    const thread = byNumber.get(number);
-    return thread ? choices.get(thread.id) ?? (thread.comments[0]?.role === "teacher" && !defenceRound(thread)?.closed) : false;
-  };
-  const plan = open.filter(({ thread }) => included(thread.number));
-  const omitCreated = (id: string) => setChoices(list => new Map(list).set(id, false));
-  const toggle = (number: number) => {
-    const thread = byNumber.get(number);
-    if (thread) setChoices(list => new Map(list).set(thread.id, !included(number)));
-  };
+  const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
   const cameBack = useRef(false);
   const [replayParagraph, setReplayParagraph] = useState("");
   useEffect(() => {

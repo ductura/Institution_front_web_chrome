@@ -167,6 +167,24 @@ test("the byline follows the student profile without putting the name in the sav
   await expect(sheet).toContainText("Ogledni fakultet");
 });
 
+// ED-OGL-20-RUCNA-KOPIJA: Ctrl+S right after typing waits until the text is on the server, then names it "Ručna kopija"
+// in the work's history (work.checkpoints.post), once; the browser's own "Save page" does not open.
+test("Ctrl+S right after typing keeps 'Ručna kopija' once the text is on the server", async ({ page }) => {
+  const server = newServer();
+  await serve(page, server);
+  const asked: unknown[] = [];
+  await page.route("**/api/v1/works/*/checkpoints", (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { outcome: "saved", revision: 2 } });
+  });
+  await open(page);
+  await typeAtEnd(page, "Sintetična rečenica prije ručne kopije.");
+  await page.keyboard.press("Control+s");
+  await expect(page.getByText("Kopija je spremljena na poslužitelju.")).toBeVisible({ timeout: 30_000 });
+  expect(server.commits.some((d) => textOf(d).includes("Sintetična rečenica prije ručne kopije."))).toBe(true);
+  expect(asked).toEqual([{ name: "Ručna kopija" }]);
+});
+
 test("the network drops in the middle of typing: nothing is lost and the whole text goes out when it returns", async ({ page, context }) => {
   const server = newServer();
   await serve(page, server);
