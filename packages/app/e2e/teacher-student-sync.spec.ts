@@ -82,14 +82,18 @@ function institution() {
   };
 }
 
-for (const mobile of [false, true]) {
-test(`an anchored teacher comment and the student's reply reach both open workspaces without a reload (${mobile ? "phone" : "desktop"})`, async ({
+for (const layout of ["desktop", "phone", "both phones"] as const) {
+const mobile = layout !== "desktop";
+const both = layout === "both phones";
+test.describe(() => {
+if (both) test.use({ hasTouch: true });
+test(`an anchored teacher comment and the student's reply reach both open workspaces without a reload (${layout})`, async ({
   page: student, browser, baseURL,
 }) => {
   test.setTimeout(60_000);
   const viewport = { width: 1440, height: 900 };
   const connect = institution();
-  const context = await browser.newContext({ baseURL, viewport, ...BLOCK_SHELL_WORKER });
+  const context = await browser.newContext({ baseURL, viewport: both ? { width: 390, height: 844 } : viewport, hasTouch: both, ...BLOCK_SHELL_WORKER });
   try {
     await student.setViewportSize(mobile ? { width: 390, height: 844 } : viewport);
     await connect(student, "student");
@@ -106,10 +110,11 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     const teacher = await context.newPage();
     await connect(teacher, "teacher");
     await teacher.goto(`/aplikacija/nastavnik/rad/${DOKUMENT_T1}`);
-    await expect(teacher.getByText(teacherText.empty)).toBeVisible();
+    if (!both) await expect(teacher.getByText(teacherText.empty)).toBeVisible();
     const passage = teacher.getByText(quote, { exact: true });
     await passage.selectText();
-    await passage.dispatchEvent("mouseup");
+    await passage.dispatchEvent(both ? "touchend" : "mouseup");
+    if (both) await teacher.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
     const form = teacher.getByRole("form", { name: teacherText.newTitle });
     await expect(form).toContainText(teacherText.revision.replace("{n}", String(REVIZIJA_T1)));
     await form.getByRole("textbox", { name: teacherText.newLabel, exact: true }).fill(question);
@@ -123,6 +128,17 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await expect(card).toContainText(quote);
     await card.getByRole("button", { name: studentText.reply, exact: true }).click();
     await card.getByRole("textbox", { name: studentText.replyLabel }).fill(answer);
+    if (both) {
+      const field = card.getByRole("textbox", { name: studentText.replyLabel });
+      await field.press("Escape");
+      await expect(card.locator('[data-reply-draft="reply"]')).toBeVisible();
+      await student.locator('[data-student-dock="sheet"] [data-dock="write"]').click();
+      const dismiss = student.getByRole("button", { name: "Spusti tipkovnicu", exact: true });
+      await dismiss.tap();
+      await student.locator('[data-student-dock=""] [data-dock="mentor"]').click();
+      await card.getByRole("button", { name: studentText.reply, exact: true }).click();
+      await expect(field).toHaveValue(answer);
+    }
     if (mobile) {
       await student.setViewportSize({ width: 568, height: 320 });
       await expect(card.getByRole("textbox", { name: studentText.replyLabel })).toHaveValue(answer);
@@ -137,5 +153,6 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
   } finally {
     await context.close();
   }
+});
 });
 }
