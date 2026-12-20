@@ -16,7 +16,8 @@ import { LoadAlert } from "../../states/States";
 import { StudentDenied } from "../read/denied";
 import { useHost } from "../../context";
 import { courseSlot } from "../home/desk";
-import { protoDateTime, protoToday } from "../home/format";
+import { protoDateTime, protoToday, relativeDateTime } from "../home/format";
+import { useHomeClock } from "../home/clock";
 import { leafOf, timeLabels } from "../home/taskCard";
 import { hoursLabel, numberHr, pointsTotal, readCourseLiterature, readCoursePage, thresholdLabel, whenLabel, type CourseAssignment, type CourseHeader, type CoursePageCall, type CoursePageRead, type LiteratureCall, type LiteratureItem, type PassingElement, type PassingRules } from "./courseRead";
 import { coursesText, coursePageText as t } from "./messages.hr";
@@ -93,6 +94,54 @@ function Header({ c }: { c: CourseHeader }) {
 function taskPath(a: CourseAssignment) {
   const work = `/student/radni-prostor/${encodeURIComponent(a.assignmentId)}`;
   return a.workState === "submitted" ? `${work}/predaja/potvrda` : work;
+}
+
+// A shortcut above the announcements. Leave the full list and any open request forms mounted.
+// A returned work belongs to one group only, even when its revision deadline is near.
+function CourseActions({ tasks, returns, now }: {
+  tasks: CourseAssignment[]; returns: ReturnType<typeof useReturnsFor>; now: Date;
+}) {
+  const { base } = useHost();
+  const at = now.getTime();
+  const actions = tasks.flatMap(task => {
+    if (task.workState === "submitted") return [];
+    const revision = task.workState === "returned";
+    const due = revision ? returns.get(task.assignmentId.toLowerCase())?.dueAt : task.dueAt;
+    const end = due ? Date.parse(due) : NaN;
+    if (!revision) {
+      const open = Date.parse(task.opensAt) <= at && end >= at;
+      if (!open || !isNearDays(daysUntil(task.dueAt, now))) return [];
+    }
+    return [{ task, revision, due, end: Number.isFinite(end) ? end : Infinity }];
+  });
+  if (!actions.length) return null;
+  const revisions = actions.filter(a => a.revision).length;
+  const soon = actions.length - revisions;
+  return (
+    <details className={page.actions}>
+      <summary>
+        <span>
+          {revisions > 0 && <span>{t.forRevision} <b>{revisions}</b></span>}
+          {soon > 0 && <span>{t.dueSoon} <b>{soon}</b></span>}
+        </span>
+      </summary>
+      <ul>
+        {actions.sort((a, b) => a.end - b.end).map(({ task, revision, due }) => {
+          const when = due ? relativeDateTime(due, at) : "";
+          return (
+            <li key={task.assignmentId}>
+              <a href={appHref(base, taskPath(task))}>
+                <span>{task.title}</span>
+                <span>{revision ? homeText.next.revise : t.open[task.workState]}
+                  {due && when && <> · <time dateTime={due}>{t.due.replace("{when}", when)}</time></>}
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
+  );
 }
 
 // Daniel 8. 12. (DIZ-KARTICE-KOLEGIJI): each task of the course is the "Moji zadaci" card in the course's hue: the
@@ -286,7 +335,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
   const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
   const ready = read !== null && read.kind === "ready" ? read.page : null;
   const literature = useLiterature(courseId, ready !== null);
-  const now = new Date();
+  const now = new Date(useHomeClock() ?? Date.now());
   const slot = ready === null ? 0 : courseSlot(ready.course.name);
   const assignments = ready?.assignments;
   const returns = useReturnsFor(assignments?.some(a => a.workState === "returned") ? assignments : null);
@@ -326,6 +375,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
               {hasLinks ? <a href="#kolegij-vise">{t.more}</a> : null}
             </nav>
           ) : null}
+          <CourseActions tasks={ready.assignments.filter(a => a.courseId === ready.course.courseId)} returns={returns} now={now} />
           <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} returns={returns} />
           <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} />

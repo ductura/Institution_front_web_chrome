@@ -6,6 +6,7 @@ import { HostContext, type HostValue } from "../../context";
 import { ReturnContext } from "../../shared/return-state";
 import { readReturns } from "../home/next-read";
 import { MyWorksPage } from "./WorksPage";
+import { useRememberWorkspace } from "./WorksPage.resume";
 import { readCourses, type CoursesRead } from "./read";
 
 const defaults = vi.hoisted(() => ({ sort: "rok", completed: true }));
@@ -176,5 +177,56 @@ it.each(["revision", "empty", "unavailable", "failure"])("restores the list only
     history.replaceState(old, "");
     scroll.mockRestore();
     vi.unstubAllGlobals();
+  }
+});
+
+it("resumes only the last open workspace in the same signed-in shell, with fresh filters and revision state", async () => {
+  const host = document.createElement("main");
+  const value = { base: "/aplikacija", page: { path: "/student/moji-radovi" }, role: "student" } as unknown as HostValue;
+  const previous = history.state;
+  const visits = new Map<string, Map<string, unknown>>();
+  const other = new Map<string, Map<string, unknown>>();
+  const list = "/student/moji-radovi";
+  const editor = "/student/radni-prostor/";
+  function Shell({ route, session, q }: { route: string; session: typeof visits | null; q: string }) {
+    useRememberWorkspace(session, route);
+    return route === list ? h(ReturnContext.Provider, { value: session },
+      h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q, year: "" } }))) : null;
+  }
+  root = createRoot(host);
+  const draw = (route: string, q = "", session: typeof visits | null = visits) =>
+    act(async () => root.render(h(Shell, { route, q, session })));
+  const shortcut = () => host.querySelector<HTMLAnchorElement>("[data-resume-work]");
+  vi.mocked(readCourses).mockResolvedValue(ready);
+  try {
+    await draw(list);
+    expect(shortcut()).toBeNull();
+    await draw(editor + "a1");
+    await draw(editor + "a2");
+    await draw(editor + "a1/predaja/potvrda");
+    await draw(list);
+    expect(shortcut()?.getAttribute("href")).toBe("/aplikacija" + editor + "a2");
+    expect(shortcut()?.textContent).toContain("Prvi esej");
+    expect(shortcut()?.textContent).toContain("Nastavi pisati");
+    expect(JSON.stringify(history.state)).not.toContain("Prvi esej");
+    await draw(list, "Zadnji");
+    expect(shortcut()).toBeNull();
+    await draw(editor + "a3");
+    await draw(list);
+    expect(shortcut()).toBeNull(); // now submitted
+    await draw(editor + "a3");
+    vi.mocked(readCourses).mockResolvedValueOnce({ ...ready, submitted: new Map([["a3", { submittedAt: "2098-11-30T10:00:00Z", afterDeadline: false }]]) });
+    vi.mocked(readReturns).mockResolvedValueOnce(new Map([["a3", { createdAt: "2098-12-01T10:00:00Z", dueAt: "2099-01-15T10:00:00Z" }]]));
+    await draw(list);
+    expect(shortcut()?.textContent).toContain("Nastavi doradu");
+    expect(shortcut()?.getAttribute("href")).toBe("/aplikacija" + editor + "a3");
+    await draw(editor + "a1");
+    await draw("/odjava", "", null);
+    await draw(list, "", other);
+    expect(shortcut()).toBeNull();
+    await draw(list, "", visits);
+    expect(shortcut()).toBeNull();
+  } finally {
+    history.replaceState(previous, "");
   }
 });

@@ -16,7 +16,10 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
 import { archiveText } from "../portfolio/archive-messages.hr";
-import { coursesText as t } from "./messages.hr";
+import { useLastWorkspace } from "./WorksPage.resume";
+import { rowRoute } from "../home/model";
+import { homeText } from "../home/messages.hr";
+import { coursePageText, coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
 import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
@@ -79,6 +82,9 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const pastDue = (item: (typeof items)[number]) => isPastDue(kindOf(item), effectiveDue(item.dueAt, item.extendedDueAt), now.getTime());
   const narrowed = filterWorks(items, filter);
   const shown = narrowed.filter((item) => matchesState(kindOf(item), stateFilter, pastDue(item)));
+  // Same filters as the list. Recheck the new state before offering a shortcut, including active revisions.
+  const last = useLastWorkspace();
+  const resume = settled && last ? shown.find(item => item.assignmentId === last && kindOf(item) === "work") : null;
   // DIZ-ROK-PROSAO: the work whose deadline has passed is a group of its own that folds, unless it is the view asked for
   // or there is nothing else to show (a closed fold alone would hide everything).
   const fold = stateFilter !== "prosao" && shown.some((item) => !pastDue(item));
@@ -119,6 +125,18 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
       {ready && (
         <div className={styles.desk}>
+          {resume && (
+            <a className={styles.resume} data-resume-work="" href={appHref(base, rowRoute({ id: resume.assignmentId, kind: "rad" }))}>
+              <span className={styles.recent}>
+                <strong>{resume.title}</strong>
+                <span>{resume.courseName}</span>
+              </span>
+              <span className={styles.action}>
+                {revisions.has(resume.assignmentId) ? homeText.next.revise : coursePageText.open.in_progress}
+                <LinkArrow />
+              </span>
+            </a>
+          )}
           <div className={styles.archive}>
             <a className={styles.archiveLink} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">
               {archiveText.title}<LinkArrow />

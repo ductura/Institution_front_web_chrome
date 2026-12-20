@@ -7,11 +7,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { assignments, history, course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
+const { returns, assignments, history, course, literature, weekly, announcements, syllabus } = vi.hoisted(() => ({ returns: vi.fn(), assignments: vi.fn(), history: vi.fn(), course: vi.fn(), literature: vi.fn(), weekly: vi.fn(), announcements: vi.fn(), syllabus: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string, input: unknown) => (id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
+  createApi: () => async (id: string, input: unknown) => (id === "notifications.returned-for-revision.list.get" ? returns(input) : id === "student.assignments.get" ? assignments(input) : id === "student.submission-history.get" ? history(input) : id === "student.course.get" ? course(input) : id === "student.course-literature.get" ? literature(input) : id === "student.course-weekly-plan.get" ? weekly(input) : id === "student.course-announcements.get" ? announcements(input) : id === "student.course-syllabus.get" ? syllabus(input) : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
 import { HostContext, type HostValue } from "../../context";
@@ -44,7 +44,7 @@ const rules = {
 };
 
 let root: Root | undefined;
-afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
+afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; returns.mockReset(); assignments.mockReset(); history.mockReset(); course.mockReset(); literature.mockReset(); weekly.mockReset(); announcements.mockReset(); syllabus.mockReset(); });
 
 async function page(answer: unknown) {
   course.mockResolvedValue(answer);
@@ -65,8 +65,61 @@ describe("Stranica kolegija", () => {
     expect(host.textContent).toContain("Vraćeno na doradu");
     expect(host.textContent).not.toContain("Rok je prošao");
     expect(host.textContent).not.toContain("2020");
+    const shortcuts = host.querySelector("details");
+    expect(shortcuts?.querySelector("summary")?.textContent).toBe("Za doradu 1");
+    expect(shortcuts?.querySelector("time")).toBeNull();
+    await act(async () => shortcuts?.querySelector("summary")?.click());
+    expect(await violations(host)).toEqual([]);
     expect(host.querySelector('a[aria-label="Nastavi doradu: Esej"]')?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${T1}`);
     expect(host.querySelector('button[aria-label^="Zahtjev za produljenje"]')).toBeNull();
+  });
+
+  it("shows each actionable work once, orders by its live deadline and refreshes without reading again", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-11-10T09:00:00.000Z"));
+      const today = "2026-11-10T12:00:00.000Z";
+      const tomorrow = "2026-11-11T09:00:00.000Z";
+      returns.mockResolvedValue(ok({ notifications: [{
+        id: ID, targetId: T1, documentId: "primjer", comment: "Dopunite uvod.",
+        revisionDueAt: tomorrow, createdAt: "2026-11-09T12:00:00.000Z", readAt: null,
+      }], nextBefore: null }));
+      const host = await page(ok({ course: bare, passingRules: null, assignments: [
+        task(T1, "Dorada eseja", "returned", "2026-11-07T10:00:00.000Z"),
+        task(T2, "Prikaz knjige", "in_progress", today),
+        task(T3, "Gotov rad", "submitted", today),
+      ] }));
+      const summary = host.querySelector("details summary")!;
+      expect(summary.textContent).toContain("Za doradu 1");
+      expect(summary.textContent).toContain("Rok uskoro 1");
+      await act(async () => (summary as HTMLElement).click());
+      const links = Array.from(host.querySelectorAll("details[open] a"));
+      expect(links.map(a => a.getAttribute("href"))).toEqual([T2, T1].map(id => `/aplikacija/student/radni-prostor/${id}`));
+      expect(links.map(a => a.querySelector("time")?.getAttribute("datetime"))).toEqual([today, tomorrow]);
+      expect(links[0]?.textContent).toContain("danas u 13:00");
+      expect(links[1]?.textContent).toContain("sutra u 10:00");
+      vi.setSystemTime(new Date("2026-11-10T13:00:00.000Z"));
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+      expect(summary.textContent).not.toContain("Rok uskoro");
+      expect(host.querySelectorAll("details[open] a")).toHaveLength(1);
+      expect(course).toHaveBeenCalledTimes(1);
+      expect(returns).toHaveBeenCalledTimes(1);
+      expect(weekly).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("omits the shortcut for future openings, passed deadlines and dates outside the near window", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-11-10T09:00:00.000Z"));
+      const host = await page(ok({ course: bare, passingRules: null, assignments: [
+        { ...task(T1, "Prvi", "not_started", "2026-11-11T10:00:00.000Z"), opensAt: "2026-11-11T09:00:00.000Z" },
+        task(T2, "Drugi", "in_progress", "2026-11-10T08:59:59.000Z"),
+        task(T3, "Treći", "not_started", "2026-11-13T09:00:01.000Z"),
+      ] }));
+      expect(host.textContent).not.toContain("Rok uskoro");
+      expect(returns).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
   });
 
   const previousTask = "00000000-0000-4000-8000-0000000000a1";
