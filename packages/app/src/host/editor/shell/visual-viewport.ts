@@ -10,19 +10,26 @@ export function fitVisualViewport(view: VisualViewport | null | undefined, root:
   }
 }
 
-export function trackVisualViewport(): () => void {
+/** Bind only the supplied surface. Closing a dialog must leave the editor tracking its own viewport. */
+export function bindVisualViewport(root: HTMLElement): () => void {
   const view = window.visualViewport;
   if (!view) return () => {};
-  const root = document.documentElement;
-  const stopComments = trackCommentViewport();
-  const fit = () => fitVisualViewport(view, root, innerHeight);
+  const fit = () => fitVisualViewport(view, root, window.innerHeight);
   fit();
   view.addEventListener("resize", fit);
   view.addEventListener("scroll", fit);
   return () => {
-    stopComments();
     view.removeEventListener("resize", fit);
     view.removeEventListener("scroll", fit);
     for (const name of ["--vvh", "--vvTop", "--modalBottom"]) root.style.removeProperty(name);
+  };
+}
+
+export function trackVisualViewport(): () => void {
+  const stopComments = trackCommentViewport();
+  const stopViewport = bindVisualViewport(document.documentElement);
+  return () => {
+    stopComments();
+    stopViewport();
   };
 }

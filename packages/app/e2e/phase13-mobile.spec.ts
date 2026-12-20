@@ -43,8 +43,18 @@ for (const role of ["student", "teacher"] as const) {
       await expect(current).toHaveAttribute("aria-current", "true");
       await expect(tools.locator('[aria-current="true"]')).toHaveCount(1);
     }
+    const drawer = page.locator('dialog[data-drawer-side="right"][open]');
+    const heightRatio = () => drawer.evaluate(node => node.getBoundingClientRect().height / window.innerHeight);
+    // Both roles need the full short viewport for tabs, comments and navigation.
     for (const viewport of [landscape, narrow]) {
       await page.setViewportSize(viewport);
+      if (viewport === landscape) {
+        await expect.poll(heightRatio).toBeGreaterThan(0.95);
+      } else if (role === "teacher") {
+        await expect.poll(heightRatio).toBeCloseTo(0.64, 2);
+      } else {
+        await expect.poll(heightRatio).toBeLessThan(0.8);
+      }
       await expect(tools).toBeInViewport({ ratio: 0.99 });
       await expect(tools.locator('[data-dock="mentor"]')).toHaveAttribute("aria-current", "true");
       await expect(tools.locator("[data-dock]")).toHaveCount(5);

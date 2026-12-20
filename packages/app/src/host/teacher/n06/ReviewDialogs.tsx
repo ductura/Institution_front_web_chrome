@@ -12,7 +12,7 @@ import { commentBankMessages } from "../comment-bank/messages.hr";
 import { CommentChange } from "../comments/CommentChange";
 import { threadKind } from "../comments/model";
 import type { RevisionDraft } from "../revision/RevisionSection";
-import { fitVisualViewport } from "../../editor/shell/visual-viewport";
+import { bindVisualViewport } from "../../editor/shell/visual-viewport";
 import { SharedPlan, type Plan } from "../../shared/revision-plan/SharedPlan";
 import { Icon } from "./StudioIcons";
 import plan from "./plan-ogl.module.css";
@@ -25,16 +25,11 @@ export function ReviewDialog({ title, children, close, search, wide }: {
   const label = useId();
   useLayoutEffect(() => {
     const dialog = ref.current!;
-    const viewport = window.visualViewport;
-    const fit = () => fitVisualViewport(viewport, dialog, window.innerHeight);
-    fit();
-    viewport?.addEventListener("resize", fit);
-    viewport?.addEventListener("scroll", fit);
+    const stopViewport = bindVisualViewport(dialog);
     dialog.showModal();
     if (search) dialog.querySelector("input")?.focus();
     return () => {
-      viewport?.removeEventListener("resize", fit);
-      viewport?.removeEventListener("scroll", fit);
+      stopViewport();
       dialog.close();
     };
   }, [search]);
