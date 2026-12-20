@@ -42,3 +42,12 @@ it("avoids animating focused plan fields and retains touch targets on the compac
     expect(computed(rules, selector)["min-block-size"]).toBe("44px");
   }
 });
+
+it("keeps the task search and recovery controls easy to tap without zooming", () => {
+  const touch = "(max-width: 640px), (pointer: coarse)";
+  const clear = computed(rules, ".desk .search button", touch);
+  expect(clear["inline-size"]).toBe("44px");
+  expect(clear["block-size"]).toBe("44px");
+  expect(computed(rules, ".desk .empty button", touch)["min-block-size"]).toBe("44px");
+  expect(computed(rules, ".desk .search input", touch)["font-size"]).toBe("max(16px, 1rem)");
+});

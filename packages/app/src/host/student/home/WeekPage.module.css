@@ -92,3 +92,37 @@
   .instructions p:first-child { margin-block-start: 0; color: var(--ink); }
   .instructions p + p { font-size: 13px; }
 }
+
+.near { display: flex; align-items: center; gap: 4px; }
+.near .navBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 44px;
+}
+.near .navBtn [aria-hidden] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--gold);
+}
+.day { scroll-margin-block: 5rem 1rem; }
+.dayHead:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.shortEmpty { display: none; }
+@media (max-width: 640px) {
+  .bar > .near, .bar .monthNav { width: 100%; }
+  .near { flex: 1 1 auto; }
+  .near .navBtn { flex: 1 1 0; padding-inline: 3px; white-space: normal; }
+  .weekTitle { flex-basis: 100%; }
+  .bar > .nav { width: 100%; justify-content: space-between; }
+  .days:not(.agenda) .day[data-empty] {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    min-block-size: 44px;
+    gap: 4px 8px;
+  }
+  .days:not(.agenda) .fullEmpty { display: none; }
+  .days:not(.agenda) .shortEmpty { display: inline; }
+}

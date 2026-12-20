@@ -353,7 +353,15 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
 }) {
   useReturnScroll();
   const [query, setQuery] = useReturnState("tasks:query", "");
-  const [folded, setFolded] = useReturnState<readonly string[]>("tasks:folded", []);
+  const searching = query.trim() !== "";
+  const normalFolds = useReturnState<readonly string[]>("tasks:folded", []);
+  const searchFolds = useReturnState<readonly string[]>("tasks:search-folded", []);
+  const [folded, setFolded] = searching ? searchFolds : normalFolds;
+  // A group closed for a previous search must not hide a new match.
+  function search(next: string) {
+    if (searching && folded.length && next.trim() !== query.trim()) setFolded([]);
+    setQuery(next);
+  }
   const { selected, filter, change, results } = useTaskFilter();
   const allDone = !checkingReturns && rows.length > 0 && rows.every((row) => row.kind === "predano");
   const statesKnown = onRetryStates === undefined;
@@ -374,7 +382,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
   const mobile = useSyncExternalStore(listenMobile, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
-  const groupKey = (group: Group) => JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+  const groupKey = (group: Group) => JSON.stringify([order, group.key, focusMode ? active?.id : null]);
   // Promote an equivalent first action. A closed group, a different sort or a filter must never hide the recommendation.
   const firstGroup = visible[0];
   const first = firstGroup?.rows[0];
@@ -391,11 +399,10 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
   ];
   const searchField = useRef<HTMLInputElement>(null);
   const filterBar = useRef<HTMLDivElement>(null);
-  const searching = query.trim() !== "";
   const matchesElsewhere = searching && shown.length === 0 && searched.length > 0;
   const clearQueryOnly = searching && searched.length === 0 && rows.some(row => matchesFilter(row, filter, now));
   const recover = () => {
-    if (!matchesElsewhere) setQuery("");
+    if (!matchesElsewhere) search("");
     if (!clearQueryOnly) change("all");
     if (clearQueryOnly) searchField.current?.focus();
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
@@ -403,14 +410,19 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
   return (
     <>
     {!mobile && suggestion?.content}
-    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
+    <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h"
+      onKeyDown={event => {
+        // The Search key dismisses the phone keyboard without following a link or changing a filter.
+        if (event.target !== searchField.current || event.key !== "Enter" || event.defaultPrevented ||
+          event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !searching || selected !== filter) return;
+        const target = results.current?.querySelector<HTMLElement>("details > summary, [data-recover] button");
+        if (!target) return;
+        event.preventDefault();
+        target.focus({ preventScroll: true });
+        target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }}>
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
       <h2 id="po-h" className={styles.sr}>{t.tasksHeading}</h2>
-      {allDone && shown.length > 0 ? (
-        <div className={styles.done}>
-          <p>{t.desk.allDone}</p>
-        </div>
-      ) : null}
       {/* DAN-1623: the search stands at the top right, level with the title. */}
       <SearchField
         className={styles.search}
@@ -418,7 +430,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
         label={t.desk.search}
         placeholder={t.desk.search}
         value={query}
-        onChange={setQuery}
+        onChange={search}
         clearLabel={t.desk.searchClear}
         resultCount={shown.length}
         countText={(n) => hrCount(n, t.desk.taskForms)}
@@ -442,10 +454,11 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
         />
       </div>
       {/* The search field and filters stay in place as results change on a phone. */}
-      {mobile && !inline && suggestion?.content}
+      {allDone && shown.length > 0 && !searching && <div className={styles.done}><p>{t.desk.allDone}</p></div>}
+      {mobile && !inline && !searching && suggestion?.content}
       <div className={styles.results} ref={results} data-order={order}>
         {shown.length === 0 ? (
-          <div className={styles.empty}>
+          <div className={styles.empty} data-recover="">
             <p role="status">{matchesElsewhere ? t.desk.outsideView
               : searching ? t.desk.noMatches
               : filter === "week" ? t.desk.noWeek
@@ -498,6 +511,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
           </>
         )}
       </div>
+      {/* During a search, show the matches and recovery before a separate recommendation. */}
+      {mobile && !inline && searching && suggestion?.content}
     </section>
     </>
   );
