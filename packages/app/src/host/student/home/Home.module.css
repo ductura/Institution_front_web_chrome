@@ -60,6 +60,7 @@
 /* The row's open link: the prototype's .btn.small (secondary: .btn.secondary), a link so that it opens under the same base. */
 
 /* P-4: the sections of the list by deadline. Layout only. */
+.icsCourses { display: grid; gap: 4px; border: 0; margin: 0; padding: 0; }
 .ics { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
 /* With reduced transparency the sheet is the opaque card, as every glass surface (prototype.css). */
 @media (prefers-reduced-transparency: reduce) { .card, .course { background: var(--card); } }
