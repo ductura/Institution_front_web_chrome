@@ -13,7 +13,7 @@ import { TeacherToastRegion, toastWhenConfirmed, useTeacherToasts } from "../toa
 import BankPicker from "../comment-bank/BankPicker";
 import type { CommentBankPort } from "../comment-bank/model";
 import { revisionMessages as t } from "./messages.hr";
-import { bannerOf, buildRevision, type FormError } from "./model";
+import { bannerOf, buildRevision, type Banner, type FormError } from "./model";
 import { revisionPort, type ActionOutcome, type RevisionPort } from "./port";
 import styles from "./RevisionSection.module.css";
 
@@ -33,6 +33,27 @@ const INSTRUCTION_LIMIT = 2000;
 type Read = { kind: "loading" } | { kind: "unavailable" } | {
   kind: "ready"; requests: RevisionRequest[]; submitted: boolean; due: RevisionDue | null; stale?: boolean;
 };
+
+// Keep receipt and round cards expanded. Only the work reader places the request above the paper.
+function RequestCard({ compact, banner, due, children }: {
+  compact: boolean; banner: Banner; due?: string; children: ReactNode;
+}) {
+  if (!compact) return <div className={`banner ${styles.review}`}>
+    <p role="status"><b>{banner.head}</b></p>
+    {due && <p className="meta">{due}</p>}
+    {children}
+  </div>;
+  return <details className={`banner ${styles.review} ${styles.compact}`}>
+    <summary>
+      <span role="status">
+        <b className={styles.short}>{banner.title}</b>
+        <b className={styles.full}>{banner.head}</b>
+        {due && <span className="meta">{due}</span>}
+      </span>
+    </summary>
+    <div className={styles.body}>{children}</div>
+  </details>;
+}
 
 /**
  * N-06 teacher's revision request (WEB-2151): "Zatraži doradu" for a submitted work, the dd-h dialog with a
@@ -136,9 +157,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
         setConfirming(false); setFailure(null); setRead({ kind: "loading" }); reload();
       }}>{t.refresh}</Button>}
       {banner !== null && (
-        <div className={`banner ${styles.review}`}>
-          <p role="status"><b>{banner.head}</b></p>
-          {due && <p className="meta">{revisionDueText(due, region)}</p>}
+        <RequestCard key={banner.requestId} compact={live} banner={banner} due={due ? revisionDueText(due, region) : undefined}>
           {request?.anchor?.quote && <details>
             <summary>{t.excerpt}</summary>
             <blockquote>{request.anchor.quote}</blockquote>
@@ -172,7 +191,7 @@ export default function RevisionSection({ documentId, current, port = revisionPo
               </div>
             </div>
           )}
-        </div>
+        </RequestCard>
       )}
       {failure !== null && <p role="alert">{t.errors[failure]}</p>}
       <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />

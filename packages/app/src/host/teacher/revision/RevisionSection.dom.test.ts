@@ -213,8 +213,17 @@ it("updates the active work after a student's response and closes the outdated w
     const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog);
     await act(async () => { root!.render(h(RevisionSection, {
       documentId: "d1", current: () => true, port, onChanged, children: slots,
-      liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano", receipt: null },
+      liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano", receipt: null,
+        revisionDue: { round: 1, dueAt: "2026-11-20T22:59:00.000Z" } },
     })); });
+    const details = host.querySelector<HTMLDetailsElement>("details.banner")!;
+    const summary = details.querySelector("summary")!;
+    expect(details.open).toBe(false);
+    expect(summary.textContent).toContain(t.stateTitle(t.states.open));
+    expect(summary.textContent).toContain("20.11.2026. u 23:59");
+    expect(summary.textContent).not.toContain(INSTRUCTION);
+    summary.click();
+    expect(details.open).toBe(true);
     await click(t.withdraw);
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(button(t.withdrawConfirm)).not.toBeNull();
@@ -222,6 +231,11 @@ it("updates the active work after a student's response and closes the outdated w
     latest = { ...request("responded", answered), rowSeq: 5 };
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(list).toHaveBeenCalledTimes(3);
+    expect(host.querySelector("details.banner")).toBe(details);
+    expect(details.open).toBe(true);
+    expect(summary.textContent).toContain(t.stateTitle(t.states.responded));
+    summary.click();
+    expect(details.open).toBe(false);
     expect(button(t.withdrawConfirm)).toBeNull();
     expect(button(t.withdraw)).toBeNull();
     expect(withdraw).not.toHaveBeenCalled();
