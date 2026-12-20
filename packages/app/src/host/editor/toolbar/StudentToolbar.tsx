@@ -61,6 +61,7 @@ import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import EvidenceExport from "../../student/evidence/EvidenceExport";
 import { PageFormatDialog } from "@/components/editor/pages/PageFormatDialog";
 import { pagesMessages } from "@/components/editor/pages/messages.hr";
+import { requestPageJump } from "../status/PageJump";
 import { useWorkPageFormat } from "../page-format/use-work-page-format";
 import { keepPageView, readPageView, watchPageView, type PageView } from "../paged/paged";
 import { LektaDialog } from "../lekta/LektaDialog";
@@ -750,6 +751,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(documentId && writeOk ? [{ id: "resumeEdit", label: "Vrati se na zadnje mjesto pisanja" }] : []),
     ...(editor ? [{ id: "formatMarks", label: writingView.marks ? "Sakrij znakove oblikovanja ¶" : "Prikaži znakove oblikovanja ¶" }] : []),
     ...(editor && paged ? [{ id: "compactGaps", label: writingView.compact ? "Prikaži margine između listova" : "Sakrij margine između listova" }] : []),
+    ...(editor ? [{ id: "jumpPage", label: statusHostHr.pageJump.title }] : []),
     { id: "pageFormat", label: pagesMessages.formatTitle },
     { kind: "heading", label: "Traka" },
     { id: "customise", label: toolbarBehaviourHr.customise },
@@ -882,6 +884,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "customise") document.querySelector("[data-student-tools]")?.dispatchEvent(new Event("ductura:customise-toolbar"));
         else if (id === "guide") requestEditorGuide();
         else if (id === "readingSettings") setDialog("reading");
+        else if (id === "jumpPage" && editor) requestPageJump(editor);
         else if (id === "pageFormat") setDialog("pageFormat");
         else if (id === "resumeEdit") { if (!resumeEdit()) toast("U ovoj kartici još nema dostupnog mjesta pisanja."); }
         else if (id === "formatMarks") writingView.toggleMarks();

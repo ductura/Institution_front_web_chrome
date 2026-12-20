@@ -1,3 +1,34 @@
+import { isIntro } from "@/components/editor/pages/page-label";
+
+export type Part = "cover" | "contents" | "intro" | "body" | "notes" | "literature";
+
+/** Only look inside the open sheet. The cover host exists even when its cover is absent.
+ * Count chapter headings, not links from the generated contents or text in a table. */
+export function workParts(article: HTMLElement, body: HTMLElement): Map<Part, HTMLElement> {
+  const parts = new Map<Part, HTMLElement>();
+  if (!article.contains(body)) return parts;
+  const add = (part: Part, element: HTMLElement | null) => {
+    if (element && !element.closest("[hidden]")) parts.set(part, element);
+  };
+  const cover = article.querySelector<HTMLElement>("[data-paged-cover]");
+  if (cover?.firstElementChild) add("cover", cover);
+  add("contents", article.querySelector("[data-sheet-toc]"));
+  const intro = Array.from(body.querySelectorAll<HTMLElement>(":scope > h1, :scope > h2"))
+    .find((heading) => isIntro(heading.textContent ?? ""));
+  if (intro) add("intro", intro);
+  else add("body", body);
+  add("notes", article.querySelector("[data-sheet-footnotes]"));
+  add("literature", article.querySelector("[data-sheet-bibliography]"));
+  return parts;
+}
+
+/** Continuous writing has no numbered pages. Treat it as one reading area only
+ * for returning to the earlier place, without inventing a visible page number. */
+export function readingAreas(article: HTMLElement, pages: Sheet[]): Sheet[] {
+  return pages.length || article.hasAttribute("data-pages") ? pages
+    : [{ start: article, kind: "body", index: 1, key: "continuous", label: "" }];
+}
+
 /** Measured editor sheets, including generated front matter. The footer on a gap
  * labels the preceding sheet. The head below it starts the following one. */
 export type Sheet = {
@@ -38,7 +69,7 @@ export function currentSheet(sheets: readonly Sheet[], line: number): Sheet | un
   return sheets[Math.max(0, left - 1)];
 }
 
-export function sheetOffset(stage: HTMLElement, sheet: Sheet, zoom: number): number {
+export function sheetOffset(stage: HTMLElement, sheet: Pick<Sheet, "start">, zoom: number): number {
   const delta = sheet.start.getBoundingClientRect().top - stage.getBoundingClientRect().top;
   return Math.max(0, stage.scrollTop + delta / zoom);
 }
