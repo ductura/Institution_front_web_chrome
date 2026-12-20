@@ -50,12 +50,13 @@ diff --git a/a/src/analysis/consistency-structure.ts b/b/src/analysis/consistenc
 index 8f214c6..c1110d2 100644
 --- a/a/src/analysis/consistency-structure.ts
 +++ b/b/src/analysis/consistency-structure.ts
-@@ -173,27 +173,36 @@ function collectBodyCandidates(input: ConsistencyAnalysisInput): { candidates: C
+@@ -173,27 +173,37 @@ function collectBodyCandidates(input: ConsistencyAnalysisInput): { candidates: C
        if (node.kind !== 'text' || isRiskyText(node.text ?? '')) continue;
        const text = node.text ?? '';
        const occurrenceBase = { part: 'word/document.xml', paragraphIndex: paragraph.index, anchorFingerprint: paragraphFingerprint(paragraph.xml) };
 +      // Isto mjesto (raspon i tekst) pogode vise uzoraka (kratica, fraza, mala slova): jedno pojavljivanje se broji i
 +      // zamjenjuje jednom, inace bi broj varijante bio napuhan, a zamjena bi pisala dvaput na isti raspon.
++      // Ductura prilagodba: ukloniti nakon DAN-1659 (Lekta).
 +      const seen = new Set<string>();
 +      const addOnce: typeof addCandidate = (list, value, zone, confidence, evidence, occurrence, key) => {
 +        const id = `${occurrence.start}:${occurrence.end}:${value}`;

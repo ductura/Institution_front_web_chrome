@@ -175,6 +175,7 @@ function collectBodyCandidates(input: ConsistencyAnalysisInput): { candidates: C
       const occurrenceBase = { part: 'word/document.xml', paragraphIndex: paragraph.index, anchorFingerprint: paragraphFingerprint(paragraph.xml) };
       // Isto mjesto (raspon i tekst) pogode vise uzoraka (kratica, fraza, mala slova): jedno pojavljivanje se broji i
       // zamjenjuje jednom, inace bi broj varijante bio napuhan, a zamjena bi pisala dvaput na isti raspon.
+      // Ductura prilagodba: ukloniti nakon DAN-1659 (Lekta).
       const seen = new Set<string>();
       const addOnce: typeof addCandidate = (list, value, zone, confidence, evidence, occurrence, key) => {
         const id = `${occurrence.start}:${occurrence.end}:${value}`;
