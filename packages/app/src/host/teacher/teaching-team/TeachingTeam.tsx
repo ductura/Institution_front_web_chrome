@@ -7,6 +7,7 @@ import { goToSignIn } from "../../../../../../src/client/api";
 import { createTeachingTeam, groupName, MAX_GROUP_NAME, type TeachingTeamPort, type TeachingTeamView } from "../../../../../../src/client/teaching-team";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import AutoSplit from "./AutoSplit";
 import { teachingTeamHr as text } from "./messages.hr";
 import styles from "./TeachingTeam.module.css";
 import desk from "../../student/home/TasksDesk.module.css";
@@ -110,6 +111,7 @@ function HolderEditor({ view, port, save, busy, groupId, setGroupId }: {
           onClick={() => setAssistants(view.assistantIds)}>{text.discard}</Button>}
       </div>
       <NewGroup port={port} save={save} busy={busy || teamChanged || groupChanged} />
+      <AutoSplit view={view} port={port} save={save} busy={busy || teamChanged || groupChanged} />
       {group ? <>
         <GroupTeacher key={group.id} port={port} save={save} busy={busy || teamChanged || groupChanged} groupId={group.id}
           taken={group.assistantIds} teachers={view.assistants} />

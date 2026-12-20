@@ -55,7 +55,7 @@ const SENT = { id: "p1", rubricVersion: 1, selectedLevels: [{ criterionId: "k1",
 describe("publishAssessment", () => {
   it("is published only when the answer repeats what was sent", async () => {
     const call = callOf(ok(SENT));
-    expect(await publishAssessment(call, "d1", INPUT)).toEqual({ kind: "published", publishedAt: SENT.publishedAt, replaces: null });
+    expect(await publishAssessment(call, "d1", INPUT)).toEqual({ kind: "published", id: "p1", publishedAt: SENT.publishedAt, replaces: null });
     expect(call.mock.calls[0]![1]).toMatchObject({ params: { documentId: "d1" }, body: INPUT });
     expect((await publishAssessment(callOf(ok({ ...SENT, feedback: "Drugi" })), "d1", INPUT)).kind).toBe("unavailable");
     expect((await publishAssessment(callOf(ok({ ...SENT, selectedLevels: [] })), "d1", INPUT)).kind).toBe("unavailable");
