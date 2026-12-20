@@ -55,6 +55,28 @@ const click = (match: RegExp) => act(() => [...document.querySelectorAll("button
   .find(button => match.test(button.textContent?.trim() ?? ""))!.click());
 const frame = () => act(async () => { await new Promise<number>(resolve => requestAnimationFrame(resolve)); });
 
+it.each([390, 1440])("keeps the draft in the same frame on role switch and replay return at %i px", width => {
+  const original = window.location.href;
+  try {
+    window.history.replaceState(null, "", "/test?studio=1");
+    mount(width);
+    const header = document.querySelector("header[data-teacher-live][data-one-bar]");
+    expect(header).not.toBeNull();
+    const preview = header!.querySelector<HTMLButtonElement>("[data-student-switch]")!;
+    for (const pressed of ["true", "false"]) {
+      act(() => preview.click());
+      expect(preview.getAttribute("aria-pressed")).toBe(pressed);
+      expect(document.querySelector("header[data-teacher-live]")).toBe(header);
+      expect(document.querySelector('[aria-label="Pregled predanog rada"], [contenteditable="true"]')).toBeNull();
+    }
+    expect(document.body.textContent).not.toContain("Otvori alate");
+    click(/^Studio$/);
+    expect(document.body.textContent).toContain("Otvori alate");
+  } finally {
+    window.history.replaceState(null, "", original);
+  }
+});
+
 it.each([390, 1440])("opens the plan's actual thread after leaving student preview at %i px", async width => {
   const receive = mount(width);
   const preview = document.querySelector<HTMLButtonElement>("[data-student-switch]")!;

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { SummaryOutcome } from "@/client/process-summary";
 import { PlanWork } from "./ReviewDialogs";
 import StudioFrame, { type StudioSlots } from "./StudioFrame";
+import { workView } from "./work-view";
 import LiveShell from "./LiveShell";
 import { trackCommentViewport } from "../../editor/shell/comment-viewport";
 import { LockIcon } from "../../public/landing/icons";
@@ -89,12 +90,16 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   );
   if (liveEnded) return <WorkPage back={backHref} backLabel={text.backToCourses}>{slots.connection}{body}</WorkPage>;
   if (read === null) return <WorkPage back={backHref} backLabel={text.backToCourses}><Skeleton label={text.loading} /></WorkPage>;
+  const reader = layout(<>
+    <div className={styles.main}>{slots.connection}{sheet}</div>
+    <aside className={styles.aside}>{slots.comments}{aside}{slots.changes}</aside>
+  </>);
   if (read.kind !== "ready") {
     return (
       <WorkPage back={backHref} backLabel={text.backToCourses}>
         <p role="alert">{text.error}</p>
         <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>{text.retry}</button>
-        {layout(<><div className={styles.main}>{slots.connection}{sheet}</div><aside className={styles.aside}>{slots.comments}{aside}{slots.changes}</aside></>)}
+        {reader}
       </WorkPage>
     );
   }
@@ -102,7 +107,9 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   const title = taskHeading(facts.studentName, context);
   const items = sequence(facts, region);
   const submitted = isSubmitted(facts) && facts.receipt !== null ? facts.receipt : null;
-  const stamp = submitted === null ? text.stampLive : text.stampSubmitted(submitted.version);
+  const view = workView(facts.state, submitted?.version, liveSubmitted, slots);
+  const stamp = view === "draft" ? text.stampLive : view === "submission" && submitted && submitted.version === slots.shownSubmission?.revision
+    ? text.stampSubmitted(submitted.version) : null;
   const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
   const gapText = isSubmitted(facts) ? gapsBanner(gaps, region) : null;
   const step = (id: string | null, label: string, rel: "prev" | "next") => {
@@ -117,14 +124,14 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
           <section className={`panel ${styles.head}`}>
             <div className={styles.titleRow}>
               <h1>{title}</h1>
-              <p className={styles.stamp} data-s={submitted === null ? "live" : "ok"}>{stamp}</p>
+              {stamp && <p className={styles.stamp} data-s={submitted === null ? "live" : "ok"}>{stamp}</p>}
             </div>
             {isLate(facts) && <p><StateTag state="late" /></p>}
             <p>{stateLine(facts, region)}</p>
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}
             <nav className={styles.links} aria-label={text.linksLabel}>
-              {links(facts, workPath).filter((l) => !started || !["replay", "compare", "consultations"].includes(l.key)).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
+              {links(facts, workPath).filter((l) => !started || view === "pending" || !["replay", "compare", "consultations"].includes(l.key)).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
             </nav>
             <div className={styles.acts}>
               {rev.action}
@@ -146,6 +153,16 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
             {details}{banners}<p className="note">{text.notStarted}</p>{rev.dialog}
           </WorkPage>
         );
+        if (view === "pending") return (
+          <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
+            <div data-work-pending="">
+              {details}{banners}
+              {!stale && <button type="button" className="btn" onClick={onChanged}>{text.retry}</button>}
+              {reader}
+            </div>
+            {rev.dialog}
+          </WorkPage>
+        );
         const timeline = (
           <div id="sazetak-procesa">
             <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
@@ -153,10 +170,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
           </div>
         );
         const status = <StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />;
-        // ED-NASTAVNIK-ISTA-LJUSKA: a draft the student is still writing opens in the student's own frame.
-        // An empty draft opens here too, so its first paragraph arrives without remounting Studio.
-        if ((slots.readable || (slots.emptyDraft && facts.state === "nije_predano" && !facts.receipt)) && submitted === null &&
-          !isSubmitted(facts) && (slots.studioEdition ?? "live") === "live") return (
+        if (view === "draft") return (
           <PlanWork.Provider value={{ documentId, revision: planRevision }}>
             <LiveShell documentId={documentId} facts={facts} context={context} outline={outline} workHref={appHref(base, workPath)}
               details={details} banners={banners} aside={<div className={styles.aside}>{aside}</div>} below={below} status={status}
@@ -172,13 +186,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
           <StudioFrame documentId={documentId} prepareRevision={rev.prepare} {...slots} facts={facts} context={context} outline={outline} summary={summary}
             workHref={appHref(base, workPath)} backHref={backHref} details={details} banners={banners}
             aside={<div className={styles.aside}>{aside}</div>} below={below}
-            status={<StatusBar version={submitted?.version ?? null} words={words} sessions={sessions} />}
-            timeline={
-            <div id="sazetak-procesa">
-              <ProcessTimeline replayOrigin="work" documentId={documentId} summary={summary} replayHref={workPath === "" ? null : appHref(base, `${workPath}/reprodukcija`)}
-                summaryHref={appHref(base, `${workPath}/sazetak`)} />
-            </div>
-            }>
+            status={status} timeline={timeline}>
             {body}
           </StudioFrame>
           {rev.dialog}

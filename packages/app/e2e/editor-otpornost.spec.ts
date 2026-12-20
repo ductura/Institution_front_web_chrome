@@ -187,6 +187,7 @@ for (const width of [390, 1440]) {
 }
 
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "1"));
   const server = newServer();
   const author = "Iva Ogledna";
   const sentence = "Sintetična rečenica za provjeru potpisa rada.";
