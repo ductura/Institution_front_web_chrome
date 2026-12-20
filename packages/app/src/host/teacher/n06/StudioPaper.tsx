@@ -30,13 +30,13 @@ export function Engraving() {
 }
 
 /** Keep the title outside the verified text and its selection and comment offsets. */
-export default function StudioPaper({ context, studentName, scale, dark, children }: {
-  context: Context | null; studentName: string | null; scale: number; dark: boolean; children: ReactNode;
+export default function StudioPaper({ submitted = false, context, studentName, scale, dark, children }: {
+  submitted?: boolean; context: Context | null; studentName: string | null; scale: number; dark: boolean; children: ReactNode;
 }) {
   return (
     <div className={styles.paper} data-paper={dark ? "dark" : "light"} style={{ "--paper-scale": scale / 100 } as CSSProperties}>
       <div className={styles.heading}>
-        <Engraving />
+        {!submitted && <Engraving />}
         {context && <div className={styles.kicker}>{WORK_TYPES[context.workType]}</div>}
         <div className={styles.title} role="heading" aria-level={2}>{context?.title ?? text.workKind}</div>
         <div className={styles.author}>
