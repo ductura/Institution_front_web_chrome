@@ -33,9 +33,9 @@
 .diff del { background: color-mix(in srgb, #d56757 24%, transparent); }
 @media (max-width: 500px) { .review summary { font-size: .9rem; } }
 @media (prefers-reduced-motion: no-preference) {
-  .content { animation: reveal .24s ease-out; }
-  .review summary::after { transition: transform .24s ease; }
-  @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .review summary::after {
+    transition: transform var(--motion-feedback) var(--motion-ease);
+  }
 }
 
 .content li > b { font-weight: 550; }
