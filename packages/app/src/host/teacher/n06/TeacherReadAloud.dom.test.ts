@@ -20,7 +20,7 @@ function mount(localService: boolean) {
   vi.stubGlobal("speechSynthesis", speech);
   vi.stubGlobal("SpeechSynthesisUtterance", class { constructor(public text: string) {} });
   const current = document.createElement("div");
-  current.innerHTML = '<header>Predani rad V1</header><p data-node-id="1">Izmišljeni tekst.</p><aside>Bilješke</aside>';
+  current.innerHTML = '<header>Predani rad V1</header><p data-node-id="1">Ogledni odlomak.</p><aside>Bilješke</aside>';
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   act(() => root!.render(createElement(TeacherReadAloud, { manuscript: { current } })));
@@ -32,7 +32,7 @@ function mount(localService: boolean) {
 
 it("reads only manuscript nodes locally, stops on request and cancels on leaving the work", () => {
   const { button, speech, voice } = mount(true);
-  expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "Izmišljeni tekst.", voice }));
+  expect(speech.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "Ogledni odlomak.", voice }));
   expect(button.getAttribute("aria-label")).toBe("Zaustavi čitanje");
   speech.cancel.mockClear();
   act(() => button.click());
