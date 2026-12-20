@@ -6,6 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { publishedAssessmentHr as t } from "./messages.hr";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 const signIn = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => vi.fn());
 vi.mock("@/client/api", () => ({ createApi: () => api, goToSignIn: signIn }));
@@ -39,7 +47,7 @@ describe("PublishedAssessment", () => {
     expect([...host.querySelectorAll("[data-testid=assessment-level] > strong")].map((e) => e.textContent)).toEqual(["Argument", "Tema"]);
     expect(host.querySelector("[data-testid=assessment-level]")?.textContent).toContain("Razina 3 od 3: Odlično Vrlo jasno.");
     expect(host.querySelector("[data-testid=assessment-feedback]")?.textContent).toBe(PUB.feedback);
-    expect(host.querySelector("[data-testid=assessment-published]")?.textContent).toMatch(/Objavljeno: 10\. prosinca 2026\./);
+    expect(host.querySelector("[data-testid=assessment-published]")?.textContent).toMatch(/Objavljeno: 10\.12\.2026\./);
     expect(host.querySelector("[data-testid=assessment-corrected]")).toBeNull();
     expect(host.textContent).not.toMatch(/\bbod|%|zbroj|\bocjen/i);
   });

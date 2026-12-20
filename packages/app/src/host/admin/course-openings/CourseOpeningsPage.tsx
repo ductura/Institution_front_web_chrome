@@ -11,10 +11,11 @@ import { useHost } from "../../context";
 import { courseOpeningsMessages as t } from "./messages.hr";
 import { groupByYear, mergeTargets, suggestedTarget, type MergeTarget, type Opening } from "./model";
 import { decide, readOpenings, readTargets, type DecisionOutcome, type OpeningsRead } from "./read";
+import { useRegion } from "../../settings/region/use-region";
+import type { Stamp } from "../../settings/region/region";
 
 export const COURSE_OPENINGS_PATH = "/ustanova/otvoreni-kolegiji";
 
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
 const fill = (text: string, values: Record<string, string>) => Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, v), text);
 const nameOf = (o: Opening) => (o.name === "" ? t.unknownCourse : o.name);
 
@@ -103,17 +104,18 @@ function stateText(o: Opening, names: readonly MergeTarget[]) {
 function YearCard({ year, openings, names, onAct }: {
   year: string; openings: readonly Opening[]; names: readonly MergeTarget[]; onAct: (o: Opening, mode: Mode) => void;
 }) {
+  const { date } = useRegion("hr");
   const tableVisit = useTableVisit("openings." + year);
   const columns: DataTableColumn<Opening>[] = [
     { id: "name", sortValue: nameOf, header: t.colName, cell: nameOf, rowHeader: true },
-    { id: "opened", sortValue: (o) => new Date(o.openedAt), header: t.colOpenedAt, cell: (o) => date.format(new Date(o.openedAt)) },
+    { id: "opened", sortValue: (o) => new Date(o.openedAt), header: t.colOpenedAt, cell: (o) => date(o.openedAt) },
     { id: "ai", sortValue: (o) => t.aiPolicy[o.aiPolicy], header: t.colAiPolicy, cell: (o) => t.aiPolicy[o.aiPolicy] },
     {
       id: "state", sortValue: (o) => t.state[o.state], header: t.colState,
       cell: (o) => (
         <>
           <span>{stateText(o, names)}</span>
-          {o.resolvedAt !== null && <><br /><span>{fill(t.resolvedAt, { date: date.format(new Date(o.resolvedAt)) })}</span></>}
+          {o.resolvedAt !== null && <><br /><span>{fill(t.resolvedAt, { date: date(o.resolvedAt) })}</span></>}
         </>
       ),
     },

@@ -11,14 +11,15 @@ import {
   type FilterProblem, type TrailCall, type TrailEntry, type TrailFilter, type TrailRead,
 } from "./contract";
 import { workAccessMessages as t } from "./messages.hr";
+import type { Stamp } from "../../settings/region/region";
+import { useRegion } from "../../settings/region/use-region";
 
-const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 
 type Narrow = (next: Partial<TrailFilter>) => void;
 
-function columns(filter: TrailFilter, narrow: Narrow): DataTableColumn<TrailEntry>[] {
+function columns(filter: TrailFilter, narrow: Narrow, dateTime: Stamp["dateTime"]): DataTableColumn<TrailEntry>[] {
   return [
-    { id: "at", header: t.when, rowHeader: true, cell: (row) => <time dateTime={row.at}>{stamp.format(new Date(row.at))}</time> },
+    { id: "at", header: t.when, rowHeader: true, cell: (row) => <time dateTime={row.at}>{dateTime(row.at)}</time> },
     {
       id: "who", header: t.who, cell: (row) => {
         if (row.reader === null) return t.reviewer;
@@ -82,6 +83,7 @@ function Rows({ shown, filter, pageNo, onNarrow, onPage, onRetry }: {
   shown: Shown; filter: TrailFilter; pageNo: number;
   onNarrow: Narrow; onPage: (page: number) => void; onRetry: () => void;
 }) {
+  const region = useRegion("hr");
   if (shown.kind === "loading") return <Card level={2} title={t.entriesTitle} busy />;
   if (shown.kind === "denied") return <Notice>{t.readErrors.denied}</Notice>;
   // Only a filter leads here, so the filters' own reset is on screen; a new read would give the same answer.
@@ -110,7 +112,7 @@ function Rows({ shown, filter, pageNo, onNarrow, onPage, onRetry }: {
   }
   return (
     <Card level={2} title={t.entriesTitle}>
-      <DataTable caption={t.table} columns={columns(filter, onNarrow)} rows={entries} rowKey={(row) => row.id} empty="" />
+      <DataTable caption={t.table} columns={columns(filter, onNarrow, region.dateTime)} rows={entries} rowKey={(row) => row.id} empty="" />
       {(pageNo > 1 || nextPage !== null) && (
         <nav aria-label={t.paging}>
           <ActionRow>
