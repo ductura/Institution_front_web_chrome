@@ -1371,6 +1371,7 @@ const en = {
     structure: "Structure",
     structureLabel: "Structure of the work",
     structureEmpty: "Headings will appear here.",
+    readerEmpty: "This work has no marked chapters.",
     startWizard: "Start the work in three steps",
     tables: "List of tables",
     tablesEmpty: "No tables.",
