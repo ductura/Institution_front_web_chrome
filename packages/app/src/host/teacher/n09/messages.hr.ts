@@ -211,6 +211,7 @@ export const panelMessages = {
   // Changes
   listLabel: "Zapis promjena po skupinama",
   noChanges: "Nema promjena za prikaz.",
+  kindStudio: "Iz Studija",
   kindType: "Utipkavanje",
   kindPaste: "Lijepljenje",
   kindDelete: "Brisanje",
@@ -274,6 +275,7 @@ export const railMessages = {
   legendDelete: "Brisanje",
   legendReplace: "Zamjena",
   legendRestore: "Vraćanje verzije",
+  legendStudio: "Iz Studija",
   legendSuggestion: "Prihvaćen prijedlog",
   legendEmpty: "Nema takvih oznaka u ovom radu.",
   note: "Ritam pisanja ne govori ništa o autorstvu ni o trudu.",
