@@ -128,3 +128,21 @@
   .resume { grid-template-columns: minmax(0, 1fr); }
   .action { justify-content: space-between; }
 }
+
+/* The selected grouping uses the same silver as the student task switch. */
+.desk > [role="group"] [role="group"] > button[aria-pressed="true"] {
+  background: #e7e7e5;
+  color: #20201f;
+}
+@media (max-width: 640px), (pointer: coarse) {
+  .filters input[type="search"] ~ button {
+    inline-size: 44px;
+    block-size: 44px;
+    margin-inline: -6px;
+  }
+  .filters input[type="search"] ~ button svg { inline-size: 16px; block-size: 16px; }
+  .filters input[type="search"], .filters select, .desk > [role="group"] select {
+    font-size: max(16px, 1rem);
+    scroll-margin-block: 5rem 1rem;
+  }
+}

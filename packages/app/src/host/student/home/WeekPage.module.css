@@ -14,6 +14,13 @@
 .navBtn:not(:disabled):hover { color: var(--ink); background: var(--hover); }
 .navBtn:disabled { opacity: 0.5; cursor: default; }
 .navBtn:focus-visible, .stepLabel input:focus-visible, .taskLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+/* Match the task filter before and after SegmentedControl measures the sliding pad. */
+.controls > [role="group"][data-slide] > span[aria-hidden="true"],
+.controls > [role="group"]:not([data-slide]) > button[aria-pressed="true"] { background: #e7e7e5; }
+.controls > [role="group"] > button[aria-pressed="true"] { color: #20201f; }
+@media (forced-colors: active) {
+  .controls > [role="group"] > button[aria-pressed="true"] { text-decoration: underline; }
+}
 /* The days are calm rows: name and date on the left, deadlines and steps on the right. Words never break in the middle. */
 .days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-block-start: 1px solid var(--calm-line, var(--rule-2)); }
 .day { display: grid; align-content: start; gap: 6px 20px; min-width: 0; padding: 16px 4px; border-block-end: 1px solid var(--calm-line, var(--rule-2)); }
@@ -48,9 +55,14 @@
 .instructionsToggle:focus-visible, .meta a:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
 .instructions { white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
 .instructions p { margin: 6px 0; }
-@media (max-width: 640px) {
-  .navBtn { min-block-size: 44px; padding-inline: 8px; }
+/* Keep touch targets when a phone is rotated and on tablets with a wider viewport. */
+@media (max-width: 768px), (pointer: coarse) {
+  .controls > [role="group"] > button, .stepLabel { min-block-size: 44px; }
+  .navBtn { min-inline-size: 44px; min-block-size: 44px; }
   .context .taskLink, .context .meta a, .instructionsToggle { display: flex; align-items: center; min-block-size: 44px; }
+}
+@media (max-width: 640px) {
+  .navBtn { padding-inline: 8px; }
   .meta { gap: 0 16px; }
   .when { flex-basis: 100%; }
 }
@@ -78,11 +90,9 @@
   .wrap { gap: 14px; }
   .desk { gap: 10px; }
   .nav { gap: 4px; }
-  .navBtn { min-inline-size: 44px; }
   .day { padding: 12px 0; gap: 8px; }
   .dayHead { align-items: baseline; font-size: 16px; }
   .dayName { font-weight: 600; }
-  .stepLabel { min-block-size: 44px; }
   .context { row-gap: 0; }
   .context .taskLink { font-size: 15px; text-underline-offset: .22em; }
   .when { flex-basis: auto; font-variant-numeric: tabular-nums; }
