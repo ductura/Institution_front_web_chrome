@@ -536,7 +536,14 @@ export function LocalDocumentProvider({
       saverRef.current?.edit();
       dirtyRef.current = true;
       if (timerRef.current !== null) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      const timer = setTimeout(() => flushRef.current(), DEBOUNCE_MS);
+      timerRef.current = timer;
+      // The final keyboard update can arrive after visibilitychange. A phone
+      // may suspend the 400 ms timer. Finish the transaction first, then
+      // propose only the latest update, unless pagehide or cleanup already did.
+      if (document.visibilityState === "hidden") {
+        queueMicrotask(() => { if (timerRef.current === timer) void flushRef.current(); });
+      }
     },
   }, [sheet]);
   // Set after each commit, before any timer, listener or effect of it can flush.
