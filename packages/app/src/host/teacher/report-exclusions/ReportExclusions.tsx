@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, DataTable, Select, TextArea, type DataTableColumn } from "@ductura/ui";
 
 import { useRegion } from "../../settings/region/use-region";
@@ -57,6 +57,16 @@ export default function ReportExclusions({ documentId, canEdit = false, port = d
   );
 }
 
+type Notice = { readonly tone: "status" | "alert"; readonly text: string };
+
+/** The message of the last action; it takes the focus, since the control that sent it may be gone after the refresh. */
+function NoticeLine({ notice }: { notice: Notice | null }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (notice !== null) ref.current?.focus(); }, [notice]);
+  if (notice === null) return null;
+  return <p ref={ref} tabIndex={-1} className="note" role={notice.tone} data-report-exclusions-notice={notice.tone}>{notice.text}</p>;
+}
+
 /** Loading, a failed sign-in and a missing work draw nothing (the surrounding screen says those); no history and no right to write: nothing. */
 export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExclude, onRestore, level = 3, panel = false }: {
   list: ExclusionsRead | null; candidates: CandidatesRead | null; canEdit: boolean; onRetry: () => void;
@@ -65,7 +75,7 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
   level?: 2 | 3; panel?: boolean;
 }) {
   const region = useRegion("hr");
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const Heading = level === 2 ? "h2" : "h3";
   const panelClass = panel ? "sec-panel" : undefined;
   if (list === null || list.kind === "signedOut" || list.kind === "notFound") return null;
@@ -79,8 +89,12 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
   }
   const list_: readonly Exclusion[] = list.exclusions;
   if (list_.length === 0 && !canEdit) return null;
-  const exclude: typeof onExclude = async (c, r, x) => { const o = await onExclude(c, r, x); setNotice(o === "ok" ? t.done : null); return o; };
-  const restore: typeof onRestore = async (id, x) => { const o = await onRestore(id, x); setNotice(o === "ok" ? t.restoredDone : null); return o; };
+  // Success and 409 both make the record be read again, which can remove the control that sent the action (the last
+  // free item, a restored row), so both are said here, above the parts that change, and never on the form itself.
+  const said = (outcome: ActionOutcome, success: string): Notice | null =>
+    outcome === "ok" ? { tone: "status", text: success } : outcome === "conflict" ? { tone: "alert", text: t.conflict } : null;
+  const exclude: typeof onExclude = async (c, r, x) => { setNotice(null); const o = await onExclude(c, r, x); setNotice(said(o, t.done)); return o; };
+  const restore: typeof onRestore = async (id, x) => { setNotice(null); const o = await onRestore(id, x); setNotice(said(o, t.restoredDone)); return o; };
   const pool = candidates?.kind === "ready" ? candidates.candidates : [];
   const rows = exclusionRows(list_, labelMap(pool), region);
   return (
@@ -91,7 +105,7 @@ export function ReportExclusionsView({ list, candidates, canEdit, onRetry, onExc
       {rows.length === 0 ? <p data-report-exclusions-none>{t.none}</p> : (
         <DataTable caption={t.historyCaption} columns={COLUMNS} rows={rows} rowKey={(row) => row.exclusionId} empty={t.none} />
       )}
-      {notice !== null && <p role="status" data-report-exclusions-notice>{notice}</p>}
+      <NoticeLine notice={notice} />
       {canEdit && (
         <>
           <RestoreList exclusions={list_} rows={rows} onRestore={restore} />
@@ -117,8 +131,8 @@ function RestoreList({ exclusions, rows, onRestore }: {
     setBusy(true);
     const outcome = await onRestore(id, check.text);
     setBusy(false);
-    if (outcome === "ok") { setOpen(null); setText(""); setError(null); return; }
-    setError(outcome === "conflict" ? t.conflict : MESSAGES[outcome]);
+    if (outcome === "ok" || outcome === "conflict") { setOpen(null); setText(""); setError(null); return; }
+    setError(MESSAGES[outcome]);
   };
   return (
     <div data-report-exclusions-restore>
@@ -162,7 +176,7 @@ function ExcludeForm({ candidates, active, onExclude }: {
     setBusy(true);
     const outcome = await onExclude(candidate, reason as ExclusionReason, check.text);
     setBusy(false);
-    if (outcome === "ok") { setKey(""); setReason(""); setText(""); setError(null); return; }
+    if (outcome === "ok" || outcome === "conflict") { setKey(""); setReason(""); setText(""); setError(null); return; }
     setError(MESSAGES[outcome]);
   };
   return (

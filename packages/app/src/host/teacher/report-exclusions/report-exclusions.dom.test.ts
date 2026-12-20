@@ -3,10 +3,14 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ACTIVE, DOCUMENT, fakePort } from "./fake";
+import { ACTIVE, BLOCK, DOCUMENT, RESTORED, fakePort } from "./fake";
 import { exclusionText as t } from "./messages.hr";
 import ReportExclusions from "./ReportExclusions";
+import type { Exclusion } from "./model";
 import type { ExclusionsPort } from "./port";
+
+/** A second active exclusion, of the range 61 to 90 that the fake port offers as a candidate. */
+const SECOND: Exclusion = { ...ACTIVE, exclusionId: "99999999-2222-4333-8444-555555555555", target: { kind: "origin_segment", revision: 3, blockId: BLOCK, start: 60, end: 90 } };
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -118,7 +122,8 @@ describe("ReportExclusions mounted", () => {
     const host = await mount(port, true);
     await fill(host);
     expect(reads).toBe(2);
-    expect(host.querySelector("[data-report-exclusions-error]")?.textContent).toBe(t.conflict);
+    expect(host.querySelector("[data-report-exclusions-notice]")?.textContent).toBe(t.conflict);
+    expect(host.querySelector("[data-report-exclusions-error]")).toBeNull();
   });
 
   it("the text of a restoration does not carry over to another exclusion", async () => {
@@ -130,5 +135,56 @@ describe("ReportExclusions mounted", () => {
     await type(host.querySelector("[data-report-exclusions-restore] textarea")!, "Za prvu.");
     await act(async () => { buttons()[1]!.click(); });
     expect(host.querySelector<HTMLTextAreaElement>("[data-report-exclusions-restore] textarea")!.value).toBe("");
+  });
+
+  it("a 409 on the last free item stays said after the refresh shows it excluded by someone else, and takes the focus", async () => {
+    let reads = 0;
+    const { port } = fakePort({
+      exclude: async () => "conflict",
+      list: async () => { reads += 1; return { kind: "ready", exclusions: reads === 1 ? [ACTIVE, RESTORED] : [ACTIVE, RESTORED, SECOND] }; },
+    });
+    const host = await mount(port, true);
+    await fill(host);
+    expect(reads).toBe(2);
+    expect(host.querySelector("[data-report-exclusions-candidates=none]")?.textContent).toBe(t.noCandidates);
+    const notice = host.querySelector("[data-report-exclusions-notice]");
+    expect(notice?.textContent).toBe(t.conflict);
+    expect(notice?.getAttribute("role")).toBe("alert");
+    expect(document.activeElement).toBe(notice);
+    expect(host.textContent).not.toContain(t.done);
+  });
+
+  it("a 409 on a restoration stays said after the refresh shows the item already restored", async () => {
+    let reads = 0;
+    const { port } = fakePort({
+      restore: async () => "conflict",
+      list: async () => { reads += 1; return { kind: "ready", exclusions: reads === 1 ? [ACTIVE, RESTORED] : [{ ...ACTIVE, restoration: RESTORED.restoration }, RESTORED] }; },
+    });
+    const host = await mount(port, true);
+    await act(async () => { (host.querySelector("[data-report-exclusions-restore] button") as HTMLButtonElement).click(); });
+    const form = host.querySelector("[data-report-exclusions-restore] form")!;
+    await type(form.querySelector("textarea")!, "Vraćam.");
+    await submit(form);
+    expect(reads).toBe(2);
+    expect(host.querySelector("[data-report-exclusions-restore]")).toBeNull();
+    const notice = host.querySelector("[data-report-exclusions-notice]");
+    expect(notice?.textContent).toBe(t.conflict);
+    expect(document.activeElement).toBe(notice);
+  });
+
+  it("the message of a restoration stays after its control is gone, and takes the focus", async () => {
+    let reads = 0;
+    const { port } = fakePort({
+      list: async () => { reads += 1; return { kind: "ready", exclusions: reads === 1 ? [ACTIVE, RESTORED] : [{ ...ACTIVE, restoration: RESTORED.restoration }, RESTORED] }; },
+    });
+    const host = await mount(port, true);
+    await act(async () => { (host.querySelector("[data-report-exclusions-restore] button") as HTMLButtonElement).click(); });
+    const form = host.querySelector("[data-report-exclusions-restore] form")!;
+    await type(form.querySelector("textarea")!, "Greška, vraćam.");
+    await submit(form);
+    expect(host.querySelector("[data-report-exclusions-restore]")).toBeNull();
+    const notice = host.querySelector("[data-report-exclusions-notice]");
+    expect(notice?.textContent).toBe(t.restoredDone);
+    expect(document.activeElement).toBe(notice);
   });
 });
