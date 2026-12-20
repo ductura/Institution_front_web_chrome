@@ -28,7 +28,7 @@ function read(editor: Editor) {
 /** Scroll the reading surface, leaving the student's selection, undo stack and journal untouched. */
 export function PageJump({ editor }: { editor: Editor }) {
   const select = useRef<HTMLSelectElement>(null);
-  const [previous, setPrevious] = useState<{ stage: HTMLElement; top: number } | null>(null);
+  const [previous, setPrevious] = useState<{ stage: HTMLElement; offset: number } | null>(null);
   const [dialog, setDialog] = useState<{ options: ReturnType<typeof optionOf>[]; key: string; changed?: boolean } | null>(null);
   function open(changed = false) {
     const view = read(editor);
@@ -41,16 +41,16 @@ export function PageJump({ editor }: { editor: Editor }) {
     const { stage, pages } = view;
     const sheet = pages.find((item) => item.key === dialog?.key);
     const saved = previous;
-    const top = back ? (saved?.stage === stage ? saved.top : null)
+    const offset = back ? (saved?.stage === stage ? saved.offset : null)
       : sheet ? sheetOffset(stage, sheet, cssZoomOf(stage)) : null;
-    if (top === null) return open(true);
-    setPrevious(back ? null : { stage, top: stage.scrollTop });
+    if (offset === null) return open(true);
+    setPrevious(back ? null : { stage, offset: stage.scrollTop });
     setDialog(null);
     // The modal restores focus to its invoker on close. Move it only once that has happened.
     requestAnimationFrame(() => {
       if (!stage.isConnected || editor.isDestroyed) return;
       stage.focus({ preventScroll: true });
-      stage.scrollTop = top;
+      stage.scrollTop = offset;
     });
   }
   return <>
