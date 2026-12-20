@@ -71,6 +71,33 @@ describe("pageBreaks", () => {
     expect(pageBreaks([para(0, 620), head(10, 50), text(20, 30)], 700).breaks[0]).toEqual({ pos: 10, page: 2 });
   });
 
+  it("keeps a heading with two lines even when its paragraph spans several sheets", () => {
+    const moved = pageBreaks([para(0, 620), head(10, 50), text(20, 80)], 700);
+    expect(moved.breaks[0]).toEqual({ pos: 10, page: 2 });
+    expect(moved.breaks[1]).toEqual({ pos: 341, page: 3, inline: true });
+    const stays = pageBreaks([para(0, 610), head(10, 50), text(20, 80)], 700);
+    expect(stays.breaks[0]).toEqual({ pos: 41, page: 2, inline: true });
+  });
+
+  it("moves a heading and its subheading together and respects an explicit introduction boundary", () => {
+    const blocks = [para(0, 610), head(10, 40), head(20, 30), text(30, 8)];
+    expect(pageBreaks(blocks, 700).breaks).toEqual([{ pos: 10, page: 2 }]);
+    const intro = { ...head(20, 30), intro: true };
+    const layout = pageBreaks([para(0, 610), head(10, 40), intro, text(30, 8)], 700, { firstUsed: 0, fromIntro: true });
+    expect(layout.breaks).toEqual([{ pos: 20, page: 2, fill: 50 }]);
+    expect(layout.introPage).toBe(2);
+  });
+
+  it("does not invent a final sheet for separators after the last block", () => {
+    const marker = (pos: number) => ({ ...para(pos, 20), manual: true });
+    const settings = { firstUsed: 0, fromIntro: true };
+    const blocks = [para(0, 100), marker(10), { ...head(11, 40), intro: true }, para(20, 60)];
+    expect(pageBreaks(blocks, 700, settings).introPage).toBe(2);
+    const trailing = pageBreaks([...blocks, marker(30), marker(31)], 700, settings);
+    expect(trailing).toEqual({ ...pageBreaks(blocks, 700, settings), endFill: 560 });
+    expect(pageBreaks([marker(0), marker(1)], 700).pages).toBe(1);
+  });
+
   it("draws one page when there is no measure", () => {
     expect(pageBreaks([para(0, 100)], 0)).toEqual({ breaks: [], pages: 1 });
   });
