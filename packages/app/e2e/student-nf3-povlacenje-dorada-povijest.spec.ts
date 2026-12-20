@@ -232,6 +232,9 @@ test.describe("Mobile resubmission", () => {
     await expect(main(page).getByText("Predano 5. 11. 2026. u 23:59", { exact: true })).toBeVisible();
     await expect(main(page).getByRole("button", { name: "Povuci predaju", exact: true })).toBeVisible();
     await expect(list.locator("> li")).toHaveCount(2);
+    const decision = main(page).getByRole("region", { name: "Odluka o radu" });
+    await expect(decision.getByRole("status")).toHaveText("Rad čeka odluku nastavnika.");
+    await expect(decision.getByRole("button", { name: "Prihvati cijeli rad" })).toHaveCount(0);
     await expect(list.locator("> li").first()).toContainText("Predaja 2, ");
     await expect(list.locator("> li").first()).toContainText("Trenutno važeća predaja.");
     await expect(list.locator("> li").nth(1)).toContainText("Predaja 1, ");
