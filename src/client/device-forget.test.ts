@@ -64,6 +64,7 @@ const PERSONAL = [
 const DISPLAY = [
   "ductura.theme",
   "ductura.display.v1",
+  "ductura.teacher.typography.v1",
   "ductura.appearance.v1",
   "ductura.group.teacher-works",
   "ductura.table.columns.v1.coverage",
