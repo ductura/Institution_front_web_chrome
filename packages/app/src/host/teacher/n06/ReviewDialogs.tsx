@@ -147,7 +147,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   const instruction = [note.trim(), ...rows.map((r, i) => (i + 1) + ". " + r.text.trim())].filter(Boolean).join("\n\n");
   const tooLong = [...instruction.normalize("NFC")].length > REVISION_TEXT_MAX;
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
-  return createPortal(<div data-editor-look="" className={plan.planScope}>
+  return createPortal(<div data-editor-look="" data-revision-plan="" className={plan.planScope}>
     <Dialog open sheet title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} onClose={close}>
       <OglScope />
       <OglInfoBox title={preview ? "Pregled za studenta" : "Tvoj odabir za studenta"}>

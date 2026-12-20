@@ -37,3 +37,21 @@
   .review summary::after { transition: transform .24s ease; }
   @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
 }
+
+.review .progress { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.review, .content li[tabindex] { scroll-margin-block-start: min(8rem, 26dvh); }
+.content li > small:first-child { margin: 0 0 4px; }
+.content li > b + div { margin-block-start: 6px; }
+.review .next {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 8px; padding: 6px 10px; text-align: start; width: 100%; max-width: 100%;
+  border-radius: 8px; background: color-mix(in srgb, var(--tone) 9%, transparent);
+  font-size: .88rem; font-weight: 550; white-space: normal; text-decoration: none;
+}
+.review .next::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px 4px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+@media (hover: hover) {
+  .review .next:hover { background: color-mix(in srgb, var(--tone) 15%, transparent); }
+}
