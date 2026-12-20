@@ -219,7 +219,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
         <Icon name="reply" />{countHr(replies.length, "odgovor", "odgovora", "odgovora")}
       </button>}
       {active && replies.map((entry) => (
-        <p key={entry.id} className={studio.reply}>
+        <p key={entry.id} className={studio.reply} data-role={entry.role}>
           <span className={styles.muted}>{entryWho(entry, region)}</span>{" "}
           {entry.body}
         </p>
