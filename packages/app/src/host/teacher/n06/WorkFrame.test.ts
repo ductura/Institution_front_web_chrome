@@ -11,15 +11,16 @@ import { workFrameMessages as text } from "./messages.hr";
 
 const facts: Facts = { studentName: "Student A", assignmentId: "a1", state: "nije_predano", previousId: null, nextId: null, receipt: null };
 const courses = vi.hoisted(() => ({ read: vi.fn() }));
-const frame = vi.hoisted(() => ({ facts: null as unknown, onChanged: undefined as (() => void) | undefined, reads: 0 }));
+const frame = vi.hoisted(() => ({ visibleSubmissionId: undefined as string | null | undefined, facts: null as unknown, onChanged: undefined as (() => void) | undefined, reads: 0 }));
 
 vi.mock("./read", () => ({ readFrame: async () => { frame.reads += 1; return { kind: "ready", facts: frame.facts }; } }));
 vi.mock("@/client/api", async (importOriginal) => ({ ...(await importOriginal<object>()), createApi: () => () => Promise.reject(new Error("unused")) }));
 // F4-NAS-R12: the deadline (NAS-R05) and the title come from one teacher.courses.get read (readContext).
 vi.mock("../work/review/read", () => ({ readContext: courses.read }));
 vi.mock("../revision", () => ({
-  RevisionSection: ({ children, onChanged }: { children: (r: { action: null; banner: null; dialog: null }) => ReactNode; onChanged?: () => void }) => {
+  RevisionSection: ({ children, onChanged, visibleSubmissionId }: { visibleSubmissionId?: string | null; children: (r: { action: null; banner: null; dialog: null }) => ReactNode; onChanged?: () => void }) => {
     frame.onChanged = onChanged;
+    frame.visibleSubmissionId = visibleSubmissionId;
     return children({ action: null, banner: null, dialog: null });
   },
 }));
@@ -50,6 +51,32 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
 }
 
 afterEach(() => { act(() => root?.unmount()); el?.remove(); root = null; el = null; vi.clearAllMocks(); vi.unstubAllGlobals(); });
+
+it("only binds a return to the verified submission on screen, even while the edition still matches", async () => {
+  HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+  const submissionId = "11111111-1111-4111-8111-111111111111";
+  frame.facts = { ...facts, state: "predano", receipt: {
+    submissionId, version: 3, submittedAt: "2026-11-02T10:00:00.000Z", dueAt: null, afterDeadline: false, record: "continuous",
+  } };
+  courses.read.mockResolvedValue(null);
+  el = document.body.appendChild(document.createElement("div"));
+  root = createRoot(el);
+  const render = async (revision: number | null, readable = true, emptyDraft = false) => {
+    await act(async () => {
+      root!.render(h(HostContext.Provider, { value: { base: "" } as never },
+        h(WorkFrame, { documentId: "d1", gaps: [], text: "tekst", aside: null, liveSubmitted: true,
+          readable, emptyDraft, studioEdition: 3,
+          shownSubmission: revision === null ? undefined : { revision, paragraphWords: 20 } })));
+    });
+    return frame.visibleSubmissionId;
+  };
+  expect(await render(3)).toBe(submissionId);
+  expect(await render(null)).toBeNull();
+  expect(await render(2)).toBeNull();
+  expect(await render(3, false)).toBeNull();
+  expect(await render(3, true, true)).toBeNull();
+  expect(await render(3)).toBe(submissionId);
+});
 
 describe("WorkFrame deadline (NAS-R05)", () => {
   it("shows the not-submitted banner and the extension link once the course deadline has passed", async () => {

@@ -55,11 +55,12 @@ export function useRound(documentId: string): RoundView {
  * "Pošalji doradu" for the student, "Vrati na doradu" for the teacher, and the
  * comparison. An action the port does not carry says it is unavailable.
  */
-export function RevisionActionsHost({ documentId, role, today, replayHref, port = LIVE_PORT }: {
-  documentId: string; role: "student" | "teacher"; today: string; replayHref?: string | undefined; port?: RevisionPort;
+export function RevisionActionsHost({ documentId, role, today, replayHref, submissionId, port = LIVE_PORT }: {
+  documentId: string; role: "student" | "teacher"; today: string; submissionId?: string; replayHref?: string | undefined; port?: RevisionPort;
 }) {
   const view = useRound(documentId);
   const [dialog, setDialog] = useState<"send" | "return" | "compare" | null>(null);
+  const [target, setTarget] = useState<{ documentId: string; expectedSubmissionId: string } | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const notice = roundNotice(view, role, t.roundNotice);
   // ED-CIJELI D08: the Mentor card's "Pošalji doradu" opens this same dialog; only when the port can send.
@@ -90,16 +91,20 @@ export function RevisionActionsHost({ documentId, role, today, replayHref, port 
       {role === "student" && (port.send
         ? <WorkRow icon="Send" title={t.send} meta={t.sendHint} onClick={() => setDialog("send")} />
         : unavailable("Send", t.send, t.sendUnavailable))}
-      {role === "teacher" && (port.returnForRevision
-        ? <WorkRow icon="Undo2" title={t.returnOpen} onClick={() => setDialog("return")} />
+      {role === "teacher" && (port.returnForRevision && submissionId
+        ? <WorkRow icon="Undo2" title={t.returnOpen} onClick={() => {
+          setTarget({ documentId, expectedSubmissionId: submissionId }); setDialog("return");
+        }} />
         : unavailable("Undo2", t.returnOpen, t.returnUnavailable))}
       <WorkRow icon="Columns2" title={t.compareOpen} meta={meta} onClick={() => setDialog("compare")} />
       {done && <p role="status" className={styles.status}>{done}</p>}
       {port.send && <SendRevisionDialog documentId={documentId} open={dialog === "send"} onClose={close}
         summary={{ textChanged: true, resolved: 0, stillOpen: view.kind === "student-turn" ? view.open : 0 }}
         post={port.send} onSent={() => { close(); setDone(t.sent); }} />}
-      {port.returnForRevision && <ReturnForRevisionDialog documentId={documentId} today={today} open={dialog === "return"} onClose={close}
-        post={port.returnForRevision} onSent={() => { close(); setDone(t.returned); }} />}
+      {role === "teacher" && target?.documentId === documentId && port.returnForRevision &&
+        <ReturnForRevisionDialog key={target.expectedSubmissionId} documentId={documentId} today={today} open={dialog === "return"} onClose={close}
+        post={async (body) => target.expectedSubmissionId === submissionId && port.returnForRevision
+          ? port.returnForRevision({ ...body, expectedSubmissionId: target.expectedSubmissionId }) : 409} onSent={() => { close(); setDone(t.returned); }} />}
       {dialog === "compare" && <CompareWithDialog client={client} documentId={documentId} replayHref={replayHref} title={t.compareTitle} onClose={close} />}
     </section>
   );
