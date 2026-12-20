@@ -415,3 +415,96 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   for (const sentence of [IN_FIRST, MORE]) expect((await again.innerText()).split(sentence)).toHaveLength(2);
   expect(server.commits.some((d) => textOf(d).includes("koja se ne smije spremiti"))).toBe(false);
 });
+
+test.describe("Mobile recovery after a closed tab", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("a local edit survives closing offline and receives a single confirmed copy after reconnecting", async ({ page, context }) => {
+    const server = newServer();
+    const marker = "Bilješka nakon prekida veze na mobitelu.";
+    const copies = () => server.commits.filter(document => textOf(document).includes(marker));
+    await serve(page, server);
+    const editor = await open(page);
+    await context.setOffline(true);
+    await expect(chip(page)).toContainText("Izvan mreže");
+    await editor.locator("p").first().tap();
+    await expect(editor).toBeFocused();
+    await page.keyboard.insertText(marker);
+    await expect(editor).toContainText(marker);
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
+    await expect(chip(page)).not.toContainText("poslužitelj");
+
+    // Close before reconnecting so only the new tab can send the local edit.
+    await page.close();
+    expect(copies()).toHaveLength(0);
+    expect(textOf(server.stored.document)).not.toContain(marker);
+    await context.setOffline(false);
+    const next = await context.newPage();
+    await serve(next, server);
+    const restored = await open(next);
+    await expect(restored).toContainText(marker, { timeout: 15_000 });
+    await expect.poll(received(server, marker), { timeout: 30_000 }).toBe(true);
+    await expect(chip(next)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    expect((await restored.innerText()).split(marker)).toHaveLength(2);
+
+    // Check what a reader with no local journal actually receives.
+    const { fresh, page: reader } = await freshBrowser(context, server);
+    try {
+      const confirmed = await open(reader);
+      await expect(confirmed).toContainText(marker);
+      expect((await confirmed.innerText()).split(marker)).toHaveLength(2);
+      expect(copies()).toHaveLength(1);
+    } finally {
+      await fresh.close();
+    }
+  });
+});
+
+test.describe("Mobile handover to an already open tab", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the waiting tab takes the lock, recovers the offline edit and can save the next edit", async ({ page, context }) => {
+    const server = newServer();
+    const local = "Lokalna izmjena prve kartice.";
+    const next = "Nastavak iz druge kartice.";
+    await serve(page, server);
+    const first = await open(page);
+    const waiting = await context.newPage();
+    await serve(waiting, server);
+    await waiting.goto(`/aplikacija${work.path}`);
+    await skipGuide(waiting);
+    const notice = waiting.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/);
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    await expect(waiting.locator(".ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+    await page.bringToFront();
+    await context.setOffline(true);
+    await expect(chip(page)).toContainText("Izvan mreže");
+    await first.locator("p").first().tap();
+    await expect(first).toBeFocused();
+    await page.keyboard.insertText(local);
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
+    expect(received(server, local)()).toBe(false);
+    await page.close();
+    await waiting.bringToFront();
+    await context.setOffline(false);
+    const editor = waiting.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    await expect(notice).toBeHidden();
+    await expect(editor).toContainText(local, { timeout: 15_000 });
+    await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 30_000 });
+    expect(server.commits.filter(doc => textOf(doc).includes(local))).toHaveLength(1);
+    await editor.locator("p").first().tap();
+    await waiting.keyboard.press("End");
+    await waiting.keyboard.insertText(next);
+    await expect.poll(received(server, local, next), { timeout: 30_000 }).toBe(true);
+    await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    await waiting.reload();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    for (const phrase of [local, next]) {
+      await expect(editor).toContainText(phrase);
+      expect((await editor.innerText()).split(phrase)).toHaveLength(2);
+      expect(textOf(server.stored.document).split(phrase)).toHaveLength(2);
+    }
+    expect(server.commits.filter(doc => textOf(doc).includes(next))).toHaveLength(1);
+  });
+});
