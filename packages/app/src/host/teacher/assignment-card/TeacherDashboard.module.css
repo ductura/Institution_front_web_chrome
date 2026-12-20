@@ -177,3 +177,12 @@ dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
   .course > .date,.course:not(:has(.meter > i)) > .date {grid-area:2/2;max-width:6em}
   .course > .meter {grid-area:2/1}
 }
+@media (max-width: 680px) {
+  dialog[open][aria-modal="true"]:has(.compose) > header > button[aria-label] {
+    flex: 0 0 44px;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    block-size: 44px;
+    padding: 0;
+  }
+}
