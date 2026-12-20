@@ -260,7 +260,8 @@ function AskDialog({ draft, target, update, current, port, bank, onClose, onSent
       <p>{t.explain}</p>
       <TextArea label={t.instructionLabel} value={instruction} busy={busy} onChange={(e) => setInstruction(e.target.value)} />
       <BankPicker value={instruction} limit={INSTRUCTION_LIMIT} onChange={setInstruction} port={bank} disabled={busy} />
-      <DatePicker value={due} onChange={(value) => update({ ...draft, due: value })} labels={dateLabels} min={today} today={today} />
+      {/* Remount to close an already open grid whose day buttons are independent of disabled. */}
+      <DatePicker key={busy ? "sending" : "editing"} disabled={busy} value={due} onChange={(value) => update({ ...draft, due: value })} labels={dateLabels} min={today} today={today} />
       <p>{t.dueHint}</p>
     </Dialog>
   );
