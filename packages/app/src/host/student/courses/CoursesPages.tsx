@@ -23,7 +23,7 @@ import { useHost } from "../../context";
 import { PinButton } from "../../shell/pins/PinButton";
 import { homeText } from "../home/messages.hr";
 import { rowRoute, type ReturnedWork } from "../home/model";
-import { revisionView, useCourseRevisions } from "./useCourseRevisions";
+import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
 import { courseSlot } from "../home/desk";
 import { protoDateTime } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
@@ -197,7 +197,7 @@ function MyCourseCard({ c, states, now, heading, revisions, submitted }: {
   const next = nextDeadline(c, states, now);
   const days = next === null ? null : daysUntil(next.dueAt, now);
   return (
-    <li><section aria-labelledby={id}>
+    <li data-return-row={`course:${c.id}`}><section aria-labelledby={id}>
       <TaskCard
         slot={courseSlot(c.name)}
         leaf={next === null ? null : leafOf(next.dueAt, days !== null && isNearDays(days) ? "near" : undefined)}
@@ -207,7 +207,7 @@ function MyCourseCard({ c, states, now, heading, revisions, submitted }: {
         detailsId={`zadaci-${c.id}`}
         details={c.assignments.length ? (
           <TaskCardList label={c.name}>
-            {c.assignments.map(a => <TaskItem key={a.id} a={a} course={null} revision={revisions.get(a.id)} submitted={submitted?.get(a.id) ?? null}
+            {c.assignments.map(a => <TaskItem key={a.id} a={a} course={null} returnRow revision={revisions.get(a.id)} submitted={submitted?.get(a.id) ?? null}
               kind={rowKind(a.noticeFirst, states?.get(a.id) ?? null)} now={now} />)}
           </TaskCardList>
         ) : undefined}
@@ -232,12 +232,12 @@ function MyCourseCard({ c, states, now, heading, revisions, submitted }: {
 export function MyCoursesPage({ unrecognised }: { unrecognised?: number | null }) {
   const { base } = useHost();
   const [source, retry] = useCoursesRead(true);
-  const revisions = useCourseRevisions(source);
+  const { revisions, settled } = useCourseRevisionState(source);
   const read = source?.kind === "ready" ? { ...source, ...revisionView(source.courses, source.states, revisions) } : source;
   const now = new Date();
   const shown = read !== null && read.kind === "ready";
   const focus = useAppearance().look === "Focus";
-  useReturnScroll(shown);
+  useReturnScroll(shown && settled);
   const [target, setTarget] = useReturnState("courses:target", "");
   const groups = shown && !focus ? bySemester(read.courses) : null;
   return (
