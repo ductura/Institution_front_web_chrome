@@ -233,10 +233,11 @@ export const homeText = {
     continue: "Nastavi pisati",
     continueName: (title: string) => `Nastavi pisati: ${title}`,
     none: "Na ovom uređaju nema radova koje ste ranije otvarali.",
-    unreadable: "Radove spremljene na ovom uređaju trenutačno nije moguće pročitati.",
+    unreadable: "Radove s ovog uređaja trenutačno nije moguće pročitati.",
     nobody: "Bez mreže nije moguće provjeriti prijavu, pa radovi s ovog uređaja nisu prikazani.",
     notHere: "Rad koji niste otvarali na ovom uređaju dostupan je tek kad se veza vrati.",
     noSubmit: "Predaja nije moguća bez mreže.",
     retry: "Pokušaj ponovno",
+    notKept: "Bez mreže ovaj prikaz nije moguće otvoriti. Otvorite ga ponovno kad se veza vrati.",
   },
 } as const;

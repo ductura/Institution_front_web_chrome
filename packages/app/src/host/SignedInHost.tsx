@@ -126,7 +126,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   if (signedOutPage !== null && session.kind !== "signedIn") return <>{signedOutPage}</>;
   if (session.kind === "signedOut") return <RouteLoading label={hostText.signingIn} />;
   if (session.kind === "unavailable" && session.noRole === true) return <NoRoleScreen />;
-  if (session.kind === "unavailable" && offlineRoute !== null) return <OfflineStudentHost base={base} route={offlineRoute}>{children}</OfflineStudentHost>;
+  if (session.kind === "unavailable" && offlineRoute !== null) return <OfflineStudentHost base={base} route={offlineRoute} />;
   if (session.kind === "unavailable") {
     return <ErrorScreen title={hostText.sessionUnavailableTitle} body={hostText.sessionUnavailable} onRetry={load} />;
   }

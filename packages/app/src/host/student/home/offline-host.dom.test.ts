@@ -11,11 +11,21 @@ import { claimDevice, forgetPersonOnDevice } from "../../../../../../src/client/
 import { notePagePerson } from "../../../../../../src/client/page-person.ts";
 import { endAfterLogout, observeSession } from "../../../../../../src/client/session-marks.ts";
 import { PERSON_KEY, noteConfirmedPerson } from "../../../../../../src/components/editor/offline-open.ts";
-import { useHost } from "../../context";
 import { OfflineStudentHost, offlineStudentRoute, useOfflineStudentRoute, type OfflineRoute } from "./offline-host";
 
 const readSession = vi.hoisted(() => vi.fn());
 vi.mock("../../../../../../src/client/api.ts", async (original) => ({ ...await original<object>(), readSession }));
+// The two pages the frame mounts itself: stand-ins that show what the host gives them.
+vi.mock("./HomePage", async () => {
+  const { useHost } = await import("../../context");
+  const { createElement: h } = await import("react");
+  return { HomePage: () => { const v = useHost(); return h("p", { "data-probe": "" }, `STOL|${v.role}|${String(v.displayName)}|${String(v.institution)}|${v.page.path}`); } };
+});
+vi.mock("../WorkEditorPage", async () => {
+  const { useHost } = await import("../../context");
+  const { createElement: h } = await import("react");
+  return { WorkEditorPage: ({ assignmentId }: { assignmentId: string }) => { const v = useHost(); return h("p", { "data-probe": "" }, `UREDNIK|${assignmentId}|${v.role}|${String(v.displayName)}|${v.page.path}`); } };
+});
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const ANA = "a".repeat(64);
@@ -146,22 +156,19 @@ describe("useOfflineStudentRoute", () => {
 });
 
 describe("OfflineStudentHost", () => {
-  function Probe() {
-    const value = useHost();
-    return createElement("p", { "data-probe": "" }, `${value.role}|${String(value.displayName)}|${String(value.institution)}|${value.page.path}`);
-  }
-
-  it("gives the page the student's role without a name or institution; the desk sits in a main with the offline note", async () => {
+  it("mounts the desk or the editor itself, with the student's role and no name or institution; the desk sits in a main with the offline note", async () => {
     online = false;
     const host = document.createElement("div");
     const root = createRoot(host);
-    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute("/student/moji-zadaci")!, children: createElement(Probe) })); });
-    expect(host.querySelector("main#sadrzaj [data-probe]")?.textContent).toBe("student|null|null|/student/moji-zadaci");
+    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute("/student/moji-zadaci")! })); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+    expect(host.querySelector("main#sadrzaj [data-probe]")?.textContent).toBe("STOL|student|null|null|/student/moji-zadaci");
     expect(host.querySelector('main [role="status"]')).not.toBeNull();
-    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute(WORK)!, children: createElement(Probe) })); });
+    await act(async () => { root.render(createElement(OfflineStudentHost, { base: "/aplikacija", route: offlineStudentRoute(WORK)! })); });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
     // The workspace brings its own main and its own note.
     expect(host.querySelector("main")).toBeNull();
-    expect(host.querySelector("[data-probe]")?.textContent).toBe("student|null|null|/student/radni-prostor/[assignmentId]");
+    expect(host.querySelector("[data-probe]")?.textContent).toBe("UREDNIK|11111111-1111-4111-8111-111111111111|student|null|/student/radni-prostor/[assignmentId]");
     act(() => root.unmount());
   });
 });
