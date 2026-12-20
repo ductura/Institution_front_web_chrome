@@ -45,13 +45,43 @@ export function sheetPrikazi(doc: PrikazDoc): SheetTocPrikazi {
       listings.push({ pos, n: listings.length + 1, title: caption });
       return false;
     }
-    if (name !== "table" && name !== "image") return;
+    // Tables and figures are top-level blocks. Do not visit text runs on a long sheet.
+    if (name !== "table" && name !== "image") return false;
     const list = name === "table" ? tables : figures;
     const title = typeof node.attrs.title === "string" ? node.attrs.title.trim() : "";
     list.push({ pos, n: list.length + 1, title });
     return false;
   });
   return tables.length === 0 && figures.length === 0 && listings.length === 0 ? NO_PRIKAZI : { tables, figures, listings };
+}
+
+/** Show a manually typed "Slika 12." prefix only once, without rewriting the student's title. */
+function captionText(label: string, item: SheetTocPrikaz): string {
+  const title = label === t.sheetFigure ? item.title.replace(/^slika\s+\d+[.:](?:\s+|$)/iu, "")
+    : label === t.sheetTable ? item.title.replace(/^tablica\s+\d+[.:](?:\s+|$)/iu, "") : item.title;
+  return `${label} ${item.n}. ${title || t.sheetPrikazUntitled}`;
+}
+
+/** The live image and table are atomic node views. Only change their caption, never cells, titles or selection. */
+function showCaptions(editor: TocEditor, items: SheetTocPrikazi) {
+  function show(caption: HTMLElement, label: string, item: SheetTocPrikaz) {
+    const text = captionText(label, item);
+    if (caption.textContent !== text) caption.textContent = text;
+    if (caption.hidden) caption.hidden = false;
+    if (caption.style.overflowWrap !== "anywhere") caption.style.overflowWrap = "anywhere";
+  }
+  for (const item of items.tables) {
+    const block = editor.view.nodeDOM(item.pos);
+    if (!(block instanceof HTMLElement) || !block.matches('[data-atom="table"]')) continue;
+    const table = block.querySelector("table");
+    if (table) show(table.caption ?? table.createCaption(), t.sheetTable, item);
+  }
+  for (const item of items.figures) {
+    const block = editor.view.nodeDOM(item.pos);
+    if (!(block instanceof HTMLElement) || !block.matches("figure[data-image]")) continue;
+    const caption = block.querySelector("figcaption");
+    if (caption) show(caption, t.sheetFigure, item);
+  }
 }
 
 function samePrikazi(a: SheetTocPrikazi, b: SheetTocPrikazi): boolean {
@@ -66,32 +96,41 @@ export const PRIKAZI_IDLE_MS = 300;
  * retitled) reads the text at once. Typing plain text cannot change them, only move them, so a keystroke does not walk
  * the whole text (ZEL-WEB-EDITOR-LATENCIJA): their places are mapped through the typing until it pauses, then read anew.
  */
-function usePrikazi(editor: TocEditor | null): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
+function usePrikazi(editor: TocEditor | null, listVisible: boolean): { prikazi: SheetTocPrikazi; placeOf: (pos: number) => number } {
   const [prikazi, setPrikazi] = useState<SheetTocPrikazi>(NO_PRIKAZI);
   const typedSince = useRef(new Mapping());
   useEffect(() => {
     typedSince.current = new Mapping();
     if (!editor || editor.isDestroyed) { setPrikazi(NO_PRIKAZI); return; }
+    if (!listVisible && !editor.schema.nodes.table && !editor.schema.nodes.image) return;
     let pending: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
       if (pending !== undefined) { clearTimeout(pending); pending = undefined; }
       if (editor.isDestroyed) return;
       typedSince.current = new Mapping();
       const next = sheetPrikazi(editor.state.doc as unknown as PrikazDoc);
-      setPrikazi((old) => (samePrikazi(old, next) ? old : next));
+      showCaptions(editor, next);
+      if (listVisible) setPrikazi((old) => (samePrikazi(old, next) ? old : next));
     };
     // Only a change of the text can change the tables and figures; a move of the caret does not.
     const onTransaction = ({ transaction }: { transaction: Transaction }) => {
       if (!transaction.docChanged) return;
       if (!changesPlainTextOnly(transaction)) { read(); return; }
+      if (!listVisible) return;
       typedSince.current.appendMapping(transaction.mapping);
       if (pending !== undefined) clearTimeout(pending);
       pending = setTimeout(read, PRIKAZI_IDLE_MS);
     };
-    read();
+    // The host may install its image node views in a sibling effect of the same mount.
+    let mounted = true;
+    queueMicrotask(() => { if (mounted) read(); });
     editor.on("transaction", onTransaction);
-    return () => { editor.off("transaction", onTransaction); if (pending !== undefined) clearTimeout(pending); };
-  }, [editor]);
+    return () => {
+      mounted = false;
+      editor.off("transaction", onTransaction);
+      if (pending !== undefined) clearTimeout(pending);
+    };
+  }, [editor, listVisible]);
   return { prikazi, placeOf: (pos) => typedSince.current.map(pos) };
 }
 
@@ -165,7 +204,7 @@ function PrikazList({ title, label, items, onJump, pageOf }: { title: string; la
         {items.map((item) => (
           <li key={item.pos}>
             <TocLine onClick={() => onJump(item.pos)} page={pageOf(item.pos)}>
-              <span className={styles.text}>{label} {item.n}. {item.title === "" ? t.sheetPrikazUntitled : item.title}</span>
+              <span className={styles.text}>{captionText(label, item)}</span>
             </TocLine>
           </li>
         ))}
@@ -228,7 +267,7 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
   const on = useSyncExternalStore(subscribeSheetToc, () => readSheetToc(key), () => false);
   const store = useMemo(() => createTocStore(on ? editor : null), [editor, on]);
   const toc = useSyncExternalStore(store.subscribe, store.getSnapshot, () => EMPTY_TOC);
-  const { prikazi, placeOf } = usePrikazi(on ? editor : null);
+  const { prikazi, placeOf } = usePrikazi(editor, on);
   const { pageOf, headings, band } = usePages(on ? editor : null);
   if (!on) return null;
   const jump = (pos: number) => {
