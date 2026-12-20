@@ -89,7 +89,6 @@
 .members legend { padding: 0; }
 @container (min-width: 760px) {
   .columns { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 36px; }
-  .columns > :last-child { border-inline-start: 1px solid var(--team-rule); padding-inline-start: 26px; }
 }
 @container (max-width: 440px) {
   .actions > * { inline-size: 100%; }
