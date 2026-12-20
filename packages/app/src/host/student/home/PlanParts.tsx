@@ -129,9 +129,10 @@ export function HeroPlan({ plan, title, panelId, open, onOpen, compact = false, 
   return (
     <span className={styles.plan}>
       <button type="button" className={styles.planProgress} aria-controls={open ? panelId : undefined}
-        aria-label={t.plan.openPlan.replace("{progress}", progressText(done, total)) + (compact ? ` (${done}/${total})` : "")} onClick={onOpen}>
+        aria-label={compact ? undefined : t.plan.openPlan.replace("{progress}", progressText(done, total))} onClick={onOpen}>
         <Dial done={done} total={total} />
-        <span aria-hidden="true">{compact ? `${done}/${total}` : progressText(done, total)}</span>
+        {compact ? <><span className={styles.sr}>{t.plan.openPlan.replace("{progress}", "")}</span>
+          <span>{done}/{total}</span></> : <span aria-hidden="true">{progressText(done, total)}</span>}
       </button>
       {/* With the work's state not known the card says nothing of the submission (DIZ-ZADACI-STATUS). */}
       {next === null ? <span className={styles.planNote}>{unknown ? t.plan.allDoneOnly : t.plan.allDone}</span> : (
