@@ -169,7 +169,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
           </div>
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
             grade={header.grade} deps={exportDeps} />
-          <PanelTabs label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
+          <PanelTabs revealActive label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
         </PageFrame>
       </div>
     </MobileReview>
