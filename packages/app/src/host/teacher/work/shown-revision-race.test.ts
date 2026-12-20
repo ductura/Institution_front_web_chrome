@@ -97,3 +97,16 @@ it("uses the bound A after A to B to A without reviving the earlier replies", as
   expect(await answer(1, result(26))).toBe("27");
   expect(await answer(0, result(25))).toBe("27");
 });
+
+it("forgets confirmed A while B is pending and the next A cannot be verified", async () => {
+  const { show, answer } = await mount();
+  const first = { kind: "ready" as const, versions: [version(25)], confirmedRevision: 25 };
+  expect(await answer(0, first)).toBe("25");
+  await show({ ...initial, hash: "b".repeat(64) });
+  await show(initial);
+  expect(await answer(2, { kind: "unavailable" })).toBe("unknown");
+  expect(await answer(1, { kind: "ready", versions: [version(26)] })).toBe("unknown");
+  await act(async () => { window.dispatchEvent(new Event("online")); });
+  const latest = { kind: "ready" as const, versions: [version(27)], confirmedRevision: 27 };
+  expect(await answer(3, latest)).toBe("27");
+});

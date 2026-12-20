@@ -11,7 +11,7 @@
 //   teacher may read (up to the current one).
 // `current()` is asked before each request: once the session has ended
 // nothing is sent (F-093).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { readLiveState, type LiveRead } from "../../../../../../src/client/live-reader";
 import { readShownVersions, type ShownVersions } from "../../../../../../src/client/shown-versions";
@@ -35,9 +35,10 @@ export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
   read: VersionsRead = readShownVersions, check: SnapshotCheck = readLiveState,
 ): number | null {
-  const [shown, setShown] = useState<{ key: string; revision: number | null } | null>(null);
-  // The text hash is part of the key: a revision read for other text is never kept for this one.
-  const key = `${submitted ? "submitted" : "live"}:${documentId}:${hash ?? ""}`;
+  const [shown, setShown] = useState<{ key: symbol; revision: number | null } | null>(null);
+  // Distinguish two visits to identical bytes, even if the intermediate
+  // request is still in flight, or the view was temporarily disabled.
+  const key = useMemo(() => Symbol(), [documentId, hash, submitted, enabled]);
   // Asked at the time of the request and of the answer, never a reason to read again.
   const calls = useRef({ current, read, check });
   calls.current = { current, read, check };
@@ -47,19 +48,25 @@ export function useShownRevision(
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const active = () => live && calls.current.current();
-    async function resolve(snapshot: string, retry: boolean) {
+    let waiting = false;
+    const delays = [1500, 5000, 15000, 30000];
+    const retryLater = (snapshot: string, attempt: number) => {
+      waiting = true;
+      if (attempt < delays.length) timer = setTimeout(() => { void resolve(snapshot, attempt + 1); }, delays[attempt]);
+    };
+    async function resolve(snapshot: string, attempt: number) {
+      waiting = false;
       if (!active()) return;
       const result = await versions(documentId, snapshot, submitted);
       if (!active()) return;
       if (result.kind !== "ready") {
-        setShown(last => last?.key === key ? last : null);
+        setShown(null);
+        if (result.kind === "unavailable") retryLater(snapshot, attempt);
         return;
       }
       if (result.confirmedRevision !== undefined) {
         setShown({ key, revision: result.confirmedRevision });
-        if (result.confirmedRevision === null && retry) {
-          timer = setTimeout(() => { void resolve(snapshot, false); }, 1500);
-        }
+        if (result.confirmedRevision === null) retryLater(snapshot, attempt);
         return;
       }
       const revision = shownRevision(result.versions, submitted);
@@ -72,16 +79,26 @@ export function useShownRevision(
         const same = state.kind === "unchanged" || (state.kind === "state" && state.hash === snapshot);
         if (!same || state.submitted) {
           setShown(null);
-          if (retry && state.kind === "unavailable") {
-            timer = setTimeout(() => { void resolve(snapshot, false); }, 1500);
-          }
+          if (state.kind === "unavailable") retryLater(snapshot, attempt);
           return;
         }
       }
       setShown({ key, revision });
     }
-    void resolve(hash, true);
-    return () => { live = false; clearTimeout(timer); };
+    const resume = () => {
+      if (!waiting || !active()) return;
+      clearTimeout(timer);
+      void resolve(hash, 0);
+    };
+    window.addEventListener("online", resume);
+    window.addEventListener("focus", resume);
+    void resolve(hash, 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+      window.removeEventListener("online", resume);
+      window.removeEventListener("focus", resume);
+    };
   }, [documentId, hash, submitted, enabled, key]);
   return enabled && shown?.key === key ? shown.revision : null;
 }
