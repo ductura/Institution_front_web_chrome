@@ -1502,6 +1502,7 @@ export const hr = {
     structure: "Struktura",
     structureLabel: "Struktura rada",
     structureEmpty: "Rad još nema naslova.",
+    readerEmpty: "Rad nema označenih poglavlja. Ovdje se prikazuju naslovi i podnaslovi iz teksta.",
     startWizard: "Započni rad u tri koraka",
     tables: "Popis tablica",
     tablesEmpty: "Nema tablica.",

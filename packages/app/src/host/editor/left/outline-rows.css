@@ -119,3 +119,8 @@
   [data-heading-match] small { display: none; }
   [data-rail-tools] input[type="search"] { font-size: 16px; }
 }
+
+:root[data-editor-look] .outline[data-reader-outline]:has(.l1) .l1 .rt { color: var(--ink); font-weight: 550; }
+:root[data-editor-look] .outline[data-reader-outline]:has(.l1) .l2 { padding-inline-start: 12px; }
+:root[data-editor-look] .outline[data-reader-outline]:has(.l1) .l3 { padding-inline-start: 24px; }
+:root[data-editor-look] .outline[data-reader-outline] .rnum { margin-inline-end: 4px; }

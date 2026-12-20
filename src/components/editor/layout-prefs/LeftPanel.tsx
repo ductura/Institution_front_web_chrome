@@ -51,7 +51,8 @@ const openSection = (section: HTMLDetailsElement) => {
   if (group) group.open = true;
 };
 const headingKey = (heading: NumberedHeading) => heading.id ?? `pos-${heading.pos}`;
-const headingLabel = (heading: NumberedHeading) => `${heading.number}. ${heading.title || messagesHr.outline.untitledHeading}`;
+const headingNumber = ({ number }: NumberedHeading) => number && !number.endsWith(".") ? number + "." : number;
+const headingLabel = (heading: NumberedHeading) => `${headingNumber(heading)} ${heading.title || messagesHr.outline.untitledHeading}`;
 
 /** Re-resolve the destination at submit time. The editor's identity plugin assigns both new block IDs in this edit. */
 export function insertChapter(editor: Editor, title: string, level: 2 | 3, before: string): boolean {
@@ -325,15 +326,17 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   </Button> : null;
   // ED-PROTO-JEDNAKO (L6): the prototype's order (rail.js `railA`): the head, "Traži naslov", the thesis, the work's title
   // (level 1, no number, `.rtitle`), then the chapters and subchapters; level 1 is not repeated among the rows.
-  const titles = data.headings.filter(({ level }) => level === 1);
+  // The read-only manuscript supplies its work title separately. Its first-level headings are chapters.
+  const titles = reader ? [] : data.headings.filter(({ level }) => level === 1);
   const searching = query.trim() !== "";
   const anyOpen = !searching && withKids.size > 0 && !allFolded;
-  const rows = visibleHeadings(data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
+  const rows = visibleHeadings(reader ? data.headings : data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
   // Match once per search, keeping the previous top-level heading as the parent
   // instead of slicing the entire prefix for every subheading of a long work.
   let parentId: string | null = null;
   const hits = searching ? filterHeadings(rows.map((heading) => {
     const id = headingKey(heading);
+    if (heading.level === 1) parentId = null;
     if (heading.level === 2) parentId = id;
     return { id, heading, title: heading.title, number: heading.number, parentId: heading.level === 3 ? parentId : null };
   }), query, "matches") : [];
@@ -452,14 +455,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   };
   // Prototype rail.js `noHeads`: with no chapter the rail says so and offers the three-step start (unless the text is read-only).
   const noHeads = <>
-    <p className="rail-empty">{w.structureEmpty}</p>
+    <p className="rail-empty">{reader ? w.readerEmpty : w.structureEmpty}</p>
     {editor && !editor.isDestroyed && editor.isEditable && <Button tone="quiet" data-start-wizard=""
       onClick={() => window.dispatchEvent(new Event(startWizardEvent))}>{w.startWizard}</Button>}
   </>;
   const list = <>
     {data.headings.length === 0 ? noHeads
       : searching && shownRows.length === 0 ? <p className="rail-empty" role="status">{assistHr.jump.none}</p>
-      : <ol className="outline">
+      : <ol className="outline" data-reader-outline={reader ? "" : undefined}>
         {shownRows.map((heading) => {
           const words = wordsByPosition.get(heading.pos);
           const target = heading.id ? targets.get(heading.id) : undefined;
@@ -477,7 +480,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
           <Button tone="quiet" className="outline__link ram" title={headingLabel(heading)} aria-current={heading === data.current ? "location" : undefined}
             aria-expanded={withKids.has(heading) && !searching ? !isFolded(heading) : undefined}
             onClick={() => { if (withKids.has(heading) && !searching && isFolded(heading)) fold(heading); go(heading); }}>
-            <span className="rnum">{heading.number}.</span>
+            <span className="rnum">{headingNumber(heading)}</span>
             <span className="rt">{heading.title || messagesHr.outline.untitledHeading}
               {row.words && words !== undefined && <ChapterLength words={words} target={target} />}
               {heading.id && row.flags && sections.chapterMarks?.(heading.id, words ?? 0, { status: false, flags: true })}</span>
@@ -492,7 +495,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
         </li>;
         })}
       </ol>}
-    {data.headings.length > 0 && !data.headings.some(({ level }) => level === 2) && noHeads}
+    {!reader && data.headings.length > 0 && !data.headings.some(({ level }) => level === 2) && noHeads}
     {editor && hasLiterature && !searching && <Button tone="quiet" className="rtool" data-rail-row="literature" onClick={toLiterature}>
       <span>{bibliographyLinkLabel(data.headings)}</span>
     </Button>}
