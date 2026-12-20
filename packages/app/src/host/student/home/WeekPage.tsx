@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { messagesHr } from "../../../../../../locales/hr.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, signInHref } from "../../../../../../src/client/api.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
@@ -12,7 +13,8 @@ import { useReturnScroll, useReturnState } from "../../shared/return-state";
 import { useHost } from "../../context";
 import type { Base } from "../../../bases";
 import { useHomeClock } from "./clock";
-import { rowClock } from "./format";
+import { useDetails } from "./details";
+import { protoDateTime, rowClock } from "./format";
 import { flatRows, rowRoute, withRevisions, type TaskRow } from "./model";
 import { readReturns } from "./next-read";
 import { readSubmitted, type CoursesCall } from "../courses/read";
@@ -28,6 +30,7 @@ import monthStyle from "./month.module.css";
 import styles from "./WeekPage.module.css";
 
 const w = t.week;
+const instructionsLabel = messagesHr.workspace.tabInstructions;
 
 export type DayDeadline = { readonly row: TaskRow };
 export type DayStep = { readonly row: TaskRow; readonly step: Step };
@@ -82,6 +85,64 @@ function usePlans(rows: readonly TaskRow[]) {
   return { plans, unsaved, toggle };
 }
 
+/** Mount the shared read only on demand. A required notice is always opened through its own page. */
+function Instructions({ row }: { row: TaskRow }) {
+  const details = useDetails(row.id, true);
+  const text = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (details.kind !== "ready" || !text.current || window.innerWidth > 640) return;
+    const rect = text.current.getBoundingClientRect();
+    // Reveal a newly opened, short preview only while its toggle is still in view.
+    if (rect.top > 56 && rect.top < window.innerHeight + 10 && rect.height < window.innerHeight / 2) {
+      text.current.parentElement?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [details.kind]);
+  if (details.kind !== "ready") return <p role="status">{details.kind === "loading" ? t.detailsLoading : t.detailsUnavailable}</p>;
+  return <>
+    <p ref={text}>{details.instructions ?? t.detailsNone}</p>
+    {details.words && <p>{details.words}</p>}
+  </>;
+}
+
+function TaskContext({ row, base, day, stepId, now }: { row: TaskRow; base: Base; day: string; stepId?: string; now: number }) {
+  const id = useId();
+  const key = JSON.stringify([day, row.id, stepId]);
+  const [open, setOpen] = useReturnState("week:instructions:" + key, false);
+  const clock = rowClock(row.dueAt, now);
+  const passed = clock?.day === "Prošao" && row.kind !== "predano" && !row.unknown;
+  const dueText = row.revision ? t.revisionDue : row.extended ? t.extendedDue : t.due;
+  return (
+    <div className={styles.context} data-return-row={key}>
+      <span className={styles.course} id={id + "-course"}>{row.course}</span>
+      <a className={styles.taskLink} aria-describedby={id + "-course " + id + "-when"} href={appHref(base, rowRoute(row))}>
+        {row.title}{row.revision ? ` · ${t.next.revise}` : null}
+      </a>
+      <div className={styles.meta}>
+        <span id={id + "-when"} className={styles.when}>
+          {clock && <time dateTime={row.dueAt}>{stepId || row.extended
+            ? dueText.replace("{due}", protoDateTime(row.dueAt))
+            : w.deadlineAt.replace("{time}", clock.time)}</time>}
+          {passed && <span>{w.passed}</span>}
+          {row.kind === "predano" && <span>{w.submitted}</span>}
+          {row.unknown && <span>{w.stateUnknown}</span>}
+        </span>
+        {row.revision && row.submitted && (
+          <span data-return-row={"receipt:" + key}><a href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={`${t.previousReceipt} · ${row.title}`}>
+            {t.previousReceipt}
+          </a></span>
+        )}
+        {row.kind !== "obavijest" && (
+          <button type="button" className={styles.instructionsToggle} aria-expanded={open} aria-controls={id}
+            aria-label={`${instructionsLabel} · ${row.title}`} onClick={() => setOpen(value => !value)}>{instructionsLabel}</button>
+        )}
+      </div>
+      <div id={id} className={styles.instructions} aria-live="polite" hidden={!open}>
+        {open && row.kind !== "obavijest" && <Instructions row={row} />}
+      </div>
+    </div>
+  );
+}
+
 function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems; today: boolean; now: number; base: Base; toggle: (taskId: string, stepId: string, done: boolean) => void; unsaved: ReadonlySet<string> }) {
   const { day, deadlines, steps } = items;
   const headingId = `mt-${day}`;
@@ -97,28 +158,11 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
       {empty ? <p className={styles.none}>{w.empty}</p> : null}
       {deadlines.length === 0 ? null : (
         <ul className={styles.items} aria-label={`${w.deadlines}, ${longDay(day)}`}>
-          {deadlines.map(({ row }) => {
-            const clock = rowClock(row.dueAt, now);
-            // An unknown state is never called late; a submitted work is not either.
-            const passed = clock?.day === "Prošao" && row.kind !== "predano" && row.unknown !== true;
-            return (
-              <li key={row.id} className={styles.item}>
-                <span className={styles.course}>{row.course}</span>
-                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}{row.revision ? ` · ${t.next.revise}` : null}</a>
-                <span className={styles.meta}>
-                  {clock === null ? null : <span>{w.deadlineAt.replace("{time}", clock.time)}</span>}
-                  {row.kind === "predano" ? <span>{w.submitted}</span> : null}
-                  {row.revision && row.submitted ? (
-                    <a href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={`${t.previousReceipt} · ${row.title}`}>
-                      {t.previousReceipt}
-                    </a>
-                  ) : null}
-                  {passed ? <span>{w.passed}</span> : null}
-                  {row.unknown === true ? <span>{w.stateUnknown}</span> : null}
-                </span>
-              </li>
-            );
-          })}
+          {deadlines.map(({ row }) => (
+            <li key={row.id} className={styles.item}>
+              <TaskContext row={row} day={day} now={now} base={base} />
+            </li>
+          ))}
         </ul>
       )}
       {steps.some(({ row }) => unsaved.has(row.id)) ? <p role="alert" className={styles.meta}>{t.plan.temporary}</p> : null}
@@ -131,8 +175,7 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
                   onChange={(event) => toggle(row.id, step.id, event.target.checked)} />
                 <span>{step.text}</span>
               </label>
-              <span className={styles.course}>{row.course}</span>
-              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}{row.revision ? ` · ${t.next.revise}` : null}</a>
+              <TaskContext row={row} day={day} now={now} base={base} stepId={step.id} />
             </li>
           ))}
         </ul>
@@ -227,6 +270,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
   // Navigation keys may preview another month without changing the saved selection.
   const [cursor, setCursor] = useState<string | null>(null);
   const grid = useRef<HTMLDivElement>(null);
+  const agenda = useRef<HTMLOListElement>(null);
   const cursorDay = cursor ?? selected;
   useLayoutEffect(() => {
     if (cursor) grid.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
@@ -297,7 +341,13 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
                 setPreview(null);
                 setCursor(target);
               }}
-              onClick={() => choose(day)}>
+              onClick={event => {
+                choose(day);
+                // Reveal the chosen day's work below a tall phone calendar, never while just previewing a date.
+                if (count && event.detail > 0 && window.innerWidth <= 640) {
+                  requestAnimationFrame(() => agenda.current?.querySelector("li li")?.scrollIntoView?.({ block: "nearest" }));
+                }
+              }}>
               <span className={monthStyle.date}>
                 {Number(day.slice(-2))}
                 {count > 0 && <span aria-hidden="true" className={monthStyle.marks}>
@@ -311,7 +361,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
           );
         })}
       </div>
-      <ol id="month-agenda" className={styles.days} aria-live="polite">
+      <ol ref={agenda} id="month-agenda" className={styles.days} aria-live="polite">
         {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} unsaved={unsaved} />}
       </ol>
     </>
