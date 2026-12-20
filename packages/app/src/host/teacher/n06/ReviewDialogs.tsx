@@ -51,10 +51,10 @@ export function ReviewDialog({ title, children, close, search, wide }: {
   </dialog>, document.body);
 }
 
-function Choices({ label, names, current, choose }: {
-  label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
+function Choices({ label, names, current, choose, silver }: {
+  silver?: boolean; label: string; names: [string, string]; current: ShellTheme; choose: (theme: ShellTheme) => void;
 }) {
-  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options}>
+  return <><div className={s.label}>{label}</div><div role="group" aria-label={label} className={s.options} data-silver={silver}>
     {(["dark", "light"] as const).map((theme, i) => <button key={theme} aria-pressed={current === theme} onClick={() => choose(theme)}>
       {current === theme && <Icon name="check" size={15} />}{names[i]}
     </button>)}
@@ -67,7 +67,7 @@ export function AppearanceDialog({ close, zoom, reading, toggle, typography }: {
   const [theme, setTheme] = useState(() => themeOf(document.documentElement.dataset.theme ?? null));
   const paper = useSheetTheme();
   return <ReviewDialog title="Prikaz rada" close={close}>
-    <Choices label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
+    <Choices silver label="Sučelje" names={["Grafitno", "Svijetlo"]} current={theme} choose={(next) => {
       document.documentElement.dataset.theme = next;
       setTheme(next);
       try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }

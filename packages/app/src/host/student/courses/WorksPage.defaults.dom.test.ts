@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import { Editor } from "@tiptap/core";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
+import { useLastEdit } from "../../editor/writing-view/last-edit";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -227,6 +231,82 @@ it("resumes only the last open workspace in the same signed-in shell, with fresh
     await draw(list, "", visits);
     expect(shortcut()).toBeNull();
   } finally {
+    history.replaceState(previous, "");
+  }
+});
+
+it("reopens the edited paragraph from My Works without focusing the mobile keyboard", async () => {
+  const visits = new Map<string, Map<string, unknown>>();
+  const list = "/student/moji-radovi";
+  const workspace = "/student/radni-prostor/a2";
+  const value = { base: "/aplikacija", page: { path: list }, role: "student" } as unknown as HostValue;
+  const previous = history.state;
+  const key = "ductura.editor.edit-place.example-a2";
+  const host = document.createElement("main");
+  const stage = document.createElement("div");
+  stage.dataset.workScroll = "";
+  document.body.append(host, stage);
+  root = createRoot(host);
+  vi.mocked(readCourses).mockResolvedValue(ready);
+  const paragraph = (nodeId: string, text: string) => ({
+    type: "paragraph", attrs: { nodeId }, content: [{ type: "text", text }],
+  });
+  const open = (content: object[]) => new Editor({
+    element: stage, enableCoreExtensions: V4_CORE_EXTENSIONS, extensions: createEditorExtensionsV4(),
+    content: { type: "doc", content },
+  });
+  function Workspace({ editor }: { editor: Editor }) {
+    useLastEdit(editor, "example-a2", true);
+    return null;
+  }
+  function Shell({ route, editor }: { route: string; editor: Editor | null }) {
+    useRememberWorkspace(visits, route);
+    if (route === workspace && editor) return h(Workspace, { editor });
+    return route === list ? h(ReturnContext.Provider, { value: visits },
+      h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q: "", year: "" } }))) : null;
+  }
+  const draw = (route: string, editor: Editor | null) => act(async () => root.render(h(Shell, { route, editor })));
+  const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  let editor = open([paragraph("body", "Uvod i cilj")]);
+  try {
+    await draw(workspace, editor);
+    await frame();
+    editor.view.focus();
+    editor.commands.setTextSelection(5);
+    editor.view.dispatch(editor.state.tr.insertText(" rada"));
+    expect(sessionStorage.getItem(key)).toBe(JSON.stringify({ block: "body", offset: 9 }));
+    const saved = editor.getJSON().content!;
+    await draw(list, null);
+    editor.destroy();
+    const shortcut = host.querySelector<HTMLAnchorElement>("[data-resume-work]")!;
+    expect(shortcut.textContent).toContain("Nastavi pisati");
+    expect(shortcut.pathname).toBe(value.base + workspace);
+    expect(shortcut.search + shortcut.hash).toBe("");
+    // Route the actual list link in this test shell. The document has gained a paragraph above the edit.
+    let destination = "";
+    shortcut.addEventListener("click", event => {
+      event.preventDefault();
+      destination = shortcut.pathname.slice(value.base.length);
+    });
+    await act(async () => shortcut.click());
+    editor = open([paragraph("summary", "Sažetak"), ...saved]);
+    const coords = vi.spyOn(editor.view, "coordsAtPos").mockReturnValue({ left: 10, right: 10, top: 600, bottom: 620 });
+    vi.spyOn(stage, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 390, 450));
+    await draw(destination, editor);
+    await frame();
+    await frame();
+    expect(editor.state.selection.$head.parent.attrs.nodeId).toBe("body");
+    expect(editor.state.selection.$head.parentOffset).toBe(9);
+    expect(coords).toHaveBeenCalledWith(editor.state.selection.head);
+    expect(stage.scrollTop).toBe(450);
+    expect(editor.isFocused).toBe(false);
+    expect(document.activeElement).not.toBe(editor.view.dom);
+  } finally {
+    await draw("/odjava", null);
+    editor.destroy();
+    host.remove();
+    stage.remove();
+    sessionStorage.removeItem(key);
     history.replaceState(previous, "");
   }
 });

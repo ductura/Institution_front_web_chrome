@@ -96,9 +96,18 @@ test("teacher: a refused post is said and not shown as sent; the text stays for 
 });
 
 test("teacher: on the group's page the announcement is for that group only", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
   const server = await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${COURSE}/grupe/${encodeURIComponent("Grupa A")}`);
   await page.getByRole("button", { name: "Nova objava" }).click();
+  const dialog = page.getByRole("dialog");
+  for (const field of ["Naslov", "Tekst objave"]) {
+    const control = dialog.getByLabel(field, { exact: true });
+    expect(await control.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  }
+  expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await dialog.locator("header").evaluate(el => el.getBoundingClientRect().right
+    - el.nextElementSibling!.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
   await expect(page.getByTestId("objava-cilj")).toHaveText("Grupa A");
   await expect(page.getByRole("combobox", { name: "Kome se šalje" })).toHaveCount(0);
   await page.getByLabel("Naslov", { exact: true }).fill("Za grupu A");

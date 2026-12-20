@@ -438,7 +438,7 @@ label.title { cursor: pointer; }
   :global(html[data-face]) .cday, :global(html[data-face]) .gshare{font-size:calc(13px*var(--appearance-zoom,1))}
 }
 :global(html[data-look][data-face]) .actions{
- display:grid;grid-template-columns:calc(110px * var(--appearance-zoom,1)) 40px calc(150px * var(--appearance-zoom,1));align-items:center;gap:6px;min-width:0;justify-content:end
+ display:grid;grid-template-columns:calc(110px * var(--appearance-zoom,1)) var(--task-pin-column, 40px) calc(150px * var(--appearance-zoom,1));align-items:center;gap:6px;min-width:0;justify-content:end
 }
 :global(html[data-look][data-face]) .actions>*{margin:0;justify-self:stretch;min-width:0;width:100%;box-sizing:border-box}
 :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{
@@ -583,4 +583,16 @@ label.title { cursor: pointer; }
   .desk .empty { padding: 16px 4px; gap: 8px; }
   .desk .empty p { font: 500 1rem/1.4 var(--ff-ui); overflow-wrap: anywhere; }
   .desk .empty button { min-block-size: 44px; }
+}
+
+/* A wide touch screen can show the full plan in a single row. Keep its controls
+   as large as on a phone, without changing the icon size or the desktop density. */
+@media (max-width: 900px), (pointer: coarse) {
+  .desk .gtop, .desk .filters > button, .desk .previousReceipt,
+  .desk .planProgress, .desk .planLink, .desk .planAct, .desk .stepLabel,
+  .desk .stepInput, .desk .stepDay, .desk .stepRemove { min-block-size: 44px; }
+  .desk .filters > button, .desk .planProgress, .desk .planAct, .desk .stepRemove { min-inline-size: 44px; }
+  .desk .stepInput, .desk .stepDay { font-size: max(16px, 1rem); }
+  .desk .actions { --task-pin-column: 44px; }
+  :global(html[data-look][data-face]) .desk .actions > :is(button, a) { min-block-size: 44px; }
 }
