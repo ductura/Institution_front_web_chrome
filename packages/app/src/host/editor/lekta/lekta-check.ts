@@ -4,7 +4,6 @@ import type { TextNode } from "../../student/submission/work-read";
 import { bibSources, missingFields } from "../bibliography/student/bibliography-model";
 import { checkFormat } from "../format-check/format-check";
 import type { RulesRead } from "../format-check/format-rules-port";
-import { formatActions } from "./format-actions";
 import { linesOf } from "../format-check/panel-model";
 
 /** One snapshot on opening. Never serialize the whole document on a keystroke. */
@@ -32,5 +31,5 @@ export function lektaCheck(doc: Node, read: RulesRead | null) {
     || (line.id === "sources" && !native)
     || (line.id === "citations" && fpzg && result.items.some((i) => i.id === "citations" && i.status === "deviation"))) : [];
   const minimum = native ? rules?.minSources ?? 0 : 0;
-  return { lines, fixes: formatActions(doc, read), sources: sources.length, used, minimum, incomplete };
+  return { lines, sources: sources.length, used, minimum, incomplete };
 }

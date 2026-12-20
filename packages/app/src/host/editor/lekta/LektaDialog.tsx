@@ -17,7 +17,7 @@ import type { RulesRead } from "../format-check/format-rules-port";
 import { requestPregledView, requestPregledWholeWork } from "../right/pregled-view";
 import { canCiteAfterSelection } from "../sources-mention/mention-model";
 import { insertSourceAction, openSourceEdit } from "../sources-mention/new-source-request";
-import { applyFormatAction, pageChecks, type Fix } from "./format-actions";
+import { applyFormatAction, formatActions, pageChecks, type Fix } from "./format-actions";
 import { lektaCheck } from "./lekta-check";
 import styles from "./LektaDialog.module.css";
 
@@ -38,6 +38,7 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
   const pages = useMemo(() => pageChecks(format, read), [format, read]);
   const rules = useDialogOffered("rules");
   const doc = useSettledDoc(editor);
+  const fixes = useMemo(() => doc ? formatActions(doc, read) : [], [doc, read]);
   const check = useMemo(() => doc && lektaCheck(doc, read), [doc, read]);
   if (!doc || !check || editor.isDestroyed) return null;
   const editable = writable && editor.isEditable;
@@ -105,13 +106,13 @@ export function LektaDialog({ editor, writable, schemaVersion, format, read, onC
           <h3>Usklađenost</h3>
           <p>{note}. Provjera ne zaustavlja predaju.</p>
           {feedback && <p role="status">{feedback}</p>}
-          {check.fixes.length > 0 && <>
-            <h3>Prijedlozi za oblikovanje ({check.fixes.length})</h3>
-            {check.fixes.slice(0, limit).map((fix) => <div key={fix.kind + fix.pos}>
+          {fixes.length > 0 && <>
+            <h3>Prijedlozi za oblikovanje ({fixes.length})</h3>
+            {fixes.slice(0, limit).map((fix) => <div key={fix.kind + fix.pos}>
               {row(fix.kind, fix.kind === "heading" ? "Primijeni stil poglavlja" : "Poravnaj obostrano",
                 `Odlomak ${fix.block} · ${fix.label}`, () => fixOne(fix), !editable)}
             </div>)}
-            {limit < check.fixes.length && <Button tone="quiet" onClick={() => setLimit((n) => n + 4)}>Prikaži još</Button>}
+            {limit < fixes.length && <Button tone="quiet" onClick={() => setLimit((n) => n + 4)}>Prikaži još</Button>}
           </>}
           {check.lines.map((l) => <p key={l.id} data-lekta-result={l.id}><strong>{l.label} · {l.state}</strong><br />{l.detail}</p>)}
           {check.minimum > 0 && row("sourceCount", "Citirani izvori", `${check.used} od najmanje ${check.minimum} različitih izvora`, () => setView("sources"))}

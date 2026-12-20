@@ -30,9 +30,9 @@ afterEach(() => editor?.destroy());
 
 it("promotes a uniquely matched title, preserving its id and marks, with one Undo", () => {
   const doc = open([paragraph("1. UVOD"), paragraph("Tijelo")], false);
-  const check = lektaCheck(doc, read());
-  expect(check.fixes.map((f) => f.kind)).toEqual(["heading"]);
-  expect(applyFormatAction(editor, doc, read(), check.fixes[0]!)).toBe(true);
+  const fixes = formatActions(doc, read());
+  expect(fixes.map((f) => f.kind)).toEqual(["heading"]);
+  expect(applyFormatAction(editor, doc, read(), fixes[0]!)).toBe(true);
   const changed = editor.state.doc.child(0);
   expect(changed.attrs.nodeId).toBe(doc.child(0).attrs.nodeId);
   expect(changed.content.eq(doc.child(0).content)).toBe(true);
