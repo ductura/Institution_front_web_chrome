@@ -31,9 +31,9 @@ export type CourseAnnouncementsProps = {
 
 // Keep unsent text only while this page is mounted. A filter change must not transfer
 // a draft or an open confirmation to another recipient.
-export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
+export function useAnnouncementDraft(courseId: string | undefined, groupName?: string) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(() => new Map());
-  const key = JSON.stringify([props.courseId, props.groupName]);
+  const key = JSON.stringify([courseId, groupName]);
   const setDraft = useCallback((draft: Draft) => {
     setDrafts(previous => {
       const next = new Map(previous);
@@ -42,10 +42,15 @@ export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
       return next;
     });
   }, [key]);
-  return <AnnouncementComposer key={key} {...props} draft={drafts.get(key) ?? EMPTY_DRAFT} setDraft={setDraft} />;
+  return { draftKey: key, draft: drafts.get(key) ?? EMPTY_DRAFT, setDraft };
 }
 
-function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, port = serverPort, read, signIn, draft, setDraft }:
+export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
+  const { draftKey, draft, setDraft } = useAnnouncementDraft(props.courseId, props.groupName);
+  return <AnnouncementComposer key={draftKey} {...props} draft={draft} setDraft={setDraft} />;
+}
+
+export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, port = serverPort, read, signIn, draft, setDraft }:
   CourseAnnouncementsProps & { draft: Draft; setDraft: (draft: Draft) => void }) {
   const [groups, setGroups] = useState<readonly Group[] | null | undefined>(undefined);
   const [open, setOpen] = useState(Boolean(closeComposer));

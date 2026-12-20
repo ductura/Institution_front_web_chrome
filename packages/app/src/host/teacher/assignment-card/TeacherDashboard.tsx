@@ -15,7 +15,7 @@ import { readCalendar, type CalendarRead } from "../calendar/port";
 import { addDays, dayText, groupByDay, itemHref, metaText, rangeOf, timeText, weekdayText, weekStart } from "../calendar/model";
 import { loadAggregate, type AggregateView } from "../course-aggregate/model";
 import { courseAggregatePort } from "../course-aggregate/port";
-import CourseAnnouncements from "../n04/announcements/CourseAnnouncements";
+import { AnnouncementComposer, useAnnouncementDraft } from "../n04/announcements/CourseAnnouncements";
 import { waitingFor } from "../practice-journal/model";
 import { coursePagePath, nextDeadline, taskPaths } from "./model";
 import { assignmentCardMessages as t } from "./messages.hr";
@@ -33,16 +33,20 @@ export function NewAnnouncement({ courses }: Courses) {
   const [chosen, select] = useState<string>();
   const course = courses.find(c => c.id === chosen) ?? courses[0];
   const selected = course?.id;
+  // The dialog unmounts on close. Keep drafts on this page, not in browser storage.
+  const { draftKey, draft, setDraft } = useAnnouncementDraft(selected);
+  const resume = Boolean(draft.title.trim() || draft.body.trim());
   const [open, setOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const close = () => { if (!sending) setOpen(false); };
   return <>
-    <button className="btn" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}><span aria-hidden="true">＋ </span>Nova objava</button>
+    <button className="btn" type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>{resume ? "Nastavi objavu" : <><span aria-hidden="true">＋ </span>Nova objava</>}</button>
     <Dialog sheet title="Nova objava" open={open} dismissible={!sending} onClose={close}>
       {open && <div className={ui.compose}>
         <Select label="Kolegij" value={selected} disabled={sending} onChange={event => { if (!sending) select(event.target.value); }}
           options={courses.map(c => ({ value: c.id, label: c.name + ", " + c.academicYear }))} />
-        {selected && <CourseAnnouncements courseId={selected} courseName={course?.name} closeComposer={close} onBusyChange={setSending} />}
+        {selected && <AnnouncementComposer key={draftKey} courseId={selected} courseName={course?.name}
+          draft={draft} setDraft={setDraft} closeComposer={close} onBusyChange={setSending} />}
       </div>}
     </Dialog>
   </>;

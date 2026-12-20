@@ -73,6 +73,39 @@ async function axe(page: Page) {
   return results.violations.filter((v) => BLOCKING.includes(v.impact ?? "")).map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
+for (const width of [320, 390]) {
+  test(`Course picker keeps the course until explicit confirmation at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await teacher(page);
+    const second = { ...COURSE, id: "6b1d0e9f-8a7b-4c6d-9e5f-4a3b2c1d0e12",
+      name: "Metode istraživanja i primijenjena statistika u društvenim znanostima", assignments: [] };
+    await page.route("**/api/v1/teacher/courses", route => route.fulfill(json({ courses: [COURSE, second] })));
+    await page.route(`**/api/v1/courses/${second.id}/team/view`, route => route.fulfill(json({
+      role: "holder", holderId: TEACHER, assistants: [], students: [], groups: [],
+    })));
+    await openCourse(page);
+    const select = page.getByRole("combobox", { name: "Odaberi kolegij" });
+    const open = page.getByRole("button", { name: "Otvori kolegij", exact: true });
+    await expect(select).toHaveValue(K1);
+    await expect(open).toBeDisabled();
+    await select.focus();
+    await select.selectOption(second.id);
+    await expect(select).toBeFocused();
+    await expect(open).toBeEnabled();
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
+    await expect(page.getByRole("heading", { name: COURSE.name, level: 1 })).toBeVisible();
+    await expect(open).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    await page.keyboard.press("Tab");
+    await expect(open).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/aplikacija/nastavnik/moji-kolegiji/${second.id}`);
+    await expect(page.getByRole("heading", { name: second.name, level: 1 })).toBeVisible();
+    await expect(select).toHaveValue(second.id);
+    await expect(open).toBeDisabled();
+  });
+}
+
 test("NZ-1: every assignment of the card leads to its own screens", async ({ page }) => {
   await teacher(page);
   await page.goto("/aplikacija/nastavnik/moji-kolegiji");

@@ -18,12 +18,19 @@
 }
 .date > span {display:flex;align-items:center;gap:20px}
 .date strong {font-weight:400;color:var(--ink)}
-.date button {display:grid;place-items:center;min-height:36px;width:36px;background:none;border:0;color:var(--ink);cursor:pointer}
-.date button:hover {color:var(--accent)}
+.date button {display:grid;place-items:center;min-height:44px;width:44px;background:none;border:0;border-radius:10px;color:var(--ink);cursor:pointer}
+.date button:is(:hover,:focus-visible) {color:var(--accent);background:var(--hover)}
+.date button:focus-visible {outline:var(--focus-width) solid var(--focus-ring);outline-offset:2px}
 @media(prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .date + div {animation:enter .38s ease-out}
+  /* Keep the page readable throughout entry and fixed overlays in viewport coordinates. */
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .date + div > header {
+    animation:enter .4s cubic-bezier(.22,1,.36,1);
+  }
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .date button {
+    transition:background-color .24s ease,color .24s ease;
+  }
 }
-@keyframes enter {from{opacity:0;transform:translateY(5px)}}
+@keyframes enter {from{transform:translateY(5px)}}
 .date {
   display: flex;
   align-items: center;
@@ -80,7 +87,7 @@
 @media(max-width:680px) {
   .desk .date {display:none}
   .desk {padding-top:30px}
-  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div > header h1 {font-size:calc(2.6875rem * var(--appearance-zoom,1))}
+  :global(html[data-look] main[data-page]) .desk[data-teaching="courses"] > div > header h1 {font-size:calc(clamp(2rem,10vw,2.6875rem) * var(--appearance-zoom,1))}
 }
 @media(max-width:640px) {
   :global(main[data-page="true"]):has(> .desk) { padding-inline: 18px; }
@@ -88,12 +95,17 @@
   .desk[data-teaching="courses"] > div > header + div[data-align] {
     display: flex;
     align-items: stretch;
+    flex-wrap: wrap;
+    min-width: 0;
     gap: 8px;
   }
   .desk[data-teaching="courses"] > div > header + div[data-align] :is(button,a) {
-    padding: 10px 20px;
-    width: auto;
-    height: 100%;
+    padding: 10px clamp(10px, 3.5vw, 20px);
+    flex: 1 1 8rem;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    overflow-wrap: anywhere;
     line-height: 1.25;
   }
 }
