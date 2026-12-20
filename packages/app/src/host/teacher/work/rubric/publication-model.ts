@@ -2,6 +2,7 @@
 // enters this model: only the levels the teacher ticked and the text written for the student.
 import type { Rubric } from "../../rubric/rubric-model";
 import type { Level, Mark } from "./rubric-marks-model";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 
 export const STUDENT_TEXT_MAX = 2000;
 
@@ -47,8 +48,8 @@ export function previewRows(rubric: Rubric, input: PublicationInput): readonly {
 }
 
 /** "13. 12. 2026." in Zagreb time; null when the server's instant cannot be read. */
-export function publishedDate(iso: string): string | null {
+export function publishedDate(iso: string, stamp: Stamp = DEFAULT_STAMP): string | null {
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return null;
-  return new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric" }).format(ms);
+  return stamp.date(ms);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activePlacements, checkDraft, correctedIds, countText, groupByDate, hoursOf, isIsoDate, isSigned, lastEntryDate, placementState, copiedDraft, dayBefore, yesterdaysEntry, signedThroughOf, signoffsNewestFirst, todayOf } from "./model";
+import { recordedHours, activePlacements, checkDraft, correctedIds, countText, groupByDate, hoursOf, isIsoDate, isSigned, lastEntryDate, placementState, copiedDraft, dayBefore, yesterdaysEntry, signedThroughOf, signoffsNewestFirst, todayOf } from "./model";
 import type { Entry, Placement, Signoff } from "./read";
 
 const P: Placement = { placementId: "p1", mentorshipId: "m1", organisationName: "Ogledna d.o.o.", startsOn: "2026-03-02", endsOn: "2026-06-30", entryCount: 3, signedThrough: null };
@@ -76,6 +76,12 @@ describe("entries and signatures", () => {
   const c = entry("c", "2026-04-01", "2026-04-09T10:00:00Z", "a");
   it("groups by date, newest day first, each day in writing order", () => {
     expect(groupByDate([a, b, c]).map((d) => [d.date, d.entries.map((e) => e.entryId)])).toEqual([["2026-04-03", ["b"]], ["2026-04-01", ["a", "c"]]]);
+  });
+  it("counts only current hours for the selected date, even across a chain of corrections", () => {
+    const moved = { ...entry("m", b.date, "2026-04-10T10:00:00Z", "c"), hours: 1.5 as const };
+    expect(recordedHours([a, b, c], a.date)).toBe(2);
+    expect(recordedHours([a, b, c, moved], a.date)).toBe(0);
+    expect(recordedHours([a, b, c, moved], b.date)).toBe(3.5);
   });
   it("marks what a correction replaces", () => {
     expect([...correctedIds([a, b, c])]).toEqual(["a"]);

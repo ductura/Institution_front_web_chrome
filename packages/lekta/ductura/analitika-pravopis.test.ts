@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Ductura: analitika alata je zadano iskljucena, a pravopisna provjera radi kroz pogon iz adaptera
+// Ductura: analitika alata je zadano iskljucena, a pravopisna provjera radi kroz tvornicu iz adaptera
 // s istim ishodom kao Lektina jezgra. Svaki slucaj uvozi svjez modul (moduli se sami pokrecu).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -35,8 +35,8 @@ describe("analitika alata u Ducturi", () => {
     localStorage.setItem(PRIVOLA, JSON.stringify("granted"));
     const { postaviDucturaAdaptere } = await import("./adapteri.ts");
     postaviDucturaAdaptere({ poziv: async () => ({ status: 200, tijelo: {} }) });
-    const { zadaniPrijenos } = await import("../src/integration/ductura-adapteri.ts");
-    expect(zadaniPrijenos("analitika-alata")).toBeNull();
+    const { getNetworkTransport } = await import("../src/config/network.ts");
+    expect(getNetworkTransport("tool-analytics")).toBeNull();
     const { trackToolEvent } = await import("../src/tools/tool-analytics.ts");
     expect(await trackToolEvent("tool_view")).toBe(false);
   });
@@ -46,8 +46,8 @@ describe("analitika alata u Ducturi", () => {
     // Paket nema zadano odredište (config/deployment.ts je bez URL-a), pa ga test zadaje oglednim URL-om.
     localStorage.setItem("lekta.production.v2.1", JSON.stringify({ analyticsEndpoint: "https://example.test/analytics-event" }));
     const posalji = vi.fn().mockResolvedValue({ ok: true, status: 204, json: async () => null });
-    const { postaviPrijenos } = await import("../src/integration/ductura-adapteri.ts");
-    postaviPrijenos("analitika-alata", posalji);
+    const { setNetworkTransport } = await import("../src/config/network.ts");
+    setNetworkTransport("tool-analytics", posalji);
     const { trackToolEvent } = await import("../src/tools/tool-analytics.ts");
     expect(await trackToolEvent("tool_copy")).toBe(true);
     // Modul se pri uvozu sam pokrene i javi tool_view (Lekta isto), pa je tool_copy zadnji poziv.
@@ -57,17 +57,12 @@ describe("analitika alata u Ducturi", () => {
   });
 });
 
-/** Lazni Hunspell: pravopisno ispravne su rijeci s popisa; prijedlozi su abecedno najblize. */
-function lazniHunspell(rijeci: string[]) {
+/** Lazni provjernik: pravopisno ispravne su rijeci s popisa; prijedlozi su abecedno najblize. */
+function lazniProvjernik(rijeci: string[]) {
   const ispravne = new Set(rijeci);
   return {
-    loadModule: async () => ({
-      mountBuffer: (_b: Uint8Array, ime: string) => `/${ime}`,
-      create: () => ({
-        spell: (w: string) => ispravne.has(w.toLowerCase()),
-        suggest: (w: string) => [...ispravne].filter((r) => r[0] === w[0]?.toLowerCase()).slice(0, 3),
-      }),
-    }),
+    correct: (w: string) => ispravne.has(w.toLowerCase()),
+    suggest: (w: string) => [...ispravne].filter((r) => r[0] === w[0]?.toLowerCase()).slice(0, 3),
   };
 }
 
@@ -78,25 +73,30 @@ const ODLOMCI = [
 ];
 const RIJECI = ["ovo", "je", "kratak", "odlomak", "bez", "gresaka", "ovdje", "jedna", "pogreska", "rjecnik", "brojevi", "kratice", "npr", "i", "url", "ostaju"];
 
-describe("pravopisna provjera kroz pogon iz adaptera", () => {
-  it("bez pogona javlja da nije dostupna, a s pogonom daje isti ishod kao Lektina jezgra", async () => {
+describe("pravopisna provjera kroz tvornicu iz adaptera", () => {
+  it("bez tvornice javlja da nije dostupna, a s tvornicom daje isti ishod kao Lektina jezgra", async () => {
     const runner = await import("../src/audits/spellcheck-runner.ts");
     await expect(runner.runHrSpellcheck(ODLOMCI)).rejects.toThrow("Pravopisna provjera nije dostupna.");
-    const { postaviPravopisniPogon } = await import("../src/integration/ductura-adapteri.ts");
-    const aff = vi.fn(async () => new Uint8Array([1]));
-    const dic = vi.fn(async () => new Uint8Array([2]));
-    const hunspell = lazniHunspell(RIJECI);
-    postaviPravopisniPogon({ ucitajHunspell: async () => hunspell, aff, dic });
+    const provjernik = lazniProvjernik(RIJECI);
+    const tvornica = vi.fn(async () => provjernik);
+    const { postaviDucturaAdaptere } = await import("./adapteri.ts");
+    postaviDucturaAdaptere({ poziv: async () => ({ status: 404, tijelo: null }), pravopis: tvornica });
     // Nakon greske ponovni pokusaj radi (Lektin _loading se ponistava).
     const ductura = await runner.runHrSpellcheck(ODLOMCI);
     const { runSpellcheckHr } = await import("../src/audits/spellcheck-hr.ts");
-    const factory = await hunspell.loadModule();
-    const h = factory.create();
-    const lekta = runSpellcheckHr(ODLOMCI, { correct: (w: string) => h.spell(w), suggest: (w: string) => h.suggest(w) });
+    const lekta = runSpellcheckHr(ODLOMCI, provjernik);
     expect(ductura).toEqual(lekta);
     expect(ductura.findings.length).toBeGreaterThan(0);
-    // Rjecnik i pogon se ucitavaju jednom po sesiji, kao u Lekti.
+    // Provjernik se ucitava jednom po sesiji, kao u Lekti.
     await runner.runHrSpellcheck(ODLOMCI);
-    expect([aff.mock.calls.length, dic.mock.calls.length]).toEqual([1, 1]);
+    expect(tvornica).toHaveBeenCalledTimes(1);
+  });
+
+  it("uklanjanje adaptera vraca nedostupnu provjeru, ne Lektin zadani pogon", async () => {
+    const { postaviDucturaAdaptere, ukloniDucturaAdaptere } = await import("./adapteri.ts");
+    postaviDucturaAdaptere({ poziv: async () => ({ status: 404, tijelo: null }), pravopis: async () => lazniProvjernik(RIJECI) });
+    ukloniDucturaAdaptere();
+    const runner = await import("../src/audits/spellcheck-runner.ts");
+    await expect(runner.runHrSpellcheck(ODLOMCI)).rejects.toThrow("Pravopisna provjera nije dostupna.");
   });
 });
