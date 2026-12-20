@@ -5,7 +5,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { setMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { setMentorView, useSubmittedMentorPreview } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { COMMENT_MORE_EVENT, takeCommentMore } from "../comments/comment-more";
 import { takeConsult } from "./consult-request";
 import { MentorTab } from "./MentorTab";
@@ -18,9 +18,13 @@ document.body.append(host);
 afterEach(() => { act(() => root?.unmount()); root = null; host.replaceChildren(); setMentorView(false); });
 
 const card = (id: string, resolved = false) => h("li", { key: id, "data-cid": id, "data-resolved": resolved ? "" : undefined }, h("p", null, "Komentar"));
-const render = () => {
+function SubmittedPreview() {
+  useSubmittedMentorPreview("00000000-0000-4000-8000-000000000033", 1);
+  return null;
+}
+const render = (submitted = false) => {
   root = createRoot(host);
-  act(() => root!.render(h(MentorTab, { onOpenPlan: () => undefined, children: h("section", { "data-comments-root": "" }, h("ul", { className: "list" }, card("a"), card("b"), card("c", true))) })));
+  act(() => root!.render(h(MentorTab, { onOpenPlan: () => undefined, children: h("section", { "data-comments-root": "" }, submitted ? h(SubmittedPreview) : null, h("ul", { className: "list" }, card("a"), card("b"), card("c", true))) })));
 };
 const q = (sel: string) => host.querySelector<HTMLElement>(sel)!;
 
@@ -103,9 +107,9 @@ describe("MentorTab", () => {
   });
 
   // ED-MENTOR-POGLED (replaces the removed "Kako vidi nastavnik" panel test): the mentor's view on the same page shows the
-  // open topics and, for the student, writes nothing: "Pitaj mentora" is off. Back to writing turns it on again.
+  // open topics and, for the student, writes nothing: "Pitaj mentora" is off. Leaving preview restores the tab controls.
   it("in the mentor's view turns to the open topics and offers no way to write", () => {
-    render();
+    render(true);
     act(() => { (host.querySelectorAll(".mentor-tab__filter")[1] as HTMLElement).click(); });
     expect(q("[data-mentor-tab]").getAttribute("data-show")).toBe("solved");
     act(() => setMentorView(true));

@@ -9,7 +9,7 @@ import type {
 } from "../../../../../../src/client/teacher-submissions.ts";
 import {
   answeredPanel, canOpen, canRetry, documentBlocks, failureMessage, forAssignment, isOpening, lateTag, openLabel, submittedAt,
-  type DocumentBlock, type ListState, type VersionPanel,
+  type ListState, type VersionPanel,
 } from "./model";
 import { submissionsMessages as text } from "./messages.hr";
 import type { HistoryCall } from "./history/contract";
@@ -20,8 +20,7 @@ import replay from "../../submitted/replay.module.css";
 import SubmittedReplay from "./SubmittedReplay";
 import SubmissionHistory from "./history/SubmissionHistory";
 import WithdrawalSwitch from "./history/WithdrawalSwitch";
-import { LiteratureList } from "./v4-view/Notes";
-import V4Blocks, { Run } from "./v4-view/V4Blocks";
+import DocumentText from "./DocumentText";
 import { EMPTY, pruneTo, toggle, type Selection, type Subject } from "./skupno/model";
 import type { SkupnoPort } from "./skupno/port";
 import SkupnoBar, { SelectOne } from "./skupno/SkupnoBar";
@@ -212,22 +211,5 @@ function SubmittedVersionView(
         <Button tone="quiet" onClick={onClose}>{text.close}</Button>
       </div>
     </Card>
-  );
-}
-
-function DocumentText({ view }: { view: ReturnType<typeof documentBlocks> }) {
-  if (view.kind === "unreadable") return <p role="alert">{text.unreadable}</p>;
-  if (view.kind === "v3" || view.kind === "v4") return <V4Blocks document={view.document} />;
-  const block = (b: DocumentBlock, i: number) => {
-    const content = b.runs?.map((node, index) => <Run key={index} node={node} />) ?? b.text;
-    if (b.kind === "heading") return <h4 key={i}>{content}</h4>;
-    if (b.kind === "quote") return <blockquote key={i}>{content}</blockquote>;
-    return <p key={i}>{b.kind === "bulletItem" ? "• " : null}{content}</p>;
-  };
-  return (
-    <article>
-      {view.blocks.map(block)}
-      <LiteratureList entries={view.literature ?? []} id="v2-literature-h" />
-    </article>
   );
 }

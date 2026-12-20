@@ -3,6 +3,7 @@
 import { LinkArrow, PageFrame, PageState } from "@ductura/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { MentorContent } from "../n06/MentorTools";
 import { studioSources } from "../n06/studio-sources";
 import { createApi } from "@/client/api";
 import { routerPath } from "../../../bases";
@@ -245,6 +246,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const revision = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
+  const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
   // Use only the verified bytes on the page. A receipt can predate the current draft.
@@ -265,6 +267,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   return (
     <MobileReview>
       <DefenceContext.Provider value={{ outcome: stopped ? null : comments.outcome, current, refresh: comments.load, submitted: view.submitted }}>
+      <MentorContent.Provider value={{ doc: stopped ? null : view.document,
+        insert: !stopped && revision !== null && comments.outcome?.kind === "ok" && !comments.outcome.stale && placeAnchor(view.document, draft)
+          ? text => setInsertion(now => ({ n: (now?.n ?? 0) + 1, text })) : undefined }}>
       <WorkFrame resumeReturnedWork={resumeReturnedWork} liveSubmitted={view.submitted} liveEnded={stopped} versions={versions} readable={!stopped && view.document !== null} documentId={documentId} current={current} gaps={gaps} summary={stopped ? null : summary.outcome} words={words} outline={outline}
         emptyDraft={emptyStudioDraft(view)} sources={sources} studioEdition={view.submitted || view.awaitingPublication ? revision : "live"}
         shownSubmission={view.submitted && revision !== null && paragraphWords !== null ? { revision, paragraphWords } : undefined}
@@ -315,15 +320,17 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
-            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
-            <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+            {showingSubmission && <>
+              <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
+              <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+            </>}
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
         aside={<>
           {!stopped && <>
-            <ReadOnlyMentor documentId={documentId} role="teacher" receiptHref={receiptHref} />
+            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
             <RoundButton documentId={documentId} replayHref={`${workHref}${VIEWS.replay.suffix}`}
               threads={comments.outcome?.kind === "ok" ? comments.outcome.threads : null}
@@ -351,6 +358,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
           </>}
         </>}
         below={stopped ? null : <TeacherBibliographyHost documentId={documentId} submitted={view.submitted} />} />
+      </MentorContent.Provider>
       </DefenceContext.Provider>
     </MobileReview>
   );

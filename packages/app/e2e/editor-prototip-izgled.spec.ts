@@ -364,11 +364,11 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
   });
-  test("1440: one top bar, no view switch or header tools; Prikaz has Kako vidi nastavnik, Povijest rada, Prečaci, the sheet", async ({ page }) => {
+  test("1440: the draft has Mentor for comments and no teacher preview in Prikaz", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
     // ED-TRAKA-GORE (Daniel 12. 12.): the mark and the title on the left, Fokus and Predaja rada on the right; since
-    // STUD-0 (13. 12.) the editing group is its own row above the sheet. Povijest, Prečaci, the sheet's colour and "Kako vidi nastavnik" are in Prikaz.
+    // STUD-0 (13. 12.) the editing group is its own row above the sheet. Povijest, Prečaci, and the sheet's colour are in Prikaz.
     const header = page.locator("[data-editor-chrome] header").first();
     await expect(header).toHaveAttribute("data-one-bar", "");
     const names = await header.locator("a, button, summary").evaluateAll((all) => all
@@ -386,10 +386,8 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     }
     await expect(header.getByRole("link", { name: "Predaj rad" })).toBeVisible();
 
-    // No function left: Prikaz has the layout entries ("Procjena stranica u rubu") and "Kako vidi nastavnik"...
     await clickBarTool(page, "view", /^Prikaz ›/u);
     await expect(page.getByRole("menuitem", { name: /Procjena stranica u rubu/ })).toBeVisible();
-    // ED-MENTOR-POGLED: "Kako vidi nastavnik" is the Mentor switch in the top bar, no longer a Prikaz entry.
     await expect(page.getByRole("menuitem", { name: "Kako vidi nastavnik" })).toHaveCount(0);
     await expect(page.locator("header button[data-mentor-switch]").first()).toBeVisible();
     await page.keyboard.press("Escape");

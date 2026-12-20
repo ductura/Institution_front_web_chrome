@@ -27,13 +27,19 @@ function vektor(vectors: readonly Vector[], route: string, name: string): unknow
   return structuredClone(body);
 }
 
-export function nastavnik(vectors: readonly Vector[], tasks: { t1: string; t2: string }) {
+export function nastavnik(vectors: readonly Vector[], tasks: { t1: string; t2: string }, submitted = false) {
   // The team is answered as the contract has it: its ids must agree with each other (teaching-team.ts),
   // and `sameIds` would write the course id into every assistant, student and group.
   const team = vektor(vectors, "institution.teaching-team.get", "success");
   const teamView = vektor(vectors, "institution.teaching-team-view.get", "success-holder");
   const interview = vektor(vectors, "work.interview.get", "prepared") as Record<string, unknown>;
   const detail = vektor(vectors, "teacher.submission-detail.get", "submitted-version") as Record<string, unknown>;
+  // Only the confirmed work joins the receipt, version list and submitted live bytes.
+  const confirmed = vektor(vectors, "teacher.submission-receipt.get", "potvrdeno") as {
+    receipt: { payload: { assignmentId: string; revision: number; afterDeadline: boolean; requestedAt: string } };
+  };
+  const payload = confirmed.receipt.payload;
+  payload.assignmentId = tasks.t1;
   const live = JSON.stringify(ZIVI_TEKST);
   const students = {
     students: [
@@ -48,6 +54,8 @@ export function nastavnik(vectors: readonly Vector[], tasks: { t1: string; t2: s
   };
 
   return function answer(operation: string, ids: Readonly<Record<string, string>>): Odgovor | undefined {
+    const confirmedStudent = submitted && ids.assignmentId === tasks.t1 && ids.studentId === STUDENT_1;
+    const confirmedDocument = submitted && ids.documentId === PREDANI_RAD;
     switch (operation) {
       case "institution.teaching-team.get": return { status: 200, body: team };
       case "institution.teaching-team-view.get": return { status: 200, body: teamView };
@@ -59,9 +67,18 @@ export function nastavnik(vectors: readonly Vector[], tasks: { t1: string; t2: s
         documentId: ids.documentId, studentId: STUDENT_1, studentName: "Demo Kompost", assignmentId: tasks.t1,
         state: "predano", prevDocumentId: null, nextDocumentId: "izmisljeni-rad-0002",
       } };
-      case "live.document.get": return { status: 200, body: ZIVI_TEKST, headers: { etag: ZIVI_ETAG } };
+      case "live.document.get": return { status: 200, body: ZIVI_TEKST, headers: {
+        etag: ZIVI_ETAG, ...(confirmedDocument ? { "ductus-live-state": "submitted" } : {}),
+      } };
+      case "teacher.submission-receipt.get":
+        return confirmedStudent ? { status: 200, body: confirmed } : undefined;
+      case "work.versions.get":
+        return confirmedDocument ? { status: 200, body: {
+          versions: [{ kind: "submission", revision: payload.revision, afterDeadline: payload.afterDeadline,
+            savedMinute: payload.requestedAt.slice(0, 16) + ":00.000Z" }], nextBeforeRevision: null,
+        } } : undefined;
       case "teacher.submission-detail.get": return { status: 200, body: {
-        ...detail, studentId: ids.studentId, document: live,
+        ...detail, ...(confirmedStudent ? { revision: payload.revision } : {}), studentId: ids.studentId, document: live,
       } };
       case "work.interview.get": return { status: 200, body: { ...interview, explanations: [{
         id: "6a5b4c3d-2e1f-4a0b-9c8d-7e6f5a4b3c51", questionId: "00000000-0000-4000-8000-0000000000a1",

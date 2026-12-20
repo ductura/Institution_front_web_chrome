@@ -1,24 +1,56 @@
-// ED-MENTOR-POGLED (Daniel 18. 12.): "Mentor" in the top bar is the sample's role switch (ogledni-rad engine.js
-// `toggleRole`). The same page and layout stay; the text becomes read-only, the comment marks and the gutter show,
-// the right panel turns to the Mentor tab on its open topics and the command list becomes the mentor's (tools.js:12).
-// For the student this is a preview only: no mentor comment is written from here. A second click returns to writing.
-// It lives for the page only (no storage); the work page resets it when it opens and closes (engine.js:17).
+// The draft Mentor action opens comments. Only a mounted receipt snapshot offers
+// preview mode. A different receipt or leaving that page ends the preview.
+import { useEffect, useSyncExternalStore } from "react";
 
-import { useSyncExternalStore } from "react";
+import { requestPanel } from "../layout-prefs/open-panel";
 
 type Listener = (on: boolean) => void;
 
+let owner: symbol | null = null;
 let current = false;
 const listeners = new Set<Listener>();
+
+const offers = new Set<() => void>();
+
+function watchOffers(listener: () => void): () => void {
+  offers.add(listener);
+  return () => { offers.delete(listener); };
+}
+
+function changeOwner(next: symbol | null) {
+  owner = next;
+  setMentorView(false);
+  offers.forEach((listener) => listener());
+}
+
+/** Called only by SubmittedWorkWorkspace with the server receipt. */
+export function useSubmittedMentorPreview(documentId: string | undefined, revision: number | undefined): void {
+  useEffect(() => {
+    if (!documentId?.trim() || revision === undefined || !Number.isSafeInteger(revision) || revision < 0) return;
+    const token = Symbol();
+    changeOwner(token);
+    return () => {
+      if (owner !== token) return;
+      changeOwner(null);
+    };
+  }, [documentId, revision]);
+}
+
+export function useMentorPreviewAvailable(): boolean {
+  return useSyncExternalStore(watchOffers, () => owner !== null, () => false);
+}
 
 export function mentorView(): boolean {
   return current;
 }
 
 export function setMentorView(on: boolean): void {
-  if (on === current) return;
-  current = on;
-  listeners.forEach((listener) => listener(on));
+  if (on && owner === null) return;
+  if (on !== current) {
+    current = on;
+    listeners.forEach((listener) => listener(current));
+  }
+  if (on) requestPanel("comments");
 }
 
 export function toggleMentorView(): void {
@@ -31,15 +63,14 @@ export function watchMentorView(listener: Listener): () => void {
   return () => { listeners.delete(listener); };
 }
 
-/** Whether the mentor's view is on, following each change. */
 export function useMentorView(): boolean {
   return useSyncExternalStore(watchMentorView, mentorView, () => false);
 }
 
-/** The words of the switch and of the command that leaves it (the sample's role button and its `role` command). */
 export const mentorViewHr = {
   button: "Mentor",
-  on: "Prikaz mentora: tekst je samo za čitanje. Ponovni klik vraća pisanje.",
+  comments: "Komentari mentora",
+  on: "Prikaz mentora. Ponovni klik vraća pregled predanog rada.",
   off: "Prikaz mentora",
-  back: "Natrag na pisanje",
+  back: "Natrag na predani rad",
 } as const;

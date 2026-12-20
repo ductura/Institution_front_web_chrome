@@ -153,16 +153,12 @@ export function pageBreaks(blocks: readonly Block[], pageHeight: number, layout?
   return { breaks, pages: breaks.length + 1, ...(layout && { endFill: fill(), introPage }) };
 }
 
-/**
- * ED-PAPIR-WORD (Daniel 19. 12.): new writers see the A4 page as Word lays it out, so what they see is what they export.
- * Continuous (0) and the readable manuscript sheets (2) stay explicit choices. The old "paper" value was the former
- * default, written whenever pages were switched back on, so it is read as A4 rather than as a deliberate choice.
- */
+/** Start with the sample manuscript. Preserve explicit A4, continuous and manuscript choices. */
 export type PageView = "continuous" | "paper" | "a4";
 export function readPageView(): PageView {
   let stored: string | null = null;
   try { stored = window.localStorage.getItem(KEY); } catch { /* use the default */ }
-  return stored === "0" ? "continuous" : stored === "2" ? "paper" : "a4";
+  return stored === "0" ? "continuous" : stored === "1" ? "a4" : "paper";
 }
 
 export function keepPageView(view: PageView): void {

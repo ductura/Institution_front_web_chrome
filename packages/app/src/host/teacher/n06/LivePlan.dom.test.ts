@@ -33,7 +33,7 @@ function mount(width: number) {
   act(() => root.render(h(LiveShell, {
     documentId: "test", facts: { studentName: null, assignmentId: "test", state: "nije_predano",
       previousId: null, nextId: null, receipt: null },
-    context: null, outline: [], workHref: "/test", details: "Ogledni podaci", children: "Rad",
+    context: null, outline: [], workHref: "/test", details: "Ogledni podaci", children: h("div", { "data-node-id": "outer" }, h("p", { "data-node-id": "inner" }, "Rad u okviru")),
     banners: null, aside: null, below: null, status: null, timeline: "Sesije",
     versions: [
       { kind: "submission", revision: 3, savedMinute: "2026-11-18T10:00:00Z" },
@@ -54,6 +54,28 @@ function mount(width: number) {
 const click = (match: RegExp) => act(() => [...document.querySelectorAll("button")]
   .find(button => match.test(button.textContent?.trim() ?? ""))!.click());
 const frame = () => act(async () => { await new Promise<number>(resolve => requestAnimationFrame(resolve)); });
+
+it.each([390, 1440])("keeps the draft in the same frame on role switch and replay return at %i px", width => {
+  const original = window.location.href;
+  try {
+    window.history.replaceState(null, "", "/test?studio=1");
+    mount(width);
+    const header = document.querySelector("header[data-teacher-live][data-one-bar]");
+    expect(header).not.toBeNull();
+    const preview = header!.querySelector<HTMLButtonElement>("[data-student-switch]")!;
+    for (const pressed of ["true", "false"]) {
+      act(() => preview.click());
+      expect(preview.getAttribute("aria-pressed")).toBe(pressed);
+      expect(document.querySelector("header[data-teacher-live]")).toBe(header);
+      expect(document.querySelector('[aria-label="Pregled predanog rada"], [contenteditable="true"]')).toBeNull();
+    }
+    expect(document.body.textContent).not.toContain("Otvori alate");
+    click(/^Studio$/);
+    expect(document.body.textContent).toContain("Otvori alate");
+  } finally {
+    window.history.replaceState(null, "", original);
+  }
+});
 
 it.each([390, 1440])("opens the plan's actual thread after leaving student preview at %i px", async width => {
   const receive = mount(width);
@@ -108,6 +130,11 @@ it.each([390, 1440])("opens live Studio destinations including hidden panels at 
   const input = document.querySelector<HTMLInputElement>('dialog input[type="search"]')!;
   expect(input.labels?.[0]?.textContent).toBe("Pronađi");
   expect(document.activeElement).toBe(input);
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "Rad u okviru");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.querySelectorAll("dialog mark")).toHaveLength(1);
   act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "traženi pojam");
     input.dispatchEvent(new Event("input", { bubbles: true }));
