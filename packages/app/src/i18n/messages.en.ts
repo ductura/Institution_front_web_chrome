@@ -136,6 +136,7 @@ export const pageLabelsEn = {
   originThresholds: "Thresholds per origin kind",
   pilotMetrics: "Pilot measures",
   consumption: "Consumption by institution",
+  institutions: "Institutions",
   actionLog: "Log of actions",
   problemReports: "Problem reports",
   institutionBranding: "Institution mark",

@@ -128,6 +128,7 @@ export const pageLabelsHr = {
   originThresholds: "Pragovi po vrsti podrijetla",
   pilotMetrics: "Mjerila pilota",
   consumption: "Potrošnja po ustanovi",
+  institutions: "Ustanove",
   actionLog: "Dnevnik radnji",
   problemReports: "Prijave problema",
   institutionBranding: "Znak ustanove",
