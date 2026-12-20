@@ -159,7 +159,7 @@ const VEKTOR: Readonly<Record<string, string>> = {
 };
 
 /** Choices of one run of a scenario: what the submission of T1 answers (PR-19). */
-export type Opcije = { readonly predaja?: IshodPredaje };
+export type Opcije = { readonly predaja?: IshodPredaje; readonly potvrdeniRad?: boolean };
 
 const T1_ROK = "2026-11-08T23:59:00+01:00";
 
@@ -188,7 +188,7 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
   // PR-19: the submission of T1 keeps its state for the life of this server (one page).
   const t1 = scenarij === "prazno" ? undefined : predaja(vectors, { id: T1, dueAt: T1_ROK }, opcije.predaja ?? "predano", FIKSNI_DATUM);
   // NZ-18, PG-15: the teacher's reads joined to T1 and T2.
-  const teacher = scenarij === "prazno" ? undefined : nastavnik(vectors, { t1: T1, t2: T2 });
+  const teacher = scenarij === "prazno" ? undefined : nastavnik(vectors, { t1: T1, t2: T2 }, opcije.potvrdeniRad);
   // MK-16: the mentorship of T1 and T3, and the answers that say back what was sent.
   const mentor = scenarij === "prazno" ? undefined : mentorstvo(vectors, { t1: T1, t1Rok: T1_ROK, t3: T3 }, FIKSNI_DATUM);
   // The work of the editor prototype: its document, comments and deadline come before the other dynamic answers.
