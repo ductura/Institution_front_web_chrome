@@ -1,0 +1,10 @@
+/* Keep the card text legible over the tinted course surface. */
+.summary li[data-slot] {
+  --ink-3: var(--ink);
+  background: var(--raised);
+}
+.summary li[data-slot] a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.summary { display: grid; gap: 16px; min-width: 0; }
