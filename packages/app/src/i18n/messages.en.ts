@@ -94,6 +94,7 @@ export const profileEn: ProfileMessages = {
     none: "No name was sent at sign-in.",
   },
   notifications: {
+    retry: "Try again",
     heading: "In-app notifications",
     hint: "Notifications are shown only in Ductura. Nothing is sent by email.",
     kinds: {

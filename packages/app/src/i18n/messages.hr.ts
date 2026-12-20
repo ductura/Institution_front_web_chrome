@@ -85,6 +85,7 @@ export const profileHr = {
     none: "Ime nije poslano pri prijavi.",
   },
   notifications: {
+    retry: "Pokušaj ponovno",
     heading: "Obavijesti u aplikaciji",
     hint: "Obavijesti se prikazuju samo u Ducturi. E-poštom se ne šalje ništa.",
     kinds: {

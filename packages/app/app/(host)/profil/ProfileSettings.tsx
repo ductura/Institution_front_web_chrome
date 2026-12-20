@@ -8,7 +8,7 @@ import { readSession } from "../../../../../src/client/api.ts";
 import { appHref } from "../../../../../src/components/shell/nav.ts";
 
 import { useHost } from "../../../src/host/context";
-import { unavailableNotificationSettings, useLocale, type NotificationSettingsPort } from "../../../src/i18n";
+import { useLocale, type NotificationSettingsPort } from "../../../src/i18n";
 import { NotificationSettingsForm } from "../../../src/host/shell/notifications/NotificationSettingsForm";
 import { StudentSettingsLinks, StudentSettingsSection } from "../../../src/host/settings/profile/StudentSettingsLinks";
 import { ProfileFaceSettings } from "../../../src/host/settings/profile/ProfileFaceSettings";
@@ -26,7 +26,7 @@ import { SecondFactorSettings } from "../../../src/host/account/SecondFactorSett
  * (POST-WEB-REGIJA); the name from AAI@EduHr (read only); and the in-app
  * notification settings behind their port.
  */
-export function ProfileSettings({ notifications = unavailableNotificationSettings }: { notifications?: NotificationSettingsPort }) {
+export function ProfileSettings({ notifications }: { notifications?: NotificationSettingsPort }) {
   const { app } = useLocale();
   const { base, role: hostRole } = useHost();
   const student = hostRole === "student";
