@@ -55,26 +55,30 @@
   backdrop-filter: var(--glass-scrim-blur);
 }
 
-/* The modal comes up from 0.95 over a fading curtain, 200 ms (DIZAJN-PRAVILA §1); the editor's own look
-   keeps its dialog still. Without motion it just appears. Only the curtain fades: the modal itself stays
-   opaque, so its text never shows mid-fade colours (axe read 4.41 on a primary button, ZEL-WEB-KONTRAST-PRIJEDLOZI). */
+/* Keep foreground contrast stable. Only the scrim fades. Editor sheets already
+   have their own entrance in ogl-dialog, so never move their frame twice. */
 @media (prefers-reduced-motion: no-preference) {
-  :global(:root:not([data-editor-look])) .dialog:not(.inline)[open] {
-    transition: scale 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .dialog:not(.inline)[open]::backdrop {
+    transition: opacity var(--motion-feedback, 280ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+    @starting-style { opacity: 0; }
   }
 
-  :global(:root:not([data-editor-look])) .dialog:not(.inline)[open]::backdrop {
-    transition: opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"], [data-editor-look])) .dialog:not(.inline)[open] {
+    transition: translate var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+    @starting-style { translate: 0 5px; }
   }
 
-  @starting-style {
-    :global(:root:not([data-editor-look])) .dialog:not(.inline)[open] {
-      scale: 0.95;
-    }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .sheetClose svg {
+    transition: scale var(--motion-press, 180ms) var(--motion-ease, cubic-bezier(.22, 1, .36, 1));
+  }
 
-    :global(:root:not([data-editor-look])) .dialog:not(.inline)[open]::backdrop {
-      opacity: 0;
-    }
+  :global(:root:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .sheetClose:active svg { scale: .88; }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .dialog.sheet .sheetClose {
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
 }
 

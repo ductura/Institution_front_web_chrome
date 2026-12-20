@@ -19,6 +19,8 @@ export const teachingTeamHr = {
   close: "Zatvori",
   noStaff: "Bez suradnika",
   collaborators: "Suradnici",
+  editTeam: "Uredi tim",
+  back: "Natrag na kolegij",
   noGroup: "Bez dodijeljene grupe",
   assistants: "Asistenti",
   assistant: "Asistent",

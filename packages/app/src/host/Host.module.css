@@ -12,3 +12,15 @@
     right: 12px;
   }
 }
+
+/* Animate only the destination title. Moving main would also move fixed controls
+   and compete with the shell's horizontal positioning on small screens. */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html:not([data-animation="off"], [data-animation="less"], [data-display-motion="reduce"], [data-look="Focus"])) .arrival:focus {
+    animation: arrive var(--motion-enter, 360ms) var(--motion-ease, cubic-bezier(.22,1,.36,1));
+  }
+}
+
+@keyframes arrive {
+  from { opacity: .7; translate: 0 min(.1em, 5px); }
+}

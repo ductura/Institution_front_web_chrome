@@ -13,14 +13,10 @@
   align-items: start;
 }
 .editor { gap: 14px; }
-.editor > p, .panel > section, .row small, .members legend {
+.editor > p, .row small, .members legend {
   margin: 0;
   color: var(--ink-2);
   font-size: 14px;
-}
-.panel > section {
-  border-block-start: 1px solid var(--team-rule);
-  padding-block-start: 20px;
 }
 .panel h3 {
   margin: 0;
@@ -99,4 +95,62 @@
   .row svg { transition: rotate .3s ease; }
   .row + div:not([hidden]), .create[open] .actions { animation: reveal .32s ease; }
   @keyframes reveal { from { opacity: 0; transform: translateY(-4px); } }
+}
+
+/* The course stays mounted behind the team screen to preserve the course tab and focus. */
+dialog[open][aria-modal="true"]:has(.screen) {
+  box-sizing: border-box;
+  width: min(1120px, calc((100vw - 48px) / var(--shell-zoom, 1)));
+  padding: clamp(24px, 3.2vw, 48px);
+  inset: 0;
+  margin: auto;
+  background: var(--ground);
+  overflow-wrap: anywhere;
+  align-content: start;
+}
+dialog[open][aria-modal="true"]:has(.screen) > div > h2 {
+  font: 480 clamp(36px, 4vw, 60px)/1.08 var(--ff-display);
+  letter-spacing: -.035em;
+}
+.screen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+.back, .change {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  min-height: 44px;
+  color: var(--ink);
+  font: 500 14px/1.4 var(--ff-ui);
+  border: 0;
+  cursor: pointer;
+  background: none;
+  gap: 8px;
+}
+.change { border: 1px solid var(--team-rule); border-radius: 10px; padding-inline: 14px; }
+.back:disabled, .change:disabled { opacity: .65; cursor: default; }
+.editor[hidden] { display: none; }
+.free small { display: block; font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+.roles { color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+.roles summary { cursor: pointer; color: var(--team-gold); line-height: 44px; }
+.roles h3 { margin-top: 8px; }
+.roles ul { padding-inline-start: 20px; }
+.roles li + li { margin-top: 10px; }
+.roles strong { color: var(--ink); }
+@media (max-width: 680px) {
+  dialog[open][aria-modal="true"]:has(.screen) {
+    width: calc(100vw / var(--shell-zoom, 1));
+    max-width: none;
+    height: calc(100dvh / var(--shell-zoom, 1));
+    max-height: none;
+    padding: max(24px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+  }
 }

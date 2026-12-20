@@ -53,7 +53,7 @@
 
 /* Daniel 18. 12.: the task's own rhythm setting folds like the rows around it, not inside a box. */
 details.fold.fold { border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: transparent; }
-details.fold.fold > summary { justify-self: start; min-height: 40px; padding: 0 6px; border: 0; border-radius: 10px; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); }
+details.fold.fold > summary { justify-self: start; min-height: 44px; padding: 0 6px; border: 0; border-radius: 10px; color: var(--ink-2); font: 500 13px/1 var(--ff-ui); }
 details.fold.fold[open] > summary { border-bottom: 0; }
 details.fold.fold > summary:hover { color: var(--ink); background: var(--hover); }
 details.fold.fold > div { padding: 0 0 var(--space-1); }
@@ -379,6 +379,7 @@ details.fold.fold > div { padding: 0 0 var(--space-1); }
 }
 @container course-detail (max-width: 520px) {
   .course[aria-label] .more > :global(.acts) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .course[aria-label] .switcher, .columns :is(.add, .entry), .management a { scroll-margin-block: 72px 16px; }
   .course[aria-label] .more :is(input,select,textarea) { font-size: max(16px,var(--fs-ui)); max-width: 100%; }
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -460,9 +461,12 @@ details.fold.fold > div { padding: 0 0 var(--space-1); }
   .columns:has(.assignments:not([hidden])) > .access { grid-area: 2 / 2; }
 }
 @media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .switcher button {
-    transition: color 280ms ease, background-color 280ms ease;
+  /* Keep selected text readable during the switch. Move the incoming heading only. */
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .columns > section:not([hidden]) > .between,
+  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .more[open] > :global(.acts) {
+    animation: revealSection 360ms cubic-bezier(.22,1,.36,1);
   }
+  @keyframes revealSection { from { transform: translateY(5px); } }
 }
 .course[aria-label] .more > .extras[hidden] { display: none; }
 .picker {
@@ -477,8 +481,8 @@ details.fold.fold > div { padding: 0 0 var(--space-1); }
   border:1px solid var(--rule-2);
   border-radius:10px;
 }
-.groupLine {display:flex;flex:1;align-items:center;justify-content:space-between;gap:12px}
-.columns .entry .groupLine small {margin-top:0;color:var(--detail-accent);flex-shrink:0}
+.groupLine {display:flex;flex-wrap:wrap;min-width:0;flex:1;align-items:center;justify-content:space-between;gap:12px}
+.columns .entry .groupLine small {margin-top:0;color:var(--detail-accent);max-width:100%;margin-inline-start:auto}
 .course[aria-label] .extras > div > button[aria-expanded] {scroll-margin-top:72px}
 .course[aria-label] .extras > div > button[aria-expanded]:has(svg)::after {content:none}
 

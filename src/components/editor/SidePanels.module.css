@@ -151,10 +151,8 @@
   height: calc(76dvh / var(--editor-scale, 1));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   border-top: 1px solid var(--rule-2);
-  animation-name: slidePanelUp;
+  --drawer-from: 0 12px;
 }
-@keyframes slidePanelUp { from { transform: translateY(104%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .bottomDrawer > dialog { animation: none; } }
 /* STUD-1: on a phone the side panel is always the package's bottom sheet (mobile.css `#right`), never a side drawer. */
 @media (max-width: 760px) {
   /* The package's sheet (mobile.css `#right`): 70 % of the stage, so the top of the document stays in sight; ours carries the dock too. */

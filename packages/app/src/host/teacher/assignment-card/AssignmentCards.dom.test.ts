@@ -412,9 +412,11 @@ describe("N-01 compact course list", () => {
       observe() { this.callback([{ isIntersecting: true }]); }
       disconnect() {}
     });
-    vi.spyOn(assignment, "readAssignmentVersion").mockResolvedValue({
-      kind: "ready", value: { isPractice: false },
+    const version = (courseId: string) => ({
+      kind: "ready", value: { courseId, isPractice: false },
     } as Awaited<ReturnType<typeof assignment.readAssignmentVersion>>);
+    vi.spyOn(assignment, "readAssignmentVersion")
+      .mockResolvedValueOnce(version(K1)).mockResolvedValueOnce(version("c2"));
     const read = vi.fn(async (courseId: string) => ({
       kind: "ready" as const, data: { students: 21, counts: courseId === K1
         ? { submitted: 10, inProgress: 10, notStarted: 1 }

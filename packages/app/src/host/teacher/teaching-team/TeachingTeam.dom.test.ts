@@ -6,6 +6,8 @@ import { expect, it, vi } from "vitest";
 import { CourseTeachingTeam } from "./TeachingTeam";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
 const port = vi.hoisted(() => ({ read: vi.fn(), saveGroup: vi.fn() }));
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("../../../../../../src/client/teaching-team", async (importOriginal) => ({
@@ -31,6 +33,11 @@ it("expands the requested group, protects edits and updates the overview only wi
     await act(async () => root.render(h(CourseTeachingTeam, { courseId: "c", courseName: "Seminar", onTeamChange })));
     await click("Nastavni tim");
     expect(onTeamChange).toHaveBeenCalledWith(view);
+    expect(host.querySelector("dialog[open]")).not.toBeNull();
+    await click("Uredi tim");
+    expect(button("Grupa B").closest("[hidden]")).not.toBeNull();
+    await click("Zatvori");
+    expect(button("Grupa B").closest("[hidden]")).toBeNull();
     await click("Grupa B");
     expect(button("Grupa B").getAttribute("aria-expanded")).toBe("true");
     const editor = host.querySelector('[aria-expanded="true"] + div:not([hidden]) fieldset:last-of-type')!;
@@ -38,6 +45,8 @@ it("expands the requested group, protects edits and updates the overview only wi
     expect(editor.textContent).not.toContain("Student A");
     await act(async () => editor.querySelector("input")!.click());
     expect(button("Grupa A").disabled).toBe(true);
+    await act(async () => { host.querySelector("dialog")!.dispatchEvent(new Event("cancel", { cancelable: true })); });
+    expect(host.querySelector("dialog[open]")).not.toBeNull();
     expect(onTeamChange).toHaveBeenCalledTimes(1);
     await click("Spremi raspored grupe");
     expect(port.saveGroup).toHaveBeenCalledWith("g2", ["a"], ["s2"]);

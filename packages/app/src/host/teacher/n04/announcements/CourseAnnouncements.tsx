@@ -23,6 +23,7 @@ export type CourseAnnouncementsProps = {
   readonly onBusyChange?: (busy: boolean) => void;
   /** The group's page: the announcement is for this group, found by name among the course's groups. */
   readonly groupName?: string;
+  readonly groupOverview?: boolean;
   readonly port?: AnnouncementsPort;
   readonly read?: AnnouncementsReader;
   /** Where the browser goes to sign in; the page's own address by default. */
@@ -31,9 +32,9 @@ export type CourseAnnouncementsProps = {
 
 // Keep unsent text only while this page is mounted. A filter change must not transfer
 // a draft or an open confirmation to another recipient.
-export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
+export function useAnnouncementDraft(courseId: string | undefined, groupName?: string) {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(() => new Map());
-  const key = JSON.stringify([props.courseId, props.groupName]);
+  const key = JSON.stringify([courseId, groupName]);
   const setDraft = useCallback((draft: Draft) => {
     setDrafts(previous => {
       const next = new Map(previous);
@@ -42,10 +43,15 @@ export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
       return next;
     });
   }, [key]);
-  return <AnnouncementComposer key={key} {...props} draft={drafts.get(key) ?? EMPTY_DRAFT} setDraft={setDraft} />;
+  return { draftKey: key, draft: drafts.get(key) ?? EMPTY_DRAFT, setDraft };
 }
 
-function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, port = serverPort, read, signIn, draft, setDraft }:
+export default function CourseAnnouncements(props: CourseAnnouncementsProps) {
+  const { draftKey, draft, setDraft } = useAnnouncementDraft(props.courseId, props.groupName);
+  return <AnnouncementComposer key={draftKey} {...props} draft={draft} setDraft={setDraft} />;
+}
+
+export function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseName, groupName, groupOverview, port = serverPort, read, signIn, draft, setDraft }:
   CourseAnnouncementsProps & { draft: Draft; setDraft: (draft: Draft) => void }) {
   const [groups, setGroups] = useState<readonly Group[] | null | undefined>(undefined);
   const [open, setOpen] = useState(Boolean(closeComposer));
@@ -172,10 +178,10 @@ function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseNam
             </>
           )}
           {groupName !== undefined && <p className={ui.target}>{t.targetLabel} – <strong data-testid="objava-cilj">{t.groupOption(groupName)}</strong></p>}
-          <TextField ref={titleField} required label={t.titleLabel} hint={t.titleHint} value={draft.title} maxLength={MAX_TITLE * 2}
+          <TextField className={ui.entry} ref={titleField} required label={t.titleLabel} hint={t.titleHint} value={draft.title} maxLength={MAX_TITLE * 2}
             invalid={titleInvalid} aria-describedby={titleInvalid ? `${id}-problem` : undefined}
             onChange={(e) => { setProblem(null); setDraft({ ...draft, title: e.target.value }); }} />
-          <TextArea required label={t.bodyLabel} hint={t.bodyHint} value={draft.body} rows={6} maxLength={MAX_BODY * 2}
+          <TextArea className={ui.entry} required label={t.bodyLabel} hint={t.bodyHint} value={draft.body} rows={2} maxLength={MAX_BODY * 2}
             invalid={bodyInvalid} aria-describedby={bodyInvalid ? `${id}-problem` : undefined}
             onChange={(e) => { setProblem(null); setDraft({ ...draft, body: e.target.value }); }} />
           {problem !== null && <p className="note" role="alert" id={`${id}-problem`}>{t.problem[problem]}</p>}
@@ -205,7 +211,8 @@ function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseNam
     <section ref={surface} className={ui.surface} aria-label={t.heading} data-testid="nova-objava">
       {!open && <div className={ui.heading}>
         {!closeComposer && groupName === undefined && <h2>{t.communication}</h2>}
-        <Button ref={opener} tone={groupName === undefined ? "primary" : "secondary"}
+        {groupOverview && <h2>{t.groupHeading}</h2>}
+        <Button ref={opener} tone={groupName === undefined || groupOverview ? "primary" : "secondary"}
           aria-haspopup={closeComposer ? undefined : "dialog"} disabled={groupPageBlocked}
           onClick={() => { setOpen(true); setNote(null); }}>{t.open}</Button>
       </div>}

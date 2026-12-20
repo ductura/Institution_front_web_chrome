@@ -20,10 +20,10 @@ const t = messagesHr.teacher.existingCourse;
 
 /** Only one form is mounted. A switch opens the other course through its own route,
  * so its groups, publishing state and recovery key cannot come from the old course. */
-function CourseEditor({ selected, courses, href }: {
+function CourseEditor({ selected, courses, href, phase, setPhase }: {
+  phase: string; setPhase: (phase: string) => void;
   selected: TeacherCourse; courses: TeacherCourse[]; href: (path: string) => string;
 }) {
-  const [phase, setPhase] = useState("form");
   const [dirty, setDirty] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const other = courses.find(c => c.id === pending && c.id !== selected.id);
@@ -58,17 +58,18 @@ function CourseEditor({ selected, courses, href }: {
 }
 
 export default function NewAssignmentPage({ courseId }: { courseId?: string | string[] }) {
+  const [phase, setPhase] = useState("form");
   const [read, retry] = useAssignmentRead(path, async () => {
     const courses = await readTeacherCourses(createApi());
     return courses.kind === "ready" ? { kind: "ready", value: courses.courses } : courses;
   });
 
   return (
-    <AssignmentPage title={t.title} read={read} retry={retry} unavailable={t.unavailable}>
+    <AssignmentPage title={phase === "review" ? "Pregled i objava" : "Novi zadatak"} read={read} retry={retry} unavailable={t.unavailable}>
       {(courses, href) => {
         if (courseId !== undefined) {
           const selected = typeof courseId === "string" && courses.find((course) => course.id.toLowerCase() === courseId.toLowerCase());
-          return selected ? <CourseEditor key={selected.id} selected={selected} courses={courses} href={href} /> : (
+          return selected ? <CourseEditor key={selected.id} selected={selected} courses={courses} href={href} phase={phase} setPhase={setPhase} /> : (
             <Card title={t.title}>
               <p role="alert">{t.missing}</p>
               <p><a href={href(path)}>{assignmentSetupHr.choose}<LinkArrow /></a></p>

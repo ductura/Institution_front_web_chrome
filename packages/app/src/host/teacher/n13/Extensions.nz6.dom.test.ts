@@ -11,6 +11,12 @@ import { FAKE_DATA, fakeN13Port } from "./fake-port";
 import { n13Messages as t } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+HTMLDialogElement.prototype.showModal ??= function () { this.setAttribute("open", ""); };
+HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+const openEditor = async (host: HTMLElement) => {
+  await act(async () => [...host.querySelectorAll("button")].find(b => b.textContent === t.formTitle)!.click());
+};
 const HOST = { base: "/aplikacija", page: { path: "/nastavnik/moji-kolegiji" }, role: "teacher" } as unknown as HostValue;
 
 describe("N13Extensions filter (NZ-6)", () => {
@@ -28,7 +34,7 @@ describe("N13Extensions filter (NZ-6)", () => {
   /** Each row as [student, line, ...the lines under it]. */
   const rows = async (host: HTMLElement) => {
     return cards(host).map((card) => {
-      const body = card.querySelector(":scope > span:nth-child(2)")!;
+      const body = card.querySelector("summary")!;
       return [body.children[0]!.textContent, body.children[1]!.textContent, ...[...card.querySelectorAll("p")].map((p) => p.textContent)];
     });
   };
@@ -46,12 +52,16 @@ describe("N13Extensions filter (NZ-6)", () => {
     expect(host.textContent).not.toContain(t.filterEmpty);
   });
 
-  it("says the new deadline and then the old one in the card's line, on the new deadline's leaf", async () => {
+  it("shows the new deadline and keeps the previous date in the disclosure", async () => {
     const host = await mount();
     const [first] = await rows(host);
-    expect(first![1]).toBe(`${t.due} 12. 11. 2026. u 23:59, ${t.wasDue} 8. 11. 2026. u 23:59`);
+    expect(first![1]).toBe(`${t.due} 12. 11. 2026. u 23:59`);
+    expect(first![2]).toBe(`${t.oldDue} 8. 11. 2026. u 23:59`);
     expect(first![1]).not.toContain(t.oldDue);
-    expect(cards(host)[0]!.querySelector("b")!.textContent).toBe("12");
+    const details = cards(host)[0]!.querySelector("details")!;
+    expect(details.open).toBe(false);
+    details.querySelector("summary")!.click();
+    expect(details.open).toBe(true);
   });
 
   it("says what the student reads, with the reason or that it is hidden from this teacher", async () => {
@@ -65,6 +75,7 @@ describe("N13Extensions filter (NZ-6)", () => {
 
   it("NF-N13-POSTOJECE: says under the field that the chosen student already has an extension, with the latest deadline", async () => {
     const host = await mount();
+    await openEditor(host);
     const line = () => host.querySelector("[data-testid='n13-existing-extension']")?.textContent ?? null;
     expect(line()).toBeNull();
     await pick(host, "dora", "Dora Matić");
@@ -75,6 +86,7 @@ describe("N13Extensions filter (NZ-6)", () => {
 
   it("NAS-R14: warns with the submission time when a student who already submitted is chosen, and for all", async () => {
     const host = await mount();
+    await openEditor(host);
     const warn = () => host.querySelector("[data-testid='n13-existing-submission']")?.textContent ?? null;
     expect(warn()).toBeNull();
     await act(async () => { host.querySelector<HTMLInputElement>("input[value='all']")!.click(); });
@@ -118,6 +130,7 @@ describe("N13Extensions student field (typeahead)", () => {
 
   it("narrows the offered students as the teacher types, ignoring case and diacritics", async () => {
     const host = await mount();
+    await openEditor(host);
     await type(host, "MATIC");
     expect(offered(host)).toEqual(["Dora Matić"]);
     await type(host, "bab");
@@ -134,6 +147,7 @@ describe("N13Extensions student field (typeahead)", () => {
     root = createRoot(host);
     const port = fakeN13Port(undefined, (draft) => { drafts.push(draft); return { kind: "nepoznato" }; });
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
+    await openEditor(host);
     await pick(host, "dora", "Dora Matić");
     expect(studentInput(host).value).toBe("Dora Matić");
     await type(host, "Dora Mati");
@@ -181,6 +195,7 @@ describe("N13Extensions quick steps (+1 / +3 / +7 days)", () => {
     document.body.append(host);
     root = createRoot(host);
     await act(async () => { root?.render(h(HostContext.Provider, { value: HOST }, h(N13Extensions, { assignmentId: "a-1", port }))); });
+    await openEditor(host);
     return host;
   };
   const step = (host: HTMLElement, days: number) => [...host.querySelectorAll<HTMLButtonElement>("[data-testid='n13-quick'] button")].find((b) => b.textContent === t.quickStep(days))!;

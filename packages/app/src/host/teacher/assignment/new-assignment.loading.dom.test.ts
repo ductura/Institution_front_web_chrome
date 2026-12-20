@@ -49,7 +49,9 @@ describe("NewAssignmentPage loading (SKP-10)", () => {
 
     await act(async () => { release({ kind: "ready", courses: [{ id: "c1", name: "Ogledni kolegij", academicYear: "2026./2027.", aiPolicy: "partially_allowed" }] }); });
     expect(host.querySelector('[aria-busy="true"]')).toBeNull();
-    expect(host.querySelectorAll('[role="radiogroup"] input[type="radio"]')).toHaveLength(1);
+    const picker = host.querySelector<HTMLSelectElement>('select[name="kolegij"]')!;
+    expect(picker.options).toHaveLength(1);
+    expect(picker.value).toBe("c1");
     expect(host.textContent).toContain("Ogledni kolegij");
     expect(await violations(host)).toEqual([]);
   });

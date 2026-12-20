@@ -15,7 +15,6 @@ export const assignmentMilestonesMessages = {
   opening: "Otvaranje",
   deadline: "Rok predaje",
   discard: "Odbaci izmjene",
-  description: (title: string) => `Opis međuroka: ${title}`,
   /** The short words on a card's buttons; each button's name still says which milestone. */
   short: { edit: "Uredi", up: "Gore", down: "Dolje", remove: "Ukloni" },
   edit: (title: string) => `Uredi: ${title}`,

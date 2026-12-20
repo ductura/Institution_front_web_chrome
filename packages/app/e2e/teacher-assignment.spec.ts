@@ -51,10 +51,10 @@ test("teacher selects a course and sees publication only after the API confirms 
   });
 
   await page.goto(newPath);
-  // The radio is visually hidden; the teacher clicks its card (the label).
-  const choice = page.getByRole("radio", { name: new RegExp(course.name) });
-  await page.locator("label").filter({ has: choice }).click();
-  await expect(choice).toBeChecked();
+  const choice = page.getByRole("combobox", { name: wizard.choose });
+  await choice.selectOption(course.id);
+  await expect(choice).toHaveValue(course.id);
+  await expect(page).toHaveURL(newPath);
   await page.getByRole("button", { name: wizard.next, exact: true }).click();
   await expect(page).toHaveURL(`${newPath}?kolegij=${course.id}`);
   await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni novi zadatak");
@@ -94,7 +94,9 @@ test("course read failure is visible and retry loads the course list", async ({ 
   await page.goto(newPath);
   await expect(page.getByRole("alert").filter({ hasText: existingCourse.unavailable })).toBeVisible();
   await page.getByRole("button", { name: messagesHr.teacherCourses.retry }).click();
-  await expect(page.getByRole("radio", { name: new RegExp(course.name) })).toBeVisible();
+  const picker = page.getByRole("combobox", { name: wizard.choose });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator("option").filter({ hasText: course.name })).toHaveCount(1);
 });
 
 test("teacher publishes the next version and the return link stays in the Chrome host", async ({ page }) => {
@@ -208,6 +210,7 @@ test("form (WEB-2146): errors are listed in one box, nothing is published before
   await review.click();
   await expect(page.getByRole("button", { name: "Objavi zadatak" })).toBeVisible();
   await page.getByRole("button", { name: "Natrag na obrazac" }).click();
+  await expect(page.getByLabel("Naslov zadatka", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Naslov zadatka", { exact: true })).toHaveValue("Ogledni zadatak za povratak");
   await expect(page.getByLabel("Otvaranje", { exact: true })).toHaveValue("10. 1. 2027. 10:00");
 });
@@ -267,3 +270,20 @@ for (const width of [320, 390, 1280]) {
     expect(posts).toBe(1);
   });
 }
+
+test("assignment settings remain usable with reduced motion and a narrow viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await teacherSession(page);
+  await page.route("**/api/v1/teacher/courses", route => route.fulfill({ json: fixtures["teacher.courses.get"] }));
+  await page.goto(`${newPath}?kolegij=${course.id}`);
+  const form = page.locator('[data-task-step="form"]');
+  const summary = form.locator("#zs-3");
+  await summary.click();
+  await expect(form.locator("details[open] #zs-3")).toBeVisible();
+  expect(await form.evaluate(el => getComputedStyle(el).animationName)).toBe("none");
+  expect(await summary.evaluate(el => parseFloat(getComputedStyle(el, "::after").transitionDuration))).toBeLessThan(0.01);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await summary.click();
+  await expect(form.locator("details[open] #zs-3")).toHaveCount(0);
+});

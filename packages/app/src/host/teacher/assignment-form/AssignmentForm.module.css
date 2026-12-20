@@ -13,6 +13,55 @@
   align-items: start;
 }
 .columns { gap: 28px; }
+.editor { gap: 0; }
+.editor > section { margin-bottom: 20px; }
+/* Keep headings available to assistive technology without repeating the section labels. */
+.editor > section > :global(#zs-1), .editor .fold > section > h2 {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.editor > section + section { border: 0; padding-block-start: 4px; }
+.editor > section > div { align-items: start; }
+.editor > section > div:has(select) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.reviewIntro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.reviewIntro p { margin: 0; color: var(--ink-2); scroll-margin-top: 150px; }
+.reviewIntro p, .reviewIntro button { overflow-wrap: anywhere; min-width: 0; }
+.reviewIntro button { min-block-size: 44px; }
+.review { gap: 10px; }
+.review > p { margin: 0; }
+.review > .fold { border-top: 0; border-bottom: 1px solid var(--rule-2); }
+.review > .fold + .fold { margin-top: -10px; }
+.review :is(dt,dd) { font: 400 .9rem/1.45 var(--ff-ui); }
+.review dd { font-weight: 600; }
+.review dl > div {
+  padding-block: 10px;
+  display: flex;
+  flex-flow: row wrap;
+  gap: 5px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.review dl > div > dd { text-align: start; margin: 0; }
+.review > dl > div { border-bottom: 1px solid var(--rule-2); }
+.review .fold > section > h2 { font-size: 1.2rem; }
+.editor .fold > section { border: 0; }
+.editor .fold[open] { padding-bottom: 18px; }
+.editor .fold > summary { scroll-margin-block-start: 86px; }
+.sample:has(.reviewTitle) { border-top: 0; padding-top: 0; }
+.sample:has(.reviewTitle) .instructions { max-height: none; }
+.sample > .due strong { color: var(--accent); margin-top: 4px; }
+.sample p:last-of-type { margin-top: -8px; }
+.sample .course { text-transform: uppercase; font: 600 .72rem/1.45 var(--ff-ui); letter-spacing: .1em; }
+
 .editor :is(section, fieldset, label, legend, div, input, textarea, select),
 .review :is(section, div, dl, dt, dd) {
   min-width: 0;
@@ -64,7 +113,7 @@
 }
 .sample :is(p,h2,h3) { margin: 0; }
 .sample :is(h2,h3,strong) { color: var(--ink); }
-.sample h3 { font: 500 clamp(1.7rem, 3.5vw, 2.45rem)/1.14 var(--ff-display); letter-spacing: -.035em; }
+.sample h3, .sample .reviewTitle { font: 500 clamp(1.7rem, 3.5vw, 2.45rem)/1.14 var(--ff-display); letter-spacing: -.035em; }
 .sample .instructions {
   white-space: pre-wrap;
   max-height: min(15em, 36vh);
@@ -75,29 +124,25 @@
 .sample .course { color: var(--accent); margin-top: 12px; }
 .sample .due { margin-top: 8px; }
 .due strong { display: block; font-size: 1.05rem; font-weight: 550; }
-.review > dl > div { border-bottom: 1px solid var(--rule-2); padding-block: 10px; }
+
 .review > h2 { scroll-margin-block-start: 86px; }
 @container assignment (min-width: 775px) {
-  .columns { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); column-gap: 32px; }
+  .columns { grid-template-columns: minmax(0, 1.72fr) minmax(16rem, 1fr); column-gap: clamp(24px, 5cqw, 64px); }
   .columns > .sample {
     position: sticky;
     top: 84px;
-    padding: 0 0 0 28px;
+    padding: 0 0 0 clamp(20px, 3cqw, 40px);
     border-top: 0;
     border-inline-start: 1px solid var(--rule-2);
   }
-  .columns > .sample:first-child { padding-inline: 0 28px; border-inline: 0; border-inline-end: 1px solid var(--rule-2); }
+  .columns > .sample:first-child { position: static; padding: 0; border-inline: 0; align-self: stretch; align-content: start; border-inline-end: 1px solid var(--rule-2); padding-inline-end: 32px; }
+
   .finish { grid-column: 1; }
 }
 @container assignment (max-width: 520px) {
   .editor :is(input, select, textarea) { font-size: max(16px, 1rem); }
   .columns :is(.finish, .review) :is(button, a) { flex: 1 1 100%; }
   .editor section > div:has(input[type="datetime-local"]) { grid-template-columns: minmax(0,1fr); }
-}
-@media (prefers-reduced-motion:no-preference) {
-  :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"])) .fold > summary::after {
-    transition: transform 280ms ease;
-  }
 }
 .jump {
   display: none;
@@ -113,4 +158,42 @@
 .jump, .sample h2 { scroll-margin-block-start: 86px; }
 @container assignment (width < 775px) {
   .jump { display: block; margin-block-end: 10px; }
+}
+
+/* Field hints stay associated with their controls for screen readers. */
+.guidance > p:not([data-error]) {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.editor section:has(> .zone) {
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline;
+}
+.zone { grid-area: 1 / 2; font: 400 .8rem/1.4 var(--ff-ui); color: var(--ink-2); }
+.editor section:has(> .zone) > div { grid-column: 1/-1; }
+.editor > section textarea { min-block-size: 4.6rem; field-sizing: content; max-block-size: 15rem; }
+.editor > section > div:has(select) { align-items: start; }
+.sample > .course { margin-top: 0; }
+.sample h3, .sample .reviewTitle { font-size: 1.95rem; }
+.sample > h2:not(.reviewTitle) { font-size: 1.5rem; }
+.sample .instructions { font-size: 1.22rem; }
+.review > dl { margin: 0; }
+.review dl > div { padding-block: 9px; gap: 3px 12px; }
+.review > dl > div > dd { text-align: end; margin-inline-start: auto; }
+@container assignment (min-width: 775px) {
+  .columns { grid-template-columns: minmax(0,1.58fr) minmax(0,1fr); column-gap: 6cqi; }
+  .columns > .sample { padding-inline-start: 4cqi; }
+  .columns > .sample:first-child { padding-inline-end: 4cqi; }
+  .columns:has(> .review) { column-gap: 4cqi; }
+}
+@container assignment (max-width: 520px) {
+  .editor > section > div:has(select), .editor > section:has(> .zone) > div { grid-template-columns: minmax(0,1fr); }
+  .sample:has(.reviewTitle) { gap: 12px; }
+}
+@container assignment (max-width: 320px) {
+  .zone { grid-area: auto; grid-row: 2; }
+  .editor section:has(> .zone) { grid-template-columns: minmax(0,1fr); }
 }
