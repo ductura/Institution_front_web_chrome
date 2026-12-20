@@ -1758,6 +1758,12 @@ export const hr = {
       loading: "Učitavam verziju s poslužitelja…",
       unavailable: "Verzija s poslužitelja trenutačno nije dostupna. Tekst ostaje na uređaju. Pokušajte ponovno.",
       retry: "Pokušaj ponovno",
+      details: {
+        title: "Razlike u oblikovanju i sadržaju", block: "Blok na uređaju", device: "Uređaj", server: "Poslužitelj",
+        align: "Poravnanje", indent: "Uvlaka", width: "Širina slike", alt: "Alternativni tekst", spacing: "Razmaci",
+        left: "Lijevo", right: "Desno", center: "Po sredini", justify: "Obostrano", empty: "Nije uneseno",
+        key: "· razmak, ⍽ nedjeljivi razmak, ⇥ tabulator, ↵ novi red",
+      },
       diffHeading: "Razlika: uklonjeno je ono što postoji samo na ovom uređaju, dodano je ono što postoji samo na poslužitelju.",
       takeServer: "Uzmi verziju s poslužitelja",
       takeServerHelp: "Lokalne promjene se odbacuju iz rada. Tekst s ovog uređaja ostaje samo kao kopija na uređaju.",
