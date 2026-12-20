@@ -269,3 +269,17 @@
     translate: -4px 0;
   }
 }
+
+/* Only the writing toolbar has the direct Navod action. Keep the sample's
+   quieter tool icons and small style chevron without shrinking touch targets. */
+:global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+  button[data-toolbar-action]:not(:disabled, :hover, :focus-visible, [aria-pressed="true"]) { color: var(--ink-2); }
+:global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+  button[data-toolbar-action="block"] > svg { width: 13px; height: 13px; flex: none; }
+@media (min-width: 761px) {
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap [role="toolbar"]
+    button[data-toolbar-action="block"] { gap: 10px; padding-inline: 9px; }
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > .wrap
+    :is([data-toolbar-group="history"], [data-toolbar-group="block"])::after { height: 17px; }
+  :global([data-student-tools]):has(> :global(button[data-tool="cite"])) > :global([data-tool-sep="leading"]) { block-size: 17px; }
+}

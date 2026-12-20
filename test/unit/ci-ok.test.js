@@ -345,7 +345,7 @@ test('changes: app-build equals app and client implies ui, for every case', () =
   }
 });
 
-// sistem runs on a pull request that changes the editor host, e2e/sistem/,
+// sistem runs on a pull request that changes the editor, e2e/sistem/,
 // its config, real server callers, and public authentication. A logout-only
 // change must exercise the actual stack, not only mocked browser APIs.
 const sistemCases = [
@@ -355,6 +355,24 @@ const sistemCases = [
   [['e2e/sistem/a.sistem.ts'], 'true'],
   [['playwright.sistem.config.ts'], 'true'],
   [['packages/app/src/host/editor/a.tsx'], 'true'],
+  [['packages/editor-core/src/sync/drain.ts'], 'true'],
+  [['packages/editor-core/package.json'], 'true'],
+  [['packages/editor-core/tsconfig.json'], 'true'],
+  [['src/components/editor/EditorPageWork.tsx'], 'true'],
+  [['src/components/teacher/LiveText.tsx'], 'true'],
+  [['src/components/teacher/LiveWorkFrame.tsx'], 'true'],
+  [['src/components/teacher/LiveWorkView.tsx'], 'true'],
+  [['src/components/teacher/TeacherComments.tsx'], 'true'],
+  [['src/components/teacher/comments/consultation.ts'], 'true'],
+  [['src/components/teacher/comment-place.ts'], 'true'],
+  [['src/components/teacher/selection.ts'], 'true'],
+  [['packages/app/app/(host)/student/radni-prostor/[assignmentId]/page.tsx'], 'true'],
+  [['packages/app/app/(host)/student/radni-prostor/[assignmentId]/predaja/potvrda/page.tsx'], 'true'],
+  [['packages/app/app/(host)/nastavnik/rad/[id]/page.tsx'], 'true'],
+  [['packages/app/app/(host)/nastavnik/rad/[id]/reprodukcija/page.tsx'], 'true'],
+  [['packages/editor-core/README.md'], 'false'],
+  [['packages/app/app/(host)/nastavnik/radionice/page.tsx'], 'false'],
+  [['src/components/teacher/AssignmentOverview.tsx'], 'false'],
   [['src/client/api.ts'], 'true'],
   [['src/client/logout-request.ts'], 'true'],
   [['src/client/session.ts'], 'true'],

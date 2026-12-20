@@ -25,6 +25,7 @@ import { Icon } from "./StudioIcons";
 import { TeacherReadAloud } from "./TeacherReadAloud";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
+import { MentorButton, MentorTools, useMentorTools } from "./MentorTools";
 import StudioDialog from "./StudioDialog";
 import { PlanContext, usePlanChoices } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
@@ -160,8 +161,9 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       if (!area) return;
       if (tool === "changes") area.querySelector<HTMLButtonElement>(":scope > button")?.click();
       if (tool === "tools") area.querySelector("details")?.setAttribute("open", "");
-      area.scrollIntoView({ block: "start" });
-      area.focus({ preventScroll: true });
+      const lead = tool === "tools" ? panel.current?.querySelector<HTMLElement>("[data-tool=mentor] > button[aria-haspopup=dialog]") : null;
+      (lead ?? area).scrollIntoView({ block: "start" });
+      (lead ?? area).focus({ preventScroll: true });
       if (tool === "comments" && number !== undefined) {
         area.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-thread", { detail: number }));
       }
@@ -223,6 +225,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const reading = focus || preview;
   const confirmed = readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version
     ? receipt : null;
+  const mentor = useMentorTools(!preview && !!confirmed && !emptyDraft, documentId);
   const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
@@ -325,7 +328,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
           <aside aria-label="Alati pregleda">
             {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
             <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>
-            <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{aside}</div>
+            <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{!preview && confirmed && !emptyDraft && <MentorButton open={() => mentor.show("menu")} />}{aside}</div>
           </aside>
           {below != null && <div data-tool="sources" tabIndex={-1} className={s.sources}>{below}</div>}
         </div>
@@ -339,9 +342,10 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
         <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="check" />Alati</button>
       </div>}
-      {dialog === "versions" && receipt && <VersionsDialog replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
+      {dialog === "versions" && receipt && <VersionsDialog assignmentId={facts.assignmentId} replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
+      {!preview && confirmed && !emptyDraft && <MentorTools key={documentId} {...mentor} documentId={documentId} facts={facts} title={context?.title} manuscript={manuscript} edition={confirmed.version} hidePanel={hide} />}
       {dialog === "appearance" && <AppearanceDialog typography={typography.controls} close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
       <PlanDialog placed={placed} key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}

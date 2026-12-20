@@ -22,10 +22,14 @@ export type ReturnResult =
 
 /** Never throws. `dueAt` null sends no deadline. */
 export async function returnWorkForRevision(
-  documentId: string, comment: string, dueAt: string | null, call?: Api,
+  documentId: string, comment: string, dueAt: string | null, expectedSubmissionId: string, call?: Api,
 ): Promise<ReturnResult> {
   try {
-    const body = dueAt === null ? { comment } : { comment, revisionDueAt: dueAt };
+    // Do not let an omitted target downgrade a single return to the legacy unbound request.
+    if (!expectedSubmissionId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(expectedSubmissionId)) {
+      return { kind: "conflict" };
+    }
+    const body = { expectedSubmissionId, comment, ...(dueAt === null ? {} : { revisionDueAt: dueAt }) };
     const result = await (call ?? createApi())("work.return-for-revision.post", { params: { documentId }, query: undefined, body });
     if (!result.ok) {
       if (result.status === 401) return { kind: "session-expired" };
@@ -41,8 +45,8 @@ export async function returnWorkForRevision(
 }
 
 /** The HTTP status a dialog `post` reads: 200 only for a confirmed return, null when nothing is known. */
-export async function returnStatus(documentId: string, comment: string, dueAt: string | null, call?: Api): Promise<number | null> {
-  const result = await returnWorkForRevision(documentId, comment, dueAt, call);
+export async function returnStatus(documentId: string, comment: string, dueAt: string | null, expectedSubmissionId: string, call?: Api): Promise<number | null> {
+  const result = await returnWorkForRevision(documentId, comment, dueAt, expectedSubmissionId, call);
   switch (result.kind) {
     case "returned": return 200;
     case "session-expired": return 401;

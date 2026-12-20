@@ -59,18 +59,19 @@ type Group = [title: string, icon: keyof typeof icons, entries: Entry[]];
 
 // Only commands with a real destination in this work. The server still decides which actions are available there.
 function directory(work: string, submitted: boolean, version?: number): Group[] {
+  const onlySubmitted = (entry: Entry): Entry[] => submitted ? [entry] : [];
   const versions: Entry = ["Usporedba verzija", "compare", { href: work + "/usporedba" }, "dvije verzije"];
   const receipt: Entry = ["Potvrda predaje", "check", { href: work + "/predaja" }];
   return [
     ["Tekst i argumenti", "list", [
-      ...(submitted ? [versions] : []),
+      ...onlySubmitted(versions),
       ["Od zadnjeg pregleda", "history", "changes", "promjene izmjene"],
       ["Pronađi u radu", "search", "search", "traži tekst"],
     ]],
     ["Istraživanje", "book", [
       ["Izvori i literatura", "book", "sources", "citati dokazi bibliografija"],
-      ["Podrijetlo teksta", "graph", { href: reviewPath(work, "podrijetlo") }, "karta"],
-      ["Izjava", "file", { href: reviewPath(work, "izjava") }],
+      ...onlySubmitted(["Podrijetlo teksta", "graph", { href: reviewPath(work, "podrijetlo") }, "karta"]),
+      ...onlySubmitted(["Izjava", "file", { href: reviewPath(work, "izjava") }]),
     ]],
     ["Pregled", "check", [
       ["Komentari i prijedlozi", "talk", "comments", "odgovori"],
@@ -82,13 +83,13 @@ function directory(work: string, submitted: boolean, version?: number): Group[] 
       ["Čitaj naglas", "book", "voice", "čitanje glas brzina odlomak"],
       ["Prikaz", "theme", "appearance", "tema izgled papir veličina"],
       ["Razvoj rada", "graph", "timeline", "sesije vrijeme povijest"],
-      ["Pregled rada", "desk", { href: reviewPath(work, "tekst") }, "izvoz"],
+      ...onlySubmitted(["Pregled rada", "desk", { href: reviewPath(work, "tekst") }, "izvoz"]),
     ]],
     ["Obrana", "cap", [
       ["Priprema za razgovor", "talk", { href: work + "/priprema-razgovora" }, "pitanja"],
       ["Konzultacije", "people", { href: work + "/konzultacije" }, "zapisnici"],
       ["Mentorstvo", "book", "mentor", "etape poruke"],
-      ...(submitted ? [receipt] : []),
+      ...onlySubmitted(receipt),
     ]],
   ];
 }

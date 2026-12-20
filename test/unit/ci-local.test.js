@@ -14,7 +14,7 @@ const running = (w, files) => plan(w, decide(w, files)).filter((j) => j.on).map(
 // Isolated changes must select the same required jobs locally and in CI.
 const cases = [
   [['docs/x.md'], 'changes'],
-  [['src/components/editor/a.tsx'], 'app,build,changes,test,ui'],
+  [['src/components/editor/a.tsx'], 'app,build,changes,sistem,test,ui'],
   [['catalog/src/a.ts'], 'changes,ui,ui-baselines'],
   [['src/client/api.ts'], 'app,build,changes,sistem,ui'],
   [['e2e/contracts/canonical-server.test.ts'], 'build,changes,sistem,test'],

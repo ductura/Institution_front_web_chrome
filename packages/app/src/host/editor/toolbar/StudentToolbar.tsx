@@ -47,7 +47,7 @@ import { messagesHr as t } from "@/lib/i18n/messages.hr";
 import { useStudentToast } from "../../student/toast/StudentToasts";
 import { formulaToolsOf, useAssignmentTools, useFormulaHost } from "../formula/FormulaHost";
 import { formulaHostHr } from "../formula/messages.hr";
-import { mentorViewHr, toggleMentorView } from "../../../../../../src/components/editor/experience/mentor-view.ts";
+import { mentorViewHr } from "../../../../../../src/components/editor/experience/mentor-view.ts";
 import { useCodeBlockHost } from "../code-block/CodeBlockHost";
 import { useRichBlocks } from "../rich-blocks/RichBlocksHost";
 import { codeBlockHr } from "../code-block/messages.hr";
@@ -474,11 +474,11 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   const [recent, setRecent] = useState<string[]>(() => readRecent());
   // ED-133: "List podijeljen na stranice", in the faculty's page format.
   // ED-PAPIR-WORD: the A4 page as in Word is the default and what pages come back to.
-  const [pageView, setPageView] = useState<PageView>("a4");
+  const [pageView, setPageView] = useState<PageView>("paper");
   useEffect(() => { setPageView(readPageView()); return watchPageView(setPageView); }, []);
   const paged = pageView !== "continuous";
   const writingView = useWritingView(editor, paged);
-  const togglePages = () => { keepPageView(paged ? "continuous" : "a4"); toast(paged ? pagedHr.off : pagedHr.on); };
+  const togglePages = () => { keepPageView(paged ? "continuous" : "paper"); toast(paged ? pagedHr.off : pagedHr.on); };
   const toggleA4 = () => { keepPageView(pageView === "a4" ? "paper" : "a4"); toast(pageView === "a4" ? pagedHr.on : pagedHr.printOn); };
   // "Procjena stranica u rubu" is an item of Prikaz in the prototype (toolbar2.js 124), not a menu of its own.
   useDialogRequest("lekta", () => setDialog("lekta"), !!editor && !!assignmentId && !readingMode?.active);
@@ -768,8 +768,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "viewDiff", label: toolbarBehaviourHr.viewDiff, disabled: !editor || !documentId },
     { id: "viewHistory", label: toolbarBehaviourHr.viewHistory },
     ...(["stats", "timer", "notes"] as const).filter((name) => dialogOffered(name)).map((name) => ({ id: `dialog:${name}`, label: dialogsBHr[name].title })),
-    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; the mentor's view is here (ED-MENTOR-POGLED).
-    { id: "viewMentor", label: mentorViewHr.off },
+    // ED-TRAKA-GORE (Daniel 12. 12.): the one top bar has no view switch; open mentor comments here.
+    { id: "viewMentor", label: mentorViewHr.comments },
     { id: "viewPrint", label: t.toolbar.exportItems.print },
     { id: "draftStructure", label: "Nacrt rada" },
     { id: "citationSettings", label: workPartsMessages.citationTitle },
@@ -908,8 +908,8 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "spellNext") { const c = activeSpelling(); if (c && editor && !editor.isDestroyed) toast(goToNext(editor, c)); }
         else if (id === "viewHistory") requestWorkHistory();
         else if (id.startsWith("dialog:")) requestDialog(id.slice(7) as "stats" | "timer" | "notes");
-        // ED-MENTOR-POGLED: the same switch as the top bar's "Mentor", on this page.
-        else if (id === "viewMentor") toggleMentorView();
+        // ED-MENTOR-POGLED: the same Mentor action as the draft top bar.
+        else if (id === "viewMentor") requestPanel("comments");
         else if (id === "viewShortcuts") requestShortcutList();
         else if (id === "viewShape") requestDialog("shape");
         else if (id === "viewFirstLines") { requestPanel("review"); requestPregledView("nacrt"); }

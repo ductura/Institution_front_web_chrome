@@ -210,8 +210,6 @@ for (const theme of ["dark", "light"] as const) {
   test(`sample manuscript is the new and started work standard (${theme})`, async ({ page }, info) => {
     test.setTimeout(120_000);
     await keepTheme(page, theme);
-    // ED-PAPIR-WORD: the A4 page is the default view; the sample's sheet is the paper view ("2", the earlier default), which this compares.
-    await page.addInitScript(() => localStorage.setItem("ductura:editor:paged", "2"));
     const calls = await institution(page, "not_started");
     await sample(page, theme);
     const reference = new Map<number, Measures>();
@@ -273,10 +271,42 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
+for (const width of [1440, 320]) {
+  const phone = width === 320;
+  test.describe(`submitted at ${width} px`, () => {
+    test.use({ hasTouch: phone, viewport: { width, height: 844 } });
+    test("the mentor preview opens and closes on the same immutable submitted revision", async ({ page }) => {
+      const calls = await institution(page, "submitted");
+      await page.goto(PATH);
+      const editor = page.locator("[data-submitted-editor] .ProseMirror");
+      await expect(editor).toContainText(PARAGRAPH, { timeout: 20_000 });
+      const mentor = page.locator("button[data-mentor-switch]");
+      await expect(mentor).toHaveAttribute("aria-pressed", "false");
+      for (const pressed of ["true", "false"]) {
+        await expect(mentor).toBeInViewport({ ratio: 0.99 });
+        if (phone) await mentor.tap(); else await mentor.click();
+        await expect(mentor).toHaveAttribute("aria-pressed", pressed);
+        if (phone && pressed === "true") {
+          const sheet = page.locator('dialog[data-drawer-side="right"]');
+          await expect(sheet).toBeVisible();
+          await sheet.locator('[data-student-dock="sheet"] [data-dock="write"]').tap();
+          await expect(sheet).toBeHidden();
+        }
+        await expect(editor).toHaveAttribute("contenteditable", "false");
+        await expect(editor).toContainText(PARAGRAPH);
+        await expect(page).toHaveURL(new RegExp(`${PATH}$`));
+      }
+      expect([...new Set(calls.versions)]).toEqual([VERSION_PATH]);
+      expect(calls.writes).toEqual([]);
+    });
+  });
+}
+
 test("numbered paper keeps the introduction and its first paragraph together on desktop and phone", async ({ page }, info) => {
   test.setTimeout(120_000);
   await institution(page, "in_progress");
   await page.addInitScript(() => {
+    localStorage.setItem("ductura:editor:paged", "1");
     localStorage.setItem("ductura.theme", "dark");
     localStorage.setItem("ductus.sheetTheme", "light");
   });
