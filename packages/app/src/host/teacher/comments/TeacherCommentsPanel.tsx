@@ -30,6 +30,7 @@ import { workFrameMessages as frame } from "../n06/messages.hr";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
+import { useRegion } from "../../settings/region/use-region";
 import { entryWho, revisionLabel, threadKind, threadTitle } from "./model";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
 
@@ -65,6 +66,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
+  const region = useRegion("hr");
   const { thread, range, pending } = placed;
   const revision = revisionLabel(thread.revision);
   const plan = useContext(PlanContext);
@@ -138,7 +140,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
           if (range) onShow(range);
         },
       }}
-      menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}</p>}
+      menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0], region)}</>}</p>}
       below={!readOnly && thread.state !== "resolved" && (
         <form className={studio.replyForm} hidden={!writing} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
           <TextArea ref={replyInput} rows={3} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
@@ -184,7 +186,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
       )}
       {thread.comments.slice(0, 1).map((entry) => (
         <p key={entry.id} className={studio.feedback}>
-          <span className={entry.isOwn ? studio.sr : undefined}>{entryWho(entry)}</span>{" "}
+          <span className={entry.isOwn ? studio.sr : undefined}>{entryWho(entry, region)}</span>{" "}
           {entry.body}
         </p>
       ))}
@@ -218,7 +220,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
       </button>}
       {active && replies.map((entry) => (
         <p key={entry.id} className={studio.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
+          <span className={styles.muted}>{entryWho(entry, region)}</span>{" "}
           {entry.body}
         </p>
       ))}

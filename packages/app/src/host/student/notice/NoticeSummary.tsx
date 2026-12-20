@@ -15,7 +15,7 @@ const never = () => () => {};
 export default function NoticeSummary({ view }: { view: SummaryInput }) {
   const region = useRegion("hr");
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  const lines = summaryLines(view, (iso) => (inBrowser ? region.dateTime(iso) : "…"));
+  const lines = summaryLines(view, (iso) => (inBrowser ? region.deadline(iso) : "…"));
   return (
     <Card title={summaryText.heading} level={2}>
       {/* Daniel 18. 12.: rows under a rule, no dashes; "Rok: …" shows its label in its own column. */}

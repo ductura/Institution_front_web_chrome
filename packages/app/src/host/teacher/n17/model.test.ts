@@ -11,7 +11,7 @@ describe("N-17 model", () => {
     expect(stateText({ ...rows[2]!, phase: undefined })).toBe("nije predano");
   });
   it("uses nema / da / ne and the record in words", () => {
-    expect(rows.map(timeText)[1]).toBe("nema");
+    expect(rows.map((r) => timeText(r))[1]).toBe("nema");
     expect(afterDeadlineText(rows[0]!)).toBe("ne");
     expect(afterDeadlineText({ ...rows[0]!, afterDeadline: true })).toBe("da");
     expect(afterDeadlineText(rows[1]!)).toBe("nema");

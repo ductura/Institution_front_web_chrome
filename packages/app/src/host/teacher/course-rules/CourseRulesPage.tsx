@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { signInHref } from "@/client/api";
 import { appHref } from "@/components/shell/nav";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import fields from "../../shared/form/form-fields.module.css";
 import { PageHead, TeacherPage, type TeacherRead } from "../shell/TeacherPage";
@@ -53,6 +53,7 @@ const unitOptions = [{ value: "points", label: t.unit.points }, { value: "percen
 function RulesForm({ courseId, loaded, port, showSignedOut }: {
   courseId: string; loaded: Loaded; port: CourseRulesPort; showSignedOut: () => void;
 }) {
+  const region = useRegion("hr");
   const [rules, setRules] = useState<PassingRules | null>(loaded.rules);
   const [draft, setDraft] = useState<RulesDraft>(() => draftOf(loaded.rules));
   const [errors, setErrors] = useState<Errors>({});
@@ -108,7 +109,7 @@ function RulesForm({ courseId, loaded, port, showSignedOut }: {
   const failed = outcome !== null && outcome.kind !== "saved";
   return <form onSubmit={submit} noValidate className={fields.fields}>
     {rules === null ? <p role="status" className={fields.message}>{t.noRules}</p>
-      : rules.enteredByRole !== null && <p className={fields.message}>{t.enteredBy(rules.enteredByRole, rules.enteredAt === null ? null : formatDateTimeHr(rules.enteredAt))}</p>}
+      : rules.enteredByRole !== null && <p className={fields.message}>{t.enteredBy(rules.enteredByRole, rules.enteredAt === null ? null : region.dateTime(rules.enteredAt))}</p>}
 
     <Card level={2} title={t.elements.heading}><fieldset disabled={busy} className={`${fields.group} ${fields.fields}`}>
       <legend>{t.elements.heading}</legend>
