@@ -190,4 +190,20 @@ describe("PracticeJournalPage in the browser", () => {
     await render(call);
     expect(signIn).toHaveBeenCalledWith("/aplikacija/student/dnevnik-prakse");
   });
+
+  it("copies yesterday's entry into the form without saving, and offers no copy when yesterday has none", async () => {
+    const yest = { ...ENTRY, entryId: "e2", date: "2026-04-14", hours: 1.5, text: "Jučerašnji ogledni zapis.", createdAt: "2026-04-14T10:00:00Z" };
+    let d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [ENTRY, yest], signoffs: [] }), "practice.entries.post": () => ok({ entryId: "n" }, 201) });
+    await render(d.call);
+    const copy = [...host.querySelectorAll("button")].find((b) => b.textContent === t.copyYesterday)!;
+    expect(copy).toBeDefined();
+    await act(async () => { copy.click(); });
+    expect((host.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Jučerašnji ogledni zapis.");
+    expect((host.querySelector("input[type=date]") as HTMLInputElement).value).toBe("2026-04-15");
+    expect(text()).toContain(t.copied);
+    expect(d.calls.some((c) => c.id === "practice.entries.post")).toBe(false);
+    d = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }) });
+    await render(d.call);
+    expect([...host.querySelectorAll("button")].some((b) => b.textContent === t.copyYesterday)).toBe(false);
+  });
 });
