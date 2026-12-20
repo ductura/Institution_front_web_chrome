@@ -151,6 +151,14 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     }
     if (both) {
       const field = card.getByRole("textbox", { name: studentText.replyLabel });
+      // A broken connection must keep the original draft and leave retry to the student.
+      await student.route("**/api/v1/comments/reply", route => route.abort("connectionreset"), { times: 1 });
+      await card.getByRole("button", { name: studentText.send, exact: true }).tap();
+      await expect(card.locator("[data-reply-recovery]")).toContainText(studentText.replyUnconfirmed);
+      await expect(field).toHaveValue(answer);
+      await expect(field).toBeFocused();
+      await card.locator("[data-reply-recovery]").getByRole("button").tap();
+      await expect(field).toHaveValue(answer);
       await field.press("Escape");
       await expect(card.locator('[data-reply-draft="reply"]')).toBeVisible();
       await student.locator('[data-student-dock="sheet"] [data-dock="write"]').click();
