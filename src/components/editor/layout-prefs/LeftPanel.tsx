@@ -14,6 +14,7 @@ import { filterHeadings } from "../../../../packages/app/src/host/editor/assist/
 import { CopyTocButton } from "../../../../packages/app/src/host/editor/toc/CopyTocButton";
 import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "../../../../packages/app/src/host/editor/shell/outline-only";
 import { requestChapterMenu, startWizardEvent } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
+import { menuFocusTarget } from "../../../../packages/app/src/host/editor/left/chapter-menu-keys";
 import { ChapterLength } from "../../../../packages/app/src/host/editor/chapter-length/ChapterLength";
 import { chapterWords } from "../../../../packages/app/src/host/editor/left/word-counts";
 import { useChapterTargets } from "../../../../packages/app/src/host/editor/chapter-length/use-chapter-targets";
@@ -318,17 +319,52 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   const searching = query.trim() !== "";
   const anyOpen = !searching && withKids.size > 0 && !allFolded;
   const rows = visibleHeadings(data.headings.filter(({ level }) => level !== 1), searching ? () => false : isFolded);
-  const matching = !searching ? null : new Set(filterHeadings(data.headings.filter(({ level }) => level !== 1).map((heading, index, all) => {
-    const parentHeading = heading.level === 3 ? all.slice(0, index).findLast(({ level }) => level === 2) : undefined;
-    return { id: headingKey(heading), title: heading.title, parentId: parentHeading ? headingKey(parentHeading) : null };
-  }), query).map(({ id }) => id));
-  const shownRows = matching === null ? rows : rows.filter((heading) => matching.has(headingKey(heading)));
+  // Match once per search, keeping the previous top-level heading as the parent
+  // instead of slicing the entire prefix for every subheading of a long work.
+  let parentId: string | null = null;
+  const hits = searching ? filterHeadings(rows.map((heading) => {
+    const id = headingKey(heading);
+    if (heading.level === 2) parentId = id;
+    return { id, heading, title: heading.title, number: heading.number, parentId: heading.level === 3 ? parentId : null };
+  }), query, "matches") : [];
+  const visible = new Set(hits.flatMap((h) => h.parentId ? [h.id, h.parentId] : [h.id]));
+  const shownRows = !searching ? rows : rows.filter((heading) => visible.has(headingKey(heading)));
+  const [picked, setPicked] = useState(0);
+  const total = hits.length;
+  const at = picked < total ? picked : 0;
+  const choice = hits[at];
+  const changeQuery = (text: string) => { setPicked(0); setQuery(text); };
   // STUD-2 (package `.subhead`): "Sadržaj rada", then quiet icons: the search (it opens "Traži naslov"), ≡ (only the headings),
   // ⧉ (copy the contents) and fold all. ED-RASPORED: the same head and list in every layout; b and c differ only under the list.
   const [findOpen, setFindOpen] = useState(false);
   const [worksOpen, setWorksOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const showFind = findOpen || searching;
+  const dismissFind = () => { changeQuery(""); setFindOpen(false); };
+  const searchKey = (event: KeyboardEvent<HTMLElement>) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.closest("[data-rail-tools]") ||
+        event.defaultPrevented || event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (searching) changeQuery("");
+      else {
+        dismissFind();
+        event.currentTarget.querySelector<HTMLButtonElement>("[data-head-icon=find]")?.focus();
+      }
+      return;
+    }
+    if (!choice || !["Enter", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === "Enter") {
+      dismissFind();
+      go(choice.heading);
+    } else {
+      setPicked(menuFocusTarget(event.key, at, total) ?? at);
+    }
+  };
   const foldName = allFolded ? t.expandAll : t.collapseAll;
   const workTitle = sections.workTitle?.trim() ?? "";
   // STUD-2 (package): the column has no line with the work's name. "Sadržaj rada" itself takes the reader to the
@@ -340,7 +376,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
       ? <Button tone="quiet" className="outline__top" title={leftHr.tools.toTop(topName)} onClick={toTop}>{t.structureHeading}</Button>
       : t.structureHeading}</h2>
       {sections.railTools && <Button tone="quiet" className="outline__mini" data-head-icon="find" aria-pressed={showFind}
-        aria-label={assistHr.jump.searchLabel} title={assistHr.jump.searchLabel} onClick={() => setFindOpen(!showFind)}>
+        aria-label={assistHr.jump.searchLabel} title={assistHr.jump.searchLabel} onClick={() => showFind ? dismissFind() : setFindOpen(true)}>
         <span aria-hidden="true" /></Button>}
       <Button tone="quiet" className="outline__mini" aria-pressed={outlineOn} title={t.outlineOnlyTitle} aria-label={t.outlineOnly}
         onClick={() => setOutlineOnly(!outlineOn)}><span aria-hidden="true">≡</span></Button>
@@ -360,7 +396,11 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
       onJump();
       requestAnimationFrame(() => { if (!editor.isDestroyed) editor.chain().focus().scrollIntoView().run(); });
     }} />}
-    {showFind && sections.railTools?.({ query, onQuery: setQuery })}
+    {showFind && sections.railTools?.({ query, onQuery: changeQuery })}
+    {choice && <div role="status" data-heading-match="">
+      <span>{assistHr.jump.selected(at + 1, total, headingLabel(choice.heading))}</span>
+      <small>{assistHr.jump.keys}</small>
+    </div>}
   </>;
   const goTop = () => {
     if (!editor || editor.isDestroyed) return;
@@ -407,7 +447,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   </>;
   const list = <>
     {data.headings.length === 0 ? noHeads
-      : searching && shownRows.length === 0 ? <p className="rail-empty">{assistHr.jump.none}</p>
+      : searching && shownRows.length === 0 ? <p className="rail-empty" role="status">{assistHr.jump.none}</p>
       : <ol className="outline">
         {shownRows.map((heading) => {
           const words = wordsByPosition.get(heading.pos);
@@ -446,7 +486,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
       <span>{leftHr.tools.literature}</span>
     </Button>}
   </>;
-  const outline = <nav aria-label={messagesHr.outline.label}>{railHead}{list}</nav>;
+  const outline = <nav aria-label={messagesHr.outline.label} onKeyDownCapture={searchKey}>{railHead}{list}</nav>;
   // STUD-2 (package `.leftRows`): "Pronađi alat" opens the palette (only where a host offers it, not in a read-only view).
   const findRow = editor && canFind && <Button tone="quiet" className="rtool" data-rail-row="find" aria-keyshortcuts="Control+K" onClick={() => requestDialog("palette")}>
     <span>{leftHr.tools.find}</span><kbd aria-hidden="true">{leftHr.tools.findKeys}</kbd>

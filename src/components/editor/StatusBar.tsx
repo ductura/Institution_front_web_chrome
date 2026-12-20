@@ -333,7 +333,10 @@ function PackageBar({ words: count, chip, said, zoom, profile, afterSave, traili
       {scope === null ? null : <span className={packageStyles.scope}>{scope}</span>}
       <span className={packageStyles.grow} />
       <span className={packageStyles.right}>{zoom}</span>
-      <div className={packageStyles.more} ref={root}>
+      <div className={packageStyles.more} ref={root} onBlur={(event) => {
+        // A page jump deliberately moves focus to the reading surface, outside the status menu.
+        if (event.relatedTarget instanceof Element && event.relatedTarget.hasAttribute("data-work-scroll")) setOpen(false);
+      }}>
         <button type="button" className={packageStyles.moreButton} aria-haspopup="true" aria-expanded={open} aria-label={MORE} title={MORE} onClick={() => setOpen(!open)}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
         </button>
