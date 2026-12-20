@@ -1034,6 +1034,13 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
     await page.setViewportSize({ width, height });
     if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
+    // Resizing changes the sheet before the pagination pass updates its gaps.
+    // Wait for that pass before positioning the page for either screenshot.
+    await expect.poll(() => editor.evaluate((el) => {
+      const sheet = el.closest("article");
+      return sheet !== null && sheet.clientWidth > 0 &&
+        sheet.style.getPropertyValue("--pg-w") === `${sheet.clientWidth}px`;
+    })).toBe(true);
     await page.locator("main:has(> .sheet)").evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: `test-results/student-editor-preview/naslov-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
     const paragraph = editor.getByText("Kako zajednički vrt", { exact: false }).last();

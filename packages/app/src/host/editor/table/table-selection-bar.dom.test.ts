@@ -65,6 +65,16 @@ describe("TableSelectionBar (C-60)", () => {
     expect(rowsNow()).toEqual([["", "b"], ["", ""], ["", "d"]].slice(1));
   });
 
+  it("inserts above and to the left of the selected cell", async () => {
+    await render(4);
+    await select();
+    const cell = editor!.view.dom.querySelectorAll("td, th")[3]!;
+    await act(async () => { cell.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await press("Umetni redak iznad");
+    await press("Umetni stupac lijevo");
+    expect(rowsNow()).toEqual([["a", "", "b"], ["", "", ""], ["c", "", "d"]]);
+  });
+
   it("chooses the clicked cell, toggles the header and merges a shift-selected rectangle", async () => {
     await render(4, [["a", "b"], ["", "d"]]);
     await select();

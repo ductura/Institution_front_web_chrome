@@ -4,12 +4,12 @@
 // odlomka, and the toolbar's Marker menu. Every item is on only in a v4 work that can be written in; otherwise it stays
 // in the menu, grey, with the reason. Nothing here stores anything: the document goes through the work's own save.
 import type { Editor } from "@tiptap/core";
-import { Button } from "@ductura/ui";
+import { Button, Dialog } from "@ductura/ui";
 import { useCallback, useState, type ReactNode } from "react";
 
 import { MarkerPalette } from "../../../../../../src/components/editor/addons/MarkerPalette.tsx";
 import { TableDialog, type TableValue } from "./TableDialog.tsx";
-import { blocksAvailability, DEFAULT_TABLE, insertPageBreakAfter, insertTable, insertVariant, markerAvailable, paintMarker, selectedTable } from "./insert-blocks-model.ts";
+import { nearbyBreak, removeManualBreak, type ManualBreak, blocksAvailability, DEFAULT_TABLE, insertPageBreakAfter, insertTable, insertVariant, markerAvailable, paintMarker, selectedTable } from "./insert-blocks-model.ts";
 import { insertBlocksHr as t } from "./messages.hr.ts";
 
 export type InsertBlockItem = { id: string; label: string; disabled: boolean; hint?: string };
@@ -28,6 +28,7 @@ export type InsertBlocksApi = {
 export function useInsertBlocks(editor: Editor | null, schemaVersion: number | undefined, toast: (text: string) => void): InsertBlocksApi {
   const availability = blocksAvailability(editor, schemaVersion);
   const [table, setTable] = useState<{ initial: TableValue; editing: boolean } | null>(null);
+  const [page, setPage] = useState<(ManualBreak & { selection: Editor["state"]["selection"] }) | null>(null);
   const [markerOpen, setMarkerOpen] = useState(false);
   const off = availability.enabled ? {} : { disabled: true, hint: availability.reason };
   const editingTable = availability.enabled && selectedTable(editor) !== null;
@@ -49,7 +50,9 @@ export function useInsertBlocks(editor: Editor | null, schemaVersion: number | u
           ...(own.merges ? { merges: own.merges as never } : {}), ...(own.title ? { title: own.title as string } : {}), ...(own.source ? { source: own.source as string } : {}) } }
         : { editing: false, initial: { ...structuredClone(DEFAULT_TABLE), header: true, stripes: false, landscape: false } as TableValue });
     } else if (id === "pageBreak") {
-      if (insertPageBreakAfter(editor)) toast(t.pageBreakDone);
+      const target = nearbyBreak(editor);
+      if (target) setPage({ ...target, selection: editor.state.selection });
+      else if (insertPageBreakAfter(editor)) toast(t.pageBreakDone);
     } else if (insertVariant(editor)) toast(t.variantDone);
     else toast(t.variantNeedsText);
     return true;
@@ -61,7 +64,25 @@ export function useInsertBlocks(editor: Editor | null, schemaVersion: number | u
     if (done) setTable(null);
     return done;
   };
-  const dialog = table ? <TableDialog initial={table.initial} editing={table.editing} onApply={apply} onClose={() => setTable(null)} /> : null;
+  const finishBreak = (remove: boolean) => {
+    setPage(null);
+    if (!page || !editor || !blocksAvailability(editor, schemaVersion).enabled ||
+        page.doc !== editor.state.doc || !page.selection.eq(editor.state.selection)) {
+      toast(t.breakChanged);
+      return;
+    }
+    const done = remove ? removeManualBreak(editor, page) : insertPageBreakAfter(editor, page);
+    toast(done ? (remove ? t.breakRemoved : t.pageBreakDone) : t.breakChanged);
+  };
+  const dialog = page ? (
+    <Dialog open sheet title={t.pageBreak} onClose={() => setPage(null)} actions={<>
+      <Button tone="quiet" onClick={() => setPage(null)}>{t.cancel}</Button>
+      <Button tone="quiet" onClick={() => finishBreak(false)}>{t.breakAdd}</Button>
+      <Button onClick={() => finishBreak(true)}>{t.breakRemove}</Button>
+    </>}>
+      <p>{page.at === page.selection.from ? t.breakSelected : page.at < page.selection.from ? t.breakBefore : t.breakAfter}</p>
+    </Dialog>
+  ) : table ? <TableDialog initial={table.initial} editing={table.editing} onApply={apply} onClose={() => setTable(null)} /> : null;
 
   const can = markerAvailable(editor, schemaVersion);
   const pick = (value: string | null) => {

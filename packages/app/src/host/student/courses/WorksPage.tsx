@@ -18,6 +18,7 @@ import { useHost } from "../../context";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
+import { revisionView, useCourseRevisions } from "./useCourseRevisions";
 import { readCourses, type CoursesCall } from "./read";
 import { courseSlot } from "../home/desk";
 import { NumbersStatus, NumbersStrip, useMyNumbers } from "../my-numbers/MyNumbers";
@@ -59,7 +60,10 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   }, [attempt]);
   const here = appHref(base, "/student/moji-radovi");
   const ready = read !== null && read.kind === "ready";
-  const items = ready ? worksOf(read.courses, read.states) : [];
+  const revisions = useCourseRevisions(read);
+  // Project once, before filtering, folding overdue work and sorting by deadline.
+  const view = ready ? revisionView(read.courses, read.states, revisions) : null;
+  const items = view ? worksOf(view.courses, view.states) : [];
   const extensions = useExtensions(read);
   const kindOf = (item: (typeof items)[number]) => rowKind(item.noticeFirst, item.state);
   const now = new Date();
@@ -96,7 +100,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       </>
     );
     return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
-      extension={extensions.get(item.assignmentId) ?? null} foot={foot} />;
+      submitted={submitted} revision={revisions.get(item.assignmentId)} extension={extensions.get(item.assignmentId) ?? null} foot={foot} />;
   };
   return (
     <Frame title={w.title} lede={null} align="start">

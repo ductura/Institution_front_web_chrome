@@ -102,6 +102,27 @@ describe("document v5 capture and replay", () => {
     expect(JSON.parse(new TextDecoder().decode(built.document))).toEqual(final.ok && final.doc);
   });
 
+  it.each(["bulletItem", "orderedItem"])("Enter at the start keeps the original nested %s and its id", async (type) => {
+    const { replayed } = await run((editor, state, record) => {
+      record(state().tr.insertText("Prvi", 1));
+      record(state().tr.setBlockType(1, 1, state().schema.nodes[type]!, { level: 2 }));
+      selectIn(editor, 0);
+      const original = state().doc.child(0);
+      expect(listItemEnterV5(editor)).toBe(true);
+      expect(state().doc.child(0).type.name).toBe(type);
+      expect(state().doc.child(0).attrs.level).toBe(2);
+      expect(state().doc.child(0).attrs.nodeId).not.toBe(original.attrs.nodeId);
+      expect(state().doc.child(1).eq(original)).toBe(true);
+      selectIn(editor, 0);
+      expect(listItemEnterV5(editor)).toBe(true);
+      expect(state().doc.child(0).attrs.level).toBe(1);
+      expect(editor.commands.undo()).toBe(true);
+      expect(state().doc.child(0).attrs.level).toBe(2);
+      expect(state().doc.child(1).eq(original)).toBe(true);
+    });
+    expect(replayed).toMatchObject({ ok: true });
+  });
+
   it("replays alignment, indent and strike", async () => {
     const { built, replayed } = await run((_editor, state, record) => {
       record(state().tr.insertText("Ogledni tekst", 1));

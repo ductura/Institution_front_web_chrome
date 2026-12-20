@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, CalmGroup, CalmRow, CalmRows, PageFrame, PageState, SearchField, Select, TextField } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
@@ -16,6 +16,7 @@ import { momentHr } from "../n12/model";
 import type { DeadlineExtension } from "../../../../../../src/client/deadline-extensions";
 import { currentDeadline, deadlinePassed, QUICK_DAYS, shiftDeadline, detailText, existingExtensionText, filterByStudent, studentSeesText, leadText, loadN13, noteOf, reasonOptions, recordN13, submissionWarning, unavailablePort, whoText, type N13Port, type N13Read, type Note } from "./model";
 import { n13Messages as text } from "./messages.hr";
+import styles from "./deadline-extension-layout.module.css";
 import { RequestsInbox } from "./Requests";
 import { changesLists, decisionNote, type RequestsRead } from "./requests-api";
 
@@ -82,6 +83,9 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const { base } = useHost();
   const [read, setRead] = useState<N13Read | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const formId = useId();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
   const [scope, setScope] = useState<"one" | "all">("one");
   const [studentId, setStudentId] = useState("");
   const [dueLocal, setDueLocal] = useState("");
@@ -117,21 +121,25 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const students = data?.students ?? null;
   const canPickOne = students !== null && students.length > 0;
   const effective = canPickOne ? scope : "all";
+  // A refresh can restore the student list without firing a scope change.
+  const selectedReason = effective === "one" && reasonId === "all" ? "" : reasonId;
 
   async function submit() {
     if (busy) return;
     const dueAt = zagrebInstant(dueLocal);
-    if (dueAt === null || reasonId === "" || (effective === "one" && studentId === "")) {
+    if (dueAt === null || selectedReason === "" || (effective === "one" && studentId === "")) {
       setNote({ tone: "alert", bold: text.missing, rest: null });
       return;
     }
     setBusy(true);
     setNote(null);
-    const outcome = await recordN13(port, assignmentId, { scope: effective, studentId, dueAt, reasonId });
+    const outcome = await recordN13(port, assignmentId, { scope: effective, studentId, dueAt, reasonId: selectedReason });
     setBusy(false);
     if (outcome.kind === "session-expired") return goToSignIn(appHref(base, `/nastavnik/zadatak/${encodeURIComponent(assignmentId)}/produljenje`));
     setNote(noteOf(outcome, students));
     if (outcome.kind === "zabiljezeno") {
+      setExpanded(false);
+      toggle.current?.focus();
       setDueLocal("");
       setReasonId("");
       setAttempt((n) => n + 1);
@@ -157,6 +165,8 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   }
   const requestName = (id: string): string => (students ?? []).find((s) => s.studentId === id)?.name ?? text.unnamed;
 
+  const sharedDue = data === null ? null : currentDeadline(data.context, data.extensions, "all", "");
+  const context = data && sharedDue ? { ...data.context, dueAt: sharedDue } : data?.context;
   const quickBase = data === null ? null : currentDeadline(data.context, data.extensions, effective, studentId);
   const quickBaseText = quickBase === null ? null : momentHr(quickBase);
 
@@ -164,12 +174,12 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
   const warning = data === null ? null : submissionWarning(effective, studentId, students, data.submissions);
 
   return (
-    <PageFrame align="start" title={text.title} lede={data === null ? undefined : leadText(data.context)}>
+    <PageFrame align="start" title={text.title} lede={context && leadText(context)}>
       {(read === null || read.kind === "signedOut") && <PageState kind="loading" label={text.loading} />}
       {read?.kind === "unavailable" && <PageState kind="error" text={text.unavailable} retryLabel={text.retry} onRetry={() => setAttempt((n) => n + 1)} />}
       {data !== null && (
         <>
-          {deadlinePassed(data.context, Date.now()) && (
+          {context && deadlinePassed(context, Date.now()) && (
             <div className="banner" role="status">
               <p><b>{text.passedTitle}</b> {text.passedBody}</p>
               <p className="note">{text.exceptionNote}</p>
@@ -185,15 +195,18 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               <p><b>{requestNote.bold}</b>{requestNote.rest === null ? null : ` ${requestNote.rest}`}</p>
             </div>
           )}
-          <RequestsInbox read={requests} nameOf={requestName} decide={decide} onRetry={() => setAttempt((n) => n + 1)} disabled={busy} />
-          <section aria-label={text.formTitle}>
+          <div className={styles.toggle}>
+            <Button ref={toggle} aria-expanded={expanded} aria-controls={formId} disabled={busy}
+              onClick={() => setExpanded(!expanded)}>{expanded ? text.hideForm : text.formTitle}</Button>
+          </div>
+          <section id={formId} aria-label={text.formTitle} hidden={!expanded} className={styles.editor}>
             <CalmGroup foldable={false} headingLevel={2} heading={text.formTitle}>
               <fieldset className="plain">
                 <legend>{text.scope}</legend>
                 {canPickOne && (
-                  <label className="opt"><input type="radio" name="za" value="one" checked={effective === "one"} onChange={() => setScope("one")} /> {text.scopeOne}</label>
+                  <label className="opt"><input type="radio" name="za" value="one" checked={effective === "one"} onChange={() => { setScope("one"); if (reasonId === "all") setReasonId(""); }} /> {text.scopeOne}</label>
                 )}
-                <label className="opt"><input type="radio" name="za" value="all" checked={effective === "all"} onChange={() => { setScope("all"); if (reasonId === "all") setReasonId(""); }} /> {text.scopeAll(students === null ? null : students.length)}</label>
+                <label className="opt"><input type="radio" name="za" value="all" checked={effective === "all"} onChange={() => setScope("all")} /> {text.scopeAll(students === null ? null : students.length)}</label>
               </fieldset>
               {students === null && <p className="meta">{text.studentsUnavailable}</p>}
               {effective === "all" ? <p className="note">{text.allNote}</p> : (
@@ -206,7 +219,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
                 {quickBase === null || quickBaseText === null ? <p className="meta">{text.quickNone}</p> : (
                   <>
                     <p className="meta">{text.quickHint(quickBaseText)}</p>
-                    <div className="sb-acts">
+                    <div className={styles.quick}>
                       {QUICK_DAYS.map((days) => (
                         <Button key={days} tone="secondary" aria-label={text.quickStepLabel(days, quickBaseText)} disabled={busy || (effective === "one" && studentId === "")}
                           onClick={() => setDueLocal(shiftDeadline(quickBase, days) ?? "")}>{text.quickStep(days)}</Button>
@@ -219,7 +232,7 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
                 label={text.reason}
                 placeholder={text.reasonPlaceholder}
                 hint={text.reasonHint(effective === "all")}
-                value={reasonId}
+                value={selectedReason}
                 options={reasonOptions(effective)}
                 onChange={(e) => setReasonId(e.target.value)}
               />
@@ -229,6 +242,14 @@ export default function N13Extensions({ assignmentId, port = unavailablePort, re
               </div>
             </CalmGroup>
           </section>
+          <div className={styles.overview}>
+            <RequestsInbox read={requests} nameOf={requestName} decide={decide} onRetry={() => setAttempt((n) => n + 1)} disabled={busy} />
+            {sharedDue !== null && <div className={styles.deadline}>
+              <span>{text.sharedDeadline}</span>
+              <time dateTime={sharedDue}>{momentHr(sharedDue)}</time>
+              <p>{text.sharedNote}</p>
+            </div>}
+          </div>
           <section aria-label={text.listTitle}>
             <CalmGroup foldable={false} headingLevel={2} heading={text.listTitle}>
               {data.extensions === null ? (
