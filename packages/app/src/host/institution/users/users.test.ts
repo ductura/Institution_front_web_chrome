@@ -1,7 +1,7 @@
 // ADM-KOR-1: the users read and the search and role filter, over a stub transport and invented people.
 import { describe, expect, it, vi } from "vitest";
 
-import { filterUsers, hasNoRole, matchesSearch, normalizeSearch, pageCount, readInstitutionUsers, roleCounts, type InstitutionUser } from "./users";
+import { filterUsers, hasNoRole, matchesSearch, normalizeSearch, pageCount, readInstitutionUsers, ROLES, roleCounts, STATES, type InstitutionUser } from "./users";
 
 const BASE = "https://ductura.example.invalid";
 const id = (n: number) => `${String(n).repeat(8)}-1111-4111-8111-${String(n).repeat(12)}`;
@@ -78,6 +78,8 @@ describe("search and role filter", () => {
 
   it("counts roles and pages and flags users without a role", () => {
     expect(roleCounts(ALL)).toEqual({ admin: 1, network_engineer: 0, teacher: 1, student: 1 });
+    expect(Object.keys(roleCounts(ALL))).toEqual([...ROLES]);
+    expect(STATES).toEqual(["active", "pending", "left"]);
     expect(hasNoRole(NONE)).toBe(true);
     expect(hasNoRole(ANA)).toBe(false);
     expect([pageCount(0), pageCount(100), pageCount(101)]).toEqual([1, 1, 2]);
