@@ -100,7 +100,7 @@ describe("PR-12: „Sačuvaj potvrdu”", () => {
   it("one section with the PDF only: no package for the registrar, no portable record", async () => {
     const el = await render(screen());
     const save = el.querySelector("#sb-save")!;
-    expect(save.querySelector("h3")?.textContent).toBe(t.saveTitle);
+    expect(save.querySelector("h2")?.textContent).toBe(t.saveTitle);
     expect(save.textContent).toContain(t.saveLead);
     expect([...save.querySelectorAll("a")].map((a) => a.textContent)).toEqual([t.pdf]);
     expect(el.textContent).not.toMatch(/referad|Prenosivi zapis|ZIP/u);

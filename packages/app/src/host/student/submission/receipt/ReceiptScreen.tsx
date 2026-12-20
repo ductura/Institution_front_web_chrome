@@ -95,11 +95,12 @@ function SaveReceipt({ assignmentId, loadPdf }: { assignmentId: string; loadPdf:
     try { downloadBlob(outcome.blob, outcome.filename); } catch { setFailed(true); }
   };
   return (
-    <StepSection id="sb-save" label={t.saveTitle} heading>
+    <section className={layout.save} id="sb-save">
+      <h2>{t.saveTitle}</h2>
       <p className="note">{t.saveLead}</p>
       {failed && <p className="note" role="alert">{t.downloadFailed}</p>}
       <StepLink href="#potvrda" aria-disabled={busy || undefined} onClick={() => { if (!busy) void run(); }}>{busy ? t.pdfLoading : t.pdf}</StepLink>
-    </StepSection>
+    </section>
   );
 }
 
