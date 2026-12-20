@@ -213,7 +213,7 @@ function PlacementJournal({ placement, call, here, onChanged, today }: { placeme
   const throughValue = through ?? suggestedThrough(entries, signoffs);
   const preview = bulkPreview(entries, signoffs, throughValue);
   const missing = missingDays(placement, entries, throughValue, today);
-  const listed = missing.slice(0, MAX_LISTED_MISSING).map((d) => formatDateHr(d)).join(", ");
+  const listed = missing.slice(0, MAX_LISTED_MISSING).map((d) => region.date(d)).join(", ");
   const fieldError = (field: string) => (error?.field === field ? t.signErrors[error.error] : undefined);
 
   async function send(event: FormEvent) {
