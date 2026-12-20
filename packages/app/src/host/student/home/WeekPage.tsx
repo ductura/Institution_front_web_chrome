@@ -86,17 +86,17 @@ function usePlans(rows: readonly TaskRow[]) {
 }
 
 /** Mount the shared read only on demand. A required notice is always opened through its own page. */
-function Instructions({ row }: { row: TaskRow }) {
+function Instructions({ row, reveal }: { row: TaskRow; reveal: boolean }) {
   const details = useDetails(row.id, true);
   const text = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    if (details.kind !== "ready" || !text.current || window.innerWidth > 640) return;
+    if (!reveal || details.kind !== "ready" || !text.current || window.innerWidth > 640) return;
     const rect = text.current.getBoundingClientRect();
     // Reveal a newly opened, short preview only while its toggle is still in view.
     if (rect.top > 56 && rect.top < window.innerHeight + 10 && rect.height < window.innerHeight / 2) {
       text.current.parentElement?.scrollIntoView?.({ block: "nearest" });
     }
-  }, [details.kind]);
+  }, [details.kind, reveal]);
   if (details.kind !== "ready") return <p role="status">{details.kind === "loading" ? t.detailsLoading : t.detailsUnavailable}</p>;
   return <>
     <p ref={text}>{details.instructions ?? t.detailsNone}</p>
@@ -108,6 +108,8 @@ function TaskContext({ row, base, day, stepId, now }: { row: TaskRow; base: Base
   const id = useId();
   const key = JSON.stringify([day, row.id, stepId]);
   const [open, setOpen] = useReturnState("week:instructions:" + key, false);
+  // A restored disclosure should never move the calendar during focus or pointer preview.
+  const [reveal, setReveal] = useState(false);
   const clock = rowClock(row.dueAt, now);
   const passed = clock?.day === "Prošao" && row.kind !== "predano" && !row.unknown;
   const dueText = row.revision ? t.revisionDue : row.extended ? t.extendedDue : t.due;
@@ -133,11 +135,11 @@ function TaskContext({ row, base, day, stepId, now }: { row: TaskRow; base: Base
         )}
         {row.kind !== "obavijest" && (
           <button type="button" className={styles.instructionsToggle} aria-expanded={open} aria-controls={id}
-            aria-label={`${instructionsLabel} · ${row.title}`} onClick={() => setOpen(value => !value)}>{instructionsLabel}</button>
+            aria-label={`${instructionsLabel} · ${row.title}`} onClick={() => { setReveal(!open); setOpen(value => !value); }}>{instructionsLabel}</button>
         )}
       </div>
       <div id={id} className={styles.instructions} aria-live="polite" hidden={!open}>
-        {open && row.kind !== "obavijest" && <Instructions row={row} />}
+        {open && row.kind !== "obavijest" && <Instructions row={row} reveal={reveal} />}
       </div>
     </div>
   );
@@ -354,7 +356,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
               aria-label={`${weekdayName(day)}, ${longDay(day)} ${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.`}
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown Escape"
               aria-controls="month-agenda" tabIndex={day === cursorDay ? 0 : -1}
-              onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(day); }}
+              onPointerEnter={event => { if (event.pointerType === "mouse" && window.innerWidth > 640) setPreview(day); }}
               onFocus={() => setCursor(day)}
               onBlur={event => {
                 if (!grid.current?.contains(event.relatedTarget)) {

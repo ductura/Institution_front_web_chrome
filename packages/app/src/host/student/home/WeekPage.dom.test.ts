@@ -481,6 +481,21 @@ describe("phone calendar", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps a phone date and its agenda in sync when a mouse enters just before a tap", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    const host = await mount();
+    await click(button(host, "Kalendar"));
+    const date = host.querySelector('button[aria-label*="17. prosinca"]')!;
+    const agenda = host.querySelector("#month-agenda")!;
+    act(() => {
+      date.dispatchEvent(Object.assign(new Event("pointerover", { bubbles: true }), { pointerType: "mouse" }));
+    });
+    expect(agenda.textContent).not.toContain("Probni esej");
+    await click(date);
+    expect(date.getAttribute("aria-pressed")).toBe("true");
+    expect(agenda.textContent).toContain("Probni esej");
+  });
+
   it("uses a single horizontal touch for month changes without consuming taps, zoom, vertical scroll or edge navigation", async () => {
     vi.stubGlobal("innerWidth", 390);
     const host = await mount();
