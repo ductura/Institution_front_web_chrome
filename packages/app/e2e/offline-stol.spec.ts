@@ -22,6 +22,9 @@ const WORK = `/aplikacija/student/radni-prostor/${ID}`;
 
 // The worker is what opens the app without a network (the config blocks it for every other spec).
 test.use({ serviceWorkers: "allow" });
+// Avoid three simultaneous shell installs and editor reloads on one CI runner.
+// Each scenario retains its own context, time limit and independent retry.
+test.describe.configure({ mode: "default" });
 
 type Phase = "online" | "offline" | "back";
 

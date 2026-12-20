@@ -47,10 +47,6 @@ export function useCourseRevisionState(read: CoursesRead | null) {
   return { revisions, settled: returns !== null };
 }
 
-export function useCourseRevisions(read: CoursesRead | null): Returns {
-  return useCourseRevisionState(read).revisions;
-}
-
 // Project before computing the course's nearest deadline, progress and task actions.
 export function revisionView(courses: Course[], states: ReadonlyMap<string, WorkState> | null, revisions: Returns) {
   if (!revisions.size || !states) return { courses, states };

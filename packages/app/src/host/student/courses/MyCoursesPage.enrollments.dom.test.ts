@@ -65,6 +65,32 @@ describe("Moji kolegiji with enrolments", () => {
     expect(row.querySelector('a[aria-label^="Prethodna predaja"]')?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/t1/predaja/potvrda");
   });
 
+  it.each([
+    ["course", `/aplikacija/student/moji-kolegiji/${A}`, `course:${A}`],
+    ["expanded task", "/aplikacija/student/radni-prostor/t1", "t1"],
+  ])("returns to the same %s after reordering and a late revision read", async (_, href, key) => {
+    const visits = new Map<string, Map<string, unknown>>();
+    const courses = [{ id: A, name: "Kolegij", assignments: [task] }, { id: B, name: "Drugi", assignments: [] }];
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const host = await page(courses, visits);
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Zadaci · Kolegij"]')!.click());
+    const link = host.querySelector<HTMLAnchorElement>(`a[href="${href}"]`)!;
+    link.addEventListener("click", event => event.preventDefault());
+    act(() => link.click());
+    act(() => root?.unmount());
+    host.remove();
+    let finish!: () => void;
+    vi.spyOn(nextRead, "readReturns").mockImplementation(() => new Promise(resolve => {
+      finish = () => resolve(new Map());
+    }));
+    const returned = await page([...courses].reverse(), visits, { states: new Map([["t1", "in_progress"]]) });
+    expect(scroll).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(scroll).toHaveBeenCalled();
+    expect(returned.querySelector("[data-returned]")?.getAttribute("data-return-row")).toBe(key);
+    expect(document.activeElement).toBe(returned.querySelector(`a[href="${href}"]`));
+  });
+
   it("returns to the course selected by the Focus pager even after the list changes order", async () => {
     vi.spyOn(display, "useAppearance").mockReturnValue(display.parseAppearance('{"look":"Focus"}'));
     const visits = new Map<string, Map<string, unknown>>();
