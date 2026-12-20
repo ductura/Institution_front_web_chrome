@@ -421,7 +421,7 @@ test.describe("Mobile recovery after a closed tab", () => {
 
   test("a local edit survives closing offline and receives a single confirmed copy after reconnecting", async ({ page, context }) => {
     const server = newServer();
-    const marker = "Izmišljena bilješka na mobitelu poslije prekida veze.";
+    const marker = "Bilješka nakon prekida veze na mobitelu.";
     const copies = () => server.commits.filter(document => textOf(document).includes(marker));
     await serve(page, server);
     const editor = await open(page);
