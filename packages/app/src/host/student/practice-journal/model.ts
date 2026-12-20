@@ -87,6 +87,12 @@ export function correctedIds(entries: readonly Entry[]): ReadonlySet<string> {
   return new Set(entries.flatMap((e) => (e.correctsEntryId === null ? [] : [e.correctsEntryId])));
 }
 
+/** Only current entries count towards a day, even when a correction moved the hours to another day. */
+export function recordedHours(entries: readonly Entry[], date: string): number {
+  const replaced = correctedIds(entries);
+  return entries.reduce((sum, e) => e.date === date && !replaced.has(e.entryId) ? sum + e.hours : sum, 0);
+}
+
 /** The calendar day before an ISO date ("2026-03-01" → "2026-02-28"), or null for something that is not a date. */
 export function dayBefore(date: string): string | null {
   if (!isIsoDate(date)) return null;
