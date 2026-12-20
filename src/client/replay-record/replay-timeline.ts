@@ -242,6 +242,9 @@ export async function buildReplayTimeline<TDocument>(
   // The document before and after each change, by index; structure is shared between them.
   const before: TDocument[] = [];
   const documents: TDocument[] = [];
+  // ARH-R1: the positions in `changes` of the changes that touched each block, built once, so a block's history reads
+  // only its own changes instead of filtering every change of the record (O(B×N) for all blocks of a long work).
+  const byBlock = new Map<string, number[]>();
   let end: "complete" | "stopped" = "complete";
 
   /** The document of exactly these bytes, `null` when they are not under `hash`, "invalid" when not a document. */
@@ -333,6 +336,11 @@ export async function buildReplayTimeline<TDocument>(
           before.push(current as TDocument);
           current = applied.document;
           documents.push(current);
+          for (const blockId of new Set(applied.blockIds)) {
+            const positions = byBlock.get(blockId);
+            if (positions === undefined) byBlock.set(blockId, [changes.length]);
+            else positions.push(changes.length);
+          }
           changes.push({
             index: changes.length + 1,
             sequence: event.sequence,
@@ -376,8 +384,8 @@ export async function buildReplayTimeline<TDocument>(
       return replayer.toView(before[index - 1]!);
     },
     blockHistory: (blockId) =>
-      changes
-        .filter((change) => change.blockIds.includes(blockId))
+      (byBlock.get(blockId) ?? [])
+        .map((position) => changes[position]!)
         .map((change) => {
           // Each change records its preceding document in the same iteration.
           const prior = replayer.blockText(before[change.index - 1]!, blockId);

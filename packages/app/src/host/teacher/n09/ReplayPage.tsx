@@ -317,7 +317,7 @@ export function N09Player({ player, positionKey = null, positionSession = null, 
     }));
   }, [peeking, priorNodes, nodes, pasteHistories, n]);
 
-  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: player.paragraphHistory(id) })), [player, change]);
+  const touchedHistories = useMemo(() => (change?.blockIds ?? []).map((id) => ({ id, history: histories.get(id) ?? player.paragraphHistory(id) })), [histories, player, change]);
   const [compare, setCompare] = useState(false);
   const [pinned, setPinned] = useState<{
     label: string; document: typeof priorDocument; blocks: typeof priorNodes;
