@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { currentSheet, sheetOffset, sheetStops } from "./page-jump";
+import { currentSheet, rememberPlace, returnOffset, sheetOffset, sheetStops } from "./page-jump";
 
 function gap(label: string, attrs = "") {
   return `<div class="ductura-page-gap" ${attrs}><span class="ductura-page-gap__f"><b>${label}</b></span><span class="ductura-page-gap__h"></span></div>`;
@@ -58,4 +58,26 @@ describe("page jump", () => {
     expect(sheetOffset(stage, sheets[51]!, 1.5)).toBe(30_600);
     expect(sheetOffset(stage, sheets[0]!, 1.5)).toBe(0);
   });
+});
+
+it("returns to the same part of a sheet after zoom and rotation and rejects a missing destination", () => {
+  const stage = document.createElement("main");
+  const article = documentWithPages(gap("1") + gap("2") + gap("3", "data-end"));
+  stage.append(article);
+  const pages = sheetStops(article);
+  let size = 800;
+  stage.scrollTop = 1000;
+  vi.spyOn(stage, "getBoundingClientRect").mockImplementation(() => new DOMRect(0, 40, 390, 600));
+  pages.forEach(({ start }, i) => {
+    vi.spyOn(start, "getBoundingClientRect").mockImplementation(() =>
+      new DOMRect(0, 40 + (size * i - stage.scrollTop) * 1.5, 390, 30));
+  });
+  const place = rememberPlace(stage, pages, 1.5);
+  expect(place?.fraction).toBe(0.25);
+  size = 1200;
+  stage.scrollTop = 2400;
+  expect(returnOffset(stage, pages, 1.5, place)).toBe(1500);
+  expect(returnOffset(stage, pages.slice(2), 1.5, place)).toBeNull();
+  expect(returnOffset(stage, [...pages, pages[1]!], 1.5, place)).toBeNull();
+  expect(returnOffset(document.createElement("main"), pages, 1.5, place)).toBeNull();
 });

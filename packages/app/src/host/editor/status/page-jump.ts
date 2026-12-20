@@ -42,3 +42,34 @@ export function sheetOffset(stage: HTMLElement, sheet: Sheet, zoom: number): num
   const delta = sheet.start.getBoundingClientRect().top - stage.getBoundingClientRect().top;
   return Math.max(0, stage.scrollTop + delta / zoom);
 }
+
+/** A scroll offset alone points at another sheet after a change of scale. */
+export type ReadingPlace = { stage: HTMLElement; key: string; fraction: number };
+
+function sheetSpan(stage: HTMLElement, pages: readonly Sheet[], sheet: Sheet, zoom: number) {
+  const next = pages[sheet.index];
+  const start = sheet.start.getBoundingClientRect().top;
+  const end = next ? next.start.getBoundingClientRect().top
+    : stage.getBoundingClientRect().top + (stage.scrollHeight - stage.scrollTop) * zoom;
+  return { start, height: end - start };
+}
+
+export function rememberPlace(stage: HTMLElement, pages: readonly Sheet[], zoom: number): ReadingPlace | null {
+  const top = stage.getBoundingClientRect().top;
+  const sheet = currentSheet(pages, top);
+  if (!sheet) return null;
+  const { start, height } = sheetSpan(stage, pages, sheet, zoom);
+  if (!(height > 0)) return null;
+  return { stage, key: sheet.key, fraction: (top - start) / height };
+}
+
+export function returnOffset(stage: HTMLElement, pages: readonly Sheet[], zoom: number, saved: ReadingPlace | null) {
+  if (!saved || saved.stage !== stage) return null;
+  const matches = pages.filter((page) => page.key === saved.key);
+  const sheet = matches[0];
+  if (!sheet || matches.length !== 1) return null;
+  const { start, height } = sheetSpan(stage, pages, sheet, zoom);
+  if (!(height > 0)) return null;
+  const delta = start - stage.getBoundingClientRect().top + saved.fraction * height;
+  return Math.max(0, stage.scrollTop + delta / zoom);
+}
