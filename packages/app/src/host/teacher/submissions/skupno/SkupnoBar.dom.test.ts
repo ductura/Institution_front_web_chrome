@@ -22,6 +22,8 @@ const HOST = { base: BASE, page: { path: "/nastavnik/moji-kolegiji" }, role: "te
 const A = "00000000-0000-4000-8000-0000000000a1";
 const B = "00000000-0000-4000-8000-0000000000b1";
 const ASSIGNMENT = "00000000-0000-4000-8000-0000000000cc";
+const RECEIPT_A = "00000000-0000-4000-8000-000000000022";
+const RECEIPT_B = "00000000-0000-4000-8000-000000000023";
 const NAMES = { [A]: "Šime Novak", [B]: "Ana Kovač" };
 const ROWS: SubmissionsRead = { kind: "ready", rows: [
   { studentId: A, documentId: "doc-a", revision: 1, late: false, requestedMinute: "2026-12-15T21:30:00.000Z" },
@@ -47,7 +49,8 @@ describe("bulk actions over a selection", () => {
 
   function skupno(answer: (request: SkupnoRequest) => SkupnoOutcome) {
     const send = vi.fn(async (request: SkupnoRequest) => answer(request));
-    const port: SkupnoPort = { send };
+    const port: SkupnoPort = { send, targets: async (_, ids) => new Map(ids.map(documentId => [documentId,
+      { documentId, revision: 1, submissionId: documentId === "doc-a" ? RECEIPT_A : RECEIPT_B }])) };
     return { port, send };
   }
   const done = (request: SkupnoRequest): SkupnoOutcome => ({ kind: "odgovor", items: request.ids.map((id) => ({ id, outcome: "done" as const })) });
@@ -140,7 +143,37 @@ describe("bulk actions over a selection", () => {
     expect(button(t.send.return, dialog)?.disabled).toBe(true);
     await fill(field(t.revisionDueLabel), "22. 12. 2026. 12:00");
     await click(button(t.send.return, dialog));
-    expect(send.mock.calls[0]![0]).toMatchObject({ op: "return", comment: "Dopunite zaključak.", revisionDueAt: "2026-12-22T11:00:00.000Z", ids: ["doc-a"] });
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "return", comment: "Dopunite zaključak.", revisionDueAt: "2026-12-22T11:00:00.000Z", ids: ["doc-a"], expectedSubmissionIds: [RECEIPT_A] });
+  });
+
+  it("pairs the alphabetical documents with their own receipts and retains the draft on a stale return", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    await mountSubmissions(port);
+    await click(box(t.selectAll));
+    await click(button(t.return));
+    const dialog = document.querySelector("dialog")!;
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2026. 12:00");
+    await click(button(t.send.return, dialog));
+    expect(send.mock.calls[0]![0]).toMatchObject({ op: "return", ids: ["doc-b", "doc-a"], expectedSubmissionIds: [RECEIPT_B, RECEIPT_A] });
+    expect(dialog.textContent).toContain(t.conflict);
+    expect(dialog.querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    expect((field(t.revisionDueLabel) as HTMLInputElement).value).toContain("2026");
+    expect(button(t.send.return, dialog)?.disabled).toBe(true);
+    await click(button(t.send.return, dialog));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(2));
+  });
+
+  it("blocks only returns when the snapshot has a newer revision", async () => {
+    const { port, send } = skupno(done);
+    port.targets = async () => new Map([["doc-a", { documentId: "doc-a", revision: 2, submissionId: RECEIPT_A }]]);
+    await mountSubmissions(port);
+    await click(box(t.selectOne("Šime Novak")));
+    expect(button(t.return)?.disabled).toBe(true);
+    expect(button(t.publish)?.disabled).toBe(false);
+    expect(document.body.textContent).toContain(t.unconfirmed);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("does not send a student whose work the server names no id for, and says nothing to send", async () => {
@@ -164,6 +197,30 @@ describe("bulk actions over a selection", () => {
     await click(button(t.cancel, document.querySelector("dialog")!));
     expect(send).not.toHaveBeenCalled();
     expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(1));
+  });
+
+  it("on the roster only explicitly unsubmitted works are paired with a null submission", async () => {
+    const work = { assignmentId: ASSIGNMENT, title: "Esej", workType: "essay" };
+    const students = [
+      { studentId: A, name: "Šime Novak", group: null, works: [{ ...work, status: "submitted" as const, version: 3, documentId: "doc-a" }] },
+      { studentId: B, name: "Ana Kovač", group: null, works: [{ ...work, status: "writing" as const, documentId: "doc-b" }] },
+    ];
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    port.targets = async () => new Map([
+      ["doc-a", { documentId: "doc-a", submissionId: RECEIPT_A, revision: 3 }],
+      ["doc-b", { documentId: "doc-b", submissionId: null, revision: null }],
+    ]);
+    root = createRoot(document.body.appendChild(document.createElement("div")));
+    await act(async () => root?.render(h(HostContext.Provider, { value: HOST }, h(CourseStudents, {
+      courseId: "c1", skupno: port, port: { read: async () => ({ kind: "ready" as const, data: { students } }) },
+    }))));
+    await fill(field(t.assignmentLabel), ASSIGNMENT);
+    await click(box(t.selectAll));
+    await click(button(t.return));
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2026. 12:00");
+    await click(button(t.send.return, document.querySelector("dialog")!));
+    expect(send.mock.calls[0]![0]).toMatchObject({ ids: ["doc-b", "doc-a"], expectedSubmissionIds: [null, RECEIPT_A] });
   });
 
   it("on the course list the action is for the chosen assignment; a student without it is not sent", async () => {

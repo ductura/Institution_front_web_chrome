@@ -131,7 +131,9 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
   const chosenAssignment = assignments.has(bulkAssignment) ? bulkAssignment : "";
   const subjects: readonly Subject[] = shown.map((s) => {
     const work = s.works.find((w) => w.assignmentId === chosenAssignment);
-    return { key: s.studentId, name: s.name ?? text.noName, studentId: work === undefined ? null : s.studentId, documentId: work?.documentId ?? null };
+    return { key: s.studentId, name: s.name ?? text.noName, studentId: work === undefined ? null : s.studentId, documentId: work?.documentId ?? null,
+      submissionRevision: work?.status === "submitted" ? work.version ?? undefined
+        : work?.status === "unknown" || work?.version != null ? undefined : null };
   });
   const selection = pruneTo(picked.courseId === courseId ? picked.keys : EMPTY, subjects);
   const choose = (keys: Selection) => setPicked({ courseId, keys: pruneTo(keys, subjects) });
