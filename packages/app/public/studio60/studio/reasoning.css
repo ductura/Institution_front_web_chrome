@@ -117,7 +117,7 @@
   display:inline;font:inherit;min-height:0;padding:4px 0;margin:-4px 0;
   text-decoration:underline;text-underline-offset:3px
 }
-@media (max-width:760px), (pointer:coarse){
+@media (max-width:940px), (pointer:coarse){
   .d30 .rg-inline{padding-block:11px;margin-block:-11px}
 }
 .d30 .rg-taglist{display:flex;flex-wrap:wrap;gap:8px}
