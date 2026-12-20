@@ -48,7 +48,7 @@ export type RenderPdf = (version: { documentId: string; versionId: string; title
 export function WorkPrintExport({ documentId, title, course, renderPdf, open: controlled, onOpenChange, overlayTarget }: {
   documentId: string;
   title: string;
-  /** The course of the work, for the cover of the preview mock. */
+  /** The course of the work, shown beside the title. */
   course?: string;
   renderPdf?: RenderPdf;
   /** The page may own the state, so the rehearsal's "Kako će izgledati ispis" opens this dialog. */
