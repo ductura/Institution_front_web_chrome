@@ -110,6 +110,11 @@ jobs:
           a="$(hit '^(packages/|src/|locales/|scripts/ci/pw-shard-)')"
           b="$(hit '^(catalog/|packages/ui/)')"
           s="$(hit '^(packages/app/src/|e2e/(sistem|staging-smoke|contracts)/|playwright\.(sistem|staging-smoke)\.config\.ts$|src/client/|src/components/(auth|shell)/|src/middleware\.ts$|src/lib/security/)')"
+          # Editor changes can reach both roles without touching the host callers.
+          editor='packages/editor-core/(src/|package\.json$|tsconfig\.json$)|src/components/editor/'
+          mentor='src/components/teacher/(LiveText\.|LiveWork(Frame|View)\.|TeacherComments\.|comments/|comment-place\.|selection\.)'
+          routes='packages/app/app/\(host\)/(student/radni-prostor|nastavnik/rad)/'
+          if grep -Eq "^($editor|$mentor|$routes)" <<< "$files"; then s=true; fi
           # A train pull request (branch vlak/*) always runs the system pass,
           # whatever paths it changes: a train carries many changes, and a
           # skipped sistem on it left the base red (train #1166). head_ref is
@@ -808,7 +813,7 @@ jobs:
 
   # The system pass on the real stack (INT-08, INT-10): sistem.yml as a
   # reusable workflow (Daniel 25. 11. 2026, option 1 on WEB#682). It runs on
-  # every push to the base, and on changes to host callers, client contracts,
+  # every push to the base, and on changes to the editor, host callers, client contracts,
   # public authentication, session handling, CSP or the system/staging tests.
   # An auth-only change must exercise the actual stack. Also runs on
   # everything that runs every job.
