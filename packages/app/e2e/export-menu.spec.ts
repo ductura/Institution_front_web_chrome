@@ -84,6 +84,65 @@ for (const width of [390, 1440]) {
   });
 }
 
+async function ordinaryPdf() {
+  type Vector = { route: string; name: string; response: { body: { pdfBase64: string; docxBase64: string } } };
+  const path = new URL("../../../src/client/migration-contract-vectors.generated.json", import.meta.url);
+  const vectors = JSON.parse(await readFile(path, "utf8")) as Vector[];
+  const result = vectors.find((v) => v.route === "work.export-pdf.get" && v.name === "ordinary");
+  if (!result) throw new Error("Missing work.export-pdf.get vector");
+  return result.response.body;
+}
+
+for (const width of [390, 1440]) {
+  test(`PDF preview and both downloads use one saved snapshot at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const body = await ordinaryPdf();
+    let calls = 0;
+    await page.route("**/api/v1/works/*/versions", (route) => route.fulfill({ json: {
+      versions: [{ kind: "checkpoint", revision: 42, savedMinute: "2026-11-25T10:00:00.000Z" }],
+      nextBeforeRevision: null,
+    } }));
+    await page.route("**/api/v1/assignments/*/works/*/export/pdf", (route) => {
+      calls += 1;
+      return route.fulfill({ json: body });
+    });
+    await openEditor(page);
+    await choose(page, "Pregled ispisa");
+    const dialog = page.getByRole("dialog", { name: "Pregled ispisa" });
+    const show = dialog.getByRole("button", { name: "Prikaži PDF" });
+    await expect(show).toBeVisible();
+    await expect(dialog).not.toContainText("FPZG");
+    await expect(dialog.getByRole("button", { name: "Word iz ovog pregleda" })).toHaveCount(0);
+    expect(calls).toBe(0);
+    await show.click();
+    const sheet = dialog.locator('figure[data-pdf-page="1"]');
+    await expect(sheet.locator("canvas")).toBeVisible({ timeout: 20_000 });
+    await expect(dialog).toContainText("Word i PDF nastali su iz iste verzije rada.");
+    await expect(dialog.getByRole("button", { name: "Prethodni list" })).toBeDisabled();
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    for (const [label, bytes, extension] of [
+      ["Preuzmi PDF", body.pdfBase64, ".pdf"], ["Word iz ovog pregleda", body.docxBase64, ".docx"],
+    ] as const) {
+      const pending = page.waitForEvent("download");
+      await dialog.getByRole("button", { name: label }).click();
+      const file = await pending;
+      expect(file.suggestedFilename().endsWith(extension)).toBe(true);
+      expect(await readFile(await file.path())).toEqual(Buffer.from(bytes, "base64"));
+    }
+    await dialog.getByRole("button", { name: "Sakrij pregled" }).click();
+    await show.click();
+    await expect(sheet.locator("canvas")).toBeVisible();
+    expect(calls).toBe(1);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await choose(page, "Pregled ispisa");
+    await show.click();
+    await expect(sheet.locator("canvas")).toBeVisible();
+    expect(calls).toBe(2);
+  });
+}
+
 test.describe("ED-06 Izvezi", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 

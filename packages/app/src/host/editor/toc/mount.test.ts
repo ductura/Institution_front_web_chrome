@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChapterNumbers, ChapterMove } from "../../../../../editor-core/src/outline/index.ts";
 import { createEditorExtensions, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { pagedPlugin, PAGED_KEY } from "../paged/paged-plugin";
 import { imageViewPlugin } from "../image/image-view";
 import { TableOfContentsHost } from "./TableOfContentsHost";
 import { FIXTURE_V4, nid } from "../../../../../editor-core/src/document/document/fixture-v4";
@@ -188,6 +189,42 @@ describe("SheetToc over a live V4 editor", () => {
       expect(group("Popis slika")).toBeNull();
       expect(group("Popis ispisa")).toBeNull();
     } finally {
+      await act(async () => { root.unmount(); });
+      resetSheetTocForTest();
+    }
+  });
+
+  it("uses the mapped image and table positions when the sheet redraws before the typing pause", async () => {
+    const table = FIXTURE_V4.nodes.find((node) => node.type === "table")!;
+    const figure = FIXTURE_V4.nodes.find((node) => node.type === "image")!;
+    const para = FIXTURE_V4.nodes.find((node) => node.type === "paragraph")!;
+    editor = new Editor({
+      element: document.createElement("div"),
+      extensions: createEditorExtensionsV4(),
+      content: canonicalToTiptapV4({ ...FIXTURE_V4, nodes: [para, table, figure] }),
+    });
+    editor.registerPlugin(pagedPlugin());
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    setSheetToc(sheetTocKey("synthetic", "renumber"), true, () => null);
+    vi.useFakeTimers();
+    try {
+      await act(async () => { root.render(createElement(SheetToc, { editor, scope: "synthetic", documentId: "renumber" })); });
+      const lines = () => labels().filter((l) => l.startsWith("Tablica 1.") || l.startsWith("Slika 1."));
+      await act(async () => { editor!.view.dispatch(editor!.state.tr.insertText("Dodatak", 1)); });
+      const at = editor.state.doc.child(0).nodeSize;
+      await act(async () => {
+        editor!.view.dispatch(editor!.state.tr.setMeta(PAGED_KEY, {
+          pages: 3, breaks: [{ pos: at, page: 2 }, { pos: at + 1, page: 3 }],
+          labels: ["I", 1, 2], align: "center",
+        }));
+      });
+      expect(lines().map((line) => line.slice(-1))).toEqual(["1", "2"]);
+      await act(async () => { vi.advanceTimersByTime(PRIKAZI_IDLE_MS); });
+      expect(lines().map((line) => line.slice(-1))).toEqual(["1", "2"]);
+    } finally {
+      vi.useRealTimers();
       await act(async () => { root.unmount(); });
       resetSheetTocForTest();
     }

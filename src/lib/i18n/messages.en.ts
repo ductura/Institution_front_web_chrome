@@ -1615,6 +1615,12 @@ const en = {
       loading: "Loading the version from the server…",
       unavailable: "The version from the server is not available right now. The text stays on the device. Try again.",
       retry: "Try again",
+      details: {
+        title: "Formatting and content differences", block: "Block on device", device: "Device", server: "Server",
+        align: "Alignment", indent: "Indent", width: "Image width", alt: "Alternative text", spacing: "Spacing",
+        left: "Left", right: "Right", center: "Center", justify: "Justified", empty: "Not provided",
+        key: "· space, ⍽ non-breaking space, ⇥ tab, ↵ line break",
+      },
       diffHeading: "Difference: removed is what exists only on this device, added is what exists only on the server.",
       takeServer: "Take the version from the server",
       takeServerHelp: "Local changes are discarded from the work. The text from this device is only kept on the device.",

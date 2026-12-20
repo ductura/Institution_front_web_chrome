@@ -81,7 +81,7 @@ export function writtenSteps(doc: PmNode, json: Json): Json[] {
   const $to = doc.resolve(to);
   return (
     enterAtStart($from, to, slice) ??
-    wholeBlocksFromStart(doc, from, $to, slice) ??
+    wholeBlocks($from, $to, slice) ??
     fromBlockStart($from, $to, slice) ??
     blocksAtBlockStart($from, $to, slice) ??
     closedBlocksAfterBlock($from, to, slice) ?? [withSliceIds(json, $from, $to, slice)]
@@ -191,19 +191,29 @@ function blocksAtBlockStart($from: ResolvedPos, $to: ResolvedPos, slice: SliceJs
 }
 
 /**
- * Whole blocks from the start of the document replaced by closed blocks (a
- * selection of everything, then Backspace, typing or pasting): the new blocks
+ * Whole blocks replaced by closed blocks (including pasting into an empty
+ * paragraph after another text block and undoing that paste): the new blocks
  * go in front, then the old ones are removed. None of them keeps an id.
  */
-function wholeBlocksFromStart(doc: PmNode, from: number, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
-  if (from !== 0 || $to.depth !== 0 || $to.pos === 0 || !isBlockSlice(slice, $to) || slice.openStart || slice.openEnd) {
+function wholeBlocks($from: ResolvedPos, $to: ResolvedPos, slice: SliceJson | undefined): Json[] | null {
+  const { doc, pos: from } = $from;
+  if ($to.depth !== 0 || $to.pos <= from || !isBlockSlice(slice, $to) || slice.openStart || slice.openEnd) {
     return null;
+  }
+  if (from > 0) {
+    // At a later boundary insertBefore needs a preceding text block to split.
+    // Limit this rewrite to the empty paragraph replacement and its inverse.
+    if ($from.depth !== 0 || !$from.nodeBefore?.isTextblock || !$from.nodeAfter?.isTextblock ||
+      !slice.content.every((item) => doc.type.schema.nodes[item.type]?.isTextblock)) return null;
+    const emptyBefore = $to.pos === from + 2 && $from.nodeAfter.type.name === "paragraph";
+    const emptyAfter = slice.content.length === 1 && slice.content[0]!.type === "paragraph" && !slice.content[0]!.content;
+    if (!emptyBefore && !emptyAfter) return null;
   }
   const blocks = slice.content.map((item) => ({ ...item, attrs: { ...item.attrs, nodeId: null } }));
   const size = blocks.reduce((sum, item) => sum + doc.type.schema.nodeFromJSON(item).nodeSize, 0);
   return [
-    { stepType: "replace", from: 0, to: 0, slice: { content: blocks } },
-    { stepType: "replace", from: size, to: size + $to.pos },
+    from === 0 ? { stepType: "replace", from: 0, to: 0, slice: { content: blocks } } : insertBefore(doc.resolve(from + 1), blocks),
+    { stepType: "replace", from: from + size, to: size + $to.pos },
   ];
 }
 

@@ -10,6 +10,7 @@ const include = ["src/**/*.test.ts", "test-fakes/**/*.test.ts", "e2e/reference-r
 // plain-object checks), so they keep the default forks pool and run exactly
 // as before. Every file matches exactly one project.
 const forksOnly = [
+  "src/host/editor/image/image-host.test.tsx",
   "src/host/addresses.test.ts",
   "src/host/admin/thesis-overview/thesis-overview.dom.test.ts",
   "src/host/editor/bibliography/student/SheetLiterature.test.ts",
