@@ -299,7 +299,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
                 <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
               {view.awaitingPublication && <p className="note">{workText.awaitingPublication}</p>}
-              <div ref={textRef} onMouseUp={select} onKeyUp={select}><TextElementsView elements={shownElements} /></div>
+              <div ref={textRef} onMouseUp={select} onKeyUp={select} onTouchEnd={select}>
+                <TextElementsView elements={shownElements} marks={liveElements ? openMarks(placed) : []} />
+              </div>
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}
