@@ -10,6 +10,8 @@ export const pdfExportText = {
   opening: "Učitavam stranice…",
   cannotDisplay: "Pregled nije dostupan u ovom pregledniku. PDF možete preuzeti.",
   retryView: "Ponovi prikaz",
+  jump: "Idi na list",
+  zoom: "Povećanje pregleda",
   previous: "Prethodni list",
   next: "Sljedeći list",
   position: (value: string) => `List ${value}`,

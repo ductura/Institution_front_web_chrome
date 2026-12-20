@@ -11,6 +11,8 @@ export function PdfPagePreview({ bytes }: { bytes: Uint8Array<ArrayBuffer> }) {
   const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
   const [page, setPage] = useState(1);
+  const [zoom, setZoom] = useState(100);
+  const paper = useRef<HTMLElement>(null);
   const [shown, setShown] = useState<{ page: number; text: string } | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -42,6 +44,7 @@ export function PdfPagePreview({ bytes }: { bytes: Uint8Array<ArrayBuffer> }) {
       if (!ctx) throw new Error("canvas");
       const all = { x: 0, y: 0, width: target.width, height: target.height };
       picture.draw(ctx, all, all);
+      if (paper.current) paper.current.scrollLeft = 0;
       setShown({ page, text: runs.map((r) => r.str).join(" ") });
     }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
@@ -61,9 +64,21 @@ export function PdfPagePreview({ bytes }: { bytes: Uint8Array<ArrayBuffer> }) {
       <span role="status">{busy ? t.opening : position}</span>
       <Button tone="quiet" disabled={!book || busy || page >= book.count} aria-label={t.next} onClick={() => setPage(page + 1)}>→</Button>
     </div>
-    <figure className={styles.paper} aria-label={position} hidden={busy} data-pdf-page={page}>
-      <canvas ref={canvas} aria-hidden="true" />
-      {shown && <figcaption className="sr-only">{shown.text}</figcaption>}
+    {book && <div className={styles.tools}>
+      {book.count > 1 && <label>{t.jump}
+        <select value={page} disabled={busy} onChange={(e) => setPage(Number(e.currentTarget.value))}>
+          {Array.from({ length: book.count }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+        </select>
+      </label>}
+      <label>{t.zoom}
+        <select value={zoom} disabled={busy} onChange={(e) => setZoom(Number(e.currentTarget.value))}>
+          {[100, 125, 150, 200].map((n) => <option key={n} value={n}>{n} %</option>)}
+        </select>
+      </label>
+    </div>}
+    <figure ref={paper} tabIndex={zoom > 100 ? 0 : undefined} className={styles.paper} aria-label={position} hidden={busy} data-pdf-page={page}>
+      <canvas ref={canvas} aria-hidden="true" style={{ width: zoom + "%", maxWidth: zoom === 100 ? "21cm" : "none" }} />
+      {shown && <figcaption className={styles.pageText}>{shown.text}</figcaption>}
     </figure>
   </>;
 }
