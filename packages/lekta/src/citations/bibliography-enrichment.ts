@@ -1,7 +1,7 @@
 import { normalizeDoi, crossrefQueryUrl, crossrefWorksUrl } from './verify-existence';
 import type { CitationInput } from '../tools/citation';
 import { normalize } from '../utils/helpers';
-import { zadaniPrijenos } from '../integration/ductura-adapteri';
+import { getNetworkTransport } from '../config/network';
 
 export interface BibliographyEnrichmentInput {
   id: string;
@@ -45,10 +45,10 @@ export function buildDomesticCorpusPayload(inputs: BibliographyEnrichmentInput[]
 export async function enrichWithDomesticCorpus(
   endpoint: string,
   inputs: BibliographyEnrichmentInput[],
-  options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
+  options: { consent: boolean; fetchImpl?: typeof fetch; signal?: AbortSignal } = { consent: false },
 ): Promise<BibliographyEnrichmentCandidate[]> {
   if (!endpoint || options.consent !== true) return [];
-  const fetchImpl = options.fetchImpl || zadaniPrijenos('domaci-korpus');
+  const fetchImpl = options.fetchImpl || getNetworkTransport('domestic-corpus');
   if (!fetchImpl) return [];
   try {
     const response = await fetchImpl(endpoint, {
@@ -118,7 +118,7 @@ export async function enrichWithCrossref(
   options: { consent: boolean; fetchImpl?: FetchImpl; signal?: AbortSignal } = { consent: false },
 ): Promise<BibliographyEnrichmentCandidate[]> {
   if (options.consent !== true) return [];
-  const fetchImpl = options.fetchImpl || (zadaniPrijenos('obogacivanje-crossref') as FetchImpl | null);
+  const fetchImpl = options.fetchImpl || (getNetworkTransport('crossref-enrichment') as unknown as FetchImpl | null);
   if (!fetchImpl) return [];
   const out: BibliographyEnrichmentCandidate[] = [];
   for (const input of inputs.slice(0, 60)) {
