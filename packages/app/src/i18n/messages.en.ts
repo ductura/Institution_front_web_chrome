@@ -153,6 +153,7 @@ export const pageLabelsEn = {
   teacherGuide: "Teacher's guide",
   adminGuide: "Administrator's guide",
   appSwitch: "Application switch",
+  editorRepair: "Lekta editor repair",
   infrastructurePermission: "The “infrastructure” permission",
   facultySettings: "Faculty settings",
   facultyAssistant: "Assistant at the faculty",

@@ -145,6 +145,7 @@ export const pageLabelsHr = {
   teacherGuide: "Upute za nastavnika",
   adminGuide: "Upute za administratora",
   appSwitch: "Prekidač aplikacije",
+  editorRepair: "Lektin popravak u editoru",
   infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
