@@ -569,6 +569,8 @@ describe("phone calendar", () => {
     vi.stubGlobal("innerWidth", 1280);
     tap(date, 900);
     expect(agenda.scrollIntoView).toHaveBeenCalledTimes(2);
+    tap(button(host, "Sutra")!, 900);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(3);
   });
 });
 

@@ -315,16 +315,17 @@ function Month({ near, rows, plans, selected, select, today, now, base, toggle, 
   }, [first, next, rows, plans]);
   const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === cursorDay);
   const previousMonth = addDays(first, -1).slice(0, 7) + "-01";
-  const choose = (day: string, reveal = false) => {
+  const choose = (day: string, reveal = false, shortcut = false) => {
     setPreview(null);
     setCursor(null);
     select(day);
     // Keep the selected date and the first task together. Do not scroll during
     // previews, keyboard navigation, swipes or history restoration.
-    if (reveal && window.innerWidth <= 640) {
+    if (shortcut || (reveal && window.innerWidth <= 640)) {
       requestAnimationFrame(() => {
         const list = agenda.current;
         if (!list?.querySelector(`#mt-${day}`)) return;
+        if (shortcut && !reveal) list.querySelector<HTMLElement>(`#mt-${day}`)?.focus({ preventScroll: true });
         const row = list.querySelector("li li") ?? list;
         const height = window.visualViewport?.height ?? window.innerHeight;
         if (row.getBoundingClientRect().bottom > height - 12) {
@@ -350,7 +351,7 @@ function Month({ near, rows, plans, selected, select, today, now, base, toggle, 
         <h2 className={styles.weekTitle} aria-live="polite">{label}</h2>
         <div className={`${styles.nav} ${styles.monthNav}`}>
           <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => choose(previousMonth)}>←</button>
-          <NearDays entries={near} go={choose} />
+          <NearDays entries={near} go={(day, tapped) => choose(day, tapped, true)} />
           <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => choose(next)}>→</button>
         </div>
       </div>
