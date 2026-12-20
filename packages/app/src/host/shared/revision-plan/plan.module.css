@@ -9,7 +9,7 @@
   --plan-hover: var(--btn-hover, var(--ogl-btn-hover, var(--tone)));
   --plan-field: var(--exercise-field, var(--field, transparent));
   container-type: inline-size;
-  font: 400 .94rem/1.5 var(--ff-ui, sans-serif);
+  font: 400 .94rem/1.45 "Ductura UI", sans-serif;
   min-width: 0;
   overflow-wrap: anywhere;
   margin-block: 12px;
@@ -214,10 +214,19 @@
 .root .item[data-review] > p[data-step="response"] { background: color-mix(in srgb, var(--ogl-green, #549a7b) 10%, transparent); }
 .root .item[data-review] > p[data-step] b { font-size: .82rem; font-weight: 550; color: var(--secondary); }
 
+.root[data-role=teacher] .item[data-review] {
+  padding-inline: 0; border: 0; border-block: 1px solid var(--edge); border-radius: 0;
+}
+.root[data-role=teacher] .item[data-review] > p[data-step] {
+  background: none; border-radius: 0; padding: 2px 10px;
+  border-top: 1px solid var(--edge);
+}
+.root[data-role=teacher] .item[data-review] > p[data-step="response"] { border-top: 0; }
+
 /* A compact review queue also occurs on a desktop with both rails open. */
 @container (max-width: 390px) {
   .queue > div > span { flex-basis: 100%; }
-  .root .queue > div > button[data-bare] { flex: 1 1 100px; background: var(--soft); font-size: .86rem; padding-inline: 4px; }
+  .root .queue > div > button[data-bare] { flex: 1 1 100px; background: transparent; font-size: .86rem; padding-inline: 4px; }
   .root[data-role=teacher] .item > .actions button[data-bare] { flex: 1 1 124px; padding-inline: 5px; font-size: .875rem; }
   .root[data-role=student] .item > .actions button[data-bare] { flex-basis: 100%; }
 }
