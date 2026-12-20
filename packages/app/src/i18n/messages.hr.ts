@@ -94,6 +94,7 @@ export const profileHr = {
       submission: "Zabilježena predaja",
       deadline: "Podsjetnik na rok predaje",
       mentorship: "Otvoreno mentorstvo",
+      revisionDigest: "Radovi vraćeni na doradu u sažetku obavijesti",
     },
     save: "Spremi obavijesti",
     saving: "Spremam obavijesti…",

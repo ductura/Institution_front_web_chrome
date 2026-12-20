@@ -45,7 +45,7 @@ it("shows only the three fields advertised by the older host", async () => {
   }
 });
 
-it("offers the two student switches and shows the confirmed selection", async () => {
+it("offers the three additional student switches and shows the confirmed selection", async () => {
   const { StudentMutes, muteQueue } = await import("./student-settings");
   const host = document.createElement("div");
   const root = createRoot(host);
@@ -64,12 +64,13 @@ it("offers the two student switches and shows the confirmed selection", async ()
     await act(async () => root.render(createElement(StudentMutes.Provider, { value: muteQueue() },
       createElement(NotificationSettingsForm, { studentInbox: inbox }))));
     const inputs = [...host.querySelectorAll<HTMLInputElement>("form input")];
-    expect(inputs.map(input => input.checked)).toEqual([true, true, true, false, true]);
+    expect(inputs.map(input => input.checked)).toEqual([true, true, true, false, true, true]);
     await act(async () => inputs[3]!.click());
     await act(async () => inputs[4]!.click());
+    await act(async () => inputs[5]!.click());
     await act(async () => host.querySelector<HTMLButtonElement>("form button")!.click());
-    expect(kinds).toEqual(["revision_sent", "mentorship_opened"]);
-    expect(inputs.map(input => input.checked)).toEqual([true, true, true, true, false]);
+    expect(kinds).toEqual(["revision_sent", "mentorship_opened", "returned_for_revision"]);
+    expect(inputs.map(input => input.checked)).toEqual([true, true, true, true, false, false]);
     expect(host.querySelector('form [role="status"]')?.textContent).toMatch(/spremljene/);
   } finally {
     act(() => root.unmount());

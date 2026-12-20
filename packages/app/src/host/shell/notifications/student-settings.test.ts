@@ -3,7 +3,7 @@ import { DEFAULT_NOTIFICATION_SETTINGS as base } from "../../../i18n/notificatio
 import { muteQueue, studentSettings } from "./student-settings";
 import type { InboxTransport } from "./inbox";
 
-const all = { ...base, deadline: false, mentorship: true };
+const all = { ...base, deadline: false, mentorship: true, revisionDigest: true };
 
 function account() {
   let kinds: unknown[] = ["deadline_reminder"];
@@ -52,11 +52,25 @@ it("changes deadlines and opened mentorships without muting requests or touching
   const { put, form, replace } = account();
   replace(["deadline_reminder", "returned_for_revision", "mentorship_requested"]);
   const a = form();
-  expect(await a.read()).toEqual({ kind: "ready", settings: all });
+  expect(await a.read()).toEqual({ kind: "ready", settings: { ...all, revisionDigest: false } });
   expect(await a.save(base)).toEqual({ kind: "failed" });
   expect(put).not.toHaveBeenCalled();
-  const next = { ...base, deadline: true, mentorship: false };
+  const next = { ...base, deadline: true, mentorship: false, revisionDigest: false };
   expect(await a.save(next)).toEqual({ kind: "saved", settings: next });
   expect(put).toHaveBeenLastCalledWith(["returned_for_revision", "mentorship_requested", "mentorship_opened"]);
   expect(await form().read()).toEqual({ kind: "ready", settings: next });
+});
+
+it("keeps the teacher's revision events independent from student digest preferences", async () => {
+  const { put, form, replace } = account();
+  replace(["deadline_reminder", "revision_sent"]);
+  const a = form();
+  await a.read();
+  const off = { ...all, revisionDigest: false };
+  expect(await a.save(off)).toEqual({ kind: "saved", settings: off });
+  expect(put).toHaveBeenLastCalledWith(["deadline_reminder", "revision_sent", "returned_for_revision"]);
+  const b = form();
+  expect(await b.read()).toEqual({ kind: "ready", settings: off });
+  expect(await b.save(all)).toEqual({ kind: "saved", settings: all });
+  expect(put).toHaveBeenLastCalledWith(["deadline_reminder", "revision_sent"]);
 });

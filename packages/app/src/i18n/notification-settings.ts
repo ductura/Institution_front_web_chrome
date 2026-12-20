@@ -1,6 +1,6 @@
 /** Student in-app settings use the account’s muted kinds. Other hosts can supply their own port. */
 const BASE_KINDS = ["comment", "assignmentVersion", "submission"] as const;
-const EXTRA_KINDS = ["deadline", "mentorship"] as const;
+const EXTRA_KINDS = ["deadline", "mentorship", "revisionDigest"] as const;
 export const NOTIFICATION_KINDS = [...BASE_KINDS, ...EXTRA_KINDS] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 // Hosts supplying the older three-field port do not advertise the student-only controls.
@@ -30,7 +30,7 @@ export function parseNotificationSettings(value: unknown): NotificationSettings 
   const record = value as Record<NotificationKind, boolean>;
   if (keys.length !== fields.length || !fields.every(k => keys.includes(k) && typeof record[k] === "boolean")) return null;
   const base = { comment: record.comment, assignmentVersion: record.assignmentVersion, submission: record.submission };
-  return fields === BASE_KINDS ? base : { ...base, deadline: record.deadline, mentorship: record.mentorship };
+  return fields === BASE_KINDS ? base : { ...base, deadline: record.deadline, mentorship: record.mentorship, revisionDigest: record.revisionDigest };
 }
 
 export function createFakeNotificationSettings(initial: NotificationSettings = DEFAULT_NOTIFICATION_SETTINGS, failSaves = false): NotificationSettingsPort & { readonly saved: () => NotificationSettings } {
