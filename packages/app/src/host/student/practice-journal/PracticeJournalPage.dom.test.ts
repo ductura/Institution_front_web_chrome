@@ -40,6 +40,92 @@ describe("PracticeJournalPage in the browser", () => {
   };
   const text = () => host.textContent ?? "";
 
+  const typeEntry = async (value: string) => {
+    const area = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(area, value);
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const click = async (label: string) => {
+    const button = [...host.querySelectorAll("button")].find(b => b.textContent === label)!;
+    await act(async () => button.click());
+  };
+
+  it("restores the new draft when a correction is cancelled or successfully saved", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }),
+      "practice.entries.post": () => ok({ entryId: "e2" }, 201),
+    });
+    await render(d.call);
+    await typeEntry("Novi nacrt");
+    await click(t.correct);
+    await typeEntry("Ispravak");
+    await click(t.cancelCorrection);
+    expect(host.querySelector("textarea")!.value).toBe("Novi nacrt");
+    await click(t.correct);
+    await typeEntry("Dovršen ispravak");
+    await click(t.save);
+    expect(d.calls.filter(c => c.id === "practice.entries.post").map(c => c.input.body))
+      .toEqual([{ correctsEntryId: ENTRY.entryId, date: ENTRY.date, hours: 2, text: "Dovršen ispravak" }]);
+    expect(host.querySelector("textarea")!.value).toBe("Novi nacrt");
+    expect(text()).toContain(t.savedCorrection);
+  });
+
+  it("isolates drafts across placements during the visit and clears them after leaving", async () => {
+    const other = { ...PLACEMENT, placementId: "p2", organisationName: "Druga praksa" };
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT, other] }),
+      "practice.entries.get": () => ok({ entries: [], signoffs: [] }),
+    });
+    await render(d.call);
+    await typeEntry("Prva praksa");
+    await click(t.openPlacement);
+    expect(host.querySelector("textarea")!.value).toBe("");
+    await typeEntry("Druga praksa");
+    await click(t.openPlacement);
+    expect(host.querySelector("textarea")!.value).toBe("Prva praksa");
+    await render(d.call);
+    expect(host.querySelector("textarea")!.value).toBe("");
+  });
+
+  it("asks before replacing a draft, respects cancel and never posts a copy", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [{...ENTRY, date: "2026-04-14"}], signoffs: [] }),
+    });
+    await render(d.call);
+    await typeEntry("😀c\u030C");
+    expect(text()).toContain("2 / 4000");
+    await click(t.copyYesterday);
+    expect(text()).toContain(t.replaceQuestion);
+    await click(t.keep);
+    expect(host.querySelector("textarea")!.value).toBe("😀c\u030C");
+    await click(t.copyYesterday);
+    await click(t.replace);
+    expect(host.querySelector("textarea")!.value).toBe(ENTRY.text);
+    expect(d.calls.some(c => c.id === "practice.entries.post")).toBe(false);
+  });
+
+  it("has keyboard targets for the form, records and signatures, and focuses the invalid text", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [PLACEMENT] }),
+      "practice.entries.get": () => ok({ entries: [{ ...ENTRY, date: "2026-04-15", hours: 1.5 }], signoffs: [] }),
+    });
+    await render(d.call);
+    const links = Array.from(host.querySelectorAll<HTMLAnchorElement>("nav a"));
+    expect(links.map(a => a.textContent)).toEqual([t.formTitle, t.entriesTitle, t.signoffsTitle]);
+    for (const link of links) {
+      const target = host.querySelector<HTMLElement>(link.hash)!;
+      target.focus();
+      expect(document.activeElement).toBe(target);
+    }
+    expect(text()).toContain(t.selectedDay + " · 1,5 h");
+    await click(t.save);
+    expect(document.activeElement).toBe(host.querySelector("textarea"));
+  });
+
   it("shows the entries by date, the signed mark and the mentor's comment", async () => {
     const { call } = apiOf({ "practice.placements.get": () => ok({ placements: [PLACEMENT] }), "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [SIGNOFF] }) });
     await render(call);
