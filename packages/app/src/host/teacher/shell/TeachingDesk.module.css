@@ -185,17 +185,13 @@
 /* Keep the same timing for the same action throughout the teaching desk. */
 @media (prefers-reduced-motion: no-preference) {
   :global(html:not([data-animation="off"],[data-animation="less"],[data-display-motion="reduce"],[data-look="Focus"])) .desk {
-    & :is(button:enabled,summary) {
-      transition: scale var(--motion-press) var(--motion-ease), color 220ms ease, background-color 220ms ease, border-color 220ms ease;
-    }
-    & button:enabled:active:not([aria-disabled="true"], [aria-busy="true"]) { scale: .97; }
     & [data-task-step] summary::after {
       content: "+" / "";
       transform: none;
       transition: rotate var(--motion-feedback) var(--motion-ease);
     }
     & [data-task-step] details[open] > summary::after { rotate: 45deg; }
-    & [data-task-step], & [data-task-step] aside dl > div, & [role="alert"], & [role="status"]:not(:empty) {
+    & [data-task-step], & [data-task-step] aside dl > div, & [data-task-step] p:is([role="alert"], [role="status"]) {
       animation: revealTask var(--motion-enter) var(--motion-ease);
     }
     & [data-task-step] details::details-content {
