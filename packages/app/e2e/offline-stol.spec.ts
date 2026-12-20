@@ -9,6 +9,7 @@ import type { BrowserContext, Route } from "@playwright/test";
 import { homeText } from "../src/host/student/home/messages.hr";
 import { WCAG_TAGS } from "./a11y/check";
 import { generatedDefaults } from "./fixtures/contract-api";
+import { localCopies } from "./fixtures/local-copies";
 import { skipGuide } from "./fixtures/guide";
 import { expect, test, type Page } from "./fixtures/test";
 
@@ -74,7 +75,7 @@ const editor = (page: Page) => page.locator('.ProseMirror[contenteditable="true"
 const chip = (page: Page) => page.locator('footer[aria-label="Stanje rada"]').locator("[data-tone]").first();
 
 /** The student opens the work online and writes once; the browser is then closed. */
-async function firstVisit(context: BrowserContext) {
+async function firstVisit(context: BrowserContext, commits: Phase[]) {
   // A page of the context: the fixture's page carries the contract fake on the page, which would win over these routes.
   const page = await context.newPage();
   await page.goto(WORK);
@@ -87,14 +88,18 @@ async function firstVisit(context: BrowserContext) {
   await editor(page).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Ogledna prva rečenica.");
-  await expect(chip(page)).toHaveAttribute("data-tone", "local", { timeout: 15_000 });
+  // The fake returns 503, so "local" is only a transient frame before "err".
+  // Wait for that send to finish and check the stored text before closing.
+  await expect.poll(() => commits.includes("online"), { timeout: 15_000 }).toBe(true);
+  await expect(chip(page)).toHaveAttribute("data-tone", "err", { timeout: 15_000 });
+  await expect.poll(() => page.evaluate(localCopies, "Ogledna prva rečenica.")).toBe(1);
   await page.close();
 }
 
 test("closed, offline, opened: the desk lists the work opened here, she writes on, and the server receives it when the network returns", async ({ context }) => {
   const phase = { now: "online" as Phase };
   const commits = await server(context, phase);
-  await firstVisit(context);
+  await firstVisit(context, commits);
 
   phase.now = "offline";
   await context.setOffline(true);
@@ -120,6 +125,9 @@ test("closed, offline, opened: the desk lists the work opened here, she writes o
   await cold.keyboard.press("End");
   await cold.keyboard.type(" Ogledna rečenica bez mreže.");
   await expect(chip(cold)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
+  // The first queued row can already make the chip say "waiting". Make sure
+  // the new text is also durable before simulating the network's return.
+  await expect.poll(() => cold.evaluate(localCopies, "Ogledna rečenica bez mreže."), { timeout: 15_000 }).toBe(1);
   expect(commits.filter((p) => p !== "online")).toEqual([]);
 
   phase.now = "back";
@@ -129,8 +137,8 @@ test("closed, offline, opened: the desk lists the work opened here, she writes o
 
 test("without a network a work never opened here is not available, and a submission needs the network", async ({ context }) => {
   const phase = { now: "online" as Phase };
-  await server(context, phase);
-  await firstVisit(context);
+  const commits = await server(context, phase);
+  await firstVisit(context, commits);
 
   phase.now = "offline";
   await context.setOffline(true);
@@ -149,8 +157,8 @@ test("without a network a work never opened here is not available, and a submiss
 
 test("after a sign-out nobody writes here offline: the host's own screen stays", async ({ context }) => {
   const phase = { now: "online" as Phase };
-  await server(context, phase);
-  await firstVisit(context);
+  const commits = await server(context, phase);
+  await firstVisit(context, commits);
   // The session this browser recorded ends, as a confirmed sign-out ends it (session-marks.ts).
   const ended = await context.newPage();
   await ended.goto("/aplikacija/student/moji-zadaci");

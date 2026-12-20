@@ -8,6 +8,7 @@ import { FIXTURE_V4 } from "../../editor-core/src/document/document/fixture-v4";
 import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document/revision-zero";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
+import { localCopies } from "./fixtures/local-copies";
 import { skipGuide } from "./fixtures/guide";
 import type { BrowserContext } from "@playwright/test";
 import { expect, test, type Page } from "./fixtures/test";
@@ -147,32 +148,6 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
-
-// Read the isolated test context's local snapshot independently of the save indicator.
-async function localCopies(marker: string) {
-  let total = 0;
-  for (const { name } of await indexedDB.databases()) {
-    if (!name) continue;
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(name);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.onupgradeneeded = () => request.transaction?.abort();
-    });
-    try {
-      if (!db.objectStoreNames.contains("snapshots")) continue;
-      const rows = await new Promise<{ document: unknown }[]>((resolve, reject) => {
-        const request = db.transaction("snapshots", "readonly").objectStore("snapshots").getAll();
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      for (const row of rows) total += JSON.stringify(row.document).split(marker).length - 1;
-    } finally {
-      db.close();
-    }
-  }
-  return total;
-}
 
 for (const width of [390, 1440]) {
   test(`lost receipt at ${width}px: retry the accepted transaction and reopen one copy`, async ({ page, context }) => {
