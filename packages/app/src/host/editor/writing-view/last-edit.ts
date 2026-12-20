@@ -38,12 +38,19 @@ export function useLastEdit(editor: Editor | null, documentId: string | undefine
     if (!editor || editor.isDestroyed || !writable || !documentId) return;
     const key = "ductura.editor.edit-place." + documentId;
     const remember = () => {
-      if (!editor.isEditable || !editor.isFocused) return;
-      const next = editPlace(editor.state);
-      if (!next) return;
+      if (!editor.isEditable) return;
+      // Table cells own the DOM focus. The editor selection can still point at an earlier paragraph.
+      const root = editor.view.dom;
+      const active = root.ownerDocument.activeElement;
+      const inCell = !!active && root.contains(active) && !!active.closest("td[data-row], th[data-row]");
+      if (!inCell && !editor.isFocused) return;
+      const next = inCell ? null : editPlace(editor.state);
       place.current = next;
       // Never let a delayed write or unmount recreate the key after sign-out.
-      try { window.sessionStorage.setItem(key, JSON.stringify(next)); } catch { /* memory only */ }
+      try {
+        if (next) window.sessionStorage.setItem(key, JSON.stringify(next));
+        else window.sessionStorage.removeItem(key);
+      } catch { /* memory only */ }
     };
     try { place.current = JSON.parse(window.sessionStorage.getItem(key) ?? "null") as Place | null; }
     catch { place.current = null; }
