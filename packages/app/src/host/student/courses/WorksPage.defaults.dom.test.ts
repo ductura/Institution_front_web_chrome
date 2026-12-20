@@ -137,3 +137,44 @@ it("restores the row, expanded filters, typed query and display choices on Back,
     vi.unstubAllGlobals();
   }
 });
+
+it.each(["revision", "empty", "unavailable", "failure"])("restores the list only after the revision read settles (%s)", async outcome => {
+  const host = document.createElement("main");
+  document.body.append(host);
+  const old = history.state;
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal("CSS", { escape: (s: string) => s });
+  const visits = new Map<string, Map<string, unknown>>();
+  const value = { base: "/aplikacija", page: { path: "/student/moji-radovi" }, role: "student" } as unknown as HostValue;
+  const draw = () => act(async () => root.render(h(ReturnContext.Provider, { value: visits },
+    h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q: "", year: "2026/2027" } })))));
+  const revision = new Map([["a3", { createdAt: "2098-12-01T10:00:00Z", dueAt: "2099-01-15T10:00:00Z" }]]);
+  defaults.sort = "rok"; defaults.completed = true;
+  vi.mocked(readCourses).mockResolvedValue({ ...ready, submitted: new Map([["a3", { submittedAt: "2098-11-30T10:00:00Z", afterDeadline: false }]]) });
+  vi.mocked(readReturns).mockResolvedValueOnce(revision);
+  root = createRoot(host);
+  try {
+    await draw();
+    const link = host.querySelector<HTMLAnchorElement>('a[href$="a3/predaja/potvrda"]')!;
+    link.addEventListener("click", event => event.preventDefault());
+    await act(async () => link.click());
+    await act(async () => root.render(null));
+    let resolve!: (value: Awaited<ReturnType<typeof readReturns>>) => void;
+    let reject!: () => void;
+    vi.mocked(readReturns).mockImplementationOnce(() => new Promise((ok, fail) => { resolve = ok; reject = fail; }));
+    await draw();
+    expect(scroll).not.toHaveBeenCalled();
+    await act(async () => {
+      if (outcome === "failure") reject();
+      else resolve(outcome === "revision" ? revision : outcome === "empty" ? new Map() : null);
+    });
+    expect(scroll).toHaveBeenCalled();
+    expect(host.querySelector("[data-returned]")?.getAttribute("data-id")).toBe("a3");
+    expect(host.querySelector("[data-returned]")?.textContent?.includes("Prethodna predaja")).toBe(outcome === "revision");
+  } finally {
+    host.remove();
+    history.replaceState(old, "");
+    scroll.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

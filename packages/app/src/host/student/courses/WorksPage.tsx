@@ -19,7 +19,7 @@ import { archiveText } from "../portfolio/archive-messages.hr";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
-import { revisionView, useCourseRevisions } from "./useCourseRevisions";
+import { revisionView, useCourseRevisionState } from "./useCourseRevisions";
 import { readCourses, type CoursesCall } from "./read";
 import { courseSlot } from "../home/desk";
 import { NumbersStatus, NumbersStrip, useMyNumbers } from "../my-numbers/MyNumbers";
@@ -67,8 +67,9 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   }, [attempt]);
   const here = appHref(base, "/student/moji-radovi");
   const ready = read !== null && read.kind === "ready";
-  useReturnScroll(ready);
-  const revisions = useCourseRevisions(read);
+  const { revisions, settled } = useCourseRevisionState(read);
+  // A returned work can move from Submitted to the first group once its new deadline arrives.
+  useReturnScroll(ready && settled);
   // Project once, before filtering, folding overdue work and sorting by deadline.
   const view = ready ? revisionView(read.courses, read.states, revisions) : null;
   const items = view ? worksOf(view.courses, view.states) : [];
