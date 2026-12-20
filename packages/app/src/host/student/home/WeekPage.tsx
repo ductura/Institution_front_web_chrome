@@ -22,7 +22,7 @@ import { homeText as t } from "./messages.hr";
 import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
 import { TasksSkeleton } from "./TasksDesk";
-import { addDays, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
+import { addDays, adjacentActivity, adjacentMonth, longDay, shortDay, weekdayName, weekDays, weekStart, weekTitle, zagrebDayOf } from "./week";
 import { ListControls, SegmentedControl } from "@ductura/ui";
 import { useDefaultedState } from "../../settings/views/use-default-state";
 import { useViewDefaults } from "../../settings/views/use-view-defaults";
@@ -207,17 +207,7 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
   const heading = useRef<HTMLHeadingElement>(null);
   const nextDay = useMemo(() => {
     if (monthly || items.some(item => item.deadlines.length || item.steps.length)) return null;
-    // Scan actual dates, independently of how many empty weeks lie between them.
-    const after = addDays(start, 7);
-    let next: string | null = null;
-    for (const row of rows) {
-      const due = zagrebDayOf(row.dueAt);
-      if (due && due >= after && (!next || due < next)) next = due;
-      for (const { day } of plans.get(row.id) ?? []) {
-        if (day && day >= after && (!next || day < next)) next = day;
-      }
-    }
-    return next;
+    return adjacentActivity(addDays(start, 6), rows, plans).next;
   }, [monthly, items, start, rows, plans]);
   const title = w.weekOf.replace("{title}", weekTitle(start));
   return (
@@ -288,6 +278,15 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
     setCursor(null);
     select(day);
   };
+  // Hover and keyboard previews must not change the destinations under a person's pointer.
+  const { previous, next: upcoming } = useMemo(() => adjacentActivity(selected, rows, plans), [selected, rows, plans]);
+  const jump = (day: string | null, label: string) => (
+    <button type="button" className={styles.navBtn} aria-disabled={!day}
+      aria-label={day ? `${label} · ${longDay(day)}` : label}
+      onClick={() => { if (day) choose(day); }}>
+      {label}{day && <span>{shortDay(day)}</span>}
+    </button>
+  );
   const offset = weekDays(weekStart(first)).indexOf(first);
   const label = new Intl.DateTimeFormat("hr", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(first));
   return (
@@ -361,6 +360,12 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
           );
         })}
       </div>
+      {(previous || upcoming) && (
+        <div className={styles.activity} role="group" aria-label="Dani s obvezama" aria-controls="month-agenda">
+          {jump(previous, "Prethodne obveze")}
+          {jump(upcoming, "Sljedeće obveze")}
+        </div>
+      )}
       <ol ref={agenda} id="month-agenda" className={styles.days} aria-live="polite">
         {active && <DayCard key={active.day} items={active} today={active.day === today} now={now} base={base} toggle={toggle} unsaved={unsaved} />}
       </ol>

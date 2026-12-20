@@ -59,3 +59,14 @@ it("keeps an active revision in the due order with completed work hidden and lin
   expect(host.querySelector('a[href="/aplikacija/student/radni-prostor/a3"]')?.textContent).toContain("Nastavi doradu");
   expect(host.querySelector('a[href="/aplikacija/student/radni-prostor/a3/predaja/potvrda"]')?.textContent).toContain("Prethodna predaja");
 });
+
+it("reveals hidden submitted works in place without reloading the list", async () => {
+  defaults.sort = "rok"; defaults.completed = false;
+  const host = await page();
+  const button = Array.from(host.querySelectorAll("button")).find(b => b.textContent === "Uključi predane radove");
+  expect(button).toBeDefined();
+  await act(async () => button!.click());
+  expect(order(host)).toEqual(["Zadnji esej", "Prvi esej", "Predani esej"]);
+  expect(host.textContent).not.toContain("Uključi predane radove");
+  expect(vi.mocked(readCourses)).toHaveBeenCalledTimes(1);
+});
