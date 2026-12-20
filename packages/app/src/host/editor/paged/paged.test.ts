@@ -79,6 +79,26 @@ describe("pageBreaks", () => {
     expect(stays.breaks[0]).toEqual({ pos: 41, page: 2, inline: true });
   });
 
+  it("moves the first heading past a tall masthead and still splits its paragraph", () => {
+    const blocks = [{ ...head(0, 50), intro: true }, text(10, 80)];
+    const layout = { firstUsed: 630, fromIntro: true };
+    const moved = pageBreaks(blocks, 700, layout);
+    expect(moved.introPage).toBe(2);
+    expect(moved.breaks).toEqual([
+      { pos: 0, page: 2, fill: 70 },
+      { pos: 331, page: 3, fill: 10, inline: true },
+      { pos: 681, page: 4, fill: 0, inline: true },
+    ]);
+    const stays = pageBreaks(blocks, 700, { ...layout, firstUsed: 610 });
+    expect(stays.introPage).toBe(1);
+    expect(stays.breaks[0]).toEqual({ pos: 31, page: 2, fill: 0, inline: true });
+  });
+
+  it("does not create an empty opening page for a group too tall for even a fresh page", () => {
+    const blocks = [head(0, 50), para(10, 800)];
+    expect(pageBreaks(blocks, 700, { firstUsed: 30, fromIntro: false }).breaks).toEqual([]);
+  });
+
   it("moves a heading and its subheading together and respects an explicit introduction boundary", () => {
     const blocks = [para(0, 610), head(10, 40), head(20, 30), text(30, 8)];
     expect(pageBreaks(blocks, 700).breaks).toEqual([{ pos: 10, page: 2 }]);
