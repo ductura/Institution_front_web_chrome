@@ -39,6 +39,11 @@
             }
           ]
         },
+        "aiLevelKey": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}(?![\\s\\S])",
+          "description": "AI-RAZINE-KOLEGIJ-SRV (optional): one of the institution's AI levels usable now (an active level, or a template key while the institution has stored none), whose policy aiPolicy must be; otherwise 422 invalid_input. Absent, the course reads as the template level of its aiPolicy. Where the same course sent again answers its id, another level is 409 conflict, as another policy; teacher.course-openings.post offers an existing course whatever the level.",
+          "type": "string"
+        },
         "holderId": {
           "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
           "type": "string"
@@ -16297,6 +16302,11 @@
               "type": "string"
             }
           ]
+        },
+        "aiLevelKey": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}(?![\\s\\S])",
+          "description": "AI-RAZINE-KOLEGIJ-SRV (optional): one of the institution's AI levels usable now (an active level, or a template key while the institution has stored none), whose policy aiPolicy must be; otherwise 422 invalid_input. Absent, the course reads as the template level of its aiPolicy. Where the same course sent again answers its id, another level is 409 conflict, as another policy; teacher.course-openings.post offers an existing course whatever the level.",
+          "type": "string"
         }
       }
     },
@@ -27781,6 +27791,11 @@
                             "type": "string"
                           }
                         ]
+                      },
+                      "aiLevelKey": {
+                        "pattern": "^[a-z][a-z0-9_-]{0,39}$",
+                        "description": "AI-RAZINE-KOLEGIJ-SRV: the course's AI level, the key it was created with, or aiPolicy (the template level) for a course created without one.",
+                        "type": "string"
                       },
                       "assignments": {
                         "type": "array",
@@ -79383,6 +79398,11 @@
               "type": "string"
             }
           ]
+        },
+        "aiLevelKey": {
+          "pattern": "^[a-z][a-z0-9_-]{0,39}(?![\\s\\S])",
+          "description": "AI-RAZINE-KOLEGIJ-SRV (optional): one of the institution's AI levels usable now (an active level, or a template key while the institution has stored none), whose policy aiPolicy must be; otherwise 422 invalid_input. Absent, the course reads as the template level of its aiPolicy. Where the same course sent again answers its id, another level is 409 conflict, as another policy; teacher.course-openings.post offers an existing course whatever the level.",
+          "type": "string"
         }
       }
     },
@@ -137468,6 +137488,3659 @@
       "422": [
         "invalid_input",
         "invalid_document"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "evidence.commit-paste.post": {
+    "path": "/api/v1/evidence/commit/paste",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "documentId",
+        "clientTransactionId",
+        "baseRevision",
+        "segments",
+        "document"
+      ],
+      "properties": {
+        "documentId": {
+          "type": "string"
+        },
+        "clientTransactionId": {
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$",
+          "type": "string"
+        },
+        "baseRevision": {
+          "minimum": 0,
+          "maximum": 9007199254740990,
+          "type": "integer"
+        },
+        "segments": {
+          "minItems": 1,
+          "maxItems": 1,
+          "type": "array",
+          "items": {
+            "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+            "type": "string"
+          }
+        },
+        "document": {
+          "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$",
+          "type": "string"
+        },
+        "resolution": {
+          "additionalProperties": false,
+          "description": "Only when this commit keeps the local text over a conflict: conflictBaseRevision is the revision that text was written on, below baseRevision (422 invalid otherwise). A retry sends the same resolution, or none if the first had none.",
+          "type": "object",
+          "required": [
+            "kind",
+            "conflictBaseRevision"
+          ],
+          "properties": {
+            "kind": {
+              "const": "keep_local",
+              "type": "string"
+            },
+            "conflictBaseRevision": {
+              "minimum": 0,
+              "maximum": 9007199254740989,
+              "type": "integer"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "stored and signed",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "status",
+                "revision",
+                "receipt"
+              ],
+              "properties": {
+                "status": {
+                  "anyOf": [
+                    {
+                      "const": "committed",
+                      "type": "string"
+                    },
+                    {
+                      "const": "duplicate",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "duplicate": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "revision": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "receipt": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "status",
+                    "signedReceipt"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "signed",
+                      "type": "string"
+                    },
+                    "signedReceipt": {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "payload",
+                        "payloadDigestSha256",
+                        "signature"
+                      ],
+                      "properties": {
+                        "payload": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "receiptSchema",
+                            "receiptId",
+                            "evidencePackageId",
+                            "documentId",
+                            "sessionId",
+                            "segmentId",
+                            "segmentHash",
+                            "predecessorSegmentHash",
+                            "previousReceiptId",
+                            "evidenceSchema",
+                            "evidenceProfileId",
+                            "sequenceFrom",
+                            "sequenceTo",
+                            "eventCount",
+                            "payloadBytes",
+                            "acceptedAt",
+                            "revision",
+                            "clientTransactionId",
+                            "evidenceDomainId",
+                            "principalId"
+                          ],
+                          "properties": {
+                            "receiptSchema": {
+                              "const": "ductus-evidence-receipt-v2",
+                              "type": "string"
+                            },
+                            "receiptId": {
+                              "minLength": 1,
+                              "maxLength": 256,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "evidencePackageId": {
+                              "minLength": 1,
+                              "maxLength": 256,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "documentId": {
+                              "minLength": 1,
+                              "maxLength": 256,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "sessionId": {
+                              "minLength": 1,
+                              "maxLength": 256,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "segmentId": {
+                              "minLength": 1,
+                              "maxLength": 256,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "segmentHash": {
+                              "pattern": "^[0-9a-f]{64}$",
+                              "type": "string"
+                            },
+                            "predecessorSegmentHash": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^[0-9a-f]{64}$",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "previousReceiptId": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 256,
+                                  "pattern": "\\S",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "evidenceSchema": {
+                              "anyOf": [
+                                {
+                                  "const": "ductus-evidence-segment-v2",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "ductus-evidence-segment-v3",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "ductus-evidence-segment-v4",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "evidenceProfileId": {
+                              "minLength": 1,
+                              "maxLength": 120,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "sequenceFrom": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "sequenceTo": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "eventCount": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "payloadBytes": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "acceptedAt": {
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00\\.000Z$",
+                              "type": "string"
+                            },
+                            "revision": {
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "type": "integer"
+                            },
+                            "clientTransactionId": {
+                              "minLength": 1,
+                              "maxLength": 128,
+                              "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$",
+                              "type": "string"
+                            },
+                            "evidenceDomainId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "principalId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "payloadDigestSha256": {
+                          "pattern": "^[0-9a-f]{64}$",
+                          "type": "string"
+                        },
+                        "signature": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "algorithm",
+                            "keyId",
+                            "keyVersion",
+                            "signatureEncoding",
+                            "signatureBase64Url"
+                          ],
+                          "properties": {
+                            "algorithm": {
+                              "const": "Ed25519",
+                              "type": "string"
+                            },
+                            "keyId": {
+                              "minLength": 1,
+                              "maxLength": 2048,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "keyVersion": {
+                              "minLength": 1,
+                              "maxLength": 256,
+                              "pattern": "\\S",
+                              "type": "string"
+                            },
+                            "signatureEncoding": {
+                              "const": "raw",
+                              "type": "string"
+                            },
+                            "signatureBase64Url": {
+                              "pattern": "^[A-Za-z0-9_-]{86}$",
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "hybridSignature": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "hybridSchema",
+                            "algorithm",
+                            "components"
+                          ],
+                          "properties": {
+                            "hybridSchema": {
+                              "const": "ductura-hybrid-signature-v1",
+                              "type": "string"
+                            },
+                            "algorithm": {
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "uniqueItems": true,
+                              "description": "Exactly [\"Ed25519\", \"ML-DSA-65\"], in this order.",
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "const": "Ed25519",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "ML-DSA-65",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "components": {
+                              "minItems": 2,
+                              "maxItems": 2,
+                              "description": "One envelope per entry of algorithm, in the same order: Ed25519, then ML-DSA-65.",
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "algorithm",
+                                      "keyId",
+                                      "keyVersion",
+                                      "signatureEncoding",
+                                      "signatureBase64Url"
+                                    ],
+                                    "properties": {
+                                      "algorithm": {
+                                        "const": "Ed25519",
+                                        "type": "string"
+                                      },
+                                      "keyId": {
+                                        "minLength": 1,
+                                        "maxLength": 2048,
+                                        "pattern": "\\S",
+                                        "type": "string"
+                                      },
+                                      "keyVersion": {
+                                        "minLength": 1,
+                                        "maxLength": 256,
+                                        "pattern": "\\S",
+                                        "type": "string"
+                                      },
+                                      "signatureEncoding": {
+                                        "const": "raw",
+                                        "type": "string"
+                                      },
+                                      "signatureBase64Url": {
+                                        "pattern": "^[A-Za-z0-9_-]{86}$",
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "algorithm",
+                                      "keyId",
+                                      "keyVersion",
+                                      "signatureEncoding",
+                                      "signatureBase64Url"
+                                    ],
+                                    "properties": {
+                                      "algorithm": {
+                                        "const": "ML-DSA-65",
+                                        "type": "string"
+                                      },
+                                      "keyId": {
+                                        "minLength": 1,
+                                        "maxLength": 2048,
+                                        "pattern": "\\S",
+                                        "type": "string"
+                                      },
+                                      "keyVersion": {
+                                        "minLength": 1,
+                                        "maxLength": 256,
+                                        "pattern": "\\S",
+                                        "type": "string"
+                                      },
+                                      "signatureEncoding": {
+                                        "const": "raw",
+                                        "type": "string"
+                                      },
+                                      "signatureBase64Url": {
+                                        "pattern": "^[A-Za-z0-9_-]{4412}$",
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "202": {
+        "description": "stored, receipt pending_signature (protocol 2 only); not an acknowledgement",
+        "headers": {
+          "retry-after": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "status",
+                "revision",
+                "receipt"
+              ],
+              "properties": {
+                "status": {
+                  "anyOf": [
+                    {
+                      "const": "committed",
+                      "type": "string"
+                    },
+                    {
+                      "const": "duplicate",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "duplicate": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "revision": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "receipt": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "const": "pending_signature",
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "bad_request"
+      ],
+      "401": [
+        "unauthenticated"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "timeout"
+      ],
+      "409": [
+        "not_accepting",
+        "stale_base",
+        "chain_conflict",
+        "not_continuous",
+        "txid_reused"
+      ],
+      "413": [
+        "too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid",
+        "document_mismatch"
+      ],
+      "426": [
+        "upgrade_required"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.course-rollout.delete": {
+    "path": "/api/v1/institution/course-rollouts/{courseId}",
+    "method": "DELETE",
+    "params": {
+      "type": "object",
+      "required": [
+        "courseId"
+      ],
+      "properties": {
+        "courseId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "204": {
+        "description": "the date is cleared"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.course-rollout.put": {
+    "path": "/api/v1/institution/course-rollouts/{courseId}",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "courseId"
+      ],
+      "properties": {
+        "courseId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "startsOn",
+        "endsOn",
+        "examTermId"
+      ],
+      "properties": {
+        "startsOn": {
+          "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+          "type": "string"
+        },
+        "endsOn": {
+          "anyOf": [
+            {
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "examTermId": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "204": {
+        "description": "the date is set, or was already"
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.course-rollouts.get": {
+    "path": "/api/v1/institution/course-rollouts",
+    "method": "GET",
+    "responses": {
+      "200": {
+        "description": "the courses with their dates",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "courses"
+              ],
+              "properties": {
+                "courses": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "courseId",
+                      "courseName",
+                      "academicYear",
+                      "startsOn",
+                      "endsOn",
+                      "examTermId",
+                      "state"
+                    ],
+                    "properties": {
+                      "courseId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "courseName": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "academicYear": {
+                        "pattern": "^[0-9]{4}/[0-9]{4}$",
+                        "type": "string"
+                      },
+                      "startsOn": {
+                        "anyOf": [
+                          {
+                            "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "endsOn": {
+                        "anyOf": [
+                          {
+                            "pattern": "^20\\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "examTermId": {
+                        "anyOf": [
+                          {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "state": {
+                        "anyOf": [
+                          {
+                            "const": "none",
+                            "type": "string"
+                          },
+                          {
+                            "const": "planned",
+                            "type": "string"
+                          },
+                          {
+                            "const": "active",
+                            "type": "string"
+                          },
+                          {
+                            "const": "finished",
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "institution.users.get": {
+    "path": "/api/v1/institution/users",
+    "method": "GET",
+    "query": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "page": {
+          "pattern": "^[1-9]\\d{0,4}$",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "const": "admin",
+              "type": "string"
+            },
+            {
+              "const": "network_engineer",
+              "type": "string"
+            },
+            {
+              "const": "teacher",
+              "type": "string"
+            },
+            {
+              "const": "student",
+              "type": "string"
+            }
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "const": "active",
+              "type": "string"
+            },
+            {
+              "const": "pending",
+              "type": "string"
+            },
+            {
+              "const": "left",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "a page of users, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "users",
+                "page",
+                "total"
+              ],
+              "properties": {
+                "users": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "personId",
+                      "name",
+                      "roles",
+                      "state",
+                      "lastSignInAt"
+                    ],
+                    "properties": {
+                      "personId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "name": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "givenName",
+                              "familyName"
+                            ],
+                            "properties": {
+                              "givenName": {
+                                "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                                "type": "string"
+                              },
+                              "familyName": {
+                                "pattern": "^(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\uD800-\\uDFFF]){1,255}(?![\\s\\S])",
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "roles": {
+                        "maxItems": 4,
+                        "uniqueItems": true,
+                        "type": "array",
+                        "items": {
+                          "anyOf": [
+                            {
+                              "const": "admin",
+                              "type": "string"
+                            },
+                            {
+                              "const": "network_engineer",
+                              "type": "string"
+                            },
+                            {
+                              "const": "teacher",
+                              "type": "string"
+                            },
+                            {
+                              "const": "student",
+                              "type": "string"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "anyOf": [
+                          {
+                            "const": "active",
+                            "type": "string"
+                          },
+                          {
+                            "const": "pending",
+                            "type": "string"
+                          },
+                          {
+                            "const": "left",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "lastSignInAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d\\.\\d{3}Z(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "page": {
+                  "minimum": 1,
+                  "maximum": 99999,
+                  "type": "integer"
+                },
+                "total": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "notifications.rubric-changes.list.get": {
+    "path": "/api/v1/notifications/rubric-changes",
+    "method": "GET",
+    "query": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "before": {
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "one page of notifications",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "notifications",
+                "nextBefore"
+              ],
+              "properties": {
+                "notifications": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "kind",
+                      "targetId",
+                      "changeId",
+                      "toVersion",
+                      "createdAt",
+                      "readAt"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "rubric_changed",
+                        "type": "string"
+                      },
+                      "targetId": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "changeId": {
+                        "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "toVersion": {
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "createdAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "readAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "archivedAt": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "snoozedUntil": {
+                        "anyOf": [
+                          {
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "nextBefore": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![\\s\\S])",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "peer-review.calibration-overview.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/peer-review/calibration",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the calibration, possibly empty",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "rubrics",
+                "samples",
+                "ratings",
+                "usefulness"
+              ],
+              "properties": {
+                "rubrics": {
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "label"
+                    ],
+                    "properties": {
+                      "key": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "label": {
+                        "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "samples": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "sampleId",
+                      "title",
+                      "text",
+                      "levels"
+                    ],
+                    "properties": {
+                      "sampleId": {
+                        "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "title": {
+                        "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "text": {
+                        "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,6000}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "levels": {
+                        "minItems": 1,
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "key",
+                            "level"
+                          ],
+                          "properties": {
+                            "key": {
+                              "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                              "type": "string"
+                            },
+                            "level": {
+                              "minimum": 1,
+                              "maximum": 5,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "ratings": {
+                  "maxItems": 15000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "sampleId",
+                      "reviewer",
+                      "rated"
+                    ],
+                    "properties": {
+                      "sampleId": {
+                        "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "reviewer": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "familyName"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,100}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "familyName": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,100}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "rated": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "levels"
+                            ],
+                            "properties": {
+                              "levels": {
+                                "minItems": 1,
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "key",
+                                    "own",
+                                    "teacher",
+                                    "difference"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    "own": {
+                                      "minimum": 1,
+                                      "maximum": 5,
+                                      "type": "integer"
+                                    },
+                                    "teacher": {
+                                      "minimum": 1,
+                                      "maximum": 5,
+                                      "type": "integer"
+                                    },
+                                    "difference": {
+                                      "minimum": 0,
+                                      "maximum": 4,
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "usefulness": {
+                  "maxItems": 3000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "reviewId",
+                      "reviewer",
+                      "level"
+                    ],
+                    "properties": {
+                      "reviewId": {
+                        "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "reviewer": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "givenName",
+                          "familyName"
+                        ],
+                        "properties": {
+                          "id": {
+                            "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "givenName": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,100}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          },
+                          "familyName": {
+                            "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,100}(?<!\\s)(?![\\s\\S])",
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "level": {
+                        "anyOf": [
+                          {
+                            "minimum": 1,
+                            "maximum": 5,
+                            "type": "integer"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "peer-review.calibration-sample.post": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/peer-review/calibration-samples",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "title",
+        "text",
+        "levels"
+      ],
+      "properties": {
+        "title": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "text": {
+          "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,6000}(?![\\s\\S])",
+          "type": "string"
+        },
+        "levels": {
+          "minItems": 1,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "key",
+              "level"
+            ],
+            "properties": {
+              "key": {
+                "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                "type": "string"
+              },
+              "level": {
+                "minimum": 1,
+                "maximum": 5,
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the sample added",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sampleId"
+              ],
+              "properties": {
+                "sampleId": {
+                  "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict",
+        "closed"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.assignment-rubric-changes.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/rubric/changes",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the record of changes",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "changes"
+              ],
+              "properties": {
+                "changes": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "fromVersion",
+                      "toVersion",
+                      "changedAt",
+                      "added",
+                      "removed",
+                      "reworded"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "fromVersion": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "toVersion": {
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "changedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "added": {
+                        "maxItems": 24,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                          "type": "string"
+                        }
+                      },
+                      "removed": {
+                        "maxItems": 24,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                          "type": "string"
+                        }
+                      },
+                      "reworded": {
+                        "maxItems": 24,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.peer-review-calibration-rating.post": {
+    "path": "/api/v1/student/assignments/{assignmentId}/peer-review/calibration/{sampleId}/rating",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "sampleId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "sampleId": {
+          "minLength": 1,
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "levels"
+      ],
+      "properties": {
+        "levels": {
+          "minItems": 1,
+          "maxItems": 6,
+          "type": "array",
+          "items": {
+            "additionalProperties": false,
+            "type": "object",
+            "required": [
+              "key",
+              "level"
+            ],
+            "properties": {
+              "key": {
+                "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                "type": "string"
+              },
+              "level": {
+                "minimum": 1,
+                "maximum": 5,
+                "type": "integer"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the levels beside the teacher's",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sampleId",
+                "levels"
+              ],
+              "properties": {
+                "sampleId": {
+                  "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                },
+                "levels": {
+                  "minItems": 1,
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "key",
+                      "own",
+                      "teacher",
+                      "difference"
+                    ],
+                    "properties": {
+                      "key": {
+                        "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "own": {
+                        "minimum": 1,
+                        "maximum": 5,
+                        "type": "integer"
+                      },
+                      "teacher": {
+                        "minimum": 1,
+                        "maximum": 5,
+                        "type": "integer"
+                      },
+                      "difference": {
+                        "minimum": 0,
+                        "maximum": 4,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict",
+        "closed"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.peer-review-calibration.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/peer-review/calibration",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the samples and ratings, possibly none",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "samples",
+                "usefulness"
+              ],
+              "properties": {
+                "samples": {
+                  "maxItems": 5,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "sampleId",
+                      "title",
+                      "text",
+                      "rubrics",
+                      "rated"
+                    ],
+                    "properties": {
+                      "sampleId": {
+                        "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "title": {
+                        "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "text": {
+                        "pattern": "^(?=[\\s\\S]*[^ \\t\\r\\n])(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,6000}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "rubrics": {
+                        "minItems": 1,
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "key",
+                            "label"
+                          ],
+                          "properties": {
+                            "key": {
+                              "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                              "type": "string"
+                            },
+                            "label": {
+                              "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069\\uD800-\\uDFFF]){1,120}(?<!\\s)(?![\\s\\S])",
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "rated": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "levels"
+                            ],
+                            "properties": {
+                              "levels": {
+                                "minItems": 1,
+                                "maxItems": 6,
+                                "type": "array",
+                                "items": {
+                                  "additionalProperties": false,
+                                  "type": "object",
+                                  "required": [
+                                    "key",
+                                    "own",
+                                    "teacher",
+                                    "difference"
+                                  ],
+                                  "properties": {
+                                    "key": {
+                                      "pattern": "^[a-z][a-z0-9-]{0,39}(?![\\s\\S])",
+                                      "type": "string"
+                                    },
+                                    "own": {
+                                      "minimum": 1,
+                                      "maximum": 5,
+                                      "type": "integer"
+                                    },
+                                    "teacher": {
+                                      "minimum": 1,
+                                      "maximum": 5,
+                                      "type": "integer"
+                                    },
+                                    "difference": {
+                                      "minimum": 0,
+                                      "maximum": 4,
+                                      "type": "integer"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "usefulness": {
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "taskId",
+                      "level"
+                    ],
+                    "properties": {
+                      "taskId": {
+                        "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                        "type": "string"
+                      },
+                      "level": {
+                        "minimum": 1,
+                        "maximum": 5,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.peer-review-usefulness.post": {
+    "path": "/api/v1/student/assignments/{assignmentId}/peer-review/reviews/{reviewId}/usefulness",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId",
+        "reviewId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "reviewId": {
+          "minLength": 1,
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "level"
+      ],
+      "properties": {
+        "level": {
+          "minimum": 1,
+          "maximum": 5,
+          "type": "integer"
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the review rated",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "reviewId"
+              ],
+              "properties": {
+                "reviewId": {
+                  "pattern": "^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![\\s\\S])",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.process-portfolio.post": {
+    "path": "/api/v1/student/process-portfolio",
+    "method": "POST",
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "assignmentIds"
+      ],
+      "properties": {
+        "assignmentIds": {
+          "minItems": 1,
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "type": "string"
+          }
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "ZIP bytes (application/zip); the contract format has no binary body",
+        "headers": {
+          "content-disposition": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          },
+          "x-content-sha256": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.anonymous-grading.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/anonymous-grading",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the state",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "state",
+                "changedAt",
+                "changedByName",
+                "ungradedCount"
+              ],
+              "properties": {
+                "state": {
+                  "anyOf": [
+                    {
+                      "const": "off",
+                      "type": "string"
+                    },
+                    {
+                      "const": "hidden",
+                      "type": "string"
+                    },
+                    {
+                      "const": "revealed",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "changedAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "changedByName": {
+                  "anyOf": [
+                    {
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "ungradedCount": {
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.anonymous-grading.put": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/anonymous-grading",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the setting is stored",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "changed"
+              ],
+              "properties": {
+                "changed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.anonymous-grading.reveal.post": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/anonymous-grading/reveal",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the names are revealed",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "changed"
+              ],
+              "properties": {
+                "changed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-rubric-changes.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/rubric/changes",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the record of changes",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "changes"
+              ],
+              "properties": {
+                "changes": {
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "fromVersion",
+                      "toVersion",
+                      "changedAt",
+                      "added",
+                      "removed",
+                      "reworded",
+                      "carriedMarks",
+                      "droppedMarks"
+                    ],
+                    "properties": {
+                      "id": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "fromVersion": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "toVersion": {
+                        "minimum": 1,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "changedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "added": {
+                        "maxItems": 24,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                          "type": "string"
+                        }
+                      },
+                      "removed": {
+                        "maxItems": 24,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                          "type": "string"
+                        }
+                      },
+                      "reworded": {
+                        "maxItems": 24,
+                        "type": "array",
+                        "items": {
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                          "type": "string"
+                        }
+                      },
+                      "carriedMarks": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "droppedMarks": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-rubric-stats.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/rubric/stats",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "counts per criterion",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "version",
+                "criteria"
+              ],
+              "properties": {
+                "version": {
+                  "minimum": 0,
+                  "maximum": 2147483647,
+                  "type": "integer"
+                },
+                "criteria": {
+                  "maxItems": 12,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "criterionId",
+                      "levelLow",
+                      "levelMiddle",
+                      "levelHigh",
+                      "works"
+                    ],
+                    "properties": {
+                      "criterionId": {
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                        "type": "string"
+                      },
+                      "levelLow": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "levelMiddle": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "levelHigh": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      },
+                      "works": {
+                        "minimum": 0,
+                        "maximum": 2147483647,
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.report-exclusion-restore.post": {
+    "path": "/api/v1/works/{documentId}/report-exclusions/{exclusionId}/restore",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId",
+        "exclusionId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        },
+        "exclusionId": {
+          "minLength": 1,
+          "maxLength": 64,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "maxLength": 2000,
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the item is restored",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "exclusionId",
+                "target",
+                "reason",
+                "text",
+                "excludedBy",
+                "excludedAt",
+                "restoration"
+              ],
+              "properties": {
+                "exclusionId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "target": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "revision",
+                        "blockId",
+                        "start",
+                        "end"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "origin_segment",
+                          "type": "string"
+                        },
+                        "revision": {
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "blockId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "start": {
+                          "minimum": 0,
+                          "maximum": 9999999,
+                          "type": "integer"
+                        },
+                        "end": {
+                          "minimum": 1,
+                          "maximum": 10000000,
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "segmentRef",
+                        "messageId"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "assistant_match",
+                          "type": "string"
+                        },
+                        "segmentRef": {
+                          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{1,128}$",
+                          "type": "string"
+                        },
+                        "messageId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "const": "assignment_template",
+                      "type": "string"
+                    },
+                    {
+                      "const": "own_earlier_work",
+                      "type": "string"
+                    },
+                    {
+                      "const": "quotation",
+                      "type": "string"
+                    },
+                    {
+                      "const": "other",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "text": {
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "excludedBy": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "role"
+                  ],
+                  "properties": {
+                    "name": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 511,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "const": "teacher",
+                          "type": "string"
+                        },
+                        {
+                          "const": "mentor",
+                          "type": "string"
+                        },
+                        {
+                          "const": "seminar_teacher",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "excludedAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "restoration": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "text",
+                        "restoredBy",
+                        "restoredAt"
+                      ],
+                      "properties": {
+                        "text": {
+                          "minLength": 1,
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "restoredBy": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "name",
+                            "role"
+                          ],
+                          "properties": {
+                            "name": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 511,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "role": {
+                              "anyOf": [
+                                {
+                                  "const": "teacher",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "mentor",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "seminar_teacher",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "restoredAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.report-exclusions.get": {
+    "path": "/api/v1/works/{documentId}/report-exclusions",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the exclusions, possibly none",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "exclusions"
+              ],
+              "properties": {
+                "exclusions": {
+                  "maxItems": 1000,
+                  "type": "array",
+                  "items": {
+                    "additionalProperties": false,
+                    "type": "object",
+                    "required": [
+                      "exclusionId",
+                      "target",
+                      "reason",
+                      "text",
+                      "excludedBy",
+                      "excludedAt",
+                      "restoration"
+                    ],
+                    "properties": {
+                      "exclusionId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "target": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "kind",
+                              "revision",
+                              "blockId",
+                              "start",
+                              "end"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "origin_segment",
+                                "type": "string"
+                              },
+                              "revision": {
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "type": "integer"
+                              },
+                              "blockId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "start": {
+                                "minimum": 0,
+                                "maximum": 9999999,
+                                "type": "integer"
+                              },
+                              "end": {
+                                "minimum": 1,
+                                "maximum": 10000000,
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "kind",
+                              "segmentRef",
+                              "messageId"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "const": "assistant_match",
+                                "type": "string"
+                              },
+                              "segmentRef": {
+                                "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{1,128}$",
+                                "type": "string"
+                              },
+                              "messageId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "reason": {
+                        "anyOf": [
+                          {
+                            "const": "assignment_template",
+                            "type": "string"
+                          },
+                          {
+                            "const": "own_earlier_work",
+                            "type": "string"
+                          },
+                          {
+                            "const": "quotation",
+                            "type": "string"
+                          },
+                          {
+                            "const": "other",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "text": {
+                        "minLength": 1,
+                        "maxLength": 2000,
+                        "type": "string"
+                      },
+                      "excludedBy": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "name",
+                          "role"
+                        ],
+                        "properties": {
+                          "name": {
+                            "anyOf": [
+                              {
+                                "minLength": 1,
+                                "maxLength": 511,
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "role": {
+                            "anyOf": [
+                              {
+                                "const": "teacher",
+                                "type": "string"
+                              },
+                              {
+                                "const": "mentor",
+                                "type": "string"
+                              },
+                              {
+                                "const": "seminar_teacher",
+                                "type": "string"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "excludedAt": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "restoration": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "text",
+                              "restoredBy",
+                              "restoredAt"
+                            ],
+                            "properties": {
+                              "text": {
+                                "minLength": 1,
+                                "maxLength": 2000,
+                                "type": "string"
+                              },
+                              "restoredBy": {
+                                "additionalProperties": false,
+                                "type": "object",
+                                "required": [
+                                  "name",
+                                  "role"
+                                ],
+                                "properties": {
+                                  "name": {
+                                    "anyOf": [
+                                      {
+                                        "minLength": 1,
+                                        "maxLength": 511,
+                                        "type": "string"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "teacher",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "mentor",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "seminar_teacher",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                }
+                              },
+                              "restoredAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              }
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "work.report-exclusions.post": {
+    "path": "/api/v1/works/{documentId}/report-exclusions",
+    "method": "POST",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "target",
+        "reason",
+        "text"
+      ],
+      "properties": {
+        "target": {
+          "anyOf": [
+            {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "kind",
+                "revision",
+                "blockId",
+                "start",
+                "end"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "origin_segment",
+                  "type": "string"
+                },
+                "revision": {
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "type": "integer"
+                },
+                "blockId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "start": {
+                  "minimum": 0,
+                  "maximum": 9999999,
+                  "type": "integer"
+                },
+                "end": {
+                  "minimum": 1,
+                  "maximum": 10000000,
+                  "type": "integer"
+                }
+              }
+            },
+            {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "kind",
+                "segmentRef",
+                "messageId"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "assistant_match",
+                  "type": "string"
+                },
+                "segmentRef": {
+                  "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{1,128}$",
+                  "type": "string"
+                },
+                "messageId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                }
+              }
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "const": "assignment_template",
+              "type": "string"
+            },
+            {
+              "const": "own_earlier_work",
+              "type": "string"
+            },
+            {
+              "const": "quotation",
+              "type": "string"
+            },
+            {
+              "const": "other",
+              "type": "string"
+            }
+          ]
+        },
+        "text": {
+          "minLength": 1,
+          "maxLength": 2000,
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "201": {
+        "description": "the item is excluded",
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "exclusionId",
+                "target",
+                "reason",
+                "text",
+                "excludedBy",
+                "excludedAt",
+                "restoration"
+              ],
+              "properties": {
+                "exclusionId": {
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                  "type": "string"
+                },
+                "target": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "revision",
+                        "blockId",
+                        "start",
+                        "end"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "origin_segment",
+                          "type": "string"
+                        },
+                        "revision": {
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "type": "integer"
+                        },
+                        "blockId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "start": {
+                          "minimum": 0,
+                          "maximum": 9999999,
+                          "type": "integer"
+                        },
+                        "end": {
+                          "minimum": 1,
+                          "maximum": 10000000,
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "kind",
+                        "segmentRef",
+                        "messageId"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "const": "assistant_match",
+                          "type": "string"
+                        },
+                        "segmentRef": {
+                          "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]{1,128}$",
+                          "type": "string"
+                        },
+                        "messageId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "const": "assignment_template",
+                      "type": "string"
+                    },
+                    {
+                      "const": "own_earlier_work",
+                      "type": "string"
+                    },
+                    {
+                      "const": "quotation",
+                      "type": "string"
+                    },
+                    {
+                      "const": "other",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "text": {
+                  "minLength": 1,
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "excludedBy": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "role"
+                  ],
+                  "properties": {
+                    "name": {
+                      "anyOf": [
+                        {
+                          "minLength": 1,
+                          "maxLength": 511,
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "role": {
+                      "anyOf": [
+                        {
+                          "const": "teacher",
+                          "type": "string"
+                        },
+                        {
+                          "const": "mentor",
+                          "type": "string"
+                        },
+                        {
+                          "const": "seminar_teacher",
+                          "type": "string"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "excludedAt": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "restoration": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "text",
+                        "restoredBy",
+                        "restoredAt"
+                      ],
+                      "properties": {
+                        "text": {
+                          "minLength": 1,
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "restoredBy": {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "name",
+                            "role"
+                          ],
+                          "properties": {
+                            "name": {
+                              "anyOf": [
+                                {
+                                  "minLength": 1,
+                                  "maxLength": 511,
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "role": {
+                              "anyOf": [
+                                {
+                                  "const": "teacher",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "mentor",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "seminar_teacher",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          }
+                        },
+                        "restoredAt": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "409": [
+        "conflict"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
       ],
       "503": [
         "unavailable"
