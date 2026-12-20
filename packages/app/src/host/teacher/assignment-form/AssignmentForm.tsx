@@ -10,7 +10,7 @@ import { createApi, leaveFor } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
 import { publishAssignment } from "@/components/teacher/TeacherSetup/assignment-mutations";
 import type { TeacherCourse } from "@/components/teacher/teacher-courses-read";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { zagrebInstant } from "@/lib/i18n/zagreb";
 import { wordRangeHr } from "@/lib/i18n/length-line";
 import { assignmentSetupHr as setup, messagesHr as t } from "@/lib/i18n/messages.hr";
@@ -123,6 +123,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const [questionOutcome, setQuestionOutcome] = useState<QuestionOutcome>("none");
   const [templateOutcome, setTemplateOutcome] = useState<TemplateOutcome>("none");
   // The defaults of "Za nastavu" fill the deadline and the late rule once, and only a field the teacher has not touched.
+  const region = useRegion("hr", personalStore);
   const defaults = useTeacherDefaults(personalStore);
   const touched = useRef({ due: false, late: false, done: false });
   const [duePrefilled, setDuePrefilled] = useState(false);
@@ -263,7 +264,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       <p className={layout.instructions}>{draft.instructions.trim() || "Ovdje će se prikazati upute za rad."}</p>
       <p>{a.workTypes[draft.workType as "seminar_paper" | "essay"]}{range && `, ${range}`}</p>
       {draft.practice && <p>{f.values.practice}</p>}
-      <p className={layout.due}>Rok predaje<strong>{due ? formatDateTimeHr(due) : "Rok nije određen"}</strong></p>
+      <p className={layout.due}>Rok predaje<strong>{due ? region.deadline(due) : "Rok nije određen"}</strong></p>
       <p>{choices.lateAllowed ? "Predaja nakon roka označit će se kao kasna." : "Nakon roka ne možete predati rad."}</p>
       {phase === "form" && <button className={layout.jump} type="button" onClick={() => previewShortcut.current?.focus()}>Natrag na početak obrasca</button>}
     </aside>
@@ -310,8 +311,8 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
       { id: "documentKind", label: f.labels.documentKind, value: documentKindHr.options[kindOf(draft.documentKind)] },
       { id: "title", label: f.labels.title, value: draft.title.trim() },
       { id: "workType", label: f.labels.workType, value: a.workTypes[draft.workType as "seminar_paper" | "essay"] },
-      { id: "opens", label: f.labels.opens, value: formatDateTimeHr(draft.opensAt) },
-      { id: "due", label: f.labels.due, value: formatDateTimeHr(draft.dueAt) },
+      { id: "opens", label: f.labels.opens, value: region.dateTime(draft.opensAt) },
+      { id: "due", label: f.labels.due, value: region.deadline(draft.dueAt) },
       ...(range ? [{ id: "words", label: f.labels.words, value: range }] : []),
       { id: "groups", label: f.labels.groups, value: groupsText },
       { id: "ai", label: f.labels.ai, value: !allowsHelp ? f.values.aiNone : choices.summaryOnly ? f.values.aiSummary : f.values.aiCourse },

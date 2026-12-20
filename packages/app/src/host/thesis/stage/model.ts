@@ -1,6 +1,6 @@
 // WEB-V16-OBRANA: the pure rules of the stage form. `defenseAt` is required for "defense_scheduled" and
 // forbidden for every other stage (a correction of the date is the same stage sent again).
-import { formatDateTime } from "@ductura/ui";
+import { DEFAULT_STAMP, type Stamp } from "../../settings/region/region";
 
 import { zagrebInstant, zagrebLocalMinute } from "../../../../../../src/lib/i18n/zagreb";
 
@@ -30,11 +30,11 @@ export function checkStage(stage: Stage, local: string): Checked {
 export const fieldOf = (defenseAt: string | null): string => (defenseAt === null ? "" : zagrebLocalMinute(defenseAt));
 
 /** "14. prosinca 2026. u 10:30" in Zagreb time, or null for a text that is not an instant. */
-export function formatDefense(defenseAt: string | null): string | null {
+export function formatDefense(defenseAt: string | null, stamp: Stamp = DEFAULT_STAMP): string | null {
   if (defenseAt === null) return null;
   const local = zagrebLocalMinute(defenseAt);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
-  const text = formatDateTime(defenseAt, "hr");
+  const text = stamp.dateTime(defenseAt);
   return text === "" ? null : text;
 }
 

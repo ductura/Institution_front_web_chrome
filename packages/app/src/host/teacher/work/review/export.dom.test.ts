@@ -189,7 +189,7 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
       expect(el.querySelector("[data-print-only]")).toBeNull();
       await act(async () => { window.dispatchEvent(new Event("beforeprint")); });
       const line = el.querySelector("[data-print-only]");
-      expect(line?.textContent).toContain("Ispisano 24. studenoga 2026.");
+      expect(line?.textContent).toContain("Ispisano 24.11.2026.");
       expect(line?.textContent).toContain("nije dokaz autorstva");
     });
 
