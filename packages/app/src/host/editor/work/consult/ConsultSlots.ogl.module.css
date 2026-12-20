@@ -1,0 +1,16 @@
+/*
+ * ConsultSlots in an ogledni window (look="ogl", the teacher's Konzultacije window). No card and no box: each slot is
+ * a row of the sample's window, measured from its `.entry` row (padding 13px 6px, one --line rule under it, title
+ * 15.04px/540, small 12.88px) and its `.infoBox p` text (14.4px/1.5, --sub). The controls are ogl-dialog's own classes.
+ */
+.list { list-style: none; margin: 0 0 6px; padding: 0; }
+.slot { display: grid; gap: 4px; padding: 13px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
+.slot > b { color: var(--text); font-size: 15.04px; font-weight: 540; line-height: 1.38; }
+.slot > small { color: var(--muted); font-size: 12.88px; line-height: 1.35; }
+.slot > p { margin: 0; color: var(--sub); font-size: 14.4px; line-height: 1.5; white-space: pre-wrap; }
+.slot > details > summary { cursor: pointer; color: var(--sub); font-size: 13.68px; }
+.slot > details > p { margin: 6px 0 0; color: var(--sub); font-size: 14.4px; line-height: 1.5; white-space: pre-wrap; }
+/* The sample's `.flex` gap (9px), wrapping in a narrow window. */
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 9px; }
+.form { margin-top: 9px; }
+.form h4 { margin: 0 0 7px; font-size: 13.92px; font-weight: 550; color: var(--text); }

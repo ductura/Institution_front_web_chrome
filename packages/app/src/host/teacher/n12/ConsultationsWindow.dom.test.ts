@@ -59,11 +59,13 @@ describe("ConsultationsLink", () => {
     client.readConsultations.mockResolvedValue([RECORD]);
     await mount();
     await click(link());
-    await click(button(t.open));
+    // The window lists records as the sample's rows (one button per record) and opens the sample's minutes form.
+    await click([...document.querySelectorAll("dialog button")].find((b) => b.textContent?.includes("Ogledna tema")));
     expect(document.querySelector("dialog")?.textContent).toContain("Ogledni dogovor");
     await click(button(t.allRecords));
-    await click(button(t.new));
-    expect(document.querySelector("dialog")?.textContent).toContain(t.details);
+    await click(button(t.addMinutes));
+    expect(document.querySelector("dialog")?.textContent).toContain(t.minutesAgreement);
+    expect(document.querySelector("dialog")?.textContent).toContain(t.shareMinutes);
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
     expect(title()).toBeTruthy();

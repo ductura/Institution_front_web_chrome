@@ -4,7 +4,7 @@ import { Button, CalmRow, CalmRows, Card, Dialog, PageFrame, PageState, Select, 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { OglScope } from "@/components/editor/ogl-dialog/parts";
+import { OglEmpty, OglEntry, OglIcon, OglNote, OglScope, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
 
 import { pageSlotsCall } from "../../../../../../src/client/consultation-slots";
 import {
@@ -18,6 +18,12 @@ import { TeacherToastRegion, useTeacherToasts } from "../toast";
 import { n12Messages as t } from "./messages.hr";
 import { checkAddition, checkForm, dayHr, momentHr, recordTitle, revisionLabel, sortRecords, todayIso, versionOptions } from "./model";
 import styles from "./n12.module.css";
+
+/** The sample's "Plus" glyph (lucide plus), which the shared ogl glyph set does not carry. */
+const PlusGlyph = () => (
+  <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round"
+    strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+);
 
 /** The prototype writes dates as "3. 11. 2026." (day. month. year.). */
 const dateHr = (heldOn: string) => {
@@ -62,12 +68,16 @@ export function N12Consultations({ documentId, workHref, appPath, inDialog }: {
   const record = records?.find(({ id }) => id === recordId);
   const toList = () => inDialog ? setShown({ isNew: false, recordId: null }) : router.push(appPath);
   const toNew = () => inDialog ? setShown({ isNew: true, recordId: null }) : router.push(`${appPath}?novi=1`);
+  // The window is the sample's #modal (review.js `consultation`). The live page has no editor look on <html>, so this wrapper
+  // gives the window alone the sample's colours in both themes, as TeacherAudio does (the native <dialog> renders in place).
   const frame = (title: string, body: ReactNode) => inDialog ? (
-    <Dialog open sheet wide title={title} onClose={inDialog.onClose}>
-      <OglScope />
-      <div className={styles.window}>{body}</div>
-      <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
-    </Dialog>
+    <div data-editor-look="" style={{ display: "contents" }}>
+      <Dialog open sheet title={title} onClose={inDialog.onClose}>
+        <OglScope />
+        {body}
+        <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
+      </Dialog>
+    </div>
   ) : (
     <PageFrame title={title} lede={title === t.title ? today : undefined} align="start" back={{ href: workHref, label: t.backToWork }}>
       {body}
@@ -83,8 +93,8 @@ export function N12Consultations({ documentId, workHref, appPath, inDialog }: {
     ));
   }
   if (isNew) {
-    return frame(t.new, (
-      <NewRecord documentId={documentId} toasts={toasts} onCancel={toList} onSaved={(saved) => {
+    return frame(inDialog ? t.minutesTitle : t.new, (
+      <NewRecord ogl={Boolean(inDialog)} documentId={documentId} toasts={toasts} onCancel={toList} onSaved={(saved) => {
         setRecords((current) => [...(current ?? []), saved]);
         toasts.show(t.recordSaved);
         openRecord(saved.id, true);
@@ -98,13 +108,27 @@ export function N12Consultations({ documentId, workHref, appPath, inDialog }: {
       ));
     }
     return frame(recordTitle(dateHr(record.heldOn)), (
-      <RecordView key={record.id} documentId={documentId} record={record} toasts={toasts} onList={toList}
+      <RecordView ogl={Boolean(inDialog)} key={record.id} documentId={documentId} record={record} toasts={toasts} onList={toList}
         onAdded={(addition) => setRecords((current) => current?.map((item) => item.id === record.id
           ? { ...item, additions: [...item.additions, addition] } : item))} />
     ));
   }
   // WEB-NF6-KONZ (MK-2, MK-3): the mentor answers, declines or cancels the student's slots above the records.
-  const slots = <ConsultSlots documentId={documentId} role="teacher" call={pageSlotsCall} heading="h2" />;
+  const slots = <ConsultSlots documentId={documentId} role="teacher" call={pageSlotsCall} heading="h2" look={inDialog ? "ogl" : undefined} />;
+  if (inDialog) {
+    // review.js `consultation` for the mentor: "Dodaj zapisnik", then the records, or the sample's empty line.
+    return frame(t.title, (
+      <>
+        <button type="button" className={ogl.primary} onClick={toNew}><PlusGlyph />{t.addMinutes}</button>
+        {slots}
+        {records.length === 0 ? <OglEmpty>{t.empty}</OglEmpty> : sortRecords(records).map((item) => {
+          const title = recordTitle(dateHr(item.heldOn));
+          return <OglEntry key={item.id} icon="FileText" title={title} small={`${t.topic}: ${item.topic}, ${revisionLabel(item.revision)}`}
+            aria-label={t.openFor(title)} onClick={() => openRecord(item.id)} />;
+        })}
+      </>
+    ));
+  }
   if (records.length === 0) {
     return frame(t.title, (
       <>
@@ -149,8 +173,8 @@ function RecordCard({ record, href, onOpen }: { record: ConsultationRecord; href
 
 type Toasts = ReturnType<typeof useTeacherToasts>;
 
-function NewRecord({ documentId, toasts, onCancel, onSaved }: {
-  documentId: string; toasts: Toasts; onCancel: () => void; onSaved: (record: ConsultationRecord) => void;
+function NewRecord({ ogl: inWindow, documentId, toasts, onCancel, onSaved }: {
+  ogl: boolean; documentId: string; toasts: Toasts; onCancel: () => void; onSaved: (record: ConsultationRecord) => void;
 }) {
   const [versions, setVersions] = useState<VersionsPage["versions"]>([]);
   const [next, setNext] = useState<number | null>(null);
@@ -201,6 +225,40 @@ function NewRecord({ documentId, toasts, onCancel, onSaved }: {
     toasts.show(t.recordError);
   }
 
+  if (inWindow) {
+    // review.js `consultation(add)`: Datum, Dogovorene izmjene and the footer, with our topic and the version of the work.
+    return (
+      <form onSubmit={submit} noValidate>
+        <label className={ogl.field}><span>{t.date}</span><input type="date" name="heldOn" defaultValue={todayIso()} /></label>
+        <label className={ogl.field}><span>{t.version}</span>
+          <select key={options[0]?.value ?? "none"} name="revision" defaultValue={options[0]?.value} disabled={options.length === 0}>
+            {options.length === 0 && <option value="">{t.pickVersion}</option>}
+            {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        {loading && <OglNote role="status">{t.loadingVersions}</OglNote>}
+        {versionError && <OglNote role="alert">{t.versionsError}</OglNote>}
+        {!loading && !versionError && next === null && options.length === 0 && <OglNote>{t.emptyVersions}</OglNote>}
+        {!loading && (versionError || next !== null) && (
+          <button type="button" className={ogl.soft} onClick={() => {
+            setLoading(true);
+            setVersionError(false);
+            setRequest({ before: versionError ? request.before : next });
+          }}>{versionError ? t.retry : t.olderVersions}</button>
+        )}
+        <label className={ogl.field}><span>{t.topic}</span><input name="topic" ref={topic} aria-invalid={invalid || undefined} /></label>
+        <label className={ogl.field}><span>{t.minutesAgreement}</span><textarea name="agreement" rows={4} placeholder={t.minutesHint} /></label>
+        <OglNote>{t.newNote}</OglNote>
+        <div className={ogl.foot}>
+          {!saving && <button type="button" className={ogl.quiet} onClick={onCancel}>{t.cancel}</button>}
+          <button type="submit" className={ogl.primary} aria-busy={saving || undefined} disabled={saving || options.length === 0}>
+            <OglIcon name="Check" />{saving ? t.saving : t.shareMinutes}
+          </button>
+        </div>
+      </form>
+    );
+  }
+
   return (
     <Card level={2} title={t.details}>
     <form className={styles.plain} onSubmit={submit} noValidate>
@@ -231,8 +289,8 @@ function NewRecord({ documentId, toasts, onCancel, onSaved }: {
   );
 }
 
-function RecordView({ documentId, record, toasts, onList, onAdded }: {
-  documentId: string; record: ConsultationRecord; toasts: Toasts; onList: () => void;
+function RecordView({ ogl: inWindow, documentId, record, toasts, onList, onAdded }: {
+  ogl: boolean; documentId: string; record: ConsultationRecord; toasts: Toasts; onList: () => void;
   onAdded: (addition: ConsultationRecord["additions"][number]) => void;
 }) {
   const [saving, setSaving] = useState(false);
@@ -261,6 +319,31 @@ function RecordView({ documentId, record, toasts, onList, onAdded }: {
     onAdded(addition);
     form.reset();
     toasts.show(t.additionSaved);
+  }
+
+  if (inWindow) {
+    // The sample has no window for one record; it is written in the same window's parts: lines, the additions and a footer.
+    return (
+      <>
+        <p><b>{t.topic}:</b> {record.topic}<br /><b>{t.version}:</b> {revisionLabel(record.revision)}</p>
+        <h3>{t.agreement}</h3>
+        <p>{record.agreement || t.noAgreement}</p>
+        <h3>{t.additions}</h3>
+        {record.additions.length === 0 ? <OglEmpty>{t.emptyAdditions}</OglEmpty> : record.additions.map((addition) => (
+          <p key={addition.id}><b>{t.additionAuthor}, {momentHr(addition.createdAt)}</b><br />{addition.text}</p>
+        ))}
+        <form onSubmit={submit} noValidate>
+          <label className={ogl.field}><span>{t.additionText}</span>
+            <textarea name="text" ref={field} rows={3} aria-invalid={invalid || undefined} readOnly={saving} />
+            <small>{t.additionNote}</small>
+          </label>
+          <div className={ogl.foot}>
+            <button type="button" className={ogl.quiet} onClick={onList}>{t.allRecords}</button>
+            <button type="submit" className={ogl.primary} aria-busy={saving || undefined} disabled={saving}><OglIcon name="Check" />{saving ? t.saving : t.add}</button>
+          </div>
+        </form>
+      </>
+    );
   }
 
   return (

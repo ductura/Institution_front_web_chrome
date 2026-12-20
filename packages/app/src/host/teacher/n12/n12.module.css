@@ -15,4 +15,3 @@
   .kv b { text-align: left; }
 }
 /* ED-OGL-18-ZAPISNICI: the same body inside the ogledni window, stacked like the page. */
-.window { display: grid; gap: 14px; min-width: 0; }
