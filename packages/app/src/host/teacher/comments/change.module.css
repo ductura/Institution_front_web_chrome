@@ -12,26 +12,25 @@
   gap: .5rem;
   min-height: 44px;
   scroll-margin-block-start: 4rem;
-  padding: .5rem .75rem;
+  padding: .25rem 0;
   background: transparent;
   color: var(--active, var(--gold));
-  border: 1px solid var(--stroke, var(--line2));
+  border: 0;
   border-radius: 10px;
   cursor: pointer;
   font: inherit;
-  font-weight: 600;
+  font-weight: 500;
   text-align: start;
 }
-.change button[aria-expanded=true], .body {
-  background: var(--field-bg, var(--field));
-}
+.change button:hover { text-decoration: underline; }
 .body {
-  padding: .75rem;
+  background: var(--field-bg, var(--field));
+  padding: .5rem .65rem;
   margin-top: .35rem;
   border-radius: 10px;
 }
-.body p { margin: .45rem 0; white-space: pre-wrap; }
+.body p { margin: .3rem 0; white-space: pre-wrap; }
 .body strong { color: var(--subtle, var(--sub)); }
-.body [role="group"] p { color: var(--fg, var(--text)); }
+.body [role="group"] p { font: 400 1rem/1.4 "Ductura Display", Georgia, serif; color: var(--fg, var(--text)); }
 .body :is(ins,del) { padding-inline: .12em; box-decoration-break: clone; }
 .body :is(ins,del) + :is(ins,del) { margin-inline-start: .28em; }

@@ -106,15 +106,39 @@ async function planFor(documentId: string) {
   return result.ok ? result.body.plans.at(-1) ?? null : "unavailable" as const;
 }
 
-function Items({ items }: { items: Item[] }) {
-  return items.length ? <ul>{items.map(item => <li key={item.id}>
-    <b>{item.position}. {item.text}</b>
-    {item.steps.at(-1)?.text && <div>{item.steps.at(-1)?.text}</div>}
-  </li>)}</ul> : <p>Nema stavki u ovoj skupini.</p>;
+export function planSummary(todo: number, waiting: number) {
+  if (!todo && !waiting) return "Sve stavke plana su prihvaćene.";
+  if (!todo) return "Odgovorili ste na sve stavke. Preostaje nastavnikov pregled.";
+  if (!waiting) return "Otvorite „Za doradu” i provjerite što još treba izmijeniti.";
+  return "Preostale upute su pod „Za doradu”. Poslani odgovori čekaju nastavnikov pregled.";
+}
+
+function Items({ items, actionable = false }: { items: Item[]; actionable?: boolean }) {
+  return items.length ? <ul>{items.map((item, index) => {
+    const last = item.steps.at(-1);
+    const next = actionable && items[index + 1];
+    return <li key={item.id} tabIndex={actionable ? -1 : undefined}>
+      <small>{!last ? "Bez odgovora" : last.kind === "decision" ? "Vraćeno na doradu" :
+        last.state === "kept" ? "Vaš odgovor · Zadržano" : "Vaš odgovor · Izmijenjeno"}</small>
+      <b>{item.position}. {item.text}</b>
+      {last?.text && <div>{last.kind === "decision" && <span>Nastavnik piše – </span>}{last.text}</div>}
+      {next && <button type="button" className={s.next} onClick={event => {
+        const target = event.currentTarget.closest("li")?.nextElementSibling;
+        if (target instanceof HTMLElement) {
+          target.focus({ preventScroll: true });
+          target.scrollIntoView?.({ block: "start" });
+        }
+      }}>Sljedeća stavka za doradu ({next.position})</button>}
+    </li>;
+  })}</ul> : <p>Nema stavki u ovoj skupini.</p>;
 }
 
 // Advisory only. This component never writes to the work or changes a submission gate.
-export function RevisionReview({ work, assignmentId }: { work: Work; assignmentId: string }) {
+export function RevisionReview(props: { work: Work; assignmentId: string }) {
+  return <ReviewForDocument key={props.work.documentId} {...props} />;
+}
+
+function ReviewForDocument({ work, assignmentId }: { work: Work; assignmentId: string }) {
   const [round, setRound] = useState<number | null>(null);
   const [comments, setComments] = useState<Awaited<ReturnType<typeof commentsFor>>>();
   const [plan, setPlan] = useState<Awaited<ReturnType<typeof planFor>>>();
@@ -139,7 +163,13 @@ export function RevisionReview({ work, assignmentId }: { work: Work; assignmentI
   return <section aria-label="Pregled dorade" className={s.review}>
     <div className={s.title}>Pregled dorade <span>{round}. krug</span></div>
     <p>Otvoreni komentari i stavke plana ne blokiraju predaju.</p>
-    <Group title="Izmjene teksta od zadnje predaje"><Changes key={round} work={work} assignmentId={assignmentId} round={round} /></Group>
+    {groups && <>
+      <p className={s.progress}>Zadnji plan, V{groups.revision}. Prihvaćeno {groups.total - groups.todo.length - groups.waiting.length} od {groups.total}.</p>
+      {groups.total > 0 && <p role="status">{planSummary(groups.todo.length, groups.waiting.length)}</p>}
+      <Group title="Za doradu" count={groups.todo.length}><Items items={groups.todo} actionable /></Group>
+      <Group title="Čeka pregled nastavnika" count={groups.waiting.length}><Items items={groups.waiting} /></Group>
+    </>}
+    <Group title="Izmjene teksta od zadnje predaje"><Changes key={`${round}/${work.revision}`} work={work} assignmentId={assignmentId} round={round} /></Group>
     {comments && <Group title="Otvoreni komentari nastavnika" count={comments.length}>
       {!comments.length ? <p>Nema otvorenih komentara.</p> : <ul>{comments.map(t => <li key={t.id}>
         {t.comments[0]?.body}
@@ -147,9 +177,6 @@ export function RevisionReview({ work, assignmentId }: { work: Work; assignmentI
         {t.state === "answered" && <small>Odgovor poslan</small>}
       </li>)}</ul>}
     </Group>}
-    {groups && <><Group title="Za doradu" count={groups.todo.length}><Items items={groups.todo} /></Group>
-      <Group title="Čeka pregled nastavnika" count={groups.waiting.length}><Items items={groups.waiting} /></Group>
-      <p>Zadnji plan, V{groups.revision}. Prihvaćeno {groups.total - groups.todo.length - groups.waiting.length} od {groups.total}.</p></>}
     {plan === null && <p>Nema objavljenog plana dorade.</p>}
     {(comments === undefined || plan === undefined) && <p role="status">Učitavam pregled…</p>}
     {comments === null && <p>Komentari nisu dostupni.</p>}

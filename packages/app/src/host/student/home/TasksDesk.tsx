@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, LinkArrow, PracticeBadge, SearchField, SegmentedControl, hrCount } from "@ductura/ui";
-import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import type { Base } from "../../../bases";
@@ -17,7 +17,7 @@ import { useAppearance } from "../../settings/display/Appearance";
 import { Guide } from "./Guide";
 import { HeroPlan, PlanSection, usePlan, type PlanState } from "./PlanParts";
 import { homeText as t } from "./messages.hr";
-import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type Order, type TaskRow } from "./model";
+import { deadlineTag, extensionLine, nearTag, ORDERS, rowAction, rowRoute, sections, submittedText, type NextStep, type Order, type TaskRow } from "./model";
 import { useStoredChoice } from "./stored";
 import styles from "./TasksDesk.module.css";
 
@@ -180,7 +180,7 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
  * an open notice first, a submitted work its receipt (G-7), else the work.
  */
-export function Row({ row, now, base, lead = false }: { row: TaskRow; now: number; base: Base; lead?: boolean }) {
+export function Row({ row, now, base, lead = false, suggested }: { suggested?: NextStep | undefined; row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
   const { label } = rowAction(row.kind, row.unknown === true, row.revision);
   // A submitted row must never present the deadline as the time of submission.
@@ -215,10 +215,11 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
   const leadState = row.unknown === true ? t.leadState.unknown : row.revision ? t.revisionState : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
-    <Item className={styles.item} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
+    <Item className={styles.item} data-next-step={suggested?.reason} aria-labelledby={lead ? "po-n" : undefined} data-slot={courseSlot(row.course)} data-kind={row.kind} data-return-row={row.id} data-u={urgency(row, now) ?? undefined} data-lead={lead || undefined}>
       {lead ? null : <span className={styles.disc} aria-hidden="true"><Leaf dueAt={displayAt} tone={tone} /></span>}
       {/* Daniel 4. 12. (C): two lines, the title in the reading serif, then the course, the state and the deadline, said once and unboxed. */}
       <span className={styles.body}>
+        {suggested && <span className={styles.suggested}>{t.next.heading}<span className={styles.sr}> {t.next.reasons[suggested.reason]}</span></span>}
         {lead ? (
           <span className={styles.lead}>
             <Flag />{t.nextHeading}
@@ -323,12 +324,20 @@ const shareText =(stat: { submitted: number; total: number } | undefined) =>
 
 type Group = { readonly key: string; readonly heading: string; readonly slot: number | null; readonly share: string | null; readonly progress: { readonly submitted: number; readonly total: number } | null; readonly rows: readonly TaskRow[] };
 
+const mobileQuery = "(max-width: 640px)";
+function listenMobile(notify: () => void) {
+  const media = window.matchMedia?.(mobileQuery);
+  media?.addEventListener?.("change", notify);
+  return () => media?.removeEventListener?.("change", notify);
+}
+
 /**
  * E-2 "Moji zadaci" in glass, one column of the current tasks: one bar (search, the three views, the order),
  * a collapsible list for each group; by course each course says what is submitted.
  * The deadlines export lives in the rail's "Ostalo" (Daniel 4. 12.).
  */
-export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false }: {
+export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, checkingReturns = false, suggestion }: {
+  suggestion?: { step: NextStep; content: ReactNode } | null;
   checkingReturns?: boolean;
   rows: readonly TaskRow[];
   now: number;
@@ -360,6 +369,14 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
   const index = Math.max(0, sequence.findIndex(row => row.id === picked));
   const active = sequence[index];
   const visible = focusMode && active ? groups.filter(group => group.rows.includes(active)).map(group => ({...group,rows:[active]})) : groups;
+  const mobile = useSyncExternalStore(listenMobile, () => window.matchMedia?.(mobileQuery).matches ?? false, () => false);
+  const groupKey = (group: Group) => JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+  // Promote an equivalent first action. A closed group, a different sort or a filter must never hide the recommendation.
+  const firstGroup = visible[0];
+  const first = firstGroup?.rows[0];
+  const inline = mobile && firstGroup && first && !folded.includes(groupKey(firstGroup))
+    && suggestion?.step.row?.id === first.id && suggestion.step.route === rowRoute(first)
+    ? suggestion.step : undefined;
   const advance = (by: number) => pick(sequence[(index + sequence.length + by) % sequence.length]!.id);
   const tabs: { value: DeskFilter; label: string; n: number; disabled?: boolean }[] = [
     { value: "all", label: t.desk.filterAll, n: count.all },
@@ -380,6 +397,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
     else filterBar.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
   };
   return (
+    <>
+    {!mobile && suggestion?.content}
     <section className={styles.desk} data-dense={rows.length >= 5 || undefined} aria-labelledby="po-h">
       {/* The page's h1 already says "Moji zadaci", so the list's own name is for assistive technology. */}
       <h2 id="po-h" className={styles.sr}>{t.tasksHeading}</h2>
@@ -418,6 +437,8 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
           }
         />
       </div>
+      {/* The search field and filters stay in place as results change on a phone. */}
+      {mobile && !inline && suggestion?.content}
       <div className={styles.results} ref={results} data-order={order}>
         {shown.length === 0 ? (
           <div className={styles.empty}>
@@ -436,7 +457,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
           <>
             {focusMode && sequence.length>1 && <div className={styles.focusBar}><button type="button" aria-label="Prethodni zadatak" onClick={()=>advance(-1)}>←</button><span aria-live="polite">{index+1} od {sequence.length}</span><button type="button" aria-label="Sljedeći zadatak" onClick={()=>advance(1)}>→</button></div>}
             {visible.map((group) => {
-              const foldKey = JSON.stringify([order, group.key, query.trim() !== "", focusMode ? active?.id : null]);
+              const foldKey = groupKey(group);
               const head = (
                 <>
                   <svg className={styles.gchev} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6" /></svg>
@@ -453,7 +474,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
               );
               const list = (
                 <ul className={styles.list}>
-                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} />)}
+                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} suggested={row === first ? inline : undefined} />)}
                 </ul>
               );
               // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).
@@ -474,5 +495,6 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
         )}
       </div>
     </section>
+    </>
   );
 }

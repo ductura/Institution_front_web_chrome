@@ -153,3 +153,22 @@ describe("archive on Moji radovi", () => {
     expect(host.querySelector(selector)).toBeNull();
   });
 });
+
+it("keeps the query and selected criteria in the GET request after folding", async () => {
+  const host = await page(ready, "Esej");
+  const form = host.querySelector<HTMLFormElement>("form[role=search]")!;
+  const toggle = form.querySelector<HTMLButtonElement>('[aria-controls="work-filters"]')!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle.textContent).toContain("2026./27. · Predano");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  const state = form.querySelector<HTMLSelectElement>('[name=stanje]')!;
+  await act(async () => {
+    state.value = "zapredati";
+    state.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(toggle.textContent).toContain("2026./27. · Za predati");
+  expect(Object.fromEntries(new FormData(form))).toEqual({ q: "Esej", godina: "2026/2027", stanje: "zapredati" });
+});

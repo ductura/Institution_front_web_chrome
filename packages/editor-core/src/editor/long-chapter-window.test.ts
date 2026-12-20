@@ -56,6 +56,27 @@ function caretIn(editor: Editor, index: number): void {
 }
 
 describe("LongChapterWindow", () => {
+  it("moves the model caret immediately for Ctrl+Home and Ctrl+End without capturing a selection or composition", () => {
+    const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS + 50);
+    viewportIs(editor, { lo: 90, hi: 110 });
+    caretIn(editor, 100);
+    const plugin = longChapterKey.get(editor.state)!;
+    const press = (key: string, extra: Partial<KeyboardEvent> = {}) => {
+      const view = { state: editor.state, editable: true, dispatch: editor.view.dispatch.bind(editor.view) };
+      return plugin.props.handleKeyDown!.call(plugin, view as typeof editor.view, { key, ctrlKey: true, ...extra } as KeyboardEvent);
+    };
+    expect(press("End", { shiftKey: true })).toBe(false);
+    expect(press("End", { isComposing: true })).toBe(false);
+    expect(press("Home", { ctrlKey: false })).toBe(false);
+    expect(selectedBlock(editor.state)).toBe(100);
+    expect(press("Home")).toBe(true);
+    editor.view.dispatch(editor.state.tr.insertText("Prvi"));
+    expect(press("End")).toBe(true);
+    editor.view.dispatch(editor.state.tr.insertText("Zadnji"));
+    expect(editor.state.doc.firstChild!.textContent).toBe("PrviOgledni odlomak 0.");
+    expect(editor.state.doc.lastChild!.textContent).toBe("Ogledni odlomak 249.Zadnji");
+  });
+
   it("decorates nothing and sets no root attribute in a short document", () => {
     const editor = editorOf(LONG_CHAPTER_MIN_BLOCKS - 1);
     expect(near(editor)).toEqual([]);

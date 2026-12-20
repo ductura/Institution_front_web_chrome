@@ -1,6 +1,11 @@
 /* Submission steps 2 to 5 (E-8 to E-11, VIZ-S4): the prototype's .sb-* rules
  * (docs/prototip/Ductura_student.html, "Predaja"), the step indicator uses the non-interactive pill treatment. */
-.wrap { min-height: 100%; display: grid; grid-template-rows: auto 1fr; }
+.wrap {
+  --ff-ui: "Ductura UI", sans-serif;
+  --ff-display: "Ductura Display", Georgia, serif;
+  font: 400 .9375rem/1.45 var(--ff-ui);
+  letter-spacing: normal;
+  min-height: 100%; display: grid; grid-template-rows: auto 1fr; }
 
 .bar {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap;
@@ -9,7 +14,7 @@
 }
 /* Glass, VIZ-STAKLO 5/5: the work scrolls blurred under the bar; the blur is on a layer, not the bar. */
 .bar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-.bar :global(.btn) { min-height: 44px; padding: 0 10px; }
+.bar :global(.btn) { letter-spacing: normal; font-weight: 500; min-height: 44px; padding: 0 10px; }
 .crumb { margin: 0; color: var(--ink-3); font-size: 12.5px; min-width: 0; overflow-wrap: anywhere; }
 .crumb b { color: var(--ink-2); font-weight: 600; }
 
@@ -45,6 +50,55 @@
   /* On a phone the five steps stay on one row (e2e PR-11 at 390 px): the old 2 px sides, a little more on the current one. */
   .steps li { padding: 5px 2px; }
   .steps li[aria-current="step"] { padding: 5px 4px; }
+}
+
+/* The receipt is a status strip, not a row of links back into a submitted work. */
+.steps[data-receipt] {
+  container-type: inline-size;
+  width: 100%;
+  flex-wrap: nowrap;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  font: 500 13px/1.2 var(--ff-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.steps[data-receipt] li {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+
+.stepLabel { margin-inline-start: .32em; }
+.steps[data-receipt] li[aria-current="step"] {
+  flex: 0 0 auto;
+  padding-inline: 16px;
+  background: #e7e7e5;
+  color: #181917;
+}
+
+:global(:root[data-theme="light"]) .steps[data-receipt] li[aria-current="step"] {
+  background: #242522;
+  color: #fff;
+}
+
+@container (min-width: 25em) and (max-width: 34em) {
+  .steps[data-receipt] li { padding-inline: 3px; font-size: 12.5px; }
+  .steps[data-receipt] li[aria-current="step"] { padding-inline: 10px; }
+  .stepNumber { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .stepLabel { margin: 0; }
+}
+@container (width < 25em) {
+  .steps[data-receipt] li:not([aria-current]) { flex: 1 1 0; padding-inline: 0; }
+  .steps[data-receipt] li:not([aria-current]) .stepLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    margin: -1px;
+  }
 }
 
 /* The glass card of Moji zadaci (Card): glass-card on the glass rim with the sheen, the blur on a layer.
@@ -89,7 +143,7 @@
   display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap;
   padding: 12px 16px; border-bottom: 1px solid var(--rule-2);
 }
-.top h1, .top h2 { font-size: 19px; min-width: 0; margin: 0; }
+.top h1, .top h2 { font: 500 1.45rem/1.25 var(--ff-display); letter-spacing: -.02em; min-width: 0; margin: 0; }
 .body { padding: 14px 16px 16px; display: grid; gap: 12px; min-width: 0; }
 .panel a:not(:global(.btn)) { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; justify-self: start; }
 .panel ul a:not(:global(.btn)) { min-height: 32px; }

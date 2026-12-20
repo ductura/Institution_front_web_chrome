@@ -111,6 +111,8 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
   // separate unsent replies for ordinary writing, clarification and disagreement.
   const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
   const replyFor = reply?.id ?? null;
+  const replyEditor = useRef<HTMLDivElement>(null);
+  const [failedReply, setFailedReply] = useState<{ target: typeof reply; unknown: boolean } | null>(null);
   const [responses, setResponses] = useState<Record<string, ResponseDraft>>(() => replyMemory?.read() ?? {});
   useLayoutEffect(() => { replyMemory?.save(responses); }, [replyMemory, responses]);
   const responseKey = (id: string, mode: string = reply?.mode ?? "reply") => JSON.stringify([id, mode]);
@@ -389,7 +391,19 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
     if (response?.error) { setMessage(response.error); return; }
     const body = response ? response.body : bodyText(draft);
     if (!body) { setMessage(draft.trim() ? t.replyLong : t.replyEmpty); return; }
-    const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
+    const editor = replyEditor.current;
+    const field = editor?.querySelector("textarea");
+    const previous = new Set(c.replies.map((r) => r.id));
+    setFailedReply(null);
+    // An older reply with the same wording does not confirm this send.
+    const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) =>
+      x.id === c.id && x.replies.some((r) => r.text === body && (role !== "student" || (r.role === role && !previous.has(r.id)))));
+    if (role === "student" && (answer?.kind === "rejected" || answer?.kind === "unknown") &&
+        editor && editor === replyEditor.current && field?.isConnected) {
+      setFailedReply({ target: reply, unknown: answer.kind === "unknown" });
+      // Never pull focus back from a different thread or the document while a request is pending.
+      if (editor.contains(document.activeElement) || document.activeElement === document.body) field.focus();
+    }
     if (answer?.kind === "ok") {
       setReply((active) => active === reply ? null : active);
       setResponses((current) => {
@@ -589,7 +603,13 @@ export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, wo
                 </>
               )}
               {replyFor === c.id && can.reply ? (
-                <div data-reply-editor="">
+                <div data-reply-editor="" ref={replyEditor}>
+                  {failedReply && failedReply.target === reply && (
+                    <div className={styles.muted} data-reply-recovery="">
+                      <p role="status">{failedReply.unknown ? t.replyUnconfirmed : t.replyRetained}</p>
+                      {failedReply.unknown && <Button tone="quiet" size="dense" onClick={() => void read()}>{t.refresh}</Button>}
+                    </div>
+                  )}
                   {role === "student" && c.role === "teacher" && c.text.startsWith(firstQuestion) && (
                     <div className={styles.actions}>
                       <Button tone="secondary" size="dense" disabled={busy} onClick={() => {

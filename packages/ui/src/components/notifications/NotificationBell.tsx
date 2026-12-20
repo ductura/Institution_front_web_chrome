@@ -675,7 +675,22 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
         </div>
         {status === "ready" && entries.length > 0 ? (
           <SegmentedControl slide className={styles.views} label={labels.filter} value={view}
-            options={views.map((v) => ({ value: v, label: viewWord(v) }))} onChange={(v) => setFilter(v as View)} />
+            options={views.map((v) => {
+              const word = viewWord(v);
+              if (v !== "snoozed" && v !== "archived") return { value: v, label: word };
+              const count = v === "snoozed" ? snoozedOnes.length : archivedOnes.length;
+              return {
+                value: v, title: word, ariaLabel: word,
+                label: (
+                  <>
+                    <span className={styles.viewSymbol} aria-hidden="true" data-count={badgeText(count)}>
+                      <RailIcon name={v === "snoozed" ? "hourglass" : "archive"} className={styles.icon} />
+                    </span>
+                    <span className={styles.viewWord}>{word}</span>
+                  </>
+                ),
+              };
+            })} onChange={(v) => setFilter(v as View)} />
         ) : null}
         {/* Layout A (Daniel 3. 12.): underlined tabs by kind, neither pills nor boxes; in the window they stand in a column on the left. */}
         {status === "ready" && kindsHere.length > 1 ? (
