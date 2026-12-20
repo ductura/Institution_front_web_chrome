@@ -3,10 +3,11 @@
 // LEKTA-D0 (DAN-1625): the "Provjeri rad" card under Provjere. Lekta's findings on the saved .docx, next to the
 // paragraphs Lekta named, the rest for the whole work. Lekta itself loads on the first click.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@ductura/ui";
 import type { useLocalEditor } from "@/components/editor/LocalDocument";
 import { useLocalSaveRead } from "@/components/editor/LocalDocument";
-import { Empty, InnerTitle, Note, TitleRow } from "@/components/editor/panels/parts";
+import { OglButton, OglIcon, oglStyles } from "@/components/editor/ogl-modal/OglModal";
+import { Empty, Note, QuietButton } from "@/components/editor/panels/parts";
+import panel from "@/components/editor/panels/Panels.module.css";
 import { latestExportVersion } from "@/components/editor/print-export/docx-download/WorkPrintExport";
 import { requestWorkDocx } from "../../../../../../src/client/work-export";
 import { readFormatRules } from "../format-check/format-rules-port";
@@ -38,13 +39,22 @@ function blocksOf(editor: Editor): Block[] {
   return blocks;
 }
 
+const ICON = { error: "CircleAlert", warning: "TriangleAlert", info: "Info" } as const;
+
+/**
+ * One finding as the panels write an entry (`entry(a, ic, t, small)`): the glyph in the accent, `span > b + small`, and the
+ * paragraphs to go to under it. The glyph says the severity; the title keeps the word for screen readers.
+ */
 function FindingItem({ finding, places, onJump }: { finding: Finding; places: { pos: number; text: string }[]; onJump: (pos: number) => void }) {
-  return <li data-lekta-finding={finding.severity}>
-    <b>{t.severities[finding.severity]}: {finding.issue.title}</b>
-    {finding.issue.detail ? <p>{finding.issue.detail}</p> : null}
-    {places.slice(0, SHOWN_PLACES).map((p) => <Button key={p.pos} tone="quiet" onClick={() => onJump(p.pos)}>{fill(t.goTo, { text: excerpt(p.text) })}</Button>)}
-    {places.length > SHOWN_PLACES ? <small>{fill(t.more, { count: places.length - SHOWN_PLACES })}</small> : null}
-  </li>;
+  return <div role="listitem" className={panel.entry}>
+    <div className={panel.state} data-state="approved"><OglIcon name={ICON[finding.severity]} /></div>
+    <span data-lekta-finding={finding.severity}>
+      <b>{t.severities[finding.severity]}: {finding.issue.title}</b>
+      {finding.issue.detail ? <small>{finding.issue.detail}</small> : null}
+      {places.slice(0, SHOWN_PLACES).map((p) => <QuietButton key={p.pos} trailing="ChevronRight" onClick={() => onJump(p.pos)}>{fill(t.goTo, { text: excerpt(p.text) })}</QuietButton>)}
+      {places.length > SHOWN_PLACES ? <small>{fill(t.more, { count: places.length - SHOWN_PLACES })}</small> : null}
+    </span>
+  </div>;
 }
 
 function Findings({ editor, findings, paragraphs, onJump }: { editor: Editor; findings: Finding[]; paragraphs: DocxParagraph[]; onJump: (pos: number) => void }) {
@@ -57,8 +67,8 @@ function Findings({ editor, findings, paragraphs, onJump }: { editor: Editor; fi
   const near = placed.filter((p) => p.places.length > 0);
   const whole = placed.filter((p) => p.places.length === 0);
   return <>
-    {near.length > 0 && <><InnerTitle>{t.byParagraph}</InnerTitle><ul>{near.map((p, i) => <FindingItem key={i} finding={p.finding} places={p.places} onJump={onJump} />)}</ul></>}
-    {whole.length > 0 && <><InnerTitle>{t.wholeWork}</InnerTitle><ul>{whole.map((p, i) => <FindingItem key={i} finding={p.finding} places={[]} onJump={onJump} />)}</ul></>}
+    {near.length > 0 && <><p className={panel.note}>{t.byParagraph}</p><div role="list">{near.map((p, i) => <FindingItem key={i} finding={p.finding} places={p.places} onJump={onJump} />)}</div></>}
+    {whole.length > 0 && <><p className={panel.note}>{t.wholeWork}</p><div role="list">{whole.map((p, i) => <FindingItem key={i} finding={p.finding} places={[]} onJump={onJump} />)}</div></>}
   </>;
 }
 
@@ -106,10 +116,12 @@ export function LektaDocxCheck({ editor, documentId, assignmentId, onJump, onSer
   }
 
   return <section aria-label={t.title} data-lekta-docx="">
-    <TitleRow title={t.title} />
-    <p>{t.intro}</p>
-    <Button tone="primary" disabled={running !== null} onClick={() => { void run(); }}>{outcome?.kind === "done" ? t.again : t.run}</Button>
-    <p role="status">{running ?? ""}</p>
+    <div className={`${oglStyles.flex} ${oglStyles.between}`}>
+      <h3>{t.title}</h3>
+      <OglButton kind="primary" icon="Search" disabled={running !== null} onClick={() => { void run(); }}>{outcome?.kind === "done" ? t.again : t.run}</OglButton>
+    </div>
+    <Note>{t.intro}</Note>
+    <div role="status">{running ? <Note>{running}</Note> : null}</div>
     {outcome && outcome.kind !== "done" && <Note>{t.outcome[outcome.kind]}</Note>}
     {outcome?.kind === "done" && <>
       <Note>{fill(t.checked, { date: when(outcome.savedAt), profile: outcome.profile })}</Note>

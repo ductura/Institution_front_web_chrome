@@ -161,12 +161,12 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "brojke" && <Brojke editor={editor} doc={doc} scope={scope} />}
       {view === "navodi" && <Navodi editor={editor} doc={doc} scope={scope} />}
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
-      {view === "provjere" && <>
+      {view === "provjere" && <div className={v.view}>
         <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} />
         <TextFixesPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} />
         {assignmentId !== undefined && <QuoteCheck editor={editor} pmDoc={snapshot.doc} assignmentId={assignmentId} />}
         <LektaDocxCheckLive editor={editor} documentId={documentId} assignmentId={assignmentId} onJump={(pos) => { jumpToBlock(editor, pos); }} />
-      </>}
+      </div>}
       {!own && <CountersFold doc={doc} scope={scope} wordRange={wordRange} />}
         </div>}
       </Dialog>

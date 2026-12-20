@@ -97,7 +97,8 @@ export function ReviewPanel({ editor, documentId, enabledCheckIds, loading = fal
           ))}
         </select>
       </label>
-      <div className={oglStyles.infoBox}><b role="status">{summaryLine(shown.length, current.kind === "chapter")}</b><p>{t.intro}</p></div>
+      <p><b role="status">{summaryLine(shown.length, current.kind === "chapter")}</b></p>
+      <OglNote>{t.intro}</OglNote>
       <FindingList findings={shown}
         onAction={({ findingId, actionId }) => {
           const finding = shown.find((item) => item.id === findingId);
