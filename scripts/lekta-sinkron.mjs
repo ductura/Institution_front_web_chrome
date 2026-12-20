@@ -92,7 +92,7 @@ const inTree = new Set(list);
 // datoteke uvoze. Granica paketa: UI, integracije, auth, sesija, analitika i tajni podaci
 // ostaju vani; uvozi prema njima ostaju neriješeni i ispisuju se kao "Izvan paketa".
 // Komercijalni dio (cjenik, naplata, referral) nije u paketu.
-const VANI = [/(^|\/)(repair-pricing|pricing|referral[^/]*)\.(test\.)?ts$/, /^src\/ui\/(?!(repair-items|repair-accepted-values|mentor-override)\.ts$)/, /^src\/(integration|auth|session|analytics|referral)\//, /^data\/(profiles\/verified-profiles\.json|verification\/ledger\.json|sources\/source-registry\.json)$/];
+const VANI = [/(^|\/)(repair-pricing|pricing|referral[^/]*)\.(test\.)?ts$/, /^src\/ui\/(?!(repair-items|repair-accepted-values|mentor-override|mentor-repair-support)\.ts$)/, /^src\/(integration|auth|session|analytics|referral)\//, /^data\/(profiles\/verified-profiles\.json|verification\/ledger\.json|sources\/source-registry\.json)$/];
 const importRe = /(?:from|import)\s*\(?\s*['"](\.[^'"?]+)(?:\?[^'"]*)?['"]/g;
 const resolveIn = (from, spec) => {
   const b = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec));
