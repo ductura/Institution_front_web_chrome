@@ -366,3 +366,7 @@
 .printList p[data-author="student"] > b { color: #81cdb4; }
 :global([data-theme=light]) .printList p[data-author="student"] > b { color: #216952; }
 .printList p[data-author] { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The pending reader scrolls the whole page. Sticky filters in this short
+   comments card otherwise cover the tools button when a lower fold opens. */
+:global([data-work-pending]) .panel :is(.top, .foot) { position: static; }
