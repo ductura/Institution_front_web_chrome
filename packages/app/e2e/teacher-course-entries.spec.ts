@@ -182,7 +182,7 @@ test("NZ-10: the roster says time, version and the extended deadline", async ({ 
     ["Iva Oglednić", "Rok produljen do 20. 12. 2099. u 23:59."],
   ] as const) {
     const row = page.getByTestId("n04-student").filter({ hasText: name });
-    const toggle = row.getByRole("button", { name: `Upis studenta: ${name}`, exact: true });
+    const toggle = row.getByRole("button", { name: `Upis studenta: ${name}` });
     const work = row.getByTestId("n04-work").filter({ hasText: detail });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Card, TaskCard, TaskCardList } from "@ductura/ui";
+import layout from "./GroupOverview.module.css";
 
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -56,6 +57,7 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
         <div data-testid="grupa-nema"><Card title={text.notFoundTitle} level={2} center empty={text.notFoundBody} /></div>
       ) : (
         <>
+          <div className={layout.summary}>
           <div data-testid="grupa-brojke"><Card title={text.countsHeading} level={2}>
             <TaskCardList>
               {overview.assignments.map((a) => (
@@ -85,6 +87,7 @@ export default function GroupOverview({ courseId, group, port = unavailablePort,
               ))}
             </TaskCardList>
           </Card>
+          </div>
           {announcements}
         </>
       )} />

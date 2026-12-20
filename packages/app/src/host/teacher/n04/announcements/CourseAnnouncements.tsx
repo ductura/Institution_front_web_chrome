@@ -75,7 +75,7 @@ function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseNam
         groupWarning.current?.focus({ preventScroll: true });
         groupWarning.current?.scrollIntoView?.({ block: "center" });
       }
-      window.history.replaceState(window.history.state, "", window.location.href.split("#")[0]);
+      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     };
     enter();
     window.addEventListener("hashchange", enter);
@@ -171,7 +171,7 @@ function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseNam
                 onChange={(e) => { setProblem(null); setDraft({ ...draft, groupId: e.target.value }); }} />
             </>
           )}
-          {groupName !== undefined && <p className={ui.target}>{t.targetLabel} · <strong data-testid="objava-cilj">{t.groupOption(groupName)}</strong></p>}
+          {groupName !== undefined && <p className={ui.target}>{t.targetLabel} – <strong data-testid="objava-cilj">{t.groupOption(groupName)}</strong></p>}
           <TextField ref={titleField} required label={t.titleLabel} hint={t.titleHint} value={draft.title} maxLength={MAX_TITLE * 2}
             invalid={titleInvalid} aria-describedby={titleInvalid ? `${id}-problem` : undefined}
             onChange={(e) => { setProblem(null); setDraft({ ...draft, title: e.target.value }); }} />
@@ -188,7 +188,7 @@ function AnnouncementComposer({ closeComposer, onBusyChange, courseId, courseNam
       {open && previewing && (
         <section className={ui.preview} aria-label={t.previewHeading} data-testid="objava-pregled">
           <h3 ref={previewTitle} tabIndex={-1}>{t.previewHeading}</h3>
-          <p className={ui.target} id={`${id}-recipient`}>{courseName && <span>{courseName} · </span>}<strong>{t.previewTarget(targetName)}</strong></p>
+          <p className={ui.target} id={`${id}-recipient`}>{courseName && <span>{courseName} – </span>}<strong>{t.previewTarget(targetName)}</strong></p>
           <h4 data-testid="objava-pregled-naslov">{effective.title.trim()}</h4>
           <p className={ui.body} data-testid="objava-pregled-tekst">{effective.body.trim()}</p>
           <p className={ui.lead}>{t.lead}</p>
