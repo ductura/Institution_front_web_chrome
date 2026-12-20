@@ -39,7 +39,7 @@
 .decision p { margin: 0; }
 @media (min-width: 1040px) {
   .overview:has(.deadline) { grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr); gap: 32px; }
-  .deadline { grid-column: 2; border-inline-start: 1px solid color-mix(in srgb, currentColor 20%, transparent); padding-inline-start: 24px; }
+  .deadline { grid-column: 2; }
 }
 @media (max-width: 680px) {
   .editor :is(select,input), .decision :is(textarea,select) { font-size: 16px; }
