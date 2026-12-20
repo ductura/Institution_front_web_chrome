@@ -18,6 +18,7 @@ import { codeOutcome } from "../../../../../../src/components/teacher/kolegiji/c
 import { newAssignmentHref } from "../../../../../../src/components/teacher/links";
 import type { TeacherCourse } from "../../../../../../src/components/teacher/teacher-courses-read";
 import { useHost } from "../../context";
+import { EnrolmentQr } from "../enrolment-qr/EnrolmentQr";
 import { courseSlot } from "../../student/home/desk";
 import { leafDate, rowClock } from "../../student/home/format";
 import { homeText } from "../../student/home/messages.hr";
@@ -418,6 +419,7 @@ export function AssignmentCard({ course, here, onIssued, onRevoked, extra, teamP
           <p className={styles.code} aria-label={t.codeLabel}>{code}</p>
           <p className="meta">{t.codeOnce}</p>
           <p className="meta">{t.codeHowTo}</p>
+          <EnrolmentQr code={code} />
           <div className="acts">
             <button type="button" className={small} onClick={() => void copy()}>{t.copyCode}</button>
           </div>

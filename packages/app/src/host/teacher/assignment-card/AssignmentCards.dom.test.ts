@@ -2,6 +2,7 @@
 // WEB-NUZ-NZ NZ-1 and NZ-2: the course card as a teacher meets it. Every entry of an assignment is a link to a
 // page of the host; "Produljenje roka…" and "Izvoz za Merlin…" ask which assignment (a passed one too);
 // `?kod=` opens dk-h for the holder; a collaborator gets no entry that writes. Invented data only.
+import { enrolmentQrMessages } from "../enrolment-qr/messages.hr";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -289,6 +290,10 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     await act(async () => button(host, t.copyCode).click());
     expect(writeText).toHaveBeenCalledWith("ABCD-1234-ABCD-1234");
     expect(host.textContent).toContain(t.copied);
+    // NTE-KOD-2: the QR of the just-issued code is offered, drawn only after the teacher asks for it.
+    expect(host.querySelector("svg[role=img]")).toBeNull();
+    await act(async () => button(host, enrolmentQrMessages.show).click());
+    expect(host.querySelector(`svg[aria-label="${enrolmentQrMessages.alt}"]`)).not.toBeNull();
   });
 
   it("a collaborator reads only: Predaje and Brz put, no chooser and no dk-h", async () => {
