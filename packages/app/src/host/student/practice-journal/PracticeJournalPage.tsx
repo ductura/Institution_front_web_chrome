@@ -10,21 +10,29 @@ import { useRegion } from "../../settings/region/use-region";
 import { LoadAlert } from "../../states/States";
 import { hostText } from "../../../text";
 import styles from "./journal.module.css";
+import { JournalLeaveGuard } from "./JournalLeaveGuard";
 import { practiceJournalText as t } from "./messages.hr";
 import {
-  MAX_TEXT, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
+  MAX_TEXT, hoursOf, recordedHours, checkDraft, correctedIds, countText, groupByDate, isSigned, lastEntryDate, placementState, signedThroughOf, signoffsNewestFirst,
   activePlacements, copiedDraft, yesterdaysEntry, HOUR_STEPS, todayOf, type Draft, type FieldError,
 } from "./model";
 import { addEntry, readEntries, readPlacements, type AddOutcome, type EntriesRead, type Entry, type Placement, type PlacementsRead } from "./read";
 
-type JournalDraft = { fresh: Draft; correction?: { entry: Entry; draft: Draft } };
+type JournalDraft = { initialDate: string; fresh: Draft; correction?: { entry: Entry; draft: Draft } };
+function hasChanges({ fresh, correction, initialDate }: JournalDraft): boolean {
+  if (fresh.text !== "" || fresh.date !== initialDate || hoursOf(fresh.hours) !== 1) return true;
+  if (!correction) return false;
+  const { entry, draft } = correction;
+  return draft.text !== entry.text || draft.date !== entry.date || hoursOf(draft.hours) !== entry.hours;
+}
+
 type Api = ReturnType<typeof createApi>;
 const defaultCall = (): Api => createApi();
 
 const OUTCOME_TEXT: Readonly<Record<Exclude<AddOutcome["kind"], "saved" | "signedOut">, string>> = {
   notFound: t.notFound, closed: t.closed, conflict: t.conflict, invalid: t.invalid, unknown: t.unknown,
 };
-const EMPTY_DRAFT = (date: string): Draft => ({ date, hours: "1", text: "" });
+const emptyJournal = (date: string): JournalDraft => ({ initialDate: date, fresh: { date, hours: "1", text: "" } });
 
 /**
  * Student: "Dnevnik prakse" (WEB-V19-DNEVNIK-STUDENT, S-nn). The practices of the student, the entries of one
@@ -63,12 +71,14 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
   const backLink = { href: appHref(base, "/student/moji-zadaci"), label: t.back };
 
+  const unsaved = new Set([...drafts].filter(([, draft]) => hasChanges(draft)).map(([id]) => id));
+  const guard = unsaved.size > 0 ? <JournalLeaveGuard /> : null;
   if (placements === null || placements.kind === "signedOut") {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><PageState kind="loading" label={t.loading} /></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<PageState kind="loading" label={t.loading} /></PageFrame>;
   }
   if (placements.kind === "unavailable") {
     return (
-      <PageFrame title={t.title} lede={t.lead} back={backLink}>
+      <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
         <Card level={2} title={t.title}>
           <LoadAlert body={t.unavailable} retry={{ label: t.retry, onRetry: reload }} />
         </Card>
@@ -76,13 +86,13 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
     );
   }
   if (placements.placements.length === 0) {
-    return <PageFrame title={t.title} lede={t.lead} back={backLink}><Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
+    return <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}<Card level={2} title={t.noPlacements.title}><p>{t.noPlacements.body}</p></Card></PageFrame>;
   }
   const list = placements.placements;
   const current = list.find((p) => p.placementId === selected) ?? list[0]!;
   const hasActive = activePlacements(list, today).length > 0;
   return (
-    <PageFrame title={t.title} lede={t.lead} back={backLink}>
+    <PageFrame title={t.title} lede={t.lead} back={backLink}>{guard}
       <Card level={2} title={t.placementsTitle}>
         {!hasActive && <p role="status" data-testid="no-active-placement">{t.noActive}</p>}
         <TaskCardList>
@@ -91,6 +101,7 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
               meta={(
                 <>
                   <Tag tone={placementState(p, today) === "active" ? "accent" : "neutral"}>{t.state[placementState(p, today)]}</Tag>{" "}
+                  {unsaved.has(p.placementId) && <Tag tone="warn">{t.unsaved}</Tag>}{" "}
                   <Tag>{countText(p.entryCount, t.entryCount)}</Tag>{" "}
                   <Tag tone={p.signedThrough === null ? "neutral" : "accent"}>
                     {p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}
@@ -105,8 +116,13 @@ export default function PracticeJournalPage({ call = defaultCall, now = () => ne
         </TaskCardList>
       </Card>
       <Journal key={current.placementId} placement={current} today={today} call={call} here={here} onChanged={reload}
-        busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? { fresh: EMPTY_DRAFT(lastEntryDate(current, today)) }}
-        remember={next => setDrafts(previous => new Map(previous).set(current.placementId, next))} />
+        busy={busy} setBusy={setBusy} session={drafts.get(current.placementId) ?? emptyJournal(lastEntryDate(current, today))}
+        remember={next => setDrafts(previous => {
+          const updated = new Map(previous);
+          if (next.correction || hasChanges(next)) updated.set(current.placementId, next);
+          else updated.delete(current.placementId);
+          return updated;
+        })} />
     </PageFrame>
   );
 }
@@ -143,7 +159,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     setError(null);
     setConfirmCopy(false);
     if (note?.tone === "status") setNote(null);
-    remember(correcting ? { ...session, correction: { entry: correcting, draft: next } } : { fresh: next });
+    remember(correcting ? { ...session, correction: { entry: correcting, draft: next } } : { initialDate: session.initialDate, fresh: next });
   }
   useEffect(() => {
     if (error) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [role="alert"]')?.focus();
@@ -165,7 +181,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
     if (outcome.kind === "signedOut") { goToSignIn(here); return; }
     if (outcome.kind === "saved") {
       setNote({ tone: "status", text: correcting === null ? t.saved : t.savedCorrection });
-      remember({ fresh: correcting ? session.fresh : EMPTY_DRAFT(lastEntryDate(placement, today)) });
+      remember(correcting ? { initialDate: session.initialDate, fresh: session.fresh } : emptyJournal(lastEntryDate(placement, today)));
     } else {
       setNote({ tone: "alert", text: OUTCOME_TEXT[outcome.kind] });
     }
@@ -186,7 +202,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
   const yesterday = open && read?.kind === "ok" && correcting === null ? yesterdaysEntry(read.entries, placement, today) : null;
   function copyYesterday() {
     if (yesterday === null) return;
-    if (!confirmCopy && (draft.text !== "" || draft.hours !== "1" || draft.date !== today)) {
+    if (!confirmCopy && (draft.text !== "" || draft.hours !== "1" || draft.date !== session.initialDate)) {
       setConfirmCopy(true);
       return;
     }
@@ -285,7 +301,7 @@ function Journal({ placement, today, call, here, onChanged, session, remember, b
               </> : <>
               <Button type="submit" busy={busy}>{busy ? t.saving : t.save}</Button>{" "}
               {yesterday !== null && <Button tone="quiet" disabled={busy} onClick={copyYesterday}>{t.copyYesterday}</Button>}{" "}
-              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
+              {correcting !== null && <Button tone="quiet" disabled={busy} onClick={() => { setError(null); setNote(null); remember({ initialDate: session.initialDate, fresh: session.fresh }); }}>{t.cancelCorrection}</Button>}
               </>}
             </div>
           </form>

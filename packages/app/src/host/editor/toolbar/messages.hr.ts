@@ -110,9 +110,9 @@ export const toolbarBehaviourHr = {
   txtStarted: "Pokrenuto je preuzimanje teksta rada.",
   txtFailed: "Preuzimanje nije uspjelo. Odaberite „Stavi tekst rada u međuspremnik”.",
   exportCopy: "Stavi tekst rada u međuspremnik",
-  exportNote: "Brojeve stranica u sadržaju i u radu upisuje Word pri izvozu.",
-  exportDocxHint: "kućni stil FPZG",
-  exportPrintHint: "A4 po FPZG-u",
+  exportNote: "Brojeve stranica provjerite u pregledu ispisa.",
+  exportDocxHint: "verzija s poslužitelja",
+  exportPrintHint: "PDF i Word",
   exportLatexHint: "za odsjeke koji ga traže",
   // NF-S-EVID-IZVOZ-WEB: the student's own evidence, before submission too; the dialog says it is no submission.
   exportEvidence: "Preuzmi svoju evidenciju",

@@ -134,3 +134,52 @@ it("keeps the most recent exchange visible and preserves the teacher note when e
   expect(api).toHaveBeenCalledTimes(1);
   act(() => root.unmount());
 });
+
+it("reviews in plan order, preserves a skipped reason, and advances focus only after one confirmed write", async () => {
+  const items = [2, 1].map(position => ({
+    id: "answer-" + position, position, text: "Uputa " + position,
+    steps: [{ seq: 1, kind: "response", state: "revised", text: "Odgovor " + position }],
+  }));
+  const read = { ok: true, body: { plans: [{ id: "guided", revision: 3, items }] } };
+  const saved = (state: string, text: string | null) => ({ ok: true, body: { seq: 2, kind: "decision", state, text } });
+  let finish!: () => void;
+  api.mockReset().mockResolvedValueOnce(read)
+    .mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(saved("accepted", null)); }))
+    .mockResolvedValueOnce(saved("returned", "Navedi izvor."));
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const button = (label: string) => [...host.querySelectorAll("button")].find(b => !b.closest("[hidden]") && b.textContent?.includes(label))!;
+  const click = (label: string) => act(async () => button(label).click());
+  const focused = () => document.activeElement?.closest("details")?.dataset.position;
+  try {
+    await act(async () => root.render(h(SharedPlan, { documentId: "guided-work", role: "teacher", submittedRevision: 4 })));
+    await click("Zajednički plan");
+    await click("Pregledaj odgovore");
+    expect(focused()).toBe("1");
+    const note = host.querySelector<HTMLTextAreaElement>("details:not([hidden]) textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(note, "Navedi izvor.");
+      note.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await click("Preskoči");
+    expect(focused()).toBe("2");
+    expect(button("Preskoči").getAttribute("aria-label")).toContain("stavku 1");
+    await act(async () => { const accept = button("Prihvati stavku"); accept.click(); accept.click(); });
+    expect(api).toHaveBeenCalledTimes(2);
+    expect(button("Preskoči").disabled).toBe(true);
+    expect(focused()).toBe("2");
+    await act(async () => finish());
+    expect(focused()).toBe("1");
+    expect(note.value).toBe("Navedi izvor.");
+    expect(host.textContent).toContain("Stavka 1 od 2 · Za pregled (1)");
+    await click("Vrati na doradu");
+    expect(api.mock.calls.slice(1).map(([, request]) => request.params.itemId)).toEqual(["answer-2", "answer-1"]);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Pregled odgovora");
+    await click("Sve stavke");
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Filtriraj stavke po statusu");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+  }
+});

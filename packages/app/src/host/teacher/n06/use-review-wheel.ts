@@ -6,7 +6,7 @@ function hit(root: HTMLElement, node: Node | null, offset: number, x?: number, y
   const block = node?.parentElement?.closest<HTMLElement>("[data-node-id]");
   if (!node || node.nodeType !== Node.TEXT_NODE || !block?.dataset.nodeId || !root.contains(block)) return null;
   if (node.parentElement?.closest("button,a,input,select,textarea,[data-atom],h1,h2,h3,h4")) return null;
-  for (const token of (node.textContent ?? "").matchAll(/[\p{L}\d]+(?:[.,-][\p{L}\d]+)*/gu)) {
+  for (const token of (node.textContent ?? "").matchAll(/[\p{L}\d][\p{L}\p{M}\d]*(?:[.,-][\p{L}\d][\p{L}\p{M}\d]*)*/gu)) {
     const word = token[0];
     if (offset < token.index || offset > token.index + word.length) continue;
     const range = document.createRange();
@@ -69,6 +69,13 @@ export function useReviewWheel(manuscript: RefObject<HTMLElement | null>, enable
     };
     const events = new AbortController();
     const options = { signal: events.signal };
+    // A second finger can land outside the manuscript. A pinch or viewport
+    // shift must also invalidate an action waiting for the saved settings.
+    window.addEventListener("pointerdown", (e) => {
+      if (!e.isPrimary || !(e.target instanceof Node) || !root.contains(e.target)) cancel();
+    }, { ...options, capture: true });
+    window.visualViewport?.addEventListener("resize", cancel, options);
+    window.visualViewport?.addEventListener("scroll", cancel, options);
     root.addEventListener("pointerdown", down, options);
     root.addEventListener("keydown", key, options);
     window.addEventListener("pointermove", move, options);

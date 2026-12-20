@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { StudentMutes, muteQueue } from "./shell/notifications/student-settings";
+import { Suspense, useMemo, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
@@ -87,6 +88,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const pinsStore = person === null ? null : pinsKey(person);
   // The same opaque person keeps the bell's archive apart on a shared computer.
   const owner = person === null ? undefined : personKey(person);
+  const mutes = useMemo(() => role === "student" ? muteQueue() : null, [owner, role]);
   const home = signedInHome(role, institutionSlug);
   const screenRoute = route === home ? homeHref(role) : route;
   // WEB-NUZ-OPERATER: the account kinds too, so the operator (no shell role) reaches its own page.
@@ -153,7 +155,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     const labelOf = (page: Page) => navLabel(page, bar, { ...catalogues, t: shellText });
     const parent = here === null ? null : parentOf(screenRoute, role);
     return (
-      <EditorSignOutSlot>
+      <StudentMutes value={mutes}><EditorSignOutSlot>
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
         {bar !== null && !ownsSearch && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
@@ -201,7 +203,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
             : role === "teacher" && here ? <TeachingDesk path={here.path} label={labelOf(here)}>{body}</TeachingDesk> : body}
         </SideShell>
         )}</WithPins>
-      </EditorSignOutSlot>
+      </EditorSignOutSlot></StudentMutes>
     );
   };
 

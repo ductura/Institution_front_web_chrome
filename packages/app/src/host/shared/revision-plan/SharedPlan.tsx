@@ -1,7 +1,7 @@
 "use client";
 
 import type { HostSectionContext } from "@/components/editor/EditorPageWork";
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createApi, type Input } from "@/client/api";
 import type { RevisionPlanOperations } from "@/client/revision-plan-types.generated";
 import { StudentSource, usePlanSources, type VisitQuote } from "./StudentSource";
@@ -54,7 +54,7 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
   const status = accepted ? "Prihvaćeno" : waiting ? "Čeka pregled" : last ? "Vraćeno na doradu" : "Za doradu";
   async function submit(state: Step["state"]) {
     const text = note.trim().normalize("NFC");
-    if (busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
+    if (hidden || busy || !canAct || (state === "returned" && !text) || (state === "accepted" && text)) return;
     if (await save({ kind: waiting ? "decision" : "response", state, ...(text ? { text } : {}) })) change("");
   }
   return <details onToggle={e => setShown(e.currentTarget.open)} hidden={hidden} open={expand} className={s.item} data-state={group(item)} data-position={item.position} data-review={role === "teacher" && context ? "" : undefined}>
@@ -92,6 +92,10 @@ export function SharedPlan(props: Props) {
   const { documentId, role, draft, editor, visitQuote, onPublished, contextFor, readOnly = false, submittedRevision } = props;
   const [cursor, setCursor] = useState<{ planId: string; itemId: string; revision: number } | null>(null);
   const review = useRef<HTMLDivElement>(null);
+  const reviewLabel = useId();
+  const entry = useRef<HTMLButtonElement>(null);
+  const overview = useRef<HTMLDivElement>(null);
+  const restoreOverview = useRef(false);
   const [filter, setFilter] = useState<Filter | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [linked, setLinked] = useState(false);
@@ -112,21 +116,31 @@ export function SharedPlan(props: Props) {
   const active = filter && counts[filter] ? filter : null;
   const next = plan?.items.find(i => i.steps.at(-1)?.state === "returned") ??
     plan?.items.find(i => group(i) === "remaining");
-  const waiting = plan?.items.filter(item => group(item) === "waiting") ?? [];
+  const waiting = plan?.items.filter(item => group(item) === "waiting").sort((a, b) => a.position - b.position) ?? [];
   const reviewing = !!plan && cursor?.planId === plan.id && cursor.revision === submittedRevision &&
     !readOnly && !draft && role === "teacher" && submittedRevision > plan.revision;
   const current = reviewing ? waiting.find(item => item.id === cursor.itemId) ?? waiting[0] : undefined;
   const guided = !draft && !readOnly && role === "teacher" && !!plan && !!submittedRevision && submittedRevision > plan.revision;
+  const following = current && waiting.length > 1 ? waiting[(waiting.indexOf(current) + 1) % waiting.length] : undefined;
   function show(item?: Item) {
+    restoreOverview.current = !item;
     setExpanded(false);
     setFilter(null);
     setCursor(plan && item && submittedRevision ? { planId: plan.id, itemId: item.id, revision: submittedRevision } : null);
   }
   useEffect(() => {
-    if (!reviewing || !open) return;
-    review.current?.focus({ preventScroll: true });
-    review.current?.scrollIntoView({ block: "start" });
-  }, [reviewing, current?.id, open]);
+    if (!open) return;
+    if (!reviewing) {
+      if (restoreOverview.current) (entry.current && !entry.current.disabled ? entry.current : overview.current)?.focus();
+      restoreOverview.current = false;
+      return;
+    }
+    // Focus the new instruction, never a decision button or the phone keyboard.
+    const summary = current && panel.current?.querySelector<HTMLElement>('details[data-position="' + current.position + '"] > summary');
+    const target = error ? review.current?.querySelector<HTMLButtonElement>('[role="alert"] button') : summary;
+    (target || review.current)?.focus({ preventScroll: true });
+    review.current?.scrollIntoView?.({ block: "start" });
+  }, [reviewing, current?.id, current?.position, open, error]);
   function goToNext() {
     setFilter(null);
     requestAnimationFrame(() => {
@@ -234,8 +248,7 @@ export function SharedPlan(props: Props) {
       setPlans(plans.map(p => p.id !== plan.id ? p : { ...p, items: p.items.map(i =>
         i.id === item.id ? { ...i, steps: [...i.steps, step] } : i) }));
       if (current && current.id === item.id) {
-        const following = waiting[(waiting.indexOf(current) + 1) % waiting.length];
-        if (following && following !== current) show(following);
+        if (following) show(following);
         setNotice("Stavka " + item.position + (step.state === "accepted" ? " je prihvaćena." : " je vraćena na doradu."));
       } else setNotice("Stavka " + item.position + " je ažurirana.");
       return "";
@@ -264,14 +277,15 @@ export function SharedPlan(props: Props) {
       {!plan && !busy && !error && <p>Još nema objavljenih planova.</p>}
       {plan && <>
         {guided && !reviewing && waiting.length > 0 &&
-          <button type="button" className={s.jump} data-bare="" disabled={busy || !!error}
+          <button ref={entry} type="button" className={s.jump} data-bare="" disabled={busy || !!error}
             onClick={() => { setNotice(""); show(waiting[0]); }}>Pregledaj odgovore ({waiting.length})</button>}
-        {reviewing && <div ref={review} className={s.queue} tabIndex={-1} role="group" aria-label="Pregled odgovora">
+        {reviewing && <div ref={review} className={s.queue} tabIndex={-1} role="group" aria-label="Pregled odgovora" aria-describedby={reviewLabel}>
           <div><span><strong>Predano V{submittedRevision}</strong>
-            <small>{current ? "Za pregled (" + waiting.length + ")" : "Nema više odgovora za pregled."}</small></span>
+            <small id={reviewLabel} aria-live="polite" aria-atomic="true">{current ? "Stavka " + current.position + " od " + plan.items.length + " · Za pregled (" + waiting.length + ")" : "Nema više odgovora za pregled."}</small></span>
             <button type="button" data-bare="" disabled={busy} onClick={() => show()}>Sve stavke</button>
-            {current && waiting.length > 1 && <button type="button" data-bare="" disabled={busy}
-              onClick={() => { setNotice(""); show(waiting[(waiting.indexOf(current) + 1) % waiting.length]); }}>Preskoči →</button>}</div>
+            {following && <button type="button" data-bare="" disabled={busy || !!error}
+              aria-label={"Preskoči na stavku " + following.position}
+              onClick={() => { setNotice(""); show(following); }}>Preskoči →</button>}</div>
           {error && <p role="alert">{error} <button type="button" data-bare="" disabled={busy} onClick={refresh}>Osvježi stavke</button></p>}
           {notice && <p role="status">{notice}</p>}
         </div>}
@@ -284,7 +298,7 @@ export function SharedPlan(props: Props) {
           </select>
         </label>}
         <progress aria-label="Prihvaćene stavke" value={counts.accepted} max={plan.items.length} />
-        <div className={s.filters} role="group" aria-label="Filtriraj stavke po statusu">
+        <div ref={overview} className={s.filters} tabIndex={-1} role="group" aria-label="Filtriraj stavke po statusu">
           {([["remaining", "Za doradu"], ["waiting", "Čeka pregled"], ["accepted", "Prihvaćeno"]] as const).map(([id, label]) =>
             <button type="button" key={id} data-bare="" aria-pressed={active === id}
               disabled={!counts[id]} onClick={() => setFilter(active === id ? null : id)}>
@@ -313,7 +327,7 @@ export function SharedPlan(props: Props) {
               ? (shown: boolean) => <StudentSource pending={pending} editor={open && shown && !readOnly ? editor : null} documentId={documentId}
                 sources={sources} item={item} revision={plan.revision} visit={readOnly ? undefined : visitQuote} />
               : !draft && role === "teacher" && contextFor?.(plan, item, showDetails)}
-            busy={busy || !!error} save={body => save(item, body)} />;
+            busy={busy || !!error || (reviewing && !selectedItem)} save={body => save(item, body)} />;
         })}
       </>}
     </div>

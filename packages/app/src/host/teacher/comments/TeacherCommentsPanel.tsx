@@ -77,7 +77,11 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   const replyInput = useRef<HTMLTextAreaElement>(null);
   const replyTrigger = useRef<HTMLButtonElement>(null);
   const writing = replying && active && !readOnly && thread.state !== "resolved";
-  const replies = thread.comments.slice(1);
+  // Keep the question and the most recent exchange together in a narrow rail.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const earlier = Math.max(0, thread.comments.length - 3);
+  const start = historyOpen ? 1 : earlier + 1;
+  const unsentId = useId();
   const quote = thread.anchor?.quote ?? "";
   const quoteLength = active ? 160 : 65;
   const closeReply = () => {
@@ -91,6 +95,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   }, [writing, visible]);
   const kind = threadKind(thread);
   const [draft, setDraft] = useState("");
+  const hasDraft = draft.trim() !== "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
 
@@ -161,7 +166,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
       )}
       foot={writing ? null : <>
         {!readOnly && thread.state !== "resolved" && (
-          <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
+          <button type="button" ref={replyTrigger} aria-describedby={hasDraft ? unsentId : undefined} aria-expanded={writing} onClick={() => setReplying(true)}>
             <Icon name="reply" />{t.reply}
           </button>
         )}
@@ -214,18 +219,24 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
           )}
         </div>
       )}
-      {!active && replies.length > 0 && <button type="button" className={studio.replyCount} onClick={onActivate}>
-        <Icon name="reply" />{countHr(replies.length, "odgovor", "odgovora", "odgovora")}
+      {!active && thread.comments.length > 1 && <button type="button" className={studio.replyCount} onClick={onActivate}>
+        <Icon name="reply" />{countHr(thread.comments.length - 1, "odgovor", "odgovora", "odgovora")}
       </button>}
-      {active && replies.map((entry) => (
+      {active && earlier > 0 && (
+        <button type="button" className={studio.history} aria-expanded={historyOpen}
+          onClick={() => setHistoryOpen(open => !open)}>
+          {historyOpen ? t.hideEarlier : t.showEarlier} ({earlier})
+        </button>
+      )}
+      {active && thread.comments.slice(start).map((entry) => (
         <p key={entry.id} className={studio.reply} data-role={entry.role}>
-          <span className={styles.muted}>{entryWho(entry, region)}</span>{" "}
+          <span className={styles.muted}>{entryWho(entry, region)}</span>
           {entry.body}
         </p>
       ))}
       {!pending && <div className={studio.compare} hidden={writing}><CommentChange thread={thread} /></div>}
-      {!writing && !readOnly && thread.state !== "resolved" && draft.trim() !== "" &&
-        <p className={studio.unsent}>{t.unsent}</p>}
+      {!writing && !readOnly && thread.state !== "resolved" && hasDraft &&
+        <p id={unsentId} className={studio.unsent}>{t.unsent}</p>}
       {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
     </SharedThreadCard>
   );
@@ -452,20 +463,19 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
         setStatus("");
         setOpen(true);
       }}>{tp.title}</Button>
-      <Dialog open={open} title={tp.title} error={error} onClose={() => setOpen(false)} actions={
+      <Dialog sheet closeLabel={tp.close} open={open} title={tp.title} error={error} onClose={() => setOpen(false)} actions={
         <>
           <Button tone="quiet" disabled={entries.length === 0} onClick={() => void copy()}>{tp.copy}</Button>
-          <Button tone="quiet" disabled={entries.length === 0} onClick={print}>{tp.print}</Button>
-          <Button onClick={() => setOpen(false)}>{tp.close}</Button>
+          <Button disabled={entries.length === 0} onClick={print}>{tp.print}</Button>
         </>
       }>
         {entries.length === 0 ? <p>{tp.empty}</p> : (
-          <ol>
+          <ol className={studio.printList}>
             {entries.map((entry) => (
               <li key={entry.id} className={printStyles.entry}>
                 <strong>{entry.label}</strong>
                 <blockquote>{entry.quote}</blockquote>
-                {entry.messages.map(({ id, text }) => <p key={id}>{text}</p>)}
+                {entry.messages.map(({ id, author, role, body }) => <p key={id} data-author={role}><b>{author}: </b>{body}</p>)}
               </li>
             ))}
           </ol>
@@ -519,6 +529,13 @@ export default function TeacherCommentsPanel({
   }, [nodeOrder]);
   const [toast, setToast] = useState("");
   const [along, setAlong] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsId = useId();
+  const showRetry = !toolsOpen && (outcome?.stale || outcome?.kind !== "ok");
+  const toolsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (toolsOpen) toolsButton.current?.parentElement?.scrollIntoView?.({ block: "nearest" });
+  }, [toolsOpen]);
   const panel = useRef<HTMLElement>(null);
   const [filter, setFilter] = useState<keyof typeof t.filters>("open");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -614,7 +631,7 @@ export default function TeacherCommentsPanel({
   </>;
 
   return (
-    <section ref={panel} data-studio-comments="" className={studio.panel} aria-label={t.title}>
+    <section ref={panel} data-studio-comments="" data-ogl="" className={studio.panel} aria-label={t.title}>
       <div className={studio.top}>
         <div className={studio.head}>
           <h2>{c.title}</h2>
@@ -641,21 +658,40 @@ export default function TeacherCommentsPanel({
             onDone={(created) => { onDraftDone(); done(created); }} />}
         </>}
         {list}
-        <p className={styles.muted}>{t.note}</p>
-        {!readOnly && outcome?.kind === "ok" && !draft && <p className={styles.muted}>{t.hint}</p>}
-        {canAlong && (
-          <div className={styles.actions} data-along>
-            {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
-            <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
-              options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
-              onChange={(value) => setAlong(value === "along")} />
-            <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+        <div className={studio.tools} data-comment-tools="" onKeyDown={(event) => {
+          if (!toolsOpen || event.key !== "Escape" || event.defaultPrevented ||
+              !(event.target instanceof Element) || event.target.closest("dialog") !== event.currentTarget.closest("dialog")) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setToolsOpen(false);
+          toolsButton.current?.focus();
+        }}>
+          <button type="button" ref={toolsButton} className={studio.toolsToggle} aria-expanded={toolsOpen}
+            aria-controls={toolsId} onClick={() => setToolsOpen(open => !open)}>
+            {t.tools}
+            {alongOn && !toolsOpen && <span>{t.along.button}</span>}
+            <Icon name={toolsOpen ? "up" : "down"} />
+          </button>
+          <div id={toolsId} hidden={!toolsOpen} className={studio.toolsBody}>
+            {canAlong && (
+              <div data-along="">
+                <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
+                  options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
+                  onChange={(value) => setAlong(value === "along")} />
+                <p>{along ? t.along.on : t.along.off}</p>
+              </div>
+            )}
+            <div className={studio.utilities}>
+              {!showRetry && <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>}
+              {outcome?.kind === "ok" && (
+                <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+              )}
+            </div>
+            <p>{t.note}</p>
+            {!readOnly && outcome?.kind === "ok" && !draft && <p>{t.hint}</p>}
           </div>
-        )}
-        <div className={studio.utilities}>
-          <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
-          {outcome?.kind === "ok" && (
-            <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+          {showRetry && (
+            <div className={studio.utilities}><Button tone="quiet" onClick={onReload}>{c.refresh}</Button></div>
           )}
         </div>
       </div>

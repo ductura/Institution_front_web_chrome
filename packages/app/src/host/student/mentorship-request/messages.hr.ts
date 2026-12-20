@@ -23,6 +23,7 @@ export const mentorshipRequestText = {
   listTitle: "Moji zahtjevi",
   empty: "Još niste poslali nijedan zahtjev.",
   sentOn: "Poslano {date}",
+  withdrawnOn: "Povučeno {date}",
   decidedOn: "Odluka {date}",
   status: {
     requested: "Čeka odluku",

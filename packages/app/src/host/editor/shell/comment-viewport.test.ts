@@ -93,3 +93,58 @@ it("reserves the teacher's sticky action bar below the active line", () => {
   vi.advanceTimersByTime(20);
   expect(form.scrollTop).toBe(57);
 });
+
+it("keeps a growing plan instruction visible above the keyboard without moving the caret", () => {
+  const { field, sheet, viewport } = open('<div data-revision-plan><dialog open id="sheet"><div style="overflow-y:auto"><textarea>Uputa</textarea></div></dialog></div>');
+  const pane = field.parentElement!;
+  Object.defineProperties(pane, { scrollHeight: { value: 610 }, clientHeight: { value: 240 } });
+  pane.getBoundingClientRect = () => new DOMRect(0, 60, 300, 240);
+  field.getBoundingClientRect = () => new DOMRect(0, 230 - pane.scrollTop, 280, 48);
+  vi.advanceTimersByTime(20);
+  expect(sheet.dataset.commentViewport).toBe("normal");
+  expect(pane.scrollTop).toBe(0);
+  field.value = "Uputa za izmjenu uvoda";
+  field.setSelectionRange(6, 8);
+  field.getBoundingClientRect = () => new DOMRect(0, 230 - pane.scrollTop, 280, 120);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  vi.advanceTimersByTime(20);
+  expect(pane.scrollTop).toBe(58);
+  viewport.height = 190;
+  viewport.dispatchEvent(new Event("resize"));
+  vi.advanceTimersByTime(20);
+  expect(sheet.dataset.commentViewport).toBe("short");
+  expect(document.activeElement).toBe(field);
+  expect([field.value, field.selectionStart, field.selectionEnd]).toEqual(["Uputa za izmjenu uvoda", 6, 8]);
+});
+
+it.each(["student", "teacher"])("reveals the enabled action in a %s shared plan outside the thread list", role => {
+  const { field, sheet } = open(`<dialog open id="sheet"><section data-role="${role}" style="overflow-y:auto">
+    <details open data-position="1"><label><textarea>Odgovor</textarea></label>
+    <div><button data-bare disabled>Prihvati</button><button data-bare>Pošalji</button></div></details></section></dialog>`);
+  const pane = field.closest("section")!;
+  Object.defineProperties(pane, { scrollHeight: { value: 600 }, clientHeight: { value: 260 } });
+  pane.getBoundingClientRect = () => new DOMRect(0, 50, 300, 260);
+  field.getBoundingClientRect = () => new DOMRect(0, 198, 250, 80);
+  pane.querySelector("button:enabled")!.getBoundingClientRect = () => new DOMRect(0, 290, 240, 44);
+  vi.advanceTimersByTime(20);
+  expect(sheet.dataset.commentViewport).toBe("normal");
+  expect(pane.scrollTop).toBe(32);
+  expect(document.activeElement).toBe(field);
+});
+
+it("follows a mentor reply after the action row wraps, then releases the listener", () => {
+  const { field } = open('<dialog open id="sheet"><section data-studio-comments><form style="overflow-y:auto"><textarea></textarea><button type="submit">Odgovori</button></form></section></dialog>');
+  const form = field.closest("form")!;
+  Object.defineProperties(form, { scrollHeight: { value: 480 }, clientHeight: { value: 300 } });
+  form.getBoundingClientRect = () => new DOMRect(0, 60, 300, 300);
+  field.getBoundingClientRect = () => new DOMRect(0, 235, 280, 80);
+  vi.advanceTimersByTime(20);
+  form.querySelector("button")!.getBoundingClientRect = () => new DOMRect(0, 330, 260, 44);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  vi.advanceTimersByTime(20);
+  expect(form.scrollTop).toBe(22);
+  stop?.();
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  vi.advanceTimersByTime(20);
+  expect(form.scrollTop).toBe(22);
+});

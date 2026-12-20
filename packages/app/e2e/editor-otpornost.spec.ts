@@ -25,7 +25,8 @@ for (const node of manuscript.nodes) {
 
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
-type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
+type LostReply = { sentence: string; id?: string; retried: boolean };
+type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -75,6 +76,8 @@ async function serve(page: Page, server: Server) {
       if (server.behaviour === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
       const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
       const known = answered.get(body.clientTransactionId);
+      const loss = server.lostReply;
+      if (known && loss && loss.id === body.clientTransactionId) loss.retried = true;
       if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
       if (typeof body.document === "string") { server.commits.push(body.document); server.stored.document = body.document; }
       const bytes = Buffer.from(body.segments[0]!, "base64");
@@ -93,6 +96,11 @@ async function serve(page: Page, server: Server) {
       });
       head = { hash, receiptId };
       answered.set(body.clientTransactionId, { receipt, revision });
+      // Persist the signed result first. Only the response is lost.
+      if (loss && !loss.id && body.document && textOf(body.document).includes(loss.sentence)) {
+        loss.id = body.clientTransactionId;
+        return page.context().setOffline(true).then(() => route.abort("connectionreset"));
+      }
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
@@ -139,6 +147,69 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
+
+// Read the isolated test context's local snapshot independently of the save indicator.
+async function localCopies(marker: string) {
+  let total = 0;
+  for (const { name } of await indexedDB.databases()) {
+    if (!name) continue;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => request.transaction?.abort();
+    });
+    try {
+      if (!db.objectStoreNames.contains("snapshots")) continue;
+      const rows = await new Promise<{ document: unknown }[]>((resolve, reject) => {
+        const request = db.transaction("snapshots", "readonly").objectStore("snapshots").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      for (const row of rows) total += JSON.stringify(row.document).split(marker).length - 1;
+    } finally {
+      db.close();
+    }
+  }
+  return total;
+}
+
+for (const width of [390, 1440]) {
+  test(`lost receipt at ${width}px: retry the accepted transaction and reopen one copy`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const server = newServer();
+    const sentence = "Ogledni zapis bez prve potvrde";
+    const loss: LostReply = { sentence, retried: false };
+    server.lostReply = loss;
+    await serve(page, server);
+    const editor = await open(page);
+    await typeAtEnd(page, sentence);
+    await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+    // An interrupted in-flight send can report ERROR after the offline event.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(chip(page)).toContainText(/^(Greška|Izvan mreže)/, { timeout: 15_000 });
+    expect(await page.evaluate(localCopies, sentence)).toBe(1);
+    await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+    if (width === 390) {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await expect(editor).toContainText(sentence);
+      await page.setViewportSize({ width, height: 844 });
+    }
+    await context.setOffline(false);
+    await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+    await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    expect(server.commits.filter((doc) => textOf(doc).includes(sentence))).toHaveLength(1);
+    expect((await editor.innerText()).split(sentence)).toHaveLength(2);
+    const { fresh, page: again } = await freshBrowser(context, server);
+    try {
+      const reopened = await open(again);
+      await expect(reopened).toContainText(sentence);
+      expect((await reopened.innerText()).split(sentence)).toHaveLength(2);
+    } finally {
+      await fresh.close();
+    }
+  });
+}
 
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
   const server = newServer();
@@ -343,4 +414,97 @@ test("two tabs of the same work: the second one only reads and sends nothing, th
   await expect(again).toContainText(MORE, { timeout: 15_000 });
   for (const sentence of [IN_FIRST, MORE]) expect((await again.innerText()).split(sentence)).toHaveLength(2);
   expect(server.commits.some((d) => textOf(d).includes("koja se ne smije spremiti"))).toBe(false);
+});
+
+test.describe("Mobile recovery after a closed tab", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("a local edit survives closing offline and receives a single confirmed copy after reconnecting", async ({ page, context }) => {
+    const server = newServer();
+    const marker = "Bilješka nakon prekida veze na mobitelu.";
+    const copies = () => server.commits.filter(document => textOf(document).includes(marker));
+    await serve(page, server);
+    const editor = await open(page);
+    await context.setOffline(true);
+    await expect(chip(page)).toContainText("Izvan mreže");
+    await editor.locator("p").first().tap();
+    await expect(editor).toBeFocused();
+    await page.keyboard.insertText(marker);
+    await expect(editor).toContainText(marker);
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
+    await expect(chip(page)).not.toContainText("poslužitelj");
+
+    // Close before reconnecting so only the new tab can send the local edit.
+    await page.close();
+    expect(copies()).toHaveLength(0);
+    expect(textOf(server.stored.document)).not.toContain(marker);
+    await context.setOffline(false);
+    const next = await context.newPage();
+    await serve(next, server);
+    const restored = await open(next);
+    await expect(restored).toContainText(marker, { timeout: 15_000 });
+    await expect.poll(received(server, marker), { timeout: 30_000 }).toBe(true);
+    await expect(chip(next)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    expect((await restored.innerText()).split(marker)).toHaveLength(2);
+
+    // Check what a reader with no local journal actually receives.
+    const { fresh, page: reader } = await freshBrowser(context, server);
+    try {
+      const confirmed = await open(reader);
+      await expect(confirmed).toContainText(marker);
+      expect((await confirmed.innerText()).split(marker)).toHaveLength(2);
+      expect(copies()).toHaveLength(1);
+    } finally {
+      await fresh.close();
+    }
+  });
+});
+
+test.describe("Mobile handover to an already open tab", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the waiting tab takes the lock, recovers the offline edit and can save the next edit", async ({ page, context }) => {
+    const server = newServer();
+    const local = "Lokalna izmjena prve kartice.";
+    const next = "Nastavak iz druge kartice.";
+    await serve(page, server);
+    const first = await open(page);
+    const waiting = await context.newPage();
+    await serve(waiting, server);
+    await waiting.goto(`/aplikacija${work.path}`);
+    await skipGuide(waiting);
+    const notice = waiting.getByText(/Ova kartica ništa ne sprema dok je druga otvorena/);
+    await expect(notice).toBeVisible({ timeout: 20_000 });
+    await expect(waiting.locator(".ProseMirror").first()).toHaveAttribute("contenteditable", "false");
+    await page.bringToFront();
+    await context.setOffline(true);
+    await expect(chip(page)).toContainText("Izvan mreže");
+    await first.locator("p").first().tap();
+    await expect(first).toBeFocused();
+    await page.keyboard.insertText(local);
+    await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: [1-9]\d* izmjen/, { timeout: 15_000 });
+    expect(received(server, local)()).toBe(false);
+    await page.close();
+    await waiting.bringToFront();
+    await context.setOffline(false);
+    const editor = waiting.locator('.ProseMirror[contenteditable="true"]').first();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    await expect(notice).toBeHidden();
+    await expect(editor).toContainText(local, { timeout: 15_000 });
+    await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 30_000 });
+    expect(server.commits.filter(doc => textOf(doc).includes(local))).toHaveLength(1);
+    await editor.locator("p").first().tap();
+    await waiting.keyboard.press("End");
+    await waiting.keyboard.insertText(next);
+    await expect.poll(received(server, local, next), { timeout: 30_000 }).toBe(true);
+    await expect(chip(waiting)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    await waiting.reload();
+    await expect(editor).toBeVisible({ timeout: 20_000 });
+    for (const phrase of [local, next]) {
+      await expect(editor).toContainText(phrase);
+      expect((await editor.innerText()).split(phrase)).toHaveLength(2);
+      expect(textOf(server.stored.document).split(phrase)).toHaveLength(2);
+    }
+    expect(server.commits.filter(doc => textOf(doc).includes(next))).toHaveLength(1);
+  });
 });

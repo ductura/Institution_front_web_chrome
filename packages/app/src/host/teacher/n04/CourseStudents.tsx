@@ -13,7 +13,7 @@ import { focusHit, useRoleTarget } from "../../shell/search/role-target";
 import { useHost } from "../../context";
 import { TeacherPage, type TeacherRead } from "../shell/TeacherPage";
 import {
-  extensionLine, groupOptions, listedStudents, loadRoster, notStartedCount, revisionLine, seminarDocumentId, stateLine, stateOptions,
+  extensionLine, gradedCount, groupOptions, lastActivity, whenHr, listedStudents, loadRoster, notStartedCount, revisionLine, seminarDocumentId, stateLine, stateOptions,
   unavailablePort, workLabel,
   changeLine, type CourseStudentsPort, type RosterData, type RosterRead, type StateFilter, type StudentChange, type StudentChangeAction,
   type StudentOrder,
@@ -284,6 +284,18 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                     </div>
                     <div className={layout.details} hidden={!expanded} id={`n04-upis-${studentId}`}>
                       {works.length > 0 && <p data-testid="n04-predano">{submitted}</p>}
+                      {(() => {
+                        const student = { studentId, name: display, works, group: studentGroup };
+                        const activity = lastActivity(student);
+                        const graded = gradedCount(student);
+                        const when = activity.kind === "at" ? whenHr(activity.iso) : null;
+                        return (
+                          <>
+                            {activity.kind !== "unknown" && <p data-testid="n04-aktivnost">{when === null ? text.noActivity : text.lastActivity(when)}</p>}
+                            {graded !== null && <p data-testid="n04-ocijenjeno">{text.gradedOf(graded.graded, graded.submitted)}</p>}
+                          </>
+                        );
+                      })()}
                       <div className={layout.works}>
                         {works.map((work) => {
                           const waits = revisionLine(work);

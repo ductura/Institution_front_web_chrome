@@ -1,7 +1,7 @@
 "use client";
 
-import { DucturaMark, fold } from "@ductura/ui";
-import { useEffect, useId, useRef, useState } from "react";
+import { DucturaMark, SegmentedControl, fold } from "@ductura/ui";
+import { useEffect, useRef, useState } from "react";
 import { pinReplay, replayLink } from "../n09/entry";
 import { reviewPath } from "../work/review/model";
 import styles from "./studio-dialog.module.css";
@@ -35,24 +35,22 @@ function Icon({ name, size = 17 }: { name: keyof typeof icons; size?: number }) 
     strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={icons[name]} /></svg>;
 }
 
-// The Studio 60 engraving is decorative. It never represents an assessment or a graph of the student's work.
-const points = ["19 125", "94 58", "100 196", "192 132", "243 37", "257 220", "313 107", "405 72", "412 177", "478 116"];
-function Engraving() {
-  const dots = useId();
-  return <div className={styles.art}><svg aria-hidden="true" viewBox="-12 -5 518 268" fill="none" stroke="#a68650" width="100%">
-    <defs><pattern id={dots} width="13" height="13" patternUnits="userSpaceOnUse">
-      <circle cx="7" cy="7" r=".75" fill="#80602c" opacity=".27" stroke="none" /></pattern></defs>
-    <rect x="-20" width="560" height="270" fill={`url(#${dots})`} stroke="none" />
-    <g opacity=".43"><ellipse cx="198" cy="132" rx="157" ry="78" transform="rotate(-23 198 132)" />
-      <circle cx="192" cy="132" r="118" strokeDasharray="3 5" /><circle cx="192" cy="132" r="107" />
-      <circle cx="313" cy="107" r="90" /><circle cx="313" cy="107" r="95" strokeDasharray="1 3" /></g>
-    <path strokeWidth="1.25" d="M19 125 94 58 192 132 100 196ZM94 58 243 37 313 107 257 220 100 196M192 132 313 107 405 72 478 116 412 177 313 107M243 37 192 132 257 220" />
-    {points.map((p, i) => <g key={p} transform={`translate(${p})`}>
-      <circle r={i === 3 ? 34 : i === 6 ? 19 : 8} fill="#fdfbf4" />
-      <circle r={i === 3 ? 29 : i === 6 ? 15 : 4} fill={i === 3 ? "#262825" : i % 3 === 0 ? "#ab7832" : "#dab675"} stroke="none" />
-    </g>)}
-    <g transform="translate(176 116) scale(1.14)" stroke="none"><DucturaMark /></g>
-  </svg></div>;
+function ManuscriptNote() {
+  return <div className={styles.art} aria-hidden="true">
+    <svg viewBox="0 0 320 180" width="100%" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <g transform="rotate(-6 145 90)" strokeWidth="1.5">
+        <rect x="76" y="16" width="123" height="148" rx="5" fill="var(--studio-panel)" />
+        <path d="M94 41h52" strokeWidth="4" />
+        <path d="M94 57h86M94 65h78M94 73h83M94 81h54M94 104h85M94 112h78M94 120h82M94 128h47" opacity=".55" />
+        <path d="M92 73h87" stroke="var(--studio-gold)" strokeWidth="9" opacity=".28" />
+        <path d="M184 73h35" stroke="var(--studio-gold)" strokeDasharray="3 4" />
+      </g>
+      <g stroke="var(--studio-gold)" strokeWidth="2">
+        <path d="M222 35h42q7 0 7 7v24q0 7-7 7h-31l-13 11V73q-6 0-6-7V42q0-7 8-7Z" fill="var(--studio-panel)" />
+        <path d="M227 49h32M227 58h20" />
+      </g>
+    </svg>
+  </div>;
 }
 
 type Entry = [label: string, icon: keyof typeof icons, destination: StudioTool | { href: string }, keywords?: string];
@@ -138,13 +136,12 @@ export default function StudioDialog({ workHref, submitted, title, version, onCl
               <button type="button" onClick={() => choose("comments")}>Komentari <Icon name="arrow" size={16} /></button>
             </div>
           </div>
-          <Engraving />
+          <ManuscriptNote />
         </section>
         <div className={styles.find}>
-          <div className={styles.switch} role="group" aria-label="Izbor alata">
-            {["Sve", "U radu", "Pogledi"].map((item) => <button key={item} type="button" aria-pressed={filter === item}
-              onClick={() => { setFilter(item); setQuery(""); }}>{item}</button>)}
-          </div>
+          <SegmentedControl slide className={styles.switch} label="Izbor alata" value={filter}
+            options={["Sve", "U radu", "Pogledi"].map(value => ({ value, label: value }))}
+            onChange={value => { setFilter(value); setQuery(""); }} />
           <label className={styles.search}><Icon name="search" size={18} />
             <input ref={search} type="search" aria-label="Pretraži sve alate" placeholder="Naziv alata" autoComplete="off"
               value={query} onChange={(e) => { setQuery(e.target.value); setFilter("Sve"); }}

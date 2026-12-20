@@ -1,10 +1,11 @@
 "use client";
 
 import {
-  Button, LinkArrow, StepActions, StepDetails, StepKv, StepLoading, StepMono, StepNav, StepPanel, StepQr, StepSection, StepSub, ToastRegion, useToasts,
+  Button, LinkArrow, StepActions, StepDetails, StepLoading, StepMono, StepNav, StepQr, StepSection, StepSub, ToastRegion, useToasts,
 } from "@ductura/ui";
 import { useEffect, useState, type ReactNode } from "react";
 
+import layout from "./Receipt.module.css";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
@@ -47,7 +48,25 @@ export type ReceiptScreenProps = {
   readonly withdrawn?: boolean;
 };
 
-const kvs = (rows: readonly Row[]) => rows.map((r) => <StepKv key={r.id} label={r.label}>{r.value}</StepKv>);
+function ReceiptSection({ id = "sb-h", title, tag, busy, level = 1, children }: {
+  id?: string; title: string; tag?: ReactNode; busy?: boolean; level?: 1 | 2; children: ReactNode;
+}) {
+  const Heading = level === 1 ? "h1" : "h2";
+  return (
+    <section className={layout.section} aria-labelledby={id} aria-busy={busy || undefined}>
+      <header><Heading id={id}>{title}</Heading>{tag && <span>{tag}</span>}</header>
+      {children}
+    </section>
+  );
+}
+
+const kvs = (rows: readonly Row[]) => (
+  <dl className={layout.facts}>
+    {rows.map(({ id, label, value }) => (
+      <div key={id} data-field={id}><dt>{label}</dt><dd>{value}</dd></div>
+    ))}
+  </dl>
+);
 
 function Utc({ rows }: { rows: readonly Row[] }) {
   return (
@@ -76,18 +95,19 @@ function SaveReceipt({ assignmentId, loadPdf }: { assignmentId: string; loadPdf:
     try { downloadBlob(outcome.blob, outcome.filename); } catch { setFailed(true); }
   };
   return (
-    <StepSection id="sb-save" label={t.saveTitle} heading>
+    <section className={layout.save} id="sb-save">
+      <h2>{t.saveTitle}</h2>
       <p className="note">{t.saveLead}</p>
       {failed && <p className="note" role="alert">{t.downloadFailed}</p>}
       <StepLink href="#potvrda" aria-disabled={busy || undefined} onClick={() => { if (!busy) void run(); }}>{busy ? t.pdfLoading : t.pdf}</StepLink>
-    </StepSection>
+    </section>
   );
 }
 
 /** "Izvoz za portfelj" on this page; after sign-in the student comes back to this receipt (`here`). */
 function Portfolio({ make, here }: { make: () => PortfolioPort; here: string }) {
   const [port] = useState(make);
-  return <StepPanel id="sb-portfolio" level={2} title={t.portfolioOpen}><PortfolioExport port={port} here={here} /></StepPanel>;
+  return <ReceiptSection id="sb-portfolio" level={2} title={t.portfolioOpen}><PortfolioExport port={port} here={here} /></ReceiptSection>;
 }
 
 /** E-11 in every variant of the prototype; "Predano" only with the signed receipt (B-6). */
@@ -108,34 +128,34 @@ export default function ReceiptScreen({
   const { toasts, show, dismiss } = useToasts();
   const view = receiptView(read, code, dueAt);
   const home = <StepActions><LinkButton href={homeHref}>{t.home}</LinkButton></StepActions>;
-  if (view.kind === "loading") return <StepPanel title={t.panelTitle} busy><StepLoading message={t.loading} /></StepPanel>;
+  if (view.kind === "loading") return <ReceiptSection title={t.panelTitle} busy><StepLoading message={t.loading} /></ReceiptSection>;
   if (view.kind === "error") {
     return (
-      <StepPanel title={t.panelTitle}>
+      <ReceiptSection title={t.panelTitle}>
         {/* S-08 K5: the frame in the error colour, "Pokušaj ponovno" an underlined link under it. */}
         <LoadAlert body={t.error} retry={onRetry ? { label: t.retry, onRetry } : { label: t.retry, href: retryHref }} />
-      </StepPanel>
+      </ReceiptSection>
     );
   }
   if (view.kind === "none") {
     return (
-      <StepPanel title={t.panelTitle}>
+      <ReceiptSection title={t.panelTitle}>
         {!withdrawn && <p className="note">{t.empty}</p>}
         <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
-      </StepPanel>
+      </ReceiptSection>
     );
   }
   if (view.kind === "ceka") {
     return (
       <>
         <div><StepNav current={5} /></div>
-        <StepPanel title={view.title} tag={kind}>
+        <ReceiptSection title={view.title} tag={kind}>
           <p className="note" role="status">{view.lead}</p>
           {kvs(view.rows)}
           <StepLink href={retryHref}>{t.check}</StepLink>
           <StepLink href={workHref}>{t.toWork}<LinkArrow /></StepLink>
           {home}
-        </StepPanel>
+        </ReceiptSection>
       </>
     );
   }
@@ -149,9 +169,10 @@ export default function ReceiptScreen({
   return (
     <>
       <div><StepNav current={5} /></div>
-      <StepPanel title={view.title} tag={kind}>
+      <ReceiptSection title={view.title} tag={kind}>
         {kvs(view.rows)}
         <Utc rows={view.utc} />
+        <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />
         {/* S-08 K1, K2: the SHA-256 string is not shown; the note and the button that copies it stay. */}
         {copyable && (
           <>
@@ -176,19 +197,18 @@ export default function ReceiptScreen({
           : <StepLink href={verifyHref(checkHref, submissionId, view.fingerprint)}>{t.verifyTitle}<LinkArrow /></StepLink>}
         <StepQr>{t.qrNote}</StepQr>
         {read.kind === "potvrdeno" && <ReceiptLogCheck receipt={read.receipt} />}
-        <SaveReceipt assignmentId={assignmentId} loadPdf={loadPdf} />
         <StepLink href="#potvrda" aria-expanded={portfolioOpen} aria-controls="sb-portfolio" onClick={() => setPortfolioOpen(!portfolioOpen)}>
           {portfolioOpen ? t.portfolioClose : t.portfolioOpen}
         </StepLink>
         {home}
         <ToastRegion toasts={toasts} onDismiss={dismiss} label={t.toastLabel} closeLabel={t.toastClose} />
-      </StepPanel>
+      </ReceiptSection>
       {portfolioOpen && <Portfolio make={portfolioPort} here={here} />}
-      {open && (summary ?? (
-        <StepPanel id="sb-sum-h" level={2} title={t.summaryOpenedTitle} tag={kind}>
+      {open && <div className={layout.summary}>{summary ?? (
+        <ReceiptSection id="sb-sum-h" level={2} title={t.summaryOpenedTitle} tag={kind}>
           <p className="note" role="status">{t.summaryUnavailable}</p>
-        </StepPanel>
-      ))}
+        </ReceiptSection>
+      )}</div>}
     </>
   );
 }

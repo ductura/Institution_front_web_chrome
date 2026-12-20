@@ -147,7 +147,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
   const instruction = [note.trim(), ...rows.map((r, i) => (i + 1) + ". " + r.text.trim())].filter(Boolean).join("\n\n");
   const tooLong = [...instruction.normalize("NFC")].length > REVISION_TEXT_MAX;
   const incomplete = rows.length === 0 || rows.some((r) => !r.text.trim());
-  return createPortal(<div data-editor-look="" className={plan.planScope}>
+  return createPortal(<div data-editor-look="" data-revision-plan="" className={plan.planScope}>
     <Dialog open sheet title={preview ? "Pregled za studenta" : "Plan dorade"} key={String(preview)} onClose={close}>
       <OglScope />
       <OglInfoBox title={preview ? "Pregled za studenta" : "Tvoj odabir za studenta"}>
@@ -157,6 +157,7 @@ export function PlanDialog({ placed, visible, close, chosen, remaining, toggle, 
       {documentId && !preview && <SharedPlan submittedRevision={submitted ? revision : null} contextFor={contextFor} key={documentId} documentId={documentId} role="teacher" />}
       {preview && note && <OglInfoBox title="Poruka uz plan">{note}</OglInfoBox>}
       {!rows.length && <OglEmpty>Nema odabranih zadataka.</OglEmpty>}
+      {!preview && rows.length > 0 && <h3 className={plan.draftHeading}>Nacrt uputa za studenta</h3>}
       {rows.map((row, i) => <div key={row.id} className={plan.task} data-kind={row.category}>
         <OglIcon name="CircleDashed" />
         <div className={plan.body}>

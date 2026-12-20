@@ -1,5 +1,5 @@
 .panel[data-studio-comments] {
-  --side: clamp(16px,1.5vw,25px);
+  --side: 12px;
   --surface: #222323;
   --tile: #292a29;
   --subtle: #c4c5c0;
@@ -38,8 +38,8 @@
 .panel .top, .panel .foot { position: sticky; z-index: 1; background: var(--surface); padding: 0 var(--side); margin: 0; }
 .panel .top { top: 0; }
 .head, .filters, .foot { display: flex; align-items: center; gap: 8px; }
-.head { min-height: 69px; padding-top: 6px; justify-content: space-between; flex-wrap: wrap; }
-.head h2 { font: 600 20.16px/1.45 "Ductura UI", sans-serif; letter-spacing: -.03em; color: inherit; margin: 0; }
+.head { min-height: 50px; padding-top: 6px; justify-content: space-between; flex-wrap: wrap; }
+.head h2 { font: 600 16px/1.45 "Ductura UI", sans-serif; letter-spacing: -.03em; color: inherit; margin: 0; }
 .panel :is(.actions, .filters, .foot) button, .panel .head a {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px; color: var(--subtle);
   min-height: 32px; border: 0; padding: 0; background: transparent; cursor: pointer; font: 500 14px/1.3 "Ductura UI", sans-serif;
@@ -48,19 +48,26 @@
   padding: 0 10px; min-height: 33px; border-radius: 8px; border: 1px solid var(--stroke);
   background: var(--tile); font-size: 13px; text-decoration: none;
 }
-.filters { gap: clamp(14px,1.6vw,23px); border-bottom: 1px solid var(--stripe); flex-wrap: wrap; }
+.filters { gap: 4px; justify-content: space-between; border-bottom: 1px solid var(--stripe); overflow-x: auto; }
 .panel .filters button {
-  position: relative; min-height: 42px; padding-bottom: 8px; gap: 6px; color: var(--dim); font-size: 14.4px;
+  position: relative; min-height: 44px; flex: 1 0 auto; white-space: nowrap; gap: 5px; color: var(--dim); font-size: .85rem;
 }
 .panel .filters button[aria-pressed=true], .panel :is(.filters,.actions,.foot) button:not(:disabled):hover, .panel .head a:hover { color: var(--active); }
 .filters button[aria-pressed=true]::after {
-  content: ""; position: absolute; bottom: -1px; width: 100%; height: 2px; background: var(--active); border-radius: 2px;
+  content: ""; position: absolute; bottom: 0; width: 100%; height: 2px; background: var(--active); border-radius: 2px;
 }
-.filters span { background: var(--count); color: var(--subtle); min-width: 20px; padding: 2px 6px; border-radius: 6px; font-size: 12.3px; line-height: 1.2; }
+.filters span { background: var(--count); color: var(--subtle); min-width: 18px; padding: 2px 4px; border-radius: 5px; font-variant-numeric: tabular-nums; font-size: 12.3px; line-height: 1.2; }
 .filters [aria-pressed=true] span { background: color-mix(in srgb,var(--active) 13%,transparent); color: var(--active); }
-.panel .list { margin: 0; padding: 18px var(--side) 24px; flex: 1; display: flex; flex-direction: column; gap: 13px; }
-/* The shared card normally supplies its own margin. Here the list owns the gap. */
-.panel .list > [data-thread-number] { margin-block-end: 0; }
+.panel .list { margin: 0; padding: 0 var(--side) 16px; flex: 1; display: flex; flex-direction: column; gap: 6px; }
+/* Let a single separator group each conversation, including its replies. */
+.panel .list > [data-thread-number] {
+  container: conversation / inline-size; margin: 0; padding: 10px 0; background: transparent;
+  border: 0; border-bottom: 1px solid var(--stripe); border-radius: 0;
+}
+.panel .list > [data-thread-number] > header { gap: 4px; }
+.panel .list > [data-thread-number]:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.panel .list [data-card-quote] { margin-block: 6px; }
+.panel .list [data-thread-number] > div:has(> [data-comment-replay]) { margin-top: 4px; gap: 2px 9px; }
 .list > *, .list form > * { min-width: 0; max-width: 100%; }
 /* The card itself is the shared Mentor thread (editor/right/thread); only the teacher's own parts are styled here. */
 .panel .bookmark {
@@ -81,10 +88,10 @@
 .feedback { margin: 10px 0 0; white-space: pre-wrap; font-size: .95rem; line-height: 1.51; font-weight: 440; color: var(--fg); cursor: pointer; }
 .feedback > span:first-child { display: block; font-size: 12px; color: var(--dim); margin-bottom: 3px; }
 .reply {
-  margin: 10px 0 0; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere;
-  border-radius: 8px; background: color-mix(in srgb, var(--active) 6%, transparent);
+  margin: 10px 0 0; padding: 6px 0 2px 8px; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-top: 1px solid var(--stripe);
 }
-.reply[data-role="student"] { background: color-mix(in srgb, var(--ogl-green, #549a7b) 10%, transparent); }
+.reply[data-role="student"] > span:first-child { color: var(--fg); font-weight: 550; }
 .reply > span:first-child { display: block; font-size: .79rem; margin-bottom: 2px; font-weight: 500; color: var(--dim); }
 .replyCount {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0;
@@ -93,15 +100,14 @@
 .replyCount svg { width: 14px; height: 14px; }
 .replyCount:hover { color: var(--active); }
 .replyForm[hidden] { display: none; }.sr { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
-.panel .foot { bottom: 0; min-height: 72px; border-top: 1px solid var(--stripe); gap: 5px; flex-wrap: wrap; }
+.panel .foot { bottom: 0; min-height: 56px; border-top: 1px solid var(--stripe); gap: 5px; flex-wrap: wrap; }
 .panel .foot:empty { display: none; }
-.panel .foot button { border: 1px solid var(--stroke); min-width: 30px; min-height: 30px; border-radius: 8px; }
+.panel .foot button { border: 1px solid var(--stroke); min-width: 30px; min-height: 34px; border-radius: 8px; }
 .panel .foot span { font-size: 13.6px; color: var(--dim); margin-left: 6px; }
 .panel .foot .add { margin-left: auto; padding: 0 14px; min-height: 38px; color: var(--fg); font-size: 15px; }
 .foot p { position: absolute; bottom: 100%; margin: 0; padding: 12px; background: var(--tile); color: var(--fg); border: 1px solid var(--stroke); border-radius: 8px; }
 @media (max-width: 1180px) {
   .panel[data-studio-comments] { --side: 14px; }
-  .filters { gap: 14px; }
 }
 @media (max-height: 620px) {
   .panel .top, .panel .foot { position: static; }
@@ -165,7 +171,6 @@
 }
 @media (max-width: 640px) {
   .panel .head { min-height: 50px; }
-  .panel .filters { gap: 23px; }
 }
 @media (max-width: 920px), (any-pointer: coarse) {
   .panel :is(.composer,.replyForm) :is(input,textarea,select) { font-size: 16px; }
@@ -182,10 +187,6 @@
   .composer .buttons { gap: 8px; }
   .composer .buttons button { font-size: 14.08px; padding-inline: 12px; }
 }
-@media (max-width: 389px) {
-  .panel .filters { gap: 19px; }
-}
-
 
 .panel .composer { align-content: start; }
 .panel .bank { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
@@ -263,7 +264,7 @@
 .panel .list .replyForm:not([hidden]) { scroll-margin-block: 12px; }
 @media (max-width: 760px), (any-pointer: coarse) {
   .options summary { min-height: 44px; padding-block: 12px; }
-  .panel .list { padding: 10px 14px 14px; gap: 10px; }
+  .panel .list { padding: 0 14px 14px; gap: 6px; }
   .panel .head { min-height: 44px; }
   .panel .foot { min-height: 56px; }
 }
@@ -275,13 +276,93 @@
 }
 .panel [data-thread-number] > div:has(> [data-comment-replay]) { gap: 5px 10px; }
 .panel [data-thread-number] [data-comment-replay] { padding-inline: 0; font-size: .82rem; }
-.panel .utilities { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-.panel .utilities button {
+/* Let the panel scroll normally when the tools open near the sticky footer. */
+.tools { scroll-margin-block: 96px 60px; }
+.panel .toolsToggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 4px 0; border: 0; background: transparent; color: var(--subtle);
+  font: 500 .875rem/1.35 "Ductura UI", sans-serif; text-align: start; cursor: pointer;
+}
+.toolsToggle > svg { flex: none; margin-inline-start: auto; }
+.panel .toolsToggle:is(:hover, [aria-expanded=true]), .toolsToggle > span { color: var(--active); }
+.toolsToggle > span { font-size: .81rem; }
+.toolsBody:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.toolsBody > p, .toolsBody [data-along] > p { font: 400 .82rem/1.45 "Ductura UI", sans-serif; color: var(--dim); margin: 0; }
+.toolsBody [data-along] > p { margin-block-start: 4px; }
+.panel .utilities { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; }
+.panel .utilities > button {
   background: none; font-size: .82rem; color: var(--subtle); border: none; padding: 3px 0;
   font-weight: 500; white-space: normal; min-width: 0; max-width: 100%; height: auto; overflow-wrap: anywhere;
 }
-.panel .utilities button:hover { color: var(--active); }
+.panel .utilities > button:hover { color: var(--active); }
 @media (max-width: 920px), (any-pointer: coarse) {
-  .panel .utilities button, .panel .compare > [data-comment-change] > button:first-child { min-height: 44px; }
+  .panel .foot button { min-width: 44px; min-height: 44px; }
+  .panel .foot .add { padding-inline: 8px; font-size: .875rem; min-height: 44px; }
+  .panel .foot span { margin-inline-start: 0; }
+  .panel .utilities > button, .panel .compare > [data-comment-change] > button:first-child { min-height: 44px; }
   .panel [data-thread-number] > header { gap: 3px; }
 }
+
+/* The first comment and last exchange remain visible when history is folded. */
+.panel .history {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 36px; margin-block: 9px 0; padding: 5px 3px;
+  font: 500 .85rem/1.35 Instrument, "Segoe UI", sans-serif; text-align: start;
+  background: transparent; border: 0; border-top: 1px solid var(--stripe);
+  border-radius: 0; color: var(--subtle); cursor: pointer; white-space: normal;
+}
+.panel .history::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.panel .history[aria-expanded=true]::after { transform: rotate(225deg); margin-block: 3px 0; }
+.panel .history:is(:hover, :focus-visible) { color: var(--active); }
+.panel .history + .reply { margin-top: 2px; }
+.panel .reply + .reply { margin-top: 6px; }
+.panel .list .replyForm .buttons { flex-wrap: wrap; }
+.panel .replyForm .buttons button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 920px), (any-pointer: coarse) {
+  .panel .history { min-height: 44px; }
+  .panel .replyForm .buttons button { flex: 1 1 92px; padding-inline: 8px; }
+}
+
+/* A narrow desktop rail can have less room than a phone. Keep the action names. */
+@container conversation (max-width: 296px) {
+  .panel [data-thread-number] > div:has(> [data-comment-replay]) > button svg { display: none; }
+  .panel .list [data-thread-number] > div:has(> [data-comment-replay]) { justify-content: space-between; gap: 2px 6px; }
+  .panel [data-thread-number] > div:has(> [data-comment-replay]) > button { font-size: .81rem; }
+}
+
+/* The print preview uses the same typography as the comments and their cited text. */
+.panel [data-comment-tools] .utilities > dialog[open][aria-modal="true"] {
+  display: flex; flex-direction: column; gap: 0; inset: 0; margin: auto;
+  box-sizing: border-box; padding: 0; width: min(520px, calc(100vw - 24px));
+  height: fit-content; max-height: calc(100dvh - 28px); overflow: hidden;
+  border: 1px solid var(--stroke); border-radius: 16px;
+  background: var(--surface); color: var(--fg); font: 400 .925rem/1.45 "Ductura UI", sans-serif;
+}
+.panel .utilities > dialog::before { content: none; }
+.panel .utilities > dialog > header { padding: 6px 8px 6px 16px; border-bottom: 1px solid var(--stripe); }
+.panel .utilities > dialog > header h2 { margin: 0; font: 600 1rem/1.35 "Ductura UI", sans-serif; letter-spacing: -.015em; }
+.panel .utilities > dialog[open] > header + div {
+  padding: 14px 16px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+}
+.panel .utilities > dialog > header + div > p { margin: 0; }
+.panel .utilities > dialog[open] > div:last-child { padding: 10px 16px; gap: 6px; border-top: 1px solid var(--stripe); }
+.panel .utilities > dialog > header button { flex: 0 0 44px; height: 44px; }
+.panel .utilities > dialog > div:last-child > button { min-height: 44px; max-width: 100%; white-space: normal; }
+.printList { list-style: none; padding: 0; margin: 0; }
+.printList > li { margin: 0; }
+.printList > li + li { border-top: 1px solid var(--stripe); margin-top: 12px; padding-top: 12px; }
+.printList strong { font-size: .86rem; font-weight: 550; color: var(--active); }
+.printList blockquote { margin: 6px 0; color: var(--subtle); font: italic 400 1rem/1.45 "Ductura Display", Georgia, serif; }
+.printList p { margin: 5px 0 0; color: var(--fg); font: 400 .925rem/1.45 "Ductura UI", sans-serif; }
+
+@media (min-width: 921px) {
+  .toolsBody [data-along] { display: grid; justify-items: center; text-align: center; gap: 4px; }
+  .toolsBody [data-along] > [role=group] { width: fit-content; max-width: 100%; }
+}
+.printList p > b { font-weight: 600; color: var(--active); }
+.printList p[data-author="student"] > b { color: #81cdb4; }
+:global([data-theme=light]) .printList p[data-author="student"] > b { color: #216952; }
+.printList p[data-author] { white-space: pre-wrap; overflow-wrap: anywhere; }

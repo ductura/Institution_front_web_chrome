@@ -303,3 +303,34 @@ describe("hasPendingLogout (owner decision: option A)", () => {
     expect((await fresh.saveLocal(DOC, tx("new-session"), UTC, 0)).localSeq).toBe(1);
   });
 });
+
+it("commits once if persisted pagehide closes the handle as the save starts", async () => {
+  const tab = open(newScope());
+  await tab.read(DOC);
+  const saving = tab.saveLocal(DOC, tx("before-hide"), UTC, 0);
+  closeLikePagehide(tab);
+  expect((await saving).localSeq).toBe(1);
+  expect((await tab.read(DOC)).pending.map((row) => row.localSeq)).toEqual([1]);
+});
+
+it("never auto-opens after the caller explicitly closes an in-flight save", async () => {
+  const scope = newScope();
+  const tab = open(scope);
+  await tab.read(DOC);
+  const saving = tab.saveLocal(DOC, tx("closing"), UTC, 0);
+  tab.close();
+  await expect(saving).rejects.toMatchObject({ name: "DatabaseClosedError" });
+  expect(rawDb(tab).isOpen()).toBe(false);
+  await expect(tab.read(DOC)).rejects.toMatchObject({ name: "DatabaseClosedError" });
+  expect(await open(scope).read(DOC)).toEqual(EMPTY);
+});
+
+it("does not duplicate a committed row when a subsequent read races pagehide", async () => {
+  const tab = open(newScope());
+  await tab.saveLocal(DOC, tx("done"), UTC, 0);
+  const reading = tab.read(DOC);
+  closeLikePagehide(tab);
+  expect((await reading).pending.map(row => row.localSeq)).toEqual([1]);
+  expect((await tab.saveLocal(DOC, tx("next"), UTC, 1)).localSeq).toBe(2);
+  expect((await tab.read(DOC)).pending.map(row => row.localSeq)).toEqual([1, 2]);
+});

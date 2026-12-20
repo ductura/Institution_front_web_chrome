@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { practiceJournalText as t } from "./messages.hr";
 
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+HTMLDialogElement.prototype.showModal ??= function () { this.open = true; };
+HTMLDialogElement.prototype.close ??= function () { this.open = false; };
 const signIn = vi.hoisted(() => vi.fn());
 vi.mock("../../context", () => ({ useHost: () => ({ base: "/aplikacija" }) }));
 vi.mock("@/client/api", () => ({ createApi: vi.fn(), goToSignIn: signIn }));
@@ -30,7 +34,7 @@ const ok = (body: unknown, status = 200): Answer => ({ ok: true, status, body })
 describe("PracticeJournalPage in the browser", () => {
   let root: Root | undefined;
   let host: HTMLDivElement;
-  beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); signIn.mockClear(); });
+  beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); signIn.mockClear(); push.mockClear(); });
   afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; });
   // Each render is a new visit: a new root, so no state carries over from the one before.
   const render = async (call: () => never) => {
@@ -51,6 +55,95 @@ describe("PracticeJournalPage in the browser", () => {
     const button = [...host.querySelectorAll("button")].find(b => b.textContent === label)!;
     await act(async () => button.click());
   };
+
+  const guarded = () => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const journal = () => apiOf({
+    "practice.placements.get": () => ok({ placements: [PLACEMENT, { ...PLACEMENT, placementId: "p2", organisationName: "Druga praksa" }] }),
+    "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }),
+    "practice.entries.post": () => ok({ entryId: "e2" }, 201),
+  });
+
+  it("warns before leaving via an app link, lets the student stay, and follows the original route on confirmation", async () => {
+    await render(journal().call);
+    await typeEntry("Privremeni tekst");
+    const back = host.querySelector<HTMLAnchorElement>("a[href$='/student/moji-zadaci']")!;
+    await act(async () => back.click());
+    expect(text()).toContain(t.leaveBody);
+    await click(t.stay);
+    expect(push).not.toHaveBeenCalled();
+    expect(host.querySelector("textarea")!.value).toBe("Privremeni tekst");
+    await act(async () => back.click());
+    await click(t.leave);
+    expect(push).toHaveBeenCalledExactlyOnceWith("/student/moji-zadaci");
+  });
+
+  it("does not interrupt in-page jumps, modified clicks or downloads", async () => {
+    await render(journal().call);
+    await typeEntry("Moje bilješke");
+    const link = host.querySelector<HTMLAnchorElement>("nav a")!;
+    const activate = async (ctrlKey = false) => {
+      link.addEventListener("click", event => { expect(event.defaultPrevented).toBe(false); event.preventDefault(); }, { once: true });
+      await act(async () => { link.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey })); });
+      expect(host.querySelector("dialog")).toBeNull();
+    };
+    await activate();
+    link.href = "/aplikacija/student/moji-zadaci";
+    await activate(true);
+    link.download = "primjer";
+    await activate();
+  });
+
+  it("guards all placements until the last unsaved entry is saved or the page unmounts", async () => {
+    const d = journal();
+    await render(d.call);
+    expect(guarded()).toBe(false);
+    await typeEntry("Prva");
+    await click(t.openPlacement);
+    expect(guarded()).toBe(true);
+    expect(host.querySelector("[data-testid=placement]")!.textContent).toContain(t.unsaved);
+    await typeEntry("Druga");
+    await click(t.save);
+    expect(guarded()).toBe(true);
+    await click(t.openPlacement);
+    await click(t.save);
+    expect(guarded()).toBe(false);
+    await typeEntry("Treća");
+    expect(guarded()).toBe(true);
+    await render(d.call);
+    expect(guarded()).toBe(false);
+  });
+
+  it("does not mistake the original date for an edit when a placement ends overnight", async () => {
+    const d = apiOf({
+      "practice.placements.get": () => ok({ placements: [{ ...PLACEMENT, endsOn: "2026-04-15" }] }),
+      "practice.entries.get": () => ok({ entries: [ENTRY], signoffs: [] }),
+      "practice.entries.post": () => ok({ entryId: "e2" }, 201),
+    });
+    await render(d.call);
+    await click(t.correct);
+    await click(t.cancelCorrection);
+    expect(guarded()).toBe(false);
+    await typeEntry("Zadnji zapis");
+    await click(t.save);
+    expect(guarded()).toBe(false);
+    await act(async () => { root?.render(h(PracticeJournalPage, { call: d.call, now: () => new Date(2026, 3, 16) })); });
+    expect(host.querySelector("form")).toBeNull();
+    expect(text()).not.toContain(t.unsaved);
+    expect(guarded()).toBe(false);
+  });
+
+  it("protects only changed corrections and removes the guard if the student undoes the edit", async () => {
+    await render(journal().call);
+    await click(t.correct);
+    expect(guarded()).toBe(false);
+    await typeEntry("");
+    expect(guarded()).toBe(true);
+    await typeEntry(ENTRY.text);
+    expect(guarded()).toBe(false);
+    await typeEntry("Ispravak");
+    await click(t.save);
+    expect(guarded()).toBe(false);
+  });
 
   it("restores the new draft when a correction is cancelled or successfully saved", async () => {
     const d = apiOf({
@@ -233,6 +326,7 @@ describe("PracticeJournalPage in the browser", () => {
     await act(async () => { release({ ok: false, status: 503, code: "unavailable" }); });
     expect(host.querySelector("textarea")!.readOnly).toBe(false);
     expect(text()).toContain(t.unknown);
+    expect(guarded()).toBe(true);
   });
 
   it("does not cap the text by UTF-16 units", async () => {

@@ -13,7 +13,7 @@ export function consultationEntries(placed: readonly PlacedThread[], nodeOrder: 
     const position = positions.get(range.nodeId);
     if (position === undefined) return [];
     const messages = thread.comments.flatMap(({ id, role, body, isOwn }) => (
-      body === null ? [] : [{ id, text: `${isOwn ? t.own : t[role]}: ${body}` }]
+      body === null ? [] : [{ id, role, author: isOwn ? t.own : t[role], body }]
     ));
     if (messages.length === 0) return [];
     return [{
@@ -27,7 +27,7 @@ type ConsultationEntries = ReturnType<typeof consultationEntries>;
 
 export function consultationText(entries: ConsultationEntries): string {
   const threads = entries.map(({ label, quote, messages }) => (
-    [label, quote, ...messages.map(({ text }) => text)].join("\n")
+    [label, quote, ...messages.map(({ author, body }) => `${author}: ${body}`)].join("\n")
   ));
   return [tp.title, ...threads].join("\n\n");
 }
@@ -40,7 +40,18 @@ export function printConsultation(frame: HTMLIFrameElement, entries: Consultatio
   const text = page.createElement("div");
   text.style.whiteSpace = "pre-wrap";
   text.style.overflowWrap = "anywhere";
-  text.textContent = consultationText(entries);
+  text.style.fontFamily = "system-ui, sans-serif";
+  text.style.lineHeight = "1.5";
+  text.append(tp.title);
+  for (const entry of entries) {
+    text.append("\n\n", entry.label, "\n", entry.quote);
+    for (const message of entry.messages) {
+      const by = page.createElement("b");
+      by.style.color = message.role === "student" ? "#216952" : "#805b20";
+      by.textContent = message.author + ": ";
+      text.append("\n", by, message.body);
+    }
+  }
   page.documentElement.lang = "hr";
   page.title = tp.title;
   page.body.replaceChildren(text);

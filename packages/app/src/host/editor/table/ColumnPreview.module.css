@@ -1,0 +1,22 @@
+.viewport { max-width: 100%; overflow: auto; max-height: 48dvh; overscroll-behavior: contain; }
+.ruler { position: relative; padding-top: 48px; }
+.ruler button {
+  position: absolute; top: 2px; transform: translateX(-50%); width: 44px; height: 44px;
+  background: transparent; padding: 0; border: 0; color: inherit; font-size: 20px;
+  touch-action: none; cursor: col-resize; border-radius: 6px;
+}
+.ruler button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.ruler button:active { background: var(--hover); }
+.ruler table { table-layout: fixed; width: 100%; border-collapse: collapse; }
+.ruler td, .ruler th { border: 1px solid var(--rule); padding: 6px; overflow-wrap: anywhere; }
+
+@media (max-width: 360px), (max-height: 480px) {
+  :global(:root[data-editor-look]) dialog[open][aria-modal="true"]:has(.viewport) {
+    max-height: calc(100dvh / var(--shell-zoom, 1) - 32px);
+  }
+  .hint { margin: 0 0 4px; }
+  /* Reclaim 14px on each side so three 88px columns fit at 320px.
+     Larger tables still scroll inside the preview, not the page. */
+  .viewport { margin-inline: -14px; max-width: none; }
+  .ruler td, .ruler th { padding: 4px; }
+}

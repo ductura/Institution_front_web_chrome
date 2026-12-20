@@ -463,3 +463,26 @@ it("replaces the empty rail on live updates and closes the mobile panel before f
   expect(host.querySelector("[role=progressbar]")).toBeNull();
   expect(host.querySelector(".outline__add")).toBeNull();
 });
+
+it("keeps all first-level reader chapters and jumps to each stable destination", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  const jump = vi.fn();
+  const headings = [
+    { id: "uvod", level: 1, title: "Uvod", number: "1", pos: 0 },
+    { id: "cilj", level: 2, title: "Cilj", number: "1.1", pos: 1 },
+    { id: "metoda", level: 1, title: "Metoda", number: "2", pos: 2 },
+  ] as const;
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ reader: { jump, headings: [...headings] } }} />));
+  const links = Array.from(host.querySelectorAll<HTMLButtonElement>(".outline__link"));
+  expect(links.map(link => link.querySelector(".rt")?.textContent)).toEqual(headings.map(h => h.title));
+  for (const link of links) act(() => link.click());
+  await new Promise(requestAnimationFrame);
+  expect(jump.mock.calls.map(([id]) => id)).toEqual(headings.map(h => h.id));
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ reader: { jump, headings: headings.filter(h => h.level === 1) } }} />));
+  expect(host.querySelectorAll(".outline__link")).toHaveLength(2);
+  expect(host.querySelector("nav .rail-empty")).toBeNull();
+});

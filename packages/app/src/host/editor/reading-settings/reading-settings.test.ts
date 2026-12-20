@@ -71,7 +71,7 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
   it("\"Zadano\" puts every setting back, in storage and on <html>", () => {
     const store = mount();
     press(t.font.dyslexia, t.font.label);
-    press("Veći", "Razmak redaka");
+    press("1,9", "Prored");
     press(t.rate.faster, t.rate.label);
     pressAction(t.reset);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(t.resetDone);
@@ -120,6 +120,27 @@ describe("reading settings dialog (WEB-V20-POSTAVKE-DIJALOG)", () => {
     expect(saveReadAloudRate(1.5, null)).toBe(false);
     const store = createReadingStore(blocked, root());
     expect(() => resetReadingSettings(store)).not.toThrow();
+  });
+
+  it("persists separate spacing choices locally and resets all three", () => {
+    const store = mount();
+    expect(host.textContent).toContain(t.spacing);
+    press("1,15", "Prored");
+    press("6 pt", "Prije odlomka");
+    press("0 pt", "Poslije odlomka");
+    const again = createReadingStore(localStorage, document.documentElement);
+    expect(again.get()).toMatchObject({ lineHeight: "1.15", paragraphBefore: "6", paragraphGap: "0" });
+    expect(document.documentElement.dataset.readingParagraphBefore).toBe("6");
+    pressAction(t.reset);
+    expect(store.get()).toEqual(DEFAULT_READING_PREFS);
+    expect(document.documentElement.dataset.readingParagraphBefore).toBe("standard");
+  });
+
+  it("keeps old spacing choices when a prior version did not store a before value", () => {
+    localStorage.setItem(READING_PREFS_KEY, JSON.stringify({ lineHeight: "relaxed", paragraphGap: "wide" }));
+    const store = mount();
+    expect(store.get()).toMatchObject({ lineHeight: "relaxed", paragraphGap: "wide", paragraphBefore: "standard" });
+    expect([...host.querySelectorAll("select")].map((s) => s.selectedOptions[0]?.textContent)).toEqual(expect.arrayContaining(["1,9", "14 pt"]));
   });
 
   it("reports whether everything is at the default", () => {
