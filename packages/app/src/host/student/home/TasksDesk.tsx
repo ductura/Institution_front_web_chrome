@@ -126,20 +126,43 @@ export function Leaf({ dueAt, tone }: { dueAt: string; tone: "late" | "near" | u
 }
 
 /** Daniel 4. 12. (9): the instructions under the card, in the reading serif, with the word range. */
-function DetailsPanel({ id, toggleId, assignmentId, dueAt, plan, focusPlan = 0 }: { id: string; toggleId: string; assignmentId: string; dueAt: string | null; plan: PlanState | null; focusPlan?: number }) {
-  const details = useDetails(assignmentId, true);
+function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
+  id: string; toggleId: string; row: TaskRow; plan: PlanState | null; focusPlan?: number; onClose: () => void;
+}) {
+  const assignmentId = row.id;
+  const [attempt, setAttempt] = useState(0);
+  const details = useDetails(assignmentId, true, attempt);
+  const instructions = useRef<HTMLDivElement>(null);
+  const revisionDue = row.revision?.dueAt ? dueText(row.revision.dueAt) : "";
   return (
-    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} aria-live="polite" aria-busy={details.kind === "loading"}>
-      {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
-        : details.kind === "unavailable" ? <p className={styles.dnote}>{t.detailsUnavailable}</p>
-        : <>
-          <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
-          {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
-        </>}
+    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
+      // A date picker or an in-progress draft owns Escape. Never discard typed input by accident.
+      if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
+        !(event.target instanceof HTMLElement) || event.target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    }}>
+      {revisionDue && <p className={styles.revisionDue}>{t.revisionDue.replace("{due}", revisionDue)}</p>}
+      <div className={styles.instructionBlock} ref={instructions} tabIndex={-1} aria-live="polite" aria-busy={details.kind === "loading"}>
+        {details.kind === "loading" ? <p className={styles.dnote}>{t.detailsLoading}</p>
+          : details.kind === "unavailable" ? (
+            <div className={styles.retryLine}>
+              <p className={styles.dnote}>{t.detailsUnavailable}</p>
+              <button type="button" className={styles.planLink} onClick={() => {
+                instructions.current?.focus({ preventScroll: true });
+                setAttempt(value => value + 1);
+              }}>{t.retry}</button>
+            </div>
+          ) : <>
+            <p className={styles.instructions}>{details.instructions ?? t.detailsNone}</p>
+            {details.words === null ? null : <p className={styles.dnote}>{details.words}</p>}
+          </>}
+      </div>
       {/* FUN-MOJ-PLAN: the student's own steps, for a task still open. */}
       {plan === null ? null : <PlanSection plan={plan} taskId={assignmentId} focusKey={focusPlan} />}
       {/* NF-S-PRODULJ-WEB: "Zatraži produljenje" with the state of the request, for a task still open. */}
-      {dueAt === null ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={dueAt} />}
+      {row.kind === "predano" || row.revision ? null : <RequestPanel assignmentId={assignmentId} kind="extension" dueAt={row.dueAt} />}
     </div>
   );
 }
@@ -182,6 +205,11 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
   const [focusPlan, setFocusPlan] = useState(0);
   const toggleId = useId();
   const panelId = `po-upute-${row.id}`;
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closeDetails = () => {
+    setOpen(false);
+    toggle.current?.focus();
+  };
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
@@ -244,7 +272,14 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
       <span className={styles.actions}>
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
         {row.kind === "obavijest" ? null : (
-          <button type="button" id={toggleId} className={styles.more} aria-expanded={open} aria-controls={panelId}
+          <button type="button" id={toggleId} ref={toggle} className={styles.more} aria-expanded={open} aria-controls={panelId}
+            onKeyDown={event => {
+              if (open && event.key === "Escape" && !event.defaultPrevented) {
+                event.preventDefault();
+                event.stopPropagation();
+                closeDetails();
+              }
+            }}
             aria-label={t.detailsFor.replace("{title}", row.title)} onClick={() => {
               setFocusPlan(0);
               setOpen((was) => !was);
@@ -256,7 +291,7 @@ export function Row({ row, now, base, lead = false }: { row: TaskRow; now: numbe
         {row.kind === "obavijest" ? null : <PinButton href={`/student/radni-prostor/${encodeURIComponent(row.id)}`} label={row.title} />}
         {lead ? null : <OpenLink row={row} base={base} label={label} whenId={whenId} />}
       </span>
-      {open ? <DetailsPanel id={panelId} toggleId={toggleId} assignmentId={row.id} dueAt={row.kind === "predano" || row.revision ? null : row.dueAt} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
+      {open ? <DetailsPanel id={panelId} toggleId={toggleId} row={row} onClose={closeDetails} plan={hasPlan ? plan : null} focusPlan={focusPlan} /> : null}
     </Item>
   );
 }
