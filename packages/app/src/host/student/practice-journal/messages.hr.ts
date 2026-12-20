@@ -52,6 +52,7 @@ export const practiceJournalText = {
   fieldTextHint: "{count} / {max} znakova",
   selectedDay: "Zabilježeno za odabrani dan",
   replaceQuestion: "Želite li zamijeniti trenutačni nacrt jučerašnjim unosom?",
+  replaceBody: "Preuzet ćete jučerašnji tekst i broj sati za današnji datum. Zapis nastaje tek kada ga spremite.",
   replace: "Zamijeni nacrt",
   keep: "Zadrži nacrt",
   journalNavigation: "U dnevniku",

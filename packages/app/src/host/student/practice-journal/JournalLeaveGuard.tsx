@@ -1,10 +1,10 @@
-import { Button, Dialog } from "@ductura/ui";
+import { Button } from "@ductura/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { nextPath } from "../../../bases";
 import { internalRoute } from "../../../routes";
 import { useHost } from "../../context";
-import styles from "./journal.module.css";
+import { StudentConfirmation } from "../StudentConfirmation";
 import { practiceJournalText as t } from "./messages.hr";
 
 /** Mounted only while there is work to lose, including drafts in other placements. */
@@ -38,11 +38,11 @@ export function JournalLeaveGuard() {
   if (!destination) return null;
   const stay = () => setDestination(null);
   return (
-    <div className={styles.leavePrompt}><Dialog open title={t.leaveTitle} onClose={stay} actions={<>
+    <StudentConfirmation open title={t.leaveTitle} onClose={stay} actions={<>
       <Button onClick={stay}>{t.stay}</Button>
       <Button tone="quiet" onClick={() => { setDestination(null); router.push(nextPath(base, destination)); }}>{t.leave}</Button>
     </>}>
       <p>{t.leaveBody}</p>
-    </Dialog></div>
+    </StudentConfirmation>
   );
 }
