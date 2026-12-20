@@ -10,3 +10,15 @@
   .fields, .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
   .actions button { white-space: normal; min-height: 44px; }
 }
+
+.leavePrompt p { margin: 0; }
+.leavePrompt > dialog[open] {
+  display: flex;
+  flex-direction: column;
+  block-size: max-content;
+  min-block-size: 0;
+  inset-block: 50% auto;
+  translate: 0 -50%;
+  margin-block: 0;
+  background-color: var(--chrome);
+}
