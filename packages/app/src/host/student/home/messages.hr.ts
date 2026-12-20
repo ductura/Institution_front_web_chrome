@@ -196,6 +196,18 @@ export const homeText = {
   week: {
     heading: "Moj tjedan",
     lead: "Rokovi i koraci Vašeg plana po danima. Plan ne mijenja rok.",
+    // STE-TJE-1: an empty day from today on opens "Dodaj termin pisanja"; the session is a step of the task's plan.
+    session: {
+      title: "Dodaj termin pisanja",
+      forDay: "Termin pisanja za {day}",
+      task: "Zadatak",
+      text: "Što ćete pisati",
+      defaultText: "Termin pisanja",
+      full: "Plan ovog zadatka je pun.",
+      none: "Nema zadatka koji pišete s rokom od ovog dana.",
+      add: "Dodaj termin",
+      cancel: "Odustani",
+    },
     weekOf: "Tjedan {title}",
     // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.
     listControls: "Prikaz rokova i koraka",
