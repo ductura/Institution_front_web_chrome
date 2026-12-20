@@ -5,14 +5,35 @@ export async function checkTeacher({ execute, until, tapButton, enter, rotate, s
   const body = 'dialog[open] form textarea';
   const close = 'dialog[open] button[aria-label="Zatvori"]';
   const preview = '[data-testid="objava-pregled"]';
-  const visible = selector => until(() => execute(`
-    const element = document.querySelector(arguments[0]);
-    if (!element) return false;
-    const rect = element.getBoundingClientRect();
-    const sheet = element.closest('dialog');
-    return rect.width > 0 && rect.left >= -1 && rect.right <= innerWidth + 1
-      && (!sheet || sheet.scrollWidth <= sheet.clientWidth + 1);
-  `, selector));
+  // Keep the original bounds check. Report geometry only, never field values or page text.
+  const visible = async selector => {
+    let last;
+    try {
+      await until(async () => {
+        last = await execute(`
+          const el = document.querySelector(arguments[0]);
+          const sheet = document.querySelector('dialog[open]');
+          const bounds = node => {
+            if (!node) return null;
+            const r = node.getBoundingClientRect();
+            return [r.left, r.right, r.width, node.clientWidth, node.scrollWidth];
+          };
+          const v = window.visualViewport;
+          return {
+            viewport: [innerWidth, innerHeight, v?.width, v?.offsetLeft, v?.scale],
+            field: bounds(el), dialog: bounds(sheet),
+            form: bounds(sheet?.querySelector('form')), header: bounds(sheet?.querySelector('header')),
+            controls: Array.from(sheet?.querySelectorAll('input,textarea,button') ?? [], bounds)
+          };
+        `, selector);
+        const { field, dialog, viewport } = last;
+        return field && field[2] > 0 && field[0] >= -1 && field[1] <= viewport[0] + 1
+          && (!dialog || dialog[4] <= dialog[3] + 1);
+      });
+    } finally {
+      console.log('Teacher geometry', selector, JSON.stringify(last));
+    }
+  };
   const draft = () => until(() => execute(`
     return document.querySelector(arguments[0])?.value === 'Seminar'
       && document.querySelector(arguments[1])?.value === 'Petak'
