@@ -6,6 +6,11 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import * as assignment from "../../../../../../src/client/teacher-assignment";
+import * as aggregate from "../course-aggregate/port";
+import * as calendar from "../calendar/port";
+import { NewAnnouncement, TeacherDashboard } from "./TeacherDashboard";
+import { serverPort, type PostOutcome } from "../n04/announcements/model";
 import * as practice from "../practice-journal/read";
 import * as queue from "./dashboard-queue";
 import * as mentorship from "../../../../../../src/client/mentorship-requests";
@@ -80,6 +85,47 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
   }
   const button = (host: HTMLElement, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name)!;
 
+  it("keeps the announcement open on its course until the server answers", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    let resolve!: (outcome: PostOutcome) => void;
+    const pending = new Promise<PostOutcome>(done => { resolve = done; });
+    const post = vi.spyOn(serverPort, "post").mockReturnValue(pending);
+    const groups = vi.spyOn(serverPort, "groups").mockResolvedValue([]);
+    try {
+      await act(async () => root?.render(h(NewAnnouncement, { courses: [COURSE, { ...COURSE, id: "c2" }] })));
+      await act(async () => host.querySelector("button")!.click());
+      const dialog = host.querySelector("dialog")!;
+      const picker = dialog.querySelector("select")!;
+      for (const control of [dialog.querySelector("input")!, dialog.querySelector("textarea")!]) {
+        await act(async () => {
+          Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), "value")!.set!.call(control, "Ogledna objava");
+          control.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      }
+      await act(async () => button(dialog, "Pregled").click());
+      await act(async () => button(dialog, "Objavi").click());
+      expect(post).toHaveBeenCalledTimes(1);
+      expect(post.mock.calls[0]?.[0]).toBe(K1);
+      expect(picker.disabled).toBe(true);
+      const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Zatvori"]')!;
+      await act(async () => {
+        close.click();
+        dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+      });
+      expect(host.querySelector("dialog")).toBe(dialog);
+      await act(async () => resolve({ kind: "unknown" }));
+      expect(picker.disabled).toBe(false);
+      expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+      await act(async () => close.click());
+      expect(host.querySelector("dialog")).toBeNull();
+    } finally {
+      post.mockRestore();
+      groups.mockRestore();
+    }
+  });
+
   it("shows the course setting and related links without expanding the advanced controls", async () => {
     const host = document.createElement("div");
     document.body.append(host);
@@ -105,16 +151,18 @@ describe("N-01 course card entries (NZ-1, NZ-2)", () => {
     await mount();
     expect(teamReads.count).toBe(1);
     expect(host.querySelector('[role="alert"]')?.textContent ?? "").toBe("");
+    expect(host.querySelector('a[href*="/zadatak/novi"]')).toBeNull();
     expect(host.textContent).not.toMatch(/forbidden|403|greška/i);
     expect((await links(host, "Prikaz članka")).map(([label]) => label)).not.toContain("Uredi (nova verzija)");
   });
 
-  it("gives every assignment its six entries, each a page of the host", async () => {
+  it("gives every assignment its seven entries, each a page of the host", async () => {
     const host = await mount();
     expect(await links(host, "Prikaz članka")).toEqual([
       ["Predaje", `/aplikacija/nastavnik/zadatak/${A2}/predaje`],
       ["Uredi (nova verzija)", `/aplikacija/nastavnik/zadatak/${A2}/uredi`],
       ["Dupliciraj zadatak", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`],
+      ["Međurokovi", `/aplikacija/nastavnik/zadatak/${A2}/uredi?medurokovi=1`],
       ["Produljenje", `/aplikacija/nastavnik/zadatak/${A2}/produljenje`],
       ["Izvoz", `/aplikacija/nastavnik/zadatak/${A2}/merlin`],
       ["Brz put kroz radove", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`],
@@ -266,6 +314,7 @@ describe("N-01 compact course list", () => {
     act(() => root?.unmount());
     document.body.innerHTML = "";
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("shows the name, the year and the tasks, and one link to the course page", async () => {
@@ -289,6 +338,93 @@ describe("N-01 compact course list", () => {
     await act(async () => heading.click());
     expect(host.querySelector("li a")?.closest("[hidden]")).toBeNull();
     expect(host.querySelector("li button")).toBeNull();
+  });
+
+  async function dashboard(courses: TeacherCourse[] = [COURSE]) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    vi.spyOn(calendar, "readCalendar").mockResolvedValue({ kind: "ready", items: [] });
+    await act(async () => {
+      root?.render(h(HostContext.Provider, { value: HOST }, h(TeacherDashboard, {
+        courses, now: Date.parse("2026-12-16T10:00:00Z"),
+      })));
+    });
+    return host;
+  }
+
+  it("keeps the first review, mentorship inbox and journal in view and groups only the remaining links", async () => {
+    vi.spyOn(queue, "reviewQueue").mockResolvedValue({ incomplete: false, rows: [
+      { assignmentId: A1, title: "Kompostiranje", count: null, student: "prvi" },
+      { assignmentId: A2, title: "Prikaz članka", count: 4, student: "drugi" },
+    ] });
+    vi.spyOn(mentorship, "readMentorshipRequests").mockResolvedValue({
+      kind: "ready", requests: [{ requestId: "test", studentName: "Ana Test", workType: "essay", requestedAt: "2026-01-01" }],
+    });
+    vi.spyOn(practice, "readPlacements").mockResolvedValue({ kind: "ok", placements:
+      ["prva", "druga"].map(placementId => ({
+        placementId, mentorshipId: placementId, organisationName: "Škola " + placementId,
+        startsOn: "2026-01-01", endsOn: "2026-01-10", entryCount: 2, signedThrough: null,
+      })),
+    });
+    const host = await dashboard();
+    const area = host.querySelector('section[aria-label="Na redu"]')!;
+    const primary = [...area.querySelectorAll("a")].filter(a => !a.closest("details"));
+    const base = "/aplikacija/nastavnik";
+    expect(primary.map(a => a.getAttribute("href"))).toEqual([
+      base + "/brz-put?zadatak=" + A1 + "&student=prvi",
+      base + "/radovi-uz-mentora#zahtjevi",
+      base + "/radovi-uz-mentora/dnevnik-prakse#praksa-prva",
+    ]);
+    expect(primary[0]?.querySelector("b")?.textContent).toBe("–");
+    const more = area.querySelector("details")!;
+    expect(more.open).toBe(false);
+    const summary = more.querySelector("summary")!;
+    expect(summary.textContent).toBe("Ostale obveze (2)");
+    await act(async () => summary.click());
+    expect(more.open).toBe(true);
+    expect([...more.querySelectorAll("a")].map(a => a.getAttribute("href"))).toEqual([
+      base + "/brz-put?zadatak=" + A2 + "&student=drugi",
+      base + "/radovi-uz-mentora/dnevnik-prakse#praksa-druga",
+    ]);
+    const week = host.querySelector('section[aria-label="Ovaj tjedan"]')!;
+    const link = () => week.querySelector("a")?.getAttribute("href");
+    expect(link()).toBe(base + "/kalendar?dan=2026-12-16");
+    const monday = week.querySelector<HTMLButtonElement>("button[aria-pressed]")!;
+    await act(async () => monday.click());
+    expect(link()).toBe(base + "/kalendar?dan=2026-12-14");
+    expect(monday.getAttribute("aria-pressed")).toBe("true");
+    expect(more.open).toBe(true);
+    expect(calendar.readCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps direct course links but hides totals and charts when one group is too small", async () => {
+    vi.spyOn(queue, "reviewQueue").mockResolvedValue({ incomplete: false, rows: [] });
+    vi.spyOn(mentorship, "readMentorshipRequests").mockResolvedValue({ kind: "ready", requests: [] });
+    vi.spyOn(practice, "readPlacements").mockResolvedValue({ kind: "ok", placements: [] });
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private readonly callback: (entries: { isIntersecting: boolean }[]) => void) {}
+      observe() { this.callback([{ isIntersecting: true }]); }
+      disconnect() {}
+    });
+    vi.spyOn(assignment, "readAssignmentVersion").mockResolvedValue({
+      kind: "ready", value: { isPractice: false },
+    } as Awaited<ReturnType<typeof assignment.readAssignmentVersion>>);
+    const read = vi.fn(async (courseId: string) => ({
+      kind: "ready" as const, data: { students: 21, counts: courseId === K1
+        ? { submitted: 10, inProgress: 10, notStarted: 1 }
+        : { submitted: 10, inProgress: 6, notStarted: 5 } },
+    }));
+    vi.spyOn(aggregate, "courseAggregatePort").mockReturnValue({ read });
+    const host = await dashboard([COURSE, { ...COURSE, id: "c2", name: "Drugi kolegij" }]);
+    expect(read).toHaveBeenCalledTimes(2);
+    const course = (id: string) => host.querySelector(`a[href="/aplikacija/nastavnik/moji-kolegiji/${id}"]`)!;
+    expect(course(K1).textContent).toContain(COURSE.name);
+    expect(course(K1).textContent).not.toContain("od 21 predano");
+    expect(course(K1).querySelector('[role="img"]')).toBeNull();
+    expect(course("c2").textContent).toContain("10 od 21 predano");
+    expect(course("c2").querySelector('[role="img"]')).not.toBeNull();
+    expect(host.querySelector('section[aria-label="Na redu"] details')).toBeNull();
   });
 
   it("selects a day without navigation and links to the correct mentorship inbox", async () => {
