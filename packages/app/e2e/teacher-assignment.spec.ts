@@ -287,3 +287,22 @@ test("assignment settings remain usable with reduced motion and a narrow viewpor
   await summary.click();
   await expect(form.locator("details[open] #zs-3")).toHaveCount(0);
 });
+
+test("direct teacher assignment link shows a read-only notice without student actions", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await teacherSession(page);
+  const methods: string[] = [];
+  await page.route(assignmentApi, route => {
+    methods.push(route.request().method());
+    return route.fulfill({ json: current });
+  });
+  await page.goto(teacherPath);
+  await expect(page.getByRole("heading", { name: current.title, level: 1 })).toBeVisible();
+  await expect(page.getByText(current.instructions, { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Predaje zadatka", exact: true })).toHaveAttribute("href", teacherPath + "/predaje");
+  await expect(page.getByRole("link", { name: "Uredi zadatak", exact: true })).toHaveAttribute("href", teacherPath + "/uredi");
+  await expect(page.getByText("Potvrdi i otvori editor")).toHaveCount(0);
+  expect(methods.length).toBeGreaterThan(0);
+  expect(methods.every(method => method === "GET")).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
