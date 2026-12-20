@@ -86,7 +86,10 @@ for (const width of [390, 1280]) {
       await axe(page, info, `mentorstva-${width}-${theme}`);
       await follow(page, "Otvori rad");
       await expect(page).toHaveURL(new RegExp(`/nastavnik/rad/${DOKUMENT_T1}$`));
-      await expect(main(page).getByText("Student A, Rad").first()).toBeVisible();
+      // ED-NASTAVNIK-ISTA-LJUSKA: a draft being written opens in the student's own frame (STUD-0): its bar keeps the student
+      // and the work's kind for screen readers only, and the sheet shows the author above the text.
+      await expect(main(page).locator("[data-teacher-live] header").getByText(/^Student A, /)).toBeAttached();
+      await expect(main(page).getByText("Student A", { exact: true }).first()).toBeVisible();
       await expect(main(page).getByText(/^U pisanju/).first()).toBeVisible();
       await axe(page, info, `mentorski-rad-${width}-${theme}`);
     });

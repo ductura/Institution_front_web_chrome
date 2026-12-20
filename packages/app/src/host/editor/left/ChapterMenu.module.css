@@ -21,6 +21,3 @@
 /* The sample's `.kbd`-like hint (the shortcut), quiet at the row's end. */
 .kbd { margin-inline-start: auto; color: var(--ink-3); font-size: 0.78rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 
-.pad { padding: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.pad > p { flex: 1 0 100%; margin: 0 0 2px; color: var(--ink-2); font-size: 0.912rem; }
-.dueBox { padding: 4px 9px; display: flex; flex-direction: column; gap: 3px; }

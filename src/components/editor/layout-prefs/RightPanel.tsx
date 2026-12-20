@@ -49,6 +49,8 @@ export type RightSections = Partial<Record<PanelGroup, ReactNode>> & {
   footer?: ReactNode;
   /** ED-CIJELI D38 (prototype right.js vContext): the host's notes of the chapter under the cursor, "Za pogledati u tekstu". */
   hints?: ReactNode;
+  /** False: the comments stand without the student's Mentor container (the teacher's live view has its own panel). */
+  mentorTab?: boolean;
 };
 
 function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode; fresh?: number }) {
@@ -153,10 +155,13 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
     chooseTab(id);
     document.getElementById(`right-tab-${id}`)?.focus();
   };
+  // ED-NASTAVNIK-ISTA-LJUSKA: the teacher's own comments panel brings its heading, filters and foot, so it stands without the student's Mentor container.
+  const mentorTab = (group: PanelGroup) => sections.mentorTab === false ? content(group)
+    : <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>;
   const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
   // The comments always stand in the Mentor container, in every layout, so the cards look and behave the same.
   const view = (group: PanelGroup) => <PanelView title={label(group)}>{group === "comments"
-    ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>
+    ? mentorTab(group)
     : content(group)}</PanelView>;
   return <OpenCommentsReport.Provider value={setOpenComments}><GroupCountReport.Provider value={reportGroup}><div className={styles.rightLayout} data-layout={layout} data-drawer={drawer}>
     <div className={styles.rightScroll} data-panel-scroll="">
@@ -173,7 +178,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
       {tabOrder.map((id) => <div key={id} role="tabpanel" id={`right-panel-${id}`} aria-labelledby={`right-tab-${id}`} className="panel-tabs__panel right-tabs__panel" hidden={id !== openTab}>
-        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(id)}</MentorTab> : content(id)}
+        {id === "comments" ? mentorTab(id) : content(id)}
       </div>)}
     </div>}
     {layout === "b" && <>
@@ -203,7 +208,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       </div>
       {tabOrder.map((id) => <div key={id} id={`right-panel-${id}`} role="tabpanel" aria-labelledby={`right-tab-${id}`}
         hidden={id !== openTab} data-panel-content="" className={styles.rightContent}>
-        {id === "comments" ? <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(id)}</MentorTab> : view(id)}
+        {id === "comments" ? mentorTab(id) : view(id)}
       </div>)}
     </>}
     {layout === "c" && !sheet && <>

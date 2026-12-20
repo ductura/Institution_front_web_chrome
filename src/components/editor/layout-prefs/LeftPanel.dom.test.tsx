@@ -160,6 +160,25 @@ it("draws the faculty card only when it has a title, and a percent chip only on 
   expect(host.querySelector("[data-rail-faculty]")).toBeNull();
 });
 
+// ED-LIJEVO-ZAGLAVLJE (sample `.institution`): with `works` the card is a button that opens that dialog; it closes again.
+it("opens the works dialog from the faculty card when the host gives one", () => {
+  const host = twoChapters();
+  act(() => root!.render(<LeftPanel layout="a" settings={null} onJump={() => undefined}
+    sections={{ faculty: { title: "Ogledni fakultet", program: "Kolegij A", href: "/aplikacija/student/moji-radovi",
+      works: (close) => <div role="dialog" aria-label="Moji radovi"><button type="button" onClick={close}>Zatvori</button></div> } }} />));
+  expect(host.querySelector("a[data-rail-faculty]")).toBeNull();
+  const card = host.querySelector<HTMLButtonElement>("button[data-rail-faculty]")!;
+  expect(card.getAttribute("aria-haspopup")).toBe("dialog");
+  expect(card.title).toBe(leftHr.faculty("Ogledni fakultet"));
+  expect(card.querySelector("b")?.textContent).toBe("Ogledni fakultet");
+  expect(document.querySelector('[role="dialog"][aria-label="Moji radovi"]')).toBeNull();
+  act(() => card.click());
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Moji radovi"]')!;
+  expect(dialog).not.toBeNull();
+  act(() => dialog.querySelector("button")!.click());
+  expect(document.querySelector('[role="dialog"][aria-label="Moji radovi"]')).toBeNull();
+});
+
 // STUD-2 (package): the subchapters start folded and no row carries a caret; the chapter's row opens them, and only then
 // does "▾" stand there to fold them again.
 it("layout a: subchapters start folded, open from the chapter's row and fold back with the caret", () => {

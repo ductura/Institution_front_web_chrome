@@ -2,8 +2,9 @@
 
 import { useSyncExternalStore } from "react";
 
-import { Card, formatDateTime } from "@ductura/ui";
+import { Card } from "@ductura/ui";
 
+import { useRegion } from "../../settings/region/use-region";
 import styles from "./Notice.module.css";
 import { summaryText } from "./messages.hr";
 import { summaryLines, type SummaryInput } from "./summary";
@@ -12,8 +13,9 @@ const never = () => () => {};
 
 /** P-8: "Ukratko", five lines above the full notice. The time is the browser's, empty until mounted so server and client agree. */
 export default function NoticeSummary({ view }: { view: SummaryInput }) {
+  const region = useRegion("hr");
   const inBrowser = useSyncExternalStore(never, () => true, () => false);
-  const lines = summaryLines(view, (iso) => (inBrowser ? formatDateTime(iso, "hr") : "…"));
+  const lines = summaryLines(view, (iso) => (inBrowser ? region.dateTime(iso) : "…"));
   return (
     <Card title={summaryText.heading} level={2}>
       {/* Daniel 18. 12.: rows under a rule, no dashes; "Rok: …" shows its label in its own column. */}

@@ -342,7 +342,8 @@ function WorkSurface({ course, title, topBar, headerNote, length, assignmentId, 
     editor.commands.blur();
     editor.registerPlugin(new Plugin({ key, props: { editable: () => false } }));
     const leave = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open], [role=dialog], [role=menu]")) {
+      // ED-OGL-15: one step per Esc, focus mode before reading (sample app.js:212), whichever listener runs first.
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('dialog[open], [role=dialog], [role=menu], [data-focus="true"]')) {
         setReading(false);
         setMentorView(false);
       }

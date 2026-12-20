@@ -566,7 +566,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                   ) : null}
                 </div>
               )}
-              {c.replies.map((r) => <p key={r.id} className={styles.reply}>{r.text}</p>)}
+              {c.replies.map((r) => <p key={r.id} className={styles.reply} data-role={r.role}>{r.text}</p>)}
               {c.also.length > 0 && (
                 <div className={styles.also}>
                   <p className={styles.sub}>{t.alsoTitle(c.also.length)}</p>

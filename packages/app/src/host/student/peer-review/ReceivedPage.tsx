@@ -6,6 +6,7 @@ import { Card } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
+import { useRegion } from "../../settings/region/use-region";
 import { AuthorResponse } from "./AuthorResponse";
 import { Denied, Lines, Marks, notAnswer, PeerFrame } from "./Frame";
 import { peerReviewText as t } from "./messages.hr";
@@ -29,6 +30,7 @@ export default function ReceivedPage(props: Props) {
 
 function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
   const { base } = useHost();
+  const region = useRegion("hr");
   const here = appHref(base, `/student/zadatak/${encodeURIComponent(assignmentId)}/recenzija-radova/primljene`);
   const [read, setRead] = useState<Read<ReceivedView> | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -60,7 +62,7 @@ function ReceivedReviews({ assignmentId, call = defaultCall }: Props) {
       {reviews.map((review, i) => (
         <Card key={review.reviewId} level={2} title={t.received.review}>
           {i === 0 && <Marks anonymous={false} />}
-          <p>{t.received.submittedAt.replace("{date}", dayLabel(review.submittedAt))}</p>
+          <p>{t.received.submittedAt.replace("{date}", dayLabel(review.submittedAt, region))}</p>
           <div data-testid="received-review">
             {review.byRubric.map((rubric) => (
               <section key={rubric.key}>

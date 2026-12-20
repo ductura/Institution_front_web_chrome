@@ -21,6 +21,8 @@ import { RecommendedSources } from "../../proof-requests/ProofRequests";
 import { RequiredLiterature } from "../../sources-mention/RequiredLiterature";
 import { useInstitutionStyle } from "../../citation-styles/use-institution-style";
 import { bibliographyStudentHr as t } from "./messages.hr";
+import { LiteratureIo } from "../import/LiteratureIo";
+import { literatureIoHr } from "../import/messages.hr";
 import { readStates, stateCounts, toggleState, writeStates, type SourceState, type SourceStates } from "./source-state";
 import { consulted, readKeep, toggleKeep, writeKeep, type SourceKeep } from "./source-keep";
 import { planChapters, planGaps, plannedChapters, readPlan, togglePlan, writePlan, type PlanChapter, type SourcePlan } from "./source-plan";
@@ -180,8 +182,13 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
     jump(list[i % Math.max(1, list.length)]);
   };
 
+  // WEB-LIT-UVOZ: the file import with a preview, and the export, through the server's list of the assignment.
+  const fileIo = assignmentId === undefined ? null
+    : <Fold icon="FileText" title={literatureIoHr.heading}><LiteratureIo assignmentId={assignmentId} editable={editable} /></Fold>;
+
   if (sources.length === 0) return <div className={styles.content}>
     <OglEmpty><p role="status">{t.empty}</p></OglEmpty>
+    {fileIo}
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
   </div>;
 
@@ -265,6 +272,7 @@ function Bibliography({ documentId, editor, proofCounts, assignmentId, courseId,
 
     <div className={styles.row}><button type="button" className={o.soft} onClick={() => setOverviewOpen(true)}><OglIcon name="Eye" />{t.overview}</button></div>
     <Overview open={overviewOpen} onClose={() => setOverviewOpen(false)} stats={stats} showProofs={Boolean(proofCounts)} />
+    {fileIo}
     <StyledView json={json} sources={sources} shown={style} />
     <Unavailable assignmentId={assignmentId} courseId={courseId} />
     <p role="status">{message}</p>

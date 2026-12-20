@@ -27,6 +27,7 @@ import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-ba
 import { NoRoleScreen } from "./signin/SignInScreen";
 import ShellNotifications from "./shell/notifications/ShellNotifications";
 import { StudentSearch as ShellSearch } from "./shell/search/StudentSearch";
+import { ShellShortcutListHost } from "./shell/shortcuts/ShellShortcutListHost";
 import { shellMessagesFor } from "./teacher/shell/messages";
 import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
@@ -35,6 +36,8 @@ import { AppearanceButton } from "./settings/display/Appearance";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
+import { startRedirect } from "./shell/start-page";
+import { useStartPage } from "./shell/use-start-page";
 import { SecondFactorScreen, useSecondFactorGate } from "./auth/SecondFactorGate";
 
 /**
@@ -100,9 +103,15 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     if (signedIn !== null) syncFromServer();
   }, [signedIn, syncFromServer]);
 
+  // POST-WEB-ZADANI-PRIKAZI-IZGLED: the plain entry ("/") leads to the person's own page after sign-in once the
+  // personal settings answered; a direct link is never replaced (startRedirect).
+  const atEntry = signedIn !== null && route === "/" && role !== null;
+  const start = useStartPage(atEntry);
+  const holdEntry = atEntry && !start.settled;
+  const entryTo = atEntry && start.settled ? startRedirect({ route, role, institutionSlug, value: start.value }) : null;
   useEffect(() => {
-    if (resolved?.kind === "redirect") navigate(resolved.to, true);
-  }, [resolved, navigate]);
+    if (resolved?.kind === "redirect" && !holdEntry) navigate(entryTo ?? resolved.to, true);
+  }, [resolved, navigate, holdEntry, entryTo]);
 
   // Editor (student workspace) frames keep their own focus; every other screen moves it to its heading.
   useFocusAfterNavigation(session !== null && resolved?.kind === "page" && !standalone ? screenRoute : null);
@@ -169,7 +178,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           ]}
           help={(linkClass, art) => <><AppearanceButton className={linkClass}/><ProblemReportHelp triggerClass={linkClass} art={art} /></>}
           tools={<>{bar !== null && !ownsSearch && <ShellSearch key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
-            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /></>}
+            pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}<ShellNotifications base={base} owner={owner} /><ShellShortcutListHost /></>}
           account={(className, art) => <SignOut className={className} art={art} />}
           title={here === null ? null : labelOf(here)}
           back={parent === null ? null : { href: link(parent.path), label: `${ui.sideShell.back}: ${labelOf(parent.page)}` }}

@@ -4,7 +4,6 @@ import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn, pinReplay } from "../n09/entry";
-import { defenceRound } from "../../defence";
 import VersionsDialog from "./VersionsDialog";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -22,10 +21,11 @@ import { BrandMark, Icon } from "./StudioIcons";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
-import { PlanContext } from "./PlanContext";
+import { PlanContext, usePlanChoices } from "./PlanContext";
 import type { StudioSource } from "./studio-sources";
 import StudioWorkspace from "./StudioWorkspace";
 import { studioReturn } from "./StudioReplay";
+import { focusGrading, gradingTarget } from "./grading-keys";
 import type { N11Version } from "../n11/model";
 import MarginMap from "./MarginMap";
 import s from "./studio.module.css";
@@ -48,7 +48,7 @@ type Props = StudioSlots & {
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
 };
 
-type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts";
+type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
@@ -74,20 +74,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   // The reader can open a live draft while a receipt for an earlier submission still exists.
   const replayRevision = studioEdition === "live" ? undefined : studioEdition ?? receipt?.version;
   const separate = receipt && typeof studioEdition === "number" && studioEdition !== receipt.version;
-  const open = placed.filter(({ thread }) => thread.state !== "resolved" && thread.comments[0]?.body?.trim());
-  // A finished defence stays readable as a discussion. Include it only by explicit choice.
-  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const byNumber = new Map(open.map(({ thread }) => [thread.number, thread]));
-  const included = (number: number) => {
-    const thread = byNumber.get(number);
-    return thread ? choices.get(thread.id) ?? (thread.comments[0]?.role === "teacher" && !defenceRound(thread)?.closed) : false;
-  };
-  const plan = open.filter(({ thread }) => included(thread.number));
-  const omitCreated = (id: string) => setChoices(list => new Map(list).set(id, false));
-  const toggle = (number: number) => {
-    const thread = byNumber.get(number);
-    if (thread) setChoices(list => new Map(list).set(thread.id, !included(number)));
-  };
+  const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
   const cameBack = useRef(false);
   const [replayParagraph, setReplayParagraph] = useState("");
   useEffect(() => {
@@ -110,11 +97,17 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       } else if (event.key === "Escape") {
         if (drawer) hide();
         else { setPreview(false); setFocus(false); }
+      } else {
+        // NTE-UPU-2: Alt+K the criteria marks, Alt+G the working grade.
+        const target = gradingTarget(event);
+        if (!target) return;
+        event.preventDefault();
+        reveal(target);
       }
     };
     document.addEventListener("keydown", key);
     return () => document.removeEventListener("keydown", key);
-  }, [drawer]);
+  }, [drawer, narrow]);
 
   useEffect(() => {
     if (!narrow) hide();
@@ -122,6 +115,14 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
+    if (tool === "criteria" || tool === "grade") {
+      close();
+      setFocus(false);
+      setPreview(false);
+      if (narrow) setDrawer("right");
+      requestAnimationFrame(() => focusGrading(root.current ?? document, tool));
+      return;
+    }
     if (tool === "studio" && !studioAvailable) return setDialog("native");
     if (tool === "studio" || tool === "appearance" || tool === "search") return setDialog(tool);
     close();
