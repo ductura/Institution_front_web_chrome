@@ -81,12 +81,11 @@
 .feedback { margin: 10px 0 0; white-space: pre-wrap; font-size: .95rem; line-height: 1.51; font-weight: 440; color: var(--fg); cursor: pointer; }
 .feedback > span:first-child { display: block; font-size: 12px; color: var(--dim); margin-bottom: 3px; }
 .reply {
-  margin: 12px 0; padding: 6px 14px; white-space: pre-wrap; overflow-wrap: anywhere;
-  border: 1px solid color-mix(in srgb, var(--active) 45%, transparent);
+  margin: 10px 0 0; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere;
+  border-radius: 8px; background: color-mix(in srgb, var(--active) 6%, transparent);
 }
-.reply[data-role="student"] { border-color: var(--ogl-green, #89c7ac); }
-:global([data-theme=light]) .reply[data-role="student"] { border-color: var(--ogl-green, #2d7153); }
-.reply > span:first-child { display: block; font-size: 13.12px; margin-bottom: 4px; font-weight: 600; color: var(--dim); }
+.reply[data-role="student"] { background: color-mix(in srgb, var(--ogl-green, #549a7b) 10%, transparent); }
+.reply > span:first-child { display: block; font-size: .79rem; margin-bottom: 2px; font-weight: 500; color: var(--dim); }
 .replyCount {
   display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 0;
   background: none; color: var(--dim); border: none; font: 500 13.12px/1.3 "Ductura UI", sans-serif; cursor: pointer;
@@ -110,7 +109,7 @@
 }
 
 .panel .composer, .panel .replyForm:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 14px; }
-.panel .replyForm { margin-top: 14px; gap: 10px; scroll-margin-block: 116px 76px; }
+.panel .replyForm { margin-top: 12px; gap: 9px; scroll-margin-block: 116px 76px; }
 .list > .composer { padding: 17px; background: var(--tile); border: 1px solid var(--stroke); border-radius: 13px; }
 .composer h3 { margin: 0; color: var(--fg); font: 600 18px/1.25 "Ductura UI", sans-serif; letter-spacing: -.025em; }
 .composer p { margin: 0; font-size: 13.6px; line-height: 1.5; color: var(--dim); }
@@ -133,7 +132,7 @@
 .panel .buttons { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .panel .buttons button, .panel .composer .close {
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-  min-height: 38px; font: 550 14.4px/1.3 "Ductura UI", sans-serif; padding: 0 14px;
+  min-height: 38px; font: 550 .9rem/1.28 Instrument, "Segoe UI", sans-serif; padding: 7px 12px;
   border-radius: 8px; border: 0; background: none; color: var(--subtle);
 }
 .panel .buttons button:hover, .panel .composer .close:hover { color: var(--fg); background: var(--count); }
@@ -241,4 +240,48 @@
   background: var(--tile);
   padding-block: 4px;
   z-index: 1;
+}
+
+/* The selected passage and the answer are the primary content in the narrow rail. */
+.panel .list > .composer { gap: 9px; padding: 13px 15px; }
+.list > .composer blockquote {
+  border: 0; border-inline-start: 1px solid currentColor; border-radius: 0;
+  padding: 0 0 0 12px; color: var(--subtle); background: transparent;
+  font: italic 400 1rem/1.36 Newsreader, Georgia, serif; max-height: 5.44em;
+}
+.list > .composer > blockquote + p { font-size: .79rem; margin: -4px 0 1px; }
+.panel .list :is(.composer, .replyForm) textarea { min-height: 85px; line-height: 1.45; }
+.panel .list :is(.composer,.replyForm) .buttons { gap: 9px; padding-top: 0; }
+.panel .list .buttons button[type=submit] { font-weight: 550; box-shadow: none; }
+.options { font: 500 .86rem/1.4 Instrument, "Segoe UI", sans-serif; color: var(--subtle); }
+.options summary { cursor: pointer; padding: 7px 0; overflow-wrap: anywhere; }
+.options summary span, .unsent { display: block; font-size: .83rem; color: var(--active); margin: 4px 0 0; }
+.options[open] > div { margin-block: 9px; }
+.panel:has(.replyForm:not([hidden]), .list > .composer) .foot { position: static; }
+.panel .list > article:has(.replyForm:not([hidden])) { background: var(--tile); border-color: var(--stroke); }
+.panel .list > article:has(.replyForm:not([hidden])) [data-card-quote] { margin-block: 8px; }
+.panel .list .replyForm:not([hidden]) { scroll-margin-block: 12px; }
+@media (max-width: 760px), (any-pointer: coarse) {
+  .options summary { min-height: 44px; padding-block: 12px; }
+  .panel .list { padding: 10px 14px 14px; gap: 10px; }
+  .panel .head { min-height: 44px; }
+  .panel .foot { min-height: 56px; }
+}
+.version { font-size: .76rem; color: var(--dim); margin-inline-start: auto; white-space: nowrap; }
+.panel .version + .bookmark { margin-inline-start: 0; }
+.panel .compare:not([hidden]) > [data-comment-change] { margin-top: 9px; }
+.panel .compare > [data-comment-change] > button:first-child {
+  padding: 5px 0; border: 0; min-height: 36px; font-size: .88rem; font-weight: 500;
+}
+.panel [data-thread-number] > div:has(> [data-comment-replay]) { gap: 5px 10px; }
+.panel [data-thread-number] [data-comment-replay] { padding-inline: 0; font-size: .82rem; }
+.panel .utilities { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.panel .utilities button {
+  background: none; font-size: .82rem; color: var(--subtle); border: none; padding: 3px 0;
+  font-weight: 500; white-space: normal; min-width: 0; max-width: 100%; height: auto; overflow-wrap: anywhere;
+}
+.panel .utilities button:hover { color: var(--active); }
+@media (max-width: 920px), (any-pointer: coarse) {
+  .panel .utilities button, .panel .compare > [data-comment-change] > button:first-child { min-height: 44px; }
+  .panel [data-thread-number] > header { gap: 3px; }
 }
