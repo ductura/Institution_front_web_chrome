@@ -63,7 +63,10 @@
 /* The segmented switch names the view; each group already shows its count. The
    separate .sr span retains the count for the accessible name of each button. */
 .num { display: none; }
-/* Daniel 19. 12.: the sliding selection keeps the shared silver of SegmentedControl, as everywhere else. */
+/* Keep the selected view legible before and after the sliding pad is measured. */
+.desk .filters[data-slide] > span[aria-hidden="true"],
+.desk .filters:not([data-slide]) > button[aria-pressed="true"] { background: #e7e7e5; }
+.desk .filters > button[aria-pressed="true"] { color: #20201f; }
 @media (forced-colors: active) {
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }

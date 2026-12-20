@@ -51,3 +51,11 @@ it("keeps the task search and recovery controls easy to tap without zooming", ()
   expect(computed(rules, ".desk .empty button", touch)["min-block-size"]).toBe("44px");
   expect(computed(rules, ".desk .search input", touch)["font-size"]).toBe("max(16px, 1rem)");
 });
+
+it("keeps the active task filter silver before measurement and while sliding", () => {
+  for (const selector of ['.desk .filters[data-slide] > span[aria-hidden="true"]', '.desk .filters:not([data-slide]) > button[aria-pressed="true"]']) {
+    expect(computed(rules, selector).background).toBe("#e7e7e5");
+  }
+  expect(computed(rules, '.desk .filters > button[aria-pressed="true"]').color).toBe("#20201f");
+  expect(computed(rules, ".desk")["--gold"]).toBe("#dec18a");
+});
