@@ -16,9 +16,10 @@ import { keyDatesPort, type KeyDatesCall } from "../../teacher/key-dates/contrac
 import { keyDatesMessages } from "../../teacher/key-dates/messages.hr";
 import { StudentSubstitutes } from "../../teacher/mentorships/StudentSubstitutes";
 import type { SubstitutionCall } from "../../teacher/mentorships/substitution";
-import { mentorshipRequestText as t } from "./messages.hr";
+import styles from "./Request.module.css";
+import { mentorshipRequestText as t, refreshRequests } from "./messages.hr";
 import { readOpened, withoutApproved, type OpenedCall, type OpenedMentorship, type OpenedRead } from "./opened";
-import { approvedOf, canRetarget, readMentorCandidates, readMyMentorshipRequests, sendRequest, statusText, withdrawRequest, type Note } from "./model";
+import { approvedOf, canRetarget, readMentorCandidates, readMyMentorshipRequests, sendRequest, statusText, withdrawRequest, type Followup, type Note } from "./model";
 
 /** The student's transport: the contract routes of mentorship.* through createApi. */
 const defaultCall = () => studentMentorshipCall();
@@ -43,7 +44,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   { call?: () => StudentMentorshipCall; keyDates?: () => KeyDatesCall; openedBy?: () => OpenedCall; substitutions?: () => SubstitutionCall }) {
   const { base } = useHost();
   const region = useRegion("hr");
-  const formatDateHr = (iso: string): string => region.date(iso) || iso;
+  const shownDate = (iso: string): string => region.date(iso) || iso;
   const datesPort = useMemo(() => keyDatesPort(keyDates), [keyDates]);
   const here = appHref(base, "/student/zahtjev-za-mentorstvo");
   const [read, setRead] = useState<MentorshipRead | null>(null);
@@ -54,6 +55,8 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   const [workType, setWorkType] = useState<MentorshipWorkType>("bachelor_thesis");
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<Note | null>(null);
+  const [verify, setVerify] = useState(false);
+  const canChoose = candidates?.kind === "ready" && candidates.candidates.length > 0;
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -62,6 +65,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
       if (!live) return;
       if (result.kind === "session-expired") goToSignIn(here);
       setRead(result);
+      if (result.kind === "ready") setVerify(false);
     });
     void readOpened(openedBy()).then((result) => {
       if (!live) return;
@@ -80,16 +84,24 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
 
-  const finish = useCallback((followup: { note: Note; refresh: boolean } | null) => {
+  function retryRead() {
+    setNote(null);
+    setRead(null);
+    setCandidates(null);
+    setAttempt((n) => n + 1);
+  }
+
+  const finish = useCallback((followup: Followup | null) => {
     setBusy(null);
     if (followup === null) { goToSignIn(here); return; }
     setNote(followup.note);
-    if (followup.refresh) setAttempt((n) => n + 1);
+    setVerify(followup.verify === true);
+    if (followup.refresh) { setRead(null); setAttempt((n) => n + 1); }
   }, [here]);
 
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (busy !== null) return;
+    if (busy !== null || verify || !canChoose || read === null) return;
     setNote(null);
     if (teacherId === "") { setNote({ tone: "alert", text: t.fieldTeacherRequired }); return; }
     setBusy("send");
@@ -98,7 +110,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
   }
 
   async function withdraw(requestId: string) {
-    if (busy !== null) return;
+    if (busy !== null || verify) return;
     setNote(null);
     setBusy(requestId);
     finish(await withdrawRequest(call(), requestId));
@@ -120,7 +132,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
     list = (
       <Card level={2} title={t.listTitle}>
         <p role="alert">{t.unavailable}</p>
-        <p><Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.retry}</Button></p>
+        <p><Button tone="quiet" disabled={busy !== null} onClick={retryRead}>{t.retry}</Button></p>
       </Card>
     );
   } else {
@@ -128,7 +140,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
     list = (
       <Card level={2} title={t.listTitle}>
         {read.requests.length === 0 ? <p>{t.empty}</p> : (
-          <ul>
+          <ul className={styles.rows}>
             {read.requests.map((request) => (
               <li key={request.requestId} data-testid="mentorship-request">
                 <strong>{t.workTypes[request.workType]}</strong>{" "}
@@ -136,22 +148,22 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
                   {statusText(request)}
                 </Tag>
                 <br />
-                <span>
-                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", formatDateHr(request.requestedAt))}
-                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", formatDateHr(request.endedAt))}`}
+                <span id={`mentor-${request.requestId}`}>
+                  {t.teacherLabel.replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}, {t.sentOn.replace("{date}", shownDate(request.requestedAt))}
+                  {request.endedAt === null ? "" : `, ${t.decidedOn.replace("{date}", shownDate(request.endedAt))}`}
                 </span>
                 {canRetarget(request) && (
                   <>
                     <br />
                     <span>{t.declinedReason}</span>{" "}
-                    <Button tone="quiet" disabled={busy !== null} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
+                    <Button tone="quiet" disabled={busy !== null || verify || !canChoose} aria-describedby={`mentor-${request.requestId}`} aria-label={`${t.retarget}: ${t.workTypes[request.workType]}`}
                       onClick={() => retarget(request.workType)}>{t.retarget}</Button>
                   </>
                 )}
                 {canWithdraw(request) && (
                   <>
                     {" "}
-                    <Button tone="quiet" busy={busy === request.requestId} disabled={busy !== null && busy !== request.requestId}
+                    <Button tone="quiet" busy={busy === request.requestId} disabled={verify || (busy !== null && busy !== request.requestId)} aria-describedby={`mentor-${request.requestId}`}
                       aria-label={`${t.withdraw}: ${t.workTypes[request.workType]}`} onClick={() => void withdraw(request.requestId)}>
                       {busy === request.requestId ? t.withdrawing : t.withdraw}
                     </Button>
@@ -175,13 +187,13 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
       {shown === 0 && approved !== null && opened?.kind === "ready" && <p>{t.mine.empty}</p>}
       {shown > 0 && (
         <>
-          <ul>
+          <ul className={styles.rows}>
             {openedList.map((o) => (
               <li key={o.id} data-testid="my-mentorship">
                 <strong>{t.mine.mentor.replace("{type}", t.workTypes[o.workType]).replace("{name}", nameText(o.mentorName) ?? t.teacherUnnamed)}</strong>
                 {o.readAt === null && <>{" "}<Tag tone="accent">{t.mine.openedNew}</Tag></>}
                 <br />
-                <span>{t.mine.openedOn.replace("{date}", formatDateHr(o.createdAt))}</span>
+                <span>{t.mine.openedOn.replace("{date}", shownDate(o.createdAt))}</span>
                 {o.topic !== null && <><br /><span>{t.mine.openedTopic.replace("{topic}", o.topic)}</span></>}
               </li>
             ))}
@@ -189,7 +201,7 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
               <li key={request.requestId} data-testid="my-mentorship">
                 <strong>{t.mine.mentor.replace("{type}", t.workTypes[request.workType]).replace("{name}", nameText(request.teacherName) ?? t.teacherUnnamed)}</strong>
                 <br />
-                <span>{t.mine.openedOn.replace("{date}", formatDateHr(request.endedAt ?? request.requestedAt))}</span>
+                <span>{t.mine.openedOn.replace("{date}", shownDate(request.endedAt ?? request.requestedAt))}</span>
               </li>
             ))}
           </ul>
@@ -205,22 +217,26 @@ export default function MentorshipRequestPage({ call = defaultCall, keyDates = k
       {mine}
       {/* NF-A-MENTOR-ZAMJENA-WEB: who substitutes the mentor, and when. */}
       <StudentSubstitutes call={substitutions} onSignedOut={() => goToSignIn(here)} />
+      {list}
       {note !== null && (note.tone === "alert" ? <p role="alert">{note.text}</p> : <p role="status">{note.text}</p>)}
+      {verify && read?.kind === "ready" && <Button tone="quiet" onClick={retryRead}>{refreshRequests}</Button>}
       <Card level={2} title={t.formTitle}>
-        <form ref={formRef} onSubmit={(event) => void send(event)}>
-          {candidates !== null && candidates.kind === "nepoznato" && <p role="alert">{t.candidatesUnavailable}</p>}
+        <form className={styles.form} ref={formRef} onSubmit={(event) => void send(event)}>
+          {candidates !== null && candidates.kind === "nepoznato" && <>
+            <p role="alert">{t.candidatesUnavailable}</p>
+            {read?.kind === "ready" && !verify && <Button type="button" tone="quiet" disabled={busy !== null} onClick={retryRead}>{t.retry}</Button>}
+          </>}
           {candidates !== null && candidates.kind === "ready" && candidates.candidates.length === 0 && <p>{t.noCandidates}</p>}
-          <Select label={t.fieldTeacher} value={teacherId}
+          <Select label={t.fieldTeacher} value={teacherId} disabled={!canChoose}
             options={[{ value: "", label: t.fieldTeacherPlaceholder }, ...(candidates?.kind === "ready" ? candidates.candidates.map((c) => ({ value: c.teacherId, label: [nameText(c.name) ?? t.teacherUnnamed, c.department].filter((x) => x !== null).join(", ") })) : [])]}
             onChange={(event) => setTeacherId(event.target.value)} />
           <Select label={t.fieldType} value={workType} options={WORK_TYPES.map((value) => ({ value, label: t.workTypes[value] }))}
             onChange={(event) => setWorkType(event.target.value as MentorshipWorkType)} />
-          <p><Button type="submit" busy={busy === "send"} disabled={(busy !== null && busy !== "send") || candidates?.kind !== "ready"}>
+          <p><Button type="submit" busy={busy === "send"} disabled={(busy !== null && busy !== "send") || !canChoose || verify || read === null}>
             {busy === "send" ? t.sending : t.send}
           </Button></p>
         </form>
       </Card>
-      {list}
       {read?.kind === "ready" && read.requests.flatMap((r) => (r.mentorshipId === null ? [] : [
         <KeyDates key={r.mentorshipId} mentorshipId={r.mentorshipId} port={datesPort}
           title={keyDatesMessages.forMentor(nameText(r.teacherName) ?? t.teacherUnnamed)} />,

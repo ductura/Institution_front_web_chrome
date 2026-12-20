@@ -37,9 +37,12 @@ async function submit(page: Page, assignmentId: string, saved: Awaited<ReturnTyp
   const dialog = page.getByRole('dialog', { name: 'Predaj rad', exact: true });
   await expect(dialog.getByText('Ovaj zadatak ne traži izjavu.', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Potvrdi predaju' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Predati rad?' });
+  await expect(confirmation).toBeVisible();
+  expect(await confirmation.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   const [submitted] = await Promise.all([
     page.waitForResponse(r => r.url() === webOrigin + '/api/v1/submission/v2' && r.request().method() === 'POST'),
-    page.getByRole('dialog', { name: 'Predati rad?' }).getByRole('button', { name: 'Predaj rad', exact: true }).click(),
+    confirmation.getByRole('button', { name: 'Predaj rad', exact: true }).click(),
   ]);
   expect(submitted.status()).toBe(200);
   const body = await submitted.json();
@@ -132,6 +135,10 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await shared.locator('summary').filter({ hasText: comment }).click();
     const text = 'Dodao sam primjer s krovom.';
     await shared.getByRole('textbox').fill(text);
+    await student.setViewportSize({ width: 568, height: 320 });
+    await expect(shared.getByRole('textbox')).toHaveValue(text);
+    await student.setViewportSize({ width: 360, height: 740 });
+    await expect(shared.getByRole('textbox')).toHaveValue(text);
     const [response] = await Promise.all([
       student.waitForResponse(r => r.url() === webOrigin + steps && r.request().method() === 'POST'),
       shared.getByText('Pošalji izmjenu na pregled').click(),
@@ -140,7 +147,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await expect(shared.getByRole('button', { name: /^1\s*Čeka pregled$/ })).toBeEnabled();
     await expect(shared).toContainText('0 od 1 riješeno');
     await student.keyboard.press('Escape');
-    await student.setViewportSize({ width: 1280, height: 900 });
+    await student.setViewportSize({ width: 390, height: 844 });
     await student.goto(path);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toContainText('Voda dotječe s krova.');
     const secondId = await submit(student, assignmentId, second);
@@ -222,6 +229,8 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
     await decision(teacher).getByRole('button', { name: 'Odustani' }).click();
     await expect(start).toBeVisible();
     expect(writes).toEqual([]);
+    await teacher.setViewportSize({ width: 390, height: 844 });
+    await expect(decision(teacher)).toContainText('Predaja 2 · V' + second.revision);
     await start.click();
     const [saved] = await Promise.all([
       teacher.waitForResponse(r => r.url() === endpoint && r.request().method() === 'PUT'),
@@ -238,7 +247,7 @@ test('Dorada: dvije predaje bez obvezne izjave, odgovor s mobitela i zasebno pri
       expect(await area.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     };
     await Promise.all([check(teacher), check(student)]);
-    await teacher.setViewportSize({ width: 390, height: 844 });
+    await teacher.setViewportSize({ width: 1440, height: 900 });
     await student.setViewportSize({ width: 1440, height: 900 });
     await Promise.all([student.reload(), openHistory()]);
     await Promise.all([check(teacher), check(student)]);

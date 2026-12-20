@@ -247,7 +247,7 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
       }
       const prototyped = proto?.(route.operation, ids, sent);
       if (prototyped !== undefined) return json(prototyped.body, prototyped.status);
-      const dynamic = t1?.(route.operation, ids.assignmentId, sent);
+      const dynamic = t1?.(route.operation, ids.assignmentId, sent, ids.documentId);
       if (dynamic !== undefined) return json(dynamic.body, dynamic.status);
       const mentored = mentor?.(route.operation, ids, sent);
       if (mentored !== undefined) return json(mentored.body, mentored.status);

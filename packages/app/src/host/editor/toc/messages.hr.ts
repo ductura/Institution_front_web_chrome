@@ -26,3 +26,9 @@ export const tocHr = {
   exportTitle: "Sadržaj pri izvozu",
   exportNote: "Statični popis naslova ažurira se pri svakom izvozu.",
 } as const;
+
+// A chapter and the generated list of sources are separate destinations.
+export function bibliographyLinkLabel(headings: readonly { readonly title: string }[]) {
+  return headings.some(({ title }) => title.trim().toLowerCase() === tocHr.sheetLiterature.toLowerCase())
+    ? "Popis izvora" : tocHr.sheetLiterature;
+}

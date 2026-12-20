@@ -1709,7 +1709,7 @@ export const hr = {
       conflict: "Sukob: tekst ostaje na uređaju.",
       offline: "Izvan mreže. Tekst se sprema na uređaju.",
     },
-    waiting: "čeka slanje: {n}",
+    waiting: "čeka vezu: {n}",
     reconnectSending: "Šalje se {n}.",
     reconnectSendingText: "Šalje se tekst s ovog uređaja.",
     offlineWaiting: "Čeka slanje: {n}.",

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ComparisonReader } from "../n11/ComparisonReader";
 import { goToSignIn } from "@/client/api";
-import { countHr, formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { countHr } from "../../../../../../src/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { diffRows, loadComparison, submittedVersions, type N11Compare, type N11Version } from "../n11/model";
 import { n11Port } from "../n11/port";
 import { n11Messages as t } from "../n11/messages.hr";
@@ -16,8 +17,9 @@ import s from "./review-dialogs.module.css";
 type Pair = { from: number; to: number; compare: boolean };
 
 function SubmissionDate({ at, words }: { at: string; words?: number | null }) {
-  const date = formatDateHr(at);
-  const full = formatDateTimeHr(at);
+  const region = useRegion("hr");
+  const date = region.date(at);
+  const full = region.dateTime(at);
   const summary = words == null ? full.slice(date.length).trim() : countHr(words, "riječ", "riječi", "riječi") + " u odlomcima";
   return <time dateTime={at} title={full}>{date}{summary && <small>{summary}</small>}</time>;
 }
@@ -113,6 +115,7 @@ export default function VersionsDialog({ receipt, documentId, versions, edition,
 }) {
   const list = submittedVersions([...versions.filter(v => v.revision < receipt.version),
     {kind: "submission", revision: receipt.version, savedMinute: receipt.submittedAt}]);
+  const region = useRegion("hr");
   const [choose, setChoose] = useState(false);
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState(receipt.version);
@@ -122,7 +125,7 @@ export default function VersionsDialog({ receipt, documentId, versions, edition,
   const title = pair ? (pair.compare ? "V" + pair.from + " i V" + pair.to : "Verzija " + pair.from)
     : choose ? "Usporedi predane verzije" : "Predane verzije";
   const options = (rows: readonly N11Version[]) => rows.map(v =>
-    <option key={v.revision} value={v.revision}>Verzija {v.revision}, {formatDateTimeHr(v.savedMinute)}</option>);
+    <option key={v.revision} value={v.revision}>Verzija {v.revision}, {region.dateTime(v.savedMinute)}</option>);
   return <ReviewDialog key={title} title={title} wide={!!pair} close={close}>
     {pair ? <>
       <button className={s.jump} onClick={() => setPair(null)}>‹ {pair.compare ? "Odaberi verzije" : "Predane verzije"}</button>

@@ -7,6 +7,7 @@ import { OBJAVA_MAX, type ObjavaOutcome } from "./contract";
 import { objavaMessages as text } from "./messages.hr";
 import { dateOf, failureText, planOf, type Candidate, type Published } from "./model";
 import type { ObjavaPort } from "./port";
+import { useRegion } from "../../../settings/region/use-region";
 
 type View =
   | { phase: "form" } | { phase: "sending" } | { phase: "failed"; message: string }
@@ -19,6 +20,7 @@ type View =
 export default function ObjavaBar({ people, assignmentId, port, onPublished }: {
   people: readonly Candidate[]; assignmentId: string; port: ObjavaPort; onPublished: (published: Published) => void;
 }) {
+  const region = useRegion("hr");
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>({ phase: "form" });
   const flying = useRef(false);
@@ -36,7 +38,7 @@ export default function ObjavaBar({ people, assignmentId, port, onPublished }: {
     flying.current = false;
     if (outcome.kind === "odgovor") {
       onPublished(outcome.published);
-      setView({ phase: "result", lines: plan.sent.map((p) => text.line(p.name, dateOf(outcome.published.get(p.documentId) ?? "") )) });
+      setView({ phase: "result", lines: plan.sent.map((p) => text.line(p.name, dateOf(outcome.published.get(p.documentId) ?? "", region) )) });
     } else {
       setView({ phase: "failed", message: failureText(outcome) });
     }

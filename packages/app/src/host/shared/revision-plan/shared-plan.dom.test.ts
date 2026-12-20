@@ -104,3 +104,33 @@ it("shows only verified comments in the submitted plan and never offers to edit 
   expect(host.querySelector("details textarea, details button")).toBeNull();
   act(() => root.unmount());
 });
+
+it("keeps the most recent exchange visible and preserves the teacher note when expanding past rounds", async () => {
+  api.mockReset();
+  const item = { id: "history", position: 1, text: "Provjeri izvor.", steps: [
+    { seq: 1, kind: "response", state: "kept", text: "Prvo obrazloženje." },
+    { seq: 2, kind: "decision", state: "returned", text: "Dodaj godinu." },
+    { seq: 3, kind: "response", state: "revised", text: "Dodana je godina." },
+  ] };
+  api.mockResolvedValueOnce({ ok: true, body: { plans: [{ id: "p", revision: 3, items: [item] }] } });
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  await act(async () => root.render(h(SharedPlan, { documentId: "d", role: "teacher" })));
+  await act(async () => host.querySelector("button")!.click());
+  const record = host.querySelector("details")!;
+  const toggle = record.querySelector<HTMLButtonElement>("button[aria-expanded]")!;
+  const note = record.querySelector("textarea")!;
+  expect(record.textContent).not.toContain("Prvo obrazloženje.");
+  expect(record.textContent).toContain("Dodaj godinu.");
+  expect(record.textContent).toContain("Dodana je godina.");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(note, "Provjeri stranicu.");
+    note.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => toggle.click());
+  expect(record.textContent).toContain("Prvo obrazloženje.");
+  await act(async () => toggle.click());
+  expect(note.value).toBe("Provjeri stranicu.");
+  expect(api).toHaveBeenCalledTimes(1);
+  act(() => root.unmount());
+});

@@ -71,3 +71,23 @@ export function weekTitle(start: string): string {
   if (sm !== em) return `${sd}. ${MONTH_GEN[sm - 1] ?? ""} do ${ed}. ${MONTH_GEN[em - 1] ?? ""} ${ey}.`;
   return `${sd}. do ${ed}. ${MONTH_GEN[em - 1] ?? ""} ${ey}.`;
 }
+
+/** Nearest occupied days on either side of the selection. Only visible assignments and steps count. */
+export function adjacentActivity(
+  selected: string,
+  rows: readonly { readonly id: string; readonly dueAt: string }[],
+  plans: ReadonlyMap<string, readonly { readonly day?: string }[]>,
+): { previous: string | null; next: string | null } {
+  let previous: string | null = null;
+  let next: string | null = null;
+  const consider = (day: string | null | undefined) => {
+    if (!day) return;
+    if (day < selected && (!previous || day > previous)) previous = day;
+    if (day > selected && (!next || day < next)) next = day;
+  };
+  for (const row of rows) {
+    consider(zagrebDayOf(row.dueAt));
+    for (const step of plans.get(row.id) ?? []) consider(step.day);
+  }
+  return { previous, next };
+}

@@ -12,6 +12,7 @@ export const panelMessages = {
   // Changes
   listLabel: "Zapis promjena po skupinama",
   noChanges: "Nema promjena za prikaz.",
+  kindStudio: "Iz Studija",
   kindType: "Utipkavanje",
   kindPaste: "Lijepljenje",
   kindDelete: "Brisanje",

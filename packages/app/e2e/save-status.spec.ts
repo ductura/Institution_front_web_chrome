@@ -37,7 +37,7 @@ async function server(page: Page) {
 const bar = (page: Page) => page.locator('footer[aria-label="Stanje rada"]');
 const chip = (page: Page) => bar(page).locator("[data-tone]").first();
 const said = (page: Page) => bar(page).getByRole("status");
-// Case matters: the chip says "čeka slanje" in lower case.
+// Case matters: the chip says "čeka vezu" in lower case.
 const notice = (page: Page, text: string) => page.getByText(new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 
 async function openEditor(page: Page) {
@@ -58,7 +58,7 @@ async function typeOffline(page: Page, context: BrowserContext) {
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Ogledna druga rečenica.");
-  await expect(chip(page)).toContainText(/čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/čeka vezu: \d+ izmjen/, { timeout: 15_000 });
 }
 
 test("the bar has one region that speaks, empty while the level stays the same", async ({ page }) => {
@@ -71,7 +71,7 @@ test("the bar has one region that speaks, empty while the level stays the same",
 
 test("offline: the chip and the notice say how many changes wait, the region says it once", async ({ page, context }) => {
   await typeOffline(page, context);
-  await expect(chip(page)).toContainText("Izvan mreže, spremljeno na uređaju, čeka slanje:");
+  await expect(chip(page)).toContainText("Izvan mreže, spremljeno na uređaju, čeka vezu:");
   await expect(notice(page, "Čeka slanje:")).toBeVisible();
   await expect(said(page)).toHaveText(t.saveLevel.offline);
   // Typing more stays on the same level: nothing new is said.
@@ -94,7 +94,7 @@ test("a commit that left before the network went never holds the chip on Sprema 
   await editor.click();
   await page.keyboard.press("End");
   await page.keyboard.type(" Ogledna rečenica nakon prekida.");
-  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/, { timeout: 15_000 });
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/, { timeout: 15_000 });
   await expect(said(page)).toHaveText(t.saveLevel.offline);
 });
 
@@ -108,7 +108,7 @@ test("a locally saved edit survives a closed tab before the server acknowledges 
   await page.keyboard.press("End");
   await page.keyboard.insertText(marker);
   await expect(editor).toContainText(marker);
-  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+  await expect(chip(page)).toContainText(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/);
   await page.close();
   await context.setOffline(false);
   // A fresh tab has no editor state. The server still returns its original snapshot.
@@ -146,7 +146,7 @@ for (const width of [390, 1280]) {
       if (width === 390) {
         // The mobile header mirrors the full save message in the cloud's accessible name.
         await expect(bar(page)).toBeHidden();
-        await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka slanje: \d+ izmjen/);
+        await expect(cloud).toHaveAccessibleName(/Izvan mreže, spremljeno na uređaju, čeka vezu: \d+ izmjen/);
         await expect(dock.locator("button[data-dock]")).toHaveText(["Sadržaj", "Izvori", "Piši", "Mentor", "Provjera"]);
       }
       const visible = width === 390 ? [header, cloud, page.locator("[data-above-sheet]"), dock] : [bar(page)];

@@ -30,7 +30,9 @@ import { workFrameMessages as frame } from "../n06/messages.hr";
 import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
+import { useRegion } from "../../settings/region/use-region";
 import { entryWho, revisionLabel, threadKind, threadTitle } from "./model";
+import { ConsultationsLink } from "../n12/ConsultationsWindow";
 
 /** A bank text to put into the comment being written; `n` grows with every insertion, so the same text can be inserted twice. */
 export type BankInsertion = { readonly n: number; readonly text: string };
@@ -64,6 +66,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   onChanged: () => void; onShow: (range: TextRange) => void; onToast: (text: string) => void;
   documentId: string; selected: TextAnchor | null; locate?: (anchor: TextAnchor) => TextRange | null;
 }) {
+  const region = useRegion("hr");
   const { thread, range, pending } = placed;
   const revision = revisionLabel(thread.revision);
   const plan = useContext(PlanContext);
@@ -101,7 +104,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
     setDraft("");
     setReplying(false);
     setError(null);
-    if (toast) onToast(t.added);
+    if (toast) onToast(t.replySent);
     onChanged();
   };
   const send = () => {
@@ -119,7 +122,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   return (
     <SharedThreadCard as="article" id={String(thread.number)} number={thread.number} kind={kind} label={kind ? bankText.kinds[kind] : t.comment}
       state={undefined} chapter={chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)} active={active}
-      resolved={thread.state === "resolved"} moreLabel={t.history} headExtra={pin}
+      resolved={thread.state === "resolved"} moreLabel={t.history} headExtra={<>{revision && <span className={studio.version} title={revision}>{revision}</span>}{pin}</>}
       quote={thread.anchor ? cut : undefined} quoteTitle={thread.anchor ? threadTitle(thread.anchor.quote) : undefined}
       onShowQuote={thread.anchor && range ? () => onShow(range) : undefined}
       rootProps={{
@@ -137,7 +140,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
           if (range) onShow(range);
         },
       }}
-      menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0])}</>}</p>}
+      menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0], region)}</>}</p>}
       below={!readOnly && thread.state !== "resolved" && (
         <form className={studio.replyForm} hidden={!writing} onSubmit={(event: FormEvent) => { event.preventDefault(); send(); }}>
           <TextArea ref={replyInput} rows={3} label={t.replyLabel} placeholder={t.replyPlaceholder} busy={busy}
@@ -151,14 +154,12 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
               else send();
             }} />
           <div className={studio.buttons}>
+            <button type="submit" disabled={busy || draft.trim() === ""}>{busy ? t.replying : t.sendReply}</button>
             <button type="button" disabled={busy} onClick={closeReply}>{t.cancel}</button>
-            <button type="submit" disabled={busy || draft.trim() === ""}>{busy ? t.replying : t.reply}</button>
           </div>
         </form>
       )}
       foot={writing ? null : <>
-        {active && replayHref && !readOnly && !pending && range && thread.anchor?.nodeId === range.nodeId &&
-          <CommentReplay href={replayHref} paragraph={range.nodeId} thread={thread.id} />}
         {!readOnly && thread.state !== "resolved" && (
           <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
             <Icon name="reply" />{t.reply}
@@ -173,8 +174,9 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
             <Icon name="check" />{plan ? t.resolveShort : t.resolve}
           </button>
         ))}
+        {active && replayHref && !readOnly && !pending && range && thread.anchor?.nodeId === range.nodeId &&
+          <CommentReplay href={replayHref} paragraph={range.nodeId} thread={thread.id} />}
       </>}>
-      {revision !== null && <span className={studio.info}>{revision}</span>}
       {unplaced && <p className={styles.muted}>{c.notPlaced}</p>}
       {/* V11-PREMJESTENO-WEB: the text is gone; the earlier submitted version and a link kept only on screen. */}
       {unplaced && thread.anchor && (
@@ -183,11 +185,11 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
       )}
       {thread.comments.slice(0, 1).map((entry) => (
         <p key={entry.id} className={studio.feedback}>
-          <span className={entry.isOwn ? studio.sr : undefined}>{entryWho(entry)}</span>{" "}
+          <span className={entry.isOwn ? studio.sr : undefined}>{entryWho(entry, region)}</span>{" "}
           {entry.body}
         </p>
       ))}
-      {!pending && <CommentChange thread={thread} />}
+
       {thread.also && thread.also.length > 0 && <>
         <button type="button" className={studio.places} aria-expanded={showPlaces} onClick={() => setShowPlaces(!showPlaces)}>
           <Icon name="link" />{countHr(thread.also.length + (thread.anchor ? 1 : 0), "povezano mjesto", "povezana mjesta", "povezanih mjesta")}
@@ -216,11 +218,14 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
         <Icon name="reply" />{countHr(replies.length, "odgovor", "odgovora", "odgovora")}
       </button>}
       {active && replies.map((entry) => (
-        <p key={entry.id} className={studio.reply}>
-          <span className={styles.muted}>{entryWho(entry)}</span>{" "}
+        <p key={entry.id} className={studio.reply} data-role={entry.role}>
+          <span className={styles.muted}>{entryWho(entry, region)}</span>{" "}
           {entry.body}
         </p>
       ))}
+      {!pending && <div className={studio.compare} hidden={writing}><CommentChange thread={thread} /></div>}
+      {!writing && !readOnly && thread.state !== "resolved" && draft.trim() !== "" &&
+        <p className={studio.unsent}>{t.unsent}</p>}
       {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
     </SharedThreadCard>
   );
@@ -326,6 +331,8 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
       if (error?.outcome === "invalid" && error.withKind) setError(null);
     }} />;
   const saveButton = <Button title={kind ? bankText.saveToBank : t.bankDefault} tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>;
+  const proposalField = anchor && <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
+        onChange={(event) => setProposal(limitBody(event.target.value))} />;
   const form = (
     <form className={studio.composer} onSubmit={(event) => void publish(event)}
       aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
@@ -375,24 +382,30 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
           </div>}
         </div>
         <div className={studio.kind}>{kindField}<Icon name="down" /></div>
-      </> : <h3 id={titleId}>{t.newTitle}</h3>}
+      </> : <span className={studio.sr} id={titleId}>{t.newTitle}</span>}
       {anchor && <blockquote>{anchor.quote}</blockquote>}
       {misplaced ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
-      <TextArea ref={inputRef} rows={4} label={pick ? t.wholeLabel : t.newLabel} placeholder={t.newPlaceholder} value={body} busy={busy}
+      <TextArea ref={inputRef} rows={pick ? 4 : 3} label={pick ? t.wholeLabel : t.newLabel} placeholder={t.newPlaceholder} value={body} busy={busy}
         onChange={(event) => setBody(limitBody(event.target.value))} />
-      {anchor && <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
-        onChange={(event) => setProposal(limitBody(event.target.value))} />}
+      {pick && proposalField}
       {pick ? plan?.omitCreated && <label className={studio.inPlan}>
         <input type="checkbox" checked={inPlan} disabled={busy} onChange={(event) => setInPlan(event.target.checked)} />
         Uvrsti u plan dorade
       </label>
-        : <div className={studio.bank}>{kindField}{saveButton}</div>}
+        : <details className={studio.options}>
+          <summary>{t.extras}
+            {proposal.trim() !== "" && <span>{t.attached}</span>}
+            {kind && <span>{bankText.kinds[kind]}</span>}
+          </summary>
+          {proposalField}
+          <div className={studio.bank}>{kindField}{saveButton}</div>
+        </details>}
       {bankNote === null ? null
         : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
       {pick && <p>{t.draftNotice}</p>}
       <div className={studio.buttons}>
-        <button type="button" disabled={busy} onClick={close}>{pick ? t.keepDraft : t.cancel}</button>
         <button type="submit" disabled={busy || empty || misplaced}>{busy ? t.newSubmitting : t.newSubmit}</button>
+        <button type="button" disabled={busy} onClick={close}>{pick ? t.keepDraft : t.cancel}</button>
       </div>
       {error ? (
         <p role="alert" className={styles.error}>
@@ -583,7 +596,7 @@ export default function TeacherCommentsPanel({
   if (outcome === null) list = <p className={styles.muted}>{c.loading}</p>;
   else if (outcome.kind === "forbidden") list = <p className={styles.muted}>{c.notAvailable}</p>;
   else if (outcome.kind !== "ok") list = <p className={styles.muted} role="status">{c[outcome.kind]}</p>;
-  else if (placed.length === 0) list = <p className={styles.muted}>{t.empty}</p>;
+  else if (placed.length === 0) list = !draft && <p className={styles.muted}>{t.empty}</p>;
   else list = <>
     {root && listed.length === 0 && <p className={styles.muted}>{t.along.none}</p>}
     {listed.length > 0 && !visible.length && <p className={styles.muted}>{t.noMatch}</p>}
@@ -606,7 +619,7 @@ export default function TeacherCommentsPanel({
         <div className={studio.head}>
           <h2>{c.title}</h2>
           {consultationHref && <nav aria-label={frame.linksLabel}>
-            <a href={consultationHref}><Icon name="people" />{frame.linkConsultations}</a>
+            <ConsultationsLink href={consultationHref} documentId={documentId}><Icon name="people" />{frame.linkConsultations}</ConsultationsLink>
           </nav>}
         </div>
         {outcome?.kind === "ok" && <div role="group" aria-label={t.filterLabel} className={studio.filters}>
@@ -639,7 +652,7 @@ export default function TeacherCommentsPanel({
             <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
           </div>
         )}
-        <div className={styles.actions}>
+        <div className={studio.utilities}>
           <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
           {outcome?.kind === "ok" && (
             <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />

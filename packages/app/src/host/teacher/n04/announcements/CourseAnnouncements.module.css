@@ -1,0 +1,64 @@
+.surface, .composer, .composer form, .preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.surface > dialog {
+  background: var(--ground);
+  color: var(--ink);
+  box-sizing: border-box;
+  padding: clamp(16px, 4vw, 26px);
+  border: 1px solid var(--rule-2);
+  border-radius: 20px;
+}
+.surface > dialog > header, .heading, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.surface > dialog > header h2 {
+  margin: 0;
+  font: 480 1.65rem/1.2 var(--ff-display);
+  letter-spacing: -.025em;
+}
+.surface > dialog > header button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  cursor: pointer;
+}
+.surface .composer form { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.composer form > *, .composer :is(input,textarea,select,button) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.composer :is(input,textarea,select) { font-size: max(16px,1rem); min-height: 46px; }
+.composer textarea { min-height: 112px; max-height: 35dvh; resize: vertical; }
+.composer label { font-weight: 500; color: var(--ink); }
+.composer :is(h3,h4,p) { margin: 0; }
+.composer .target {
+  border-block: 1px solid var(--rule-2);
+  padding-block: 12px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.target strong { color: var(--ink); font-weight: 600; }
+.composer .preview h4 { font: 500 1.4rem/1.22 var(--ff-display); }
+.body { white-space: pre-wrap; line-height: 1.6; }
+.lead { font: 400 var(--fs-sm)/1.5 var(--ff-ui); color: var(--ink-2); }
+.actions { justify-content: flex-start; }
+.actions button { min-height: 44px; white-space: normal; }
+@media (max-width: 540px) {
+  .actions button { flex: 1 1 135px; }
+  .surface .composer form { gap: 12px; }
+}

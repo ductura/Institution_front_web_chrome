@@ -49,3 +49,5 @@ export const MOVED_FROM_OPERATOR: Readonly<Record<string, string>> = {
 export function movedFromOperator(route: string): string | null {
   return Object.hasOwn(MOVED_FROM_OPERATOR, route) ? MOVED_FROM_OPERATOR[route] ?? null : null;
 }
+/** LM-POPRAVI-ADMIN-WEB-LOGIKA: the application administrator's per-faculty switch of Lekta's repair in the editor. */
+export const EDITOR_REPAIR = "/operater/lektin-popravak";

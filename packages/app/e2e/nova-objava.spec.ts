@@ -159,8 +159,11 @@ test("student: the course page lists the announcements, the bell has the line an
   expect(await axe(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" }).click();
-  await expect(page.getByRole("link", { name: /Nova obavijest kolegija/ })).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}`);
+  const link = page.getByRole("link", { name: /Nova obavijest kolegija/ });
+  await expect(link).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}#objava-${A1}`);
   expect(await axe(page)).toEqual([]);
+  await link.click();
+  await expect(page.getByRole("heading", { name: "Promjena termina" })).toBeInViewport();
 });
 
 test("student: a failed read says unavailable, never that there are none", async ({ page }) => {
@@ -170,3 +173,26 @@ test("student: a failed read says unavailable, never that there are none", async
   await expect(page.getByText("još nije objavio obavijest")).toHaveCount(0);
   await expect(page.getByTestId("objave-popis").getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
 });
+
+for (const width of [320, 390]) {
+  test(`student: the bell opens an older announcement at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await student(page, []);
+    await page.route(`**/api/v1/student/courses/${COURSE}/announcements**`, route => {
+      const older = new URL(route.request().url()).searchParams.get("before") === A2;
+      return route.fulfill(json({
+        courseId: COURSE, announcements: [older ? announcement(A1, "Promjena termina") : announcement(A2, "Druga obavijest")],
+        nextBefore: older ? null : A2,
+      }));
+    });
+    await page.goto("/aplikacija/student/moji-zadaci");
+    await page.getByRole("button", { name: "Obavijesti, nepročitanih: 1" }).click();
+    const link = page.getByRole("link", { name: /Nova obavijest kolegija/ });
+    await expect(link).toHaveAttribute("href", `/aplikacija/student/moji-kolegiji/${COURSE}#objava-${A1}`);
+    await link.click();
+    const heading = page.getByRole("heading", { name: "Promjena termina" });
+    await expect(heading).toBeInViewport();
+    await expect(heading).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

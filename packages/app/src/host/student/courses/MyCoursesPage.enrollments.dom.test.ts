@@ -18,6 +18,7 @@ vi.mock("@/client/api", async (original) => ({
   createApi: () => async (id: string) => (id === "student.enrollments.get" ? enrollments() : { ok: false, status: 500 }),
   goToSignIn: () => undefined,
 }));
+import * as nextRead from "../home/next-read";
 import { HostContext, type HostValue } from "../../context";
 import { ReturnContext } from "../../shared/return-state";
 import * as display from "../../settings/display/Appearance";
@@ -34,9 +35,9 @@ const enrolment = (courseId: string, courseName: string) => ({ courseId, courseN
 let root: Root | undefined;
 afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; enrollments.mockReset(); vi.restoreAllMocks(); });
 
-async function page(courses: unknown[], visits = new Map<string, Map<string, unknown>>()) {
+async function page(courses: unknown[], visits = new Map<string, Map<string, unknown>>(), facts: object = {}) {
   const { readCourses } = await import("./read");
-  (readCourses as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: "ready", courses, states: null });
+  (readCourses as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ kind: "ready", courses, states: null, ...facts });
   const host = document.createElement("main");
   host.setAttribute("lang", "hr");
   document.body.append(host);
@@ -47,6 +48,23 @@ async function page(courses: unknown[], visits = new Map<string, Map<string, unk
 const headings = (host: HTMLElement) => Array.from(host.querySelectorAll('section[aria-labelledby^="kolegij-"] h2')).map((e) => e.textContent);
 
 describe("Moji kolegiji with enrolments", () => {
+  it("shows a revision instead of an already submitted task and keeps the previous receipt in the expanded course", async () => {
+    const returns = vi.spyOn(nextRead, "readReturns").mockResolvedValue(new Map([["t1", {
+      createdAt: "2026-12-20T08:00:00Z", dueAt: "2099-12-22T09:00:00Z",
+    }]]));
+    const host = await page([{ id: A, name: "Kolegij", assignments: [task] }], new Map(), {
+      states: new Map([["t1", "submitted"]]),
+      submitted: new Map([["t1", { submittedAt: "2026-12-19T08:00:00Z", afterDeadline: false }]]),
+    });
+    expect(returns).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain("0/1");
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Zadaci · Kolegij"]')!.click());
+    const row = host.querySelector('[data-id="t1"]')!;
+    expect(row.textContent).toContain("Rok za doradu: 22. prosinca 2099.");
+    expect(row.querySelector('a[aria-label^="Nastavi doradu"]')?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/t1");
+    expect(row.querySelector('a[aria-label^="Prethodna predaja"]')?.getAttribute("href")).toBe("/aplikacija/student/radni-prostor/t1/predaja/potvrda");
+  });
+
   it("returns to the course selected by the Focus pager even after the list changes order", async () => {
     vi.spyOn(display, "useAppearance").mockReturnValue(display.parseAppearance('{"look":"Focus"}'));
     const visits = new Map<string, Map<string, unknown>>();

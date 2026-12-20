@@ -1,4 +1,61 @@
-/* The milestone cards in one centred column, narrow enough for the card's tight row. */
-.cards { inline-size: 100%; max-inline-size: 600px; margin-inline: auto; margin-block: 8px 12px; }
-.description { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
-.buttons { display: flex; flex-wrap: wrap; gap: 4px; margin-inline-start: -8px; }
+.layout {
+  --stage-gold: #dec18a;
+  --stage-line: color-mix(in srgb, currentColor 14%, transparent);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+:global(:root[data-theme="light"]) .layout { --stage-gold: #76551e; }
+.layout > div { min-width: 0; container-type: inline-size; }
+.layout h3 { margin: 0; font: 480 25px/1.2 var(--ff-display); }
+.heading, .buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.heading { justify-content: space-between; }
+.buttons button { min-block-size: 44px; max-inline-size: 100%; white-space: normal; }
+.rows { padding: 0; margin: 6px 0 16px; list-style: none; }
+.row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px 12px;
+  position: relative;
+  padding-block: 16px;
+  border-block-end: 1px solid var(--stage-line);
+}
+.number { font: 450 23px/1.1 var(--ff-display); color: var(--stage-gold); font-variant-numeric: tabular-nums; }
+.row time, .description p { display: block; margin: 4px 0 0; font-size: 14px; color: var(--ink-2); }
+.description { grid-column: 2 / -1; }
+.description:not([open]) { position: absolute; inset: 16px 0 auto auto; }
+.description summary {
+  position: absolute;
+  inset: 16px 0 auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: 22px;
+}
+.description:not([open]) summary { inset-block-start: 0; }
+.description summary::-webkit-details-marker { display:none; }
+.description summary::after { content: "+"; }
+.description[open] summary::after { content: "−"; }
+.description p { white-space: pre-wrap; }
+.tools { grid-column: 2 / -1; }
+.tools button:last-child { margin-inline-start: auto; }
+.dates { display: grid; grid-template-columns: 1fr auto; margin: 14px 0 0; }
+.dates > * { margin: 0; padding-block: 14px; border-bottom: 1px solid var(--stage-line); }
+.dates dd:last-child { color: var(--stage-gold); }
+@container (max-width: 360px) {
+  .tools, .description { grid-column: 1 / -1; }
+  .tools .buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tools button:last-child { margin-inline-start: 0; }
+}

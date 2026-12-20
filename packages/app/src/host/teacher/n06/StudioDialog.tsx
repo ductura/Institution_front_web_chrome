@@ -1,10 +1,9 @@
 "use client";
 
-import { fold } from "@ductura/ui";
+import { DucturaMark, fold } from "@ductura/ui";
 import { useEffect, useId, useRef, useState } from "react";
 import { pinReplay, replayLink } from "../n09/entry";
 import { reviewPath } from "../work/review/model";
-import { BrandMark } from "./StudioIcons";
 import styles from "./studio-dialog.module.css";
 
 export type StudioTool = "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources";
@@ -52,7 +51,7 @@ function Engraving() {
       <circle r={i === 3 ? 34 : i === 6 ? 19 : 8} fill="#fdfbf4" />
       <circle r={i === 3 ? 29 : i === 6 ? 15 : 4} fill={i === 3 ? "#262825" : i % 3 === 0 ? "#ab7832" : "#dab675"} stroke="none" />
     </g>)}
-    <g transform="translate(170 115) scale(1.14)" stroke="none"><BrandMark /></g>
+    <g transform="translate(176 116) scale(1.14)" stroke="none"><DucturaMark /></g>
   </svg></div>;
 }
 
@@ -122,7 +121,7 @@ export default function StudioDialog({ workHref, submitted, title, version, onCl
   }}>
     <header className={styles.header}>
       <button type="button" onClick={onClose} aria-label="Na rad"><Icon name="back" /><span>Na rad</span></button>
-      <span className={styles.logo}><BrandMark />Studio</span>
+      <span className={styles.logo}><DucturaMark />Studio</span>
       <span className={styles.title}>{title} {version != null && <span>V{version}</span>}</span>
       <span className={styles.role}><Icon name="cap" />Nastavnik</span>
       <button type="button" onClick={onClose} aria-label="Zatvori Studio"><Icon name="close" size={20} /></button>

@@ -116,6 +116,8 @@ for (const width of [390, 1280]) {
       await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/grupe/${encodeURIComponent("Grupa 2")}`);
       await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
       await expect(page.getByTestId("grupa-student")).toHaveCount(3);
+      // Measure the settled theme after the staggered card entrance, including its opacity transition.
+      await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished.catch(() => undefined))));
       expect(await axe(page)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     });

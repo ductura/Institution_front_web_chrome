@@ -302,7 +302,7 @@ describe("NF-N-OBJAVA-WEB: the student's course announcements over notifications
     expect(await readAnnouncementInbox(answering({ ok: true, body: undefined }))).toEqual({ kind: "available", items: [], nextBefore: null });
   });
   it("leads to the course of the announcement, and to the courses when the course is not known", () => {
-    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/student/moji-kolegiji/${COURSE}`);
+    expect(inboxRoute({ kind: "course_announcement", targetId: TARGET, courseId: COURSE })).toBe(`/student/moji-kolegiji/${COURSE}#objava-${TARGET}`);
     expect(inboxRoute({ kind: "course_announcement", targetId: TARGET })).toBe("/student/moji-kolegiji");
   });
   it("is marked read with the others, over every page", async () => {

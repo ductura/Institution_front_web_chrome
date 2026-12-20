@@ -118,3 +118,38 @@ describe("arrangeWorks (DIZ-POPISI-KONTROLE)", () => {
     expect(arrangeWorks([late, soon], "rok", false, kind).map((it) => it.assignmentId)).toEqual(["a"]);
   });
 });
+
+it("can remove a blocking state without clearing the query and year", async () => {
+  const host = await page(ready, "Esej");
+  const link = Array.from(host.querySelectorAll("a")).find(a => a.textContent?.startsWith("Sva stanja"));
+  expect(link?.getAttribute("href")).toBe("/aplikacija/student/moji-radovi?q=Esej&godina=2026%2F2027");
+  expect(link?.textContent).toContain("1 rad");
+});
+
+it("can broaden the year and keep the submitted filter and query", async () => {
+  const host = await page({ kind: "ready", courses: [{ ...course, academicYear: "2025/2026" }],
+    states: new Map([["a1", "submitted"]]) }, "Esej");
+  const link = Array.from(host.querySelectorAll("a")).find(a => a.textContent?.startsWith("Sve akademske godine"));
+  expect(link?.getAttribute("href")).toBe("/aplikacija/student/moji-radovi?q=Esej&stanje=predano");
+});
+
+describe("archive on Moji radovi", () => {
+  const selector = 'a[href="/aplikacija/student/moji-zadaci/arhiva"]';
+  it.each([
+    { kind: "ready", courses: [], states: null },
+    ready,
+    { ...ready, states: new Map([["a1", "submitted"]]) },
+  ] satisfies CoursesRead[])("keeps a single direct route independent of current matches", async result => {
+    const host = await page(result);
+    const links = host.querySelectorAll(selector);
+    expect(links).toHaveLength(1);
+    expect(links[0]?.textContent).toContain("Moja arhiva");
+    expect(links[0]?.closest("form")).toBeNull();
+    expect(host.querySelector("#archive-hint")?.textContent).toContain("izvoz za portfelj");
+  });
+
+  it.each(["denied", "signedOut", "unavailable"] as const)("preserves the %s state", async kind => {
+    const host = await page({ kind });
+    expect(host.querySelector(selector)).toBeNull();
+  });
+});

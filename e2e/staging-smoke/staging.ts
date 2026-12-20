@@ -75,7 +75,7 @@ export async function signIn(page: Page, account: DemoAccount) {
     const key = 'ductura.home.v1';
     let saved: Record<string, unknown> = {};
     try { saved = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, unknown>; } catch { /* a broken entry is replaced */ }
-    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done' }));
+    localStorage.setItem(key, JSON.stringify({ ...saved, intro: 'done', 'intro-teacher': 'done', 'intro-admin': 'done' }));
   });
   const screen = await page.goto(`${appBase}/prijava`);
   expect(screen?.status(), 'Zaslon prijave ne odgovara 200 (je li zaštita Vercel deploya isključena?)').toBe(200);

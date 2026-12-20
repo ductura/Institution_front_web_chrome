@@ -16,6 +16,7 @@ import { preSubmitMessages } from "../src/host/teacher/pre-submit/messages.hr";
 import { teacherCommentsMessages as comments } from "../src/host/teacher/comments/messages.hr";
 import { n09Messages as replay } from "../src/host/teacher/n09/messages.hr";
 import { n10Messages as summary } from "../src/host/teacher/n10/messages.hr";
+import { workDigestMessages as digest } from "../src/host/teacher/work-digest/messages.hr";
 import { n12Messages as consultationMessages } from "../src/host/teacher/n12/messages.hr";
 import { workFrameMessages as frame } from "../src/host/teacher/n06/messages.hr";
 
@@ -126,8 +127,19 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await page.getByRole("link", { name: summary.backToWork }).click();
   await expect(page).toHaveURL(work);
   // WEB-2150 (#385): the N-06 frame names the same views in its own navigation.
-  await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: consultationMessages.title, exact: true }).click();
-  await expect(page).toHaveURL(`${work}/konzultacije`);
+  // ED-OGL-18-ZAPISNICI: the link keeps the page as its href and opens the records as a window over the work.
+  const consultLink = page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: consultationMessages.title, exact: true });
+  await expect(consultLink).toHaveAttribute("href", `${work}/konzultacije`);
+  await consultLink.click();
+  const consultWindow = page.getByRole("dialog", { name: consultationMessages.title });
+  await expect(consultWindow.getByText(consultationMessages.empty)).toBeVisible();
+  await consultWindow.getByRole("button", { name: consultationMessages.addMinutes }).click();
+  await expect(page.getByRole("dialog", { name: consultationMessages.minutesTitle })).toBeVisible();
+  await expect(page).toHaveURL(work);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page route stays as the fallback (a new tab or a modifier click).
+  await page.goto(`${work}/konzultacije`);
   await expect(page.getByText(consultationMessages.empty)).toBeVisible();
   await expect(page.getByRole("link", { name: consultationMessages.backToWork })).toHaveAttribute("href", work);
   await page.getByRole("button", { name: consultationMessages.new }).click();
@@ -229,7 +241,10 @@ test("the anchored comment is shown after the server confirms and returns it", a
     await form.getByRole("textbox", { name: comments.newTitle, exact: true }).fill(comment);
     await form.getByRole("button", { name: comments.newSubmit }).click();
     await expect(form.getByRole("button", { name: comments.newSubmitting })).toBeVisible();
-    await expect(page.getByText(comments.empty)).toBeVisible();
+    // While the composer is open, the empty prompt is hidden. No thread exists until the server confirms.
+    await expect(form.getByRole("textbox", { name: comments.newTitle, exact: true })).toHaveValue(comment);
+    await expect(page.getByText(comments.empty)).toHaveCount(0);
+    await expect(page.getByRole("region", { name: comments.title, exact: true }).getByRole("article")).toHaveCount(0);
   } finally {
     finish();
   }
@@ -1919,4 +1934,110 @@ for (const width of [390, 1440]) test("accepted items need separate mentor conse
   await expect(outcome.getByText("Suglasnost je dana")).toBeVisible();
   expect(puts).toBe(1);
   await expect(start).toHaveCount(0);
+});
+
+// ED-NASTAVNIK-PREDANO: the signed version, comment and private plan must stay together when changing tools.
+test("a submitted review keeps V7 locked and restores the private plan on a phone without sending it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fakeServer(page);
+  const threadId = "00000000-0000-4000-8000-000000000001";
+  const comment = "Objasni odabir vrtova.";
+  const instruction = "Navedi tri kriterija za odabir vrtova.";
+  const writes: string[] = [];
+  page.on("request", request => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET" && /\/(comments\/create|consultation-records|revision-plans|return-for-revision|submission-acceptance)$/.test(path)) {
+      writes.push(path);
+    }
+  });
+  await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
+    contentType: "application/json", body: snapshot, headers: { etag, "ductus-live-state": "submitted" },
+  }));
+  await page.route("**/api/v1/works/" + documentId + "/versions", route => route.fulfill({ json: {
+    versions: [{ kind: "submission", revision: 7, savedMinute: "2026-12-20T12:00:00.000Z", afterDeadline: false }],
+    nextBeforeRevision: null,
+  } }));
+  await page.route("**/api/v1/comments/list", route => route.fulfill({ json: { comments: [
+    { threadId, commentId: threadId, position: 1, authorRole: "teacher", isOwn: true, body: comment,
+      anchor: null, state: "open", createdWindow: "2026-12-20T12:01:00.000Z", deletedWindow: null, revision: 7 },
+  ] } }));
+  await page.route("**/api/v1/works/" + documentId + "/revision-plans", route => route.request().method() === "GET"
+    ? route.fulfill({ json: { linked: true, plans: [] } }) : route.fallback());
+
+  await page.goto(work);
+  const paper = page.getByRole("textbox", { name: "Tekst rada" });
+  await expect(paper).toHaveAttribute("aria-readonly", "true");
+  await expect(paper).toContainText(text);
+  const tools = page.locator("summary").filter({ hasText: "Predani rad V7" });
+  await expect(tools).toBeVisible();
+  await expect(page.getByRole("region", { name: "Pregled predanog rada" })).toHaveCount(0);
+  await tools.press("Enter");
+  const review = page.getByRole("region", { name: "Pregled predanog rada" });
+  await expect(review).toContainText("Predana verzija V7");
+  await expect(review.getByRole("link", { name: "Reprodukcija predane verzije" }))
+    .toHaveAttribute("href", work + "/reprodukcija?iz=submitted&promjena=0&predano=7");
+  await expect(review.getByRole("link", { name: "Usporedi verzije" })).toHaveAttribute("href", work + "/usporedba");
+  await expect(review.getByRole("button", { name: "Komentari (1)" })).toBeVisible();
+  await review.getByRole("link", { name: "Zapisnici konzultacija" }).click();
+  await expect(page.getByRole("dialog", { name: "Konzultacije" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const open = review.getByRole("button", { name: "Plan dorade" });
+  const plan = page.getByRole("dialog", { name: "Plan dorade" });
+  await open.click();
+  await expect(plan.getByLabel("Uputa 1")).toHaveValue(comment);
+  await plan.getByLabel("Uputa 1").fill(instruction);
+  await plan.getByLabel("Rok za doradu").fill("2035-09-10");
+  await page.keyboard.press("Escape");
+  await expect(plan).toHaveCount(0);
+  await review.getByRole("button", { name: "Predane verzije" }).click();
+  const versions = page.getByRole("dialog", { name: "Predane verzije" });
+  await expect(versions.getByRole("button", { name: /^V7\b/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(versions).toHaveCount(0);
+
+  await page.setViewportSize({ width: 400, height: 844 });
+  await open.click();
+  await expect(plan.getByLabel("Uputa 1")).toHaveValue(instruction);
+  await expect(plan.getByLabel("Rok za doradu")).toHaveValue("2035-09-10");
+  await plan.getByRole("button", { name: "Pregled za studenta" }).click();
+  const preview = page.getByRole("dialog", { name: "Pregled za studenta" });
+  await expect(preview.getByText(instruction, { exact: true })).toBeVisible();
+  await preview.getByRole("button", { name: "Pripremi zahtjev" }).click();
+  const request = page.getByRole("dialog", { name: "Zatražiti doradu?" });
+  await expect(request.getByLabel("Što treba doraditi")).toHaveValue("1. " + instruction);
+  await request.getByRole("button", { name: "Odustani" }).click();
+  await expect(request).toHaveCount(0);
+  await review.getByRole("button", { name: "Predaja i dorada" }).click();
+  await expect(page.locator('[data-tool="facts"]')).toBeFocused();
+  await expect(page.getByRole("button", { name: "Zatraži doradu", exact: true })).toBeInViewport();
+  await expect(page).toHaveURL(work);
+  await expect(paper).toContainText(text);
+  expect(await paper.evaluate(el => el instanceof HTMLElement && el.isContentEditable)).toBe(false);
+  expect(writes).toEqual([]);
+});
+
+// NTE-RS-1: "Sažetak rada na jednoj stranici" heads the N-10 page once the summary is read: five rows, each with its
+// value and explanation, over the contract's own vectors (process summary, its details, the assignment's range).
+test("the summary page opens with the one-page work digest, every indicator explained", async ({ page }, info) => {
+  const pick = (route: string, name: string) => vectors.find((v) => v.route === route && v.name === name)!.response.body;
+  const assignment = { ...pick("institution.assignment.get", "current"), assignmentId: workBody.assignmentId, wordMin: 2, wordMax: 10 };
+  const { seen } = await fakeServer(page);
+  await page.route("**/api/v1/process-summary", (route) => route.fulfill({ json: pick("projection.process-summary.post", "summary") }));
+  await page.route("**/api/v1/process-summary/details", (route) => route.fulfill({ json: pick("projection.process-summary-details.post", "summary") }));
+  await page.route(`**/api/v1/institution/assignments/${workBody.assignmentId}`, (route) => route.fulfill({ json: assignment }));
+  await page.goto(`${work}/sazetak`);
+  await expect(page.getByRole("heading", { level: 2, name: digest.heading })).toBeVisible();
+  const rows = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText("5 riječi");
+  await expect(rows.nth(0)).toContainText("Zadatak traži 2 do 10 riječi.");
+  await expect(rows.nth(0)).toContainText(digest.words.explain);
+  await expect(rows.nth(1)).toContainText("1 h 15 min");
+  await expect(rows.nth(2)).toContainText("0 citiranih izvora");
+  await expect(rows.nth(3)).toContainText(digest.lekta.explain);
+  await expect(rows.nth(4)).toContainText(digest.record.complete);
+  await expect(rows.nth(4)).toContainText(digest.record.explain);
+  expect(seen).toContain(`/api/v1/live/${documentId}`);
+  await axe(page, info, "nte-rs-1-sazetak-rada");
 });

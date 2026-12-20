@@ -84,8 +84,9 @@ test("NZ-1: every assignment of the card leads to its own screens", async ({ pag
   await expect(page.getByRole("link", { name: "Brz put kroz radove: Ogledni esej" })).toHaveAttribute("href", `/aplikacija/nastavnik/brz-put?zadatak=${A2}`);
   await page.getByRole("button", { name: "Pojedinosti zadatka: Ogledni esej" }).click();
   const entries = page.getByRole("group", { name: "Radnje zadatka: Ogledni esej" });
-  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Produljenje", "Izvoz"]);
+  await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Međurokovi", "Produljenje", "Izvoz"]);
   await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
+  await expect(entries.getByRole("link", { name: /Međurokovi/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?medurokovi=1`);
   await expect(page.getByRole("link", { name: "Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
 });
 
@@ -176,9 +177,19 @@ test("F4-PM2-R08: the overview shows the accommodation mark the server holds, on
 test("NZ-10: the roster says time, version and the extended deadline", async ({ page }) => {
   await teacher(page);
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}/popis-studenata`);
-  const ana = page.getByTestId("n04-student").filter({ hasText: "Ana Oglednić" });
-  await expect(ana).toContainText("Predano 5. 11. 2026. u 21:14, prije roka, verzija 3, zapis je cjelovit");
-  await expect(page.getByTestId("n04-student").filter({ hasText: "Iva Oglednić" })).toContainText("Rok produljen do 20. 12. 2099. u 23:59.");
+  for (const [name, detail] of [
+    ["Ana Oglednić", "Predano 5. 11. 2026. u 21:14, prije roka, verzija 3, zapis je cjelovit"],
+    ["Iva Oglednić", "Rok produljen do 20. 12. 2099. u 23:59."],
+  ] as const) {
+    const row = page.getByTestId("n04-student").filter({ hasText: name });
+    const toggle = row.getByRole("button", { name: `Upis studenta: ${name}` });
+    const work = row.getByTestId("n04-work").filter({ hasText: detail });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(work).toBeVisible();
+    await expect(work).toContainText(detail);
+  }
 });
 
 test("NZ-1: an empty roster's „Izdaj novi kod” opens dk-h on the course card", async ({ page }) => {

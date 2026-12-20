@@ -8,13 +8,13 @@ import { Button, Card, PageFrame, PageState, RouteLoading, TextArea, TextField }
 import { createApi, goToSignIn } from "@/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { readMentoredWorks, type MentoredWork, type MentoredWorksCall } from "../../../../../../src/components/teacher/mentored-works-read";
-import { formatDateHr, formatDateTimeHr } from "../../../../../../src/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { useHost } from "../../context";
 import { useTeacherRead } from "../../pages";
 import { countText, groupByDate, correctedIds, placementState, signoffsNewestFirst, signedThroughOf, todayOf } from "../../student/practice-journal/model";
 import { DeniedState, LoadAlert } from "../../states/States";
 import { mentorJournalText as t } from "./messages.hr";
-import { checkSign, placementRows, studentIndex, suggestedThrough, waitingFor, type SignError } from "./model";
+import { bulkPreview, checkSign, MAX_LISTED_MISSING, missingDays, placementRows, studentIndex, suggestedThrough, waitingFor, type SignError } from "./model";
 import styles from "../mentorships/MentorshipsPage.module.css";
 import placementStyles from "./PlacementSummary.module.css";
 import { OpenPlacementForm } from "./OpenPlacementForm";
@@ -63,6 +63,7 @@ export default function MentorJournalPage({ works = worksCall, call = defaultCal
 }
 
 function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; call: () => Api; now: () => Date; base: string }) {
+  const region = useRegion("hr");
   const here = appHref(base, HREF);
   const today = todayOf(now());
   const students = useMemo(() => studentIndex(works), [works]);
@@ -136,14 +137,14 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
                 <div>
                   <h3>{student ?? t.unnamedStudent}</h3>
                   <p>{p.organisationName}</p>
-                  <p className={placementStyles.period}>{t.period.replace("{from}", formatDateHr(p.startsOn)).replace("{to}", formatDateHr(p.endsOn))}</p>
+                  <p className={placementStyles.period}>{t.period.replace("{from}", region.date(p.startsOn)).replace("{to}", region.date(p.endsOn))}</p>
                 </div>
                 <div className={placementStyles.summary}>
                   <span className={placementStyles.status}>
                     <span>{t.state[placementState(p, today)]}</span>
                     <span className={placementStyles.count}>{countText(p.entryCount, t.entryCount)}</span>
                   </span>
-                  <span>{p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", formatDateHr(p.signedThrough))}</span>
+                  <span>{p.signedThrough === null ? t.notSigned : t.signedThrough.replace("{date}", region.date(p.signedThrough))}</span>
                 </div>
                 {p.placementId === selected ? <span className={styles.current}>{t.current}</span> : (
                   <Button tone="quiet" aria-label={t.openAria.replace("{student}", student ?? t.unnamedStudent).replace("{organisation}", p.organisationName)}
@@ -163,7 +164,7 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
       {list}
       {chosen !== undefined && (
         <div ref={journal} className={styles.journal} tabIndex={-1} role="region" aria-label={t.entriesTitle}>
-          <PlacementJournal key={chosen.placementId} placement={chosen} call={call} here={here} onChanged={reload} />
+          <PlacementJournal key={chosen.placementId} placement={chosen} call={call} here={here} onChanged={reload} today={today} />
         </div>
       )}
       {openForm}
@@ -171,7 +172,8 @@ function Journals({ works, call, now, base }: { works: readonly MentoredWork[]; 
   );
 }
 
-function PlacementJournal({ placement, call, here, onChanged }: { placement: Placement; call: () => Api; here: string; onChanged: () => void }) {
+function PlacementJournal({ placement, call, here, onChanged, today }: { placement: Placement; call: () => Api; here: string; onChanged: () => void; today: string }) {
+  const region = useRegion("hr");
   const [read, setRead] = useState<EntriesRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [through, setThrough] = useState<string | null>(null);
@@ -209,6 +211,9 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
   const hours = entries.reduce((sum, entry) => corrected.has(entry.entryId) ? sum : sum + entry.hours, 0);
   const history = signoffsNewestFirst(signoffs);
   const throughValue = through ?? suggestedThrough(entries, signoffs);
+  const preview = bulkPreview(entries, signoffs, throughValue);
+  const missing = missingDays(placement, entries, throughValue, today);
+  const listed = missing.slice(0, MAX_LISTED_MISSING).map((d) => region.date(d)).join(", ");
   const fieldError = (field: string) => (error?.field === field ? t.signErrors[error.error] : undefined);
 
   async function send(event: FormEvent) {
@@ -248,16 +253,16 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
               <details key={entry.entryId} className={placementStyles.entry}
                 open={dayIndex === 0 && index === 0} data-testid="entry">
                 <summary>
-                  <span>{formatDateHr(day.date)}</span>
+                  <span>{region.date(day.date)}</span>
                   <strong>{t.hours.replace("{h}", String(entry.hours).replace(".", ","))}</strong>
                   <span className={waitingIds.has(entry.entryId) ? styles.current : undefined}>{waitingIds.has(entry.entryId) ? t.unsignedMark : t.signedMark}</span>
                 </summary>
                 {corrected.has(entry.entryId) && <p>{t.corrected}</p>}
-                {entry.correctsEntryId !== null && <p>{t.correction.replace("{date}", formatDateHr(entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</p>}
+                {entry.correctsEntryId !== null && <p>{t.correction.replace("{date}", region.date(entries.find((e) => e.entryId === entry.correctsEntryId)?.date ?? entry.date))}</p>}
                 <p>{entry.text}</p>
               </details>
             )))}
-            {signedThroughOf(signoffs) !== null && <p>{t.signedThrough.replace("{date}", formatDateHr(signedThroughOf(signoffs)!))}</p>}
+            {signedThroughOf(signoffs) !== null && <p>{t.signedThrough.replace("{date}", region.date(signedThroughOf(signoffs)!))}</p>}
           </>
         )}
       </Card>
@@ -269,6 +274,20 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
           {error?.field === "form" && <p role="alert">{t.signErrors[error.error]}</p>}
           <TextField label={t.fieldThrough} type="date" busy={busy} value={throughValue} error={fieldError("throughDate")}
             onChange={(e) => setThrough(e.target.value)} />
+          {throughValue !== "" && (
+            <div data-testid="bulk-confirm">
+              <p role="status">{preview.count === 0 ? t.bulkPreviewNone
+                : t.bulkPreview.replace("{n}", String(preview.count)).replace("{h}", preview.hours.toLocaleString("hr-HR"))}</p>
+              <section aria-label={t.missingTitle} data-testid="missing-days">
+                <h3>{t.missingTitle}</h3>
+                {missing.length === 0 ? <p>{t.missingNone}</p> : (
+                  <p>{t.missingLead.replace("{n}", String(missing.length))} {t.missingList.replace("{days}", listed)}
+                    {missing.length > MAX_LISTED_MISSING && ` ${t.missingMore.replace("{n}", String(missing.length - MAX_LISTED_MISSING))}`}</p>
+                )}
+                <p>{t.missingNote}</p>
+              </section>
+            </div>
+          )}
           <TextArea label={t.fieldComment} hint={t.fieldCommentHint} busy={busy} value={comment} error={fieldError("comment")}
             onChange={(e) => setComment(e.target.value)} />
           <p><Button type="submit" busy={busy}>{busy ? t.signing : t.signSubmit}</Button></p>
@@ -281,7 +300,7 @@ function PlacementJournal({ placement, call, here, onChanged }: { placement: Pla
               <li key={s.signoffId} data-testid="signoff">
                 <strong>{t.signoffLine
                   .replace("{mentor}", `${s.mentor.givenName} ${s.mentor.familyName}`.trim() || t.mentorUnnamed)
-                  .replace("{date}", formatDateHr(s.throughDate)).replace("{signedAt}", formatDateTimeHr(s.signedAt))}</strong>
+                  .replace("{date}", region.date(s.throughDate)).replace("{signedAt}", region.dateTime(s.signedAt))}</strong>
                 <p>{t.signoffCount.replace("{n}", String(s.entryCount))}</p>
                 {s.comment !== null && <p>{t.signoffComment.replace("{comment}", s.comment)}</p>}
               </li>

@@ -105,3 +105,17 @@
     min-block-size: max(35px, var(--target)); padding-block: 6px;
   }
 }
+
+/* Keep the keyboard target visible even if its row is below the fold. */
+[data-heading-match] {
+  margin: 4px 10px 8px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+[data-heading-match] small { display: block; color: var(--ink-2); }
+@media (pointer: coarse) {
+  [data-heading-match] small { display: none; }
+  [data-rail-tools] input[type="search"] { font-size: 16px; }
+}
