@@ -33,11 +33,11 @@ export function interpretResult(result: Result): string[] {
       });
     case "frequencies":
       return result.columns.map((c) => {
-        const top = c.values.reduce((max, v) => Math.max(max, v.count), 0);
-        if (top === 0) return fill(x.frequencyNone, { name: c.name });
-        const leaders = c.values.filter((v) => v.count === top);
-        const share = percentOne(c.n > 0 ? top / c.n : null) ?? t.apa.undefinedCell;
-        const common = { name: c.name, count: integer(top), n: integer(c.n), share };
+        const leaderCount = c.values.reduce((max, v) => Math.max(max, v.count), 0);
+        if (leaderCount === 0) return fill(x.frequencyNone, { name: c.name });
+        const leaders = c.values.filter((v) => v.count === leaderCount);
+        const share = percentOne(c.n > 0 ? leaderCount / c.n : null) ?? t.apa.undefinedCell;
+        const common = { name: c.name, count: integer(leaderCount), n: integer(c.n), share };
         return leaders.length === 1
           ? fill(x.frequencyOne, { ...common, value: leaders[0]!.value })
           : fill(x.frequencyTie, { ...common, values: leaders.map((v) => `„${v.value}”`).join(", ") });
