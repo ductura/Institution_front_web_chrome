@@ -92,6 +92,8 @@ export const profileHr = {
       comment: "Novi komentar na radu",
       assignmentVersion: "Nova verzija zadatka",
       submission: "Zabilježena predaja",
+      deadline: "Podsjetnik na rok predaje",
+      mentorship: "Otvoreno mentorstvo",
     },
     save: "Spremi obavijesti",
     saving: "Spremam obavijesti…",

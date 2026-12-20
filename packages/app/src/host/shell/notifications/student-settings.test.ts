@@ -1,7 +1,9 @@
 import { expect, it, vi } from "vitest";
-import { DEFAULT_NOTIFICATION_SETTINGS as all } from "../../../i18n/notification-settings";
+import { DEFAULT_NOTIFICATION_SETTINGS as base } from "../../../i18n/notification-settings";
 import { muteQueue, studentSettings } from "./student-settings";
 import type { InboxTransport } from "./inbox";
+
+const all = { ...base, deadline: false, mentorship: true };
 
 function account() {
   let kinds: unknown[] = ["deadline_reminder"];
@@ -42,6 +44,19 @@ it("refuses malformed reads and retries after a failed or unconfirmed replacemen
   put.mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ ok: true, body: { kinds: [] } });
   expect(await a.save(desired)).toEqual({ kind: "failed" });
   expect(await a.save(desired)).toEqual({ kind: "failed" });
-  expect(await a.save(desired)).toEqual({ kind: "saved", settings: desired });
+  expect(await a.save(desired)).toEqual({ kind: "saved", settings: { ...desired, deadline: true, mentorship: false } });
   expect(put).toHaveBeenLastCalledWith(["mentorship_opened", "comment_posted"]);
+});
+
+it("changes deadlines and opened mentorships without muting requests or touching revision alerts", async () => {
+  const { put, form, replace } = account();
+  replace(["deadline_reminder", "returned_for_revision", "mentorship_requested"]);
+  const a = form();
+  expect(await a.read()).toEqual({ kind: "ready", settings: all });
+  expect(await a.save(base)).toEqual({ kind: "failed" });
+  expect(put).not.toHaveBeenCalled();
+  const next = { ...base, deadline: true, mentorship: false };
+  expect(await a.save(next)).toEqual({ kind: "saved", settings: next });
+  expect(put).toHaveBeenLastCalledWith(["returned_for_revision", "mentorship_requested", "mentorship_opened"]);
+  expect(await form().read()).toEqual({ kind: "ready", settings: next });
 });

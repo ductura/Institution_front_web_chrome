@@ -339,7 +339,7 @@ export function inboxRoute(item: Pick<InboxItem, "kind" | "targetId"> & { readon
     case "course_announcement":
       return item.courseId === undefined || item.courseId === null ? "/student/moji-kolegiji" : `/student/moji-kolegiji/${encodeURIComponent(item.courseId)}#objava-${id}`;
     case "questionnaire_opened":
-      return "/student/upitnici";
+      return `/student/upitnici#upitnik-${id}`;
     case "retention_warning":
       return "/student/moji-zadaci/arhiva";
     case "mentorship_opened":

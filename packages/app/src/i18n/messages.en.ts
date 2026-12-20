@@ -101,6 +101,8 @@ export const profileEn: ProfileMessages = {
       comment: "New comment on a work",
       assignmentVersion: "New version of an assignment",
       submission: "Submission recorded",
+      deadline: "Submission deadline reminder",
+      mentorship: "Mentorship opened",
     },
     save: "Save notifications",
     saving: "Saving notifications…",
