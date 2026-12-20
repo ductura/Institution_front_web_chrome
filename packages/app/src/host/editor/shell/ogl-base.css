@@ -12,6 +12,13 @@
 @font-face { font-family: Instrument; src: url("../../../../../ui/src/fonts/InstrumentSans-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 @font-face { font-family: Instrument; src: url("../../../../../ui/src/fonts/InstrumentSans-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
 
+/* The continuous paper uses the sample's normal Newsreader, not the optical-size
+   variant. Both Latin files already ship with the UI and include Croatian letters. */
+@media screen {
+  @font-face { font-family: Newsreader; src: url("../../../../../ui/src/fonts/Newsreader-latin.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+  @font-face { font-family: Newsreader; src: url("../../../../../ui/src/fonts/Newsreader-latin-ext.woff2") format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-024F, U+1E00-1EFF; }
+}
+
 :root[data-editor-look] {
   /* Sample `--ui`. Headings use it too (the sample's `h1..h4 { font-family: inherit }`), so --ff-display is the UI face here;
      the paper's serif stays --ff-manuscript (prototype-look.css). Appearance settings (html[data-face] body) still set
