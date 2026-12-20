@@ -101,7 +101,10 @@ test("phone Više opens by keyboard, restores focus on Escape, closes outside an
   await expect(more).toBeFocused();
   await more.press("Enter");
   await expect(menu).toBeVisible();
-  await page.mouse.click(1, 300);
+  // The phone sheet spans the viewport width. Only the strip above it is outside.
+  await expect.poll(async () => (await menu.boundingBox())?.y ?? 0).toBeGreaterThan(1);
+  const sheet = (await menu.boundingBox())!;
+  await page.mouse.click(sheet.x + sheet.width / 2, sheet.y / 2);
   await expect(menu).toBeHidden();
   await more.press("Enter");
   // The search field has focus; the first match of "Traži" is highlighted and Enter runs it.
@@ -279,7 +282,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await expect(editor.locator("mark").first()).toHaveText("„Primjer citata”");
 
   // The bar refits as the block style changes: Uredi is taken from the bar or from Više, as a student would.
-  const edit = { click: () => clickBarTool(page, "convert", /^Uredi\b/u) };
+  const edit = { click: () => clickBarTool(page, "convert", /^Uredi$/u) };
   await edit.click();
   await page.getByRole("menuitem", { name: /^Označeno u blok-citat/u }).click();
   const quote = editor.locator('[data-block="quote"]');
