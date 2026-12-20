@@ -344,6 +344,7 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
   const saveButton = <Button title={kind ? bankText.saveToBank : t.bankDefault} tone="quiet" busy={bankBusy} disabled={busy || body.trim() === ""} onClick={() => void saveToBank()}>{bankText.saveToBank}</Button>;
   const proposalField = anchor && <TextField label={t.suggestion.label} placeholder={t.suggestion.placeholder} value={proposal} busy={busy}
         onChange={(event) => setProposal(limitBody(event.target.value))} />;
+  const dismiss = <button type="button" disabled={busy} onClick={close}>{pick ? t.keepDraft : t.cancel}</button>;
   const form = (
     <form className={studio.composer} onSubmit={(event) => void publish(event)}
       aria-labelledby={pick ? undefined : titleId} aria-label={pick ? t.newTitle : undefined}>
@@ -415,8 +416,9 @@ function NewComment({ documentId, anchor: selection, locate, pick, revision, cur
         : bankNote.saved ? <p role="status">{bankNote.text}</p> : <p role="alert" className={styles.error}>{bankNote.text}</p>}
       {pick && <p>{t.draftNotice}</p>}
       <div className={studio.buttons}>
+        {pick && dismiss}
         <button type="submit" disabled={busy || empty || misplaced}>{busy ? t.newSubmitting : t.newSubmit}</button>
-        <button type="button" disabled={busy} onClick={close}>{pick ? t.keepDraft : t.cancel}</button>
+        {!pick && dismiss}
       </div>
       {error ? (
         <p role="alert" className={styles.error}>

@@ -326,11 +326,11 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {!reading && <div className={s.dock} onClickCapture={(event) => {
         if (event.target instanceof Element) drawerTrigger.current = event.target.closest("button");
       }}>
+        <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" />Prethodni</button>
+        <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" />Sljedeći</button>
+        <button className={s.mobileComment} aria-label="Novi komentar" onClick={addComment}><Icon name="plus" />Komentar</button>
         <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
-        <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" /></button>
-        <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" /></button>
-        <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
-        <button className={s.mobileComment} aria-label="Novi komentar" onClick={addComment}><Icon name="plus" /></button>
+        <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="check" />Alati</button>
       </div>}
       {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
