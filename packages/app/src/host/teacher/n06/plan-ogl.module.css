@@ -131,17 +131,17 @@
 
 /* The teacher shell scopes the editor look to the portal. Keep the header
    visible while the comparison scrolls inside the sheet. */
-.window { display: contents; }
-.window[data-editor-look] > dialog[open][aria-modal="true"] {
+.planScope { display: contents; }
+.planScope[data-editor-look] > dialog[open][aria-modal="true"] {
   display: flex;
   flex-direction: column;
   overflow: clip;
 }
-.window[data-editor-look] > dialog[open] > header + div {
+.planScope[data-editor-look] > dialog[open] > header + div {
   min-height: 0;
   overflow: auto;
 }
-.window[data-editor-look] .sourceLink {
+.planScope[data-editor-look] .sourceLink {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -150,8 +150,8 @@
   color: var(--gold);
   text-align: start;
 }
-.window[data-editor-look] .body > div:has(> textarea) { margin-bottom: 0; }
-.window[data-editor-look] .body textarea {
+.planScope[data-editor-look] .body > div:has(> textarea) { margin-bottom: 0; }
+.planScope[data-editor-look] .body textarea {
   field-sizing: content;
   min-height: 44px;
   max-height: 12em;
