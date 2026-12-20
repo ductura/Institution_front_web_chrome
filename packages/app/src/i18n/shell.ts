@@ -28,6 +28,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/student/radni-prostor/[assignmentId]/reprodukcija": (c) => c.t.replay.titleStudent,
   "/student/radni-prostor/[assignmentId]/podrijetlo-teksta": (c) => c.app.pages.originComposition,
   "/student/radni-prostor/[assignmentId]/razgovor-o-radu": (c) => c.app.pages.studentInterview,
+  "/student/radni-prostor/[assignmentId]/povratno": (c) => c.app.pages.studentFeedbackHistory,
   "/nastavnik/kolegiji-i-kodovi": (c) => c.app.pages.courseCodes,
   "/nastavnik/moji-kolegiji/[courseId]": (c) => c.app.pages.teacherCourse,
   "/nastavnik/moji-kolegiji/[courseId]/popis-studenata": (c) => c.app.pages.courseStudents,
@@ -124,6 +125,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/nastavnik/upute": (c) => c.app.pages.teacherGuide,
   "/ustanova/upute": (c) => c.app.pages.adminGuide,
   "/operater/prekidac-aplikacije": (c) => c.app.pages.appSwitch,
+  "/operater/lektin-popravak": (c) => c.app.pages.editorRepair,
   "/operater/dopustenje-infrastruktura": (c) => c.app.pages.infrastructurePermission,
 };
 

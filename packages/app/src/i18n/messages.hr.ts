@@ -105,6 +105,7 @@ export const profileHr = {
 export const pageLabelsHr = {
   originComposition: "Podrijetlo teksta",
   studentInterview: "Razgovor o radu",
+  studentFeedbackHistory: "Povratne informacije",
   consultations: "Konzultacije",
   versionComparison: "Usporedba verzija",
   processSummary: "Sažetak procesa",
@@ -147,6 +148,7 @@ export const pageLabelsHr = {
   adminGuide: "Upute za administratora",
   guideAgain: "Ponovi vodič kroz Ducturu",
   appSwitch: "Prekidač aplikacije",
+  editorRepair: "Lektin popravak u editoru",
   infrastructurePermission: "Dopuštenje „infrastruktura”",
   facultySettings: "Postavke fakulteta",
   facultyAssistant: "Asistent na fakultetu",
