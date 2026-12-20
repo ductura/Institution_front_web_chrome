@@ -135,6 +135,8 @@ export const homeText = {
   icsAllSubmitted: "Nema rokova za izvoz: svi zadaci su predani.",
   icsDone: "Datoteka za preuzimanje je pripremljena ({n}).",
   icsNone: "Nema rokova za izvoz.",
+  icsCourses: "Kolegiji u datoteci",
+  icsNoCourse: "Odaberite barem jedan kolegij.",
   icsFailed: "Preuzimanje rokova nije pokrenuto.",
   openFor: "{action}: {title}",
   // By course, what of the course is submitted, beside its heading.
