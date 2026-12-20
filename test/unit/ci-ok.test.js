@@ -175,6 +175,9 @@ test('jobs are read in any YAML spelling', () => {
 // the catalogue (Daniel, 22. 11. 2026, until VIZ-0). ci-ok does not need them,
 // so it does not wait for them; the test below holds each to report only.
 const REPORT_ONLY = ['ui-baselines'];
+// Advisory checks outside ci-ok (ARH-G1): the contract extract against the
+// server's main, which may move first. The test below holds each to advisory.
+const ADVISORY = ['contract-drift'];
 
 test('ci-ok is a plain job named ci-ok that runs always over every other job', () => {
   const jobs = jobsOf(workflow);
@@ -185,7 +188,7 @@ test('ci-ok is a plain job named ci-ok that runs always over every other job', (
   assert.ok(['always()', '${{ always() }}'].includes(ciOk.if), `ci-ok if: ${ciOk.if}`);
   const step = ciOk.steps.find((s) => s.run === script);
   assert.equal(step.env?.NEEDS, '${{ toJSON(needs) }}');
-  const others = Object.keys(jobs).filter((j) => j !== 'ci-ok' && !REPORT_ONLY.includes(j));
+  const others = Object.keys(jobs).filter((j) => j !== 'ci-ok' && !REPORT_ONLY.includes(j) && !ADVISORY.includes(j));
   assert.ok(others.length > 0);
   assert.deepEqual([...needsOf(ciOk)].sort(), others.sort());
 });
@@ -439,7 +442,7 @@ for (const [files, event, expected] of baselineCases) {
 // runner less per run): nothing can switch them off or skip them.
 test('every job except changes is gated by changes and needs it', () => {
   for (const [name, job] of Object.entries(jobsOf(workflow))) {
-    if (name === 'changes' || REPORT_ONLY.includes(name)) continue;
+    if (name === 'changes' || REPORT_ONLY.includes(name) || ADVISORY.includes(name)) continue;
     assert.ok(needsOf(job).includes('changes'), `${name} needs changes`);
     // The host build is a job of its own; whoever downloads it waits for it.
     if (name === 'app' || name === 'sistem') assert.ok(needsOf(job).includes('build'), ` needs build`);
@@ -597,6 +600,25 @@ test('report-only jobs run only the catalogue baselines, when changes says basel
     assert.match(tests[0].run, /^pnpm --filter @ductura\/catalog run test:visual --grep "\$BASELINES" --shard="\$\{\{ matrix\.shard \}\}"$/);
     assert.deepEqual(job.strategy.matrix.shard, ['1/3', '2/3', '3/3']);
   }
+});
+
+test('advisory jobs never block: outside ci-ok, continue-on-error, gated by changes, read-only, no secrets', () => {
+  const jobs = jobsOf(workflow);
+  for (const name of ADVISORY) {
+    const job = jobs[name];
+    assert.ok(isMap(job), `${name} exists`);
+    assert.ok(!needsOf(ciOk).includes(name), `ci-ok does not need ${name}`);
+    assert.ok(!REPORT_ONLY.includes(name));
+    assert.equal(job['continue-on-error'], true, `${name} only advises`);
+    assert.deepEqual(needsOf(job), ['changes'], `${name} needs changes only`);
+    assert.match(job.if, /^\$\{\{ needs\.changes\.outputs\.[a-z-]+ == 'true'( \|\| needs\.changes\.outputs\.[a-z-]+ == 'true')* \}\}$/, `${name} if`);
+    assert.deepEqual(job.permissions, { contents: 'read' });
+    assert.doesNotMatch(JSON.stringify(job), /secrets\.|GITHUB_TOKEN|github\.token/, `${name} reads no secret`);
+    for (const s of job.steps) if (s.uses) assert.match(s.uses, /@[0-9a-f]{40} ?/, `${name}: ${s.uses} pinned`);
+  }
+  const drift = jobs['contract-drift'].steps.find((s) => typeof s.run === 'string');
+  assert.match(drift.run, /raw\.githubusercontent\.com\/ductura\/Institution_server\/main\/openapi\/v1\.json/);
+  assert.match(drift.run, /node scripts\/server-contract-diff\.mjs /);
 });
 
 // The baselines run in the report-only job only: no blocking job greps them in,
