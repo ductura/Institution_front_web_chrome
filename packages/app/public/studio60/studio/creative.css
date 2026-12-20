@@ -96,3 +96,8 @@
 .d30 .dc-message [data-do=voiceActions][aria-expanded=true] svg {transform: rotate(180deg)}
 .d30 .dc-sharing {border-top: 1px solid var(--line);padding-top: 12px;gap: 8px}
 .d30 .dc-sharing .d-btn {min-height: 44px}
+@media (max-width:940px), (pointer:coarse){
+  .d30 .dc-tools .dc-color {width:44px;height:44px}
+  .d30 .dc-tools .dc-color::before {width:21px;height:21px}
+  .d30 .dc-tools .d-btn,.d30 .dc-bottom .d-btn {min-height:44px}
+}
