@@ -36,6 +36,9 @@ describe("CourseStudents removal and return (F4-PM1-R09)", () => {
   const chevron = () => document.querySelector(`button[aria-label="${t.actionsFor("Ana Šarić")}"]`);
   const openCard = async () => {
     expect(button(t.remove)).toBeUndefined();
+    expect(chevron()?.hasAttribute("aria-labelledby")).toBe(false);
+    const description = chevron()?.getAttribute("aria-describedby");
+    expect(document.getElementById(description!)?.textContent).toBe(t.noWorks);
     await click(chevron() ?? undefined);
     expect(chevron()?.getAttribute("aria-expanded")).toBe("true");
   };
