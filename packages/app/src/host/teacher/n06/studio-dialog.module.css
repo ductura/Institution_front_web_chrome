@@ -36,24 +36,24 @@
 .scroll { min-width: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .wrap { max-width: 1450px; margin: 0 auto; padding: clamp(18px, 2.1vw, 38px) clamp(18px, 3.15vw, 56px) calc(56px + env(safe-area-inset-bottom)); }
 .hero {
-  position: relative; overflow: hidden; isolation: isolate; border-radius: 17px;
-  background: linear-gradient(112deg, #fdfbf4 20%, #f2eddf); color: #242522;
-  padding: clamp(23px, 2.8vw, 40px) clamp(25px, 3.35vw, 50px);
+  position: relative; overflow: hidden; isolation: isolate; border-bottom: 1px solid var(--studio-line);
+  color: var(--studio-ink);
+  padding: 4px 0 20px;
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .hero > div:first-child { width: 60%; max-width: 660px; }
-.kicker { color: #89672c; font: 600 .7rem/1.4 var(--studio-ui); letter-spacing: .135em; text-transform: uppercase; }
-.hero h2 { font: 470 clamp(2.45rem, 4.4vw, 4.35rem)/1.04 var(--studio-display); letter-spacing: -.05em; margin: 17px 0 8px; text-wrap: balance; color: inherit; }
-.hero p { font: 400 1.02rem/1.5 var(--studio-ui); color: #53534b; max-width: 445px; text-wrap: pretty; margin: 0; }
+.kicker { color: var(--studio-gold); font: 600 .7rem/1.4 var(--studio-ui); letter-spacing: .135em; text-transform: uppercase; }
+.hero h2 { font: 470 clamp(2rem, 3.3vw, 3.1rem)/1.04 var(--studio-display); letter-spacing: -.05em; margin: 10px 0 6px; text-wrap: balance; color: inherit; }
+.hero p { font: 400 1.02rem/1.5 var(--studio-ui); color: var(--studio-sub); max-width: 445px; text-wrap: pretty; margin: 0; }
 .actions, .find { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.actions { margin-top: 24px; }
-.actions :is(button, a) { font: 600 .94rem var(--studio-ui); min-height: 43px; padding: 11px 16px; }
-.actions a { background: #262724; color: #fffdf6; }
-.actions a svg { color: #eaca8c; }
+.actions { margin-top: 14px; }
+.actions :is(button, a) { font: 600 .94rem var(--studio-ui); min-height: 44px; padding: 11px 16px; }
+.actions a { background: var(--studio-ink); color: var(--studio-bg); }
+.actions a svg { color: inherit; }
 .actions :is(button, a):hover { background: #43453c; color: #fff; }
-.actions :is(button, a):focus-visible { outline-color: #805b20; }
+.actions :is(button, a):focus-visible { outline-color: var(--studio-gold); }
 .art { flex: 1; margin-block: -14px; max-width: 45%; display: flex; align-items: center; min-width: 0; }
-.art > svg { overflow: visible; max-height: 270px; }
+.art > svg { overflow: visible; max-height: 180px; }
 .find { margin: 23px 0 16px; justify-content: space-between; }
 .switch, .search { display: flex; align-items: center; background: var(--studio-panel); border: 1px solid var(--studio-line); border-radius: 11px; }
 .switch { gap: 3px; padding: 3px; }
@@ -92,16 +92,17 @@
 }
 @media (max-width: 760px) {
   .header { padding-inline: 10px; }
-  .hero > div:first-child { width: 90%; }
-  .hero h2 { font-size: clamp(2rem, 7.85vw, 2.8rem); }
-  .art { position: absolute; width: 43%; top: 0; bottom: 0; right: -16%; opacity: .3; z-index: -1; }
+  .header button { min-width: 44px; min-height: 44px; }
+  .hero h2 { font-size: 1.85rem; }
+  .art, .kicker { display: none; }
+  .hero > div:first-child { width: 100%; }
+  .search, .switch button { min-height: 44px; }
 }
 @media (max-width: 640px) {
   .find { gap: 11px; margin: 17px 0 16px; }
   .switch, .search { width: 100%; }
-  .switch button { flex: 1; min-height: 37px; }
+  .switch button { flex: 1; padding-inline: 5px; }
   .search input[type=search] { flex: 1; min-width: 0; font-size: 16px; }
-  .hero > div:first-child { width: 100%; }
   .actions { gap: 3px; }
   .actions button svg { display: none; }
   .directory :is(a, button) { min-height: 46px; }
@@ -112,12 +113,9 @@
   .logo { font-size: 1.36rem; gap: 6px; padding-left: 9px; }
   .logo svg { width: 24px; }
   .role { font-size: .81rem; padding: 8px; gap: 7px; }
-  .hero { padding: 23px 20px; border-radius: 13px; }
+  .hero { padding: 0 0 14px; }
   .hero p { font-size: .927rem; }
-  .hero h2 { margin-top: 14px; }
-  .kicker { font-size: .65rem; letter-spacing: .105em; }
-  .art { right: -90px; top: -30px; bottom: auto; width: 237px; }
-  .actions { margin-top: 17px; }
+  .hero h2 { margin-top: 0; }
   .actions :is(button, a) { font-size: .83rem; padding: 10px; gap: 5px; }
   .directory { grid-template-columns: minmax(0, 1fr); gap: 19px; }
   .directory h3 { padding-block: 4px 11px; }
@@ -128,7 +126,7 @@
   .wrap { padding-inline: 12px; }
   .logo svg { display: none; }
   .header { gap: 2px; }
-  .hero { padding: 20px 14px; }
+  .actions { gap: 6px; }
   .actions :is(button, a) { padding-inline: 7px; font-size: .81rem; }
 }
 
