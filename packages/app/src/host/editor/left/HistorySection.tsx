@@ -30,10 +30,10 @@ export function HistorySection({ documentId, port, importsPort: given }: { docum
   useEffect(() => onImportConfirmed(documentId, () => setImportRound((n) => n + 1)), [documentId]);
   return (
     <div className={`${styles.stack} ${styles.history}`}>
-      <VersionHistory key={round} documentId={documentId} port={real} />
-      <RestoreHost key={documentId} documentId={documentId} history={real} onRestored={() => setRound((n) => n + 1)} />
+      <VersionHistory key={`versions-${documentId}-${round}`} documentId={documentId} port={real} />
+      <RestoreHost key={`restore-${documentId}`} documentId={documentId} history={real} onRestored={() => setRound((n) => n + 1)} />
       <DocumentHistory key={`imports-${documentId}-${importRound}`} workId={documentId} port={importsPort} />
-      <StudioReceipts key={documentId} documentId={documentId} />
+      <StudioReceipts key={`studio-${documentId}`} documentId={documentId} />
       <div><Button tone="secondary" aria-haspopup="dialog" onClick={() => requestWorkHistory()}>{workHistoryHr.title}</Button></div>
     </div>
   );
