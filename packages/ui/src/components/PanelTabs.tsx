@@ -22,6 +22,8 @@ export type PanelTabsProps = {
   tabs: readonly PanelTab[];
   /** The tab open on first render; the first tab when absent or unknown. */
   initial?: string;
+  /** Keep deep-linked and resized review tabs in the horizontal viewport without moving the page. */
+  revealActive?: boolean;
   /** Told the id of every tab that opens (click or keys); the page may keep it, e.g. in the address. */
   onChange?: (id: string) => void;
   /**
@@ -54,7 +56,7 @@ export function TabCount({ value, label }: { value: number; label: string }) {
  * Keyboard (WAI-ARIA tabs pattern, automatic activation): the list is one Tab
  * stop; Left/Right move and open, Home/End go to the ends.
  */
-export function PanelTabs({ label, tabs, initial, onChange, selected }: PanelTabsProps) {
+export function PanelTabs({ label, tabs, initial, onChange, selected, revealActive }: PanelTabsProps) {
   const base = useId();
   const known = (id: string | undefined) => id !== undefined && tabs.some((tab) => tab.id === id);
   const first = known(selected) ? selected : known(initial) ? initial : tabs[0]?.id;
@@ -78,6 +80,12 @@ export function PanelTabs({ label, tabs, initial, onChange, selected }: PanelTab
         root.removeAttribute("data-slide");
         return;
       }
+      if (revealActive && root.scrollWidth > root.clientWidth) {
+        const left = on.offsetLeft;
+        const right = left + on.offsetWidth;
+        if (left < root.scrollLeft) root.scrollLeft = left;
+        else if (right > root.scrollLeft + root.clientWidth) root.scrollLeft = right - root.clientWidth;
+      }
       root.setAttribute("data-slide", root.hasAttribute("data-slide") ? "on" : "set");
       root.style.setProperty("--pad-x", `${on.offsetLeft}px`);
       root.style.setProperty("--pad-y", `${on.offsetTop}px`);
@@ -89,7 +97,7 @@ export function PanelTabs({ label, tabs, initial, onChange, selected }: PanelTab
     const watch = new ResizeObserver(place);
     watch.observe(root);
     return () => watch.disconnect();
-  }, [open]);
+  }, [open, revealActive]);
 
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const index = tabs.findIndex((tab) => tab.id === open);

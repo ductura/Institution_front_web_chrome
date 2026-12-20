@@ -8,6 +8,7 @@ import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
+import { useReviewTypography } from "./ReviewTypography";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SummaryOutcome } from "@/client/process-summary";
@@ -52,7 +53,7 @@ type Props = StudioSlots & {
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
 };
 
-type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
+type Tool = "voice" | "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
@@ -73,6 +74,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const [scale, setScale] = useState(100);
   const narrow = useNarrow("(max-width: 1050px)");
   const paper = useSheetTheme();
+  const typography = useReviewTypography();
   const submitted = isSubmitted(facts);
   const receipt = submitted ? facts.receipt : null;
   const studioAvailable = studioEdition !== null && (readable ||
@@ -134,6 +136,11 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
+    if (tool === "voice") {
+      close();
+      requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>("[data-teacher-voice]")?.click());
+      return;
+    }
     if (tool === "criteria" || tool === "grade") {
       close();
       setFocus(false);
@@ -282,7 +289,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {banners}
             {preview && <p className={s.notice}>Prikaz teksta bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.</p>}
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
-            <div ref={manuscript}>
+            <div ref={manuscript} {...typography.manuscript}>
               <StudioPaper submitted={!!confirmed} context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
                 {!reading && confirmed &&
                   <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
@@ -326,16 +333,16 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {!reading && <div className={s.dock} onClickCapture={(event) => {
         if (event.target instanceof Element) drawerTrigger.current = event.target.closest("button");
       }}>
+        <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" />Prethodni</button>
+        <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" />Sljedeći</button>
+        <button className={s.mobileComment} aria-label="Novi komentar" onClick={addComment}><Icon name="plus" />Komentar</button>
         <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
-        <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" /></button>
-        <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" /></button>
-        <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
-        <button className={s.mobileComment} aria-label="Novi komentar" onClick={addComment}><Icon name="plus" /></button>
+        <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="check" />Alati</button>
       </div>}
-      {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
+      {dialog === "versions" && receipt && <VersionsDialog replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
-      {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
+      {dialog === "appearance" && <AppearanceDialog typography={typography.controls} close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
       <PlanDialog placed={placed} key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />
@@ -343,7 +350,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         wheelEnabled={!!readable && !preview && !selection && !drawer && !dialog} onWheel={() => reveal("studio")}
         manuscript={manuscript} title={context?.title} version={replayRevision} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
-      {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
+      {dialog === "native" && <StudioDialog voice={!!readable} workHref={workHref} submitted={submitted} title={context?.title}
         version={replayRevision} onClose={close} onTool={reveal} />}
     </div>
     </ReviewTextProvider>

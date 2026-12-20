@@ -1498,9 +1498,27 @@ test.describe("Touch navigation", () => {
     await page.setViewportSize({ width: 320, height: 640 });
     const { seen } = await fakeServer(page);
     await page.goto(work);
-    await page.getByRole("button", { name: "Komentari 0", exact: true }).tap();
+    const add = page.getByRole("button", { name: "Novi komentar", exact: true });
+    const list = page.getByRole("button", { name: "Komentari 0", exact: true });
+    await expect(add).toBeVisible();
+    await expect(list).toBeVisible();
+    const button = (await add.boundingBox())!;
+    expect(Math.abs(button.x + button.width / 2 - 160)).toBeLessThan(2);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect((await list.boundingBox())!.x).toBeGreaterThanOrEqual(button.x + button.width);
+    await add.tap();
+    const composer = page.getByRole("dialog", { name: "Novi komentar" });
+    await expect(composer).toBeVisible();
+    await expect.poll(() => composer.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.top > 1 && Math.abs(rect.bottom - innerHeight) <= 1 && Math.abs(rect.width - innerWidth) <= 1;
+    })).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(composer).toBeHidden();
+    await list.tap();
     const panel = page.getByRole("region", { name: comments.title, exact: true });
     await expect(panel.getByText(comments.empty)).toBeVisible();
+    await expect(page.locator("[data-review-drawer]")).toBeInViewport();
     const toggle = panel.getByRole("button", { name: comments.tools, exact: true });
     const print = panel.getByRole("button", { name: printText.title, exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");

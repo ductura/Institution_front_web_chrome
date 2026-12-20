@@ -73,3 +73,28 @@ test("in a slide show Escape dismisses the source before leaving the presentatio
   await expect(dialog).toBeHidden();
   await expect(page.locator("#d30-title")).toHaveText("Prezentacija rada");
 });
+
+test("mentor tools keep touch controls usable after rotating a phone", async ({ page }) => {
+  for (const [tool, selector] of [
+    ["split", ".src-search button, .src-chapter button, .src-jump"],
+    ["overview", ".wt-parthead .wt-controls button"],
+    ["board", ".dc-color"],
+    ["ink", ".dc-color"],
+    ["arrange", ".d-arr-row button"],
+  ] as const) {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(sample + tool);
+    const controls = page.locator(selector);
+    if (tool === "overview") await page.locator('[data-do="out"]').click();
+    await expect(controls.first()).toBeVisible();
+    for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+      await page.setViewportSize(viewport);
+      const small = await controls.evaluateAll(buttons => buttons.filter(button => {
+        const { width, height } = button.getBoundingClientRect();
+        return width < 44 || height < 44;
+      }).map(button => button.outerHTML));
+      expect(small, tool + " " + viewport.width).toEqual([]);
+      expect(await page.locator(".d-content").evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+    }
+  }
+});

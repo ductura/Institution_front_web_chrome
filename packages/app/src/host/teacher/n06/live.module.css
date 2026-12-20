@@ -85,3 +85,17 @@
 @media (max-width: 380px) {
   .live header[data-teacher-live]:has(> div:empty) { column-gap: 2px; padding-inline-end: 4px; }
 }
+
+/* The teacher shell also wraps the live editor in MobileReview. Its generic
+   full-screen dialog rule must not cover the document behind the comment list. */
+@media (max-width: 760px) {
+  .live [data-comment-dock] > button { flex-basis: 0; }
+  .live [data-comment-dock] [data-dock="comment"] {
+    color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--chrome));
+  }
+  .live dialog[open][data-drawer-side="right"]:has([data-panel-content]:not([hidden]) [data-studio-comments]) {
+    inset: auto 0 0; height: min(calc(64dvh / var(--editor-scale, 1)), 100%);
+    border-radius: 20px 20px 0 0; background: var(--chrome);
+  }
+  .live [data-panel-content]:has([data-studio-comments]) { padding: 0; }
+}
