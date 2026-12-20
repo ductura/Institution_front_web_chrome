@@ -26,6 +26,8 @@ export type WeeklyPlanProps = {
   /** Teacher only: the course's tasks a week can list. */
   assignments?: readonly PlanAssignmentChoice[];
   port?: PlanPort;
+  onPublished?: (published: boolean) => void;
+  taskLinks?: ReadonlyMap<string, { href: string; detail: string }>;
 };
 
 type Note = { tone: "status" | "alert"; text: string };
@@ -46,7 +48,8 @@ function MaterialRow({ courseId, m, onRemove, busy }: { courseId: string; m: Mat
   );
 }
 
-function WeekView({ courseId, w, edit, onEdit, onRemove, removing }: {
+function WeekView({ courseId, w, edit, onEdit, onRemove, removing, taskLinks }: {
+  taskLinks?: WeeklyPlanProps["taskLinks"];
   courseId: string; w: Week; edit?: boolean; onEdit?: () => void; onRemove?: (m: Material) => void; removing?: string | null;
 }) {
   const id = useId();
@@ -68,7 +71,12 @@ function WeekView({ courseId, w, edit, onEdit, onRemove, removing }: {
       <h4>{t.assignments}</h4>
       {w.assignments.length === 0 ? <p className={own.note}>{t.noAssignments}</p> : (
         <ul className={page.lit}>
-          {w.assignments.map((a) => <li key={a.assignmentId}><b>{a.title}</b> <span className={page.muted}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span></li>)}
+          {w.assignments.map(a => {
+            const link = taskLinks?.get(a.assignmentId);
+            if (!link) return <li key={a.assignmentId}><b>{a.title}</b> <span className={page.muted}>{t.due.replace("{when}", protoDateTime(a.dueAt))}</span></li>;
+            return <li key={a.assignmentId}><a href={link.href}><b>{a.title}</b><LinkArrow /></a>{" "}
+              {link.detail && <span className={page.muted}>{link.detail}</span>}</li>;
+          })}
         </ul>
       )}
     </li>
@@ -178,7 +186,7 @@ function WeekForm({ courseId, week, plan, choices, port, onDone, onCancel }: {
 }
 
 /** The weekly plan of one course: read-only for the student, editable for the teacher of the course. */
-export function WeeklyPlan({ courseId, role, assignments = [], port = planPort }: WeeklyPlanProps) {
+export function WeeklyPlan({ courseId, role, assignments = [], port = planPort, onPublished, taskLinks }: WeeklyPlanProps) {
   const [read, setRead] = useState<PlanRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState<number | "new" | null>(null);
@@ -209,11 +217,12 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort }
   const done = (next: Plan, n: Note) => { setRead({ kind: "ready", plan: next }); setNote(n); if (n.tone === "status") setEditing(null); };
   const teacher = role === "teacher";
   const weeks = plan === null ? [] : sortedWeeks(plan.weeks);
+  useEffect(() => { onPublished?.(weeks.length > 0); }, [onPublished, weeks.length]);
   const editedWeek = plan !== null && typeof editing === "number" ? plan.weeks.find((w) => w.weekNumber === editing) ?? null : null;
 
   return (
     <section className={own.course} aria-labelledby="kolegij-tjedni-plan" data-testid="tjedni-plan" data-role={role}>
-      <div className={page.head}><h2 id="kolegij-tjedni-plan">{t.title}</h2></div>
+      <div className={page.head}><h2 id="kolegij-tjedni-plan" className={teacher ? undefined : page.target} tabIndex={teacher ? undefined : -1}>{t.title}</h2></div>
       {read === null ? <p className={own.note} role="status">{t.loading}</p> : null}
       {read?.kind === "signedOut" ? (
         <>
@@ -234,10 +243,10 @@ export function WeeklyPlan({ courseId, role, assignments = [], port = planPort }
       {plan === null ? null : (
         <>
           {weeks.length === 0 ? <p className={own.note}>{teacher ? t.emptyTeacher : t.empty}</p> : (
-            <ol className={page.tasks} aria-label={t.title}>
+            <ol className={teacher ? page.tasks : `${page.tasks} ${page.studentWeeks}`} aria-label={t.title}>
               {weeks.map((w) => editing === w.weekNumber
                 ? <li key={w.weekNumber}><WeekForm courseId={courseId} week={editedWeek} plan={plan} choices={assignments} port={port} onDone={done} onCancel={() => setEditing(null)} /></li>
-                : <WeekView key={w.weekNumber} courseId={courseId} w={w} edit={teacher} onEdit={() => { setEditing(w.weekNumber); setNote(null); }} onRemove={(m) => void remove(m)} removing={removing} />)}
+                : <WeekView key={w.weekNumber} taskLinks={teacher ? undefined : taskLinks} courseId={courseId} w={w} edit={teacher} onEdit={() => { setEditing(w.weekNumber); setNote(null); }} onRemove={(m) => void remove(m)} removing={removing} />)}
             </ol>
           )}
           {teacher && editing === "new" ? <WeekForm courseId={courseId} week={null} plan={plan} choices={assignments} port={port} onDone={done} onCancel={() => { setEditing(null); opener.current?.focus(); }} /> : null}

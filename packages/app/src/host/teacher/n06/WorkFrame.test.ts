@@ -49,7 +49,7 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
   return el;
 }
 
-afterEach(() => { act(() => root?.unmount()); el?.remove(); root = null; el = null; vi.clearAllMocks(); });
+afterEach(() => { act(() => root?.unmount()); el?.remove(); root = null; el = null; vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("WorkFrame deadline (NAS-R05)", () => {
   it("shows the not-submitted banner and the extension link once the course deadline has passed", async () => {
@@ -139,4 +139,16 @@ it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edit
   expect(replay?.getAttribute("href")).toBe("/nastavnik/rad/d1/reprodukcija" +
     (edition === "live" ? "" : "?predano=" + edition));
   if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
+});
+
+it.each(["nije_predano", "predano"] as const)("keeps the shared Ductura mark in the %s header", async (state) => {
+  HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+  const draft = state === "nije_predano";
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const view = await show(null, state, null, undefined, draft ? "live" : 3);
+  const control = view.querySelector(draft ? 'a[aria-label="Ductura: natrag na moje kolegije"]' : 'button[aria-label="Ductura, glavna navigacija"]');
+  const logo = control?.querySelector("svg");
+  expect(logo?.getAttribute("aria-hidden")).toBe("true");
+  expect(logo?.getAttribute("focusable")).toBe("false");
+  expect(logo?.getAttribute("viewBox")).toBe("0 0 120 120");
 });

@@ -118,3 +118,17 @@ describe("arrangeWorks (DIZ-POPISI-KONTROLE)", () => {
     expect(arrangeWorks([late, soon], "rok", false, kind).map((it) => it.assignmentId)).toEqual(["a"]);
   });
 });
+
+it("can remove a blocking state without clearing the query and year", async () => {
+  const host = await page(ready, "Esej");
+  const link = Array.from(host.querySelectorAll("a")).find(a => a.textContent?.startsWith("Sva stanja"));
+  expect(link?.getAttribute("href")).toBe("/aplikacija/student/moji-radovi?q=Esej&godina=2026%2F2027");
+  expect(link?.textContent).toContain("1 rad");
+});
+
+it("can broaden the year and keep the submitted filter and query", async () => {
+  const host = await page({ kind: "ready", courses: [{ ...course, academicYear: "2025/2026" }],
+    states: new Map([["a1", "submitted"]]) }, "Esej");
+  const link = Array.from(host.querySelectorAll("a")).find(a => a.textContent?.startsWith("Sve akademske godine"));
+  expect(link?.getAttribute("href")).toBe("/aplikacija/student/moji-radovi?q=Esej&stanje=predano");
+});

@@ -32,8 +32,8 @@ const cache = new Map<string, Promise<StudentNoticeRead>>();
 export function detailsOnce(assignmentId: string, read: Reader = readStudentNotice): Promise<StudentNoticeRead> {
   const known = cache.get(assignmentId);
   if (known) return known;
-  const pending = read(assignmentId).then((result) => {
-    if (result.kind !== "available") cache.delete(assignmentId);
+  const pending = read(assignmentId).catch((): StudentNoticeRead => ({ kind: "unavailable" })).then((result) => {
+    if (result.kind !== "available" && cache.get(assignmentId) === pending) cache.delete(assignmentId);
     return result;
   });
   cache.set(assignmentId, pending);
@@ -46,13 +46,13 @@ export function forgetDetails(): void {
 }
 
 /** The card's instructions once it is open; nothing is read while it stays closed. */
-export function useDetails(assignmentId: string, open: boolean): Details {
-  const [read, setRead] = useState<StudentNoticeRead | null>(null);
+export function useDetails(assignmentId: string, open: boolean, attempt = 0): Details {
+  const [read, setRead] = useState<{ assignmentId: string; attempt: number; result: StudentNoticeRead } | null>(null);
   useEffect(() => {
     if (!open) return;
     let live = true;
-    void detailsOnce(assignmentId).then((result) => { if (live) setRead(result); });
+    void detailsOnce(assignmentId).then((result) => { if (live) setRead({ assignmentId, attempt, result }); });
     return () => { live = false; };
-  }, [assignmentId, open]);
-  return detailsOf(read);
+  }, [assignmentId, open, attempt]);
+  return detailsOf(open && read?.assignmentId === assignmentId && read.attempt === attempt ? read.result : null);
 }

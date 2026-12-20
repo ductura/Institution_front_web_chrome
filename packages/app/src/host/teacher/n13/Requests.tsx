@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button, CalmGroup, CalmRow, CalmRows, Select, TextArea } from "@ductura/ui";
 
 import type { DecisionDraft, DecisionOutcome } from "../../../../../../src/client/deadline-requests";
 import { momentHr } from "../n12/model";
+import styles from "./deadline-extension-layout.module.css";
 import { n13Messages as t } from "./messages.hr";
 import { kindText, openRequests, type RequestsRead } from "./requests-api";
 
@@ -17,10 +18,12 @@ const REASONS = [
 
 export type DecideRequest = (requestId: string, draft: DecisionDraft) => Promise<DecisionOutcome>;
 
-/** One open request as a calm row; the decision form sits under it, so nothing is hidden behind a click. */
+/** The decision opens inline and can be folded without losing a drafted response. */
 function RequestRow({ request, who, decide, disabled }: {
   request: NonNullable<Exclude<RequestsRead, "unavailable">>[number]; who: string; decide: DecideRequest; disabled: boolean;
 }) {
+  const panelId = useId();
+  const [expanded, setExpanded] = useState(true);
   const [reasonId, setReasonId] = useState("");
   const [response, setResponse] = useState("");
   const [busy, setBusy] = useState<"approve" | "decline" | null>(null);
@@ -43,8 +46,10 @@ function RequestRow({ request, who, decide, disabled }: {
   return (
     <CalmRow marks={{ "data-testid": "n13-request" }} title={`${who}, ${kindText(request)}`}
       meta={`${text.proposed} ${momentHr(request.proposedAt)}, ${text.askedAt} ${momentHr(request.createdAt)}`}
+      actions={<Button tone="quiet" aria-expanded={expanded} aria-controls={panelId}
+        onClick={() => setExpanded(!expanded)}>{expanded ? t.hide : t.review}</Button>}
       details={(
-        <div role="group" aria-label={text.decideRow(who)}>
+        <div className={styles.decision} id={panelId} hidden={!expanded} role="group" aria-label={text.decideRow(who)}>
           <p className="meta">{text.reasonOf}: {request.reason}</p>
           <p className="meta">{text.proposedHint}</p>
           <Select label={text.approveReason} placeholder={text.approveReasonPlaceholder} value={reasonId} options={REASONS.map((r) => ({ ...r }))}
@@ -72,7 +77,7 @@ export function RequestsInbox({ read, nameOf, decide, onRetry, disabled }: {
   const counted = read !== null && read !== "unavailable" && open.length > 0;
   return (
     <section aria-label={text.title}>
-      <CalmGroup foldable={false} headingLevel={2} heading={text.title} note={counted ? <span data-testid="n13-requests-count">{text.open(open.length)}</span> : undefined}>
+      <CalmGroup foldable={false} headingLevel={2} heading={text.title} note={counted ? <span className={styles.count} data-testid="n13-requests-count">{text.open(open.length)}</span> : undefined}>
         <p className="note">{text.lead}</p>
         {read === null ? <p className="note" role="status">{text.loading}</p> : read === "unavailable" ? (
           <>

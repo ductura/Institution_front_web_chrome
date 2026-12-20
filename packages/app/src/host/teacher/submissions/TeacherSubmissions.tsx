@@ -15,6 +15,7 @@ import { submissionsMessages as text } from "./messages.hr";
 import type { HistoryCall } from "./history/contract";
 import { historyMountText } from "./history/messages.hr";
 import { Icon } from "../n06/StudioIcons";
+import styles from "./submissions.module.css";
 import replay from "../../submitted/replay.module.css";
 import SubmittedReplay from "./SubmittedReplay";
 import SubmissionHistory from "./history/SubmissionHistory";
@@ -114,7 +115,7 @@ function SubmissionsForAssignment(
             {objava !== undefined && <ObjavaBar people={subjects.filter((s) => selection.has(s.key))} assignmentId={assignmentId} port={objava}
               onPublished={(next) => setPublished((now) => ({ assignmentId, dates: new Map([...(now.assignmentId === assignmentId ? now.dates : []), ...next]) }))} />}
             <FocusList key={assignmentId} items={read.rows}>{visible=>
-            <TaskCardList label={text.caption}>
+            <div className={styles.list}><TaskCardList label={text.caption}>
               {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
                   state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId)}
@@ -122,7 +123,7 @@ function SubmissionsForAssignment(
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />
               ))}
-            </TaskCardList>}
+            </TaskCardList></div>}
             </FocusList>
             </>
           )}
@@ -152,7 +153,7 @@ function SubmissionCard({ row, student, opening, workHref, onOpen, onHistory, se
   const id = `predaja-${row.studentId}-${row.revision}`;
   const late = lateTag(row);
   return (
-    <TaskCard as="li" title={student} metaId={id}
+    <TaskCard as="li" marks={{ "data-submission-row": "" }} title={student} metaId={id}
       meta={<>
         <span>{`${text.revision} ${row.revision}`}</span>
         <span>{`${text.time}: ${submittedAt(row)}`}</span>

@@ -18,6 +18,8 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .notice h1 {
@@ -41,6 +43,8 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .metaItem svg {
@@ -202,7 +206,8 @@
 .doneText { flex: 1 1 280px; display: grid; gap: 4px; min-width: 0; }
 .doneText h2 { margin: 0; font: 600 var(--fs-title-sm)/1.25 var(--ff-ui); letter-spacing: -0.01em; }
 .doneText p { margin: 0; color: var(--ink-2); }
-.done :global(.btn) { flex: none; min-width: 200px; }
+.done :global(.btn) { flex: none; min-width: min(200px, 100%); }
+.done :global(.btn), .ack :global(.btn) { max-width: 100%; white-space: normal; }
 @media (max-width: 640px) { .done :global(.btn) { flex: 1 1 100%; } }
 
 /* "Ukratko" (Daniel 18. 12.): no dashes; each line a row under a rule, the label in a quiet column. */
@@ -225,7 +230,7 @@ ul.facts li.factWhole { grid-template-columns: minmax(0, 1fr); padding-inline-st
   gap: 10px;
   align-items: flex-start;
   min-height: 44px;
-  max-width: 52ch;
+  max-width: min(52ch, 100%);
   text-align: left;
 }
 
@@ -257,6 +262,11 @@ ul.facts li.factWhole { grid-template-columns: minmax(0, 1fr); padding-inline-st
 }
 
 @media (max-width: 640px) {
+  .notice summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+
   .card {
     padding: 20px 18px;
   }

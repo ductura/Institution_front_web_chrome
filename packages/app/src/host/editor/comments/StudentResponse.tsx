@@ -151,8 +151,9 @@ export function StudentResponse({ topic, value, busy, onChange, onSend, onCancel
             ? "Objasni svojim riječima i navedi uporište u radu." : undefined}
           onChange={(e) => onChange({ ...value, text: e.target.value })}
           onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSend(); }
-            if (e.key === "Escape") onCancel();
+            if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onCancel(); }
           }} />
       </label>
       <p className={styles.muted}>Nakon slanja odgovor je vidljiv u komentarima rada.</p>

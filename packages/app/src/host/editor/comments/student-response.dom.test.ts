@@ -190,6 +190,36 @@ describe("student replies to Studio comments", () => {
     expect(area().value).toBe("Treba li navesti izvor?");
   });
 
+  it("keeps the plain reply inline, rejects invalid lengths and resumes the quick draft independently", async () => {
+    const id = "plain";
+    const send = await mount([{ ...FAKE_COMMENTS[0]!, id, text: "Pitanje o postupku." }]);
+    await press(id, t.reply);
+    await press(id, t.send);
+    expect(document.body.textContent).toContain(t.replyEmpty);
+    await type("a".repeat(2001));
+    await press(id, t.send);
+    expect(document.body.textContent).toContain(t.replyLong);
+    await type("Odgovor.");
+    act(() => { area().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, isComposing: true, bubbles: true })); });
+    expect(send).not.toHaveBeenCalled();
+    act(() => { area().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(document.body.textContent).toContain(t.unsentReply);
+    await press(id, t.quick.clarify);
+    await type("Treba li navesti izvor?");
+    await press(id, t.cancel);
+    await press(id, t.resumeReply + " · " + t.quick.clarify);
+    expect(area().value).toBe("Treba li navesti izvor?");
+    await press(id, t.cancel);
+    await press(id, t.reply);
+    expect(area().value).toBe("Odgovor.");
+    const event = new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true });
+    await act(async () => { area().dispatchEvent(event); });
+    expect(event.defaultPrevented).toBe(true);
+    expect(send).toHaveBeenCalledExactlyOnceWith("w", id, "Odgovor.");
+    expect(document.querySelector('[data-reply-draft="reply"]')).toBeNull();
+    expect(document.querySelector('[data-reply-draft="clarify"]')).not.toBeNull();
+  });
+
   it("keeps quick replies separate from ratings", async () => {
     const send = await mount([prompt("rubric")]);
     await press("rubric", t.reply);

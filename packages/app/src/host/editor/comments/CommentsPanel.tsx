@@ -63,11 +63,12 @@ export function BeforeAfter({ quote, now }: { quote: string; now: string | null 
 /** ED-97: the chapter the cursor is in (level 2 heading up to the next one); null outside every chapter. */
 export type ChapterScope = { readonly title: string; readonly from: number; readonly to: number } | null;
 
-export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
+export function CommentsPanel({ replyMemory, onLoad, replayHref, paragraphOf, workId, role, submitted = false, port, selection, matchesSelection, examplePosition, docSize, currentText, activeId, seen = 0, onJump, onSessionEnd, onSeen, now = Date.now, changes, chapter, chapterOf, projectPlace, anchorView, onSuggestion, onLinked }: {
   /** STUD-4: the heading a comment's place lies under (the Mentor card's head shows it, muted); absent, the card shows none. */
   chapterOf?: (place: Place) => string | null;
   /** D38: the editor view, to find each comment's line; absent, "Uz tekst" is off. */
   anchorView?: () => AnchorView | null;
+  replyMemory?: { read: () => Record<string, ResponseDraft>; save: (values: Record<string, ResponseDraft>) => void };
   onLoad?: (load: Load, refresh: () => void) => void;
   workId: string; role: Role; submitted?: boolean; port: CommentsPort | null;
   /** The text at a comment's place in the document as it is now; null when it cannot be read. */
@@ -110,8 +111,13 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
   // separate unsent replies for ordinary writing, clarification and disagreement.
   const [reply, setReply] = useState<{ id: string; mode?: "clarify" | "disagree" } | null>(null);
   const replyFor = reply?.id ?? null;
-  const [responses, setResponses] = useState<Record<string, ResponseDraft>>({});
-  const responseKey = (id: string) => JSON.stringify([id, reply?.mode ?? "reply"]);
+  const [responses, setResponses] = useState<Record<string, ResponseDraft>>(() => replyMemory?.read() ?? {});
+  useLayoutEffect(() => { replyMemory?.save(responses); }, [replyMemory, responses]);
+  const responseKey = (id: string, mode: string = reply?.mode ?? "reply") => JSON.stringify([id, mode]);
+  const hasDraft = (id: string, mode: string) => {
+    const value = responses[responseKey(id, mode)];
+    return value && (value.text.trim() !== "" || value.level !== "" || !!value.example);
+  };
   const responseFor = (id: string) => responses[responseKey(id)] ?? initialResponse(reply?.mode ? quickReply(reply.mode) : "");
   const draft = reply ? responseFor(reply.id).text : "";
   const setDraft = (text: string) => {
@@ -382,7 +388,7 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
     const response = topic && studentBody(topic, value);
     if (response?.error) { setMessage(response.error); return; }
     const body = response ? response.body : bodyText(draft);
-    if (!body) return;
+    if (!body) { setMessage(draft.trim() ? t.replyLong : t.replyEmpty); return; }
     const answer = await run(() => port!.reply(workId, c.id, body), t.saved, (x) => x.replies.some((r) => r.text === body));
     if (answer?.kind === "ok") {
       setReply((active) => active === reply ? null : active);
@@ -573,8 +579,17 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                   {c.also.map((a, i) => a.lost ? <i key={i}>{t.alsoGone}</i> : <button key={i} type="button" className={`${styles.quote} ${styles.jump}`} onClick={() => onJump(a)}>„{a.quote}”</button>)}
                 </div>
               )}
+              {role === "student" && replyFor !== c.id && can.reply && (
+                <>
+                  {hasDraft(c.id, "reply") && <p className={styles.muted} data-reply-draft="reply">{t.unsentReply}</p>}
+                  {can.quick && (["clarify", "disagree"] as const).map((mode) => hasDraft(c.id, mode) ? (
+                    <Button key={mode} size="dense" tone="secondary" data-reply-draft={mode}
+                      onClick={() => setReply({ id: c.id, mode })}>{t.resumeReply} · {t.quick[mode]}</Button>
+                  ) : null)}
+                </>
+              )}
               {replyFor === c.id && can.reply ? (
-                <div>
+                <div data-reply-editor="">
                   {role === "student" && c.role === "teacher" && c.text.startsWith(firstQuestion) && (
                     <div className={styles.actions}>
                       <Button tone="secondary" size="dense" disabled={busy} onClick={() => {
@@ -607,10 +622,14 @@ export function CommentsPanel({ onLoad, replayHref, paragraphOf, workId, role, s
                   ) : (
                     <label className={styles.label}>{t.replyLabel}
                       <textarea className={styles.field} value={draft} readOnly={busy} onChange={(e) => setDraft(e.target.value)} autoFocus
-                        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void sendReply(c); if (e.key === "Escape") setReply(null); }} />
+                        onKeyDown={(e) => {
+                          if (e.nativeEvent.isComposing) return;
+                          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void sendReply(c); }
+                          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setReply(null); }
+                        }} />
                     </label>
                   )}
-                  <div className={styles.actions}>
+                  <div className={styles.actions} data-reply-actions="">
                     <Button size="dense" busy={busy} onClick={() => void sendReply(c)}>{busy ? t.sending : t.send}</Button>
                     <Button tone="secondary" size="dense" onClick={() => setReply(null)}>{t.cancel}</Button>
                   </div>

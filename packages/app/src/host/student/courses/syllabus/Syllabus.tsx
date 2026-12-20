@@ -49,7 +49,7 @@ function Body({ s }: { s: Doc }) {
 }
 
 /** The syllabus of one course for the student; every state of the read has its own answer. */
-export function Syllabus({ courseId, port = syllabusPort }: { courseId: string; port?: SyllabusPort }) {
+export function Syllabus({ courseId, port = syllabusPort, onPublished }: { courseId: string; port?: SyllabusPort; onPublished?: (published: boolean) => void }) {
   const [read, setRead] = useState<SyllabusRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -60,10 +60,11 @@ export function Syllabus({ courseId, port = syllabusPort }: { courseId: string; 
   }, [courseId, port, attempt]);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   const doc = read?.kind === "ready" && !isBlank(read.syllabus) ? read.syllabus : null;
+  useEffect(() => { onPublished?.(doc !== null); }, [onPublished, doc]);
   return (
     <section className={own.course} aria-labelledby="kolegij-silabus" data-testid="silabus">
       <div className={page.head}>
-        <h2 id="kolegij-silabus">{t.title}</h2>
+        <h2 id="kolegij-silabus" className={page.target} tabIndex={-1}>{t.title}</h2>
         {doc === null ? null : <span className={page.muted}>{sourceLine(doc)}</span>}
       </div>
       {read === null ? <p className={own.note} role="status">{t.loading}</p> : null}

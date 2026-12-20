@@ -1,5 +1,7 @@
 "use client";
 
+import { DucturaMark } from "@ductura/ui";
+
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import { ConsultationsLink } from "../n12/ConsultationsWindow";
@@ -18,7 +20,7 @@ import type { Context } from "../work/review/model";
 import type { OutlineEntry } from "./outline-model";
 import { isSubmitted, type Facts } from "./model";
 import { workFrameMessages as t } from "./messages.hr";
-import { BrandMark, Icon } from "./StudioIcons";
+import { Icon } from "./StudioIcons";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
@@ -205,7 +207,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <div className={s.identity}>
           <button className={s.mobile} aria-label="Sadržaj i alati" onClick={() => { setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
           <button className={s.brand} aria-label="Ductura, glavna navigacija" aria-expanded={host} onClick={() => setHost(!host)}>
-            <BrandMark /><span>Ductura</span>
+            <DucturaMark /><span>Ductura</span>
           </button>
         </div>
         <nav className={s.tabs} aria-label={t.linksLabel}>
@@ -290,7 +292,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
           {!reading && <MarginMap scroll={scroll} manuscript={manuscript} placed={placed} onSelect={(n) => reveal("comments", n)} />}
         </div>
         {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={hide} />}
-        <div className={s.panel} ref={panel} inert={narrow && drawer !== "right"}>
+        <div className={s.panel} ref={panel} data-review-drawer={narrow && drawer === "right" ? "" : undefined} inert={narrow && drawer !== "right"}>
           <aside aria-label="Alati pregleda">
             {narrow && <button className={s.close} onClick={hide} aria-label="Zatvori ploču"><Icon name="close" /></button>}
             <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>

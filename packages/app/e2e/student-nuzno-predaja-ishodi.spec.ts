@@ -334,6 +334,19 @@ test("final revision review keeps the editor confirmation available if the plan 
   await page.getByRole("banner", { name: "Zadatak i prikaz" }).getByRole("link", { name: /^Predaj rad/ }).click();
   const dialog = page.getByRole("dialog", { name: "Predaj rad", exact: true });
   await expect(dialog.getByText("Plan dorade nije dostupan.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Potvrdi predaju" }).click();
-  await expect(page.getByRole("dialog", { name: "Predati rad?" })).toBeVisible();
+  const next = dialog.getByRole("button", { name: "Potvrdi predaju" });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await next.scrollIntoViewIfNeeded();
+  await expect(next).toBeInViewport({ ratio: 0.99 });
+  expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await next.click();
+  const confirm = page.getByRole("dialog", { name: "Predati rad?" });
+  const submit = confirm.getByRole("button", { name: "Predaj rad", exact: true });
+  for (const [width, height] of [[320, 640], [568, 320], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await submit.scrollIntoViewIfNeeded();
+    await expect(submit).toBeInViewport({ ratio: 0.99 });
+    expect(await confirm.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await submit.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
 });

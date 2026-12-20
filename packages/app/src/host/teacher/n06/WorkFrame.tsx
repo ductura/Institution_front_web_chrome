@@ -7,6 +7,7 @@ import type { SummaryOutcome } from "@/client/process-summary";
 import { PlanWork } from "./ReviewDialogs";
 import StudioFrame, { type StudioSlots } from "./StudioFrame";
 import LiveShell from "./LiveShell";
+import { trackCommentViewport } from "../../editor/shell/comment-viewport";
 import { LockIcon } from "../../public/landing/icons";
 import { WorkPage } from "../n07/WorkPage";
 import ProcessTimeline from "./ProcessTimeline";
@@ -42,6 +43,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   outline?: readonly OutlineEntry[];
 }) {
   const { base } = useHost();
+  useEffect(trackCommentViewport, []);
   const region = useRegion("hr");
   const [read, setRead] = useState<FrameRead | null>(null);
   const [attempt, setAttempt] = useState(0);
