@@ -2,6 +2,7 @@
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
+import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
@@ -60,6 +61,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const panel = useRef<HTMLDivElement>(null);
   const [dialog, setDialog] = useState<"search" | "appearance" | "studio" | "native" | "plan" | "versions" | null>(null);
   const [drawer, setDrawer] = useState<"left" | "right" | null>(null);
+  const [showSubmission, setShowSubmission] = useState(() => typeof window !== "undefined" &&
+    window.location.hash === "#odabrana-sesija" && new URLSearchParams(window.location.search).has("sesija"));
   const [collapsed, setCollapsed] = useState(false);
   const [host, setHost] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -191,6 +194,8 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     <button aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
   </div>;
   const reading = focus || preview;
+  const confirmed = readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version
+    ? receipt : null;
   const toggleReading = () => { close(); setFocus(!reading); setPreview(false); hide(); };
   const focusLabel = reading ? "Izađi iz čitanja" : "Čitaj bez bočnih ploča";
   return (
@@ -254,15 +259,26 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {preview && <p className={s.notice}>Prikaz teksta bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.</p>}
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
             <div ref={manuscript}>
-              <StudioPaper context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
-                {!reading && readable && receipt && studioEdition === receipt.version && shownSubmission?.revision === receipt.version &&
-                  <SubmittedOverview key={documentId + ":" + receipt.version} role="teacher" revision={receipt.version} submittedAt={receipt.submittedAt}
-                    sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
-                    <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
-                    <a href={workHref + "/usporedba"}>Usporedi verzije</a>
-                    <a href={workHref + "/sazetak"}>Sažetak procesa</a>
-                    <button type="button" onClick={() => setDialog("plan")}>Plan dorade</button>
-                  </SubmittedOverview>}
+              <StudioPaper submitted={!!confirmed} context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
+                {!reading && confirmed &&
+                  <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
+                    <summary>
+                      <Icon name="check" size={16} />
+                      <span>Predani rad V{confirmed.version}</span>
+                      <span>Sesije i alati</span>
+                      <Icon name="down" size={15} />
+                    </summary>
+                    <SubmittedOverview key={documentId + ":" + confirmed.version} role="teacher" revision={confirmed.version} submittedAt={confirmed.submittedAt}
+                      sessions={summary?.kind === "ok" ? summary.summary.sessions.items : undefined} replayHref={workHref + "/reprodukcija"}>
+                      <button type="button" onClick={() => reveal("comments")}>Komentari ({open.length})</button>
+                      <a href={workHref + "/usporedba"}>Usporedi verzije</a>
+                      <a href={workHref + "/sazetak"}>Sažetak procesa</a>
+                      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("plan")}>Plan dorade</button>
+                      <button type="button" onClick={() => reveal("facts")}>Predaja i dorada</button>
+                      <button type="button" aria-haspopup="dialog" onClick={() => setDialog("versions")}>Predane verzije</button>
+                      <ConsultationsLink href={workHref + "/konzultacije"} documentId={documentId}>Zapisnici konzultacija</ConsultationsLink>
+                    </SubmittedOverview>
+                  </details>}
                 {children}
               </StudioPaper>
             </div>

@@ -50,6 +50,14 @@ export const homeText = {
     search: "Traži zadatke",
     searchClear: "Očisti pretragu",
     taskForms: ["zadatak", "zadatka", "zadataka"] as readonly [string, string, string],
+    // STE-ZAD-2: the mark of a task not shown before, the line for the hidden submitted works and the own order.
+    newMark: "Novo",
+    hideDone: "Sakrij gotove",
+    doneForms: ["gotov", "gotova", "gotovih"] as readonly [string, string, string],
+    ownOrder: "Moj redoslijed",
+    moveUp: "Pomakni gore: {title}",
+    moveDown: "Pomakni dolje: {title}",
+    moved: "{title} je sada na mjestu {n} od {total}.",
     filterLabel: "Prikaz zadataka",
     filterAll: "Sve",
     filterWeek: "Idućih 7 dana",
@@ -199,6 +207,18 @@ export const homeText = {
   week: {
     heading: "Moj tjedan",
     lead: "Rokovi i koraci Vašeg plana po danima. Plan ne mijenja rok.",
+    // STE-TJE-1: an empty day from today on opens "Dodaj termin pisanja"; the session is a step of the task's plan.
+    session: {
+      title: "Dodaj termin pisanja",
+      forDay: "Termin pisanja za {day}",
+      task: "Zadatak",
+      text: "Što ćete pisati",
+      defaultText: "Termin pisanja",
+      full: "Plan ovog zadatka je pun.",
+      none: "Nema zadatka koji pišete s rokom od ovog dana.",
+      add: "Dodaj termin",
+      cancel: "Odustani",
+    },
     weekOf: "Tjedan {title}",
     // DIZ-POPISI-KONTROLE: submitted works and finished steps of the plan.
     listControls: "Prikaz rokova i koraka",

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { signInHref, type ApiResult } from "@/client/api";
 import type { TeacherCoursesRead } from "@/components/teacher/teacher-courses-read";
-import { formatDateTimeHr } from "@/lib/i18n/hr";
+import { useRegion } from "../../settings/region/use-region";
 import { wordRangeHr } from "@/lib/i18n/length-line";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 
@@ -18,6 +18,7 @@ type Current = Extract<ApiResult<"institution.assignment.get">, { ok: true }>["b
 const editPath = (id: string) => `/nastavnik/zadatak/${encodeURIComponent(id)}/uredi`;
 
 function CopyPreview({ current }: { current: Current }) {
+  const region = useRegion("hr");
   const range = wordRangeHr({ min: current.wordMin, max: current.wordMax });
   const purposes = current.aiPurposes.map((purpose) => teacher.tools.purposes[purpose]);
   return (
@@ -27,8 +28,8 @@ function CopyPreview({ current }: { current: Current }) {
         <dt>{teacher.assignment.title}</dt><dd>{current.title}</dd>
         <dt>{teacher.assignment.instructions}</dt>
         <dd className={styles.instructions}>{current.instructions.trim() ? current.instructions : teacher.newVersion.empty}</dd>
-        <dt>{teacher.assignment.opensAt}</dt><dd>{formatDateTimeHr(current.opensAt)}</dd>
-        <dt>{teacher.assignment.dueAt}</dt><dd>{formatDateTimeHr(current.dueAt)}</dd>
+        <dt>{teacher.assignment.opensAt}</dt><dd>{region.dateTime(current.opensAt)}</dd>
+        <dt>{teacher.assignment.dueAt}</dt><dd>{region.deadline(current.dueAt)}</dd>
         <dt>{teacher.course.policy}</dt>
         <dd>{teacher.course.policies[current.aiPolicy]}</dd>
         <dt>{teacher.tools.allowed}</dt>
