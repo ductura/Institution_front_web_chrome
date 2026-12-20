@@ -52,7 +52,7 @@ type Props = StudioSlots & {
   below: ReactNode; status: ReactNode; timeline: ReactNode; children: ReactNode;
 };
 
-type Tool = "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
+type Tool = "voice" | "studio" | "search" | "appearance" | "comments" | "mentor" | "tools" | "changes" | "timeline" | "sources" | "facts" | "criteria" | "grade";
 const shortDate = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb" });
 
 /** The same document and forms stay mounted across all reading modes, including on a phone. */
@@ -134,6 +134,11 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
 
   function reveal(tool: Tool, number?: number) {
     hide();
+    if (tool === "voice") {
+      close();
+      requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>("[data-teacher-voice]")?.click());
+      return;
+    }
     if (tool === "criteria" || tool === "grade") {
       close();
       setFocus(false);
@@ -343,7 +348,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         wheelEnabled={!!readable && !preview && !selection && !drawer && !dialog} onWheel={() => reveal("studio")}
         manuscript={manuscript} title={context?.title} version={replayRevision} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={close} onComment={openComment} onTools={() => { setReplayParagraph(""); setDialog("native"); }} />}
-      {dialog === "native" && <StudioDialog workHref={workHref} submitted={submitted} title={context?.title}
+      {dialog === "native" && <StudioDialog voice={!!readable} workHref={workHref} submitted={submitted} title={context?.title}
         version={replayRevision} onClose={close} onTool={reveal} />}
     </div>
     </ReviewTextProvider>

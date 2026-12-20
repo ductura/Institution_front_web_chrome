@@ -21,7 +21,10 @@ import { useHost } from "../../context";
 import { pinReplay } from "../n09/entry";
 import type { RevisionDraft } from "../revision/RevisionSection";
 import { WORK_TYPES, type Context } from "../work/review/model";
-import { PlanDialog } from "./ReviewDialogs";
+import { SearchDialog } from "./StudioRail";
+import { elementsById } from "../comments/along-text";
+import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { PlanContext, usePlanChoices } from "./PlanContext";
 import { Icon } from "./StudioIcons";
 import type { Facts } from "./model";
@@ -72,7 +75,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     });
   }
   // The mentor's private Studio stays with the live draft, as in the reading frame (StudioFrame).
-  const [studio, setStudio] = useState<"studio" | "native" | null>(null);
+  const [studio, setStudio] = useState<"studio" | "native" | "search" | "appearance" | null>(null);
   const [replayParagraph, setReplayParagraph] = useState("");
   const paper = useSheetTheme();
   const root = useRef<HTMLDivElement>(null);
@@ -83,7 +86,20 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const closeStudio = () => { setReplayParagraph(""); setStudio(null); };
   const reveal = (tool: StudioTool) => {
     closeStudio();
-    requestAnimationFrame(() => root.current?.querySelector<HTMLElement>(`[data-tool="${tool}"]`)?.scrollIntoView({ block: "start" }));
+    setStudent(false);
+    if (tool === "search" || tool === "appearance") return setStudio(tool);
+    if (tool === "timeline") return requestRevealSection("history");
+    if (tool === "voice") {
+      requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>("[data-teacher-voice]")?.click());
+      return;
+    }
+    requestPanel(tool === "sources" ? "sources" : tool === "mentor" || tool === "tools" ? "review" : "comments");
+    requestAnimationFrame(() => {
+      const target = root.current?.querySelector<HTMLElement>(`[data-tool="${tool}"]`);
+      const fold = tool === "tools" && target?.querySelector("details");
+      if (fold) fold.open = true;
+      target?.scrollIntoView?.({ block: "start" });
+    });
   };
   const openComment = (id: string, quote: string, body: string, start?: number) => {
     if (!onStudioComment?.(id, quote, body, start)) return false;
@@ -132,16 +148,19 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     // A mobile sheet only mounts its comment form when opened.
     requestAnimationFrame(() => planComments.current?.querySelector<HTMLButtonElement>("[data-new-comment]")?.click());
   };
+  const zoom = (
+    <div className={live.zoom}>
+        <button type="button" aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
+        <button type="button" aria-label="Vrati na 100 %" onClick={() => setScale(100)}>{scale} %</button>
+        <button type="button" aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
+      </div>
+  );
   const readingTools = (
     <div className={live.readingTools} data-student-tools="" role="group" aria-label="Alati za čitanje">
       {timeline != null && <button type="button" aria-label="Povijest rada" title="Povijest rada" onClick={() => requestRevealSection("history")}>
         <Icon name="layers" /><span>Povijest rada</span>
       </button>}
-      <div className={live.zoom}>
-        <button type="button" aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
-        <button type="button" aria-label="Vrati na 100 %" onClick={() => setScale(100)}>{scale} %</button>
-        <button type="button" aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
-      </div>
+      {zoom}
       <select aria-label="Veličina teksta" value={scale} onChange={event => setScale(Number(event.target.value))}>
         {[80, 90, 100, 110, 120, 130, 140, 150, 160].map(value => <option key={value} value={value}>{value} %</option>)}
       </select>
@@ -184,7 +203,14 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={closeStudio} onComment={openComment}
         onTools={() => { setReplayParagraph(""); setStudio("native"); }} />
-      {studio === "native" && <StudioDialog workHref={workHref} submitted={false} title={context?.title} onClose={closeStudio} onTool={reveal} />}
+      {studio === "search" && manuscript.current && <SearchDialog blocks={elementsById(manuscript.current)}
+        outline={outline} close={closeStudio} jump={id => {
+          closeStudio();
+          requestAnimationFrame(() => { if (manuscript.current) goToHeading(manuscript.current, id); });
+        }} />}
+      {studio === "appearance" && <AppearanceDialog close={closeStudio} zoom={zoom}
+        reading={!!root.current?.querySelector("[data-focus-on]")} toggle={() => { closeStudio(); toggleFocusMode(); }} />}
+      {studio === "native" && <StudioDialog voice available={{ timeline: timeline != null, sources: below != null, changes: !!changes }} workHref={workHref} submitted={false} title={context?.title} onClose={closeStudio} onTool={reveal} />}
     </ReviewTextProvider>
   );
 }

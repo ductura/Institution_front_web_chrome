@@ -6,10 +6,11 @@ import { pinReplay, replayLink } from "../n09/entry";
 import { reviewPath } from "../work/review/model";
 import styles from "./studio-dialog.module.css";
 
-export type StudioTool = "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources";
+export type StudioTool = "voice" | "comments" | "mentor" | "tools" | "search" | "appearance" | "changes" | "timeline" | "sources";
 
 type Props = {
   workHref: string; submitted: boolean; title?: string; version?: number;
+  voice?: boolean; available?: Partial<Record<StudioTool, boolean>>;
   onClose: () => void; onTool: (tool: StudioTool) => void;
 };
 
@@ -78,6 +79,7 @@ function directory(work: string, submitted: boolean, version?: number): Group[] 
       ["Reprodukcija", "play", { href: pinReplay(replayLink(work + "/reprodukcija", "studio"), version) }],
     ]],
     ["Radni prostor", "desk", [
+      ["Čitaj naglas", "book", "voice", "čitanje glas brzina odlomak"],
       ["Prikaz", "theme", "appearance", "tema izgled papir veličina"],
       ["Razvoj rada", "graph", "timeline", "sesije vrijeme povijest"],
       ["Pregled rada", "desk", { href: reviewPath(work, "tekst") }, "izvoz"],
@@ -91,7 +93,7 @@ function directory(work: string, submitted: boolean, version?: number): Group[] 
   ];
 }
 
-export default function StudioDialog({ workHref, submitted, title, version, onClose, onTool }: Props) {
+export default function StudioDialog({ workHref, submitted, title, version, voice, available, onClose, onTool }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -104,6 +106,7 @@ export default function StudioDialog({ workHref, submitted, title, version, onCl
   const words = fold(query).trim().split(/\s+/);
   const results = directory(workHref, submitted, version).flatMap(([group, icon, tools]) => {
     const items = tools.filter(([label, , target, keywords = ""]) => {
+      if (typeof target === "string" && (available?.[target] === false || (target === "voice" && !voice))) return false;
       if (filter !== "Sve" && (filter === "U radu") !== (typeof target === "string")) return false;
       const text = fold([group, label, keywords].join(" "));
       return words.every((word) => text.includes(word));
