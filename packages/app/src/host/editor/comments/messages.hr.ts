@@ -80,6 +80,8 @@ export const commentsHr = {
   replyLabel: "Vaš odgovor",
   unsentReply: "Odgovor nije poslan. Odaberi „Odgovori” za nastavak.",
   resumeReply: "Nastavi nacrt",
+  replyRetained: "Odgovor nije poslan. Nacrt je ostao u polju. Pokušaj ponovno.",
+  replyUnconfirmed: "Slanje nije potvrđeno. Provjeri je li odgovor već objavljen prije nego što ga ponovno pošalješ.",
   replyEmpty: "Upiši odgovor prije slanja.",
   replyLong: "Skrati odgovor na najviše 2000 znakova.",
   send: "Pošalji",
