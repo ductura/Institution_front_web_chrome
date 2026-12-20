@@ -1,7 +1,7 @@
 // F4-PM2-R05: slika u radu. Čvor `image` (v4) pokazuje bajtove iz privatne pohrane priloga (`readAttachment`);
 // plugin nikad ne mijenja dokument. Bez priloga ili uz grešku čvor pokazuje poruku, nikad praznu sliku.
 import type { Node as PmNode, Schema } from "@tiptap/pm/model";
-import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey } from "@tiptap/pm/state";
 import type { EditorView, NodeView } from "@tiptap/pm/view";
 
 import type { AttachmentRead } from "../../../../../../src/client/work-attachments.ts";
@@ -64,6 +64,21 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
   const box = document.createElement("div");
   box.style.position = "relative";
   box.style.maxWidth = "100%";
+  // Touch must not place a native caret in the next paragraph. Select on tap
+  // only, so a scroll starting on a tall picture never changes the selection.
+  let tapping = false;
+  picture.addEventListener("pointerdown", (e) => {
+    tapping = view.editable && e.pointerType === "touch" && e.isPrimary;
+    if (tapping) e.preventDefault();
+  });
+  picture.addEventListener("pointercancel", () => { tapping = false; });
+  picture.addEventListener("click", () => {
+    if (!tapping || !view.editable) return;
+    tapping = false;
+    const at = getPos();
+    if (at === undefined || view.state.doc.nodeAt(at) !== node) return;
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, at)));
+  });
   box.append(picture);
   const handle = document.createElement("span");
   handle.setAttribute("data-image-resize", "");
