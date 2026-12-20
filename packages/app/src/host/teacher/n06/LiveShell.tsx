@@ -10,6 +10,9 @@ import { useSheetTheme } from "@/components/shell/useSheetTheme";
 import type { PlacedThread } from "@/components/teacher/TeacherComments";
 import type { PanelGroup } from "@/components/editor/layout-prefs/RightPanel";
 import { requestPanel } from "@/components/editor/layout-prefs/open-panel";
+import { requestRevealSection } from "@/components/editor/layout-prefs/reveal-section";
+import { FocusToolButton } from "../../editor/toolbar/FocusToolButton";
+import { TeacherReadAloud } from "./TeacherReadAloud";
 import bar from "@/components/editor/WorkspaceTopBar.module.css";
 import { appHref } from "@/components/shell/nav";
 import { ReviewTextProvider } from "../comments/CommentChange";
@@ -123,7 +126,34 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
       </div>
     </header>
   );
+  const [scale, setScale] = useState(100);
+  const newComment = () => {
+    requestPanel("comments");
+    // A mobile sheet only mounts its comment form when opened.
+    requestAnimationFrame(() => planComments.current?.querySelector<HTMLButtonElement>("[data-new-comment]")?.click());
+  };
+  const readingTools = (
+    <div className={live.readingTools} data-student-tools="" role="group" aria-label="Alati za čitanje">
+      {timeline != null && <button type="button" aria-label="Povijest rada" title="Povijest rada" onClick={() => requestRevealSection("history")}>
+        <Icon name="layers" /><span>Povijest rada</span>
+      </button>}
+      <div className={live.zoom}>
+        <button type="button" aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
+        <button type="button" aria-label="Vrati na 100 %" onClick={() => setScale(100)}>{scale} %</button>
+        <button type="button" aria-label="Povećaj tekst" disabled={scale >= 160} onClick={() => setScale(scale + 10)}><Icon name="plus" size={16} /></button>
+      </div>
+      <select aria-label="Veličina teksta" value={scale} onChange={event => setScale(Number(event.target.value))}>
+        {[80, 90, 100, 110, 120, 130, 140, 150, 160].map(value => <option key={value} value={value}>{value} %</option>)}
+      </select>
+      <TeacherReadAloud key={documentId} manuscript={manuscript} />
+      {comments != null && <button type="button" aria-label="Dodaj komentar" title="Dodaj komentar" onClick={newComment}>
+        <Icon name="chats" /><span>Komentar</span>
+      </button>}
+      <FocusToolButton />
+    </div>
+  );
   const teacher = {
+    newComment: comments != null ? newComment : undefined,
     mentorTab: false,
     comments: <>{changes && <div data-tool="changes">{changes}</div>}<div ref={planComments} data-tool="comments">{comments}</div></>,
     review: <div data-tool="mentor">{aside}</div>,
@@ -134,7 +164,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     <ReviewTextProvider documentId={documentId} doc={reviewDocument} edition="live">
       <PlanContext.Provider value={{ included, toggle, omitCreated }}>
         <div ref={root} className={live.live} data-teacher-live="">
-        <StudentWorkFrame base={base} title={title} readOnly toolbarIntro="locked"
+        <StudentWorkFrame base={base} title={title} readOnly toolbarIntro="locked" tools={student ? undefined : readingTools}
           byline={{ kind, author: facts.studentName, course: context?.course ?? null }}
           header={<ShellView editable={false} historyAvailable={false}>{header}</ShellView>} headerNote={student ? <p role="status">{t.studentNote}</p> : undefined} status={status}
           leftSections={{ reader: { headings: readerHeadings(outline), jump: (id) => {
@@ -142,7 +172,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           } }, faculty: null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
           rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
-          <div ref={manuscript}>{children}</div>
+          <div ref={manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
         </StudentWorkFrame>
         </div>
       </PlanContext.Provider>

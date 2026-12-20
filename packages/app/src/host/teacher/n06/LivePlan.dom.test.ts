@@ -36,7 +36,7 @@ function mount(width: number) {
     banners: null, aside: null, below: null, status: null, timeline: null,
     comments: h("section", { "data-studio-comments": "", ref: (node: HTMLElement | null) => {
       node?.addEventListener("studio-thread", onThread);
-    } }),
+    } }, h("button", { "data-new-comment": "", onClick: () => onThread("new") })),
     placed: [{ range: null, pending: false, thread: {
       id: "t7", number: 7, state: "open", revision: 1, anchor: null,
       comments: [{ id: "c7", role: "teacher", body: "Provjeri izvor", isOwn: true,
@@ -70,4 +70,24 @@ it.each([390, 1440])("opens and focuses facts from the plan at %i px", async wid
   await frame();
   expect(document.querySelector('#right-tab-work[aria-selected="true"]')).not.toBeNull();
   expect(document.activeElement).toBe(document.querySelector('[data-tool="facts"]'));
+});
+
+it.each([390, 1440])("keeps live review read-only and opens the comment form from the reading tools at %i px", async width => {
+  const receive = mount(width);
+  const tools = document.querySelector('[aria-label="Alati za čitanje"]')!;
+  expect(tools.querySelector("[data-toolbar-action]")).toBeNull();
+  const select = tools.querySelector("select")!;
+  act(() => tools.querySelector<HTMLButtonElement>('[aria-label="Povećaj tekst"]')!.click());
+  expect(select.value).toBe("110");
+  act(() => tools.querySelector<HTMLButtonElement>('[aria-label="Vrati na 100 %"]')!.click());
+  expect(select.value).toBe("100");
+  act(() => {
+    select.value = "130";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(tools.querySelector('[aria-label="Vrati na 100 %"]')?.textContent).toBe("130 %");
+  act(() => tools.querySelector<HTMLButtonElement>('[aria-label="Dodaj komentar"]')!.click());
+  await frame();
+  expect(receive).toHaveBeenCalledWith("new");
+  expect(document.querySelector('#right-tab-comments[aria-selected="true"]')).not.toBeNull();
 });

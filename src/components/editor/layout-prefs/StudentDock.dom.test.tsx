@@ -34,12 +34,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function mount() {
+function mount(newComment?: () => void) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   roots.push(root);
-  act(() => root.render(<EditorPanelLayout header={<span>Kolegij za test</span>} tools={<span>Alati za test</span>} status={null} title="Seminar za test">
+  act(() => root.render(<EditorPanelLayout readOnly={!!newComment} rightSections={newComment ? { mentorTab: false, newComment } : undefined} header={<span>Kolegij za test</span>} tools={<span>Alati za test</span>} status={null} title="Seminar za test">
     <div contentEditable suppressContentEditableWarning>Tekst za test.</div>
   </EditorPanelLayout>));
 }
@@ -62,6 +62,20 @@ describe("StudentDock (STUD-1)", () => {
     width = 761;
     mount();
     expect(dock()).toBeNull();
+  });
+
+  it("keeps the mentor composer separate from the list on the page and in the phone sheet", () => {
+    width = 320;
+    const comment = vi.fn();
+    mount(comment);
+    expect([...dock()!.querySelectorAll("button")].map(b => b.textContent)).toEqual(["Sadržaj", "Izvori", "Komentar", "Komentari", "Provjera"]);
+    expect(part("comment").hasAttribute("aria-current")).toBe(false);
+    act(() => part("comment").click());
+    expect(comment).toHaveBeenCalledTimes(1);
+    act(() => part("mentor").click());
+    expect(openDialog()?.querySelector("[data-test-selection]")?.getAttribute("data-test-selection")).toBe("comments");
+    act(() => openDialog()!.querySelector<HTMLButtonElement>('[data-dock="comment"]')!.click());
+    expect(comment).toHaveBeenCalledTimes(2);
   });
 
   it("opens the structure drawer from Sadržaj and the panel's group from Izvori, Mentor and Provjera", () => {
