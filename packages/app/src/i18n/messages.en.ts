@@ -159,6 +159,7 @@ export const pageLabelsEn = {
   courseOpenings: "Opened courses",
   newYear: "New academic year",
   usageMetrics: "System use",
+  announcements: "Announcements",
   profileCoverage: "Lekta profile coverage",
   mentorWorkload: "Mentor workload",
   thesisReport: "Report for the dean's office",
