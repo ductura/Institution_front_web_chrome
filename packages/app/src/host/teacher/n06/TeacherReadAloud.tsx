@@ -105,7 +105,7 @@ export function TeacherReadAloud({ manuscript, className }: { manuscript: RefObj
   };
   const whole = () => start(Array.from(manuscript.current?.querySelectorAll("[data-node-id]") ?? [],
     block => block.textContent?.trim()).filter(Boolean).join("\n"));
-  const label = active ? t.voice.dialogTitle + " · " + (state === "paused" ? t.status.paused : t.status.reading) : t.menu;
+  const label = active ? t.voice.dialogTitle + ", " + (state === "paused" ? t.status.paused : t.status.reading) : t.menu;
   return <>
     <button data-teacher-voice="" className={className} type="button" aria-haspopup="dialog" onClick={open} aria-label={label} title={label}
       onPointerDown={() => { snapshot.current = passage(manuscript.current); }}
