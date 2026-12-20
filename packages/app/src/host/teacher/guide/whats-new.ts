@@ -14,7 +14,7 @@ export type NewEntry = {
 
 export type WhatsNewStorage = Pick<Storage, "getItem" | "setItem">;
 
-export const WHATS_NEW_KEY = "ductura.teacher-guide.seen";
+export const WHATS_NEW_KEY = "ductura.nastavnik.guide.seen";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/u;
 
