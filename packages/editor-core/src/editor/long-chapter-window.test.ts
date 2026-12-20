@@ -87,7 +87,7 @@ describe("LongChapterWindow", () => {
       const plugin = longChapterKey.get(editor.state)!;
       const press = (key: string, shiftKey: boolean) => {
         const view = { state: editor.state, editable: true, dispatch: editor.view.dispatch.bind(editor.view) };
-        const event = { key, [modifier]: true, shiftKey } as KeyboardEvent;
+        const event = { key, ctrlKey: modifier === "ctrlKey", metaKey: modifier === "metaKey", shiftKey } as KeyboardEvent;
         expect(plugin.props.handleKeyDown!.call(plugin, view as typeof editor.view, event)).toBe(true);
       };
       press("End", true);
