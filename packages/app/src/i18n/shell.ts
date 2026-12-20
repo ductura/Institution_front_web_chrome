@@ -109,6 +109,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/ulaz/studomat": (c) => c.app.pages.studomatEntry,
   "/operater/mjerila-pilota": (c) => c.app.pages.pilotMetrics,
   "/operater/potrosnja": (c) => c.app.pages.consumption,
+  "/operater/ustanove": (c) => c.app.pages.institutions,
   "/operater/stanje-sustava": (c) => c.app.pages.systemHealth,
   "/operater/infrastruktura": (c) => c.app.pages.infrastructure,
   "/operater/dogadaji": (c) => c.app.pages.systemEvents,
