@@ -171,3 +171,8 @@
   /* A minimum width would push a seven-column calendar outside narrow rows. */
   .requestField [role="grid"] button[data-day] { min-block-size: 44px; }
 }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .tasks button[aria-controls^="zahtjev-"] { inline-size: 44px; block-size: 44px; }
+  .jumps a { min-inline-size: 44px; }
+}

@@ -34,3 +34,20 @@ it("sizes the opener and navigation separately from the seven day columns", () =
   expect(day).toMatchObject({ width: "100%", "min-width": "0", "min-block-size": "44px" });
   expect(day["min-inline-size"]).toBeUndefined();
 });
+
+it("enlarges the previous submission link, course disclosure and clear button on touch devices", () => {
+  const list = parseCss(readFileSync(new URL("./courses.module.css", import.meta.url), "utf8"));
+  expect(computed(list, ".previousReceipt", touch)).toMatchObject({ display: "inline-flex", "min-block-size": "44px" });
+  for (const selector of ['.courseRow button[aria-controls^="zadaci-"]', '.courseSearch input[type="search"] ~ button']) {
+    expect(computed(list, selector, touch)).toMatchObject({ "inline-size": "44px", "block-size": "44px" });
+  }
+  expect(computed(list, '.courseSearch input[type="search"]', touch)["font-size"]).toBe("max(16px, 1rem)");
+});
+
+it("keeps the course request and short section links tappable without disabling wrapping", () => {
+  expect(computed(course, '.tasks button[aria-controls^="zahtjev-"]', touch)).toMatchObject({
+    "inline-size": "44px", "block-size": "44px",
+  });
+  expect(computed(course, ".jumps", touch)["flex-wrap"]).toBe("wrap");
+  expect(computed(course, ".jumps a", touch)).toMatchObject({ "min-inline-size": "44px", "min-height": "44px" });
+});
