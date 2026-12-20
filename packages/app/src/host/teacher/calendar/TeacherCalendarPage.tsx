@@ -7,6 +7,8 @@ import { goToSignIn } from "../../../../../../src/client/api";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
 import { useReturnScroll, useReturnState } from "../../shared/return-state";
+import { useDefaultedState } from "../../settings/views/use-default-state";
+import { useViewDefaults } from "../../settings/views/use-view-defaults";
 import { TeacherFrame } from "../shell/TeacherPage";
 import { hostText } from "../../../text";
 import { messagesHr as hr } from "../../../../../../locales/hr";
@@ -105,7 +107,9 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
   const { base } = useHost();
   const filterGroup = useRef<HTMLDivElement>(null);
   const [day, selectDay] = useReturnState("teacher-calendar:day", initialDay);
-  const [mode, setMode] = useReturnState<ViewMode>("teacher-calendar:mode", "week");
+  // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: the person's default calendar view (the month is not offered here: the week).
+  const views = useViewDefaults(null);
+  const [mode, setMode] = useDefaultedState<ViewMode>("teacher-calendar:mode", views.calendar.effective === "popis" ? "list" : "week");
   const [anchor, setAnchor] = useReturnState("teacher-calendar:anchor", () => weekStart(initialDay || today || zagrebToday()));
   const [filters, setFilters] = useReturnState<Filters>("teacher-calendar:filters", NO_FILTERS);
   const [read, setRead] = useState<CalendarRead | null>(null);

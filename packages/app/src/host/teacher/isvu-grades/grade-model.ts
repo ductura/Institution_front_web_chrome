@@ -36,3 +36,15 @@ export const buildBatch = (entries: Readonly<Record<string, string>>): GradeBatc
   }
   return invalid.length > 0 ? { ok: false, invalid } : { ok: true, rows };
 };
+
+/** The contract's pattern of the source course key (sourceCourseKey). */
+export const isValidSourceKey = (raw: string): boolean => /^[A-Za-z0-9._-]{1,64}$/.test(raw);
+
+export const studentName = (s: GradeStudent): string => `${s.familyName} ${s.givenName}`.trim() || m.unnamedStudent;
+
+export interface PreviewRowLike { readonly rowStatus: string }
+/** Counts by row state only (never by grade). */
+export const countByRowStatus = (rows: readonly PreviewRowLike[]): { ready: number; notEnrolled: number } => ({
+  ready: rows.filter((r) => r.rowStatus === "ready").length,
+  notEnrolled: rows.filter((r) => r.rowStatus === "not_enrolled").length,
+});
