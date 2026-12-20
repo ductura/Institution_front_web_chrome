@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { OglButton, OglEntry, OglField } from "@/components/editor/ogl-modal/OglModal";
+import styles from "./teacher-read-aloud.module.css";
 import { ReviewDialog } from "./ReviewDialogs";
 import { createReadAloud, type ReadAloudState, type ReadAloudController } from "../../editor/read-aloud/controller";
 import { readAloudHr as t } from "../../editor/read-aloud/messages.hr";
 import type { ReadAloudHost } from "../../editor/read-aloud/support";
 import { readAloudRate } from "../../editor/reading-settings/rate-store";
-import styles from "./review-dialogs.module.css";
 import { getVoiceURI, setVoiceURI } from "../../editor/ogl-alati/voice-store";
 
 const noVoice = "Za čitanje na ovom uređaju potreban je instaliran lokalni hrvatski glas. Možeš koristiti i čitač zaslona svojeg uređaja.";
@@ -115,25 +116,27 @@ export function TeacherReadAloud({ manuscript, className }: { manuscript: RefObj
       </svg>
     </button>
     {(picked || notice) && <ReviewDialog title={t.voice.dialogTitle} close={() => { setPicked(null); setNotice(""); }}>
-      {active && <div className={styles.options}>
-        <button type="button" onClick={() => state === "paused" ? reader.current?.resume() : reader.current?.pause()}>
-          {state === "paused" ? t.resume : t.pause}
-        </button>
-        <button type="button" onClick={() => { reader.current?.stop(); setPicked(null); }}>{t.voice.stopShort}</button>
-      </div>}
-      {notice && <p role="status">{notice}</p>}
-      {picked && (selected && typeof window.SpeechSynthesisUtterance === "function" ? <>
-        <label>{t.voice.label}<select value={selected.voiceURI} onChange={event => setUri(event.target.value)}>
-          {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}
-        </select></label>
-        <label>{t.voice.speed}<select value={rate} onChange={event => setRate(Number(event.target.value))}>
-          {Array.from(new Set([0.8, 1, 1.15, 1.3, rate])).sort((a, b) => a - b).map(value =>
-            <option key={value} value={value}>{value.toLocaleString("hr-HR")} ×</option>)}
-        </select></label>
-        {picked.selection && <button className={styles.jump} type="button" onClick={() => start(picked.selection)}>{t.selection}</button>}
-        <button className={styles.jump} type="button" onClick={() => start(picked.paragraph)}>{t.paragraph}</button>
-        <button className={styles.jump} type="button" onClick={whole}>{t.voice.whole}</button>
-      </> : !notice && <p>{noVoice}</p>)}
+      <div className={styles.voice}>
+        {active && <div className={styles.options}>
+          <OglButton kind="soft" icon={state === "paused" ? "Play" : "Pause"} onClick={() => state === "paused" ? reader.current?.resume() : reader.current?.pause()}>
+            {state === "paused" ? t.resume : t.pause}
+          </OglButton>
+          <OglButton kind="soft" icon="Square" onClick={() => { reader.current?.stop(); setPicked(null); }}>{t.voice.stopShort}</OglButton>
+        </div>}
+        {notice && <p role="status">{notice}</p>}
+        {picked && (selected && typeof window.SpeechSynthesisUtterance === "function" ? <>
+          <OglField name={t.voice.label}><select value={selected.voiceURI} onChange={event => setUri(event.target.value)}>
+            {voices.map(v => <option key={v.voiceURI} value={v.voiceURI}>{v.name}</option>)}
+          </select></OglField>
+          <OglField name={t.voice.speed}><select value={rate} onChange={event => setRate(Number(event.target.value))}>
+            {Array.from(new Set([0.8, 1, 1.15, 1.3, rate])).sort((a, b) => a - b).map(value =>
+              <option key={value} value={value}>{value.toLocaleString("hr-HR")} ×</option>)}
+          </select></OglField>
+          {picked.selection && <OglEntry icon="TextSelect" title={t.selection} onClick={() => start(picked.selection)} />}
+          <OglEntry icon="Pilcrow" title={t.paragraph} onClick={() => start(picked.paragraph)} />
+          <OglEntry icon="FileText" title={t.voice.whole} onClick={whole} />
+        </> : !notice && <p>{noVoice}</p>)}
+      </div>
     </ReviewDialog>}
   </>;
 }
