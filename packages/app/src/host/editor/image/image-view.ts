@@ -126,6 +126,12 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     handle.setPointerCapture?.(id);
     const z = cssZoomOf(dom);
     const w0 = box.getBoundingClientRect().width / z;
+    const win = dom.ownerDocument.defaultView;
+    const viewportWidth = win?.innerWidth;
+    // A rotated sheet changes the relation between the pointer and the stored
+    // percentage. Never commit a preview measured against the old sheet.
+    const reflowed = () => win?.innerWidth !== viewportWidth || dom.clientWidth !== full || cssZoomOf(dom) !== z;
+    const onResize = () => { if (reflowed()) reset(); };
     let width = Number(node.attrs.widthPercent);
     const move = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
@@ -134,6 +140,7 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     };
     const reset = () => {
       cancel = undefined;
+      win?.removeEventListener("resize", onResize);
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
@@ -144,9 +151,10 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     const end = (e: PointerEvent) => {
       if (e.pointerId !== id) return;
       reset();
-      if (e.type === "pointerup") save(width);
+      if (e.type === "pointerup" && !reflowed()) save(width);
     };
     cancel = reset;
+    win?.addEventListener("resize", onResize);
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
     handle.addEventListener("pointercancel", end);

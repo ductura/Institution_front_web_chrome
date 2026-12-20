@@ -201,6 +201,17 @@ describe("useImageHost", () => {
       expect(handle.parentElement!.style.width).toBe("30%");
       expect(imageNodes()[0]!.attrs!.widthPercent).toBe(30);
     }
+    // A release can arrive either before or after the resize event.
+    for (const resizeFirst of [true, false]) {
+      fire("pointerdown", 500);
+      fire("pointermove", 600);
+      Object.defineProperty(figure, "clientWidth", { configurable: true, value: 500 });
+      if (resizeFirst) window.dispatchEvent(new Event("resize"));
+      fire("pointerup", 600);
+      expect(handle.parentElement!.style.width).toBe("30%");
+      expect(imageNodes()[0]!.attrs!.widthPercent).toBe(30);
+      Object.defineProperty(figure, "clientWidth", { configurable: true, value: 1000 });
+    }
     fire("pointerdown", 500);
     fire("pointermove", 600);
     fire("pointerup", 600);
