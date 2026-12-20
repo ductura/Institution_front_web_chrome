@@ -581,26 +581,20 @@
 
 /* What the "…" offers: stop showing the kind of this line. */
 .menu {
-  position: absolute;
-  z-index: 2;
-  top: 42px;
-  right: 6px;
+  /* Keep the last item's action inside the scrolling body, even in landscape. */
   display: grid;
-  min-width: 200px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--glass-fill), var(--glass-bar);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  box-shadow: inset 0 0 0 1px var(--glass-rim), var(--glass-float);
+  margin: 0 8px 4px 44px;
+  min-width: 0;
+  border-block: 1px solid var(--rule-2);
 }
 
 .menuItem {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 34px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 4px 6px;
+  overflow-wrap: anywhere;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -631,8 +625,9 @@
 .empty {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 56px 32px;
+  gap: 12px;
+  padding: clamp(20px, 7dvh, 48px) 20px;
+  overflow-wrap: anywhere;
   color: var(--ink-2);
   font: 400 13px / 1.5 var(--ff-ui);
   text-align: center;
@@ -644,9 +639,8 @@
 }
 
 .emptyIcon {
-  width: 56px;
-  height: 56px;
-  margin-bottom: 10px;
+  width: 36px;
+  height: 36px;
 }
 
 /* Daniel 3. 12.: everything read shows the two ticks in blue, like a read message. */
@@ -656,7 +650,7 @@
 
 /* The mobile shell frames every button inside its tools, including descendants
    of this dialog. Keep the frame on the launcher only. */
-.root .panel[role="dialog"] :is(.head, .tabs, .views, .rowActions, .foot) button {
+.root .panel[role="dialog"] :is(.head, .tabs, .views, .rowActions, .foot, .menu, .empty, .actions, .settingsHead) button {
   border: 0;
   border-radius: 8px;
 }
@@ -738,8 +732,12 @@
 
 /* Right after a line goes to the archive the foot says so, with "Poništi" on the right. */
 .undoNote {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
   color: var(--ink-2);
-  font: 400 12px / 1 var(--ff-ui);
+  font: 400 13px / 1.4 var(--ff-ui);
 }
 
 /* The foot: "Označi sve pročitanim" on the right. */
@@ -1013,10 +1011,23 @@
   }
 }
 
+@media (max-width: 640.98px) {
+  .settingsLayer { align-items: end; padding: 6px; }
+  .settingsBox { width: 100%; }
+  .settingsBody { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .settingsBody form { justify-items: stretch; gap: 4px; }
+  .settingsBody label { min-height: 44px; }
+  .settingsBody button { width: 100%; min-height: 44px; }
+  .foot { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .more { opacity: 1; }
+  .sub { margin-inline-start: 28px; }
+  .subEntry { min-height: 44px; }
+}
+
 @media (max-width: 640.98px) and (min-height: 480px) {
   .iconButton, .more, .tab { min-width: 44px; }
   .iconButton, .more, .tab, .rowAction, .menuItem, .rest, .markAll { min-height: 44px; }
-  .menu { top: 46px; }
+
   .rest { margin-top: 0; }
   .meta { flex-wrap: wrap; gap: 2px 8px; }
   .foot { white-space: normal; overflow-wrap: anywhere; }
