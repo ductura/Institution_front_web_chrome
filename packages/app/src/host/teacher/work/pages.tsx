@@ -29,7 +29,7 @@ import { elementsOfLive } from "../text-elements/model";
 import { ReadOnlySheetText } from "../../editor/readonly/ReadOnlySheetText";
 import { useTextElements } from "../text-elements/useTextElements";
 import { textBlocksOfDocument } from "../provenance/marked-text";
-import { wordsOf } from "../n06/facts-model";
+import { manuscriptCounts } from "../n06/facts-model";
 import { outlineOf } from "../n06/outline-model";
 import { proposalsPort } from "../proposals/port";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -248,8 +248,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const { words, paragraphWords } = useMemo(() => {
     const blocks = stopped ? null : textBlocksOfDocument(view.document);
     if (!blocks) return { words: null, paragraphWords: null };
-    const paragraphWords = wordsOf(blocks.filter((b) => !b.heading).map((b) => b.text));
-    return { words: paragraphWords + wordsOf(blocks.filter((b) => b.heading).map((b) => b.text)), paragraphWords };
+    return manuscriptCounts(blocks);
   }, [stopped, view.document]);
   // PRIKAZ-RADA-GRAF: the headings of the text on screen, for "Struktura rada".
   const outline = useMemo(() => (stopped ? [] : outlineOf(view.document)), [stopped, view.document]);
@@ -300,7 +299,9 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
                 <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
               {view.awaitingPublication && <p className="note">{workText.awaitingPublication}</p>}
-              <div ref={textRef} onMouseUp={select} onKeyUp={select}><TextElementsView elements={shownElements} /></div>
+              <div ref={textRef} onMouseUp={select} onKeyUp={select} onTouchEnd={select}>
+                <TextElementsView elements={shownElements} marks={liveElements ? openMarks(placed) : []} />
+              </div>
             </>
             : <>
               {view.connection === "retrying" && view.document === null && <p role="alert">{workText.liveUnavailable}</p>}

@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
+import { readReturns } from "../home/next-read";
 import { MyWorksPage } from "./WorksPage";
 import { readCourses, type CoursesRead } from "./read";
 
@@ -11,6 +12,7 @@ vi.mock("../../settings/views/use-view-defaults", () => ({
   useViewDefaults: () => ({ worksSort: { effective: defaults.sort }, showCompleted: { value: defaults.completed } }),
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(""), useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("../home/next-read", () => ({ readReturns: vi.fn(async () => null) }));
 vi.mock("./read", () => ({ serverHistory: vi.fn(), readCourses: vi.fn(), readExtensions: async () => new Map() }));
 vi.mock("../action-log/ActionLog", () => ({ default: () => null }));
 
@@ -20,14 +22,14 @@ const course = { id: "c1", name: "Ogledni kolegij", academicYear: "2026/2027", a
   { id: "a2", title: "Prvi esej", dueAt: "2099-02-01T00:00:00Z", noticeFirst: false },
   { id: "a3", title: "Predani esej", dueAt: "2099-03-01T00:00:00Z", noticeFirst: false },
 ] };
-const ready: CoursesRead = { kind: "ready", courses: [course], states: new Map([["a1", "in_progress"], ["a2", "in_progress"], ["a3", "submitted"]]) };
+const ready: Extract<CoursesRead, { kind: "ready" }> = { kind: "ready", courses: [course], states: new Map([["a1", "in_progress"], ["a2", "in_progress"], ["a3", "submitted"]]) };
 let root: Root;
 afterEach(() => { act(() => root.unmount()); vi.mocked(readCourses).mockReset(); });
 
-async function page() {
+async function page(result: CoursesRead = ready) {
   const host = document.createElement("main");
   const value = { base: "/aplikacija", page: { path: "/student/moji-radovi" }, role: "student" } as unknown as HostValue;
-  vi.mocked(readCourses).mockResolvedValue(ready);
+  vi.mocked(readCourses).mockResolvedValue(result);
   root = createRoot(host);
   await act(async () => root.render(h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q: "", year: "2026/2027" } }))));
   return host;
@@ -45,4 +47,15 @@ it("hides submitted works when the default says so, and a sort this list lacks f
   defaults.sort = "izmjena"; defaults.completed = false;
   const host = await page();
   expect(order(host)).toEqual(["Zadnji esej", "Prvi esej"]);
+});
+
+it("keeps an active revision in the due order with completed work hidden and links its earlier receipt", async () => {
+  defaults.sort = "rok"; defaults.completed = false;
+  vi.mocked(readReturns).mockResolvedValueOnce(new Map([["a3", {
+    createdAt: "2098-12-01T10:00:00Z", dueAt: "2099-01-15T10:00:00Z",
+  }]]));
+  const host = await page({ ...ready, submitted: new Map([["a3", { submittedAt: "2098-11-30T10:00:00Z", afterDeadline: false }]]) });
+  expect(order(host)).toEqual(["Zadnji esej", "Predani esej", "Prvi esej"]);
+  expect(host.querySelector('a[href="/aplikacija/student/radni-prostor/a3"]')?.textContent).toContain("Nastavi doradu");
+  expect(host.querySelector('a[href="/aplikacija/student/radni-prostor/a3/predaja/potvrda"]')?.textContent).toContain("Prethodna predaja");
 });

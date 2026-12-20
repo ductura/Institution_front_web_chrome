@@ -9,6 +9,7 @@ import { createApi, goToSignIn } from "../../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../../src/components/editor/EarlierDraft";
 import { appHref } from "../../../../../../../src/components/shell/nav";
 import { useHost } from "../../../context";
+import { useRegion } from "../../../settings/region/use-region";
 import type { StateRead, WithdrawCall } from "./contract";
 import { withdrawText as t } from "./messages.hr";
 import { opensOnArrival, readWithdrawalState, receiptFile, receiptLine, withdraw, withdrawView, type Note, type WithdrawContext } from "./model";
@@ -137,6 +138,7 @@ export default function WithdrawSubmission({ assignmentId, call = defaultCall, c
 }
 
 function Receipts({ receipts }: { receipts: readonly WithdrawalReceipt[] }) {
+  const region = useRegion("hr");
   if (receipts.length === 0) return null;
   return (
     <section aria-labelledby="withdraw-receipts-h">
@@ -144,7 +146,7 @@ function Receipts({ receipts }: { receipts: readonly WithdrawalReceipt[] }) {
       <ul>
         {receipts.map((receipt) => (
           <li key={receipt.withdrawalId} data-testid="withdrawal-receipt">
-            {receiptLine(receipt)}{" "}
+            {receiptLine(receipt, region)}{" "}
             <Button tone="quiet" aria-label={receipt.revision === null ? t.downloadForNoRevision : t.downloadFor.replace("{revision}", String(receipt.revision))}
               onClick={() => downloadReceipt(receipt)}>{t.download}</Button>
           </li>

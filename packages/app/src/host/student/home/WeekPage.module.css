@@ -28,7 +28,7 @@
 .item { display: grid; gap: 2px; min-width: 0; }
 .course { color: var(--ink-3); font-size: 12px; overflow-wrap: break-word; }
 .taskLink { color: var(--ink); font: 550 14px/1.35 var(--ff-ui); overflow-wrap: break-word; }
-.meta { display: flex; flex-wrap: wrap; gap: 0 12px; color: var(--ink-2); font-size: 13px; }
+.meta { color: var(--ink-2); font-size: 13px; }
 .stepLabel { display: flex; align-items: center; gap: 10px; min-block-size: 32px; font: 450 14px/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; overflow-wrap: break-word; }
 .stepLabel input { inline-size: 18px; block-size: 18px; flex: none; margin: 0; accent-color: var(--ink-2); }
 .stepLabel[data-done] span { color: var(--ink-3); text-decoration: line-through; }
@@ -39,3 +39,18 @@
 :global(html[data-look]) .hero h1 { font: 480 calc(clamp(1.875rem,4vw,3rem) * var(--appearance-zoom,1))/1.16 var(--ff-display); letter-spacing: -.03em; }
 .desk { grid-template-columns: minmax(0,1fr); }
 .desk .jump { justify-self: start; max-inline-size: 100%; min-block-size: 44px; white-space: normal; }
+
+.context { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-width: 0; }
+.context .meta a { display: inline-flex; min-block-size: 28px; align-items: center; }
+.meta, .when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; }
+.when:empty { display: none; }
+.instructionsToggle { background: none; border: 0; padding: 0; min-inline-size: 44px; min-block-size: 28px; font: inherit; color: var(--ink-2); text-decoration: underline; cursor: pointer; }
+.instructionsToggle:focus-visible, .meta a:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 2px; }
+.instructions { white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink-2); font: 400 14px/1.5 var(--ff-ui); }
+.instructions p { margin: 6px 0; }
+@media (max-width: 640px) {
+  .navBtn { min-block-size: 44px; padding-inline: 8px; }
+  .context .taskLink, .context .meta a, .instructionsToggle { display: flex; align-items: center; min-block-size: 44px; }
+  .meta { gap: 0 16px; }
+  .when { flex-basis: 100%; }
+}

@@ -76,3 +76,13 @@ describe("selectedRange (INT-26)", () => {
     expect(selectedRange(root, window.getSelection())).toEqual({ nodeId: ID, start: 17, end: 26 });
   });
 });
+
+it("selects just the text after adjacent labels through the last character, never a collapsed or reversed range", () => {
+  const root = mount('<span>Uvod</span><span data-atom="citation">(Autor)</span><sup data-atom="footnote">1</sup><mark>Kraj</mark>');
+  expect(selectInBlock(root, ID, 4, 8)).toBe(true);
+  expect(window.getSelection()?.toString()).toBe("Kraj");
+  for (const [start, end] of [[4, 4], [8, 8], [8, 4], [-1, 3], [4, 9], [0.5, 2]] as const) {
+    expect(selectInBlock(root, ID, start, end)).toBe(false);
+  }
+  expect(window.getSelection()?.toString()).toBe("Kraj");
+});

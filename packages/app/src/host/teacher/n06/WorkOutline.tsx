@@ -5,8 +5,8 @@ import type { OutlineEntry } from "./outline-model";
 import { workFrameMessages as text } from "./messages.hr";
 import styles from "./outline.module.css";
 
-function go(id: string): void {
-  const target = document.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`);
+export function goToHeading(root: Document | HTMLElement, id: string | null): void {
+  const target = id === null && root instanceof HTMLElement ? root : root.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id ?? "")}"]`);
   if (target === null) return;
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.scrollIntoView({ block: "start" });
@@ -21,7 +21,7 @@ export default function WorkOutline({ entries }: { entries: readonly OutlineEntr
       <ol>
         {entries.map((e) => (
           <li key={e.id} data-level={e.level}>
-            <button type="button" onClick={() => go(e.id)}>{e.text}</button>
+            <button type="button" onClick={() => goToHeading(document, e.id)}>{e.text}</button>
           </li>
         ))}
       </ol>

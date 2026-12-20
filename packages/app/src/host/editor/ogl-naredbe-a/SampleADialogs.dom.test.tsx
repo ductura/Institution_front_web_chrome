@@ -77,6 +77,44 @@ describe("Sample A dialogs", () => {
     editor.destroy();
   });
 
+  it("previews the next style and its shortcut without changing the text or selection", () => {
+    const editor = editorOf();
+    editor.commands.setTextSelection(2);
+    const before = editor.state;
+    mount(<StyleDialog editor={editor} onClose={() => undefined} />);
+    const group = document.body.querySelector(`[role="group"][aria-label="${sampleAHr.style.blocks}"]`)!;
+    const active = group.querySelector<HTMLButtonElement>('button[aria-current="true"]')!;
+    expect(active.textContent).toBe(sampleAHr.style.workTitle);
+    act(() => { active.focus(); });
+    act(() => { active.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+    expect(document.activeElement?.textContent).toBe(sampleAHr.style.chapter);
+    expect(document.activeElement?.getAttribute("aria-keyshortcuts")).toMatch(/Alt\+2$/u);
+    expect(bodyText()).toContain(sampleAHr.style.help.heading2);
+    expect(group.querySelector('[aria-current="true"]')).toBe(active);
+    expect(editor.state.doc.eq(before.doc)).toBe(true);
+    expect(editor.state.selection.eq(before.selection)).toBe(true);
+    editor.destroy();
+  });
+
+  it("does not claim a uniform style across a heading and a paragraph", () => {
+    const editor = editorOf();
+    editor.commands.setTextSelection({ from: 2, to: editor.state.doc.child(0).nodeSize + 2 });
+    mount(<StyleDialog editor={editor} onClose={() => undefined} />);
+    expect(document.body.querySelector('button[aria-current="true"]')).toBeNull();
+    editor.destroy();
+  });
+
+  it("never applies a style if the work becomes locked while the picker is open", () => {
+    const editor = editorOf();
+    const before = editor.state.doc;
+    mount(<StyleDialog editor={editor} onClose={() => undefined} />);
+    editor.setEditable(false);
+    const choice = [...document.body.querySelectorAll("button")].find((b) => b.textContent === sampleAHr.style.chapter)!;
+    act(() => choice.click());
+    expect(editor.state.doc.eq(before)).toBe(true);
+    editor.destroy();
+  });
+
   it("draws the Tekst group as the sample's card grid, without a note or a Zatvori button (ED-OGL-12)", () => {
     const editor = editorOf();
     const offered = ["marker", "link", "caseMenu"].map((name) => offerToolbarAction(name as "marker" | "link" | "caseMenu"));

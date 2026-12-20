@@ -421,7 +421,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
     await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
-    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (beside Predaja) hides the panels.
+    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (on the bar or in Vise) hides the panels.
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
@@ -430,7 +430,7 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     await expect(editor).toContainText("?");
     await clickBarTool(page, "comment", /^Komentar/u);
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
-    await bar.locator('button[data-tool="focus"]').click();
+    await clickBarTool(page, "focus", /^Fokus\b/u);
     await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
   });
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {
@@ -1034,6 +1034,13 @@ test("student workspace visual evidence and reading mode", async ({ page }) => {
     await page.setViewportSize({ width, height });
     if (width === 390) await expect(page.locator('[data-student-dock=""]')).toBeVisible();
     await page.evaluate(async () => { await document.fonts.ready; });
+    // Resizing changes the sheet before the pagination pass updates its gaps.
+    // Wait for that pass before positioning the page for either screenshot.
+    await expect.poll(() => editor.evaluate((el) => {
+      const sheet = el.closest("article");
+      return sheet !== null && sheet.clientWidth > 0 &&
+        sheet.style.getPropertyValue("--pg-w") === `${sheet.clientWidth}px`;
+    })).toBe(true);
     await page.locator("main:has(> .sheet)").evaluate(el => el.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: `test-results/student-editor-preview/naslov-${width}.jpg`, quality: 95, animations: "disabled", caret: "hide" });
     const paragraph = editor.getByText("Kako zajednički vrt", { exact: false }).last();

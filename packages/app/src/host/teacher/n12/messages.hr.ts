@@ -47,4 +47,10 @@ export const n12Messages = {
   additionError: "Spremanje dopune nije potvrđeno. Prije ponovnog pokušaja provjerite zapis.",
   saving: "Spremam…",
   allRecords: "Svi zapisi",
+  // The sample's window (review.js `consultation`).
+  addMinutes: "Dodaj zapisnik",
+  minutesTitle: "Zapisnik konzultacija",
+  minutesAgreement: "Dogovorene izmjene",
+  minutesHint: "Sažmi dogovor…",
+  shareMinutes: "Podijeli zapisnik",
 } as const;

@@ -87,6 +87,32 @@ export function correctedIds(entries: readonly Entry[]): ReadonlySet<string> {
   return new Set(entries.flatMap((e) => (e.correctsEntryId === null ? [] : [e.correctsEntryId])));
 }
 
+/** The calendar day before an ISO date ("2026-03-01" → "2026-02-28"), or null for something that is not a date. */
+export function dayBefore(date: string): string | null {
+  if (!isIsoDate(date)) return null;
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The entry "Preuzmi jučerašnji unos" copies: the last one written for yesterday's date that no newer entry
+ * has corrected (a correction is the current version of its original). Null when yesterday has none or lies
+ * outside the period of the practice.
+ */
+export function yesterdaysEntry(entries: readonly Entry[], placement: Pick<Placement, "startsOn" | "endsOn">, today: string): Entry | null {
+  const yesterday = dayBefore(today);
+  if (yesterday === null || yesterday < placement.startsOn || yesterday > placement.endsOn) return null;
+  const corrected = correctedIds(entries);
+  const day = groupByDate(entries).find((d) => d.date === yesterday)?.entries.filter((e) => !corrected.has(e.entryId)) ?? [];
+  return day[day.length - 1] ?? null;
+}
+
+/** The draft a copy fills in: the hours and text of the copied entry on the newest date a new entry may carry. Nothing is saved by it. */
+export function copiedDraft(entry: Pick<Entry, "hours" | "text">, placement: Pick<Placement, "endsOn">, today: string): Draft {
+  return { date: lastEntryDate(placement, today), hours: String(entry.hours).replace(".", ","), text: entry.text };
+}
+
 /** Signatures newest first; the order of the server is not trusted. */
 export const signoffsNewestFirst = (signoffs: readonly Signoff[]): readonly Signoff[] =>
   [...signoffs].sort((a, b) => b.signedAt.localeCompare(a.signedAt) || b.signoffId.localeCompare(a.signoffId));

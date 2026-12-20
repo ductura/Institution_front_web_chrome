@@ -1,0 +1,21 @@
+.field { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.help {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.help strong { color: var(--text); font-weight: 600; }
+.help kbd { font: inherit; color: var(--muted); white-space: nowrap; }
+:global([data-editor-look]) .choices button[aria-current="true"] {
+  background: var(--exercise-field);
+  box-shadow: inset 3px 0 var(--text);
+}
+:global([data-editor-look]) .choices button[aria-current="true"] b { font-weight: 700; }
+@media (forced-colors: active) {
+  .choices button[aria-current="true"] b { text-decoration: underline; }
+}

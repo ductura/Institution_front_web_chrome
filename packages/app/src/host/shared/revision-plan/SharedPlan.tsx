@@ -38,6 +38,8 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
   hidden: boolean; expand: boolean; context?: ReactNode | ((shown: boolean) => ReactNode); draftKey: string; owner: string | null; item: Item; role: Role; busy: boolean; readOnly: boolean; save: (step: Step) => Promise<boolean>;
 }) {
   const [shown, setShown] = useState(false);
+  const [history, setHistory] = useState(false);
+  const older = Math.max(0, item.steps.length - 2);
   const last = item.steps.at(-1);
   const waiting = last?.kind === "response";
   const accepted = last?.state === "accepted";
@@ -60,7 +62,9 @@ function ItemReview({ hidden, expand, draftKey, owner, item, role, busy, readOnl
       <span className={s.instruction}><strong>{item.text}</strong><small>{status}</small></span>
     </summary>
     {typeof context === "function" ? context(shown && !hidden) : context}
-    {item.steps.map(step => <p key={step.seq}>
+    {older > 0 && <button type="button" className={s.history} data-bare="" aria-expanded={history}
+      onClick={() => setHistory(!history)}>{history ? "Sakrij ranije korake" : `Raniji koraci (${older})`}</button>}
+    {item.steps.slice(history ? 0 : older).map(step => <p key={step.seq} data-step={step.kind}>
       <b>{role === "teacher" && step.kind === "response" && "Odgovor studenta, "}{step.state === "returned" ? "Vraćeno na doradu" : labels[step.state]}</b>
       {step.text && <><br />{step.text}</>}
     </p>)}

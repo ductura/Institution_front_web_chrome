@@ -161,6 +161,18 @@ label.title { cursor: pointer; }
 /* No dot before the course (Daniel 13. 12.: točke nigdje). */
 .eyebrow { display: inline-flex; align-items: center; }
 .due { font-variant-numeric: tabular-nums; }
+.previousReceipt {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ink-2);
+  font-size: .875rem;
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+}
+.previousReceipt:hover { color: var(--ink); }
+@media (pointer: coarse) { .previousReceipt { min-height: 44px; } }
 .when [data-tone="near"] { color: var(--gold); }
 .when [data-tone="late"] { color: var(--error); font-weight: 600; }
 .when [data-tone="first"] { color: var(--ink-2); }
@@ -203,8 +215,12 @@ label.title { cursor: pointer; }
 @media (hover: hover) { .open:hover { translate: 0 -1px; } }
 .open:active { translate: none; }
 
-.details { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px 4px 4px 70px; animation: unfold 0.32s var(--ease) both; }
+.details { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 12px; padding: 12px 4px 4px 70px; animation: unfold 0.32s var(--ease) both; }
 @keyframes unfold { from { opacity: 0; transform: translateY(-6px); } }
+.instructionBlock { display: grid; gap: 8px; min-width: 0; }
+.instructionBlock:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }
+.retryLine { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.revisionDue { margin: 0; font: 550 .9375rem/1.45 var(--ff-ui); color: var(--ink); overflow-wrap: anywhere; }
 .instructions { margin: 0; max-inline-size: 68ch; font: 400 var(--fs-md)/1.6 var(--ff-display); color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .dnote { margin: 0; font-size: 13px; color: var(--ink-2); }
 
@@ -333,6 +349,10 @@ label.title { cursor: pointer; }
 
 /* Keep the step text clear of the native date picker on narrow task cards. */
 @container (max-width: 505px) {
+  .details .instructions { font-size: max(16px, 1rem); }
+  .details .dnote { font-size: .9375rem; overflow-wrap: anywhere; }
+  .details .planLink, .details .planAct { min-block-size: 44px; }
+  .details .planBox { min-width: 0; grid-template-columns: minmax(0, 1fr); }
   .step {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 44px;

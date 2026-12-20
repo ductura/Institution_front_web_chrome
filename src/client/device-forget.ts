@@ -48,11 +48,15 @@ export const PERSONAL_NOTES: readonly string[] = [
   "ductura.writing-session-log:",
   // FUN-MOJ-PLAN: the student's own steps per task (packages/app/src/host/student/home/plan.ts, PLAN_KEY_PREFIX).
   "ductura.plan.v1:",
+  // STE-ZAD-2: the tasks shown and the own order of Moji zadaci (packages/app/src/host/student/home/desk-extras.ts).
+  "ductura.tasks.v1:",
   // IDE-F3-WEB-RUBRIKA-SAMOPROVJERA: the student's own rubric self-check marks per work
   // (packages/app/src/host/student/rubric/self-check.ts, selfCheckKey).
   "ductura.rubric-self.v1:",
   // POST-WEB-OSOBNO-PORT: the copy of the person's server settings (PERSONAL_CACHE_KEY above).
   "ductura.personal-settings.v1",
+  // STE-NAS-1: the last place in each work and the counts when the student left (host/student/work/resume/store.ts).
+  "ductura.resume.",
 ];
 
 /**

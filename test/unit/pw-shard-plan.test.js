@@ -246,3 +246,11 @@ test('the real table spreads the sixteen shards evenly, every listed test on exa
   const unknown = listed.filter((f) => table[f] === undefined);
   assert.ok(unknown.length <= listed.length / 5, `refresh pw-shard-timings.json, unmeasured: ${unknown.join(', ')}`);
 });
+
+test('unmeasured files share the uncertainty without overloading an already slow shard', () => {
+  const listed = ['a', 'b', 'c', 'y', 'z'];
+  const unknownCounts = (a) => plan(listed, { a, y: 500, z: 500 }, 2)
+    .map((s) => s.filter((f) => f === 'b' || f === 'c').length);
+  assert.deepEqual(unknownCounts(700), [1, 1]);
+  assert.deepEqual(unknownCounts(3500), [0, 2]);
+});
