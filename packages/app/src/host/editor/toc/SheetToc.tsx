@@ -142,9 +142,14 @@ const NO_PAGES: PageOf = () => null;
 export function pageOfBreaks(drawn: Drawn | undefined): PageOf {
   if (!drawn || drawn.pages === 0) return NO_PAGES;
   return (pos) => {
-    let page = 1;
-    for (const b of drawn.breaks) { if (b.pos <= pos) page = b.page; else break; }
-    return labelOf(drawn, page);
+    let low = 0;
+    let high = drawn.breaks.length;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (drawn.breaks[mid]!.pos <= pos) low = mid + 1;
+      else high = mid;
+    }
+    return labelOf(drawn, low === 0 ? 1 : drawn.breaks[low - 1]!.page);
   };
 }
 
@@ -227,10 +232,10 @@ function jumpToLiterature() {
  * (Daniel 7. 12.): no frame, caption or note, the sheet's own type, each line ending in a dot leader and its page
  * number when the sheet is paged.
  */
-export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, headingAt = () => undefined, band }: {
+export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = () => {}, pageOf = NO_PAGES, itemPage = pageOf, headingAt = () => undefined, band }: {
   band?: Drawn;
   lines: readonly SheetTocLine[]; onSelect: (key: string) => void; prikazi?: SheetTocPrikazi; onJump?: (pos: number) => void;
-  pageOf?: PageOf; headingAt?: (key: string) => number | undefined;
+  pageOf?: PageOf; itemPage?: PageOf; headingAt?: (key: string) => number | undefined;
 }) {
   const pageOfKey = (key: string) => { const pos = headingAt(key); return pos === undefined ? null : pageOf(pos); };
   return (
@@ -251,9 +256,9 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
         </ol>
       )}
       <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{bibliographyLinkLabel(lines)}</span></TocLine>
-      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={pageOf} />
-      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={pageOf} />
-      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={pageOf} />
+      <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={itemPage} />
+      <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={itemPage} />
+      <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={itemPage} />
     </nav>
     {/* The contents is a page of its own on the paged sheet; the gap after it is drawn only there. */}
     <PageBand label={String(band?.toc ?? "")} align={band?.align} />
@@ -274,6 +279,7 @@ export function SheetToc({ editor, scope, documentId }: { editor: TocEditor | nu
     if (!editor || editor.isDestroyed) return;
     editor.chain().setNodeSelection(Math.min(placeOf(pos), editor.state.doc.content.size)).scrollIntoView().focus().run();
   };
-  return <SheetTocBox band={band} lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
+  // Pagination may finish before the delayed list refresh. Use the same mapped position as a jump.
+  return <SheetTocBox itemPage={(pos) => pageOf(placeOf(pos))} band={band} lines={toc.entries} prikazi={prikazi} onJump={jump} pageOf={pageOf} headingAt={(k) => headings.get(k)}
     onSelect={(heading) => { if (editor) goToHeading(editor, heading); }} />;
 }

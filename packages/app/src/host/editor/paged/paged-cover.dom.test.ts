@@ -2,7 +2,8 @@
 // (study, place, date), not the general values. Invented data.
 import { describe, expect, it } from "vitest";
 
-import { pagedCover, reflowsOnPhone, zoomAnchor } from "./PagedSheet";
+import { derivePageFormat } from "@/components/editor/pages/page-format";
+import { pagedCover, reflowsOnPhone, sheetLabels, zoomAnchor } from "./PagedSheet";
 
 describe("reflowsOnPhone", () => {
   it("reflows the text without pages up to the phone width and keeps the pages above it", () => {
@@ -93,5 +94,18 @@ describe("zoomAnchor", () => {
     view.composing = false;
     port.scrollTop = 0;
     expect(capture()).toBeUndefined();
+  });
+});
+
+
+describe("sheetLabels", () => {
+  it("counts the hidden A4 cover on phones only if the faculty counts all pages", () => {
+    const format = derivePageFormat({ facts: ["Sve se stranice numeriraju."] });
+    expect(sheetLabels("a4", format, 2, undefined, true)).toEqual({ toc: 2, labels: [3, 4] });
+    expect(sheetLabels("a4", format, 2, undefined, false)).toEqual({ toc: null, labels: [2, 3] });
+    expect(sheetLabels("paper", format, 2, undefined, true)).toEqual({ toc: 1, labels: [2, 3] });
+    expect(sheetLabels("a4", derivePageFormat(), 2, undefined, true)).toEqual({ toc: null, labels: [1, 2] });
+    const intro = { ...format, numberStart: "intro" as const, romanFront: true };
+    expect(sheetLabels("a4", intro, 3, 2, true)).toEqual({ toc: "I", labels: ["II", 1, 2] });
   });
 });
