@@ -1,9 +1,9 @@
 /* Keep the card text legible over the tinted course surface. */
-:global(html[data-theme="light"]) .summary li[data-slot] {
+.summary li[data-slot] {
   --ink-3: var(--ink);
   background: var(--raised);
 }
-:global(html[data-theme="light"]) .summary li[data-slot] a {
+.summary li[data-slot] a {
   color: var(--ink);
   text-decoration: underline;
 }
