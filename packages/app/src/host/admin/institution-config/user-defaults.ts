@@ -29,6 +29,8 @@ export type UserDefaultRow = {
   options: readonly string[] | null;
   min: number | null;
   max: number | null;
+  /** The range the institution already set on this row; saving sends it back unchanged, never clears it. */
+  range: { min: number | null; max: number | null };
   ownValues: OwnCount;
 };
 
@@ -36,6 +38,10 @@ export type UserDefaultsRead = { kind: "ready"; rows: readonly UserDefaultRow[] 
 
 const none = { params: undefined, body: undefined } as const;
 const isLocked = (bound: unknown): boolean => typeof bound === "object" && bound !== null && "locked" in bound;
+const rangeOf = (bound: unknown): UserDefaultRow["range"] => {
+  const b = (typeof bound === "object" && bound !== null ? bound : {}) as { min?: number; max?: number };
+  return { min: b.min ?? null, max: b.max ?? null };
+};
 
 /** Only keys a user can set for themselves have a start value to choose. */
 export const isPersonalKey = (entry: CatalogueKey): boolean => entry.levels.includes("personal") && entry.levels.includes(LEVEL);
@@ -53,6 +59,7 @@ export function buildRows(catalogue: Catalogue, level: LevelValues): UserDefault
       options: entry.values ?? null,
       min: entry.min ?? null,
       max: entry.max ?? null,
+      range: rangeOf(row?.bound),
       ownValues: { kind: "unavailable" },
     };
   });
@@ -85,11 +92,12 @@ export type SaveDefaultResult = { kind: "saved"; changed: boolean } | { kind: "i
 export async function saveUserDefault(row: UserDefaultRow, value: DefaultValue | null, locked: boolean, options?: ApiOptions): Promise<SaveDefaultResult> {
   if (!checkDefault(row, value) || (locked && value === null)) return { kind: "invalid" };
   try {
-    const result = await createApi(options)(SAVE, { params: undefined, query: undefined, body: { level: LEVEL, course: null, key: row.key, value, locked, min: null, max: null } });
+    const result = await createApi(options)(SAVE, { params: undefined, query: undefined, body: { level: LEVEL, course: null, key: row.key, value, locked, min: row.range.min, max: row.range.max } });
     if (result.ok) return { kind: "saved", changed: result.body.changed };
     if (result.status === 404) return { kind: "denied" };
     if (result.status === 409) return { kind: "bound" };
     if (result.status === 422) return { kind: "invalid" };
+    // 403 here is the mutation guard (origin), not a refusal of the level: shown as "unavailable", like the operator page.
   } catch {
     return { kind: "unavailable" };
   }

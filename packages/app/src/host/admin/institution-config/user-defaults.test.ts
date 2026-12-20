@@ -8,7 +8,7 @@ const catalogue = { keys: [entry("reading.font_size", "integer", ["personal", "i
 const stamp = "2026-12-01T10:00:00.000Z";
 const level = { level: "institution", course: null, inherited: [], values: [{ key: "sound.on", value: true, bound: { locked: true }, updatedAt: stamp }] };
 const err = (status: number) => Response.json({ error: "x", code: "x", messageKey: "errors.x", status }, { status });
-const rowOf = (over: Partial<UserDefaultRow> = {}): UserDefaultRow => ({ key: "reading.font_size", kind: "integer", group: null, builtIn: 1, value: null, locked: false, options: null, min: 1, max: 5, ownValues: { kind: "unavailable" }, ...over });
+const rowOf = (over: Partial<UserDefaultRow> = {}): UserDefaultRow => ({ key: "reading.font_size", kind: "integer", group: null, builtIn: 1, value: null, locked: false, options: null, min: 1, max: 5, range: { min: null, max: null }, ownValues: { kind: "unavailable" }, ...over });
 
 describe("zadane postavke korisnika: čitanje", () => {
   it("pokazuje samo osobne ključeve, s početnom vrijednošću i zaključanošću", () => {
@@ -45,6 +45,16 @@ describe("zadane postavke korisnika: spremanje", () => {
     expect(checkDefault(rowOf({ kind: "boolean" }), "da")).toBe(false);
     expect(checkDefault(rowOf({ kind: "enum", options: ["a"] }), "b")).toBe(false);
     expect(checkDefault(rowOf(), null)).toBe(true);
+  });
+  it("čita raspon retka ustanove i šalje ga natrag nepromijenjen", async () => {
+    const ranged = { ...level, values: [{ key: "reading.font_size", value: 3, bound: { min: 2, max: 4 }, updatedAt: stamp }] };
+    const row = buildRows(catalogue as never, ranged as never).find((r) => r.key === "reading.font_size")!;
+    expect(row).toMatchObject({ locked: false, range: { min: 2, max: 4 } });
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ key: row.key, value: 3, bound: { min: 2, max: 4 }, changed: false }));
+    await saveUserDefault(row, 3, false, { baseUrl, fetchImpl });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]![1]!.body))).toMatchObject({ min: 2, max: 4, locked: false });
+    await saveUserDefault(row, null, false, { baseUrl, fetchImpl });
+    expect(JSON.parse(String(fetchImpl.mock.calls[1]![1]!.body))).toMatchObject({ value: null, min: 2, max: 4 });
   });
   it("šalje razinu ustanove s vrijednošću i zaključavanjem", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({ key: "reading.font_size", value: 3, bound: { locked: true }, changed: true }));
