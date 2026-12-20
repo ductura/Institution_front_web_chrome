@@ -97,10 +97,22 @@ export function plan(files, timings, count, tests = {}) {
   const expected = units.map(([u]) => u).sort();
   const load = Array.from({ length: count }, () => 0);
   const shards = Array.from({ length: count }, () => []);
+  const estimates = Array.from({ length: count }, () => 0);
   units.sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   for (const [unit, cost] of units) {
     let best = 0;
     for (let i = 1; i < count; i++) if (load[i] < load[best]) best = i;
+    // Spread the risk of unmeasured specs across comparable shards. A shard
+    // already more than one estimate ahead is never a candidate.
+    if (!valid(timings[unit.split(SEP)[0]])) {
+      const ceiling = load[best] + cost;
+      for (let i = 0; i < count; i++) {
+        if (load[i] > ceiling) continue;
+        if (estimates[i] < estimates[best] ||
+            (estimates[i] === estimates[best] && load[i] < load[best])) best = i;
+      }
+      estimates[best] += cost;
+    }
     shards[best].push(unit);
     load[best] += cost;
   }
