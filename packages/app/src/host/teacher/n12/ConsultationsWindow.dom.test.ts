@@ -35,7 +35,7 @@ describe("ConsultationsLink", () => {
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    await act(async () => { root?.render(h(ConsultationsLink, { href: HREF, documentId: "izmisljeni-rad-0001" }, "Konzultacije")); });
+    await act(async () => { root?.render(h(ConsultationsLink, { href: HREF, documentId: "izmisljeni-rad-0001", children: "Konzultacije" })); });
   };
   const link = () => host.querySelector("a")!;
   const click = async (el: Element | undefined, init: MouseEventInit = {}) => {
