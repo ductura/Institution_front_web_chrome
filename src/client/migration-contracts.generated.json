@@ -39125,6 +39125,10 @@
         "comment"
       ],
       "properties": {
+        "expectedSubmissionId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        },
         "comment": {
           "minLength": 1,
           "maxLength": 2000,

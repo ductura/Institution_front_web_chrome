@@ -55,7 +55,7 @@ export function changesText(n: number): string {
 /** Port of the two actions the contract extract does not carry yet; `null` means unavailable. */
 export type RevisionPort = {
   send: ((body: { action: "send"; documentId: string; message: string }) => Promise<number | null>) | null;
-  returnForRevision: ((body: { action: "return"; documentId: string; instruction: string; dueAt: string | null }) => Promise<number | null>) | null;
+  returnForRevision: ((body: { action: "return"; expectedSubmissionId: string; documentId: string; instruction: string; dueAt: string | null }) => Promise<number | null>) | null;
 };
 
 /**
@@ -64,5 +64,5 @@ export type RevisionPort = {
  */
 export const LIVE_PORT: RevisionPort = {
   send: ({ documentId, message }) => sendRevisionStatus(documentId, message),
-  returnForRevision: ({ documentId, instruction, dueAt }) => returnStatus(documentId, instruction, dueAt),
+  returnForRevision: ({ documentId, instruction, dueAt, expectedSubmissionId }) => returnStatus(documentId, instruction, dueAt, expectedSubmissionId),
 };

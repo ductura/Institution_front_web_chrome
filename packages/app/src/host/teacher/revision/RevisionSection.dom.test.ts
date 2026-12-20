@@ -299,3 +299,70 @@ describe("Reviewing the student's revision", () => {
     expect(port.accept).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("returning the displayed submission", () => {
+  const first = "00000000-0000-4000-8000-000000000022";
+  const second = "00000000-0000-4000-8000-000000000023";
+  const due = "2099-12-01";
+  async function setup(outcome: ActionOutcome) {
+    const { port } = portWith(() => [], async () => "ok");
+    const create = vi.fn(async () => outcome);
+    port.create = create;
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const current = () => true;
+    const slots = (s: RevisionSlots) => h(Fragment, null, s.action, s.banner, s.dialog,
+      h("button", { onClick: () => s.prepare?.({ instruction: INSTRUCTION, due }) }, "Plan"));
+    const render = async (id: string, visibleSubmissionId: string | null = id) => {
+      await act(async () => root!.render(h(RevisionSection, {
+        documentId: "d1", current, port, children: slots, visibleSubmissionId,
+        liveFacts: { assignmentId: "a1", studentName: null, previousId: null, nextId: null, state: "predano",
+          receipt: { submissionId: id, version: 3, record: "continuous", afterDeadline: false, dueAt: "", submittedAt: "" } },
+      })));
+    };
+    return { render, create };
+  }
+
+  it("binds a plan to its original receipt and keeps the instruction after a conflict", async () => {
+    const { render, create } = await setup("conflict");
+    await render(first);
+    await click("Plan");
+    await click(t.send);
+    expect(create).toHaveBeenCalledExactlyOnceWith("d1", {
+      instruction: INSTRUCTION, dueAt: "2099-12-01T22:59:00.000Z", expectedSubmissionId: first,
+    });
+    expect(dialog()?.textContent).toContain(t.receiptChanged);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(button(t.send)?.disabled).toBe(true);
+    await click(t.send);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(host!.textContent).not.toContain(t.sent);
+  });
+
+  it("never retargets the open request even when the new submission has the same revision", async () => {
+    const { render, create } = await setup("ok");
+    await render(first);
+    await click("Plan");
+    expect(button(t.send)?.disabled).toBe(false);
+    await render(second);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(button(t.send)?.disabled).toBe(true);
+    await click(t.send);
+    expect(create).not.toHaveBeenCalled();
+    await click(t.cancel);
+    await click("Plan");
+    await click(t.send);
+    expect(create).toHaveBeenCalledExactlyOnceWith("d1", expect.objectContaining({ expectedSubmissionId: second }));
+    expect(dialog()).toBeNull();
+  });
+
+  it("blocks an unconfirmed target instead of binding a later receipt silently", async () => {
+    const { render, create } = await setup("ok");
+    await render(first, null);
+    await click(t.ask);
+    expect(button(t.send)?.disabled).toBe(true);
+    await render(first);
+    expect(button(t.send)?.disabled).toBe(true);
+    expect(create).not.toHaveBeenCalled();
+  });
+});

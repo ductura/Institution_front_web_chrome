@@ -33,7 +33,7 @@ export const revisionMessages = {
   unavailable: "Zahtjev za doradu trenutačno nije moguće učitati.",
   retry: "Pokušaj ponovno",
   stale: "Osvježavanje dorade nije uspjelo. Prikazano je posljednje učitano stanje.",
-  // The contract's create has no deadline field and needs a text anchor (PITANJE on Ductus#2052): until it does, sending says so.
+  receiptChanged: "Predaju nije moguće potvrditi. Kopirajte uputu i provjerite posljednju predaju prije novog zahtjeva.",
   sendUnavailable: "Slanje zahtjeva za doradu trenutačno nije dostupno.",
   stateTitle: (state: string) => `Zahtjev za doradu, ${state}`,
   stateHead: (state: string, at: string) => `Zahtjev za doradu, ${state}, zatražen ${at}`,

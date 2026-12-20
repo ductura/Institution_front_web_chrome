@@ -111,7 +111,9 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
       : <a href={appHref(base, href)} rel={rel} className="btn secondary">{label}</a>;
   };
   return (
-    <RevisionSection liveFacts={facts} documentId={documentId} current={current} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
+    <RevisionSection liveFacts={facts} documentId={documentId} current={current}
+      visibleSubmissionId={!stale && liveSubmitted && submitted && slots.studioEdition === submitted.version
+        ? submitted.submissionId ?? null : null} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => {
         const details = (
           <section className={`panel ${styles.head}`}>
