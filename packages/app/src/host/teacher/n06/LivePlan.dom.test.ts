@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import LiveShell from "./LiveShell";
 
 vi.mock("../../context", () => ({ useHost: () => ({ base: "" }) }));
-vi.mock("./StudioWorkspace", () => ({ default: () => null }));
+vi.mock("./StudioWorkspace", () => ({ default: ({ visible, onTools }: { visible: boolean; onTools: () => void }) => visible ? h("button", { onClick: onTools }, "Otvori alate") : null }));
 vi.mock("../../editor/shell/ShellView", () => ({ ShellView: ({ children }: { children: ReactNode }) => children }));
 vi.mock("@/components/editor/layout-prefs/LeftPanel", () => ({ LeftPanel: () => null }));
 vi.mock("../../editor/toolbar/EditorToolbarHost", () => ({ EditorToolbarHost: () => null }));
@@ -89,5 +89,27 @@ it.each([390, 1440])("keeps live review read-only and opens the comment form fro
   act(() => tools.querySelector<HTMLButtonElement>('[aria-label="Dodaj komentar"]')!.click());
   await frame();
   expect(receive).toHaveBeenCalledWith("new");
+  expect(document.querySelector('#right-tab-comments[aria-selected="true"]')).not.toBeNull();
+});
+
+it.each([390, 1440])("opens live Studio destinations including hidden panels at %i px", async width => {
+  mount(width);
+  const choose = (label: RegExp) => {
+    click(/^Studio$/);
+    click(/^Otvori alate$/);
+    click(label);
+  };
+  choose(/^Pronađi u radu/);
+  expect(document.querySelector('dialog input[aria-label="Traži u tekstu"]')).not.toBeNull();
+  act(() => document.querySelector<HTMLButtonElement>("dialog header button")!.click());
+  choose(/^Prikaz$/);
+  expect(document.querySelector("dialog h2")?.textContent).toBe("Prikaz rada");
+  click(/^Gotovo$/);
+  choose(/^Čitaj naglas/);
+  await frame();
+  expect(document.querySelector("dialog h2")?.textContent).toBe("Čitanje naglas");
+  act(() => document.querySelector<HTMLButtonElement>("dialog header button")!.click());
+  choose(/^Komentari i prijedlozi/);
+  await frame();
   expect(document.querySelector('#right-tab-comments[aria-selected="true"]')).not.toBeNull();
 });

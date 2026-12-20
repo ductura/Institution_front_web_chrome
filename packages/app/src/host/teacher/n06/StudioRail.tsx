@@ -59,7 +59,7 @@ function useBlocks(manuscript: RailProps["manuscript"]) {
   return blocks;
 }
 
-function SearchDialog({ blocks, outline, jump, close, version }: {
+export function SearchDialog({ blocks, outline, jump, close, version }: {
   version?: number;
   blocks: ReadonlyMap<string, Element>; outline: readonly OutlineEntry[]; jump: (id: string) => void; close: () => void;
 }) {
