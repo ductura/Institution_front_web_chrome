@@ -23,7 +23,7 @@
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab:hover { background: none; color: var(--ink); }
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"] { color: var(--accent); }
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab[aria-selected="true"]::after {
-  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 2px; border-radius: 4px; background: var(--accent);
 }
 /* Round 3: the count is a small badge on the icon, so the word stays "Mentor" as in the package. */
 :root[data-editor-look] [data-panel-scroll] .right-tabs__tab .panel-tabs__count {
@@ -63,15 +63,15 @@
 }
 
 /* Filters. */
-:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; flex-wrap: wrap; gap: 0 19px; margin: 14px 0; border-block-end: 1px solid var(--rule-2); }
+:root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { display: flex; gap: 4px; overflow-x: auto; margin: 8px 0; border-block-end: 1px solid var(--rule-2); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter {
-  position: relative; display: flex; align-items: center; gap: 5px; block-size: auto; min-block-size: 0; padding: 8px 0 11px; border: 0; border-radius: 0;
+  position: relative; display: flex; align-items: center; gap: 5px; justify-content: center; white-space: nowrap; flex: 1 0 auto; min-block-size: 44px; padding: 0; border: 0; border-radius: 0;
   background: none; color: var(--ink-2); font: 500 .86rem var(--ff-ui);
 }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter:hover,
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"] { background: none; color: var(--accent); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab__filter[aria-pressed="true"]::after {
-  content: ""; position: absolute; inset-inline: 0; inset-block-end: -1px; block-size: 2px; border-radius: 4px; background: var(--accent);
+  content: ""; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 2px; border-radius: 4px; background: var(--accent);
 }
 
 /* The filter shows or hides cards by the state the card reports (data-resolved). */
@@ -174,7 +174,7 @@
 @media (max-width: 1200px) {
   :root[data-editor-look] [data-panel-scroll] .right-tabs { --mentor-pad: 13px; }
   :root[data-editor-look] [data-panel-scroll] .right-tabs__list { padding-inline: 10px; }
-  :root[data-editor-look] [data-panel-scroll] .mentor-tab__filters { column-gap: 13px; }
+
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__person { gap: 9px; }
   :root[data-editor-look] [data-panel-scroll] .mentor-tab__threads [data-cid] [class*="actions"] { gap: 10px; }
 }

@@ -9,6 +9,7 @@ import type ContractVectors from "../../../src/client/migration-contract-vectors
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { REVISION_ZERO_JCS } from "../../editor-core/src/document/document/revision-zero";
 import { mentorWorkHr } from "../../../src/components/editor/mentor/work-state/messages.hr";
+import { consultationHr as printText } from "../../../src/components/teacher/comments/messages.hr";
 import { messagesHr as t } from "../../../src/lib/i18n/messages.hr";
 import { n07Messages } from "../src/host/teacher/n07/messages.hr";
 import { preSubmitMessages } from "../src/host/teacher/pre-submit/messages.hr";
@@ -1433,6 +1434,42 @@ test("a submitted defence keeps the warning and prepares a comment from the teac
 
 test.describe("Touch navigation", () => {
   test.use({ hasTouch: true, isMobile: true });
+  test("mobile comment tools keep print, keyboard focus and the mentor drawer separate", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const { seen } = await fakeServer(page);
+    await page.goto(work);
+    await page.getByRole("button", { name: "Komentari 0", exact: true }).tap();
+    const panel = page.getByRole("region", { name: comments.title, exact: true });
+    await expect(panel.getByText(comments.empty)).toBeVisible();
+    const toggle = panel.getByRole("button", { name: comments.tools, exact: true });
+    const print = panel.getByRole("button", { name: printText.title, exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(print).toBeHidden();
+    await toggle.tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(panel.getByRole("button", { name: t.comments.refresh })).toBeVisible();
+    await expect(panel.locator("[data-comment-tools]")).toBeInViewport();
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await print.tap();
+    const preview = page.getByRole("dialog", { name: printText.title, exact: true });
+    await expect(preview.getByText(printText.empty)).toBeVisible();
+    await expect(preview.getByRole("heading")).toBeInViewport();
+    expect(await preview.evaluate(dialog => {
+      const box = dialog.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - window.innerWidth / 2);
+    })).toBeLessThanOrEqual(1);
+    await expect(preview.getByRole("button", { name: printText.print, exact: true })).toBeDisabled();
+    expect(await preview.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await expect(print).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toBeFocused();
+    await expect(panel.locator("[data-new-comment]")).toBeVisible();
+    expect(seen).not.toContain("/api/v1/comments/create");
+  });
+
   test("mentor on a phone switches views without changing roles and opens replay for the selected paragraph", async ({ page }) => {
     const { seen } = await fakeServer(page);
     await page.setViewportSize({ width: 390, height: 844 });

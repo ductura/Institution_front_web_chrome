@@ -463,15 +463,14 @@ function ConsultationPrint({ placed, nodeOrder, current }: {
         setStatus("");
         setOpen(true);
       }}>{tp.title}</Button>
-      <Dialog open={open} title={tp.title} error={error} onClose={() => setOpen(false)} actions={
+      <Dialog sheet closeLabel={tp.close} open={open} title={tp.title} error={error} onClose={() => setOpen(false)} actions={
         <>
           <Button tone="quiet" disabled={entries.length === 0} onClick={() => void copy()}>{tp.copy}</Button>
-          <Button tone="quiet" disabled={entries.length === 0} onClick={print}>{tp.print}</Button>
-          <Button onClick={() => setOpen(false)}>{tp.close}</Button>
+          <Button disabled={entries.length === 0} onClick={print}>{tp.print}</Button>
         </>
       }>
         {entries.length === 0 ? <p>{tp.empty}</p> : (
-          <ol>
+          <ol className={studio.printList}>
             {entries.map((entry) => (
               <li key={entry.id} className={printStyles.entry}>
                 <strong>{entry.label}</strong>
@@ -530,6 +529,13 @@ export default function TeacherCommentsPanel({
   }, [nodeOrder]);
   const [toast, setToast] = useState("");
   const [along, setAlong] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsId = useId();
+  const showRetry = !toolsOpen && (outcome?.stale || outcome?.kind !== "ok");
+  const toolsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (toolsOpen) toolsButton.current?.parentElement?.scrollIntoView?.({ block: "nearest" });
+  }, [toolsOpen]);
   const panel = useRef<HTMLElement>(null);
   const [filter, setFilter] = useState<keyof typeof t.filters>("open");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -625,7 +631,7 @@ export default function TeacherCommentsPanel({
   </>;
 
   return (
-    <section ref={panel} data-studio-comments="" className={studio.panel} aria-label={t.title}>
+    <section ref={panel} data-studio-comments="" data-ogl="" className={studio.panel} aria-label={t.title}>
       <div className={studio.top}>
         <div className={studio.head}>
           <h2>{c.title}</h2>
@@ -652,21 +658,40 @@ export default function TeacherCommentsPanel({
             onDone={(created) => { onDraftDone(); done(created); }} />}
         </>}
         {list}
-        <p className={styles.muted}>{t.note}</p>
-        {!readOnly && outcome?.kind === "ok" && !draft && <p className={styles.muted}>{t.hint}</p>}
-        {canAlong && (
-          <div className={styles.actions} data-along>
-            {/* The sliding switch of Moji zadaci (Daniel 4. 12.): every comment or only those along the text. */}
-            <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
-              options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
-              onChange={(value) => setAlong(value === "along")} />
-            <span className={styles.muted}>{along ? t.along.on : t.along.off}</span>
+        <div className={studio.tools} data-comment-tools="" onKeyDown={(event) => {
+          if (!toolsOpen || event.key !== "Escape" || event.defaultPrevented ||
+              !(event.target instanceof Element) || event.target.closest("dialog") !== event.currentTarget.closest("dialog")) return;
+          event.preventDefault();
+          event.stopPropagation();
+          setToolsOpen(false);
+          toolsButton.current?.focus();
+        }}>
+          <button type="button" ref={toolsButton} className={studio.toolsToggle} aria-expanded={toolsOpen}
+            aria-controls={toolsId} onClick={() => setToolsOpen(open => !open)}>
+            {t.tools}
+            {alongOn && !toolsOpen && <span>{t.along.button}</span>}
+            <Icon name={toolsOpen ? "up" : "down"} />
+          </button>
+          <div id={toolsId} hidden={!toolsOpen} className={studio.toolsBody}>
+            {canAlong && (
+              <div data-along="">
+                <SegmentedControl slide label={t.along.label} value={along ? "along" : "all"}
+                  options={[{ value: "all", label: t.along.all }, { value: "along", label: t.along.button }]}
+                  onChange={(value) => setAlong(value === "along")} />
+                <p>{along ? t.along.on : t.along.off}</p>
+              </div>
+            )}
+            <div className={studio.utilities}>
+              {!showRetry && <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>}
+              {outcome?.kind === "ok" && (
+                <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+              )}
+            </div>
+            <p>{t.note}</p>
+            {!readOnly && outcome?.kind === "ok" && !draft && <p>{t.hint}</p>}
           </div>
-        )}
-        <div className={studio.utilities}>
-          <Button tone="quiet" onClick={onReload}>{c.refresh}</Button>
-          {outcome?.kind === "ok" && (
-            <ConsultationPrint key={documentId} placed={placed} nodeOrder={nodeOrder} current={current} />
+          {showRetry && (
+            <div className={studio.utilities}><Button tone="quiet" onClick={onReload}>{c.refresh}</Button></div>
           )}
         </div>
       </div>

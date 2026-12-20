@@ -21,7 +21,7 @@
 .num:empty::before { content: counter(thread); }
 .active .num { background: var(--spot); color: #322a1b; }
 :global(:root[data-theme="light"]) .active .num { color: white; }
-.label { display: inline-block; color: var(--spot); font: 500 .84rem/1.28 Instrument, "Segoe UI", sans-serif; }
+.label { display: inline-block; overflow-wrap: normal; flex-shrink: 0; max-width: 45%; color: var(--spot); font: 500 .84rem/1.28 Instrument, "Segoe UI", sans-serif; }
 /* The sample writes the kind with a capital ("Pitanje"); the words come lower-case from the shared messages. */
 .label::first-letter { text-transform: uppercase; }
 .label[data-tone="warn"] { color: var(--warn); }

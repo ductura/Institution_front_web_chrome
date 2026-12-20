@@ -3,6 +3,7 @@ export const teacherCommentsMessages = {
   title: "Komentari i prijedlozi",
   filters: { open: "Otvoreni", resolved: "Riješeni", all: "Svi" },
   filterLabel: "Stanje komentara",
+  tools: "Alati i upute",
   noMatch: "Nema komentara u ovom prikazu.",
   previous: "Prethodni komentar",
   next: "Sljedeći komentar",

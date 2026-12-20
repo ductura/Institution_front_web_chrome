@@ -164,6 +164,16 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await expect(thread).toContainText(answer, { timeout: 10_000 });
     await expect(thread).toHaveAttribute("data-state", "answered");
     await expect(thread).toContainText(quote);
+    const filters = teacher.getByRole("group", { name: teacherText.filterLabel, exact: true });
+    await expect(filters.getByRole("button")).toHaveCount(3);
+    await expect.poll(() => filters.evaluate(bar => {
+      const rows = new Set(Array.from(bar.querySelectorAll("button"), button => button.offsetTop));
+      return rows.size === 1 && bar.scrollWidth <= bar.clientWidth;
+    })).toBe(true);
+    const kind = thread.locator("header [data-tone]");
+    await expect.poll(() => kind.evaluate(label =>
+      label.clientHeight <= Math.ceil(parseFloat(getComputedStyle(label).lineHeight))
+    )).toBe(true);
     if (layout !== "phone") {
       const open = thread.getByRole("button", { name: teacherText.reply, exact: true });
       const field = thread.getByRole("textbox", { name: teacherText.replyLabel, exact: true });
