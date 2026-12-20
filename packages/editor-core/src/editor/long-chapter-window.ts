@@ -20,7 +20,7 @@
 
 import { Extension } from "@tiptap/core";
 import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
+import { Plugin, PluginKey, Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 
 export const LONG_CHAPTER_MIN_BLOCKS = 200;
@@ -359,6 +359,20 @@ export const LongChapterWindow = Extension.create<Options>({
           },
         },
         props: {
+          handleKeyDown(view, event) {
+            // A native selectionchange may arrive after the next key when the
+            // viewport changes. Move the model caret in this event instead.
+            if ((event.key !== "Home" && event.key !== "End") || !event.ctrlKey ||
+                event.shiftKey || event.altKey || event.metaKey || event.defaultPrevented ||
+                event.isComposing || view.composing || !view.editable) return false;
+            const { state } = view;
+            if (state.doc.childCount < LONG_CHAPTER_MIN_BLOCKS ||
+                !(state.selection instanceof TextSelection)) return false;
+            const target = event.key === "Home" ? Selection.atStart(state.doc) : Selection.atEnd(state.doc);
+            if (!(target instanceof TextSelection)) return false;
+            view.dispatch(state.tr.setSelection(target).scrollIntoView());
+            return true;
+          },
           decorations(state) {
             return longChapterKey.getState(state)?.set ?? DecorationSet.empty;
           },
