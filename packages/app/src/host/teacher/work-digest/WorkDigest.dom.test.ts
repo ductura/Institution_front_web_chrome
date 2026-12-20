@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+// NTE-RS-1: "Sažetak rada na jednoj stranici" as the teacher meets it, over a stand-in port. Invented text and dates only.
+import { act, createElement as h } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { LiveTextDocument } from "../../../../../../src/components/teacher/comment-place";
+import type { ProcessSummaryV1 } from "../../../../../../src/client/process-summary";
+import type { ContextRead, DocumentRead, WorkDigestPort } from "./port";
+import WorkDigest from "./WorkDigest";
+import { workDigestMessages as t } from "./messages.hr";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const DOC = {
+  schemaVersion: 1,
+  nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-000000000001", children: [{ type: "text", text: "Jedna kratka izmišljena rečenica.", marks: [] }] }],
+} as unknown as LiveTextDocument;
+const SUMMARY = {
+  summaryFormat: "ductus-process-summary-v1",
+  sessions: { evidenceKind: "observed", breakAboveMinutes: 30, count: 1, items: [{ from: "2026-11-02T09:00:00.000Z", to: "2026-11-02T09:45:00.000Z" }] },
+  pastes: { evidenceKind: "observed", listedAboveCharacters: 200, listed: [], smallerCount: 0 },
+  gaps: { evidenceKind: "observed", items: [] },
+  recordState: "complete",
+} as unknown as ProcessSummaryV1;
+const CONTEXT: ContextRead = { range: { wordMin: 2, wordMax: 10 }, receipt: null };
+
+function port(doc: Promise<DocumentRead>, context: Promise<ContextRead> = Promise.resolve(CONTEXT)): WorkDigestPort {
+  return { document: vi.fn(() => doc), context: vi.fn(() => context) };
+}
+
+let host: HTMLDivElement;
+let root: Root;
+beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); });
+
+async function show(p: WorkDigestPort) {
+  await act(async () => { root.render(h(WorkDigest, { port: p, documentId: "rad-izmisljeni-a", summary: SUMMARY, details: { activeEditingMinutes: 45, keyEvents: [] } })); });
+}
+const rows = () => [...host.querySelectorAll("li")].map((li) => li.textContent ?? "");
+
+describe("WorkDigest (NTE-RS-1)", () => {
+  it("shows the loading state until both reads answer, then five rows with value and explanation", async () => {
+    let answer!: (r: DocumentRead) => void;
+    const p = port(new Promise((resolve) => { answer = resolve; }));
+    await show(p);
+    expect(host.textContent).toContain(t.loading);
+    expect(host.querySelector("[data-work-digest]")?.getAttribute("data-state")).toBe("loading");
+    await act(async () => { answer({ kind: "ready", document: DOC }); });
+    expect(p.document).toHaveBeenCalledWith("rad-izmisljeni-a");
+    const list = rows();
+    expect(list).toHaveLength(5);
+    expect(list.map((r) => r.slice(0, 5))).toEqual(["Riječ", "Vrije", "Izvor", "Lekta", "Zapis"]);
+    expect(list[0]).toContain("4 riječi");
+    expect(list[0]).toContain("Zadatak traži 2 do 10 riječi.");
+    expect(list[0]).toContain(t.words.explain);
+    expect(list[1]).toContain("45 min");
+    expect(list[1]).toContain(t.time.explain);
+    expect(list[2]).toContain(t.sources.explain);
+    expect(list[3]).toContain(t.lekta.explain);
+    expect(list[4]).toContain(t.record.noReceipt);
+    expect(list[4]).toContain(t.record.explain);
+  });
+
+  it("says plainly what it could not read; a failed text read never shows zero words or no deviations", async () => {
+    await show(port(Promise.resolve({ kind: "unavailable" }), Promise.reject(new Error("pad"))));
+    const list = rows();
+    expect(list).toHaveLength(5);
+    for (const i of [0, 2, 3]) expect(list[i]).toContain(t.unavailable);
+    expect(list[0]).not.toContain("0 riječi");
+    expect(list[3]).not.toContain("bez odstupanja");
+    expect(list[0]).toContain(t.words.rangeUnknown);
+    expect(list[4]).toContain(t.record.receiptUnknown);
+  });
+
+  it("someone else's work (404) reads as unavailable, never as an empty work", async () => {
+    await show(port(Promise.resolve({ kind: "notFound" }), Promise.resolve({ range: null, receipt: undefined })));
+    expect(rows()[0]).toContain(t.unavailable);
+    expect(rows()[2]).not.toContain("0 citiranih izvora");
+  });
+
+  it("puts the same rows in the clipboard and says so; a missing clipboard is said, not silent", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    await show(port(Promise.resolve({ kind: "ready", document: DOC })));
+    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === t.copy)!;
+    await act(async () => { button.click(); });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copied = (writeText.mock.calls[0] as unknown as [string])[0];
+    expect(copied.startsWith(t.heading)).toBe(true);
+    expect(copied).toContain("Riječi: 4 riječi");
+    expect(copied).toContain(t.record.explain);
+    expect(host.textContent).toContain(t.copied);
+
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    await act(async () => { button.click(); });
+    expect(host.textContent).toContain(t.copyFailed);
+  });
+});
