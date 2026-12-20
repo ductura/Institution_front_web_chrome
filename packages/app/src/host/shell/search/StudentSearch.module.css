@@ -56,3 +56,18 @@
     display: none;
   }
 }
+
+/* Keep the rail and editor unchanged. Keyboard focus retains the shared ring. */
+.teacherSearch { --search-gold: #dec18a; }
+:global(html[data-theme="light"]) .teacherSearch { --search-gold: #805b20; }
+.teacherSearch input[role="combobox"] {
+  border-bottom-color: var(--search-gold);
+  background: color-mix(in srgb, var(--search-gold) 6%, transparent);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.teacherSearch [role="group"] > div[aria-hidden="true"] { color: var(--search-gold); font-weight: 600; }
+.teacherSearch [role="option"][aria-selected="true"]:not([aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--search-gold) 12%, transparent);
+  box-shadow: inset 3px 0 var(--search-gold);
+}
+.teacherSearch [role="option"][aria-selected="true"] small { color: var(--ink-2); }
