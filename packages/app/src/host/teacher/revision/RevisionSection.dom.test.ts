@@ -323,6 +323,30 @@ describe("returning the displayed submission", () => {
     return { render, create };
   }
 
+  it("locks the deadline and closes an open calendar until a delayed 409 preserves the draft", async () => {
+    const { render, create } = await setup("ok");
+    let finish!: (outcome: ActionOutcome) => void;
+    create.mockReturnValueOnce(new Promise<ActionOutcome>((resolve) => { finish = resolve; }));
+    await render(first);
+    await click("Plan");
+    const picker = () => dialog()!.querySelector<HTMLButtonElement>(`button[aria-label="${t.dateChoose}"]`)!;
+    const field = () => dialog()!.querySelector<HTMLInputElement>('input[inputmode="numeric"]')!;
+    const deadline = field().value;
+    expect(deadline).toContain("2099");
+    await act(async () => { picker().click(); });
+    expect(dialog()?.querySelector('[role="grid"]')).not.toBeNull();
+    await click(t.send);
+    expect(field().disabled).toBe(true);
+    expect(picker().disabled).toBe(true);
+    expect(dialog()?.querySelector('[role="grid"]')).toBeNull();
+    await act(async () => { finish("conflict"); });
+    expect(dialog()?.textContent).toContain(t.receiptChanged);
+    expect(field().value).toBe(deadline);
+    expect(dialog()?.querySelector("textarea")?.value).toBe(INSTRUCTION);
+    expect(button(t.send)?.disabled).toBe(true);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
   it("binds a plan to its original receipt and keeps the instruction after a conflict", async () => {
     const { render, create } = await setup("conflict");
     await render(first);
