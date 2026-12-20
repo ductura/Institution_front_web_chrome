@@ -485,3 +485,13 @@ label.title { cursor: pointer; }
     overflow-wrap: anywhere;
   }
 }
+
+/* On a phone the first visible task can carry the recommendation itself. */
+.suggested { font: 600 .875rem/1.3 var(--ff-ui); color: var(--ink-2); }
+.desk .item[data-next-step] .actions > .open {
+  background: var(--gold);
+  border-color: transparent;
+  color: #24211a;
+  font-weight: 600;
+}
+:global(:root[data-theme="light"]) .desk .item[data-next-step] .actions > .open { color: #fff; }

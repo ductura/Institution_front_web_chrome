@@ -81,3 +81,47 @@ it("waits for the submission time before announcing completion and recovers when
     act(() => root.unmount());
   }
 });
+
+it("promotes a single action on a phone and preserves it when filtered, folded or resized", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const media = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal("matchMedia", (query: string) => query === "(max-width: 640px)" ? media : Object.assign(new EventTarget(), { matches: false }));
+  returns.mockResolvedValue(new Map([["task", { createdAt: "2025-01-12T12:00:00Z", dueAt }]]));
+  extras.mockResolvedValue({ extensions: new Map(), submitted: new Map([["task", { submittedAt: first, afterDeadline: false }]]) });
+  const action = `a[href="${workspace}"]`;
+  const suggestion = '[data-next-step="dorada"]';
+  const filter = (text: string) => [...host.querySelectorAll("button")].find(b => b.textContent?.startsWith(text))!;
+  const fold = () => act(async () => {
+    host.querySelector("summary")!.click();
+    await new Promise(resolve => setTimeout(resolve, 15));
+  });
+  localStorage.clear();
+  try {
+    await act(async () => root.render(createElement(HomePage)));
+    expect(host.querySelectorAll(action)).toHaveLength(1);
+    expect(host.querySelector(`li${suggestion} ${action}`)?.textContent).toContain(t.next.revise);
+    expect(host.querySelector(`li${suggestion} a[href="${receipt}"]`)).not.toBeNull();
+    await fold();
+    expect(host.querySelector(`section${suggestion} ${action}`)).not.toBeNull();
+    await fold();
+    expect(host.querySelectorAll(action)).toHaveLength(1);
+    act(() => filter(t.desk.filterWeek).click());
+    expect(host.querySelector(`section${suggestion} ${action}`)).not.toBeNull();
+    expect(host.querySelector('[data-return-row="task"]')).toBeNull();
+    act(() => filter(t.desk.filterAll).click());
+    expect(host.querySelector(`li${suggestion} ${action}`)).not.toBeNull();
+    act(() => {
+      media.matches = false;
+      media.dispatchEvent(new Event("change"));
+    });
+    expect(host.querySelectorAll(action)).toHaveLength(2);
+    expect(host.querySelector(`section${suggestion} ${action}`)).not.toBeNull();
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  }
+});

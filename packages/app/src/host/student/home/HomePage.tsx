@@ -183,10 +183,11 @@ export function HomePage() {
     // A submitted row with a return needs its submission time before we can say all work is done.
     const checkingReturns = sideReads < 2 || (extras === undefined &&
       rows.some(row => row.kind === "predano" && returns?.has(row.id.toLowerCase())));
+    const step = checkingReturns ? null : nextStep({ rows, now, returns, unread });
     body = rows.length === 0 ? <CoursesWithoutTask courses={coursesWithoutTask(read.courses)} /> : (
       <>
-      {checkingReturns ? null : <Next step={nextStep({ rows, now, returns, unread })} />}
       <TasksDesk checkingReturns={checkingReturns} rows={rows} now={now} base={base} order={order} onOrder={setOrder}
+        suggestion={step && { step, content: <Next step={step} /> }}
         onRetryStates={read.states === null ? () => setAttempt((n) => n + 1) : undefined} />
       {/* STU-OPTERECENJE-WEB: its own region after the task list, from every row (not the search or the filter). */}
       <SemesterLoad rows={rows} now={now} />
