@@ -32,6 +32,7 @@ import Text from "@tiptap/extension-text";
 import { PluginKey } from "@tiptap/pm/state";
 
 import { blockMarkerRule, markerRemoval } from "./block-marker";
+import { breakHistory, writingEnter } from "./text-block";
 import { OrderedItem } from "../lists/ordered-item";
 import { BulletItem } from "./bullet-item";
 import { Citation } from "./citation";
@@ -200,12 +201,13 @@ const MarkedHeading = Heading.extend({
   },
 
   addProseMirrorPlugins() {
-    return [markerRemoval(headingMarkerKey)];
+    return [markerRemoval(headingMarkerKey), breakHistory()];
   },
 
   addKeyboardShortcuts() {
     return {
       ...this.parent?.(),
+      Enter: () => writingEnter(this.editor),
       // Tiptap's undoInputRule cannot take back a marker removed in a
       // transaction of its own, so an empty heading becomes a paragraph
       // first (same id); only the next Backspace joins.
