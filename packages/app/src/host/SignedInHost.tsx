@@ -155,7 +155,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
     return (
       <EditorSignOutSlot>
         {/* Only the trigger moves between the phone bar and rail. Rotation must keep the query and dialog mounted. */}
-        {bar !== null && !ownsSearch && <ShellSearch opener={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
+        {bar !== null && !ownsSearch && <ShellSearch searchHandle={openSearch} key={JSON.stringify([bar, owner])} role={bar} navigate={navigate}
             pages={[...places, { href: "/profil", label: catalogues.app.profile.open }]} />}
         <WithPins>{(pins) => (
         <SideShell

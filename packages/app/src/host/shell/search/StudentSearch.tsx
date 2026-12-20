@@ -78,7 +78,7 @@ async function readStudent(source: SearchReads, stamp: Stamp): Promise<SearchInd
 }
 
 type Props = {
-  opener?: Ref<() => void>;
+  searchHandle?: Ref<() => void>;
   navigate: (to: string) => void;
   pages?: readonly { href: string; label: string }[];
   role?: "teacher" | "admin" | "operator" | "student";
@@ -101,7 +101,7 @@ export function SearchTrigger({ onOpen }: { onOpen: () => void }) {
 }
 
 /** The shell remounts this palette when the person or role changes. The editor has its own shortcuts. */
-export function StudentSearch({ opener, navigate, reads, pages, role = "student" }: Props) {
+export function StudentSearch({ searchHandle, navigate, reads, pages, role = "student" }: Props) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [query, setQuery] = useState("");
@@ -131,7 +131,7 @@ export function StudentSearch({ opener, navigate, reads, pages, role = "student"
   }, [role, reads, status.kind]);
   // POST-WEB-PRECACI-LOGIKA: the shortcut follows the person's settings (off, layout) the moment they are saved.
   useShellShortcut("palette", useCallback(() => show(!open), [show, open]));
-  useImperativeHandle(opener, () => () => show(true), [show]);
+  useImperativeHandle(searchHandle, () => () => show(true), [show]);
 
   // Delay rosters until there is a real query. Read them only once per search.
   const includePeople = open && (role === "teacher" || role === "admin") && query.trim().length >= 2;
@@ -170,7 +170,7 @@ export function StudentSearch({ opener, navigate, reads, pages, role = "student"
 
   return (
     <>
-      {!opener && <SearchTrigger onOpen={() => show(true)} />}
+      {!searchHandle && <SearchTrigger onOpen={() => show(true)} />}
       <CommandPalette open={open} commands={index.commands} rememberRecent={role === "student"} title={searchText.title} inputLabel={label}
         placeholder={searchText.placeholders[role]} emptyText={message ?? searchText.empty} clearQueryLabel={searchText.clearQuery} status={message} onQueryChange={setQuery} onClose={() => show(false)}
         onRun={(id) => {
