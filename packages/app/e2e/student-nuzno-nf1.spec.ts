@@ -87,7 +87,9 @@ test("P-1: the bell counts only known unread kinds, opens the list, and marks an
   await expect(bell).toBeVisible();
   await bell.click();
   const list = page.getByRole("dialog", { name: "Popis obavijesti" });
-  await expect(list.getByRole("link")).toHaveCount(2);
+  // PORUKE-WEB: the panel's head also links to the conversations; the lines are the links of the list items.
+  await expect(list.getByRole("listitem").getByRole("link")).toHaveCount(2);
+  await expect(list.getByRole("link", { name: "Poruke", exact: true })).toHaveAttribute("href", "/aplikacija/poruke");
   await expect(list.getByRole("link", { name: /Nova verzija zadatka/ })).toBeVisible();
   await expect(list.getByRole("link", { name: /Rok za zadatak Esej o oglednom gradu: / })).toBeVisible();
   await axe(page);

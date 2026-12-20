@@ -44,6 +44,8 @@ async function fakeServer(page: Page, me: Me) {
   // NF-S-ARHIVA-WEB: the bell also reads the student's retention warnings.
   await page.route("**/api/v1/notifications/retention-warnings", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications/work-events", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
+  // PORUKE-WEB: the bell also reads the new messages of the person's conversations; none here.
+  await page.route("**/api/v1/notifications/conversation-messages", (route) => route.fulfill({ json: { notifications: [], nextBefore: null } }));
   await page.route("**/api/v1/notifications", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ notifications: [], nextBefore: null }) }));
   // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
