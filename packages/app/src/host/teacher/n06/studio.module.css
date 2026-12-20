@@ -295,7 +295,7 @@
 /* Only offer the shortcut when the comments panel itself allows a new comment. */
 .frame:not(:has([data-studio-comments] [data-new-comment])) .toolbar .addComment { display: none; }
 @media (min-width: 1051px) and (max-width: 1370px) {
-  .toolbar .version small, .toolbar .prior span { display: none; }
+  .toolbar .prior span { display: none; }
 }
 @media (max-width: 389px) {
   .toolbar .version { gap: 4px; }

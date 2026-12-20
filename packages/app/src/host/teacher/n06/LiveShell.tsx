@@ -135,7 +135,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const readingTools = (
     <div className={live.readingTools} data-student-tools="" role="group" aria-label="Alati za čitanje">
       {timeline != null && <button type="button" aria-label="Povijest rada" title="Povijest rada" onClick={() => requestRevealSection("history")}>
-        <Icon name="layers" /><span>Trenutačni rad</span>
+        <Icon name="layers" /><span>Povijest rada</span>
       </button>}
       <div className={live.zoom}>
         <button type="button" aria-label="Smanji tekst" disabled={scale <= 80} onClick={() => setScale(scale - 10)}><Icon name="minus" size={16} /></button>
