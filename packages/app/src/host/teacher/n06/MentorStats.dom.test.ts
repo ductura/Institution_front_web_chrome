@@ -46,7 +46,7 @@ it("counts the box only once, keeps footnotes out of the character count and jum
 it("recomputes time and pages on revisions and clears the previous document while pending", () => {
   const { element, render, close } = view();
   render({ schemaVersion: 1, nodes: [heading("a"), paragraph("p", "riječ ".repeat(421))] });
-  expect(element.textContent).toContain("oko 3 min čitanja · oko 2 str.");
+  expect(element.textContent).toContain("oko 3 min čitanja, oko 2 str.");
   render(null);
   expect(element.querySelector('[role="status"]')).not.toBeNull();
   expect(element.textContent).not.toContain("421");

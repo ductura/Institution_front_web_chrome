@@ -48,7 +48,7 @@ it("reads the current task once and keeps its deadlines separate from the revisi
   expect(read).toHaveBeenCalledTimes(1);
   expect(document.body.textContent).toContain("Trenutačna verzija zadatka 4");
   expect(document.body.textContent).toContain("150–550");
-  expect(document.body.textContent).toContain("Dorada · 2. krug");
+  expect(document.body.textContent).toContain("Dorada, 2. krug");
   expect(document.body.textContent).not.toContain("Prvi red");
 });
 
@@ -82,7 +82,7 @@ it("keeps the approved revision facts without exposing a task editor to a mentor
   read.mockResolvedValue({ kind: "notFound" });
   await show("requirements");
   expect(document.querySelector("a")).toBeNull();
-  expect(document.body.textContent).toContain("Dorada · 2. krug");
+  expect(document.body.textContent).toContain("Dorada, 2. krug");
   expect(document.body.textContent).not.toContain("Trenutačna verzija zadatka");
   await show("instructions", "b");
   expect(document.body.textContent).not.toContain("Dorada");

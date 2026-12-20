@@ -48,7 +48,7 @@ export function MentorStats({ doc, jump, onRules }: {
   return <div data-editor-look=""><div data-ogl="">
     {stats ? <>
       <OglInfoBox title={t.headline(number.format(stats.words))}>
-        {number.format(stats.chars)} znakova u glavnom tekstu · oko {readingMinutes(stats.words)} min čitanja · oko {estimatePages(stats.words)} str.
+        {number.format(stats.chars)} znakova u glavnom tekstu, oko {readingMinutes(stats.words)} min čitanja, oko {estimatePages(stats.words)} str.
       </OglInfoBox>
       <OglNote>{t.note}</OglNote>
       {stats.chapters.map(({ id, title, words }) =>

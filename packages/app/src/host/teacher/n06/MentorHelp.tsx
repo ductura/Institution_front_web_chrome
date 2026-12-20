@@ -20,7 +20,7 @@ function Assignment({ topic, facts }: Pick<Props, "topic" | "facts">) {
   const deadlines = topic === "requirements" && <>
     {receipt && <OglInfoBox title={`Rok na potvrdi predaje V${receipt.version}`}>
       {DEFAULT_STAMP.deadline(receipt.dueAt)}</OglInfoBox>}
-    {revisionDue && <OglInfoBox title={`Dorada · ${revisionDue.round}. krug`}>
+    {revisionDue && <OglInfoBox title={`Dorada, ${revisionDue.round}. krug`}>
       {revisionDueText(revisionDue)}</OglInfoBox>}
   </>;
   const [read, setRead] = useState<Awaited<ReturnType<typeof readAssignmentVersion>> | null>(null);
@@ -46,7 +46,7 @@ function Assignment({ topic, facts }: Pick<Props, "topic" | "facts">) {
   // The assignment route returns the current brief, not the one pinned to a past submission.
   const task = read.value;
   return <div className={s.content}>
-    <OglInfoBox title={task.title}>{WORK_TYPES[task.workType]} · Trenutačna verzija zadatka {task.versionNo}</OglInfoBox>
+    <OglInfoBox title={task.title}>{WORK_TYPES[task.workType]}. Trenutačna verzija zadatka {task.versionNo}</OglInfoBox>
     {topic === "instructions" ? <div>
       <strong>Uputa studentima</strong>
       <p className={s.instructions}>{task.instructions.trim() || "Uputa nije zadana."}</p>

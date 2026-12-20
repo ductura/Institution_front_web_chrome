@@ -116,7 +116,7 @@ function ExportActions({ documentId, facts, title, reviewDocument, edition }: Pr
   return <div data-editor-look="" className={s.actions}>
     <OglInfoBox title={title || "Rad"}>{edition === "live" ? "Trenutačni nacrt" : `Predana verzija V${edition}`}</OglInfoBox>
     {edition !== "live" && <OglEntry icon="FileDown" title="Word dokument" disabled={busy} onClick={word}
-      small={busy ? "Pripremam dokument…" : "DOCX · naslovi, slike, tablice i fusnote"} />}
+      small={busy ? "Pripremam dokument…" : "DOCX, naslovi, slike, tablice i fusnote"} />}
     <OglEntry icon="Printer" title="Ispis i PDF" disabled={empty} onClick={print}
       small="Spremite tekst kao PDF u prozoru za ispis. Isključite zaglavlja i podnožja preglednika." />
     <OglEntry icon="FileText" title="Običan tekst" small="TXT" disabled={empty} onClick={() => {
