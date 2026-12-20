@@ -34,6 +34,7 @@ const numbering = [
 /** A disposable example inside the read-only faculty dialog. The live sheet,
  * document, journal and export use the original rules throughout. */
 export function SectionPreview({ editor }: { editor: Editor }) {
+  const [expanded, setExpanded] = useState(false);
   const doc = useSettledDoc(editor);
   const headings = useMemo(() => headingsOf(doc), [doc]);
   const [picked, pick] = useState("");
@@ -48,9 +49,9 @@ export function SectionPreview({ editor }: { editor: Editor }) {
     setRules([...others, { headingId: selected, ...current, ...change }]);
   }
   return (
-    <details className={styles.preview}>
+    <details className={styles.preview} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary>Isprobaj zaglavlja i podnožja po naslovima</summary>
-      <div className={styles.fields}>
+      {expanded && <div className={styles.fields}>
         <p><strong>Samo lokalni primjer.</strong> Svaki naslov predstavlja jednu oglednu stranicu.
           Promjene se ne spremaju ni izvoze i nestaju zatvaranjem dijaloga.</p>
         {issues.length > 0 && <p role="status">Neke naslove više nije moguće jednoznačno prepoznati. Njihove su postavke preskočene.</p>}
@@ -77,7 +78,7 @@ export function SectionPreview({ editor }: { editor: Editor }) {
             <Button type="button" disabled={!current} onClick={() => setRules(others)}>Poništi izmjene naslova</Button>
           </>}
         </>}
-      </div>
+      </div>}
     </details>
   );
 }

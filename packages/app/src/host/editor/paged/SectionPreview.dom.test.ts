@@ -19,6 +19,14 @@ describe("local section preview", () => {
     document.body.replaceChildren();
   });
 
+  function toggle(open: boolean) {
+    act(() => {
+      const details = document.querySelector("details")!;
+      details.open = open;
+      details.dispatchEvent(new Event("toggle"));
+    });
+  }
+
   function mount(titles: string[]) {
     editor = new Editor({
       extensions: createEditorExtensionsV4(),
@@ -30,6 +38,8 @@ describe("local section preview", () => {
     });
     root = createRoot(document.body.appendChild(document.createElement("div")));
     act(() => root.render(h(SectionPreview, { editor })));
+    expect(document.querySelector("input,select")).toBeNull();
+    toggle(true);
   }
 
   function type(input: HTMLInputElement, text: string) {
@@ -64,8 +74,14 @@ describe("local section preview", () => {
     act(() => document.querySelector("button")!.click());
     expect(sample.querySelector("b")?.textContent).toBe("2");
     expect(footer.value).toBe("Autor");
+    toggle(false);
+    expect(document.querySelector("input,select")).toBeNull();
+    toggle(true);
+    expect(document.querySelector("input")?.value).toBe("Rad");
     act(() => root.render(null));
     act(() => root.render(h(SectionPreview, { editor })));
+    expect(document.querySelector("input,select")).toBeNull();
+    toggle(true);
     expect(document.querySelector("input")?.value).toBe("");
     expect(editor.state).toBe(state);
   });
