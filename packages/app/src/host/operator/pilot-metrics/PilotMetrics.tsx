@@ -8,6 +8,8 @@ import { appHref } from "@/components/index";
 import { OverviewPanel } from "../overview/OverviewPanel";
 import { useHost } from "../../context";
 import { consumptionMessages } from "./consumption/messages.hr";
+import { INSTITUTIONS } from "../institutions/path";
+import { institutionsMessages } from "../institutions/messages.hr";
 import { CONSUMPTION } from "./consumption/path";
 import { pilotMetricsMessages as t } from "./messages.hr";
 import { readPilotMetrics, type PilotMetricsData, type PilotMetricsState } from "./read";
@@ -87,6 +89,7 @@ export function PilotMetrics() {
       <PageFrame title={t.title} lede={t.lead}>
         <OverviewPanel attempt={attempt} />
         <p><a href={appHref(base, CONSUMPTION)}>{consumptionMessages.link}</a></p>
+        <p><a href={appHref(base, INSTITUTIONS)}>{institutionsMessages.link}</a></p>
         {view.kind === "loading" && <Card title={t.overview} level={2} busy />}
         {view.kind === "denied" && <Card title={t.overview} level={2} error={t.denied} />}
         {view.kind === "unavailable" && (
