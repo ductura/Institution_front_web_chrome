@@ -18,7 +18,9 @@ const replyId = "00000000-0000-4000-8000-0000000000a2";
 const question = "Možete li navesti primjer na kraju odlomka?";
 const answer = "Dodat ću primjer gradskog vrta.";
 
+const followUp = "Navedite i kako se vrt navodnjava.";
 function institution() {
+  let confirmed = false;
   const server = generatedServer("puno");
   let posted: { body: string; anchor: unknown; revision: number } | undefined;
   let reply: { body: string } | undefined;
@@ -40,6 +42,13 @@ function institution() {
         return route.fulfill({ json: { id: threadId } });
       }
       if (req.method() === "POST" && path === "/api/v1/comments/reply") {
+        if (role === "teacher") {
+          expect(reply).toBeDefined();
+          expect(confirmed).toBe(false);
+          expect(req.postDataJSON()).toMatchObject({ threadId, body: followUp });
+          confirmed = true;
+          return route.fulfill({ json: { id: "00000000-0000-4000-8000-0000000000a3" } });
+        }
         expect(role).toBe("student");
         expect(posted).toBeDefined();
         expect(reply).toBeUndefined();
@@ -59,6 +68,11 @@ function institution() {
         if (reply) comments.push({
           ...common, position: 2, commentId: replyId, authorRole: "student", isOwn: role === "student",
           body: reply.body, anchor: null, createdWindow: "2026-11-04T10:05:00.000Z",
+        });
+        if (confirmed) comments.push({
+          ...common, position: 3, commentId: "00000000-0000-4000-8000-0000000000a3",
+          authorRole: "teacher", isOwn: role === "teacher", body: followUp,
+          anchor: null, createdWindow: "2026-11-04T10:10:00.000Z",
         });
         return route.fulfill({ json: { comments } });
       }
@@ -150,6 +164,27 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     await expect(thread).toContainText(answer, { timeout: 10_000 });
     await expect(thread).toHaveAttribute("data-state", "answered");
     await expect(thread).toContainText(quote);
+    if (layout !== "phone") {
+      const open = thread.getByRole("button", { name: teacherText.reply, exact: true });
+      const field = thread.getByRole("textbox", { name: teacherText.replyLabel, exact: true });
+      await open.click();
+      await field.fill(followUp);
+      await field.press("Escape");
+      await expect(thread.getByText(teacherText.unsent)).toBeVisible();
+      await open.click();
+      await expect(field).toHaveValue(followUp);
+      if (mobile) {
+        await teacher.setViewportSize({ width: 568, height: 320 });
+        await expect(field).toHaveValue(followUp);
+        await teacher.setViewportSize({ width: 390, height: 844 });
+        await expect(field).toHaveValue(followUp);
+      }
+      await thread.getByRole("button", { name: teacherText.sendReply, exact: true }).click();
+      await expect(teacher.getByText(teacherText.replySent, { exact: true })).toBeVisible();
+      await expect(field).toBeHidden();
+      await student.bringToFront();
+      await expect(card).toContainText(followUp, { timeout: 15_000 });
+    }
   } finally {
     await context.close();
   }
