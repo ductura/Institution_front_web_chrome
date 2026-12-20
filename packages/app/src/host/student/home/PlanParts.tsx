@@ -129,7 +129,7 @@ export function HeroPlan({ plan, title, panelId, open, onOpen, compact = false, 
   return (
     <span className={styles.plan}>
       <button type="button" className={styles.planProgress} aria-controls={open ? panelId : undefined}
-        aria-label={t.plan.openPlan.replace("{progress}", progressText(done, total))} onClick={onOpen}>
+        aria-label={t.plan.openPlan.replace("{progress}", progressText(done, total)) + (compact ? ` (${done}/${total})` : "")} onClick={onOpen}>
         <Dial done={done} total={total} />
         <span aria-hidden="true">{compact ? `${done}/${total}` : progressText(done, total)}</span>
       </button>

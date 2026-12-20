@@ -232,10 +232,12 @@ it("puts the next step on its own mobile line and keeps the action and undo desc
   const progress = button(host, "Moj plan: Jedan korak")!;
   expect(progress.parentElement?.parentElement?.tagName).toBe("LI");
   expect(progress.textContent).toBe("0/1");
+  expect(progress.getAttribute("aria-label")).toContain(progress.textContent);
   const mark = button(host, "Dovrši korak: Provjeriti izvore")!;
   expect(mark.textContent).toBe("Dovrši");
   await click(mark);
   expect(progress.textContent).toBe("1/1");
+  expect(progress.getAttribute("aria-label")).toContain(progress.textContent);
   await click(button(host, "Poništi"));
   expect(saved()[0]?.done).toBe(false);
   expect(document.activeElement).toBe(button(host, "Dovrši korak: Provjeriti izvore"));
