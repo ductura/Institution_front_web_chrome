@@ -11,6 +11,8 @@ export type Confirmed = { readonly documentId: string; readonly revision: number
 export type NewerChoice = "latest" | "confirmed";
 
 export type NewerLocalDeps<T> = {
+  /** A one-use choice from the previous step, matched to this document and revision. */
+  readonly priorChoice?: NewerChoice | null;
   /** Whether this device holds a newer version of the document the server has not confirmed; false when it cannot be read. */
   readonly hasNewer: (documentId: string) => Promise<boolean>;
   /**
@@ -29,7 +31,7 @@ export type NewerLocalOutcome<T> =
   /** The student went back from the warning: nothing was submitted. */
   | { readonly kind: "cancelled" };
 
-/** A read that fails says "no newer version": the warning never holds a submission back. */
+/** Only the initial warning is optional when the journal cannot be read. */
 async function newerOf(hasNewer: (documentId: string) => Promise<boolean>, documentId: string): Promise<boolean> {
   try {
     return (await hasNewer(documentId)) === true;
@@ -45,23 +47,30 @@ async function newerOf(hasNewer: (documentId: string) => Promise<boolean>, docum
  * it does not arrive nothing is submitted and the warning is shown again.
  */
 export async function submitConfirmed<T>(confirmed: Confirmed, deps: NewerLocalDeps<T>): Promise<NewerLocalOutcome<T>> {
-  if (!(await newerOf(deps.hasNewer, confirmed.documentId))) {
+  if (deps.priorChoice == null && !(await newerOf(deps.hasNewer, confirmed.documentId))) {
     return { kind: "submitted", target: confirmed, answer: await deps.submitRevision(confirmed) };
   }
   // The warning stays until the student chooses something that can be submitted, or goes back.
   for (let notSent = false; ; notSent = true) {
-    const choice = await deps.ask(confirmed, notSent);
+    const choice = !notSent && deps.priorChoice != null ? deps.priorChoice : await deps.ask(confirmed, notSent);
     if (choice === null) return { kind: "cancelled" };
     if (choice === "confirmed") return { kind: "submitted", target: confirmed, answer: await deps.submitRevision(confirmed) };
     const latest = await deps.sendLatest(confirmed).catch(() => null);
-    if (latest !== null && latest.documentId === confirmed.documentId && Number.isInteger(latest.revision) && latest.revision >= confirmed.revision) {
+    if (advanced(confirmed, latest)) {
       return { kind: "submitted", target: latest, answer: await deps.submitRevision(latest) };
     }
   }
 }
 
+// Choosing "latest" is not consent to submit the version the student just declined.
+function advanced(original: Confirmed, next: Confirmed | null): next is Confirmed {
+  return next !== null && next.documentId === original.documentId &&
+    Number.isSafeInteger(next.revision) && next.revision > original.revision;
+}
+
 export type WaitDeps = {
-  readonly hasNewer: (documentId: string) => Promise<boolean>;
+  /** null means the device could not establish whether the queue cleared. */
+  readonly hasNewer: (documentId: string) => Promise<boolean | null>;
   /** The work as the server has it now; null when it cannot be read. */
   readonly readConfirmed: () => Promise<Confirmed | null>;
   readonly sleep: (ms: number) => Promise<void>;
@@ -78,9 +87,11 @@ export type WaitDeps = {
 export async function waitForLatest(confirmed: Confirmed, deps: WaitDeps): Promise<Confirmed | null> {
   const until = deps.now() + deps.limitMs;
   for (;;) {
-    if (!(await newerOf(deps.hasNewer, confirmed.documentId))) {
+    const pending = await deps.hasNewer(confirmed.documentId).catch(() => null);
+    if (pending === null) return null;
+    if (pending === false) {
       const read = await deps.readConfirmed().catch(() => null);
-      if (read !== null && read.documentId === confirmed.documentId && read.revision >= confirmed.revision) return read;
+      if (advanced(confirmed, read)) return read;
     }
     if (deps.now() + deps.everyMs > until) return null;
     await deps.sleep(deps.everyMs);
