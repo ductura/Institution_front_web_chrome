@@ -305,7 +305,10 @@ test("numbered paper keeps the introduction and its first paragraph together on 
     await expect(feet.first()).toHaveText("II");
     await expect(feet.nth(1)).toHaveText("1");
     const gap = editor.locator(".ductura-page-gap__g").first();
-    await expect(gap).toHaveCSS("height", width === 1440 ? "26px" : "16px");
+    // The band is set in whole pixels; the sheet may zoom by a hair to fit between the sample's columns (ED-SIRINE-PANELA).
+    const band = width === 1440 ? 26 : 16;
+    await expect.poll(() => gap.evaluate((el) => getComputedStyle(el).getPropertyValue("--pg-gap").trim())).toBe(`${band}px`);
+    await expect.poll(() => gap.evaluate((el) => parseFloat(getComputedStyle(el).height))).toBeCloseTo(band, 0);
     await expect(editor.locator(".ductura-page-gap + :is(h1,h2,h3)").first()).toHaveText("Uvod");
     // Both phone widths use the same band height. Wait for the deferred width remeasurement too.
     await expect.poll(() => gap.evaluate((el) => {
