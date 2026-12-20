@@ -1,4 +1,4 @@
-// V16 (Ductus#2059, A3/A4): dates a person reads have the full month and a comma, never "·" or a numeric day.
+// V16 (Ductus#2059, A3/A4): dates a person reads follow their region and join with a comma, never "·".
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -18,7 +18,7 @@ const topic = (over: Partial<TopicValue> = {}): TopicValue => ({
 
 describe("topic, mentor", () => {
   const html = renderToStaticMarkup(h(TopicMentorView, { documentId: "d", role: "mentor", value: topic(), reload: vi.fn(), call: vi.fn() as never }));
-  it("joins the version and the date with a comma and writes the month in full", () => {
+  it("joins the version and the date with a comma and writes the date in the region's shape", () => {
     expect(html).toContain("Verzija 2, predloženo 17.11.2026.");
     expect(html).toContain("Verzija 2, 17.11.2026.: Ogledna tema");
     expect(html).toContain("Odobreno (Verzija 2) dana 19.11.2026.");
@@ -27,7 +27,7 @@ describe("topic, mentor", () => {
 });
 
 describe("topic, student", () => {
-  it("writes the proposal date with the full month", () => {
+  it("writes the proposal date in the region's shape", () => {
     const html = renderToStaticMarkup(h(TopicStudentView, { documentId: "d", role: "student", value: topic(), reload: vi.fn(), call: vi.fn() as never } as never));
     expect(html).toContain("Verzija 2, 17.11.2026.");
     expect(html).not.toMatch(/17\. 11\./);
@@ -35,7 +35,7 @@ describe("topic, student", () => {
 });
 
 describe("forms", () => {
-  it("shows who changed it and the date with the full month", () => {
+  it("shows who changed it and the date in the region's shape", () => {
     const value = {
       forms: [{ code: "x", title: "Obrazac", state: "accepted", changedAt: "2026-11-12T09:00:00Z", changedByPart: "faculty" }],
       consent: {

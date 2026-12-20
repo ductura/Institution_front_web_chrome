@@ -29,7 +29,7 @@ function CopyPreview({ current }: { current: Current }) {
         <dt>{teacher.assignment.instructions}</dt>
         <dd className={styles.instructions}>{current.instructions.trim() ? current.instructions : teacher.newVersion.empty}</dd>
         <dt>{teacher.assignment.opensAt}</dt><dd>{region.dateTime(current.opensAt)}</dd>
-        <dt>{teacher.assignment.dueAt}</dt><dd>{region.dateTime(current.dueAt)}</dd>
+        <dt>{teacher.assignment.dueAt}</dt><dd>{region.deadline(current.dueAt)}</dd>
         <dt>{teacher.course.policy}</dt>
         <dd>{teacher.course.policies[current.aiPolicy]}</dd>
         <dt>{teacher.tools.allowed}</dt>

@@ -272,7 +272,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
       { id: "title", label: f.labels.title, value: draft.title.trim() },
       { id: "workType", label: f.labels.workType, value: a.workTypes[draft.workType as "seminar_paper" | "essay"] },
       { id: "opens", label: f.labels.opens, value: region.dateTime(draft.opensAt) },
-      { id: "due", label: f.labels.due, value: region.dateTime(draft.dueAt) },
+      { id: "due", label: f.labels.due, value: region.deadline(draft.dueAt) },
       ...(range ? [{ id: "words", label: f.labels.words, value: range }] : []),
       { id: "groups", label: f.labels.groups, value: groupsText },
       { id: "ai", label: f.labels.ai, value: !allowsHelp ? f.values.aiNone : choices.summaryOnly ? f.values.aiSummary : f.values.aiCourse },

@@ -94,7 +94,7 @@ function CopyForm({ source, targets, session, port, href, showSignedOut }: {
     const next = shift === null ? null : shiftDeadline(task.dueAt, shift);
     return (
       <TaskCard key={task.id} as="li" slot={i % 6} title={task.title} leaf={next === null ? null : leafOf(next)}
-        meta={t.dueLine(region.dateTime(task.dueAt), next === null ? t.noDate : region.dateTime(next))} />
+        meta={t.dueLine(region.deadline(task.dueAt), next === null ? t.noDate : region.deadline(next))} />
     );
   };
   const locked = pending !== null || storageBlocked;

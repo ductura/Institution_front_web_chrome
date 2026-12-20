@@ -45,7 +45,7 @@ export function momentHr(iso: string): string | null {
 export function courseLine(course: string, dueAt: string, kind?: string, stamp: Stamp = DEFAULT_STAMP): string {
   const parsed = new Date(dueAt);
   if (Number.isNaN(parsed.getTime())) return kind ? `${course}, ${kind}` : course;
-  const due = stamp.dateTime(dueAt);
+  const due = stamp.deadline(dueAt);
   const line = kind ? workText.courseLine.replace("{kind}", kind) : workText.courseLineNoKind;
   return line.replace("{course}", course).replace("{due}", due);
 }

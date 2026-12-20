@@ -50,7 +50,7 @@ export function headingOf(h: Header): string {
 export function stateOf(h: Header, stamp: Stamp = DEFAULT_STAMP): string {
   const line = stateLine(h.facts, stamp);
   if (h.facts.receipt !== null && isSubmitted(h.facts)) return line;
-  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(stamp.dateTime(h.context.dueAt))}`;
+  return `${line}, ${h.context === null ? t.dueUnavailable : t.due(stamp.deadline(h.context.dueAt))}`;
 }
 
 /** PG-10: the grade stays in Merlin and Studomat; a practice assignment is not graded or exported. */

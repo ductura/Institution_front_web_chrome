@@ -40,7 +40,7 @@ export function stateLine(facts: Facts, stamp: Stamp = DEFAULT_STAMP): string {
   const { receipt } = facts;
   if (isSubmitted(facts)) {
     if (receipt === null) return text.submittedBare(facts.state === "nakon_roka");
-    return text.submitted(stamp.dateTime(receipt.submittedAt), stamp.dateTime(receipt.dueAt), receipt.afterDeadline,
+    return text.submitted(stamp.dateTime(receipt.submittedAt), stamp.deadline(receipt.dueAt), receipt.afterDeadline,
       receipt.version, receipt.record === "with_gaps");
   }
   if (facts.state === "ceka") return text.pending;
@@ -50,7 +50,7 @@ export function stateLine(facts: Facts, stamp: Stamp = DEFAULT_STAMP): string {
 
 /** F4-NAS-R16: "Zatražena dorada, rok …" for an open return; "bez roka" when the server gives no deadline. */
 export const revisionDueText = (due: RevisionDue, stamp: Stamp = DEFAULT_STAMP): string =>
-  due.dueAt === null || !Number.isFinite(Date.parse(due.dueAt)) ? text.seqRevisionNoDue : text.seqRevision(stamp.dateTime(due.dueAt));
+  due.dueAt === null || !Number.isFinite(Date.parse(due.dueAt)) ? text.seqRevisionNoDue : text.seqRevision(stamp.deadline(due.dueAt));
 
 /** "Slijed rada": only what the server states; the open return for revision comes after the submission (NAS-46). */
 export function sequence(facts: Facts, stamp: Stamp = DEFAULT_STAMP): readonly string[] {

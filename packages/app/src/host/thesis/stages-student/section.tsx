@@ -16,8 +16,8 @@ type Notice = "saved" | "changed" | "unknown" | "sessionExpired";
 
 function Stage({ item, busy, onSubmit }: { item: StudentMilestone; busy: boolean; onSubmit: (id: string) => void }) {
   const region = useRegion("hr");
-  const due = showDate(item.dueAt, region);
-  const revisionDue = showDate(item.revisionDueAt, region);
+  const due = showDate(item.dueAt, region, true);
+  const revisionDue = showDate(item.revisionDueAt, region, true);
   const submitted = showDate(item.submittedAt, region);
   const approved = showDate(item.approvedAt, region);
   return (
