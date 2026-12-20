@@ -127,6 +127,26 @@ it.each(["student.assignments.get", "student.mentored-assignments.get", "student
   },
 );
 
+it("forgets the stale frame after a mentor refusal even when courses fail and work is offline", async () => {
+  answers.set("student.assignments.get", { ok: false, status: 503, code: "unavailable" });
+  answers.set("student.mentored-assignments.get", { ok: false, status: 403, code: "forbidden" });
+  expect(await open()).toBeNull();
+  expect(localStorage.getItem(FRAME_KEY_PREFIX + id)).toBeNull();
+  expect(localStorage.getItem(OPEN_KEY_PREFIX + id)).not.toBeNull();
+  answers.clear();
+  act(() => root.unmount());
+  root = createRoot(host);
+  expect(await open()).toBeNull();
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+});
+
+it("keeps the course sign-in redirect when mentorship also reports a refusal", async () => {
+  answers.set("student.assignments.get", { ok: false, status: 401, code: "session_expired" });
+  answers.set("student.mentored-assignments.get", { ok: false, status: 403, code: "forbidden" });
+  expect(await open()).toBeNull();
+  expect(signIn).toHaveBeenCalledOnce();
+});
+
 it("does not mistake a temporary server failure for a total outage or discard the draft", async () => {
   answers.set("student.assignment-work.get", { ok: false, status: 503, code: "unavailable" });
   expect(await open()).toBeNull();

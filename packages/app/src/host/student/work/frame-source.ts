@@ -14,8 +14,8 @@ export function frameSource(
 ) {
   const offline = [courses, mentored, work].every((r) => !r.ok && r.status === 0 && r.code !== "client_rejected");
   // Keep the optional mentored route's legacy 404 semantics. Preserve a
-  // refusal even when the ordinary course list did not arrive.
-  const assignments = !mentored.ok && (mentored.status === 401 || (mentored.status === 403 && courses.status === 0))
+  // refusal over a failed course read, but give session expiry priority.
+  const assignments = !mentored.ok && (mentored.status === 401 || (mentored.status === 403 && courses.status !== 401))
     ? { ok: false, status: mentored.status } as const
     : withMentored(courses, mentored);
   const requiresNotice = (row: { id: string; noticeFirst: boolean }) => row.id.toLowerCase() === assignmentId && row.noticeFirst;
