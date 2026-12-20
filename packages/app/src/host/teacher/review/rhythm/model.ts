@@ -2,7 +2,7 @@
 // By construction (C13, P-1 rule 4): a row is one burst as the server keeps it, the time it was recorded, the
 // number of its gaps and the gaps themselves in the order recorded. There is no function here that sums,
 // averages, compares or rates gaps, and nothing is said about the student.
-import { formatDateTimeHr } from "../../../../../../../src/lib/i18n/hr";
+import { DEFAULT_STAMP, type Stamp } from "../../../settings/region/region";
 
 /** One burst of work.input-rhythm.get, as the contract gives it. */
 export type RhythmBurst = { readonly id: string; readonly gapsMs: readonly number[]; readonly recordedAt: string };
@@ -22,8 +22,8 @@ export type RhythmRow = { readonly id: string; readonly at: string; readonly cou
 export const PAGE_SIZE = 50;
 
 /** The bursts oldest first (the server sends them so; the order is kept, never re-sorted). */
-export function rowsOf(bursts: readonly RhythmBurst[]): readonly RhythmRow[] {
-  return bursts.map((burst) => ({ id: burst.id, at: formatDateTimeHr(burst.recordedAt), count: burst.gapsMs.length, gaps: burst.gapsMs }));
+export function rowsOf(bursts: readonly RhythmBurst[], stamp: Stamp = DEFAULT_STAMP): readonly RhythmRow[] {
+  return bursts.map((burst) => ({ id: burst.id, at: stamp.dateTime(burst.recordedAt), count: burst.gapsMs.length, gaps: burst.gapsMs }));
 }
 
 /** The first `pages` pages of rows; never fewer than one page, never more than there are. */

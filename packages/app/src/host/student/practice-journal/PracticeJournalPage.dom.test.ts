@@ -46,7 +46,7 @@ describe("PracticeJournalPage in the browser", () => {
     expect(host.querySelectorAll("[data-testid=entry]")).toHaveLength(1);
     expect(text()).toContain(t.signedMark);
     expect(text()).toContain("Ogledni komentar mentora.");
-    expect(text()).toContain(t.signedThrough.replace("{date}", "5. travnja 2026."));
+    expect(text()).toContain(t.signedThrough.replace("{date}", "05.04.2026."));
   });
 
   it("says loading, error, empty and 'no active practice' as four different things", async () => {
