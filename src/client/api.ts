@@ -87,6 +87,8 @@ export function acceptedByExtract(id: string, input: { readonly params?: unknown
  * takes (a general comment, anchor null; access-log and login with no query; the assignment's `documentKind`, WEB-V13; the commit's `resolution`, KR-V4-RESOLUTION). Their refused inputs go by the extract's route; remove with the package bump.
  */
 export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
+  // The published comment bank predates category. The server extract checks both names and explicit null.
+  "teacher.comment-bank.post", "teacher.comment-bank-entry.put",
   // The exact committed restore revision is optional in server API 1.356.0; the installed package predates it.
   "work.restore.post",
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
