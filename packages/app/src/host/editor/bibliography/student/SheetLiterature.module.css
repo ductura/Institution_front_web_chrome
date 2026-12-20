@@ -46,3 +46,23 @@
 .fnl sup {
   color: var(--ink-3);
 }
+
+.returnNote {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+.returnNote sup { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.returnNote:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (pointer: coarse) {
+  .returnNote { min-inline-size: 44px; min-block-size: 44px; }
+}
+@media print {
+  .returnNote { min-inline-size: 0; min-block-size: 0; }
+  .returnNote sup { text-decoration: none; }
+}

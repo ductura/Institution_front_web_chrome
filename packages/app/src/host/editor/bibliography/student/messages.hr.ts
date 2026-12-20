@@ -116,5 +116,7 @@ export const bibliographyStudentHr = {
   sheetEmpty: "Popis se slaže sam iz navoda u tekstu.",
   sheetNote: (style: string, numbered: boolean) =>
     `Popis se slaže sam iz navoda u tekstu, stil: ${style}.${numbered ? " Brojevi idu redom kojim se izvori prvi put spominju." : ""}`,
+  returnNote: (number: number) => `Vrati se na bilješku ${number} u tekstu`,
+  noteChanged: "Raspored bilježaka se promijenio. Pokušajte ponovno.",
   sheetNotesLabel: "Bilješke",
 } as const;

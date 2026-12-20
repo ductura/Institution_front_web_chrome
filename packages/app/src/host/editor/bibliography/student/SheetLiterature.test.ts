@@ -75,3 +75,33 @@ describe("boxes", () => {
     expect(renderToStaticMarkup(h(SheetLiterature, { editor: null }))).toBe("");
   });
 });
+
+describe("return to the note in the work", () => {
+  it("counts repeated citations and notes inside boxes in one sequence", async () => {
+    const { returnToNote } = await import("./note-return");
+    const root = document.createElement("article");
+    root.innerHTML = '<span data-citation></span><aside><span data-footnote tabindex="0"></span></aside><span data-citation></span>';
+    document.body.append(root);
+    try {
+      const marks = Array.from(root.querySelectorAll("span"));
+      for (const mark of marks) mark.scrollIntoView = () => {};
+      expect(returnToNote(root, 3, 3)).toBe(true);
+      expect(document.activeElement).toBe(marks[2]);
+      expect(returnToNote(root, 2, 3)).toBe(true);
+      expect(document.activeElement).toBe(marks[1]);
+      expect(marks[2]!.hasAttribute("tabindex")).toBe(false);
+      expect(marks[1]!.tabIndex).toBe(0);
+      expect(returnToNote(root, 1, 2)).toBe(false);
+      expect(returnToNote(root, 4, 3)).toBe(false);
+      expect(document.activeElement).toBe(marks[1]);
+    } finally { root.remove(); }
+  });
+
+  it("keeps the submitted sheet static even when a jump handler exists", () => {
+    const shown = effectiveStyle({ kind: "footnote", style: citationStyleOf("fpzg")! });
+    const json = docOf([], { type: "footnote", attrs: { text: "Bilješka" } });
+    const props = { json, shown, jump: () => true };
+    expect(renderToStaticMarkup(h(SheetLiteratureView, props))).toContain(t.returnNote(1));
+    expect(renderToStaticMarkup(h(SheetLiteratureView, { ...props, readOnly: true }))).not.toContain("<button");
+  });
+});
