@@ -8,6 +8,7 @@ import { ConsultationsLink } from "../n12/ConsultationsWindow";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
 import { commentReturn, pinReplay } from "../n09/entry";
 import VersionsDialog from "./VersionsDialog";
+import { useReviewTypography } from "./ReviewTypography";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { SummaryOutcome } from "@/client/process-summary";
@@ -73,6 +74,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
   const [scale, setScale] = useState(100);
   const narrow = useNarrow("(max-width: 1050px)");
   const paper = useSheetTheme();
+  const typography = useReviewTypography();
   const submitted = isSubmitted(facts);
   const receipt = submitted ? facts.receipt : null;
   const studioAvailable = studioEdition !== null && (readable ||
@@ -287,7 +289,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             {banners}
             {preview && <p className={s.notice}>Prikaz teksta bez nastavničkih alata. I dalje ste prijavljeni kao nastavnik.</p>}
             {changes && <div hidden={preview} tabIndex={-1} data-tool="changes" className={s.ribbon}>{changes}</div>}
-            <div ref={manuscript}>
+            <div ref={manuscript} {...typography.manuscript}>
               <StudioPaper submitted={!!confirmed} context={context} studentName={facts.studentName} scale={scale} dark={paper === "dark"}>
                 {!reading && confirmed &&
                   <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
@@ -340,7 +342,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
       {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
-      {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
+      {dialog === "appearance" && <AppearanceDialog typography={typography.controls} close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
       <PlanDialog placed={placed} key={"plan:" + workHref + ":" + receipt?.version} visible={dialog === "plan"} close={close} manuscript={manuscript}
         chosen={plan} remaining={open.filter(({ thread }) => !included(thread.number))} toggle={toggle}
         follow={(number) => reveal("comments", number)} facts={() => reveal("facts")} submitted={submitted} prepare={prepareRevision} />

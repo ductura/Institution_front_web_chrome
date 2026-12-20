@@ -61,8 +61,8 @@ function Choices({ label, names, current, choose }: {
   </div></>;
 }
 
-export function AppearanceDialog({ close, zoom, reading, toggle }: {
-  close: () => void; zoom: ReactNode; reading: boolean; toggle: () => void;
+export function AppearanceDialog({ close, zoom, reading, toggle, typography }: {
+  close: () => void; typography: ReactNode; zoom: ReactNode; reading: boolean; toggle: () => void;
 }) {
   const [theme, setTheme] = useState(() => themeOf(document.documentElement.dataset.theme ?? null));
   const paper = useSheetTheme();
@@ -73,6 +73,7 @@ export function AppearanceDialog({ close, zoom, reading, toggle }: {
       try { saveTheme(window.localStorage, next); } catch { /* The page can still change with storage disabled. */ }
     }} />
     <Choices label="List" names={["Tamni", "Svijetli"]} current={paper} choose={setSheetTheme} />
+    {typography}
     <div className={s.row}><b>Veličina teksta</b><div className={s.zoom}>{zoom}</div></div>
     <footer><button onClick={toggle}><Icon name={reading ? "shrink" : "focus"} />
       {reading ? "Izađi iz čitanja" : "Čitaj bez ometanja"}</button>
