@@ -189,3 +189,9 @@
   .kv { flex-direction: column; gap: 0; }
   .kv b { text-align: left; }
 }
+
+@media (min-width: 761px) {
+  .steps:not([data-receipt]) { margin-inline: auto; font: 500 .85rem/1.35 "Ductura UI", sans-serif; letter-spacing: normal; }
+  .steps:not([data-receipt]) li { padding-inline: clamp(5px, .75vw, 11px); }
+  .two .stick .steps:not([data-receipt]) li { padding-inline: 5px; }
+}

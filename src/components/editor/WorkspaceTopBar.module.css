@@ -350,3 +350,15 @@
 @media (max-width: 1090px) { .one .wordmark { font-size: 1.55rem; } }
 @media (max-width: 920px) { .one .roleBtn > span { display: none; } .one .roleBtn { padding-inline: 7px; } }
 @media (max-width: 382px) { .one .wordmark { font-size: 1.32rem; } }
+
+/* Keep the compact tab layout on tablets. */
+@media (min-width: 1201px) {
+  .one .tabEnd > a {
+    align-self: center; height: 36px; border-radius: 9px; padding-inline: 12px;
+    background: color-mix(in srgb, currentColor 6%, transparent); color: var(--ink);
+    text-decoration: none; font-size: .875rem;
+  }
+  .one .tabEnd > a svg { color: var(--accent); }
+  .one .tabEnd > a:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
+}
+@media (min-width: 1201px) and (any-pointer: coarse) { .one .tabEnd > a { height: 44px; } }
