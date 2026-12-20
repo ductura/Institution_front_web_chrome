@@ -317,6 +317,21 @@ describe("NotificationBell row actions (DIZ-OBAVIJESTI-RADNJE)", () => {
     expect(views()).toEqual(["Sve", "Nepročitane (2)", "Pročitane", "Odgođeno (0)", "Arhivirano (0)"]);
   });
 
+  it("keeps the compact filters named, counted and selectable when their words are hidden", () => {
+    mountHarness();
+    act(() => button(`Odgodi 1 h: ${A}`).click());
+    act(() => button(`Arhiviraj: ${B}`).click());
+    for (const word of ["Odgođeno (1)", "Arhivirano (1)"]) {
+      const choice = button(word);
+      expect(choice.getAttribute("aria-label")).toBe(word);
+      expect(choice.title).toBe(word);
+      expect(choice.querySelector('[aria-hidden="true"][data-count="1"] svg')).toBeTruthy();
+      act(() => choice.click());
+      expect(choice.getAttribute("aria-pressed")).toBe("true");
+      expect(button("Sve").getAttribute("aria-pressed")).toBe("false");
+    }
+  });
+
   it("marks a line read, says so, and keeps the focus on that line", async () => {
     mountHarness();
     act(() => button(`Pročitano: ${A}`).click());
