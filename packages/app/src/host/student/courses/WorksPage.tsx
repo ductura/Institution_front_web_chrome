@@ -50,7 +50,7 @@ const GROUPS = [
 export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   const { base } = useHost();
   const [read, setRead] = useState<CoursesRead | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useReturnState("works:filtersOpen", false);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   // NF-1 P-5: `?stanje=` is read here (the route passes q and godina); a value outside the closed set is "sve".
@@ -67,6 +67,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
   }, [attempt]);
   const here = appHref(base, "/student/moji-radovi");
   const ready = read !== null && read.kind === "ready";
+  useReturnScroll(ready);
   const revisions = useCourseRevisions(read);
   // Project once, before filtering, folding overdue work and sorting by deadline.
   const view = ready ? revisionView(read.courses, read.states, revisions) : null;
@@ -108,7 +109,7 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
         {kind === "submitted" || whenHr(due) === "" ? null : <span>{`Rok ${whenHr(due)}`}</span>}
       </>
     );
-    return <TaskItem key={item.assignmentId} a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
+    return <TaskItem key={item.assignmentId} returnRow a={a} course={course} slot={courseSlot(item.courseName)} kind={kind} now={now} line={line}
       submitted={submitted} revision={revisions.get(item.assignmentId)} extension={extensions.get(item.assignmentId) ?? null} foot={foot} />;
   };
   return (
@@ -116,34 +117,35 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
       <p className="visually-hidden">{`${w.lede} ${myNumbersText.lead}`}</p>
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
       {ready && (
-        <div className={styles.archive}>
-          <a className={styles.archiveLink} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">
-            {archiveText.title}<LinkArrow />
-          </a>
-          <span id="archive-hint">Radovi iz završenih kolegija i izvoz za portfelj</span>
+        <div className={styles.desk}>
+          <div className={styles.archive}>
+            <a className={styles.archiveLink} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">
+              {archiveText.title}<LinkArrow />
+            </a>
+            <span className={styles.archiveHint} id="archive-hint">Radovi iz završenih kolegija i izvoz za portfelj</span>
+          </div>
+          {items.length === 0 ? (
+            <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
+          ) : (
+            <>
+              <WorkFilters key={JSON.stringify([filter.q, filter.year, stateFilter])} here={here} filter={filter} years={years}
+                stateFilter={stateFilter} reset={filtered && (!noResults || missingStates)}
+                open={filtersOpen} onToggle={() => setFiltersOpen(open => !open)} />
+              {missingStates ? (
+                <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
+              ) : noResults ? (
+                <div className={styles.noMatch}>
+                  <p role="status">{w.noMatch}</p>
+                  <div className={styles.recovery}>
+                    {recovery && <a className={styles.reset} href={recovery.href}>{recovery.label}</a>}
+                    <a className={styles.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
+                  </div>
+                </div>
+              ) : <WorkGroups filtersOpen={filtersOpen} current={current} late={late} kindOf={kindOf} card={card} onlySubmitted={stateFilter === "predano"} />}
+            </>
+          )}
         </div>
       )}
-      {ready && items.length === 0 ? (
-        <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
-
-      ) : null}
-      {ready && items.length > 0 ? (
-        <>
-          <WorkFilters key={JSON.stringify([filter.q, filter.year, stateFilter])} here={here} filter={filter} years={years}
-            stateFilter={stateFilter} reset={filtered && (!noResults || missingStates)}
-            open={filtersOpen} onToggle={() => setFiltersOpen(open => !open)} />
-          {missingStates ? (
-            <LoadAlert body={t.worksStateUnavailable} retry={{ label: t.retry, onRetry: retry }} />
-          ) : noResults ? (
-            <PageState kind="empty" text={<span role="status">{w.noMatch}</span>} action={
-              <div className={styles.recovery}>
-                {recovery && <a className={styles.reset} href={recovery.href}>{recovery.label}</a>}
-                <a className={styles.reset} href={here}>{w.reset} ({hrCount(items.length, t.workForms)})</a>
-              </div>
-            } />
-          ) : <WorkGroups filtersOpen={filtersOpen} current={current} late={late} kindOf={kindOf} card={card} onlySubmitted={stateFilter === "predano"} />}
-        </>
-      ) : null}
       {ready && !filtered ? (
         // Daniel 18. 12.: the sample is one row like a work row, title, two short lines and its own button, with room.
         <section aria-labelledby="sample-work-heading" className={own.sample}>
@@ -171,12 +173,14 @@ function WorkFilters({ here, filter, years, stateFilter, reset, open, onToggle }
   here: string; filter: WorksFilter; years: readonly string[]; stateFilter: StateFilter;
   reset: boolean; open: boolean; onToggle: () => void;
 }) {
-  const [year, setYear] = useState(filter.year);
-  const [state, setState] = useState(stateFilter);
+  // Keep the draft only for this history entry and signed-in shell. The URL still decides which rows are shown.
+  const [query, setQuery] = useReturnState("works:query", filter.q);
+  const [year, setYear] = useReturnState("works:year", filter.year);
+  const [state, setState] = useReturnState("works:state", stateFilter);
   const selected = [yearLabel(year), state === "sve" ? "" : t.filterStates[state]].filter(Boolean);
   return (
     <form className={styles.filters} method="get" action={here} role="search" data-open={open}>
-      <SearchField label={w.search} name="q" defaultValue={filter.q} maxLength={200} />
+      <SearchField label={w.search} name="q" value={query} onChange={setQuery} maxLength={200} />
       <button className={styles.toggle} type="button" aria-expanded={open} aria-controls="work-filters" onClick={onToggle}>
         <span>Filtri i prikaz{selected.length > 0 && <small>{selected.join(" · ")}</small>}</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -237,7 +241,6 @@ function WorkGroups({ filtersOpen, current: all, late: allLate, kindOf, card, on
   /** The state filter asks for submitted works only, so they cannot be hidden. */
   onlySubmitted: boolean;
 }) {
-  useReturnScroll();
   const [mode, setMode] = useReturnState("works:mode", "state");
   // DIZ-POPISI-KONTROLE: the order and whether submitted works show; the words are those of the view settings.
   // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: both start from the person's default views (a sort this list lacks shows the due date).
@@ -303,7 +306,7 @@ function WorkGroups({ filtersOpen, current: all, late: allLate, kindOf, card, on
         const rows = visible.filter((item) => g.has(kindOf(item)));
         return rows.length === 0 ? null : (
           <section key={g.key} aria-labelledby={`radovi-${g.key}`}>
-            <h2 id={`radovi-${g.key}`} className={own.groupTitle}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
+            <h2 id={`radovi-${g.key}`} className={`${own.groupTitle} ${styles.groupTitle}`}>{`${t.filterStates[g.key]}: ${hrCount(rows.length, t.workForms)}`}</h2>
             <TaskCardList label={t.filterStates[g.key]}>{rows.map(withFoot)}</TaskCardList>
           </section>
         );

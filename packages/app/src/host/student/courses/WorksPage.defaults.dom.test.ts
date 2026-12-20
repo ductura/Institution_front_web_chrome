@@ -3,6 +3,7 @@ import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { HostContext, type HostValue } from "../../context";
+import { ReturnContext } from "../../shared/return-state";
 import { readReturns } from "../home/next-read";
 import { MyWorksPage } from "./WorksPage";
 import { readCourses, type CoursesRead } from "./read";
@@ -69,4 +70,70 @@ it("reveals hidden submitted works in place without reloading the list", async (
   expect(order(host)).toEqual(["Zadnji esej", "Prvi esej", "Predani esej"]);
   expect(host.textContent).not.toContain("Uključi predane radove");
   expect(vi.mocked(readCourses)).toHaveBeenCalledTimes(1);
+});
+
+it("restores the row, expanded filters, typed query and display choices on Back, scoped to the signed-in visit", async () => {
+  const host = document.createElement("main");
+  document.body.append(host);
+  const value = { base: "/aplikacija", page: { path: "/student/moji-radovi" }, role: "student" } as unknown as HostValue;
+  const previous = history.state;
+  const visits = new Map<string, Map<string, unknown>>();
+  defaults.sort = "rok"; defaults.completed = true;
+  vi.mocked(readCourses).mockResolvedValue(ready);
+  root = createRoot(host);
+  const draw = (session = visits) => act(async () => root.render(h(ReturnContext.Provider, { value: session },
+    h(HostContext.Provider, { value }, h(MyWorksPage, { filter: { q: "", year: "2026/2027" } })))));
+  const toggle = () => host.querySelector<HTMLButtonElement>('[aria-controls="work-filters"]')!;
+  const search = () => host.querySelector<HTMLInputElement>('[name=q]')!;
+  const sort = () => host.querySelector<HTMLSelectElement>('[role=group] select')!;
+  const completed = () => host.querySelector<HTMLInputElement>('[type=checkbox]')!;
+  const state = () => host.querySelector<HTMLSelectElement>('[name=stanje]')!;
+  const year = () => host.querySelector<HTMLSelectElement>('[name=godina]')!;
+  const select = (el: HTMLSelectElement, next: string) => {
+    el.value = next;
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  vi.stubGlobal("CSS", { escape: (s: string) => s });
+  try {
+    await draw();
+    await act(async () => toggle().click());
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(search(), "Novi upit");
+      search().dispatchEvent(new Event("input", { bubbles: true }));
+      select(year(), "");
+      select(state(), "zapredati");
+      select(sort(), "naziv");
+      completed().click();
+    });
+    const row = host.querySelector<HTMLElement>('[data-return-row="a2"]')!;
+    const link = row.querySelector("a")!;
+    link.addEventListener("click", event => event.preventDefault());
+    await act(async () => link.click());
+    await act(async () => root.render(null));
+    await draw();
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(search().value).toBe("Novi upit");
+    expect(year().value).toBe("");
+    expect(state().value).toBe("zapredati");
+    expect(sort().value).toBe("naziv");
+    expect(completed().checked).toBe(false);
+    expect(host.querySelector("[data-returned]")?.getAttribute("data-id")).toBe("a2");
+    expect(scroll).toHaveBeenCalled();
+    expect(JSON.stringify(history.state)).not.toContain("Novi upit");
+    await act(async () => root.render(null));
+    await draw(new Map());
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(search().value).toBe("");
+    expect(year().value).toBe("2026/2027");
+    expect(state().value).toBe("sve");
+    expect(sort().value).toBe("rok");
+    expect(completed().checked).toBe(true);
+    expect(host.querySelector("[data-returned]")).toBeNull();
+  } finally {
+    host.remove();
+    history.replaceState(previous, "");
+    scroll.mockRestore();
+    vi.unstubAllGlobals();
+  }
 });
