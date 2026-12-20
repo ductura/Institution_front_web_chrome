@@ -1,20 +1,29 @@
 .root {
+  --tone: var(--gold, var(--accent));
+  --edge: var(--line2, var(--rule-2));
+  --divider: var(--line, var(--edge));
+  --soft: color-mix(in srgb, var(--tone) 9%, transparent);
+  --secondary: var(--sub, var(--ink-2));
+  --plan-button: var(--btn, var(--ogl-btn, var(--tone)));
+  --plan-ink: var(--btn-text, var(--accent-ink));
+  --plan-hover: var(--btn-hover, var(--ogl-btn-hover, var(--tone)));
+  --plan-field: var(--exercise-field, var(--field, transparent));
+  container-type: inline-size;
   font: 400 .94rem/1.5 var(--ff-ui, sans-serif);
   min-width: 0;
   overflow-wrap: anywhere;
   margin-block: 12px;
 }
 .root p { margin-block: 8px; white-space: pre-wrap; }
-.root progress { width: 100%; height: 10px; accent-color: var(--gold, var(--accent)); }
 .root .item {
-  border: 1px solid var(--line2, var(--rule));
+  border: 1px solid var(--edge);
   border-radius: 12px;
   padding: 10px 12px;
   margin-block: 10px;
 }
-.root label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block-start: 12px; }
+.root label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; margin-block-start: 12px; font-size: .87rem; font-weight: 550; }
 .root .item[open] { border-color: var(--gold, var(--accent)); }
-.item > p { padding: 8px 10px; border-radius: 8px; background: var(--field, transparent); }
+.item > p { padding: 8px 10px; border-radius: 8px; background: var(--plan-field); }
 .root.root button[data-bare], .root.root select, .root.root textarea {
   min-inline-size: 0;
   min-block-size: 44px;
@@ -26,62 +35,87 @@
   color: inherit;
   white-space: normal;
   overflow-wrap: anywhere;
-  background: var(--field, transparent);
-  border: 1px solid var(--line2, var(--rule));
+  background: var(--plan-field);
+  border: 1px solid var(--edge);
   border-radius: 9px;
   padding: 8px 10px;
 }
-.root.root select, .root.root textarea { font-size: max(1rem, 16px); }
+.root.root select, .root.root textarea { font-size: max(1rem, 16px); font-weight: 400; }
 .root.root textarea { white-space: pre-wrap; display: block; resize: vertical; min-height: 5.5em; }
-.root.root > button[aria-expanded="true"] { border-color: var(--gold, var(--accent)); }
+/* Shared entry point follows the sample's planBox. */
+.root.root > button[data-bare] {
+  display: flex; justify-content: space-between; gap: 10px; align-items: center;
+  text-align: start; font-size: .91rem; padding: 9px 13px;
+  background: var(--soft); color: var(--tone);
+  border-color: color-mix(in srgb, var(--tone) 27%, var(--divider));
+}
+.root.root > button[aria-expanded="true"] { border-color: var(--tone); }
+.root > button span { flex: none; font-size: 1.16rem; line-height: 1; font-weight: 500; }
 .root.root button { font-weight: 600; cursor: pointer; }
-.root.root > button { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 8px; }
 .root .actions button { flex: 1 1 180px; }
 .root button:disabled { opacity: .55; cursor: default; }
-.root :focus-visible { outline: 2px solid var(--gold, var(--accent)); outline-offset: 2px; }
+.root :focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+.root :is(summary, button, select) { touch-action: manipulation; }
+.root .item > .actions button[data-bare], .root .outcome .actions button[data-bare] {
+  font-size: .91rem; line-height: 1.3; padding: 9px 12px;
+}
+.root .item > .actions button[data-bare]:disabled { background: transparent; color: var(--secondary); }
+.root[data-role=student] .item > .actions button[data-bare]:first-child,
+.root[data-role=teacher] .item > .actions button[data-bare]:enabled,
+.root .outcome .actions button[data-bare]:last-child {
+  background: var(--plan-button); color: var(--plan-ink); border-color: transparent;
+  font-weight: 620; box-shadow: inset 0 1px 0 #fff2, 0 1px 4px #0001;
+}
+@media (hover: hover) {
+  .root[data-role=student] .item > .actions button[data-bare]:first-child:enabled:hover,
+  .root[data-role=teacher] .item > .actions button[data-bare]:enabled:hover,
+  .root .outcome .actions button[data-bare]:last-child:enabled:hover { background: var(--plan-hover); }
+  .root .item > summary:hover .instruction strong { color: var(--tone); }
+  .root .head button[data-bare]:enabled:hover, .root .queue button[data-bare]:enabled:hover,
+  .root .item button.history[data-bare]:enabled:hover { text-decoration: underline; text-underline-offset: .22em; }
+}
 
 .item[data-review] { scroll-margin-block: 8px; }
 .item[data-review] > p { color: var(--text); }
 .item[data-review] > p b { color: var(--sub); font-size: .88rem; }
-.root .item[data-review] .actions button[data-bare]:enabled {
-  background: var(--btn);
-  color: var(--btn-text);
-  border-color: var(--btn);
-  font-weight: 650;
-}
-.root .item[data-review] .actions button[data-bare]:enabled:hover { background: var(--btn-hover); }
 @media (max-width: 520px) {
   .root .item[data-review] textarea { min-height: 3.5em; padding-block: 4px; }
   .item[data-review] .actions { margin-bottom: 0; }
   .item[data-review] .actions button[data-bare] { flex: 1 1 136px; font-size: .875rem; padding-inline: 5px; }
 }
 
-.root {
-  --tone: var(--gold, var(--accent));
-  --edge: var(--line2, var(--rule-2));
-  --soft: color-mix(in srgb, var(--tone) 9%, transparent);
-  --secondary: var(--sub, var(--ink-2));
-  container-type: inline-size;
-}
 .root .head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .root .head strong { font-size: .9rem; }
 .root .head button[data-bare] { width: auto; padding: 0 3px; border: 0; background: transparent; color: var(--tone); font-size: .86rem; }
-.root progress { display: block; appearance: none; background: var(--edge); border: none; border-radius: 6px; height: 5px; overflow: hidden; }
+.root progress { width: 100%; margin-top: 6px; accent-color: var(--tone); display: block; appearance: none; background: var(--edge); border: none; border-radius: 6px; height: 5px; overflow: hidden; }
 .root progress::-webkit-progress-bar { background: var(--edge); }
 .root progress::-webkit-progress-value { background: var(--tone); border-radius: 6px; }
 .root progress::-moz-progress-bar { background: var(--tone); }
-.filters { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-block: 10px; gap: 3px; }
-.root .filters button[data-bare] {
-  display: flex; flex-direction: column; justify-content: start; gap: 4px; align-items: center;
-  font-size: .83rem; line-height: 1.25; padding: 8px 1px; border: 1px solid transparent;
-  background: transparent; color: var(--secondary); opacity: 1; text-align: center;
+/* Keep all three counts aligned even if one caption wraps in a narrow rail. */
+.filters {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr));
+  margin-block: 10px 14px; gap: 4px; border-bottom: 1px solid var(--divider);
 }
-.filters b { color: var(--tone); font-size: 1.3rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.root .filters button[aria-pressed=true], .root .filters button:enabled:hover,
-.root.root button.jump { color: var(--tone); background: var(--soft); border-color: var(--edge); }
-.root .filters button[aria-pressed=true] { border-color: var(--tone); }
-.root.root button.jump { margin-top: 6px; font-weight: 600; }
+.root .filters button[data-bare] {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-start;
+  align-items: center; gap: 4px; padding: 8px 1px 11px;
+  border: none; border-radius: 0; background: transparent;
+  color: var(--secondary); font-size: .86rem; font-weight: 500; line-height: 1.28; text-align: center;
+}
+.filters b { color: var(--tone); font-size: 1.15rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.root .filters button[data-bare]:disabled { opacity: 1; cursor: default; }
+.filters button:disabled b { color: var(--secondary); font-weight: 400; }
+.root .filters button[aria-pressed=true], .root .filters button:enabled:hover { color: var(--tone); }
+.root .filters button[aria-pressed=true] { font-weight: 600; }
+.filters button[aria-pressed=true]::after {
+  content: ""; height: 2px; position: absolute; inset-inline: 0; bottom: -1px; border-radius: 4px; background: currentColor;
+}
+.root.root button.jump {
+  margin-top: 6px; font-weight: 550; color: var(--tone); background: var(--soft); border-color: var(--edge);
+}
+.root.root button.jump:has(> span) { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; }
+.root.root button.jump > span { flex: none; font-size: 1.1rem; }
 .root .item { border-color: var(--edge); scroll-margin-top: 12px; }
 .item summary { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; cursor: pointer; list-style: none; }
 .item summary::-webkit-details-marker { display: none; }
@@ -89,12 +123,10 @@
 .item[open] summary::after { transform: rotate(225deg); margin-top: 11px; }
 .number { display: grid; place-items: center; border-radius: 50%; background: var(--soft); color: var(--tone); flex: none; width: 26px; height: 26px; font-size: .87rem; font-weight: 650; }
 .instruction { flex: 1; min-width: 0; white-space: pre-wrap; line-height: 1.4; }
+.instruction strong { font-weight: 540; }
 .instruction small { display: block; color: var(--tone); font-size: .85rem; margin-top: 3px; }
 .item[data-state=accepted] .instruction small { color: var(--secondary); }
 .item[data-state=accepted] .instruction small::before { content: "✓ "; }
-.root[data-role=student] .actions button[data-bare]:first-child {
-  background: var(--tone); color: var(--btn-text, var(--accent-ink)); font-weight: 600;
-}
 .root[data-role=student] .item > p { background: var(--soft); }
 @container (max-width: 320px) {
   .item summary { gap: 7px; }
@@ -133,7 +165,6 @@
 .root .queue button[data-bare] { width: auto; padding: 4px 8px; background: transparent; color: var(--tone); border: none; }
 .queue p { background: var(--soft); border-radius: 8px; padding: 6px 10px; }
 .root .queue ~ .item textarea { font-size: 16px; }
-.root .queue ~ .item .actions button[data-bare]:enabled { background: var(--tone); color: var(--btn-text, var(--accent-ink)); }
 
 .source {
   display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-block: 10px;
@@ -141,7 +172,7 @@
   font-size: .9rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .source strong { color: var(--tone); font-size: .86rem; }
-.source q { color: var(--secondary); quotes: "„" "”"; font: 1.02rem/1.45 var(--ff-display, Georgia, serif); }
+.source q { color: var(--secondary); quotes: "„" "”"; font: 1.08rem/1.5 Newsreader, Georgia, serif; }
 .root .source button[data-bare] {
   display: flex; align-items: center; justify-content: space-between;
   color: var(--tone); background: var(--soft); border-color: var(--edge); font-weight: 600;
@@ -150,14 +181,15 @@
 .source small { font-size: .85rem; color: var(--secondary); }
 .comparison {
   display: grid; grid-template-columns: minmax(0,1fr); gap: 5px;
-  background: var(--field, var(--soft)); border-radius: 10px; padding: 10px 12px;
+  background: var(--work-paper, var(--plan-field)); color: var(--work-ink, inherit); border-radius: 10px; padding: 10px 12px;
+  --secondary: var(--work-muted, var(--sub, var(--ink-2)));
 }
-.comparison > div { font: 1.03rem/1.5 var(--ff-display, Georgia, serif); }
+.comparison > div { font: 1.08rem/1.5 Newsreader, Georgia, serif; }
 .comparison b { font-size: .81rem; color: var(--secondary); }
-.comparison b + div + b { border-top: 1px solid var(--edge); margin-top: 4px; padding-top: 8px; }
+.comparison b + div + b { border-top: 1px solid var(--work-hairline, var(--edge)); margin-top: 4px; padding-top: 8px; }
 .comparison :is(ins,del) { padding-inline: .1em; box-decoration-break: clone; }
-.comparison del { background: color-mix(in srgb, #d56757 24%, transparent); }
-.comparison ins { background: color-mix(in srgb, #48ad77 25%, transparent); }
+.comparison del { background: #da806b4d; }
+.comparison ins { background: #66bd844d; }
 .root .source .comparison button[data-bare] {
   color: var(--secondary); font-size: .86rem; background: transparent; padding: 0;
   border: none; text-decoration: underline; text-underline-offset: .2em;
@@ -169,7 +201,6 @@
 .outcome > div[role=status] { border-top: 1px solid var(--edge); padding-top: 12px; margin-block: 10px; white-space: pre-wrap; }
 .root .outcome > button[data-bare] { margin-top: 6px; }
 .root .outcome > button[data-bare]:last-child { border-color: transparent; background: transparent; color: var(--tone); }
-.root .outcome .actions button[data-bare]:last-child { background: var(--tone); color: var(--btn-text, var(--accent-ink)); }
 .root .outcome textarea { font-size: 16px; }
 
 .root .item > button.history[data-bare] {
@@ -182,3 +213,20 @@
 }
 .root .item[data-review] > p[data-step="response"] { background: color-mix(in srgb, var(--ogl-green, #549a7b) 10%, transparent); }
 .root .item[data-review] > p[data-step] b { font-size: .82rem; font-weight: 550; color: var(--secondary); }
+
+/* A compact review queue also occurs on a desktop with both rails open. */
+@container (max-width: 390px) {
+  .queue > div > span { flex-basis: 100%; }
+  .root .queue > div > button[data-bare] { flex: 1 1 100px; background: var(--soft); font-size: .86rem; padding-inline: 4px; }
+  .root[data-role=teacher] .item > .actions button[data-bare] { flex: 1 1 124px; padding-inline: 5px; font-size: .875rem; }
+  .root[data-role=student] .item > .actions button[data-bare] { flex-basis: 100%; }
+}
+@container (min-width: 391px) {
+  .root .item > .actions button[data-bare], .root .outcome .actions button[data-bare] { flex: 1 1 0; }
+  .root .item { padding: 13px 15px; }
+  .comparison { padding: 15px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .root button[data-bare], .instruction strong { transition: color .16s, background-color .16s, border-color .16s; }
+  .item summary::after { transition: transform .16s ease-out; }
+}
