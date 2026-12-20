@@ -136,9 +136,14 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     const host = await mount({ publish, setRules: async () => [], loadGroups: async () => groups });
     await fillBasics(host);
+    const panel = box("groups", "g1").closest("details")!;
+    expect(panel.open).toBe(false);
+    panel.open = true;
     await click(box("groups", "g1"));
     await click(box("groups", "g2"));
+    panel.open = false;
     await click(button(f.review));
+    expect(panel.open).toBe(true);
     expect(document.body.textContent).toContain(f.errors.groups);
     await click(box("groups", "g1"));
     await click(box("groups", "g2"));
@@ -250,8 +255,13 @@ describe("AssignmentForm rubric (WEB-V17-RUBRIC-FORM)", () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     const setRubricFor = vi.fn(async () => "saved" as const);
     const host = await start({ publish, setRules: async () => [], setRubricFor });
+    const panel = button("Dodaj kriterij").closest("details")!;
+    expect(panel.open).toBe(false);
+    panel.open = true;
     await click(button("Dodaj kriterij"));
+    panel.open = false;
     await click(button(f.review));
+    expect(panel.open).toBe(true);
     expect(host.textContent).toContain("Kriteriji nisu potpuni");
     expect(host.querySelector("#zs-rubric")).not.toBeNull();
     expect(publish).not.toHaveBeenCalled();

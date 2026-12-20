@@ -294,8 +294,10 @@
 .roster .work { align-items: center; margin: 0; gap: 6px 16px; }
 .roster .work + .work { padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--rule-2); }
 .work > div { min-width: 0; }
-.students [data-work-state=submitted] { color: var(--teacher-mint, #99c9b9); }
-.students [data-work-state=writing] { color: var(--gold); }
+.students [data-work-state=submitted] { color: #99c9b9; }
+.students [data-work-state=writing] { color: #e6c581; }
+.writingCount { display: block; }
+:global(html[data-theme="light"]) .students [data-work-state=writing] { color: #785113; }
 :global(html[data-theme="light"]) .students [data-work-state=submitted] { color: #296955; }
 .works { min-width: 0; }
 .person :global(.title) { overflow-wrap: anywhere; min-width: 0; }

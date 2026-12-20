@@ -248,6 +248,8 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                 const count = submittedCount({ studentId, name: display, works, group: studentGroup });
                 const single = works.length === 1 ? works[0] : undefined;
                 const waiting = works.some(work => revisionLine(work) !== null);
+                const writing = works.filter(work => work.status === "writing").length;
+                const tone = waiting ? undefined : single?.status ?? (count.total && count.submitted === count.total ? "submitted" : undefined);
                 const submitted = text.submittedOf(count.submitted, count.total);
                 const summary = waiting ? text.stateFilter.revision
                   : single?.status === "submitted" ? text.stateFilter.submitted
@@ -256,8 +258,10 @@ function CourseRoster({ courseId, port = unavailablePort, assistant, skupno, ann
                 const identity = (
                   <>
                     {title}
-                    <span className={layout.state} data-work-state={waiting ? undefined : single?.status}
-                      id={`n04-state-${studentId}`}>{summary}</span>
+                    <span className={layout.state} data-work-state={tone}
+                      id={`n04-state-${studentId}`}>{summary}
+                      {!waiting && !single && writing > 0 && <span className={layout.writingCount} data-work-state="writing">{text.writing}: {writing}</span>}
+                    </span>
                   </>
                 );
                 return (

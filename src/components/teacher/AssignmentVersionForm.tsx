@@ -156,6 +156,15 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
             <input className={styles.control} value={draft.title} maxLength={200} autoComplete="off"
               onChange={(e) => edit("title", e.target.value)} />
           </label>
+          <label className={styles.field}>
+            <span>{a.instructions}</span>
+            <textarea className={styles.control} rows={3} value={draft.instructions}
+              onChange={(e) => edit("instructions", e.target.value)} />
+          </label>
+          <div className={own.range}>
+            <h3>Rok i opseg</h3>
+            <p id="verzija-vrijeme-pomoc" className={styles.hint}>{a.timesHint}</p>
+          </div>
           <div className={`${styles.pair} ${own.times}`}>
             <div className={`${styles.field} ${own.time}`}>
               <label htmlFor="verzija-otvara">{a.opensAt}</label>
@@ -168,12 +177,6 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
                 aria-describedby="verzija-vrijeme-pomoc" onChange={(e) => edit("dueAt", e.target.value)} />
             </div>
           </div>
-          <p id="verzija-vrijeme-pomoc" className={styles.hint}>{a.timesHint}</p>
-          <label className={styles.field}>
-            <span>{a.instructions}</span>
-            <textarea className={styles.control} rows={4} value={draft.instructions}
-              onChange={(e) => edit("instructions", e.target.value)} />
-          </label>
           <div className={styles.pair}>
             <label className={styles.field}>
               <span>{a.wordMin}</span>
@@ -187,33 +190,36 @@ function VersionEditor({ current, backHref, onReload, onPublished }: AssignmentV
             </label>
           </div>
           <p className={styles.hint}>{n.wordsHint}</p>
-          <fieldset className={styles.tools}>
-            <legend>{tools.heading}</legend>
-            <p className={styles.hint}>{n.purposesHint}</p>
-            {AI_PURPOSES.map((p) => (
-              <label key={p} className={styles.check}>
-                <input type="checkbox" checked={draft.aiPurposes.includes(p) && current.aiPurposes.includes(p)}
-                  disabled={!current.aiPurposes.includes(p)}
-                  onChange={(e) => togglePurpose(p, e.target.checked)} />
-                <span>{tools.purposes[p]}</span>
-              </label>
-            ))}
-            {AI_PURPOSES.filter((p) => !(draft.aiPurposes.includes(p) && current.aiPurposes.includes(p))).map((p) => {
-              const text = draft.aiPurposeReasons?.[p] ?? "";
-              const bad = !isReasonValid(text);
-              return (
-                <label key={`razlog-${p}`} className={styles.field}>
-                  <span>{tools.reasonLabel.replace("{purpose}", tools.purposes[p].replace(/;$/, ""))}</span>
-                  <textarea className={styles.control} rows={2} value={text} aria-invalid={bad || undefined}
-                    aria-describedby={bad ? `razlog-${p}-greska` : undefined}
-                    onChange={(e) => edit("aiPurposeReasons", { ...draft.aiPurposeReasons, [p]: e.target.value })} />
-                  {bad ? <span id={`razlog-${p}-greska`} className={styles.notice} role="alert">{tools.reasonInvalid}</span> : null}
+          <details className={own.help}>
+            <summary>Pravila o pomoći</summary>
+            <fieldset className={styles.tools}>
+              <legend>{tools.heading}</legend>
+              <p className={styles.hint}>{n.purposesHint}</p>
+              {AI_PURPOSES.map((p) => (
+                <label key={p} className={styles.check}>
+                  <input type="checkbox" checked={draft.aiPurposes.includes(p) && current.aiPurposes.includes(p)}
+                    disabled={!current.aiPurposes.includes(p)}
+                    onChange={(e) => togglePurpose(p, e.target.checked)} />
+                  <span>{tools.purposes[p]}</span>
                 </label>
-              );
-            })}
-            <p className={styles.hint}>{tools.reasonHint}</p>
-            <p className={styles.hint}>{tools.source}</p>
-          </fieldset>
+              ))}
+              {AI_PURPOSES.filter((p) => !(draft.aiPurposes.includes(p) && current.aiPurposes.includes(p))).map((p) => {
+                const text = draft.aiPurposeReasons?.[p] ?? "";
+                const bad = !isReasonValid(text);
+                return (
+                  <label key={`razlog-${p}`} className={styles.field}>
+                    <span>{tools.reasonLabel.replace("{purpose}", tools.purposes[p].replace(/;$/, ""))}</span>
+                    <textarea className={styles.control} rows={2} value={text} aria-invalid={bad || undefined}
+                      aria-describedby={bad ? `razlog-${p}-greska` : undefined}
+                      onChange={(e) => edit("aiPurposeReasons", { ...draft.aiPurposeReasons, [p]: e.target.value })} />
+                    {bad ? <span id={`razlog-${p}-greska`} className={styles.notice} role="alert">{tools.reasonInvalid}</span> : null}
+                  </label>
+                );
+              })}
+              <p className={styles.hint}>{tools.reasonHint}</p>
+              <p className={styles.hint}>{tools.source}</p>
+            </fieldset>
+          </details>
           <p className={styles.hint}>{n.fixed}</p>
         </fieldset>
       </section>

@@ -90,8 +90,8 @@ describe("UPUTE-NASTAVNIK-ADMIN: the rail's foot", () => {
   it("links the teacher's and the administrator's guide, the student's first-visit guide once more, and none without a role", () => {
     const link = (path: string) => `/aplikacija${path}`;
     const names = { teacherGuide: teacherGuideHr.title, adminGuide: adminGuideHr.title, guideAgain: "Ponovi vodič kroz Ducturu" };
-    expect(guideLink("teacher", link, names)).toEqual([{ href: `/aplikacija${TEACHER_GUIDE}`, label: "Upute za nastavnika" }]);
-    expect(guideLink("admin", link, names)).toEqual([{ href: `/aplikacija${ADMIN_GUIDE}`, label: "Upute za administratora" }]);
+    expect(guideLink("teacher", link, names)).toEqual([{ href: `/aplikacija${TEACHER_GUIDE}`, label: "Upute za nastavnika" }, { href: "/aplikacija/nastavnik/moji-kolegiji?vodic=1", label: "Ponovi vodič kroz Ducturu" }]);
+    expect(guideLink("admin", link, names)).toEqual([{ href: `/aplikacija${ADMIN_GUIDE}`, label: "Upute za administratora" }, { href: "/aplikacija/ustanova/pregled?vodic=1", label: "Ponovi vodič kroz Ducturu" }]);
     expect(guideLink("student", link, names)).toEqual([{ href: "/aplikacija/student/moji-zadaci?vodic=1", label: "Ponovi vodič kroz Ducturu" }]);
     expect(guideLink(null, link, names)).toEqual([]);
   });

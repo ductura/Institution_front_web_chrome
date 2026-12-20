@@ -7,7 +7,7 @@
 import { InlineChoice } from "../../shared/InlineChoice";
 import { useReturnState, useReturnScroll } from "../../shared/return-state";
 import { FocusList } from "../../shared/Grouped";
-import { Button, CalmGroup, Details, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
+import { Button, CalmGroup, Details, LinkArrow, ListControls, PageState, SearchField, Select, TaskCardList, hrCount, type ListSort } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { studentHostHr as messagesHr } from "../i18n/messages.hr.ts";
@@ -15,6 +15,7 @@ import { filterWorks, worksOf, yearsOf, type WorksFilter } from "../read/works-v
 
 import { LoadAlert } from "../../states/States";
 import { useHost } from "../../context";
+import { archiveText } from "../portfolio/archive-messages.hr";
 import { coursesText as t } from "./messages.hr";
 import { effectiveDue, isPastDue, matchesState, rowKind, STATE_FILTERS, stateFilterOf, submittedLine, type RowKind, type StateFilter } from "./model";
 import { EnrollLink, Frame, State, TaskItem, useExtensions, whenHr, yearLabel } from "./CoursesPages";
@@ -109,6 +110,14 @@ export function MyWorksPage({ filter }: { filter: WorksFilter }) {
     <Frame title={w.title} lede={null} align="start">
       <p className="visually-hidden">{`${w.lede} ${myNumbersText.lead}`}</p>
       <State read={read} retry={retry} here="/student/moji-radovi" base={base} signedOut={t.signedOutWorks} />
+      {ready && (
+        <div className={styles.archive}>
+          <a className={styles.archiveLink} href={appHref(base, "/student/moji-zadaci/arhiva")} aria-describedby="archive-hint">
+            {archiveText.title}<LinkArrow />
+          </a>
+          <span id="archive-hint">Radovi iz završenih kolegija i izvoz za portfelj</span>
+        </div>
+      )}
       {ready && items.length === 0 ? (
         <PageState kind="empty" text={`${w.emptyHeading} ${w.emptyBody}`} action={<EnrollLink base={base} />} />
 

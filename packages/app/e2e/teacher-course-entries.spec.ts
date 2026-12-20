@@ -120,7 +120,7 @@ test("NZ-1: every assignment of the card leads to its own screens", async ({ pag
   await expect(entries.getByRole("link")).toHaveText(["Predaje", "Uredi (nova verzija)", "Dupliciraj zadatak", "Međurokovi", "Produljenje", "Izvoz"]);
   await expect(entries.getByRole("link", { name: /Dupliciraj zadatak/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?kopiraj=1`);
   await expect(entries.getByRole("link", { name: /Međurokovi/ })).toHaveAttribute("href", `/aplikacija/nastavnik/zadatak/${A2}/uredi?medurokovi=1`);
-  await expect(page.getByRole("link", { name: "Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
+  await expect(page.getByRole("link", { name: "Sve predaje, Zbirni pregled", exact: true })).toHaveAttribute("href", `/aplikacija/nastavnik/zbirni-pregled?kolegij=${K1}`);
 });
 
 test("NZ-2: the extension chooser offers a passed deadline and N-13 says it has passed", async ({ page }) => {
@@ -303,3 +303,37 @@ for (const width of [390, 1280]) {
     });
   }
 }
+
+test("Course progress on the dashboard and submissions honours suppression", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await teacher(page);
+  await page.route("**/api/v1/institution/assignments/*", route => {
+    const a = COURSE.assignments.find(item => route.request().url().endsWith(item.id))!;
+    return route.fulfill(json({
+      assignmentId: a.id, courseId: K1, title: a.title, versionNo: 1, instructions: "Upute za zadatak.",
+      workType: "seminar_paper", opensAt: a.opensAt, dueAt: a.dueAt, aiPolicy: "partially_allowed",
+      aiPurposes: ["proofreading"], evidenceProfile: "basic", importAllowed: false,
+      wordMin: 1500, wordMax: 2500, isPractice: false,
+    }));
+  });
+  let small = false;
+  await page.route(`**/api/v1/courses/${K1}/aggregate`, route => route.fulfill(json({
+    status: "available", started: 14, submitted: 8, stages: { submitted: 8, inProgress: 6, notStarted: small ? 3 : 6 },
+  })));
+  await page.goto("/aplikacija/nastavnik/moji-kolegiji");
+  const row = page.getByRole("main").getByRole("link", { name: /^Ogledni kolegij ulaza/ });
+  await row.scrollIntoViewIfNeeded();
+  await expect(row).toContainText("8 od 20 predano");
+  await row.click();
+  const heading = page.getByRole("heading", { name: "Predaje", exact: true });
+  await expect(heading).toBeVisible();
+  const bar = page.locator("main i[role=img]");
+  await expect(bar).toHaveAccessibleName(/Predano.*40/);
+  await expect(page.getByRole("link", { name: "Stanje kolegija" })).toHaveAttribute("href", `/aplikacija/nastavnik/moji-kolegiji/${K1}/zbirni-pregled`);
+  small = true;
+  const read = page.waitForResponse(r => r.url().endsWith("/aggregate"));
+  await page.reload();
+  await read;
+  await expect(heading).toBeVisible();
+  await expect(bar).toHaveCount(0);
+});

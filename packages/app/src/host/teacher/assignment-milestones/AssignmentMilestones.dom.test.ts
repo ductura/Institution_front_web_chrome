@@ -52,7 +52,7 @@ describe("AssignmentMilestones", () => {
   };
   const field = (label: string) => document.querySelector<HTMLInputElement>(`[id]`) && [...document.querySelectorAll("label")].find((l) => l.textContent === label)
     ? document.getElementById([...document.querySelectorAll("label")].find((l) => l.textContent === label)!.htmlFor) as HTMLInputElement : null;
-  const titles = () => [...document.querySelectorAll("li[data-milestone] > div:first-of-type > :first-child")].map((c) => c.textContent);
+  const titles = () => [...document.querySelectorAll("li[data-milestone] summary strong")].map((c) => c.textContent);
   const putBodies = (client: ReturnType<typeof vi.fn>) => client.mock.calls.filter((c) => c[0] === "teacher.assignment-milestones.put").map((c) => (c[1] as { body: unknown }).body);
 
   it("shows the list with the sentence for who sees it", async () => {
@@ -65,13 +65,14 @@ describe("AssignmentMilestones", () => {
   it("shows the assignment span and restores the saved order without a write on discard", async () => {
     const { host, client } = await mount(() => ok({ milestones: [one, two] }));
     expect([...host.querySelectorAll("dd")].map((cell) => cell.textContent)).toEqual(["1. 10. 2099.", "20. 12. 2099."]);
+    expect(host.querySelector("details[open]")).toBeNull();
     await click(host.querySelector("summary")!);
     expect(host.querySelector("details[open]")?.textContent).toContain(one.description);
     await click(button(t.remove(one.title)));
     expect(titles()).toEqual([two.title]);
     await click(button(t.discard));
     expect(titles()).toEqual([one.title, two.title]);
-    expect(button(t.save).disabled).toBe(true);
+    expect(button(t.save)).toBeUndefined();
     expect(putBodies(client)).toEqual([]);
   });
 
@@ -150,7 +151,7 @@ describe("AssignmentMilestones", () => {
 
   it("the save button is off while nothing changed, and a list that breaks the rules is not sent", async () => {
     const { client } = await mount(() => ok({ milestones: [one, two] }));
-    expect(button(t.save).disabled).toBe(true);
+    expect(button(t.save)).toBeUndefined();
     await click(button(t.down("Nacrt")));
     await click(button(t.save));
     expect(putBodies(client)).toEqual([]);

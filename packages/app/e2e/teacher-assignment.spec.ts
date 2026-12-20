@@ -51,10 +51,10 @@ test("teacher selects a course and sees publication only after the API confirms 
   });
 
   await page.goto(newPath);
-  // The radio is visually hidden; the teacher clicks its card (the label).
-  const choice = page.getByRole("radio", { name: new RegExp(course.name) });
-  await page.locator("label").filter({ has: choice }).click();
-  await expect(choice).toBeChecked();
+  const choice = page.getByRole("combobox", { name: wizard.choose });
+  await choice.selectOption(course.id);
+  await expect(choice).toHaveValue(course.id);
+  await expect(page).toHaveURL(newPath);
   await page.getByRole("button", { name: wizard.next, exact: true }).click();
   await expect(page).toHaveURL(`${newPath}?kolegij=${course.id}`);
   await page.getByLabel("Naslov zadatka", { exact: true }).fill("Ogledni novi zadatak");
@@ -94,7 +94,9 @@ test("course read failure is visible and retry loads the course list", async ({ 
   await page.goto(newPath);
   await expect(page.getByRole("alert").filter({ hasText: existingCourse.unavailable })).toBeVisible();
   await page.getByRole("button", { name: messagesHr.teacherCourses.retry }).click();
-  await expect(page.getByRole("radio", { name: new RegExp(course.name) })).toBeVisible();
+  const picker = page.getByRole("combobox", { name: wizard.choose });
+  await expect(picker).toBeVisible();
+  await expect(picker.locator("option").filter({ hasText: course.name })).toHaveCount(1);
 });
 
 test("teacher publishes the next version and the return link stays in the Chrome host", async ({ page }) => {

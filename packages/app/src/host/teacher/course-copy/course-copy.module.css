@@ -29,7 +29,8 @@
   font-size: var(--fs-sm);
 }
 .dates small { display: block; margin-bottom: 4px; }
-.dates span:last-child { font-weight: 600; }
+.dates span:last-child { font-weight: 600; color: #dec18a; }
+:global(:root[data-theme="light"]) .dates span:last-child { color: #76551e; }
 .acts p { margin: 0; }
 .copies { margin-bottom: 20px; }
 .back a { display: inline-flex; align-items: center; min-height: 44px; }

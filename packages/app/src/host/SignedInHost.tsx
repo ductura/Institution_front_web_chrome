@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { RouteLoading, SideShell } from "@ductura/ui";
 
@@ -22,6 +22,7 @@ import { RecoveryOffer } from "./editor/save-status/RecoveryOffer";
 import ProblemReportHelp from "./ProblemReportHelp";
 import SignOut, { SignOutHome } from "./SignOut";
 import { TeachingDesk } from "./teacher/shell/TeachingDesk";
+import { FirstVisit } from "./teacher/first-visit/FirstVisit";
 import { StudentToasts } from "./student/toast/StudentToasts";
 import { offlineOwnFrame, StudentOfflineBanner } from "./student/work/offline-banner";
 import { OfflineStartScreen, useOfflineStart } from "./student/home/OfflineDesk";
@@ -190,6 +191,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
           narrow={narrow}
           fixedScale={keepsWindowScale(screenRoute)}
         >
+          {(role === "teacher" || role === "admin") && <Suspense fallback={null}><FirstVisit role={role} /></Suspense>}
           {role === "student" && <StudentOfflineBanner />}
           {role === "student" && <RecoveryOffer base={base} />}
           {role === "student" ? <StudentToasts>{body}</StudentToasts>

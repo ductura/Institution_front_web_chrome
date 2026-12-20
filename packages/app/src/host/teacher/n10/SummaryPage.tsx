@@ -180,13 +180,15 @@ function RecordState({ read }: { read: Extract<N10Read, { kind: "ready" }> }) {
  * (`map`, N-10 br. 18; not part of this task). "Prikaži mjesto u radu" is offered only for an anchor the map
  * reports in `anchors`. There is no role prop: the summary is the one the student sees (PRODUCT §5 rule 5).
  */
-export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, anchors = new Set(), task, header = null, after = null }: {
+export default function SummaryPage({ port, documentId, workHref, signInHref, replayHref = null, map, anchors = new Set(), task, header = null, after = null, digest }: {
   port: N10Port; documentId: string; workHref: string; signInHref: string; replayHref?: string | null; map?: ReactNode; anchors?: ReadonlySet<string>;
   task?: (documentId: string) => Promise<WorkContext | null>;
   /** Daniel 9. 12.: the whole width above the summary ("Kako je rad nastao", moved here from the live work). */
   header?: ReactNode;
   /** Under the origin map (what the record cannot show). */
   after?: ReactNode;
+  /** NTE-RS-1: the whole width above everything, from the summary already read ("Sažetak rada na jednoj stranici"). */
+  digest?: (read: Extract<N10Read, { kind: "ready" }>) => ReactNode;
 }) {
   // F4-NAS-R12: the student, the kind of work and the assignment's title above the summary.
   const crumb = useTaskCrumb(documentId, task);
@@ -227,6 +229,7 @@ export default function SummaryPage({ port, documentId, workHref, signInHref, re
     two = true;
     body = (
       <>
+        {digest !== undefined && <div className={local.span}>{digest(read)}</div>}
         {header !== null && <div className={local.span}>{header}</div>}
         <WorkPanel id="sm-h" title={text.title} stick={two}><Sections read={read} replayHref={replayHref} anchors={anchors} /></WorkPanel>
         {after === null ? map ?? <ProvenanceMap documentId={documentId} /> : <div className={local.side}>{map ?? <ProvenanceMap documentId={documentId} />}{after}</div>}

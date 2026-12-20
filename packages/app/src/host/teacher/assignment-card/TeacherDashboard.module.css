@@ -123,7 +123,7 @@ dialog:has(.compose) {background:var(--ground)}
 dialog:has(.compose) > header h2 {font:480 1.65rem/1.2 var(--ff-display)}
 .compose,.compose form {display:grid;gap:16px;min-width:0}
 .course {
-  display:grid;grid-template-columns:minmax(0,1.4fr) minmax(135px,1fr) 7em 20px;
+  display:grid;grid-template-columns:minmax(0,1.45fr) minmax(135px,1.1fr) 7em 20px;
   align-items:center;gap:24px;padding:17px 0;
   color:var(--ink);border-top:1px solid var(--rule-2);text-decoration:none;overflow-wrap:anywhere;
 }

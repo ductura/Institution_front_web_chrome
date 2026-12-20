@@ -3,7 +3,7 @@
 import axe from "axe-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PAGES, type Page } from "../../../routes";
 import { HostContext } from "../../context";
@@ -11,6 +11,14 @@ import type { TrailCall } from "./contract";
 import { demoEntries, fakeTrailServer, PERSON, WORK } from "./fake-port";
 import { workAccessMessages as t } from "./messages.hr";
 import WorkAccessPage from "./WorkAccessPage";
+
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

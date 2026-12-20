@@ -5,7 +5,7 @@
   justify-self: start;
   gap: 8px;
   min-width: 0;
-  width: min(100%, 28rem);
+  width: min(100%, 32rem);
 }
 .row select {
   flex: 1 1 12rem;
@@ -14,7 +14,7 @@
   font-size: max(16px, 1rem);
 }
 .row button:global(.btn) {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   min-height: 44px;
   justify-content: center;
 }

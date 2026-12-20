@@ -31,3 +31,30 @@
   .recovery { flex-direction: column; gap: 4px; }
   .reset { justify-content: center; text-align: center; }
 }
+
+.archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: .9375rem;
+  line-height: 1.4;
+}
+.archiveLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.archiveLink:hover { text-decoration: underline; text-underline-offset: .2em; }
+.archiveLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }
+@media (max-width: 640px) {
+  .archiveLink { inline-size: 100%; justify-content: space-between; }
+}

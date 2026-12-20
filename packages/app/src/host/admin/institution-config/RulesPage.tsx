@@ -11,10 +11,11 @@ import {
   type AiPurpose, type DraftChange, type FieldErrors, type RuleDraft, type RuleRow, type RuleVersion, type RulesRead, type WorkType,
 } from "./rules";
 import styles from "./rules.module.css";
+import { useRegion } from "../../settings/region/use-region";
+import type { Stamp } from "../../settings/region/region";
 
 const copy = messagesHr.facultyRuleVersions;
 const workTypes = messagesHr.teacher.assignment.workTypes;
-const date = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "Europe/Zagreb" });
 
 const purposesText = (purposes: readonly AiPurpose[]) =>
   purposes.length === 0 ? t.diffNoPurposes : AI_PURPOSES.filter((p) => purposes.includes(p)).map((p) => copy.purposeLabels[p]).join(", ");
@@ -33,9 +34,9 @@ function valueText(change: Pick<DraftChange, "field">, value: DraftChange["after
 const fieldLabel = { aiPolicy: t.aiPolicy, aiPurposes: t.aiPurposes, evidenceProfile: t.evidenceProfile, importAllowed: t.importAllowed } as const;
 const sayFor = { invalid: t.invalid, fields: t.invalidFields };
 
-const historyColumns: DataTableColumn<RuleVersion>[] = [
+const historyColumns = (date: Stamp["date"]): DataTableColumn<RuleVersion>[] => [
   { id: "version", header: copy.colVersion, cell: (v) => v.versionNo, numeric: true, rowHeader: true },
-  { id: "published", header: copy.colPublished, cell: (v) => date.format(new Date(v.publishedAt)) },
+  { id: "published", header: copy.colPublished, cell: (v) => date(v.publishedAt) },
   { id: "origin", header: copy.colOrigin, cell: (v) => copy.origins[v.origin] },
   { id: "ai", header: copy.colAi, cell: (v) => copy.policies[v.aiPolicy] },
   { id: "purposes", header: copy.purposes, cell: (v) => purposesText(v.aiPurposes) },
@@ -53,6 +54,7 @@ const diffColumns: DataTableColumn<DraftChange>[] = [
 function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
   row: RuleRow; onPublished: (n: number) => void; onStale: () => void; onDenied: () => void;
 }) {
+  const { date } = useRegion("hr");
   const current = currentOf(row);
   const ids = useId();
   const [draft, setDraft] = useState<RuleDraft>(() => draftOf(current));
@@ -93,7 +95,7 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
           <>
             <p className={styles.meta}>
               <span>{copy.version.replace("{n}", String(current.versionNo))}</span>
-              <span>{copy.publishedOn.replace("{date}", date.format(new Date(current.publishedAt)))}</span>
+              <span>{copy.publishedOn.replace("{date}", date(current.publishedAt))}</span>
               <Tag>{t.readOnlyVersion}</Tag>
             </p>
             <dl className={styles.kv}>
@@ -110,7 +112,7 @@ function WorkTypeRules({ row, onPublished, onStale, onDenied }: {
         <Card level={2} title={t.historyHeading}>
           <DataTable
             caption={t.historyLabel.replace("{workType}", workTypes[row.workType])}
-            columns={historyColumns}
+            columns={historyColumns(date)}
             rows={[...row.versions].sort((a, b) => b.versionNo - a.versionNo)}
             rowKey={(v) => String(v.versionNo)}
             empty={t.noVersion}

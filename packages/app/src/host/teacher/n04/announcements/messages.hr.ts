@@ -6,6 +6,7 @@ import { MAX_BODY, MAX_TITLE } from "../../../student/courses/announcements";
 
 export const newAnnouncementText = {
   communication: "Komunikacija",
+  groupHeading: "Objave",
   open: "Nova objava",
   heading: "Nova objava",
   lead: "Nakon slanja objavu više ne možete urediti. Ispravak možete poslati kao novu objavu.",
