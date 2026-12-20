@@ -244,3 +244,40 @@ it("reveals collapsed answers and the quoted passage from the thread body, and r
   expect(input.value).toBe("Moja skica");
   expect(onShow).toHaveBeenCalledTimes(1);
 });
+
+it("keeps the original and last two replies in view and preserves a draft when toggling earlier replies", async () => {
+  const onShow = vi.fn();
+  const first = PLACED[2]!;
+  const entry = { id: "c1", body: "Izvor?", role: "teacher", isOwn: true, createdWindow: "2026-11-20T10:00:00Z", deletedWindow: null } as const;
+  const comments = [
+    entry, { ...entry, id: "c2", role: "student" as const, body: "Prvi izvor.", isOwn: false },
+    { ...entry, id: "c3", body: "Dodaj godinu." },
+    { ...entry, id: "c4", role: "student" as const, body: "Godina je dodana.", isOwn: false },
+    { ...entry, id: "c5", body: "Hvala." },
+  ];
+  await render({ readOnly: false, onShow, placed: [{ ...first, thread: { ...first.thread, comments } }] });
+  const card = host!.querySelector("article")!;
+  const toggle = [...card.querySelectorAll("button")].find(button => button.textContent?.startsWith(t.showEarlier))!;
+  expect(toggle.textContent).toBe(t.showEarlier + " (2)");
+  expect(card.textContent).toContain("Izvor?");
+  expect(card.textContent).not.toContain("Prvi izvor.");
+  expect(card.textContent).toContain("Godina je dodana.");
+  expect(card.textContent).toContain("Hvala.");
+  const reply = () => [...card.querySelectorAll("button")].find(button => button.textContent === t.reply)!;
+  await act(async () => reply().click());
+  const input = card.querySelector("textarea")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(input, "Još jedan izvor");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(card.textContent).toContain("Prvi izvor.");
+  expect(card.textContent).toContain("Dodaj godinu.");
+  expect(card.querySelectorAll('[data-role="student"]')).toHaveLength(2);
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(card.textContent).not.toContain("Prvi izvor.");
+  expect(input.value).toBe("Još jedan izvor");
+  expect(onShow).not.toHaveBeenCalled();
+});
