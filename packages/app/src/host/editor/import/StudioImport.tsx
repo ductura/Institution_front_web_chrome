@@ -7,10 +7,12 @@ import { readStudioFile, type StudioBlock } from "./studio-package";
 import { confirmStudioImport, type StudioTransfer } from "./studio-client";
 import { captureStudioTarget, insertStudio, preflightStudio } from "./studio-insert";
 import { acceptedSelection, previewText, selectedBlocks } from "./studio-selection";
+import { clearStudioResume, loadStudioResume, saveStudioResume, studioResumeKey, type StudioResume } from "./studio-resume";
 import { studioHr as t } from "./studio-messages.hr";
 import styles from "./StudioImport.module.css";
 
 type Props = {
+  studentId?: string | undefined;
   documentId: string;
   assignmentId?: string;
   client?: Parameters<typeof confirmStudioImport>[4];
@@ -25,6 +27,10 @@ type Received = {
   accepted: StudioBlock[];
   skipped: number;
 };
+
+// Opening the dialog twice is not a durable save. A newly mounted editor
+// can confirm that the submitted selection survived a document reload.
+const insertedHere = new WeakMap<Props["editor"], Set<string>>();
 
 function Picture({ block }: { block: StudioBlock }) {
   const [url, setUrl] = useState("");
@@ -57,7 +63,12 @@ function BlockPreview({ block }: { block: StudioBlock }) {
   );
 }
 
-export function StudioImport({ documentId, assignmentId, client, editor, target, initialFile, onClose, onDone }: Props) {
+export function StudioImport(props: Props) {
+  // Never reuse a previous student's pending selection or in-memory receipt.
+  return <ImportSession key={JSON.stringify([props.studentId, props.documentId, props.assignmentId])} {...props} />;
+}
+
+function ImportSession({ studentId, documentId, assignmentId, client, editor, target, initialFile, onClose, onDone }: Props) {
   const [file, setFile] = useState(initialFile);
   const [blocks, setBlocks] = useState<StudioBlock[]>([]);
   const [ids, setIds] = useState(new Set<string>());
@@ -71,10 +82,23 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
   const [received, setReceived] = useState<Received | null>(null);
   const transfer = useRef<StudioTransfer>({});
   const [resume, setResume] = useState<StudioBlock[] | null>(null);
+  const [resumeKey, setResumeKey] = useState<string | null>(null);
+  const [restored, setRestored] = useState<StudioResume | null>(null);
+  const [notice, setNotice] = useState("");
   const locked = useRef(false);
   const selected = selectedBlocks(blocks, ids);
   const count = selected.reduce((sum, block) => sum + (block.history?.length ?? 0), 0);
-  const reset = () => { setIds(new Set()); setHistory(false); setError(""); setBlocks([]); };
+  const needsConsent = restored?.includeHistory === true && (!history || count === 0);
+  const resetSelection = () => {
+    setIds(new Set()); setHistory(false); setError(""); setNotice("");
+    setRestored(null); setResume(null); setReceived(null);
+    delete transfer.current.checkpoint;
+  };
+  const discard = () => {
+    if (locked.current) return;
+    resetSelection();
+    if (resumeKey && !clearStudioResume(resumeKey)) setNotice(t.clearFailed);
+  };
   useEffect(() => {
     const task: StudioTransfer = { current: () => transfer.current === task && !editor.isDestroyed && editor.isEditable };
     transfer.current = task;
@@ -84,16 +108,35 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
     if (!file) return;
     let cancelled = false;
     setReading(true);
-    void readStudioFile(file).then((rows) => {
-      if (!cancelled) {
-        setBlocks(rows);
-        if (!rows.length) setError(t.empty);
+    void readStudioFile(file).then(async (rows) => {
+      if (cancelled) return;
+      const key = await studioResumeKey({ studentId, documentId }, file);
+      if (cancelled) return;
+      setBlocks(rows);
+      setResumeKey(key);
+      if (!rows.length) return setError(t.empty);
+      const saved = loadStudioResume(key);
+      if (!saved) return;
+      const savedIds = new Set(saved.selectedIds);
+      const matches = selectedBlocks(rows, savedIds);
+      if (matches.length !== saved.selectedIds.length || matches.some((row, i) => row.id !== saved.selectedIds[i]) ||
+          (saved.includeHistory && !matches.some(row => row.history?.length))) {
+        clearStudioResume(key);
+        return;
       }
+      const plan = preflightStudio(editor, target, "cursor", matches);
+      if (plan.ok && !plan.accepted.length) {
+        if (key && !insertedHere.get(editor)?.has(key)) clearStudioResume(key);
+        return;
+      }
+      setIds(savedIds);
+      setRestored(saved);
+      setHistory(false); // The prior choice is a hint, never permission to send history.
     }).catch((e: unknown) => {
       if (!cancelled) setError(e instanceof Error ? e.message : t.failed);
     }).finally(() => { if (!cancelled) setReading(false); });
     return () => { cancelled = true; };
-  }, [file]);
+  }, [file, studentId, documentId, editor, target]);
 
   const choose = (id: string) => {
     const next = new Set(ids);
@@ -108,7 +151,7 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
     setError(message);
   };
   const confirm = async () => {
-    if (locked.current || !selected.length || editor.isDestroyed || !editor.isEditable) return;
+    if (locked.current || needsConsent || !selected.length || editor.isDestroyed || !editor.isEditable) return;
     locked.current = true;
     setSending(true);
     setError("");
@@ -120,14 +163,41 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
         if (navigator.onLine === false) return setError(t.offline);
         const plan = preflightStudio(editor, destination, option, selected);
         if (!plan.ok) return retryTarget(plan.message);
-        if (!plan.accepted.length) return setError(t.duplicate);
-        const requested = resume ?? selectedBlocks(selected, new Set(plan.accepted));
+        if (!plan.accepted.length) {
+          if (restored) {
+            if (resumeKey && !insertedHere.get(editor)?.has(resumeKey)) clearStudioResume(resumeKey);
+            setRestored(null);
+          }
+          return setError(t.duplicate);
+        }
+        // A receipt cannot be applied to a partial selection. Never silently
+        // shrink the original POST if this work has changed since interruption.
+        const requested = resume ?? (restored ? selected : selectedBlocks(selected, new Set(plan.accepted)));
+        if (requested.some(block => plan.skipped.includes(block.id))) return setError(t.partial);
+        const includeHistory = history && requested.some(block => block.history?.length);
         outgoing = requested;
-        const receipt = await confirmStudioImport(documentId, requested, history && count > 0, assignmentId, client, task);
+        if (studentId) {
+          const selection = { selectedIds: requested.map(block => block.id), includeHistory };
+          // A second tab may have started a different import since preview.
+          const existing = loadStudioResume(resumeKey);
+          if (existing && (existing.includeHistory !== includeHistory ||
+              existing.selectedIds.length !== requested.length ||
+              existing.selectedIds.some((id, i) => requested[i]?.id !== id))) return setError(t.otherSelection);
+          if (saveStudioResume(resumeKey, selection)) {
+            setRestored(selection);
+            setIds(new Set(selection.selectedIds));
+            setHistory(includeHistory);
+          } else setNotice(t.storageFailed);
+        }
+        const receipt = await confirmStudioImport(documentId, requested, includeHistory, assignmentId, client, task);
         if (task !== transfer.current) return;
-        const accepted = acceptedSelection(requested, receipt.acceptedIds, receipt.skippedIds, history);
+        const accepted = acceptedSelection(requested, receipt.acceptedIds, receipt.skippedIds, includeHistory);
         if (!accepted) return setError(t.received);
-        if (!accepted.length) return setError(t.recorded);
+        if (!accepted.length) {
+          clearStudioResume(resumeKey);
+          setRestored(null);
+          return setError(t.recorded);
+        }
         pending = { receipt, accepted, skipped: selected.length - requested.length };
         setReceived(pending);
       }
@@ -135,6 +205,13 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
       if (editor.isDestroyed || !editor.isEditable) return setError(t.received);
       const result = insertStudio(editor, destination, option, pending.accepted, pending.receipt);
       if (!result.ok) return retryTarget(t.received + " " + result.message);
+      // An editor transaction is not a durable save. Keep the marker until the
+      // next open confirms the selected blocks are already present.
+      if (resumeKey) {
+        const keys = insertedHere.get(editor) ?? new Set<string>();
+        keys.add(resumeKey);
+        insertedHere.set(editor, keys);
+      }
       const message = t.done(result.accepted.length, pending.skipped + result.skipped.length);
       const skipped = pending.receipt.skippedIds.length;
       if (skipped) setSummary(message + " · " + t.serverSkipped(skipped));
@@ -160,24 +237,34 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
   return (
     <Dialog open sheet title={t.title} dismissible={!sending} onClose={close} error={error} actions={<>
       <Button tone="quiet" disabled={sending} onClick={close}>{t.cancel}</Button>
-      {blocks.length > 0 && <Button busy={sending} disabled={!selected.length || sending} onClick={() => void confirm()}>
-        {sending ? t.busy : received ? t.retry : resume ? t.resume : t.submit}
+      {blocks.length > 0 && <Button busy={sending} disabled={!selected.length || sending || needsConsent} onClick={() => void confirm()}>
+        {sending ? t.busy : received ? t.retry : resume || restored ? t.resume : t.submit}
       </Button>}
     </>}>
       <div className={styles.form}>
-        {!received && <p>{resume ? t.interrupted : t.local}</p>}
+        {!received && !restored && !resume && <p>{t.local}</p>}
+        {!received && resume && <p>{t.interrupted}</p>}
         {!file ? <>
           <label htmlFor="studio-package">{t.file}</label>
           <input id="studio-package" type="file" accept=".ductura" onChange={(e) => setFile(e.target.files?.[0])} />
           <small>{t.help} {t.limits}</small>
+          {studentId && <small>{t.reopen}</small>}
         </> : !received && <div className={styles.meta}>
           <bdi>{file.name}</bdi>
-          <Button tone="ghost" disabled={sending || !!resume} onClick={() => { reset(); setFile(undefined); setReading(false); }}>{t.replace}</Button>
+          <Button tone="ghost" disabled={sending || !!resume} onClick={() => { resetSelection(); setBlocks([]); setResumeKey(null); setFile(undefined); setReading(false); }}>{t.replace}</Button>
         </div>}
         {reading && <p role="status">{t.read}</p>}
         {!!blocks.length && <>
+          {notice && <small role="status">{notice}</small>}
+          {!sending && (restored || resume || received) && <div>
+            {restored && !resume && !received && <p role="status">
+              {t.restored} {restored.includeHistory ? (!history && t.reconfirm) : t.without}
+            </p>}
+            <Button tone="ghost" onClick={discard}>{t.discard}</Button>
+            <small>{t.localOnly}</small>
+          </div>}
           {received ? <p role="status">{t.chooseAgain}</p> : <>
-            <fieldset className={styles.list} disabled={sending || !!resume}>
+            <fieldset className={styles.list} disabled={sending || !!resume || !!restored}>
               <legend>{t.choose} · <span role="status">{t.selected(ids.size, blocks.length)}</span></legend>
               {blocks.map((block) => <div key={block.id} className={styles.row}>
                 <label>
@@ -194,10 +281,10 @@ export function StudioImport({ documentId, assignmentId, client, editor, target,
             {selected.some((block) => block.historyOmitted) && <small>{t.omitted}</small>}
             {count > 0 ? <>
               <label className={styles.consent}>
-                <input type="checkbox" disabled={sending || !!resume} checked={history} onChange={(e) => setHistory(e.target.checked)} />
+                <input type="checkbox" disabled={sending || !!resume || restored?.includeHistory === false} checked={history} onChange={(e) => setHistory(e.target.checked)} />
                 {t.history(count)}
               </label>
-              {history && <small>{t.privacy}</small>}
+              {(history || restored?.includeHistory) && <small>{t.privacy}</small>}
             </> : <small>{t.without}</small>}
           </>}
           <label htmlFor="studio-target">{t.target}</label>

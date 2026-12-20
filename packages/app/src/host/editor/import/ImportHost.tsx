@@ -53,9 +53,9 @@ function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) 
 }
 
 type Api = NonNullable<Parameters<typeof previewImport>[2]>;
-type Props = { documentId: string; assignmentId?: string; api?: Api };
+type Props = { documentId: string; studentId?: string; assignmentId?: string; api?: Api };
 
-export function ImportHost({ documentId, assignmentId, api: client }: Props) {
+export function ImportHost({ documentId, studentId, assignmentId, api: client }: Props) {
   const editor = useLocalEditor();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
@@ -154,7 +154,7 @@ export function ImportHost({ documentId, assignmentId, api: client }: Props) {
     <>
       <span role="status" className="sr-only">{done}</span>
       {open && studio && target ? (
-        <StudioImport editor={editor} target={target} documentId={documentId} assignmentId={assignmentId}
+        <StudioImport studentId={studentId} editor={editor} target={target} documentId={documentId} assignmentId={assignmentId}
           client={client} initialFile={studio.file} onClose={close} onDone={(message) => {
             setDone(message);
             close();

@@ -54,6 +54,18 @@ async function scoped(block: Pick<StudioBlock, "kind" | "data" | "history">) {
   return events;
 }
 
+// File bytes are immutable. Reuse the digest for resume without retaining bytes
+// or reading the selected package a second time.
+const digests = new WeakMap<File, string>();
+export async function studioFileDigest(file: File): Promise<string> {
+  const prior = digests.get(file);
+  if (prior) return prior;
+  if (!file.size || file.size > codec.MAX_BYTES) throw new Error(invalid);
+  const digest = await codec.sha256(new Uint8Array(await file.arrayBuffer()));
+  digests.set(file, digest);
+  return digest;
+}
+
 export async function readStudioFile(file: File): Promise<StudioBlock[]> {
   if (!file.size || file.size > codec.MAX_BYTES) throw new Error("Odaberi paket Studija veličine do 48 MB.");
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -66,6 +78,7 @@ export async function readStudioFile(file: File): Promise<StudioBlock[]> {
   if (!result?.ok || !result.blocks.length) throw new Error(invalid);
   const { exportedAt, studio } = result.manifest;
   if (!Number.isFinite(Date.parse(exportedAt))) throw new Error(invalid);
+  digests.set(file, await codec.sha256(bytes));
   const origin = { exportedAt, studio };
   return Promise.all(result.blocks.map(async (b,i) => {
     const meta = result.manifest.blocks[i];

@@ -28,6 +28,8 @@ const forksOnly = [
   "src/host/editor/import/studio-flow.test.ts",
   "src/host/editor/import/studio-insert.test.ts",
   "src/host/editor/import/studio-package.test.ts",
+  "src/host/editor/import/studio-resume.test.ts",
+  "src/host/editor/import/StudioReopen.dom.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",

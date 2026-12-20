@@ -61,6 +61,6 @@ export function StudioReceipts({ documentId }: { documentId: string }) {
     <select aria-label="Blok iz Studija" value={stamp.blockId} onChange={event => setChoice(event.target.value)}>
       {stamps.map((item, i) => <option key={item.blockId} value={item.blockId}>Blok {i + 1} · {item.blockId.slice(-8)}</option>)}
     </select>
-    <Receipt key={stamp.blockId + stamp.exportedAt} documentId={documentId} stamp={stamp} />
+    <Receipt key={JSON.stringify([documentId, stamp.blockId, stamp.exportedAt])} documentId={documentId} stamp={stamp} />
   </section>;
 }
