@@ -1964,7 +1964,7 @@ test("a submitted review keeps V7 locked and restores the private plan on a phon
   const paper = page.getByRole("textbox", { name: "Tekst rada" });
   await expect(paper).toHaveAttribute("aria-readonly", "true");
   await expect(paper).toContainText(text);
-  const tools = page.locator("summary").filter({ hasText: "Predani rad · V7" });
+  const tools = page.locator("summary").filter({ hasText: "Predani rad V7" });
   await expect(tools).toBeVisible();
   await expect(page.getByRole("region", { name: "Pregled predanog rada" })).toHaveCount(0);
   await tools.press("Enter");

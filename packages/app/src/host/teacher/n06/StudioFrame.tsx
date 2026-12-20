@@ -264,7 +264,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
                   <details className={s.submission} open={showSubmission} onToggle={event => setShowSubmission(event.currentTarget.open)}>
                     <summary>
                       <Icon name="check" size={16} />
-                      <span>Predani rad · V{confirmed.version}</span>
+                      <span>Predani rad V{confirmed.version}</span>
                       <span>Sesije i alati</span>
                       <Icon name="down" size={15} />
                     </summary>
