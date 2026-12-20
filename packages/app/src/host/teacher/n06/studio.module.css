@@ -168,8 +168,8 @@
   .toolbar { padding-inline: 16px; }
   .toolbar .version { gap: 7px; font-size: .84rem; }
   .version svg { width: 14px; }
-  .toolbar button:not(.version) { min-height: 40px; }
-  .toolbar .prior { min-height: 38px; width: 36px; border: 0; padding: 0; margin-right: 4px; }
+  .toolbar button:not(.version) { min-width: 44px; min-height: 44px; }
+  .toolbar .prior { min-height: 44px; min-width: 44px; border: 0; padding: 0; margin-right: 0; }
   .toolbar .prior span { display: none; }
   .header .studio { font-size: .84rem; gap: 5px; }
   .header .preview { width: 32px; }
@@ -185,8 +185,7 @@
   .dock { padding-inline: 9px; }
   .dock button:first-child { gap: 5px; font-size: .89rem; }
   .dock :is(.mobileComment,.mobileTools) { margin-left: 3px; }
-  .toolbar .prior { width: 29px; }
-  .toolbar button:not(.version) { min-width: 33px; width: 33px; }
+  .toolbar { padding-inline: 9px; }
   .header { padding: 0 6px; }
   .header .brand { font-size: 1.28rem; }
   .header .tabs > * { font-size: .82rem; gap: 3px; }

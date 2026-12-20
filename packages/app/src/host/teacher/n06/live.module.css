@@ -55,3 +55,9 @@
   .readingTools .zoom { display: none; }
   .readingTools select { display: block; padding: 0; font-size: 16px; }
 }
+
+@media (max-width: 380px) {
+  .live header[data-teacher-live]:has(> div:empty) { column-gap: 2px; padding-inline-end: 4px; }
+  .live header[data-teacher-live] button[aria-haspopup="dialog"] { padding-inline: 6px; font-size: .82rem; }
+  .live header[data-teacher-live] button[aria-haspopup="dialog"] > svg { display: none; }
+}

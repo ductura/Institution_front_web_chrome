@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { createPortal } from "react-dom";
-import { OglModal, OglNote } from "@/components/editor/ogl-modal/OglModal";
+import { ReviewDialog } from "./ReviewDialogs";
 import { createReadAloud, type ReadAloudController } from "../../editor/read-aloud/controller";
 import { readAloudHr as t } from "../../editor/read-aloud/messages.hr";
 import type { ReadAloudHost } from "../../editor/read-aloud/support";
@@ -64,6 +63,6 @@ export function TeacherReadAloud({ manuscript, className }: { manuscript: RefObj
         {active ? <rect x="4" y="4" width="16" height="16" rx="2" /> : <path d="M11 4 5 9H2v6h3l6 5z M15 9a4 4 0 0 1 0 6 M18 5a9 9 0 0 1 0 14" />}
       </svg>
     </button>
-    {notice && createPortal(<OglModal title={t.voice.dialogTitle} onClose={() => setNotice("")}><OglNote>{notice}</OglNote></OglModal>, document.body)}
+    {notice && <ReviewDialog title={t.voice.dialogTitle} close={() => setNotice("")}><p>{notice}</p></ReviewDialog>}
   </>;
 }
