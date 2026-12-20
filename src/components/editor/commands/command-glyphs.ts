@@ -114,6 +114,7 @@ const COMMAND_GLYPH: Readonly<Record<string, string>> = {
   shortcuts: "Keyboard",
   firstSteps: "CircleHelp",
   find: "Search",
+  findList: "ScanText",
   "tab:comments": "MessagesSquare",
   comment: "MessageSquareText",
   "tab:sources": "BookOpen",
