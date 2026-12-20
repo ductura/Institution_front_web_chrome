@@ -337,7 +337,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
         <button className={s.mobileComment} aria-label="Novi komentar" onClick={addComment}><Icon name="plus" /></button>
       </div>}
-      {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
+      {dialog === "versions" && receipt && <VersionsDialog replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
       {dialog === "appearance" && <AppearanceDialog close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}

@@ -116,8 +116,19 @@
   .dialog > header { padding-block: 6px; }
 }
 
+.dialog .searchLabel { margin-top: 0; gap: 6px; }
+.historyActions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.dialog .historyActions > :is(a,button) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 6px 10px; background: var(--raised); border: 1px solid var(--line2);
+  border-radius: 8px; color: var(--text); text-decoration: none; font-size: .92rem; font-weight: 500;
+}
+.dialog .historyActions a:hover, .dialog a.versionRow:hover { background: var(--hover); }
+.dialog .historyActions a:focus-visible, .dialog a.versionRow:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.historyTitle { margin: 0 0 8px; font: 600 1rem/1.35 "Ductura UI",sans-serif; }
+.dialog a.versionRow { align-items: center; text-decoration: none; color: inherit; }
 .dialog .versionRow {
-  display: flex; width: 100%; gap: 15px; text-align: left; justify-content: flex-start;
+  display: flex; width: 100%; gap: 10px; text-align: left; justify-content: flex-start;
   padding: 10px; border-radius: 0; line-height: 1.4; font-variant-numeric: tabular-nums;
   border-bottom: 1px solid var(--line); white-space: normal;
 }
@@ -127,7 +138,7 @@
 .versionRow[aria-current="true"] svg { color: var(--gold); }
 .versionRow small { display: block; color: var(--muted); font-size: .84rem; margin-top: 2px; }
 .versionRow b { color: var(--gold); min-width: 36px; }
-.versionRow svg { margin-left: auto; }
+.versionRow svg:last-child { margin-left: auto; }
 .dialog select {
   font: 400 1rem/1.4 "Ductura UI",sans-serif; background: var(--field); color: inherit; border: 1px solid var(--line2);
   box-sizing: border-box; width: 100%; min-width: 0; border-radius: 9px; padding: 11px 13px;

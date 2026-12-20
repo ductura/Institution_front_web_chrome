@@ -21,6 +21,7 @@ import { useHost } from "../../context";
 import { pinReplay } from "../n09/entry";
 import type { RevisionDraft } from "../revision/RevisionSection";
 import { WORK_TYPES, type Context } from "../work/review/model";
+import { LiveHistoryDialog } from "./VersionsDialog";
 import { SearchDialog } from "./StudioRail";
 import { elementsById } from "../comments/along-text";
 import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
@@ -75,7 +76,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
     });
   }
   // The mentor's private Studio stays with the live draft, as in the reading frame (StudioFrame).
-  const [studio, setStudio] = useState<"studio" | "native" | "search" | "appearance" | null>(null);
+  const [studio, setStudio] = useState<"studio" | "native" | "history" | "search" | "appearance" | null>(null);
   const [replayParagraph, setReplayParagraph] = useState("");
   const paper = useSheetTheme();
   const root = useRef<HTMLDivElement>(null);
@@ -157,7 +158,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   );
   const readingTools = (
     <div className={live.readingTools} data-student-tools="" role="group" aria-label="Alati za čitanje">
-      {timeline != null && <button type="button" aria-label="Povijest rada" title="Povijest rada" onClick={() => requestRevealSection("history")}>
+      {timeline != null && <button type="button" aria-label="Povijest rada" title="Povijest rada" aria-haspopup="dialog" onClick={() => setStudio("history")}>
         <Icon name="layers" /><span>Povijest rada</span>
       </button>}
       {zoom}
@@ -203,6 +204,8 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={closeStudio} onComment={openComment}
         onTools={() => { setReplayParagraph(""); setStudio("native"); }} />
+      {studio === "history" && <LiveHistoryDialog workHref={workHref} versions={versions} close={closeStudio}
+        sessions={() => reveal("timeline")} />}
       {studio === "search" && manuscript.current && <SearchDialog blocks={elementsById(manuscript.current)}
         outline={outline} close={closeStudio} jump={id => {
           closeStudio();
