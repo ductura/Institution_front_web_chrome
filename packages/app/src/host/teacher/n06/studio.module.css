@@ -292,3 +292,13 @@
 .submission > summary svg { flex: none; }
 .submission[open] > summary svg:last-child { transform: rotate(180deg); }
 .submission > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* Only offer the shortcut when the comments panel itself allows a new comment. */
+.frame:not(:has([data-studio-comments] [data-new-comment])) .toolbar .addComment { display: none; }
+@media (min-width: 1051px) and (max-width: 1370px) {
+  .toolbar .version small, .toolbar .prior span { display: none; }
+}
+@media (max-width: 389px) {
+  .toolbar .version { gap: 4px; }
+  .toolbar .version i { display: none; }
+}

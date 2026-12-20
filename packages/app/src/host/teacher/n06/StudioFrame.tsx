@@ -21,6 +21,7 @@ import type { OutlineEntry } from "./outline-model";
 import { isSubmitted, type Facts } from "./model";
 import { workFrameMessages as t } from "./messages.hr";
 import { Icon } from "./StudioIcons";
+import { TeacherReadAloud } from "./TeacherReadAloud";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
@@ -184,6 +185,10 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     return true;
   }
 
+  const addComment = () => {
+    reveal("comments");
+    panel.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-new-comment"));
+  };
   const moveComment = (step: number) => {
     const cards = Array.from(panel.current?.querySelectorAll<HTMLElement>("[data-thread-number]") ?? []);
     const index = cards.findIndex((card) => card.dataset.active === "true");
@@ -246,6 +251,10 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
             </a>}
             <button className={s.mobile} aria-label="Pronađi u radu" onClick={() => reveal("search")}><Icon name="find" /></button>
             {!narrow && zoom}
+            {readable && <TeacherReadAloud key={documentId + ":" + studioEdition} manuscript={manuscript} />}
+            {!narrow && !preview && <button type="button" className={s.addComment} aria-label="Novi komentar" title="Novi komentar" onClick={addComment}>
+              <Icon name="chats" />
+            </button>}
             <button aria-label="Izgled lista i sučelja" onClick={() => reveal("appearance")}><Icon name="theme" /></button>
             <button aria-label={focusLabel} title={focusLabel} onClick={toggleReading}>
               <Icon name={reading ? "shrink" : "focus"} />
@@ -306,10 +315,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" /></button>
         <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" /></button>
         <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="plus" /></button>
-        <button className={s.mobileComment} aria-label="Novi komentar" onClick={() => {
-          reveal("comments");
-          panel.current?.querySelector("[data-studio-comments]")?.dispatchEvent(new CustomEvent("studio-new-comment"));
-        }}><Icon name="plus" /></button>
+        <button className={s.mobileComment} aria-label="Novi komentar" onClick={addComment}><Icon name="plus" /></button>
       </div>}
       {dialog === "versions" && receipt && <VersionsDialog key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}

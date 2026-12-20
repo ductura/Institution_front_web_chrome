@@ -51,6 +51,8 @@ export type RightSections = Partial<Record<PanelGroup, ReactNode>> & {
   hints?: ReactNode;
   /** False: the comments stand without the student's Mentor container (the teacher's live view has its own panel). */
   mentorTab?: boolean;
+  /** In the live teacher view the dock can open the same composer as the reading toolbar. */
+  newComment?: () => void;
 };
 
 function ChapterContext({ openGroup, comments, hints, fresh = 0 }: { openGroup: (group: PanelGroup) => void; comments?: ReactNode; hints?: ReactNode; fresh?: number }) {
@@ -158,7 +160,9 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
   // ED-NASTAVNIK-ISTA-LJUSKA: the teacher's own comments panel brings its heading, filters and foot, so it stands without the student's Mentor container.
   const mentorTab = (group: PanelGroup) => sections.mentorTab === false ? content(group)
     : <MentorTab chrome={settings} onOpenPlan={openPlan} canAsk={sections.commentsAvailable !== false}>{content(group)}</MentorTab>;
-  const label = (group: PanelGroup) => group === "work" ? t.workFull : t.groups[group];
+  const tabLabel = (group: PanelGroup) => group === "comments" && sections.mentorTab === false
+    ? messagesHr.workspace.tabComments : t.groups[group];
+  const label = (group: PanelGroup) => group === "work" ? t.workFull : tabLabel(group);
   // The comments always stand in the Mentor container, in every layout, so the cards look and behave the same.
   const view = (group: PanelGroup) => <PanelView title={label(group)}>{group === "comments"
     ? mentorTab(group)
@@ -171,9 +175,9 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       <div role="tablist" aria-label={messagesHr.workspace.panelTabs} className="right-tabs__list" onKeyDown={moveTab}>
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`} aria-selected={id === openTab} aria-controls={`right-panel-${id}`}
           tabIndex={id === openTab ? 0 : -1} className="right-tabs__tab" data-group={id} onClick={() => chooseTab(id)}
-          aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined}>
+          aria-label={count(id) ? `${tabLabel(id)}, ${count(id)!.label}` : undefined}>
           <StudentPanelIcon name={id} size={19} />
-          <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
+          <span>{tabLabel(id)}{id === "comments" && badge(id)}</span>
         </button>)}
       </div>
       {/* Every panel stays mounted, the closed ones hidden: the comments card marks its anchors in the text while another tab is open. */}
@@ -201,9 +205,9 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
       <div className={styles.iconStrip} role="tablist" aria-label={messagesHr.workspace.panelTabs} onKeyDown={moveTab}>
         {tabOrder.map((id) => <button key={id} type="button" role="tab" id={`right-tab-${id}`}
           aria-selected={openTab === id} aria-controls={`right-panel-${id}`} tabIndex={openTab === id ? 0 : -1}
-          aria-label={count(id) ? `${t.groups[id]}, ${count(id)!.label}` : undefined} onClick={() => chooseTab(id)}>
+          aria-label={count(id) ? `${tabLabel(id)}, ${count(id)!.label}` : undefined} onClick={() => chooseTab(id)}>
           <StudentPanelIcon name={id} size={19} />
-          <span>{t.groups[id]}{id === "comments" && badge(id)}</span>
+          <span>{tabLabel(id)}{id === "comments" && badge(id)}</span>
         </button>)}
       </div>
       {tabOrder.map((id) => <div key={id} id={`right-panel-${id}`} role="tabpanel" aria-labelledby={`right-tab-${id}`}
@@ -216,7 +220,7 @@ export function RightPanel({ layout, sections = {}, settings, selection: asked, 
         {groups.map((group) => <Button key={group} tone="quiet" aria-pressed={shown === group} title={label(group)}
           onClick={() => onSelect(!drawer && shown === group ? null : group)}>
           <StudentPanelIcon name={group} size={20} />
-          <span>{t.groups[group]}{badge(group)}</span>
+          <span>{tabLabel(group)}{badge(group)}</span>
         </Button>)}
       </div>
       {shown && view(shown)}

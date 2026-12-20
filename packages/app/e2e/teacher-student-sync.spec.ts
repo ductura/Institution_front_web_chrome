@@ -128,7 +128,12 @@ test(`an anchored teacher comment and the student's reply reach both open worksp
     const passage = teacher.getByText(quote, { exact: true });
     await passage.selectText();
     await passage.dispatchEvent(both ? "touchend" : "mouseup");
-    if (both) await teacher.locator('[data-student-dock=""] [data-dock="mentor"]').tap();
+    if (both) {
+      const dock = teacher.locator('[data-student-dock=""]');
+      await expect(dock.getByRole("button", { name: "Komentar", exact: true })).toBeVisible();
+      await dock.getByRole("button", { name: "Komentari", exact: true }).tap();
+      await expect(teacher.getByRole("tab", { name: "Komentari", exact: true })).toHaveAttribute("aria-selected", "true");
+    }
     const form = teacher.getByRole("form", { name: teacherText.newTitle });
     await expect(form).toContainText(teacherText.revision.replace("{n}", String(REVIZIJA_T1)));
     await form.getByRole("textbox", { name: teacherText.newLabel, exact: true }).fill(question);
