@@ -204,6 +204,7 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
   await page.goto(`/aplikacija/nastavnik/moji-kolegiji/${K1}`);
   // DIZ-POPR-NASTAVNIK: the students of an assignment are behind its card's chevron; open each, by keyboard.
   const chevrons = page.getByRole("button", { name: /^Pojedinosti zadatka: / });
+  await expect(chevrons).toHaveCount(COURSE.assignments.length);
   await expect(chevrons.first()).toBeVisible();
   for (let i = 0; i < (await chevrons.count()); i++) {
     await chevrons.nth(i).focus();
@@ -220,8 +221,10 @@ test("NZ-5: a student without a submission after the deadline gets an exception 
   await page.setViewportSize({ width: 1280, height: 900 });
   await dialog.getByRole("button", { name: "Zabilježi iznimku" }).click();
   await expect(dialog.getByText("Odaberite razlog s popisa.")).toBeVisible();
-  await dialog.getByLabel("Razlog").selectOption("technical");
-  await dialog.getByLabel("Novi rok (po zagrebačkom vremenu)").fill("10. 1. 2099. 12:00");
+  await dialog.getByRole("combobox", { name: "Razlog", exact: true }).selectOption("technical");
+  const until = dialog.getByRole("textbox", { name: "Novi rok (po zagrebačkom vremenu)", exact: true });
+  await until.fill("10. 1. 2099. 12:00");
+  await expect(until).toHaveValue("10. 1. 2099. 12:00");
   await dialog.getByRole("button", { name: "Zabilježi iznimku" }).click();
   // The message stays on screen after the facts are read again (it is not part of the row that is mounted again).
   await expect(page.getByRole("status").filter({ hasText: "Zabilježeno: predaja je dopuštena do" })).toBeVisible();
