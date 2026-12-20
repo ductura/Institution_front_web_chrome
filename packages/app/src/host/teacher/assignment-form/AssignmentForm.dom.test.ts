@@ -48,6 +48,48 @@ describe("AssignmentForm flow (NZ-3, NZ-4)", () => {
     await typeInto(when[1]!, "2027-01-30T16:00");
   };
 
+  it("previews edits and Zagreb time without publishing, and notifies the course picker only after a manual edit", async () => {
+    const publish = vi.fn();
+    const onPhaseChange = vi.fn();
+    const onDirtyChange = vi.fn();
+    const host = await mount({ publish, onPhaseChange, onDirtyChange, loadGroups: async () => groups });
+    const sample = () => host.querySelector('[data-testid="assignment-sample"]')!;
+    expect(sample().textContent).toContain("Rok nije određen");
+    expect(onDirtyChange).not.toHaveBeenCalled();
+    await click(box("pr-late", "no"));
+    expect(onDirtyChange).toHaveBeenCalledWith(true);
+    expect(sample().textContent).toContain("Nakon roka ne možete predati rad.");
+    await fillBasics(host);
+    const words = host.querySelectorAll<HTMLInputElement>('input[inputmode="numeric"]');
+    await typeInto(words[0]!, "400");
+    await typeInto(words[1]!, "650");
+    expect(sample().textContent).toContain("400–650 riječi");
+    expect(sample().textContent).toContain("30.01.2027. u 16:00");
+    await click(button(f.review));
+    expect(sample().textContent).toContain("Ogledni seminar");
+    expect(onPhaseChange).toHaveBeenLastCalledWith("review");
+    await click(button(f.backToForm));
+    expect(onPhaseChange).toHaveBeenLastCalledWith("form");
+    expect(sample().textContent).toContain("400–650 riječi");
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it("opens a folded panel if its declaration question blocks review", async () => {
+    const host = await mount({ loadGroups: async () => groups });
+    await fillBasics(host);
+    const field = host.querySelector<HTMLTextAreaElement>('textarea[name="zs-question"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(field, "x".repeat(501));
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const panel = field.closest("details")!;
+    panel.open = false;
+    await click(button(f.review));
+    expect(panel.open).toBe(true);
+    expect(document.activeElement).toBe(field);
+    expect(host.querySelector("#po-h2")).toBeNull();
+  });
+
   it("sends the narrowed groups, summary-only and no outside tools, then sets the changed switches", async () => {
     const publish = vi.fn(async () => ({ kind: "available" as const, id: "a-new" }));
     const setRules = vi.fn(async () => []);

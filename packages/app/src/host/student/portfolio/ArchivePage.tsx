@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, PageFrame, PageState } from "@ductura/ui";
+import { Button, Card, PageFrame, PageState, SearchField, searchMatcher } from "@ductura/ui";
 
 import { appHref } from "../../../../../../src/components/index.ts";
 import { browserTransport, signInHref } from "../../../../../../src/client/api.ts";
@@ -14,9 +14,9 @@ import { useRegion } from "../../settings/region/use-region";
 import PdfExport from "../../editor/export/PdfExport";
 import { StudentDenied } from "../read/denied";
 import SubmissionPackage from "../submission-package/SubmissionPackage";
+import styles from "./Archive.module.css";
 import { archiveText as t } from "./archive-messages.hr";
 import { canRequest, dayText, exportViewOf, groupArchive, keptSubmission, type HeldToken } from "./archive-model";
-import { submittedDate } from "./model";
 import { entryOf, type PortfolioOne } from "./port";
 
 export const ARCHIVE_PATH = "/student/moji-zadaci/arhiva";
@@ -42,7 +42,7 @@ export const browserArchiveDeps = (): ArchiveDeps => ({
 /**
  * "Moja arhiva" (NF-S-ARHIVA-WEB): the student's own works by academic year and course, also of a closed course,
  * with the day the retention period deletes each; per work the existing portfolio export, and "Izvezi sve" with the
- * state of the package. Layout only from @ductura/ui; the design comes later (Design Studio).
+ * state of the package. Search changes only the list, never the scope of the export.
  */
 export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: ArchiveDeps }) {
   const { base } = useHost();
@@ -64,17 +64,7 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
   else body = (
     <>
       <ExportAll deps={deps} />
-      {read.works.length === 0 ? <p>{t.empty}</p> : groupArchive(read.works).map((y) => (
-        <section key={y.year} aria-label={t.year(y.year)} data-archive-year={y.year}>
-          <h2>{t.year(y.year)}</h2>
-          {y.courses.map((c) => (
-            <section key={c.courseId} aria-label={c.courseName} data-archive-course={c.courseId}>
-              <h3>{c.courseName}</h3>
-              <ul>{c.works.map((w) => <li key={w.workId}><ArchiveEntry work={w} deps={deps} /></li>)}</ul>
-            </section>
-          ))}
-        </section>
-      ))}
+      {read.works.length === 0 ? <p>{t.empty}</p> : <ArchiveList works={read.works} deps={deps} />}
     </>
   );
 
@@ -85,7 +75,35 @@ export default function ArchivePage({ deps = browserArchiveDeps() }: { deps?: Ar
   );
 }
 
+function ArchiveList({ works, deps }: { works: readonly ArchiveWork[]; deps: ArchiveDeps }) {
+  const [query, setQuery] = useState("");
+  const match = searchMatcher(query);
+  const hits = new Set(works.filter(w => match(`${w.assignmentTitle} ${w.courseName} ${w.academicYear}`)));
+  // Hiding instead of unmounting keeps an opened PDF or package in place when the query is cleared.
+  return (
+    <div className={styles.archive}>
+      <SearchField fill label={t.search} value={query} onChange={setQuery} resultCount={hits.size} />
+      {hits.size === 0 && <p role="status">{t.noMatches}</p>}
+      {groupArchive(works).map(y => (
+        <section key={y.year} aria-label={t.year(y.year)} data-archive-year={y.year}
+          hidden={!y.courses.some(c => c.works.some(w => hits.has(w)))}>
+          <h2>{t.year(y.year)}</h2>
+          {y.courses.map(c => (
+            <section key={c.courseId} aria-label={c.courseName} data-archive-course={c.courseId} hidden={!c.works.some(w => hits.has(w))}>
+              <h3>{c.courseName}</h3>
+              <ul className={styles.works}>{c.works.map(w => (
+                <li key={w.workId} hidden={!hits.has(w)}><ArchiveEntry work={w} deps={deps} /></li>
+              ))}</ul>
+            </section>
+          ))}
+        </section>
+      ))}
+    </div>
+  );
+}
+
 function ArchiveEntry({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
+  const region = useRegion("hr");
   const kept = keptSubmission(work);
   const last = work.submissions.at(-1);
   const deletes = work.deletesOn === null ? null : dayText(work.deletesOn);
@@ -93,7 +111,7 @@ function ArchiveEntry({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) 
     <Card title={work.assignmentTitle}>
       <p data-archive-deletes="">{deletes === null ? t.noDeletion : t.deletesOn(deletes)}</p>
       {last === undefined ? <p>{t.notSubmitted}</p> : (
-        <p>{t.submitted(submittedDate(last.submittedAt))}{last.afterDeadline ? `, ${t.afterDeadline}` : ""}</p>
+        <p>{t.submitted(region.date(last.submittedAt))}{last.afterDeadline ? `, ${t.afterDeadline}` : ""}</p>
       )}
       {last?.withdrawn ? <p>{t.withdrawn}</p> : null}
       {kept !== null ? <WorkExport work={work} deps={deps} /> : null}
@@ -103,6 +121,7 @@ function ArchiveEntry({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) 
 
 /** The existing portfolio export of one work (PDF and package), read only when the student asks for it. */
 function WorkExport({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
+  const { base } = useHost();
   const [one, setOne] = useState<PortfolioOne | "open" | null>(null);
   const open = () => {
     setOne("open");
@@ -110,6 +129,12 @@ function WorkExport({ work, deps }: { work: ArchiveWork; deps: ArchiveDeps }) {
   };
   if (one === null) return <Button tone="quiet" onClick={open}>{t.portfolio}</Button>;
   if (one === "open") return <p role="status">{t.portfolioLoading}</p>;
+  if (one.kind === "signedOut") return (
+    <p role="alert">{t.signedOut} <a className="btn" href={signInHref(appHref(base, ARCHIVE_PATH))}>{t.signIn}</a></p>
+  );
+  if (one.kind === "unavailable") return (
+    <><p role="alert">{t.portfolioNone}</p><Button tone="quiet" onClick={open}>{t.retry}</Button></>
+  );
   if (one.kind !== "entry" || one.raw.status !== "submitted") return <p>{t.portfolioNone}</p>;
   const e = one.raw;
   return (
@@ -141,6 +166,7 @@ function ExportAll({ deps }: { deps: ArchiveDeps }) {
     setBusy(true);
     setNotice(null);
     const out = await deps.request();
+    setList(null);
     setBusy(false);
     if (out.kind === "ok") setHeld({ exportId: out.exportId, token: out.token });
     else setNotice(out.kind === "open" || out.kind === "limit" ? out.kind : "unavailable");
@@ -149,7 +175,7 @@ function ExportAll({ deps }: { deps: ArchiveDeps }) {
 
   const view = list?.kind === "ok" ? exportViewOf(list.exports, held) : null;
   return (
-    <section aria-labelledby="archive-all-title" data-archive-all={view?.kind ?? "unknown"}>
+    <section className={styles.actions} aria-labelledby="archive-all-title" data-archive-all={view?.kind ?? "unknown"}>
       <h2 id="archive-all-title">{t.all.title}</h2>
       <p>{t.all.lead}</p>
       {list === null ? <p role="status">{t.loading}</p> : null}
@@ -167,7 +193,7 @@ function ExportAll({ deps }: { deps: ArchiveDeps }) {
       {view?.kind === "expired" ? <p>{t.all.expired}</p> : null}
       {notice !== null ? <p role="alert">{notice === "unavailable" ? t.all.unavailable : t.all[notice]}</p> : null}
       {view !== null && canRequest(view) ? <Button onClick={() => { void request(); }} disabled={busy}>{busy ? t.all.busy : t.all.request}</Button> : null}
-      {view === null || !canRequest(view) ? <Button tone="quiet" onClick={() => setAttempt((n) => n + 1)}>{t.all.refresh}</Button> : null}
+      {list !== null && (view === null || !canRequest(view)) ? <Button tone="quiet" onClick={() => { setNotice(null); setList(null); setAttempt((n) => n + 1); }}>{t.all.refresh}</Button> : null}
     </section>
   );
 }

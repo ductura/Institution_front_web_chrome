@@ -1,8 +1,55 @@
+/* Both the live Mentor rail and the submitted work ribbon use this control. */
+.trigger[data-bare] {
+  display: flex; align-items: center; gap: 7px; inline-size: 100%; min-block-size: 44px;
+  padding: 6px 12px; border: 0; box-shadow: inset 0 -1px var(--stripe, var(--rule-2)); border-radius: 0;
+  background: var(--surface, var(--chrome, transparent)); color: var(--fg, var(--ink)); text-align: start;
+  font: 500 .875rem/1.35 "Ductura UI", sans-serif; cursor: pointer;
+}
+.trigger[data-bare] > span:last-child {
+  display: inline-flex; align-items: center; gap: 4px; margin-inline-start: auto;
+  font-size: .82rem; color: var(--active, var(--accent));
+}
+.trigger[data-bare] svg { flex: none; display: block; }
+.trigger[data-bare]:hover { color: var(--active, var(--accent)); }
+.trigger[data-bare]:focus-visible, .review :focus-visible { outline: 2px solid var(--active, var(--accent)); outline-offset: -2px; }
+
+.review {
+  container: changes / inline-size; min-inline-size: 0; padding: 4px 12px 12px;
+  background: var(--surface, var(--chrome, transparent));
+  color: var(--fg, var(--ink)); font: 400 .9rem/1.45 "Ductura UI", sans-serif;
+  overflow-wrap: anywhere; border-block-end: 1px solid var(--stripe, var(--rule-2));
+}
+.review .head { padding-block-end: 4px; display: flex; gap: 6px; justify-content: space-between; align-items: center; }
+.review .head h3, .review .moves h4 {
+  font: 600 1rem/1.35 "Ductura UI", sans-serif; margin: 0; letter-spacing: -.015em;
+}
+.review .head button {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0;
+  background: transparent; border: none; color: inherit; cursor: pointer;
+}
+.review .head button:hover { color: var(--active, var(--accent)); }
+.review > p { margin: 6px 0; }
+.review > p:empty, .blocks:empty { margin: 0; }
+.review .tools { gap: 0 6px; border-block: 1px solid var(--stripe, var(--rule-2)); }
+.review .tools :is(label, button) { font: 500 .82rem/1.4 "Ductura UI", sans-serif; min-height: 44px; cursor: pointer; }
+.review .tools button { padding: 0; color: var(--active, var(--accent)); background: none; border: none; box-shadow: none; }
+.review .tools button:hover { text-decoration: underline; }
+.review .only input { margin: 0; accent-color: var(--active, var(--accent)); }
+.review .mark button { min-block-size: 44px; box-shadow: none; }
+.moveKind { font: 550 .9rem/1.35 "Ductura UI", sans-serif; }
+.passage { font: 400 1rem/1.45 "Ductura Display", Georgia, serif; }
+@container changes (max-width: 430px) {
+  .blocks > li[data-change] { flex-direction: column-reverse; gap: 4px; }
+  .blocks .content { inline-size: 100%; flex: auto; }
+  .review .mark { align-self: stretch; }
+  .review .mark button { width: 100%; }
+}
+
 /* DIZ-KARTICE-PROMJENE: one column with room between its parts; each block reads as its text first and its state on
    the right, the tools are one quiet row. */
-.body { display: flex; flex-direction: column; gap: 1rem; min-inline-size: 0; }
+.body { display: flex; flex-direction: column; gap: .6rem; min-inline-size: 0; }
 .body > p, .body > h4 { margin: 0; }
-.facts { display: flex; flex-direction: column; gap: 0.25rem; }
+.facts { color: var(--subtle, var(--ink-2)); display: flex; flex-direction: column; gap: 0.25rem; }
 .facts > p { margin: 0; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .only { display: inline-flex; align-items: center; gap: 0.5rem; }

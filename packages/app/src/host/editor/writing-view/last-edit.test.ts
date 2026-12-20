@@ -1,0 +1,91 @@
+// @vitest-environment jsdom
+import type { Editor } from "@tiptap/core";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { Schema } from "@tiptap/pm/model";
+import { EditorState, TextSelection } from "@tiptap/pm/state";
+import { expect, it } from "vitest";
+import { editPlace, locateEdit, useLastEdit } from "./last-edit";
+
+const schema = new Schema({ nodes: {
+  doc: { content: "paragraph+" }, text: {},
+  paragraph: { content: "text*", attrs: { nodeId: { default: null } } },
+} });
+const line = (nodeId: string, value: string) => schema.node("paragraph", { nodeId }, schema.text(value));
+const body = line("body", "Uvod i cilj");
+const doc = schema.node("doc", null, [body]);
+
+it("retains a stable block and cursor offset, even when preceding chapters move", () => {
+  const state = EditorState.create({ doc, selection: TextSelection.create(doc, 5) });
+  const point = editPlace(state);
+  expect(point).toEqual({ block: "body", offset: 4 });
+  const before = line("first", "Sažetak");
+  expect(locateEdit(schema.node("doc", null, [before, body]), point)).toBe(before.nodeSize + 5);
+  expect(editPlace(state.apply(state.tr.setSelection(TextSelection.create(doc, 2, 4))))).toBeNull();
+});
+
+it("rejects stale, ambiguous, malformed and mid-character positions", () => {
+  for (const raw of [null, 3, {}, { block: "missing", offset: 0 }, { block: "body", offset: 200 },
+    { block: "body", offset: 0.1 }, { block: "body", offset: -1 }]) expect(locateEdit(doc, raw)).toBeNull();
+  const point = { block: "body", offset: 1 };
+  expect(locateEdit(schema.node("doc", null, [body, body]), point)).toBeNull();
+  expect(locateEdit(schema.node("doc", null, [line("body", "📚 Tekst")]), point)).toBeNull();
+});
+
+it.each(["bulletItem", "orderedItem"])("resumes a flat %s by its own id, regardless of indentation", (type) => {
+  const listSchema = new Schema({ nodes: {
+    doc: { content: "block+" }, text: {},
+    [type]: { group: "block", content: "text*", attrs: { nodeId: { default: null }, level: { default: 0 } } },
+  } });
+  const item = listSchema.node(type, { nodeId: "item1", level: 2 }, listSchema.text("Tekst"));
+  const list = listSchema.node("doc", null, [item]);
+  const point = editPlace(EditorState.create({ doc: list, selection: TextSelection.create(list, 4) }));
+  expect(point).toEqual({ block: "item1", offset: 3 });
+  expect(locateEdit(list, point)).toBe(4);
+});
+
+it("forgets the previous paragraph after typing in an atom cell or an unaddressable block", () => {
+  const key = "ductura.editor.edit-place.example";
+  const dom = document.createElement("div");
+  dom.innerHTML = '<table><tbody><tr><td tabindex="0" data-row="0"></td></tr></tbody></table>';
+  document.body.append(dom);
+  const root = createRoot(document.createElement("div"));
+  let update = () => {};
+  let resume: () => boolean = () => false;
+  const editor = {
+    state: EditorState.create({ doc, selection: TextSelection.create(doc, 5) }),
+    view: { dom }, isEditable: true, isFocused: true,
+    on: (_name: string, fn: () => void) => { update = fn; },
+    off: () => {},
+  };
+  function Fixture() {
+    resume = useLastEdit(editor as unknown as Editor, "example", true);
+    return null;
+  }
+  try {
+    flushSync(() => root.render(createElement(Fixture)));
+    update();
+    expect(sessionStorage.getItem(key)).toBe(JSON.stringify({ block: "body", offset: 4 }));
+    editor.isFocused = false;
+    update();
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    const cell = dom.querySelector("td")!;
+    cell.focus();
+    update();
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(resume()).toBe(false);
+    cell.blur();
+    editor.isFocused = true;
+    update();
+    expect(sessionStorage.getItem(key)).not.toBeNull();
+    editor.state = EditorState.create({ doc: schema.node("doc", null, [line("", "Tekst")]) });
+    update();
+    expect(sessionStorage.getItem(key)).toBeNull();
+    expect(resume()).toBe(false);
+  } finally {
+    root.unmount();
+    dom.remove();
+    sessionStorage.removeItem(key);
+  }
+});

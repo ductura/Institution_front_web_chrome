@@ -1,0 +1,24 @@
+.target { min-inline-size: 0; scroll-margin-block-start: 5rem; overflow-wrap: anywhere; }
+.jumps, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.jumps a { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--fs-sm); text-underline-offset: 4px; color: var(--ink-2); }
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; container-type: inline-size; }
+.fields { display: grid; align-items: start; gap: 10px; grid-template-columns: minmax(0, 1fr) minmax(5rem, 0.45fr); }
+.form :is(input, select, textarea) { font-size: max(16px, 1em); scroll-margin-block: 6rem; }
+.daily { margin: 0; color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@container (max-width: 20rem) {
+  .fields, .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .actions button { white-space: normal; min-height: 44px; }
+}
+
+.leavePrompt p { margin: 0; }
+.leavePrompt > dialog[open] {
+  display: flex;
+  flex-direction: column;
+  block-size: max-content;
+  min-block-size: 0;
+  inset-block: 50% auto;
+  translate: 0 -50%;
+  margin-block: 0;
+  background-color: var(--chrome);
+}

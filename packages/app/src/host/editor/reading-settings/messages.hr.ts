@@ -4,6 +4,7 @@ export const readingSettingsHr = {
   menu: "Prikaz i čitanje",
   title: "Prikaz i čitanje",
   intro: "Osobne postavke samo za ovaj preglednik. Tekst rada ostaje isti i ništa se ne šalje iz preglednika.",
+  spacing: "Samo za prikaz teksta na zaslonu. Format A4, pravila fakulteta i izvoz ostaju isti.",
   modeTitle: "Način čitanja",
   font: {
     label: "Font teksta rada",

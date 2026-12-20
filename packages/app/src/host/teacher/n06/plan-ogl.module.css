@@ -1,0 +1,174 @@
+/* Let the title share a row with ordering controls. The instruction, source and
+   comparison get the full width of the sheet even with three touch targets. */
+:global([data-editor-look]) .task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--sub);
+  line-height: 1.38;
+}
+
+:global([data-editor-look]) .body {
+  display: contents;
+}
+
+:global([data-editor-look]) .body > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+:global([data-editor-look]) .body > b {
+  color: var(--text);
+  grid-column: 2;
+  font-size: .94rem;
+  font-weight: 540;
+}
+
+:global([data-editor-look]) .body > small {
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+:global([data-editor-look]) .body > span {
+  white-space: pre-wrap;
+}
+
+:global([data-editor-look]) .acts {
+  display: flex;
+  align-items: center;
+  grid-area: 1 / 3;
+  gap: 2px;
+}
+
+/* editor.css button and .ib */
+:global([data-editor-look]) .ib,
+:global([data-editor-look]) .link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--sub);
+  font: inherit;
+  font-weight: 500;
+  line-height: 1.28;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.16s, color 0.16s, opacity 0.16s, border-color 0.16s;
+}
+
+:global([data-editor-look]) .ib {
+  flex-shrink: 0;
+  width: 35px;
+  height: 36px;
+}
+
+:global([data-editor-look]) .link {
+  justify-self: start;
+  min-height: 34px;
+  font-size: .88rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+:global([data-editor-look]) .ib:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+:global([data-editor-look]) .ib:enabled:hover {
+  background: var(--exercise-hover, var(--exercise-field));
+  color: var(--text);
+}
+
+:global([data-editor-look]) .link:hover {
+  color: var(--gold);
+}
+
+:global([data-editor-look]) .ib:focus-visible,
+:global([data-editor-look]) .link:focus-visible,
+:global([data-editor-look]) .more > summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* editor.css details and summary with the sample's unscoped mobile.css #modal overrides. */
+:global([data-editor-look]) .more {
+  margin: 4px 0 12px;
+}
+
+:global([data-editor-look]) .more > summary {
+  font-size: 14.96px;
+  font-weight: 560;
+  padding: 10px 0;
+  color: var(--gold);
+  line-height: 1.55;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+@media (max-width: 500px) {
+  :global([data-editor-look]) .task { grid-template-columns: minmax(0, 1fr) auto; }
+  :global([data-editor-look]) .task > svg { display: none; }
+  :global([data-editor-look]) .body > b { grid-column: 1; }
+  :global([data-editor-look]) .acts { grid-column: 2; }
+}
+
+@media (max-width: 760px), (any-pointer: coarse) {
+  :global([data-editor-look]) .ib { width: 44px; height: 44px; }
+  :global([data-editor-look]) .link { min-height: 44px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global([data-editor-look]) .ib,
+  :global([data-editor-look]) .link {
+    transition: none;
+  }
+}
+
+/* The teacher shell scopes the editor look to the portal. Keep the header
+   visible while the comparison scrolls inside the sheet. */
+.planScope { display: contents; }
+.planScope[data-editor-look] > dialog[open][aria-modal="true"] {
+  display: flex;
+  flex-direction: column;
+  overflow: clip;
+}
+.planScope[data-editor-look] > dialog[open] > header + div {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.planScope[data-editor-look] .sourceLink:hover { text-decoration: underline; text-underline-offset: .2em; }
+.planScope[data-editor-look] .sourceLink:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+.planScope[data-editor-look] .sourceLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  width: 100%;
+  color: var(--gold);
+  border: 0; background: transparent; padding: 0;
+  font: 500 .9rem/1.4 "Ductura UI", sans-serif;
+  text-align: start;
+}
+.planScope[data-editor-look] .body > div:has(> textarea) { margin-bottom: 0; }
+.planScope[data-editor-look] .body textarea {
+  display: block;
+  field-sizing: content;
+  min-height: 44px;
+  max-height: 12em;
+}

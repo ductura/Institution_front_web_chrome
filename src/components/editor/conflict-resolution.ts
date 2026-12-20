@@ -17,6 +17,7 @@ import type { Editor } from "@tiptap/core";
 import type { CanonicalDocument, CanonicalDocumentV3, CanonicalDocumentV4Plus } from "@/domain/document";
 import { replaceWithStoredDocument, replaceWithStoredDocumentV3, replaceWithStoredDocumentV4 } from "@/editor";
 
+import { conflictDetails, type ConflictDetail } from "./conflict-details";
 import type { SheetDocument } from "./evidence-session";
 
 export type ConflictChoice = "server" | "mine";
@@ -150,7 +151,7 @@ export function outcomeMessage(
 export type ConflictShown =
   | { kind: "unavailable" }
   | { kind: "signed-out" }
-  | { kind: "ready"; parts: ConflictPart[] };
+  | { kind: "ready"; parts: ConflictPart[]; details: ConflictDetail[] };
 
 /**
  * ED-86 (review of web#1380): the dialog's view of the server's version as it was read. An ended
@@ -158,7 +159,9 @@ export type ConflictShown =
  */
 export function shownFor(server: SheetDocument | "signed-out" | null, local: SheetDocument | null): ConflictShown {
   if (server === "signed-out") return { kind: "signed-out" };
-  return server && local ? { kind: "ready", parts: conflictParts(documentText(local), documentText(server)) } : { kind: "unavailable" };
+  if (!server || !local) return { kind: "unavailable" };
+  const details = local.schemaVersion === 5 && server.schemaVersion === 5 ? conflictDetails(local, server) : [];
+  return { kind: "ready", parts: conflictParts(documentText(local), documentText(server)), details };
 }
 
 /** What the sheet offers the dialog while the work is in CONFLICT. */

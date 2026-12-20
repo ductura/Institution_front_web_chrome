@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card, RouteLoading } from "@ductura/ui";
 import { createApi, goToSignIn } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
@@ -10,14 +10,13 @@ import { useLocale } from "../../../i18n";
 import { oneDot } from "../../../i18n/date-dot";
 import { LoadAlert } from "../../states/States";
 import { readPublishedAssessment, type AssessmentRead } from "./assessment";
-
-function dateOf(iso: string): string {
-  return new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Zagreb" }).format(new Date(iso));
-}
+import { ObjectionPanel } from "./objection/ObjectionPanel";
+import { useRegion } from "../../settings/region/use-region";
 
 /** The card over a finished read (`null` while it loads). Before a publication it says so; it never shows a level the teacher did not publish. */
-export function AssessmentView({ read, retry }: { read: AssessmentRead | null; retry: () => void }) {
+export function AssessmentView({ read, retry, objection }: { read: AssessmentRead | null; retry: () => void; objection?: ReactNode }) {
   const { publishedAssessment: t } = useLocale().app;
+  const region = useRegion("hr");
   if (read === null || read.kind === "signedOut") return <Card level={2} title={t.heading}><RouteLoading label={t.loading} /></Card>;
   if (read.kind === "unavailable") {
     return <Card level={2} title={t.heading}><div data-testid="assessment-state">
@@ -28,7 +27,7 @@ export function AssessmentView({ read, retry }: { read: AssessmentRead | null; r
       <p role="status" data-testid="assessment-state">{read.kind === "empty" ? t.empty : t.gone}</p></Card>;
   }
   return <Card level={2} title={t.heading}>
-    <p data-testid="assessment-published">{oneDot(t.published.replace("{date}", dateOf(read.publishedAt)))}</p>
+    <p data-testid="assessment-published">{oneDot(t.published.replace("{date}", region.date(read.publishedAt)))}</p>
     {read.corrected && <p data-testid="assessment-corrected">{t.corrected}</p>}
     {read.selections.length > 0 && <ul data-testid="assessment-levels">
       {read.selections.map((s) => <li key={s.id} data-testid="assessment-level">
@@ -40,6 +39,7 @@ export function AssessmentView({ read, retry }: { read: AssessmentRead | null; r
       <h4>{t.feedbackHeading}</h4>
       <p style={{ whiteSpace: "pre-wrap" }} data-testid="assessment-feedback">{read.feedback}</p>
     </section>}
+    {objection}
   </Card>;
 }
 
@@ -48,6 +48,7 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
   const { exerciseRubricDefaults } = useLocale().app;
   const [state, setState] = useState<{ documentId: string; read: AssessmentRead } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const api = useMemo(() => createApi(), []);
   useEffect(() => {
     let live = true;
     setState(null);
@@ -66,5 +67,9 @@ export function PublishedAssessment({ documentId, here, session }: { documentId:
   }, [documentId, here, attempt, exerciseRubricDefaults, session]);
   const read = state?.documentId === documentId ? state.read : null;
   if (read?.kind === "signedOut") return null;
-  return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} />;
+  const criteria = read?.kind === "ready" ? read.selections.map((s) => ({ id: s.id, title: s.title })) : [];
+  // NF-N-PRIGOVOR-WEB: the objection belongs to the published assessment, so it is offered only once one is shown.
+  const objection = read?.kind === "ready"
+    ? <ObjectionPanel key={`${documentId}:${read.publishedAt}`} documentId={documentId} call={api} criteria={criteria} onSignedOut={() => goToSignIn(here)} /> : undefined;
+  return <AssessmentView read={read} retry={() => setAttempt((n) => n + 1)} objection={objection} />;
 }

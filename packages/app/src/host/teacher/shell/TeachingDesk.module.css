@@ -111,3 +111,39 @@
   :global(body:has(.skip-link:focus)) .date {justify-content:flex-start;gap:16px;flex-wrap:wrap;padding-inline-end:clamp(210px,20vw,300px)}
 }
 .desk a[data-testid="poveznica-banka"] {display:inline-flex;align-items:center;min-height:44px}
+
+/* Use the rail's interface face on the course desk unless a reader chose another. */
+:global(html:not([data-face])) .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"]) {
+  --ff-ui: var(--font-ui-plain), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--ff-ui);
+}
+@media (max-width:640px) {
+  .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"]) { padding-top:20px; }
+  :global(html[data-look] main[data-page]) .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"]) > div:has(> header > h1) { gap:16px; }
+}
+
+/* When the rail becomes a mobile bar its previous horizontal offset is
+   outside the viewport. Override only that Web Animations transform. */
+@media (max-width:640px) {
+  :global(main[data-page="true"]):has(> .desk:is([data-teaching="courses"],[data-teaching="course"],[data-teaching="assignment"])) {
+    transform:none !important;
+  }
+}
+
+@media (max-width:640px) {
+  :global(html[data-look] main[data-page]) .desk[data-teaching="course"] > div > header h1 {
+    font-size:calc(clamp(2rem,9vw,2.6875rem) * var(--appearance-zoom,1));
+  }
+  .desk[data-teaching="course"] > div > header > p {font-size:var(--fs-ui)}
+}
+
+.desk[data-teaching="assignment"] > div {min-width:0}
+.desk[data-teaching="assignment"] > div > header {text-align:start;justify-items:start}
+.desk[data-teaching="assignment"] :is(button,a,select,input,textarea) {max-inline-size:100%;box-sizing:border-box}
+@media (max-width:680px) {
+  :global(html[data-look] main[data-page]) .desk[data-teaching="assignment"] > div > header h1 {
+    font-size:calc(clamp(2rem,9vw,2.6875rem) * var(--appearance-zoom,1));
+  }
+  .desk[data-teaching="assignment"] :is(select,textarea,input:not([type="checkbox"],[type="radio"])) {font-size:max(16px,var(--fs-ui))}
+  .desk[data-teaching="assignment"] button {white-space:normal;overflow-wrap:anywhere}
+}

@@ -194,7 +194,7 @@
   "import @ductura/lekta/spell"
  ],
  "src/components/editor/sources/proofs/pdf-pages.ts": [
-  "import pdfjs-dist",
-  "import pdfjs-dist/build/pdf.worker.mjs"
+  "import pdfjs-dist/legacy/build/pdf.mjs",
+  "import pdfjs-dist/legacy/build/pdf.worker.mjs"
  ]
 }

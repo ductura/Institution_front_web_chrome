@@ -42,7 +42,20 @@ test("the teacher compares submitted revisions 2 and 5, keeping the live revisio
     return route.fulfill({ json: { reviewedRevision: 9, reviewedAt: "2026-11-21T10:00:00.000Z" } });
   });
 
-  await page.getByRole("button", { name: "Otvori promjene od zadnjeg pregleda" }).click();
+  const trigger = page.getByRole("button", { name: "Otvori promjene od zadnjeg pregleda" });
+  await expect(trigger).toBeVisible();
+  const alignment = await trigger.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    const icons = Array.from(button.querySelectorAll("svg"), svg => {
+      const icon = svg.getBoundingClientRect();
+      return Math.abs(icon.top + icon.height / 2 - rect.top - rect.height / 2);
+    });
+    return { icons, overflow: button.scrollWidth - button.clientWidth };
+  });
+  expect(alignment.icons).toHaveLength(2);
+  expect(Math.max(...alignment.icons)).toBeLessThanOrEqual(1);
+  expect(alignment.overflow).toBeLessThanOrEqual(0);
+  await trigger.click();
   const card = page.getByRole("region", { name: "Promjene od zadnjeg pregleda" });
   await expect(card.getByText("Usporedba predanih verzija: 2 – 5.")).toBeVisible();
   await expect(card.getByText(/Trenutačna verzija: 9\./)).toBeVisible();
@@ -68,4 +81,6 @@ test("the teacher compares submitted revisions 2 and 5, keeping the live revisio
   await expect(card.getByText("Rad je označen kao pregledan.")).toBeVisible();
   await expect(card.getByText("Od zadnjeg pregleda nema promjena.")).toBeVisible();
   expect(reads).toEqual(["structured", "structured"]);
+  await card.getByRole("button", { name: "Zatvori pregled promjena" }).click();
+  await expect(trigger).toBeFocused();
 });

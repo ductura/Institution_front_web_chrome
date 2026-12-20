@@ -82,6 +82,15 @@ const title = () => dialog().querySelector("h2")?.textContent;
 const button = (text: string) => [...dialog().querySelectorAll("button")].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
 const click = async (el: HTMLElement | undefined | null) => { await act(async () => { el?.click(); }); await settle(); };
 
+function description(control: HTMLElement | undefined) {
+  const ids = control?.getAttribute("aria-describedby")?.split(/\s+/) ?? [];
+  return ids.map(id => {
+    const target = document.getElementById(id);
+    expect(target).not.toBeNull();
+    return target?.textContent;
+  }).join(" ");
+}
+
 describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("is one wide dialog: the info box, the checks and the declaration stand together, with no step strip", async () => {
     await show(server(CONFIRMED));
@@ -290,5 +299,45 @@ describe("the editor's submission dialog (ED-PREDAJA)", () => {
   it("while the work is read, the focus starts on Odustani, not on the sheet's close X", async () => {
     await show(server(CONFIRMED), { timing: null });
     expect(document.activeElement?.textContent).toBe(t.cancel);
+  });
+});
+
+
+describe("submission sheet accessibility", () => {
+  it("announces the first blocking reason even when warnings separate it from the action", async () => {
+    net.online = false;
+    await show(server(CONFIRMED), { places: ["Uvod"] });
+    expect(dialog().querySelector('[data-submit-stage="review"] [aria-live="polite"]')?.textContent).toContain(t.blocked);
+    expect(description(button(t.confirmSubmit))).toContain(st.offline);
+    expect(description(button(t.confirmSubmit))).not.toContain("Uvod");
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("connects the deadline refusal to the blocked action", async () => {
+    await show(server(CONFIRMED), { timing: { kind: "forbidden", dueAt: "2026-11-01T10:00:00.000Z" } });
+    expect(description(button(t.confirmSubmit))).toContain(st.late.forbiddenMeta);
+  });
+
+  it("reads the work and editing restriction on the focused action and returns to the review", async () => {
+    await show(server(CONFIRMED));
+    await click(button(t.confirmSubmit));
+    expect(dialog().querySelector('[data-submit-stage="confirm"]')).not.toBeNull();
+    expect(document.activeElement).toBe(button(st.submit));
+    expect(description(button(st.submit))).toContain("Ogledni rad");
+    expect(description(button(st.submit))).toContain(st.noLonger);
+    await click(button(t.back));
+    expect(document.activeElement).toBe(dialog().querySelector('[aria-live="polite"][tabindex="-1"]'));
+    expect(submitWork).not.toHaveBeenCalled();
+  });
+
+  it("explains the extra late confirmation before describing the final action", async () => {
+    await show(server(CONFIRMED), { timing: { kind: "late", allowed: true, dueAt: "2026-11-01T10:00:00.000Z" } });
+    await click(button(t.confirmSubmit));
+    const box = document.getElementById("sb-late-ok");
+    expect(document.activeElement).toBe(box);
+    expect(description(button(st.submit))).toBe(st.lateConfirmWhy);
+    await click(box);
+    expect(description(button(st.submit))).toContain(st.noLonger);
+    expect(submitWork).not.toHaveBeenCalled();
   });
 });

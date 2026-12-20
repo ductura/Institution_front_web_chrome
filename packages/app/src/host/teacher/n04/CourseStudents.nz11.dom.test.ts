@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { HostContext, type HostValue } from "../../context";
+import { ReturnContext } from "../../shared/return-state";
 import CourseStudents from "./CourseStudents";
 import { courseStudentsMessages as t } from "./messages.hr";
 import type { CourseStudentsPort, RosterStudent } from "./model";
@@ -29,6 +30,35 @@ describe("CourseStudents filters (NZ-11)", () => {
     await act(async () => { select.value = value; select.dispatchEvent(new Event("change", { bubbles: true })); });
   };
   const shown = (host: HTMLElement) => [...host.querySelectorAll('[data-testid="n04-student"] .title')].map((e) => e.textContent);
+
+  it("restores the filtered roster and open student on return, keeping courses separate", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const visits = new Map<string, Map<string, unknown>>();
+    root = createRoot(host);
+    const mount = (courseId: string) => act(async () => {
+      root?.render(h(ReturnContext.Provider, { value: visits },
+        h(HostContext.Provider, { value: HOST }, h(CourseStudents, { courseId, port }))));
+    });
+    const row = () => host.querySelector<HTMLButtonElement>('[data-testid="n04-student"] button[aria-controls]')!;
+    const detail = () => document.getElementById(row().getAttribute("aria-controls")!)!;
+    await mount("k/1");
+    expect(host.querySelector('a[href="/aplikacija/nastavnik/moji-kolegiji/k%2F1"]')).not.toBeNull();
+    await choose(host, t.stateLabel, "submitted");
+    expect(detail().hidden).toBe(true);
+    act(() => row().click());
+    expect(detail().hidden).toBe(false);
+    expect(detail().textContent).toContain("Esej: T");
+    await mount("k2");
+    expect(shown(host)).toHaveLength(3);
+    expect(detail().hidden).toBe(true);
+    await mount("k/1");
+    expect(shown(host)).toEqual(["Ana Šarić"]);
+    expect(row().getAttribute("aria-expanded")).toBe("true");
+    expect(detail().hidden).toBe(false);
+    act(() => row().click());
+    expect(detail().hidden).toBe(true);
+  });
 
   it("combines name fragments with state and restores all students from an empty result", async () => {
     const host = document.createElement("div");

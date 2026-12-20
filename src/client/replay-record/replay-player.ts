@@ -159,7 +159,7 @@ export async function buildReplayPlayer<TDocument>(
   for (const marker of timeline.markers) {
     if (marker.kind === "resolution") resolvedAt.set(marker.beforeIndex, marker.conflictBaseRevision);
   }
-  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, restore, suggestion }) => {
+  const changes: ReplayPlayerChange[] = timeline.changes.map(({ index, kind, source, blockIds, segment, studio, restore, suggestion }) => {
     const conflictBaseRevision = resolvedAt.get(index);
     return {
       index,
@@ -168,6 +168,7 @@ export async function buildReplayPlayer<TDocument>(
       evidenceKind: "observed" as const,
       blockIds: [...blockIds],
       segment,
+      ...(studio && { studio }),
       ...(restore && { restore }),
       ...(suggestion && { suggestion }),
       ...(conflictBaseRevision === undefined ? {} : { resolution: { conflictBaseRevision } }),
@@ -194,6 +195,7 @@ export async function buildReplayPlayer<TDocument>(
             index,
             item: {
               entry: "change", index, kind: change.kind, source: change.source, before, after, removed, inserted,
+              ...(change.studio && { studio: change.studio }),
               ...(change.restore && { restore: change.restore }),
               ...(change.suggestion && { suggestion: change.suggestion }),
             },

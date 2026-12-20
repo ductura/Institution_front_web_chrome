@@ -13,7 +13,10 @@ import {
   type CloseAction, type CloseWrite, type ConsultationSlot, type SlotAction, type SlotDetail, type SlotsApi, type SlotWrite,
 } from "../../../../../../../src/client/consultation-slots";
 
+import { OglIcon, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
+
 import styles from "./Consult.module.css";
+import rows from "./ConsultSlots.ogl.module.css";
 import {
   IDLE_FORM, NO_ATTACH, actionsFor, afterSlotWrite, asDetail, attachFrom, attachment, closeActionsFor, closeFailure, closingText, lineText, localToIso,
   slotsHeading, statusText, timeText, topicText, withSlot, type Attach, type Closing, type Form, type Role,
@@ -27,7 +30,12 @@ type Load = { kind: "loading" } | { kind: "ready"; slots: readonly SlotDetail[] 
 const CLOSE_LABEL: Record<CloseAction, string> = { withdraw: t.withdraw, decline: t.decline, cancel: t.cancelSlot };
 const max = (text: string, n: number) => text.replace("{max}", String(n));
 
-export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.now, heading: Heading = "h3", composePreparation, readOnly = false }: {
+export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.now, heading: Heading = "h3", composePreparation, readOnly = false, look }: {
+  /**
+   * "ogl": the teacher's slots as rows of an ogledni window (inside a `data-editor-look` dialog), without cards.
+   * Only the teacher's view has it; without it (and for the student) the list is unchanged.
+   */
+  look?: "ogl";
   /** A submitted work: no new request is offered (mentor2 hides "Zatraži konzultacije" after the submission). */
   readOnly?: boolean;
   documentId: string; role: Role; call: SlotsApi | null; onSessionEnd?: () => void;
@@ -146,6 +154,91 @@ export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.
     setRequest((f) => afterSlotWrite(f, outcome));
   };
 
+  if (look === "ogl" && role === "teacher") {
+    // The ogledni window's rows: the same states, writes and texts as below, drawn with ogl-dialog's classes.
+    if (load.kind === "loading") return <p role="status" className={ogl.note}>{t.loading}</p>;
+    if (load.kind !== "ready") {
+      const text = load.kind === "signedOut" ? t.errors.signedOut : load.kind === "notFound" ? t.notFound : t.unavailable;
+      return (
+        <div>
+          <p role="alert" className={ogl.error}>{text}</p>
+          {load.kind === "unavailable" ? <button type="button" className={ogl.soft} onClick={() => void read()}>{t.retry}</button> : null}
+        </div>
+      );
+    }
+    return (
+      <section aria-labelledby="konzultacije-termini">
+        <Heading id="konzultacije-termini" className={ogl.group}>{slotsHeading(load.slots)}</Heading>
+        {load.slots.length === 0 ? <p className={ogl.note}>{t.emptyTeacher}</p> : null}
+        {notice ? <p role="status" className={ogl.note}>{notice}</p> : <p role="status" hidden />}
+        <ul className={rows.list}>
+          {load.slots.map((slot) => {
+            const form = forms[slot.id] ?? IDLE_FORM;
+            const actions = actionsFor(role, slot);
+            const closeActions = closeActionsFor(role, slot, now());
+            const closing = closings[slot.id];
+            const closedText = closingText(role, slot);
+            const showActs = actions.includes("confirm") || actions.includes("accept") || (actions.includes("counter") && !form.open) || (closeActions.length > 0 && !closing);
+            return (
+              <li key={slot.id} className={rows.slot}>
+                <OglIcon name="Users" />
+                <div className={rows.body}>
+                <b>{lineText(slot)}</b>
+                <small>{topicText(slot)}</small>
+                <small>{statusText(role, slot)}</small>
+                {slot.preparation ? <details><summary>{t.preparationLine}</summary><p>{slot.preparation.text}</p></details> : null}
+                {closedText ? <small>{closedText}</small> : null}
+                {showActs ? (
+                  <div className={rows.acts}>
+                    {actions.includes("confirm") ? <button type="button" className={ogl.primary} disabled={form.busy} onClick={() => void act(slot, "confirm")}>{t.confirm}</button> : null}
+                    {actions.includes("accept") ? <button type="button" className={ogl.primary} disabled={form.busy} onClick={() => void act(slot, "accept")}>{t.accept.replace("{time}", timeText(slot.startsAt))}</button> : null}
+                    {actions.includes("counter") && !form.open ? <button type="button" className={ogl.soft} disabled={form.busy} onClick={() => patch(slot.id, { open: true, error: null })}>{t.propose}</button> : null}
+                    {closeActions.length > 0 && !closing ? closeActions.map((action) => (
+                      <button key={action} type="button" className={ogl.quiet} disabled={form.busy}
+                        onClick={() => { setNotice(null); setClosings((all) => ({ ...all, [slot.id]: { action, reason: "", busy: false, error: null } })); }}>
+                        {CLOSE_LABEL[action]}
+                      </button>
+                    )) : null}
+                  </div>
+                ) : null}
+                {form.open ? (
+                  <div className={rows.form}>
+                    <label className={ogl.field}><span>{t.proposeLabel}</span>
+                      <input type="datetime-local" value={form.draft} disabled={form.busy} onChange={(e) => patch(slot.id, { draft: e.target.value })} />
+                    </label>
+                    <div className={ogl.foot}>
+                      <button type="button" className={ogl.quiet} disabled={form.busy} onClick={() => patch(slot.id, { open: false, error: null })}>{t.cancel}</button>
+                      <button type="button" className={ogl.primary} disabled={form.busy} onClick={() => {
+                        const iso = localToIso(form.draft);
+                        if (iso === null) patch(slot.id, { error: t.needTime }); else void act(slot, "counter", iso);
+                      }}>{form.busy ? t.sending : t.proposeSend}</button>
+                    </div>
+                  </div>
+                ) : null}
+                {closing ? (
+                  <div className={rows.form} role="group" aria-label={t.closeTitle[closing.action]}>
+                    <h4>{t.closeTitle[closing.action]}</h4>
+                    <label className={ogl.field}><span>{t.reasonLabel}</span>
+                      <textarea rows={2} value={closing.reason} disabled={closing.busy} aria-busy={closing.busy || undefined}
+                        onChange={(e) => closeOpen(slot.id, { reason: e.target.value })} />
+                      <small>{max(t.reasonHint, REASON_MAX)}</small>
+                    </label>
+                    {closing.error ? <p role="alert" className={ogl.error}>{closing.error}</p> : null}
+                    <div className={ogl.foot}>
+                      <button type="button" className={ogl.quiet} disabled={closing.busy} onClick={() => closeShut(slot.id)}>{t.cancel}</button>
+                      <button type="button" className={ogl.primary} disabled={closing.busy} onClick={() => void close(slot)}>{closing.busy ? t.sending : t.closeSend}</button>
+                    </div>
+                  </div>
+                ) : null}
+                {form.error ? <p role="alert" className={ogl.error}>{form.error}</p> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    );
+  }
   if (load.kind === "loading") return <p role="status" className={styles.muted}>{t.loading}</p>;
   if (load.kind !== "ready") {
     const text = load.kind === "signedOut" ? t.errors.signedOut : load.kind === "notFound" ? t.notFound : t.unavailable;

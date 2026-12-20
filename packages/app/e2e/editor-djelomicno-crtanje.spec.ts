@@ -135,6 +135,8 @@ test("typing and the keyboard work across the blocks of a long chapter", async (
   await page.keyboard.press("Control+End");
   await page.keyboard.type("Zadnji");
   await expect(editor.locator(":scope > p", { hasText: "Zadnji" })).toHaveCount(1);
+  await expect(editor.locator(":scope > p").last()).toHaveText(/Zadnji$/);
+  await expect(editor.locator(":scope > h1").first()).not.toContainText("Zadnji");
   await expect.poll(() => onScreen(page)).toBe(0);
 });
 
