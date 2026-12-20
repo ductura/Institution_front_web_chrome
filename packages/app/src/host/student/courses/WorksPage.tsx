@@ -29,6 +29,8 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useCallback, type ReactNode } from "react";
 import type { CoursesRead } from "./read";
+import { useDefaultedState, offeredOr } from "../../settings/views/use-default-state";
+import { useViewDefaults } from "../../settings/views/use-view-defaults";
 
 const w = messagesHr.student.works;
 const STATE_TEXT = {
@@ -153,6 +155,8 @@ const dueTime = (item: Item) => {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 };
 
+const WORK_SORTS: readonly ListSort[] = ["rok", "naziv"];
+
 /** DIZ-POPISI-KONTROLE: the works in the chosen order (the extended deadline counts), without submitted ones when hidden. */
 export function arrangeWorks(list: readonly Item[], order: ListSort, completed: boolean, kindOf: (item: Item) => RowKind): Item[] {
   const kept = completed ? [...list] : list.filter((item) => kindOf(item) !== "submitted");
@@ -173,8 +177,10 @@ function WorkGroups({ current: all, late: allLate, kindOf, card, onlySubmitted }
   useReturnScroll();
   const [mode, setMode] = useReturnState("works:mode", "state");
   // DIZ-POPISI-KONTROLE: the order and whether submitted works show; the words are those of the view settings.
-  const [order, setOrder] = useReturnState<ListSort>("works:sort", "rok");
-  const [completed, setCompleted] = useReturnState("works:completed", true);
+  // POST-WEB-ZADANI-PRIKAZI-POPISI-LOGIKA: both start from the person's default views (a sort this list lacks shows the due date).
+  const views = useViewDefaults(null);
+  const [order, setOrder] = useDefaultedState<ListSort>("works:sort", offeredOr(views.worksSort.effective, WORK_SORTS, "rok"));
+  const [completed, setCompleted] = useDefaultedState("works:completed", views.showCompleted.value);
   const arrange = (list: readonly Item[]) => arrangeWorks(list, order, completed || onlySubmitted, kindOf);
   const current = arrange(all);
   const late = arrange(allLate);
