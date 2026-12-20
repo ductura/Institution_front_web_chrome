@@ -14,7 +14,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { readLiveState, type LiveRead } from "../../../../../../src/client/live-reader";
-import { readTimeMachineVersions, type TimeMachineVersion, type VersionsResult } from "../../../../../../src/client/time-machine";
+import { readShownVersions, type ShownVersions } from "../../../../../../src/client/shown-versions";
+import type { TimeMachineVersion } from "../../../../../../src/client/time-machine";
 
 /** The revision on screen from one page of versions; null when none can be named. */
 export function shownRevision(versions: readonly TimeMachineVersion[], submitted: boolean): number | null {
@@ -23,7 +24,7 @@ export function shownRevision(versions: readonly TimeMachineVersion[], submitted
 }
 
 type SnapshotCheck = (id: string, hash: string) => Promise<LiveRead>;
-export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
+export type VersionsRead = (documentId: string, hash: string, submitted: boolean) => Promise<ShownVersions>;
 
 /**
  * Reads the shown revision again whenever the text on screen changes (`hash`).
@@ -32,7 +33,7 @@ export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
  */
 export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
-  read: VersionsRead = readTimeMachineVersions, check: SnapshotCheck = readLiveState,
+  read: VersionsRead = readShownVersions, check: SnapshotCheck = readLiveState,
 ): number | null {
   const [shown, setShown] = useState<{ key: string; revision: number | null } | null>(null);
   // The text hash is part of the key: a revision read for other text is never kept for this one.
@@ -48,10 +49,17 @@ export function useShownRevision(
     const active = () => live && calls.current.current();
     async function resolve(snapshot: string, retry: boolean) {
       if (!active()) return;
-      const result = await versions(documentId);
+      const result = await versions(documentId, snapshot, submitted);
       if (!active()) return;
       if (result.kind !== "ready") {
         setShown(last => last?.key === key ? last : null);
+        return;
+      }
+      if (result.confirmedRevision !== undefined) {
+        setShown({ key, revision: result.confirmedRevision });
+        if (result.confirmedRevision === null && retry) {
+          timer = setTimeout(() => { void resolve(snapshot, false); }, 1500);
+        }
         return;
       }
       const revision = shownRevision(result.versions, submitted);

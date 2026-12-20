@@ -81,3 +81,19 @@ it("does not label the live text if it became a submission with the same ETag", 
   const { answer } = await mount(async () => ({ kind: "unchanged", submitted: true }));
   expect(await answer(0, { kind: "ready", versions: [version(26)] })).toBe("unknown");
 });
+
+it("never guesses from the first row when the server cannot bind the displayed text", async () => {
+  const { answer } = await mount(async () => { throw new Error("unexpected legacy probe"); });
+  const result = { kind: "ready" as const, versions: [version(27)], confirmedRevision: null };
+  expect(await answer(0, result)).toBe("unknown");
+});
+
+it("uses the bound A after A to B to A without reviving the earlier replies", async () => {
+  const { show, answer } = await mount(async () => { throw new Error("unexpected legacy probe"); });
+  await show({ ...initial, hash: "b".repeat(64) });
+  await show(initial);
+  const result = (revision: number) => ({ kind: "ready" as const, versions: [version(revision)], confirmedRevision: revision });
+  expect(await answer(2, result(27))).toBe("27");
+  expect(await answer(1, result(26))).toBe("27");
+  expect(await answer(0, result(25))).toBe("27");
+});
