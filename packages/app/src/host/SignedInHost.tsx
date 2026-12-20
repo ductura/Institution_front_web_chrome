@@ -36,6 +36,7 @@ import { forgetAllPins, personKey, pinsKey } from "./shell/pins/pins";
 import { PinsProvider, WithPins } from "./shell/pins/PinsContext";
 import { statusLabel } from "./settings/profile/ProfileFaceSettings";
 import { AppearanceButton } from "./settings/display/Appearance";
+import { useRememberWorkspace } from "./student/courses/WorksPage.resume";
 import { ReturnContext, useVisits } from "./shared/return-state";
 import { useOwnFace } from "./settings/profile/own-face";
 import { guideLink } from "./help/guide";
@@ -101,6 +102,7 @@ export default function SignedInHost({ base, route, navigate, detail, signedOutP
   const face = useOwnFace(signedIn !== null && !standalone);
   // IDE-2FA-WEB-LOGIKA: a session that still needs its second factor sees the code (or switching it on) before any page.
   const secondFactor = useSecondFactorGate(signedIn !== null);
+  useRememberWorkspace(visits, role === "student" && resolved?.kind === "page" && secondFactor.gate === "pass" ? screenRoute : null);
 
   // The saved interface language (D-70) is read once the person is signed in.
   useEffect(() => {

@@ -1,5 +1,5 @@
 /* KOL-WEB-STRANICA: year and semester remain visible when secondary course facts are folded. */
-.info { min-width: 0; overflow-wrap: anywhere; }
+.info, .actions { min-width: 0; overflow-wrap: anywhere; }
 .info summary {
   display: flex;
   align-items: center;
@@ -10,7 +10,7 @@
   list-style: none;
   cursor: pointer;
 }
-.info summary::-webkit-details-marker { display: none; }
+.info summary::-webkit-details-marker, .actions summary::-webkit-details-marker { display: none; }
 .info summary > span:last-child {
   display: inline-flex;
   align-items: center;
@@ -19,7 +19,7 @@
   font: 550 var(--fs-sm)/1.4 var(--ff-ui);
   color: var(--ink);
 }
-.info summary > span:last-child::after {
+.info summary > span:last-child::after, .actions summary::after {
   content: "";
   flex: none;
   width: 7px;
@@ -28,14 +28,46 @@
   border-width: 0 1.5px 1.5px 0;
   transform: translateY(-2px) rotate(45deg);
 }
-.info details[open] summary > span:last-child::after { transform: translateY(2px) rotate(225deg); }
-.info summary:focus-visible, .jumps a:focus-visible, .studentWeeks a:focus-visible {
+.info details[open] summary > span:last-child::after, .actions[open] summary::after { transform: translateY(2px) rotate(225deg); }
+.info summary:focus-visible, .actions :is(summary, a):focus-visible, .jumps a:focus-visible, .studentWeeks a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .info details > p { margin-block-start: 10px; }
 @media (prefers-reduced-motion: no-preference) {
-  .info summary > span:last-child::after { transition: transform .24s ease; }
+  .info summary > span:last-child::after, .actions summary::after { transition: transform .24s ease; }
+}
+.actions summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px 16px;
+  list-style: none;
+  cursor: pointer;
+  font: 550 var(--fs-sm)/1.4 var(--ff-ui);
+  color: var(--ink);
+  padding-inline-end: 6px;
+}
+.actions summary > span { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.actions b { margin-inline-start: 3px; font-variant-numeric: tabular-nums; color: #dec18a; }
+:global(:root[data-theme="light"]) .actions b { color: #76551e; }
+.actions summary::after { margin-inline-start: auto; }
+.actions ul { list-style: none; padding: 0; margin: 0; }
+.actions a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-block: 8px;
+  gap: 2px 16px;
+  text-decoration: none;
+  color: var(--ink);
+}
+.actions a span:first-child { font-weight: 550; text-decoration: underline; text-underline-offset: 3px; }
+.actions a span:last-child { color: var(--ink-2); font-size: var(--fs-sm); }
+@media (max-width: 640px) {
+  .actions a { flex-direction: column; align-items: flex-start; justify-content: center; }
 }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 12px 20px; margin: 0; padding-top: 14px; border-top: 1px solid var(--rule-2); }
 .facts div { display: grid; gap: 2px; min-width: 0; }
