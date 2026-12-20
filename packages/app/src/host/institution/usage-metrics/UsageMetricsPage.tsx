@@ -11,10 +11,10 @@ import {
   type Count, type UsageCall, type UsageMetrics, type UsageRead,
 } from "./contract";
 import { usageMessages as t } from "./messages.hr";
+import { useRegion } from "../../settings/region/use-region";
 
 const number = new Intl.NumberFormat("hr-HR");
 const dateFormat = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeZone: "UTC" });
-const stampFormat = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 
 /** A count in words: hidden is said hidden, never 0. */
 export const shown = (count: Count): string => (count === null ? t.hidden : number.format(count));
@@ -79,6 +79,7 @@ const pick = (rows: readonly { step: string; reached: Count; stoppedAfter: Count
 };
 
 function Numbers({ metrics }: { metrics: UsageMetrics }) {
+  const region = useRegion("hr");
   const first = metrics.active[0]!.day;
   const last = metrics.active[metrics.active.length - 1]!.day;
   return (
@@ -86,7 +87,7 @@ function Numbers({ metrics }: { metrics: UsageMetrics }) {
       <Card level={2} title={t.title}>
         <SummaryList rows={[
           { id: "source", label: t.sourceLabel, value: t.source },
-          { id: "asOf", label: t.asOfLabel, value: stampFormat.format(new Date(metrics.asOf)) },
+          { id: "asOf", label: t.asOfLabel, value: region.dateTime(metrics.asOf) },
           { id: "period", label: t.periodLabel, value: t.period(dateFormat.format(dayTime(first)), dateFormat.format(dayTime(last))) },
           { id: "role", label: t.roleLabel, value: t.roleValue },
         ]} />
