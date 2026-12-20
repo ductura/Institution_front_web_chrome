@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayBars, largestListed, wordsOf } from "./facts-model";
+import { dayBars, largestListed, manuscriptCounts, wordsOf } from "./facts-model";
 
 describe("facts column rules (PRIKAZ-RADA-WEB)", () => {
   it("sums the minutes of the sessions per Zagreb day, oldest first, scaled to the longest day", () => {
@@ -35,5 +35,21 @@ describe("facts column rules (PRIKAZ-RADA-WEB)", () => {
 
   it("counts words, not punctuation or spaces", () => {
     expect(wordsOf(["Kompostiranje u gradu: 3 primjera.", "", "  — čak i  zimi "])).toBe(8);
+  });
+
+  it("counts a bibliography like the student status bar without changing version comparisons", () => {
+    const blocks = [
+      { heading: true, text: "Popis literature" },
+      { heading: false, text: "Harper & Row." },
+      { heading: false, text: "Acta Politica 49(3): 349–367." },
+      { heading: false, text: "  \t " },
+    ];
+    expect(manuscriptCounts(blocks)).toEqual({ words: 9, paragraphWords: 8 });
+  });
+
+  it("keeps block boundaries and ignores empty blocks", () => {
+    expect(manuscriptCounts([])).toEqual({ words: 0, paragraphWords: 0 });
+    expect(manuscriptCounts([{ heading: true, text: "Uvod" }, { heading: false, text: "Tlo" }]))
+      .toEqual({ words: 2, paragraphWords: 1 });
   });
 });

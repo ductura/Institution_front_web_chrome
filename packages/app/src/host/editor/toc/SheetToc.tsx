@@ -15,7 +15,7 @@ import { createTocStore, EMPTY_TOC, goToHeading, type TocEditor } from "../../..
 
 import { PageBand } from "../paged/PageBand";
 import { labelOf, PAGED_KEY, type Drawn } from "../paged/paged-plugin";
-import { tocHr as t } from "./messages.hr";
+import { bibliographyLinkLabel, tocHr as t } from "./messages.hr";
 import { readSheetToc, sheetTocKey, subscribeSheetToc } from "./sheet-toc";
 import styles from "./SheetToc.module.css";
 
@@ -211,7 +211,7 @@ export function SheetTocBox({ lines, onSelect, prikazi = NO_PRIKAZI, onJump = ()
           ))}
         </ol>
       )}
-      <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{t.sheetLiterature}</span></TocLine>
+      <TocLine className={styles.l1} onClick={jumpToLiterature} page={null}><span className={styles.text}>{bibliographyLinkLabel(lines)}</span></TocLine>
       <PrikazList title={t.sheetTables} label={t.sheetTable} items={prikazi.tables} onJump={onJump} pageOf={pageOf} />
       <PrikazList title={t.sheetFigures} label={t.sheetFigure} items={prikazi.figures} onJump={onJump} pageOf={pageOf} />
       <PrikazList title={t.sheetListings} label={t.sheetListing} items={prikazi.listings} onJump={onJump} pageOf={pageOf} />
