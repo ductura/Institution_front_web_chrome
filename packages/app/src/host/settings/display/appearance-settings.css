@@ -579,7 +579,7 @@ html[data-look="Minimal"] [data-page="true"] input[type="search"] {
    The navigation rail, editor canvas, checkboxes and sliders retain their own sizing. */
 @media (max-width: 640px), (pointer: coarse) and (max-height: 500px) {
   html [data-shell-role="teacher"] [data-page="true"]
-    :is(textarea, select, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="number"], [type="url"], [type="date"], [type="datetime-local"], [type="time"])):not(.editor-surface *, [contenteditable] *) {
+    :is(textarea, select, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="number"], [type="url"], [type="date"], [type="datetime-local"], [type="time"])):not(.editor-surface *, [contenteditable] *, :where([data-rp-window] *)) {
     font-size: max(16px, var(--fs-md, 1rem));
   }
 }
