@@ -569,5 +569,58 @@ describe("phone calendar", () => {
     vi.stubGlobal("innerWidth", 1280);
     tap(date, 900);
     expect(agenda.scrollIntoView).toHaveBeenCalledTimes(2);
+    tap(button(host, "Sutra")!, 900);
+    expect(agenda.scrollIntoView).toHaveBeenCalledTimes(3);
   });
+});
+
+describe("Danas and Sutra", () => {
+  it("counts visible deadlines and plan steps, then focuses the requested day from another week", async () => {
+    server.seed(B, [{ id: "s1", text: "Lektura", done: true, day: "2026-12-17" }]);
+    const host = await mount();
+    const tomorrow = button(host, "Sutra")!;
+    const count = () => tomorrow.querySelector("[aria-hidden]")?.textContent;
+    const description = (b: HTMLElement) => document.getElementById(b.getAttribute("aria-describedby")!)?.textContent;
+    expect(count()).toBe("2");
+    expect(description(tomorrow)).toContain("Rokovi: 1. Koraci plana: 1.");
+    expect(description(button(host, "Danas")!)).toContain("Nema rokova ni planiranih koraka.");
+    await click(host.querySelector('input[type="checkbox"]'));
+    expect(count()).toBe("1");
+    await click(button(host, "Sljedeći tjedan"));
+    await click(tomorrow);
+    expect(document.activeElement).toBe(day(host, "Četvrtak").querySelector("h2"));
+    expect(day(host, "Četvrtak").textContent).toContain("Probni esej");
+    await click(button(host, "Danas"));
+    expect(document.activeElement).toBe(day(host, "Srijeda").querySelector("h2"));
+  });
+
+  it("uses Zagreb days when the next day is in another month and year", async () => {
+    const list = [row(A, "Prvi rok", "2026-12-31T23:15:00Z")];
+    const host = await mount(list);
+    await act(async () => {
+      root?.render(h(WeekDesk, { rows: list, now: Date.parse("2026-12-31T22:45:00Z"), base: "/aplikacija" }));
+    });
+    await click(button(host, "Kalendar"));
+    const tomorrow = button(host, "Sutra")!;
+    expect(tomorrow.querySelector("[aria-hidden]")?.textContent).toBe("1");
+    await click(tomorrow);
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Prvi rok");
+    expect(host.querySelector('button[aria-pressed=true][aria-controls="month-agenda"]')?.getAttribute("aria-label")).toContain("1. siječnja 2027.");
+    await click(button(host, "Danas"));
+    expect(host.querySelector("#month-agenda")?.textContent).toContain("Nema rokova ni planiranih koraka.");
+    await click(button(host, "Sutra"));
+    await click(button(host, "Tjedan"));
+    expect(day(host, "Petak").textContent).toContain("Prvi rok");
+  });
+});
+
+it("keeps Sunday and Monday shortcuts in order when browsing the next week", async () => {
+  const host = await mount();
+  act(() => root?.render(h(WeekDesk, { rows, now: Date.parse("2026-12-20T11:00:00Z"), base: "/aplikacija" })));
+  await click(button(host, "Sljedeći tjedan"));
+  await click(button(host, "Danas"));
+  expect(document.activeElement?.id).toBe("mt-2026-12-20");
+  await click(button(host, "Sutra"));
+  expect(document.activeElement?.id).toBe("mt-2026-12-21");
+  expect(host.querySelectorAll("ol > li")).toHaveLength(7);
 });

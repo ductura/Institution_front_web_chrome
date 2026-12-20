@@ -63,7 +63,10 @@
 /* The segmented switch names the view; each group already shows its count. The
    separate .sr span retains the count for the accessible name of each button. */
 .num { display: none; }
-/* Daniel 19. 12.: the sliding selection keeps the shared silver of SegmentedControl, as everywhere else. */
+/* Keep the selected view legible before and after the sliding pad is measured. */
+.desk .filters[data-slide] > span[aria-hidden="true"],
+.desk .filters:not([data-slide]) > button[aria-pressed="true"] { background: #e7e7e5; }
+.desk .filters > button[aria-pressed="true"] { color: #20201f; }
 @media (forced-colors: active) {
   .filters > button[aria-pressed="true"] { text-decoration: underline; }
 }
@@ -342,7 +345,6 @@ label.title { cursor: pointer; }
   /* A row: the leaf, the text and the time, then the actions under the text; the link 44 px tall for touch. */
   .item { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px 12px; align-items: start; padding: 14px 2px; }
   .cal { inline-size: 44px; block-size: 50px; }
-  .search input { font-size: max(16px, 1rem); }
   .gtop { min-block-size: 44px; }
   .actions { grid-column: 2 / -1; justify-content: start; }
   .open { min-block-size: 44px; margin-inline-start: auto; }
@@ -457,8 +459,9 @@ label.title { cursor: pointer; }
  :global(html[data-look][data-face]) .cal{height:auto;min-height:41px}
 }
 @container(max-width:420px){
+ :global(html[data-look][data-face]) .actions{grid-template-columns:minmax(0, .9fr) 44px minmax(0, 1.35fr)}
  :global(html[data-look][data-face]) .actions .arrow,:global(html[data-look][data-face]) .actions .chev{display:none}
- :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{min-height:52px!important;padding-block:2px;overflow-wrap:anywhere}
+ :global(html[data-look][data-face]) .actions>.more,:global(html[data-look][data-face]) .actions>.open{padding-block:2px;overflow-wrap:anywhere}
 }
 .focusBar{display:flex;align-items:center;justify-content:center;gap:12px;margin:8px 0 0;font-variant-numeric:tabular-nums}.focusBar button{background:transparent;color:inherit;border:1px solid var(--line-2);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
 
@@ -565,4 +568,19 @@ label.title { cursor: pointer; }
 }
 @container (max-width: 310px) {
   .details .stepForm { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Leave the input and the first search result clear of the mobile toolbar. */
+.desk .search input, .results summary, .empty button { scroll-margin-block: 5rem 1rem; }
+@media (max-width: 640px), (pointer: coarse) {
+  .desk .search input { font-size: max(16px, 1rem); }
+  .desk .search button {
+    inline-size: 44px;
+    block-size: 44px;
+    margin-inline: -6px;
+  }
+  .desk .search button svg { inline-size: 16px; block-size: 16px; }
+  .desk .empty { padding: 16px 4px; gap: 8px; }
+  .desk .empty p { font: 500 1rem/1.4 var(--ff-ui); overflow-wrap: anywhere; }
+  .desk .empty button { min-block-size: 44px; }
 }

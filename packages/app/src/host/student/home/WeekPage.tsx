@@ -151,13 +151,16 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
   const empty = deadlines.length === 0 && steps.length === 0;
   return (
     <li className={styles.day} data-empty={empty || undefined} data-today={today || undefined} aria-labelledby={headingId} {...(today ? { "aria-current": "date" as const } : {})}>
-      <h2 id={headingId} className={styles.dayHead}>
+      <h2 id={headingId} tabIndex={-1} className={styles.dayHead}>
         <span className={styles.dayName}>{weekdayName(day)}</span>
         <span className={styles.dayDate}>{shortDay(day)}</span>
         {today ? <span className={styles.todayWord}>{w.today}</span> : null}
       </h2>
       <div className={styles.content}>
-      {empty ? <p className={styles.none}>{w.empty}</p> : null}
+      {empty && <p className={styles.none}>
+        <span className={styles.fullEmpty}>{w.empty}</span>
+        <span className={styles.shortEmpty}>Nema stavki</span>
+      </p>}
       {deadlines.length === 0 ? null : (
         <ul className={styles.items} aria-label={`${w.deadlines}, ${longDay(day)}`}>
           {deadlines.map(({ row }) => (
@@ -187,6 +190,22 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
   );
 }
 
+/** Shortcuts describe the filtered agenda, including plan steps beyond the current week or month. */
+function NearDays({ entries, go }: { entries: DayItems[]; go: (day: string, tapped: boolean) => void }) {
+  const id = useId();
+  return <div className={styles.near} role="group" aria-label="Brzi odabir dana">
+    {entries.map(({ day, deadlines, steps }, i) => {
+      const label = i === 0 ? w.today : "Sutra";
+      const count = deadlines.length + steps.length;
+      return <button key={day} type="button" className={styles.navBtn} aria-label={label} aria-describedby={id + day}
+        onClick={event => go(day, event.detail > 0)}>
+        {label}<span aria-hidden="true">{count > 99 ? "99+" : count}</span>
+        <span hidden id={id + day}>{longDay(day)} {count ? `${w.deadlines}: ${deadlines.length}. ${w.steps}: ${steps.length}.` : w.empty}</span>
+      </button>;
+    })}
+  </div>;
+}
+
 /**
  * FUN-MOJ-TJEDAN: the week by day, Monday to Sunday: the deadlines due on each day and the steps of Moj plan the
  * student set for it. The plan never moves a deadline; finished steps say nothing of the submission.
@@ -205,8 +224,29 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
   // DIZ-POPISI-KONTROLE: hiding what is done leaves out submitted works and finished steps, in both views.
   const [completed, setCompleted] = useDefaultedState("week:completed", views.showCompleted.value);
   const { rows, plans } = useMemo(() => withoutDone(allRows, allPlans, completed), [allRows, allPlans, completed]);
-  const items = useMemo(() => itemsByDay(days, rows, plans), [days, rows, plans]);
-  const heading = useRef<HTMLHeadingElement>(null);
+  // Bucket the visible week and both shortcuts together so every deadline is converted only once.
+  const { items, near } = useMemo(() => {
+    const visible = monthly ? [] : days;
+    const quick = [todayDay, addDays(todayDay, 1)];
+    const buckets = itemsByDay([...visible, ...quick], rows, plans);
+    // Tomorrow may appear before today in the buckets when viewing the next week on Sunday.
+    const near = buckets.filter(item => quick.includes(item.day)).sort((a, b) => a.day.localeCompare(b.day));
+    return { items: buckets.slice(0, visible.length), near };
+  }, [monthly, days, todayDay, rows, plans]);
+  const week = useRef<HTMLOListElement>(null);
+  const [jumpTo, setJumpTo] = useState<string | null>(null);
+  const showDay = (day: string) => {
+    setStart(weekStart(day));
+    select(day);
+    setJumpTo(day);
+  };
+  useLayoutEffect(() => {
+    if (!jumpTo) return;
+    const target = week.current?.querySelector<HTMLHeadingElement>(`#mt-${jumpTo}`);
+    target?.focus({ preventScroll: true });
+    target?.parentElement?.scrollIntoView?.({ block: "nearest" });
+    setJumpTo(null);
+  }, [jumpTo]);
   const nextDay = useMemo(() => {
     if (monthly || items.some(item => item.deadlines.length || item.steps.length)) return null;
     return adjacentActivity(addDays(start, 6), rows, plans).next;
@@ -225,11 +265,12 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
           }} />
       </ListControls>
       {monthly ? (
-        <Month rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
+        <Month near={near} rows={rows} plans={plans} selected={selected} select={select} today={todayDay}
           now={now} base={base} toggle={toggle} unsaved={unsaved} />
       ) : <>
       <div className={styles.bar}>
-        <h2 ref={heading} tabIndex={-1} className={styles.weekTitle} aria-live="polite">{title}</h2>
+        <h2 className={styles.weekTitle} aria-live="polite">{title}</h2>
+        <NearDays entries={near} go={showDay} />
         <div className={styles.nav} role="group" aria-label={w.nav}>
           <button type="button" className={styles.navBtn} aria-label={w.previous} onClick={() => setStart(addDays(start, -7))}>{w.previousShort}</button>
           <button type="button" className={styles.navBtn} disabled={start === thisWeek} onClick={() => setStart(thisWeek)}>{w.thisWeek}</button>
@@ -237,13 +278,9 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
         </div>
       </div>
       {nextDay && (
-        <button type="button" className={`${styles.navBtn} ${styles.jump}`} onClick={() => {
-          setStart(weekStart(nextDay));
-          select(nextDay);
-          heading.current?.focus();
-        }}>Preskoči na {longDay(nextDay)}</button>
+        <button type="button" className={`${styles.navBtn} ${styles.jump}`} onClick={() => showDay(nextDay)}>Preskoči na {longDay(nextDay)}</button>
       )}
-      <ol className={styles.days} aria-label={w.daysLabel}>
+      <ol ref={week} className={styles.days} aria-label={w.daysLabel}>
         {items.map((entry) => <DayCard key={entry.day} items={entry} today={entry.day === todayDay} now={now} base={base} toggle={toggle} unsaved={unsaved} />)}
       </ol>
       </>}
@@ -253,8 +290,8 @@ export function WeekDesk({ rows: allRows, now, base }: { rows: readonly TaskRow[
 
 const arrowStep = new Map([["ArrowLeft", -1], ["ArrowRight", 1], ["ArrowUp", -7], ["ArrowDown", 7]]);
 
-function Month({ rows, plans, selected, select, today, now, base, toggle, unsaved }: {
-  rows: readonly TaskRow[]; plans: ReadonlyMap<string, readonly Step[]>; selected: string;
+function Month({ near, rows, plans, selected, select, today, now, base, toggle, unsaved }: {
+  near: DayItems[]; rows: readonly TaskRow[]; plans: ReadonlyMap<string, readonly Step[]>; selected: string;
   select: (day: string) => void; today: string; now: number; base: Base;
   toggle: (taskId: string, stepId: string, done: boolean) => void; unsaved: ReadonlySet<string>;
 }) {
@@ -278,16 +315,17 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
   }, [first, next, rows, plans]);
   const active = entries.find(item => item.day === preview) ?? entries.find(item => item.day === cursorDay);
   const previousMonth = addDays(first, -1).slice(0, 7) + "-01";
-  const choose = (day: string, reveal = false) => {
+  const choose = (day: string, reveal = false, shortcut = false) => {
     setPreview(null);
     setCursor(null);
     select(day);
     // Keep the selected date and the first task together. Do not scroll during
     // previews, keyboard navigation, swipes or history restoration.
-    if (reveal && window.innerWidth <= 640) {
+    if (shortcut || (reveal && window.innerWidth <= 640)) {
       requestAnimationFrame(() => {
         const list = agenda.current;
         if (!list?.querySelector(`#mt-${day}`)) return;
+        if (shortcut && !reveal) list.querySelector<HTMLElement>(`#mt-${day}`)?.focus({ preventScroll: true });
         const row = list.querySelector("li li") ?? list;
         const height = window.visualViewport?.height ?? window.innerHeight;
         if (row.getBoundingClientRect().bottom > height - 12) {
@@ -311,15 +349,11 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
     <>
       <div className={styles.bar}>
         <h2 className={styles.weekTitle} aria-live="polite">{label}</h2>
-        <div className={styles.nav}>
+        <div className={`${styles.nav} ${styles.monthNav}`}>
           <button type="button" className={styles.navBtn} aria-label="Prethodni mjesec" onClick={() => choose(previousMonth)}>←</button>
-          <button type="button" className={styles.navBtn} onClick={() => choose(today)}>Danas</button>
+          <NearDays entries={near} go={(day, tapped) => choose(day, tapped, true)} />
           <button type="button" className={styles.navBtn} aria-label="Sljedeći mjesec" onClick={() => choose(next)}>→</button>
         </div>
-      </div>
-      <div className={monthStyle.legend}>
-        <span className={monthStyle.due}>{w.deadlines}</span>
-        <span className={monthStyle.plan}>{w.steps}</span>
       </div>
       <div ref={grid} className={monthStyle.month} data-appearance-card="" onPointerLeave={() => setPreview(null)}
         onPointerDown={event => {
@@ -386,9 +420,7 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
               <span className={monthStyle.date}>
                 {Number(day.slice(-2))}
                 {count > 0 && <span aria-hidden="true" className={monthStyle.marks}>
-                  {deadlines.length > 0 && <span className={monthStyle.due} />}
-                  {steps.length > 0 && <span className={monthStyle.plan} />}
-                  {count > 1 && <span>{count > 99 ? "99+" : count}</span>}
+                  {count > 99 ? "99+" : count}
                 </span>}
               </span>
               {summary && <small>{summary}</small>}
