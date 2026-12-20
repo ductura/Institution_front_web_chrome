@@ -28,6 +28,7 @@ const LABELS: Readonly<Record<string, Label>> = {
   "/student/radni-prostor/[assignmentId]/reprodukcija": (c) => c.t.replay.titleStudent,
   "/student/radni-prostor/[assignmentId]/podrijetlo-teksta": (c) => c.app.pages.originComposition,
   "/student/radni-prostor/[assignmentId]/razgovor-o-radu": (c) => c.app.pages.studentInterview,
+  "/student/radni-prostor/[assignmentId]/povratno": (c) => c.app.pages.studentFeedbackHistory,
   "/nastavnik/kolegiji-i-kodovi": (c) => c.app.pages.courseCodes,
   "/nastavnik/moji-kolegiji/[courseId]": (c) => c.app.pages.teacherCourse,
   "/nastavnik/moji-kolegiji/[courseId]/popis-studenata": (c) => c.app.pages.courseStudents,
