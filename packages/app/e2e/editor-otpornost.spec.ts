@@ -25,7 +25,8 @@ for (const node of manuscript.nodes) {
 
 /** How the invented server answers a commit: it signs a receipt and keeps the document, or the sign-in has ended (401). */
 type Behaviour = "accept" | "signed-out";
-type Server = { stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
+type LostReply = { sentence: string; id?: string; retried: boolean };
+type Server = { lostReply?: LostReply; stored: { document: string }; commits: string[]; behaviour: Behaviour; displayName?: string | null };
 
 const newServer = (): Server => ({
   stored: { document: Buffer.from(canonicalizeJcs(manuscript)).toString("base64") },
@@ -75,6 +76,8 @@ async function serve(page: Page, server: Server) {
       if (server.behaviour === "signed-out") return route.fulfill({ status: 401, json: { status: "unauthenticated" } });
       const body = request.postDataJSON() as { baseRevision: number; clientTransactionId: string; documentId: string; segments: string[]; document?: string };
       const known = answered.get(body.clientTransactionId);
+      const loss = server.lostReply;
+      if (known && loss && loss.id === body.clientTransactionId) loss.retried = true;
       if (known) return route.fulfill({ json: { status: "duplicate", duplicate: true, revision: known.revision, receipt: { status: "signed", signedReceipt: known.receipt } } });
       if (typeof body.document === "string") { server.commits.push(body.document); server.stored.document = body.document; }
       const bytes = Buffer.from(body.segments[0]!, "base64");
@@ -93,6 +96,11 @@ async function serve(page: Page, server: Server) {
       });
       head = { hash, receiptId };
       answered.set(body.clientTransactionId, { receipt, revision });
+      // Persist the signed result first. Only the response is lost.
+      if (loss && !loss.id && body.document && textOf(body.document).includes(loss.sentence)) {
+        loss.id = body.clientTransactionId;
+        return page.context().setOffline(true).then(() => route.abort("connectionreset"));
+      }
       return route.fulfill({ json: { status: "committed", revision, receipt: { status: "signed", signedReceipt: receipt } } });
     }
     // The same sign-in across reloads of one browser, so the device's journal is the one the page opened before.
@@ -139,6 +147,69 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
+
+// Read the isolated test context's local snapshot independently of the save indicator.
+async function localCopies(marker: string) {
+  let total = 0;
+  for (const { name } of await indexedDB.databases()) {
+    if (!name) continue;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => request.transaction?.abort();
+    });
+    try {
+      if (!db.objectStoreNames.contains("snapshots")) continue;
+      const rows = await new Promise<{ document: unknown }[]>((resolve, reject) => {
+        const request = db.transaction("snapshots", "readonly").objectStore("snapshots").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      for (const row of rows) total += JSON.stringify(row.document).split(marker).length - 1;
+    } finally {
+      db.close();
+    }
+  }
+  return total;
+}
+
+for (const width of [390, 1440]) {
+  test(`lost receipt at ${width}px: retry the accepted transaction and reopen one copy`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    const server = newServer();
+    const sentence = "Ogledni zapis bez prve potvrde";
+    const loss: LostReply = { sentence, retried: false };
+    server.lostReply = loss;
+    await serve(page, server);
+    const editor = await open(page);
+    await typeAtEnd(page, sentence);
+    await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
+    // An interrupted in-flight send can report ERROR after the offline event.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(chip(page)).toContainText(/^(Greška|Izvan mreže)/, { timeout: 15_000 });
+    expect(await page.evaluate(localCopies, sentence)).toBe(1);
+    await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
+    if (width === 390) {
+      await page.setViewportSize({ width: 844, height: 390 });
+      await expect(editor).toContainText(sentence);
+      await page.setViewportSize({ width, height: 844 });
+    }
+    await context.setOffline(false);
+    await expect.poll(() => loss.retried, { timeout: 30_000 }).toBe(true);
+    await expect(chip(page)).toContainText("Spremljeno na poslužitelju", { timeout: 20_000 });
+    expect(server.commits.filter((doc) => textOf(doc).includes(sentence))).toHaveLength(1);
+    expect((await editor.innerText()).split(sentence)).toHaveLength(2);
+    const { fresh, page: again } = await freshBrowser(context, server);
+    try {
+      const reopened = await open(again);
+      await expect(reopened).toContainText(sentence);
+      expect((await reopened.innerText()).split(sentence)).toHaveLength(2);
+    } finally {
+      await fresh.close();
+    }
+  });
+}
 
 test("the byline follows the student profile without putting the name in the saved work", async ({ page }) => {
   const server = newServer();
