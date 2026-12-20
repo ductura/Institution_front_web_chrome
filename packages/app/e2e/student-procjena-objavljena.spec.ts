@@ -55,7 +55,7 @@ test("the published levels, the explanation, the date and the mark of a correcti
   await expect(levels.nth(1)).toContainText("Tema rada");
   await expect(levels.nth(1)).toContainText("Razina 3 od 3: Cjelovita");
   await expect(page.getByTestId("assessment-feedback")).toHaveText("Ogledno obrazloženje nastavnika.");
-  await expect(page.getByTestId("assessment-published")).toContainText("10. prosinca 2026.");
+  await expect(page.getByTestId("assessment-published")).toContainText("10.12.2026.");
   await expect(page.getByTestId("assessment-corrected")).toBeVisible();
   await expect(page.getByTestId("assessment-levels")).not.toContainText(/bod|%|zbroj/i);
   await axe(page, info, "procjena-objavljena");
