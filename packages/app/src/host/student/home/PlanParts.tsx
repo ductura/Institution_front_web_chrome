@@ -10,6 +10,9 @@ import styles from "./TasksDesk.module.css";
 export type PlanState = {
   /** The page holds changes the server did not take (or could not read the plan): they last only while it is open. */
   readonly temporary: boolean;
+  /** Unsaved text belongs to this task while its row stays mounted. */
+  readonly draft: string;
+  setDraft: (value: string) => void;
   readonly steps: readonly Step[];
   /** The step just marked from the card, offered once for undo. */
   readonly last: Step | null;
@@ -38,6 +41,7 @@ const suggestedText = (words: number) => t.plan.suggestedStep.replace("{words}",
 export function usePlan(taskId: string): PlanState {
   const subscribe = useCallback((listener: () => void) => subscribePlan(taskId, listener), [taskId]);
   const snap = useSyncExternalStore(subscribe, () => planSnapshot(taskId), serverPlanSnapshot);
+  const [draft, setDraft] = useState("");
   const [last, setLast] = useState<Step | null>(null);
   const [suggestion, setSuggestion] = useState<SuggestOutcome | null>(null);
   useEffect(() => {
@@ -49,6 +53,7 @@ export function usePlan(taskId: string): PlanState {
   const change = (edit: (saved: Step[]) => Step[]) => { setSuggestion(null); void changePlan(taskId, edit); };
   return {
     steps: snap.steps,
+    draft, setDraft,
     temporary: snap.status === "unsaved",
     last,
     suggestion,
@@ -97,7 +102,7 @@ function Dial({ done, total }: { done: number; total: number }) {
 const progressText = (done: number, total: number) => total === 1 ? t.plan.progressOne : t.plan.progress.replace("{done}", String(done)).replace("{total}", String(total));
 
 /** On the "Sljedeći rok" card: the next unfinished step with a quiet button to mark it, and the progress that opens the plan. */
-export function HeroPlan({ plan, title, panelId, open, onOpen, unknown = false }: { plan: PlanState; title: string; panelId: string; open: boolean; onOpen: () => void; unknown?: boolean }) {
+export function HeroPlan({ plan, title, panelId, open, onOpen, compact = false, unknown = false }: { compact?: boolean; plan: PlanState; title: string; panelId: string; open: boolean; onOpen: () => void; unknown?: boolean }) {
   const { steps, last } = plan;
   const next = nextStep(steps);
   const { done, total } = progress(steps);
@@ -126,14 +131,16 @@ export function HeroPlan({ plan, title, panelId, open, onOpen, unknown = false }
       <button type="button" className={styles.planProgress} aria-controls={open ? panelId : undefined}
         aria-label={t.plan.openPlan.replace("{progress}", progressText(done, total))} onClick={onOpen}>
         <Dial done={done} total={total} />
-        <span aria-hidden="true">{progressText(done, total)}</span>
+        <span aria-hidden="true">{compact ? `${done}/${total}` : progressText(done, total)}</span>
       </button>
       {/* With the work's state not known the card says nothing of the submission (DIZ-ZADACI-STATUS). */}
       {next === null ? <span className={styles.planNote}>{unknown ? t.plan.allDoneOnly : t.plan.allDone}</span> : (
         <>
-          <span className={styles.planNote}>{t.plan.next.replace("{text}", next.text)}</span>
-          <button ref={markRef} type="button" className={styles.planAct} aria-label={t.plan.markDoneFor.replace("{text}", next.text)}
-            onClick={() => { focusAfter.current = "undo"; plan.complete(); }}>{t.plan.markDone}</button>
+          <span className={styles.planNote}>{compact
+            ? <><span className={styles.sr}>{t.plan.next.replace("{text}", "")}</span>{next.text}</>
+            : t.plan.next.replace("{text}", next.text)}</span>
+          <button ref={markRef} type="button" className={styles.planAct} aria-label={(compact ? t.plan.finishFor : t.plan.markDoneFor).replace("{text}", next.text)}
+            onClick={() => { focusAfter.current = "undo"; plan.complete(); }}>{compact ? t.plan.finish : t.plan.markDone}</button>
         </>
       )}
       <span className={styles.sr} role="status" aria-live="polite">{last === null || plan.temporary ? "" : t.plan.undone.replace("{text}", last.text)}</span>
@@ -147,7 +154,7 @@ export function HeroPlan({ plan, title, panelId, open, onOpen, unknown = false }
 
 /** In the instructions panel: the checklist of the student's steps, a field to add one and a button to remove each. */
 export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; taskId: string; focusKey?: number }) {
-  const [text, setText] = useState("");
+  const { draft: text, setDraft: setText } = plan;
   const input = useRef<HTMLInputElement>(null);
   // Each request from the card's plan line moves the focus to the field; the instructions button only opens the panel.
   useEffect(() => { if (focusKey > 0) input.current?.focus(); }, [focusKey]);
@@ -190,7 +197,7 @@ export function PlanSection({ plan, taskId, focusKey = 0 }: { plan: PlanState; t
       )}
       <form className={styles.stepForm} onSubmit={submit}>
         <input ref={input} className={styles.stepInput} type="text" value={text} maxLength={MAX_STEP_LENGTH}
-          aria-label={t.plan.inputLabel} placeholder={t.plan.inputPlaceholder} autoComplete="off" onChange={(event) => setText(event.target.value)} />
+          aria-label={t.plan.inputLabel} placeholder={t.plan.inputPlaceholder} autoComplete="off" enterKeyHint="done" onChange={(event) => setText(event.target.value)} />
         <button type="submit" className={styles.planAct} disabled={full || text.trim() === ""}>{t.plan.add}</button>
       </form>
       {full ? <p className={styles.dnote}>{t.plan.full}</p> : null}

@@ -171,6 +171,8 @@ export const homeText = {
     openPlan: "Moj plan: {progress}",
     next: "Sljedeći korak: {text}",
     markDone: "Označi kao dovršeno",
+    finish: "Dovrši",
+    finishFor: "Dovrši korak: {text}",
     markDoneFor: "Označi kao dovršeno: {text}",
     undo: "Poništi",
     undoFor: "Poništi: {text}",

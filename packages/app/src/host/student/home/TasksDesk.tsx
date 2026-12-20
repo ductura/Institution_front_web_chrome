@@ -135,7 +135,7 @@ function DetailsPanel({ id, toggleId, row, plan, focusPlan = 0, onClose }: {
   const instructions = useRef<HTMLDivElement>(null);
   const revisionDue = row.revision?.dueAt ? dueText(row.revision.dueAt) : "";
   return (
-    <div className={styles.details} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
+    <div className={styles.details} data-focus-plan={focusPlan > 0 || undefined} id={id} role="region" aria-labelledby={toggleId} onKeyDown={event => {
       // A date picker or an in-progress draft owns Escape. Never discard typed input by accident.
       if (event.key !== "Escape" || event.defaultPrevented || event.nativeEvent.isComposing ||
         !(event.target instanceof HTMLElement) || event.target.closest("input, textarea, select, [contenteditable], [role=dialog]")) return;
@@ -180,7 +180,7 @@ function OpenLink({ row, base, label, whenId, lead = false }: { row: TaskRow; ba
  * course's own task cards (E-3), and the row's one link leads to the task. Where it leads is `rowRoute`:
  * an open notice first, a submitted work its receipt (G-7), else the work.
  */
-export function Row({ row, now, base, lead = false, suggested }: { suggested?: NextStep | undefined; row: TaskRow; now: number; base: Base; lead?: boolean }) {
+export function Row({ row, now, base, lead = false, suggested, mobile = false }: { mobile?: boolean; suggested?: NextStep | undefined; row: TaskRow; now: number; base: Base; lead?: boolean }) {
   // DIZ-ZADACI-SREDINA: the label says the state; an unknown state promises neither "Nastavi" nor "Potvrda".
   const { label } = rowAction(row.kind, row.unknown === true, row.revision);
   // A submitted row must never present the deadline as the time of submission.
@@ -212,6 +212,10 @@ export function Row({ row, now, base, lead = false, suggested }: { suggested?: N
   };
   const plan = usePlan(row.id);
   const hasPlan = row.kind === "zadatak" || row.kind === "rad";
+  const preview = (lead || plan.steps.length > 0) && hasPlan ? (
+    <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} compact={mobile} unknown={row.unknown === true}
+      onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} />
+  ) : null;
   const tone = lateTone ?? (urgency(row, now) === "near" ? "near" : undefined);
   const leadState = row.unknown === true ? t.leadState.unknown : row.revision ? t.revisionState : row.kind === "predano" ? null : t.leadState[row.kind];
   return (
@@ -231,8 +235,7 @@ export function Row({ row, now, base, lead = false, suggested }: { suggested?: N
         ) : (
           <label className={styles.title} id={lead ? "po-n" : undefined} htmlFor={toggleId}>{row.title}</label>
         )}
-        {/* FUN-MOJ-PLAN: the next saved step alongside its assignment; never on a submitted work or a notice. */}
-        {(lead || plan.steps.length > 0) && hasPlan ? <HeroPlan plan={plan} title={row.title} panelId={panelId} open={open} unknown={row.unknown === true} onOpen={() => { setOpen(true); setFocusPlan((n) => n + 1); }} /> : null}
+        {!mobile && preview}
         {hasPlan && plan.temporary && !open ? <span className={styles.dnote} role="alert">{t.plan.temporary}</span> : null}
         <span className={styles.when} id={whenId}>
           <span className={styles.eyebrow}>{row.course}</span>
@@ -269,6 +272,7 @@ export function Row({ row, now, base, lead = false, suggested }: { suggested?: N
           <span className={styles.cday}>{row.kind === "predano" ? t.sections.predano : clock.day}</span>
         </span>
       )}
+      {mobile && preview}
       {/* DAN-1623: the hero leads with its action, then the instructions and the pin; a row says the instructions first. */}
       <span className={styles.actions}>
         {lead ? <OpenLink row={row} base={base} label={label} whenId={whenId} lead /> : null}
@@ -474,7 +478,7 @@ export function TasksDesk({ rows, now, base, order, onOrder, onRetryStates, chec
               );
               const list = (
                 <ul className={styles.list}>
-                  {group.rows.map((row) => <Row key={row.id} row={row} now={now} base={base} suggested={row === first ? inline : undefined} />)}
+                  {group.rows.map((row) => <Row key={row.id} row={row} mobile={mobile} now={now} base={base} suggested={row === first ? inline : undefined} />)}
                 </ul>
               );
               // DAN-1623: every group folds under its head, open at first (a late task can still be handed in).

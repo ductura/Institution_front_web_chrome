@@ -221,3 +221,39 @@ it("keeps the previous plan date during partial input and only clears it on a va
   await type(field, "");
   expect(saved()).toEqual([{ id: "s1", text: "Lektura", done: false }]);
 });
+
+it("puts the next step on its own mobile line and keeps the action and undo descriptive", async () => {
+  seed([{ id: "s1", text: "Provjeriti izvore", done: false }]);
+  const host = document.createElement("ul");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root?.render(h(Row, { row: row("rad"), now: Date.parse("2026-12-10T10:00:00Z"), base: "/aplikacija", mobile: true })); });
+  await settlePlans();
+  const progress = button(host, "Moj plan: Jedan korak")!;
+  expect(progress.parentElement?.parentElement?.tagName).toBe("LI");
+  expect(progress.textContent).toBe("0/1");
+  const mark = button(host, "Dovrši korak: Provjeriti izvore")!;
+  expect(mark.textContent).toBe("Dovrši");
+  await click(mark);
+  expect(progress.textContent).toBe("1/1");
+  await click(button(host, "Poništi"));
+  expect(saved()[0]?.done).toBe(false);
+  expect(document.activeElement).toBe(button(host, "Dovrši korak: Provjeriti izvore"));
+});
+
+it("retains an unsubmitted step when instructions fold and clears it only on addition", async () => {
+  const host = await mount(row("rad"), false);
+  const toggle = button(host, "Upute i plan zadatka");
+  const input = () => host.querySelector<HTMLInputElement>('input[type="text"]')!;
+  await click(toggle);
+  await type(input(), "Provjeriti izvore");
+  await click(toggle);
+  expect(input()).toBeNull();
+  expect(saved()).toHaveLength(0);
+  await click(toggle);
+  expect(input().value).toBe("Provjeriti izvore");
+  expect(input().enterKeyHint || input().getAttribute("enterkeyhint")).toBe("done");
+  await click(button(host, "Dodaj korak"));
+  expect(saved().map(step => step.text)).toEqual(["Provjeriti izvore"]);
+  expect(input().value).toBe("");
+});

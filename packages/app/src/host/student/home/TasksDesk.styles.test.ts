@@ -34,3 +34,11 @@ describe("task list layout and motion", () => {
     expect(computed(rules, ".gchev", reduce).transition).toBe("none");
   });
 });
+
+it("avoids animating focused plan fields and retains touch targets on the compact row", () => {
+  expect(sheet).toContain(".details[data-focus-plan] { animation: none; }");
+  expect(sheet).toContain("prefers-reduced-motion: no-preference");
+  for (const selector of [".item > .plan .planProgress", ".item > .plan .planAct"]) {
+    expect(computed(rules, selector)["min-block-size"]).toBe("44px");
+  }
+});
