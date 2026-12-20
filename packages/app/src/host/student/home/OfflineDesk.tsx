@@ -31,17 +31,13 @@ const loadWorkspace = () => import("../WorkEditorPage").then((m) => ({ default: 
 const OfflineWorkEditor = lazy(loadWorkspace);
 
 /**
- * On a workspace opened online, loads the files the offline workspace needs once the shell worker controls the
- * page, so the worker keeps them (public/sw.js keeps the build files a controlled page asks for) for a cold start
- * without a network. Without a worker nothing is loaded.
+ * On a workspace opened online, loads the files the offline workspace needs, so the shell worker keeps them
+ * (public/sw.js keeps the build files a page it controls asks for) for a cold start without a network. Every visit
+ * loads them again, so a page the worker did not yet control (the first visit) is covered by the next one.
  */
 export function warmOfflineWorkspace(): void {
   if (typeof navigator === "undefined" || navigator.onLine === false) return;
-  const worker = typeof navigator.serviceWorker === "object" ? navigator.serviceWorker : null;
-  if (worker === null) return;
-  const load = () => void loadWorkspace().catch(() => undefined);
-  if (worker.controller) load();
-  else worker.addEventListener("controllerchange", load, { once: true });
+  void loadWorkspace().catch(() => undefined);
 }
 
 /**
