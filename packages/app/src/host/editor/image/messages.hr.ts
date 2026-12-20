@@ -17,5 +17,6 @@ export const imageHostHr = {
   figureTitle: (title: string) => `Slika: ${title}`,
   source: (text: string) => `Izvor: ${text}`,
   altFallback: "Slika u radu",
+  imageWidth: "Širina slike",
   resizeHandle: "Povucite za promjenu veličine",
 } as const;
