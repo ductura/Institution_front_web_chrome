@@ -56,9 +56,9 @@ describe("StatusBarLive in the product editor", () => {
     // Changes wait, so no receipt covers them yet.
     read.receiptVerified = false;
     const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={3} />);
-    expect(html).toContain("Izvan mreže, spremljeno na uređaju, čeka slanje: 3 izmjene");
+    expect(html).toContain("Izvan mreže, spremljeno na uređaju, čeka vezu: 3 izmjene");
     const none = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={0} />);
-    expect(none).not.toContain("čeka slanje");
+    expect(none).not.toContain("čeka vezu");
   });
 
   it("offline, claims the device only once the saver confirmed the local save", () => {
@@ -68,7 +68,7 @@ describe("StatusBarLive in the product editor", () => {
       for (const state of ["EDITING", "SAVING_LOCAL"] as const) {
         (read as { state: string }).state = state;
         const html = renderToStaticMarkup(<StatusBarLive evidence online={false} pending={2} />);
-        expect(html).toContain(`Izvan mreže, ${lowerFirst(SAVE_STATES[state].label)}, čeka slanje: 2 izmjene`);
+        expect(html).toContain(`Izvan mreže, ${lowerFirst(SAVE_STATES[state].label)}, čeka vezu: 2 izmjene`);
         expect(html).not.toContain(SAVE_STATES.LOCAL_DURABLE.label);
       }
       (read as { state: string }).state = "LOCAL_DURABLE";

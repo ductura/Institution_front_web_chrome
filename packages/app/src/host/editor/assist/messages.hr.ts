@@ -154,6 +154,8 @@ export const assistHr = {
   jump: {
     search: "Traži naslov",
     searchLabel: "Traži naslov u strukturi",
+    selected: (index: number, total: number, title: string) => `${index} / ${total} · ${title}`,
+    keys: "↑ ↓ Odaberi · Enter Otvori",
     hole: (n: number) => `Za provjeru ${n} ›`,
     comment: (n: number) => `Komentar ${n} ›`,
     plain: (n: number) => `Navod bez izvora ${n} ›`,

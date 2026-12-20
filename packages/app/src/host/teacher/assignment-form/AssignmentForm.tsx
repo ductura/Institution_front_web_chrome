@@ -4,7 +4,7 @@ import { ActionRow, Button, Notice, FieldGrid, FormSection as Section, LinkArrow
 import { useContext, useEffect, useRef, useState } from "react";
 
 import {
-  AI_PURPOSES, assignmentBody, type AssignmentCreation, type AssignmentDraft, type WorkType,
+  AI_PURPOSES, assignmentBody, parseWordRange, type AssignmentCreation, type AssignmentDraft, type WorkType,
 } from "@/components/teacher/assignment-create";
 import { createApi, leaveFor } from "@/client/api";
 import { watchSessionEnd } from "@/client/session-end";
@@ -41,6 +41,7 @@ import type { PersonalStore } from "../../settings/personal/store";
 import { isUncertain, publishOutcome } from "../publish/publish-outcome";
 import { handOverPublished } from "../publish/published-handoff";
 import { toastWhenConfirmed } from "../toast";
+import layout from "./AssignmentForm.module.css";
 import { NoticePreview } from "../publish/NoticePreview";
 
 type Course = Pick<TeacherCourse, "id" | "name" | "academicYear" | "aiPolicy">;
@@ -73,7 +74,9 @@ const initialDraft: FormDraft = {
  * NAS-19: after the server confirmed, and every follow-up switch was set, the teacher goes back to /nastavnik,
  * where the toast says the assignment is published (3200 ms). A follow-up that failed keeps this screen with its alert.
  */
-export default function AssignmentForm({ course, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient, personalStore, now = Date.now }: {
+export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, publish = publishAssignment, cancelHref = "/nastavnik/moji-kolegiji", doneHref = cancelHref, navigate = goTo, loadGroups, setRules, setRubricFor, setTemplateFor, setQuestionFor, loadOutline = loadOutlineDefault, rubricClient, personalStore, now = Date.now }: {
+  onPhaseChange?: (phase: Phase) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   course: Course; publish?: Publish; cancelHref?: string; doneHref?: string; navigate?: Navigate; loadGroups?: LoadGroups; setRules?: ApplyRules; setRubricFor?: SaveRubric;
   setTemplateFor?: SaveTemplate; setQuestionFor?: SaveQuestion; loadOutline?: LoadOutline;
   /** Client for the "take over a rubric" action; injectable for tests. */
@@ -88,6 +91,21 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const summary = useRef<HTMLParagraphElement>(null);
   const [draft, setDraft] = useState<FormDraft>(initialDraft);
   const [phase, setPhase] = useState<Phase>("form");
+  const reviewIntro = useRef<HTMLParagraphElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  const previewShortcut = useRef<HTMLButtonElement>(null);
+  const assistance = useRef<HTMLDetailsElement>(null);
+  const changed = useRef(false);
+  const markEdited = () => {
+    if (changed.current) return;
+    changed.current = true;
+    onDirtyChange?.(true);
+  };
+  useEffect(() => {
+    onPhaseChange?.(phase);
+    if (phase === "review") reviewIntro.current?.focus();
+    if (phase === "published") onDirtyChange?.(false);
+  }, [phase, onPhaseChange, onDirtyChange]);
   const [errors, setErrors] = useState<FormErrors>({});
   const [uncertain, setUncertain] = useState<PublishAttempt | null>(null);
   const [restored, setRestored] = useState<{ attempt: PublishAttempt; session: PublishSession } | null>(null);
@@ -105,8 +123,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   const [questionOutcome, setQuestionOutcome] = useState<QuestionOutcome>("none");
   const [templateOutcome, setTemplateOutcome] = useState<TemplateOutcome>("none");
   // The defaults of "Za nastavu" fill the deadline and the late rule once, and only a field the teacher has not touched.
-  const defaults = useTeacherDefaults(personalStore);
   const region = useRegion("hr", personalStore);
+  const defaults = useTeacherDefaults(personalStore);
   const touched = useRef({ due: false, late: false, done: false });
   const [duePrefilled, setDuePrefilled] = useState(false);
   useEffect(() => {
@@ -118,7 +136,11 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     if (!touched.current.late && fill.lateAllowed !== null) setChoices((current) => ({ ...current, lateAllowed: fill.lateAllowed! }));
   }, [defaults, now]);
   const courseProhibits = course.aiPolicy === "prohibited";
-  const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => {
+    // The calendar can commit a prefilled time directly, without a React change event.
+    markEdited();
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
   const allowsHelp = !courseProhibits && draft.aiPurposes.length > 0;
   const summaryText = errorSummary(errors);
 
@@ -161,6 +183,10 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     setErrors(found);
     setFailure(rubricBad ? rubricFormHr.summary : null);
     const questionBad = checkQuestion(question) !== null;
+    if ((questionBad || found.reasons) && assistance.current) {
+      assistance.current.open = true;
+      if (questionBad) assistance.current.querySelector<HTMLTextAreaElement>('textarea[name="zs-question"]')?.focus();
+    }
     if (Object.keys(found).length === 0 && !rubricBad && !questionBad) setPhase("review");
   }
 
@@ -227,7 +253,22 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     else { setFailure(outcome.error ?? a.errors.unavailable); setPhase("review"); }
   }
 
-  const heading = <p className="lede">{f.intro}</p>;
+  const words = parseWordRange(draft.wordMin, draft.wordMax);
+  const range = words && wordRangeHr({ min: words.wordMin, max: words.wordMax });
+  const due = zagrebInstant(draft.dueAt);
+  const preview = (
+    <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
+      <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>
+      <p className={layout.course}>{course.name} / {documentKindHr.options[kindOf(draft.documentKind)]}</p>
+      <h3>{draft.title.trim() || f.fields.title}</h3>
+      <p className={layout.instructions}>{draft.instructions.trim() || "Ovdje će se prikazati upute za rad."}</p>
+      <p>{a.workTypes[draft.workType as "seminar_paper" | "essay"]}{range && `, ${range}`}</p>
+      {draft.practice && <p>{f.values.practice}</p>}
+      <p className={layout.due}>Rok predaje<strong>{due ? region.deadline(due) : "Rok nije određen"}</strong></p>
+      <p>{choices.lateAllowed ? "Predaja nakon roka označit će se kao kasna." : "Nakon roka ne možete predati rad."}</p>
+      {phase === "form" && <button className={layout.jump} type="button" onClick={() => previewShortcut.current?.focus()}>Natrag na početak obrasca</button>}
+    </aside>
+  );
 
   if (restored) {
     return (
@@ -260,7 +301,6 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
   }
 
   if (phase === "review") {
-    const range = wordRangeHr({ min: draft.wordMin.trim() ? Number(draft.wordMin) : null, max: draft.wordMax.trim() ? Number(draft.wordMax) : null });
     const everyGroup = groups?.kind === "ready" ? groups.groups : [];
     const groupsText = everyGroup.length > 0 && (choices.groupIds ?? []).length < everyGroup.length
       ? everyGroup.filter((g) => choices.groupIds?.includes(g.id)).map((g) => g.name).join(", ")
@@ -296,7 +336,7 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     };
     return (
       <>
-        <p className="lede">{f.reviewIntro}</p>
+        <p className="lede" tabIndex={-1} ref={reviewIntro}>{f.reviewIntro}</p>
         {uncertain && host && (
           <Notice tone="warn">
             <p><b>{publishHr.uncertainTitle}</b> {publishHr.uncertainBody}</p>
@@ -307,18 +347,23 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
             </ActionRow>
           </Notice>
         )}
-        <section className="card" aria-labelledby="po-h2">
-          <h2 id="po-h2">{f.reviewHeading}</h2>
-          <SummaryList rows={rows} />
-          <NoticePreview fields={noticeFields} />
-          <p className="note">{seesLine(choices)}</p>
-          <p className="note">{publishHr.reviewNote}</p>
-          {failure && <p className="note" role="alert">{failure}</p>}
-          <ActionRow>
-            <Button type="button" onClick={() => void confirm()} disabled={rubricTaking}>{f.publish}</Button>
-            <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
-          </ActionRow>
-        </section>
+        <div className={layout.workspace}>
+          <div className={layout.columns}>
+            {preview}
+            <section className={layout.review} aria-labelledby="po-h2">
+              <h2 id="po-h2">{f.reviewHeading}</h2>
+              <SummaryList rows={rows} />
+              <NoticePreview fields={noticeFields} />
+              <p className="note">{seesLine(choices)}</p>
+              <p className="note">{publishHr.reviewNote}</p>
+              {failure && <p className="note" role="alert">{failure}</p>}
+              <ActionRow>
+                <Button type="button" onClick={() => void confirm()} disabled={rubricTaking}>{f.publish}</Button>
+                <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
+              </ActionRow>
+            </section>
+          </div>
+        </div>
       </>
     );
   }
@@ -331,20 +376,18 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
     if (checked) ticked.add(id); else ticked.delete(id);
     return { ...current, groupIds: groups?.kind === "ready" ? groups.groups.map((g) => g.id).filter((g) => ticked.has(g)) : null };
   });
-  return (
-    <>
-      {heading}
-      <div className="card" role="group" aria-label={`${course.name}, ${course.academicYear}`}>
+  const editor = (
+    <div className={layout.editor} role="group" aria-label={`${course.name}, ${course.academicYear}`} onChangeCapture={markEdited}>
         {summaryText && <p id="wz-err" className="err" role="alert" tabIndex={-1} ref={summary}>{f.errorsPrefix} {summaryText}</p>}
         {failure && <p className="err" role="alert">{failure}</p>}
-        <SummaryList rows={[{ id: "course", label: f.course, value: `${course.name}, ${course.academicYear}` }]} />
+        {!onPhaseChange && <SummaryList rows={[{ id: "course", label: f.course, value: `${course.name}, ${course.academicYear}` }]} />}
 
         <Section id="zs-1" title={f.sections.basics}>
-          <TextField label={f.fields.title} value={draft.title} maxLength={160} autoComplete="off" hint={f.fields.titleHint}
+          <TextField placeholder="Unesite naslov" label={f.fields.title} value={draft.title} maxLength={160} autoComplete="off" hint={f.fields.titleHint}
             {...invalid("title")} onChange={(event) => set("title", event.target.value)} />
           <Select label={f.fields.workType} value={draft.workType} options={workOptions}
             onChange={(event) => set("workType", event.target.value as WorkType)} />
-          <TextArea label={f.fields.description} rows={4} value={draft.instructions} maxLength={20_000}
+          <TextArea placeholder="Što student treba napraviti?" label={f.fields.description} rows={4} value={draft.instructions} maxLength={20_000}
             {...invalid("instructions")} onChange={(event) => set("instructions", event.target.value)} />
           <DocumentKindField value={kindOf(draft.documentKind)} onChange={(value) => set("documentKind", value)} />
           <PracticeField checked={draft.practice === true} onChange={(value) => set("practice", value)} />
@@ -373,7 +416,8 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
             )}
         </Section>
 
-        <Section id="zs-3" title={f.sections.rules}>
+        <details className={layout.fold} open ref={assistance}>
+          <summary id="zs-3">{f.sections.rules}</summary>
           <p className="note">{f.rules.note}</p>
           <OptionGroup legend={f.rules.aiLegend} name="ai" value={aiValue}
             options={[
@@ -394,28 +438,44 @@ export default function AssignmentForm({ course, publish = publishAssignment, ca
           <ImportAllowedField value={draft.importAllowed === true} onChange={(value) => set("importAllowed", value)} />
           <QuestionField value={question} onChange={setQuestion} />
           <p className="meta">{f.rules.seen}</p>
-        </Section>
+        </details>
 
-        <Section id="zs-4" title={f.sections.recorded}>
+        <details className={layout.fold}>
+          <summary id="zs-4">{f.sections.recorded}</summary>
           <p className="note">{f.recorded.note}</p>
           <ul className="facts">{f.recorded.items.map((text) => <li key={text}>{text}</li>)}</ul>
           <p className="note">{f.recorded.scope}</p>
-        </Section>
+        </details>
 
-        <Section id="zs-5" title={f.sections.submitRules}>
+        <details className={layout.fold} open>
+          <summary id="zs-5">{f.sections.submitRules}</summary>
           <p className="note">{f.submitRules.note}</p>
           <SubmissionRules value={choices} onChange={(next) => { if (next.lateAllowed !== undefined) touched.current.late = true; setChoices((current) => ({ ...current, ...next })); }} />
-        </Section>
+        </details>
 
-        <RubricField value={rubric} onChange={setRubric} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
+        <RubricField value={rubric} onChange={(next) => { markEdited(); setRubric(next); }} errors={rubricErrors} client={rubricClient} onTakingChange={setRubricTaking} />
 
         <TemplateField value={useTemplate} onChange={setUseTemplate} workType={draft.workType} load={loadOutline} />
-
-        <p className="meta">{f.submitHint}</p>
-        <ActionRow>
-          <Button type="button" onClick={toReview} disabled={rubricTaking}>{f.review}</Button>
-          <a className="btn secondary" href={cancelHref}>{f.cancel}</a>
-        </ActionRow>
+    </div>
+  );
+  return (
+    <>
+      {!onPhaseChange && <p className="lede">{f.intro}</p>}
+      <div className={layout.workspace}>
+        <button className={layout.jump} ref={previewShortcut} type="button" onClick={() => previewHeading.current?.focus()}>
+          Prikaži studentski pretpregled
+        </button>
+        <div className={layout.columns}>
+          {editor}
+          {preview}
+          <div className={layout.finish}>
+            <p className="meta">{f.submitHint}</p>
+            <ActionRow>
+              <Button type="button" onClick={toReview} disabled={rubricTaking}>{f.review}</Button>
+              <a className="btn secondary" href={cancelHref}>{f.cancel}</a>
+            </ActionRow>
+          </div>
+        </div>
       </div>
     </>
   );

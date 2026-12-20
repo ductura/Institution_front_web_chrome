@@ -10,7 +10,8 @@ import { act, createElement, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createEditorExtensionsV3, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
+import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
+import { createEditorExtensionsV3, createEditorExtensionsV4, NODE_ID_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema";
 import { FootnoteDialog } from "../../../../../../src/components/editor/footnotes/FootnoteDialog.tsx";
 import { useV3EditorDialogs } from "../../../../../../src/components/editor/footnotes/useV3EditorDialogs.tsx";
 import { FootnoteDialogHost } from "./FootnoteHost";
@@ -196,5 +197,59 @@ describe("footnote mark in the editor", () => {
     await act(async () => { marks()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true })); });
     expect(document.querySelector("dialog, [role=dialog]")).toBeNull();
     await act(async () => { root.unmount(); });
+  });
+});
+
+describe("cross-reference jump", () => {
+  it.each(["touch", "keyboard"])("follows a figure by %s without editing or misplacing focus", async (input) => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    editor = new Editor({
+      element, extensions: createEditorExtensionsV4(), enableCoreExtensions: V4_CORE_EXTENSIONS,
+      content: { type: "doc", content: [
+        { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000002" }, content: [{ type: "crossReference", attrs: { targetId: ID } }] },
+        { type: "image", attrs: { nodeId: ID, title: "Ogledni prikaz", widthPercent: 50, align: "center",
+          attachmentId: "", attachmentSha256: "", landscape: false } },
+        { type: "paragraph", attrs: { nodeId: "00000000-0000-4000-8000-000000000003" } },
+      ] },
+    });
+    const before = JSON.stringify(editor.getJSON());
+    const Harness = () => createElement("div", null, useV3EditorDialogs(editor, 4).dialog);
+    mount = document.createElement("div");
+    document.body.append(mount);
+    const root = createRoot(mount);
+    try {
+      await act(async () => { root.render(createElement(Harness)); });
+      const marker = editor.view.dom.querySelector<HTMLElement>("[data-cross-reference]")!;
+      const figure = editor.view.nodeDOM(editor.state.doc.firstChild!.nodeSize) as HTMLElement;
+      let scrolled = false;
+      figure.scrollIntoView = () => { scrolled = true; };
+      await act(async () => {
+        if (input === "touch") {
+          const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+          marker.dispatchEvent(down);
+          expect(down.defaultPrevented).toBe(true);
+          marker.click();
+        } else marker.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      });
+      const follow = button("Idi na cilj")!;
+      expect(document.activeElement).toBe(follow);
+      if (input === "touch") {
+        const press = new Event("pointerdown", { bubbles: true });
+        Object.defineProperty(press, "pointerType", { value: "touch" });
+        await act(async () => {
+          follow.dispatchEvent(press);
+          follow.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+        });
+        expect(editor.view.hasFocus()).toBe(false);
+      } else await click("Idi na cilj");
+      expect(scrolled).toBe(true);
+      expect(editor.state.selection).toBeInstanceOf(NodeSelection);
+      expect(editor.state.selection.from).toBe(editor.state.doc.firstChild!.nodeSize);
+      expect(JSON.stringify(editor.getJSON())).toBe(before);
+    } finally {
+      await act(async () => { root.unmount(); });
+      element.remove();
+    }
   });
 });

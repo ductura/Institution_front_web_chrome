@@ -17,6 +17,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 
 import { LIST_LEVELS, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS } from "../document/document/schema";
 import { ORDERED_ITEM, OrderedItem } from "../lists/ordered-item";
+import { separateBreak, textBlockEnter } from "./text-block";
 import { BULLET_ITEM, BulletItem } from "./bullet-item";
 import { Image, ParagraphV4 } from "./extensions-v4";
 
@@ -52,18 +53,9 @@ export function listItemEnterV5(editor: Editor): boolean {
   const { state } = editor;
   const { $from, empty } = state.selection;
   const parent = $from.parent;
-  if (!empty || !LIST_ITEMS.includes(parent.type.name)) return false;
-  if (parent.content.size === 0) {
-    if ((parent.attrs.level as number) > 0) return shiftListLevel(editor, -1);
-    return editor.commands.setNode("paragraph");
-  }
-  if ($from.parentOffset < parent.content.size) return false;
-  const marks = state.storedMarks ?? $from.marks();
-  return editor.commands.command(({ tr, dispatch }) => {
-    // The new item has no id: the identity plugin gives it its own.
-    if (dispatch) tr.split($from.pos, 1, [{ type: parent.type, attrs: { level: parent.attrs.level } }]).ensureMarks(marks).scrollIntoView();
-    return true;
-  });
+  if (!editor.isEditable || editor.view.composing || !empty || !LIST_ITEMS.includes(parent.type.name)) return false;
+  if (!parent.content.size && (parent.attrs.level as number) > 0) return shiftListLevel(editor, -1);
+  return textBlockEnter(editor, parent.type.name);
 }
 
 /** Backspace at the start of an item: a deeper item goes one level up, the first level becomes a paragraph. */
@@ -95,6 +87,7 @@ export function shiftListLevel(editor: Editor, by: 1 | -1): boolean {
         // setNodeMarkup keeps the id: the item is the same block at another level.
         if (level !== node.attrs.level) tr.setNodeMarkup(pos, undefined, { ...node.attrs, level });
       }
+      if (tr.docChanged) separateBreak(tr);
     }
     // The key is taken in a list item even at the edge, so focus never leaves the sheet.
     return true;
