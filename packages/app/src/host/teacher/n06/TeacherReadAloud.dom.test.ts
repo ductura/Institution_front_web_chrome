@@ -11,6 +11,7 @@ afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
   vi.unstubAllGlobals();
+  window.getSelection()?.removeAllRanges();
   document.body.replaceChildren();
 });
 
@@ -39,6 +40,15 @@ function mount(localService: boolean, select?: (root: HTMLElement) => void) {
   act(() => button.click());
   return { button, speech, voice };
 }
+
+it("pairs each reading scope with a decorative glyph and arrow without changing its accessible text", () => {
+  mount(true, root => window.getSelection()!.selectAllChildren(root.querySelector("p")!));
+  const controls = Array.from(document.querySelectorAll("dialog button:not([aria-label])"));
+  expect(controls.map(control => control.textContent)).toEqual(["Čitaj odabir", "Čitaj odlomak", "Čitaj cijeli rad"]);
+  for (const control of controls) {
+    expect(control.querySelectorAll('svg[aria-hidden="true"]:not(:empty)')).toHaveLength(2);
+  }
+});
 
 it("reads only manuscript nodes locally, stops on request and cancels on leaving the work", () => {
   const { button, speech, voice } = mount(true);
