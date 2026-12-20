@@ -33,7 +33,6 @@ export type UserDefaultRow = {
 };
 
 export type UserDefaultsRead = { kind: "ready"; rows: readonly UserDefaultRow[] } | { kind: "denied" | "unavailable" };
-export type UserDefaultsState = UserDefaultsRead | { kind: "loading" };
 
 const none = { params: undefined, body: undefined } as const;
 const isLocked = (bound: unknown): boolean => typeof bound === "object" && bound !== null && "locked" in bound;
