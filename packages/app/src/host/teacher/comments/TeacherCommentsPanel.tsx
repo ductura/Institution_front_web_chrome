@@ -31,6 +31,7 @@ import { useNarrow } from "../work/review/CardTable";
 import { ALONG_WIDE, alongText, bandIn, elementsById, useScreenTick, viewOf } from "./along-text";
 import { COMMENT_TOAST_MS, teacherCommentsMessages as t } from "./messages.hr";
 import { entryWho, revisionLabel, threadKind, threadTitle } from "./model";
+import { ConsultationsLink } from "../n12/ConsultationsWindow";
 
 /** A bank text to put into the comment being written; `n` grows with every insertion, so the same text can be inserted twice. */
 export type BankInsertion = { readonly n: number; readonly text: string };
@@ -606,7 +607,7 @@ export default function TeacherCommentsPanel({
         <div className={studio.head}>
           <h2>{c.title}</h2>
           {consultationHref && <nav aria-label={frame.linksLabel}>
-            <a href={consultationHref}><Icon name="people" />{frame.linkConsultations}</a>
+            <ConsultationsLink href={consultationHref} documentId={documentId}><Icon name="people" />{frame.linkConsultations}</ConsultationsLink>
           </nav>}
         </div>
         {outcome?.kind === "ok" && <div role="group" aria-label={t.filterLabel} className={studio.filters}>

@@ -1,8 +1,10 @@
 "use client";
 
-import { Button, CalmRow, CalmRows, Card, PageFrame, PageState, Select, TaskCardLink, TextArea, TextField } from "@ductura/ui";
+import { Button, CalmRow, CalmRows, Card, Dialog, PageFrame, PageState, Select, TaskCardLink, TextArea, TextField } from "@ductura/ui";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+
+import { OglScope } from "@/components/editor/ogl-dialog/parts";
 
 import { pageSlotsCall } from "../../../../../../src/client/consultation-slots";
 import {
@@ -28,14 +30,23 @@ const dateHr = (heldOn: string) => {
  * Records are never deleted or edited; only the mentor adds, the student sees the same (D-47).
  * Success is shown only after the server confirms (B-6).
  */
-export function N12Consultations({ documentId, workHref, appPath }: {
+export function N12Consultations({ documentId, workHref, appPath, inDialog }: {
   documentId: string; workHref: string; appPath: string;
+  /** ED-OGL-18-ZAPISNICI: shown in an ogledni-style window over the work; the page route stays as the fallback. */
+  inDialog?: { onClose: () => void };
 }) {
   const router = useRouter();
   const search = useSearchParams();
   const toasts = useTeacherToasts();
-  const recordId = search.get("zapis");
+  // In the window the list, a new record and one record are local state, so the work's own URL stays as it is.
+  const [shown, setShown] = useState<{ isNew: boolean; recordId: string | null }>({ isNew: false, recordId: null });
+  const recordId = inDialog ? shown.recordId : search.get("zapis");
+  const isNew = inDialog ? shown.isNew : search.has("novi");
   const recordHref = (id: string) => `${appPath}?zapis=${encodeURIComponent(id)}`;
+  const openRecord = (id: string, replace = false) => {
+    if (inDialog) return setShown({ isNew: false, recordId: id });
+    if (replace) router.replace(recordHref(id)); else router.push(recordHref(id));
+  };
   const [records, setRecords] = useState<ConsultationRecord[] | null | undefined>();
   const [attempt, setAttempt] = useState(0);
   // DIZ-MIRNO-KONZULTACIJE: the calm header with today's date, set after mount so the server page and the first paint agree.
@@ -49,9 +60,15 @@ export function N12Consultations({ documentId, workHref, appPath }: {
   }, [documentId, attempt]);
 
   const record = records?.find(({ id }) => id === recordId);
-  const toList = () => router.push(appPath);
-  const toNew = () => router.push(`${appPath}?novi=1`);
-  const frame = (title: string, body: ReactNode) => (
+  const toList = () => inDialog ? setShown({ isNew: false, recordId: null }) : router.push(appPath);
+  const toNew = () => inDialog ? setShown({ isNew: true, recordId: null }) : router.push(`${appPath}?novi=1`);
+  const frame = (title: string, body: ReactNode) => inDialog ? (
+    <Dialog open sheet wide title={title} onClose={inDialog.onClose}>
+      <OglScope />
+      <div className={styles.window}>{body}</div>
+      <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
+    </Dialog>
+  ) : (
     <PageFrame title={title} lede={title === t.title ? today : undefined} align="start" back={{ href: workHref, label: t.backToWork }}>
       {body}
       <TeacherToastRegion toasts={toasts.toasts} onDismiss={toasts.dismiss} />
@@ -65,12 +82,12 @@ export function N12Consultations({ documentId, workHref, appPath }: {
         onRetry={() => { setRecords(undefined); setAttempt((n) => n + 1); }} />
     ));
   }
-  if (search.has("novi")) {
+  if (isNew) {
     return frame(t.new, (
       <NewRecord documentId={documentId} toasts={toasts} onCancel={toList} onSaved={(saved) => {
         setRecords((current) => [...(current ?? []), saved]);
         toasts.show(t.recordSaved);
-        router.replace(recordHref(saved.id));
+        openRecord(saved.id, true);
       }} />
     ));
   }
@@ -101,7 +118,8 @@ export function N12Consultations({ documentId, workHref, appPath }: {
       {slots}
       <CalmRows label={t.list}>
         {sortRecords(records).map((item) => (
-          <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`} />
+          <RecordCard key={item.id} record={item} href={`${workHref}/konzultacije?zapis=${encodeURIComponent(item.id)}`}
+            onOpen={inDialog ? () => openRecord(item.id) : undefined} />
         ))}
       </CalmRows>
       <p className="meta">{t.listNote}</p>
@@ -115,7 +133,7 @@ export function N12Consultations({ documentId, workHref, appPath }: {
  * on the line under it, and the record as its one link. No filters and no highlighted surface: every record is
  * a past consultation, so there is no real group and no one most important record.
  */
-function RecordCard({ record, href }: { record: ConsultationRecord; href: string }) {
+function RecordCard({ record, href, onOpen }: { record: ConsultationRecord; href: string; onOpen?: () => void }) {
   const title = recordTitle(dateHr(record.heldOn));
   return (
     <CalmRow title={title}
@@ -123,7 +141,9 @@ function RecordCard({ record, href }: { record: ConsultationRecord; href: string
         <span>{`${t.topic}: ${record.topic}`}</span>
         <span>{revisionLabel(record.revision)}</span>
       </>}
-      actions={<TaskCardLink href={href} tone="secondary" aria-label={t.openFor(title)}>{t.open}</TaskCardLink>} />
+      actions={onOpen
+        ? <Button tone="secondary" onClick={onOpen} aria-label={t.openFor(title)}>{t.open}</Button>
+        : <TaskCardLink href={href} tone="secondary" aria-label={t.openFor(title)}>{t.open}</TaskCardLink>} />
   );
 }
 

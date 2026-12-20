@@ -126,8 +126,19 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await page.getByRole("link", { name: summary.backToWork }).click();
   await expect(page).toHaveURL(work);
   // WEB-2150 (#385): the N-06 frame names the same views in its own navigation.
-  await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: consultationMessages.title, exact: true }).click();
-  await expect(page).toHaveURL(`${work}/konzultacije`);
+  // ED-OGL-18-ZAPISNICI: the link keeps the page as its href and opens the records as a window over the work.
+  const consultLink = page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: consultationMessages.title, exact: true });
+  await expect(consultLink).toHaveAttribute("href", `${work}/konzultacije`);
+  await consultLink.click();
+  const consultWindow = page.getByRole("dialog", { name: consultationMessages.title });
+  await expect(consultWindow.getByText(consultationMessages.empty)).toBeVisible();
+  await consultWindow.getByRole("button", { name: consultationMessages.new }).click();
+  await expect(page.getByRole("dialog", { name: consultationMessages.new })).toBeVisible();
+  await expect(page).toHaveURL(work);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The page route stays as the fallback (a new tab or a modifier click).
+  await page.goto(`${work}/konzultacije`);
   await expect(page.getByText(consultationMessages.empty)).toBeVisible();
   await expect(page.getByRole("link", { name: consultationMessages.backToWork })).toHaveAttribute("href", work);
   await page.getByRole("button", { name: consultationMessages.new }).click();
