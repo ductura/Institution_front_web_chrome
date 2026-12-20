@@ -28,7 +28,7 @@ const recipient = () => document.querySelector<HTMLSelectElement>("dialog form s
 const picker = () => document.querySelector<HTMLSelectElement>("dialog select")!;
 const click = async (control: HTMLElement) => { await act(async () => control.click()); };
 const close = () => click(document.querySelector<HTMLButtonElement>('button[aria-label="Zatvori"]')!);
-const action = (label: string) => click([...document.querySelectorAll("dialog button")].find(b => b.textContent === label)!);
+const action = (label: string) => click([...document.querySelectorAll<HTMLButtonElement>("dialog button")].find(b => b.textContent === label)!);
 async function enter(control: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), "value")!.set!.call(control, value);
