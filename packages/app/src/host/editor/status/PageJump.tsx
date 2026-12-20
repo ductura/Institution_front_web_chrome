@@ -61,9 +61,10 @@ export function PageJump({ editor }: { editor: Editor }) {
         {previous && <Button tone="quiet" onClick={() => move(true)}>{t.back}</Button>}
         {dialog.options.length > 0 && <Button onClick={() => move(false)}>{t.go}</Button>}
       </>}>
-      {dialog.options.length > 0 ? <Select ref={select} label={t.label} hint={t.hint} options={dialog.options}
-        value={dialog.key} onChange={(event) => setDialog({ options: dialog.options, key: event.currentTarget.value })} />
-        : <p>{t.none}</p>}
+      {dialog.options.length > 0 ? <div ref={(node) => { select.current = node?.querySelector("select") ?? null; }}>
+        <Select label={t.label} hint={t.hint} options={dialog.options}
+          value={dialog.key} onChange={(event) => setDialog({ options: dialog.options, key: event.currentTarget.value })} />
+      </div> : <p>{t.none}</p>}
     </Dialog>}
   </>;
 }
