@@ -51,3 +51,13 @@ it("keeps the course request and short section links tappable without disabling 
   expect(computed(course, ".jumps", touch)["flex-wrap"]).toBe("wrap");
   expect(computed(course, ".jumps a", touch)).toMatchObject({ "min-inline-size": "44px", "min-height": "44px" });
 });
+
+it("matches student course section headings and keeps item titles in the interface face", () => {
+  const news = parseCss(readFileSync(new URL("./AnnouncementList.module.css", import.meta.url), "utf8"));
+  const heading = ':global([data-page="true"]) .list[data-role="student"] h2';
+  expect(computed(news, heading).font).toBe(computed(course, ".tasks h2").font);
+  expect(computed(news, '.list[data-role="student"] article > h3').font).toBe("600 var(--fs-md)/1.35 var(--ff-ui)");
+  expect(computed(news, ".list h2").font).toBeUndefined();
+  expect(computed(course, ".studentWeeks h3").font).toBe("600 var(--fs-title-sm)/1.32 var(--ff-ui)");
+  expect(computed(course, ".term h3").font).toBe("600 var(--fs-md)/1.35 var(--ff-ui)");
+});

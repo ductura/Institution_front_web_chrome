@@ -35,7 +35,10 @@
 }
 .info details > p { margin-block-start: 10px; }
 @media (prefers-reduced-motion: no-preference) {
-  .info summary > span:last-child::after, .actions summary::after { transition: transform .24s ease; }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .info summary > span:last-child::after,
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .actions summary::after {
+    transition: transform var(--motion-feedback) var(--motion-ease);
+  }
 }
 .actions summary {
   display: flex;
@@ -82,7 +85,7 @@
 .sum { margin: 0; color: var(--ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .terms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px 24px; }
 .term { display: grid; gap: 4px; align-content: start; }
-.term h3 { margin: 0; font-size: var(--fs-ui); font-weight: 600; }
+.term h3 { margin: 0; font: 600 var(--fs-md)/1.35 var(--ff-ui); letter-spacing: 0; }
 .term p { margin: 0; color: var(--ink-2); }
 .scale { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .scale li { padding: 4px 10px; border-radius: 999px; background: var(--well); color: var(--ink-2); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
@@ -100,7 +103,7 @@
 @media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
 
 .jumps { display: flex; flex-wrap: wrap; gap: 0 18px; border-block: 1px solid var(--rule-2); }
-.jumps a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font-size: var(--fs-sm); text-underline-offset: 3px; }
+.jumps a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-2); font: 500 var(--fs-ui)/1.4 var(--ff-ui); text-underline-offset: 3px; }
 .target { scroll-margin-block-start: 6rem; }
 .jumps a:is(:hover, :focus-visible) { color: var(--ink); }
 .studentWeeks .materialHeading, .materialHeading > div {
@@ -108,7 +111,8 @@
 }
 .materialHeading a { font-size: var(--fs-sm); }
 .studentWeeks :is(h3, h4) { margin: 0; }
-.studentWeeks h4 { font: 600 .9375rem/1.35 var(--ff-ui); }
+.studentWeeks h3 { font: 600 var(--fs-title-sm)/1.32 var(--ff-ui); letter-spacing: -0.015em; }
+.studentWeeks h4 { font: 600 var(--fs-md)/1.35 var(--ff-ui); letter-spacing: 0; }
 .studentWeeks ul.lit { list-style: none; padding: 0; gap: 6px; }
 .studentWeeks ul.lit li {
   display: grid;

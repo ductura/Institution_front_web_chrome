@@ -84,7 +84,9 @@
 }
 .instructionsToggle[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg); }
 @media (prefers-reduced-motion: no-preference) {
-  .instructionsToggle::after { transition: transform 220ms ease; }
+  :global(html:not([data-display-motion="reduce"], [data-animation="off"], [data-animation="less"], [data-look="Focus"])) .instructionsToggle::after {
+    transition: transform var(--motion-feedback) var(--motion-ease);
+  }
 }
 @media (max-width: 640px) {
   .wrap { gap: 14px; }

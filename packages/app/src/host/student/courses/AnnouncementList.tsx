@@ -105,7 +105,7 @@ function CourseAnnouncements({ role, courseId, groupNames = null, onlyGroupId = 
   const target = (a: Announcement): string => (a.groupId === null ? t.wholeCourse : (groupNames?.get(a.groupId) !== undefined ? t.forGroup(groupNames.get(a.groupId) as string) : t.forOneGroup));
 
   return (
-    <div ref={list} data-testid="objave-popis" className={styles.list}>
+    <div ref={list} data-testid="objave-popis" data-role={role} className={styles.list}>
       <Card title={t.heading} level={2}>
         {first === null && <p className="note" role="status">{t.loading}</p>}
         {first?.kind === "signedOut" && <p className="note" role="alert">{t.signedOut}</p>}
