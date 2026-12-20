@@ -13,7 +13,9 @@ import { useHost } from "../../context";
 import type { Base } from "../../../bases";
 import { useHomeClock } from "./clock";
 import { rowClock } from "./format";
-import { flatRows, rowRoute, type TaskRow } from "./model";
+import { flatRows, rowRoute, withRevisions, type TaskRow } from "./model";
+import { readReturns } from "./next-read";
+import { readSubmitted, type CoursesCall } from "../courses/read";
 import { homeText as t } from "./messages.hr";
 import { setDone, type Step } from "./plan";
 import { changePlan, planSnapshot, refreshPlan, subscribePlan, type PlanSnapshot } from "./plan-store";
@@ -102,10 +104,15 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
             return (
               <li key={row.id} className={styles.item}>
                 <span className={styles.course}>{row.course}</span>
-                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+                <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}{row.revision ? ` · ${t.next.revise}` : null}</a>
                 <span className={styles.meta}>
                   {clock === null ? null : <span>{w.deadlineAt.replace("{time}", clock.time)}</span>}
                   {row.kind === "predano" ? <span>{w.submitted}</span> : null}
+                  {row.revision && row.submitted ? (
+                    <a href={appHref(base, rowRoute({ id: row.id, kind: "predano" }))} aria-label={`${t.previousReceipt} · ${row.title}`}>
+                      {t.previousReceipt}
+                    </a>
+                  ) : null}
                   {passed ? <span>{w.passed}</span> : null}
                   {row.unknown === true ? <span>{w.stateUnknown}</span> : null}
                 </span>
@@ -125,7 +132,7 @@ function DayCard({ items, today, now, base, toggle, unsaved }: { items: DayItems
                 <span>{step.text}</span>
               </label>
               <span className={styles.course}>{row.course}</span>
-              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}</a>
+              <a className={styles.taskLink} href={appHref(base, rowRoute(row))}>{row.title}{row.revision ? ` · ${t.next.revise}` : null}</a>
             </li>
           ))}
         </ul>
@@ -311,20 +318,37 @@ function Month({ rows, plans, selected, select, today, now, base, toggle, unsave
   );
 }
 
-/** Student: "Moj tjedan". The same read of the student's works as "Moji zadaci"; no call of its own. */
+/** Read submission times only if a return must be compared with a recorded submission. */
+export async function revisionWeekRows(read: Extract<WorksRead, { kind: "ready" }>, rows: TaskRow[]) {
+  if (!read.states || !rows.length) return rows;
+  const returns = await readReturns();
+  if (!returns?.size) return rows;
+  if (!rows.some(row => row.kind === "predano" && returns.has(row.id.toLowerCase()))) return withRevisions(rows, returns);
+  const submitted = await readSubmitted(createApi() as unknown as CoursesCall, read.states);
+  return withRevisions(flatRows(read.courses, read.states, { submitted, extensions: new Map() }), returns);
+}
+
+/** Student: "Moj tjedan". Show the regular schedule even if the optional revision read fails. */
 export function WeekPage() {
   const { base } = useHost();
   // Refreshed while the page stays open, so a passed deadline, "Danas" and "Ovaj tjedan" follow the clock.
   const now = useHomeClock();
   const [read, setRead] = useState<WorksRead | null>(null);
+  const [rows, setRows] = useState<TaskRow[]>([]);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     setRead(null);
-    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => { if (live) setRead(result); });
+    void readMyWorks(withMentoredAssignments(createApi()) as unknown as Parameters<typeof readMyWorks>[0]).then((result) => {
+      if (!live) return;
+      setRead(result);
+      if (result.kind !== "ready") return;
+      const initial = flatRows(result.courses, result.states);
+      setRows(initial);
+      void revisionWeekRows(result, initial).then(updated => { if (live) setRows(updated); }).catch(() => undefined);
+    });
     return () => { live = false; };
   }, [attempt]);
-  const rows = useMemo(() => (read !== null && read.kind === "ready" ? flatRows(read.courses, read.states) : []), [read]);
 
   let body;
   if (read === null || now === null) body = <TasksSkeleton label={t.loading} />;
