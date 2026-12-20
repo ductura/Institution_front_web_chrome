@@ -72,16 +72,16 @@ export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && vi
 export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
   const box = port.getBoundingClientRect();
   const text = view.dom.getBoundingClientRect();
-  const top = Math.max(box.top, text.top);
+  const visibleTop = Math.max(box.top, text.top);
   const bottom = Math.min(box.bottom, text.bottom);
   const left = Math.max(box.left, text.left);
   const right = Math.min(box.right, text.right);
-  if (bottom <= top || right <= left || view.composing) return;
+  if (bottom <= visibleTop || right <= left || view.composing) return;
   const { doc, selection } = view.state;
   const caret = view.hasFocus() ? view.coordsAtPos(selection.head) : null;
-  const atCaret = caret && caret.bottom > top && caret.top < bottom;
+  const atCaret = caret && caret.bottom > visibleTop && caret.top < bottom;
   if (!atCaret && port.scrollTop === 0) return;
-  const pos = atCaret ? selection.head : view.posAtCoords({ left: (left + right) / 2, top: (top + bottom) / 2 })?.pos;
+  const pos = atCaret ? selection.head : view.posAtCoords({ top: (visibleTop + bottom) / 2, left: (left + right) / 2 })?.pos;
   if (pos === undefined) return;
   const y = view.coordsAtPos(pos).top - box.top;
   return () => {
