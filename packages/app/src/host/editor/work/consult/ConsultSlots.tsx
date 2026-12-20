@@ -13,7 +13,7 @@ import {
   type CloseAction, type CloseWrite, type ConsultationSlot, type SlotAction, type SlotDetail, type SlotsApi, type SlotWrite,
 } from "../../../../../../../src/client/consultation-slots";
 
-import { oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
+import { OglIcon, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
 
 import styles from "./Consult.module.css";
 import rows from "./ConsultSlots.ogl.module.css";
@@ -181,9 +181,11 @@ export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.
             const showActs = actions.includes("confirm") || actions.includes("accept") || (actions.includes("counter") && !form.open) || (closeActions.length > 0 && !closing);
             return (
               <li key={slot.id} className={rows.slot}>
-                <b>{statusText(role, slot)}</b>
-                <small>{lineText(slot)}</small>
-                <p>{topicText(slot)}</p>
+                <OglIcon name="Users" />
+                <div className={rows.body}>
+                <b>{lineText(slot)}</b>
+                <small>{topicText(slot)}</small>
+                <small>{statusText(role, slot)}</small>
                 {slot.preparation ? <details><summary>{t.preparationLine}</summary><p>{slot.preparation.text}</p></details> : null}
                 {closedText ? <small>{closedText}</small> : null}
                 {showActs ? (
@@ -229,6 +231,7 @@ export function ConsultSlots({ documentId, role, call, onSessionEnd, now = Date.
                   </div>
                 ) : null}
                 {form.error ? <p role="alert" className={ogl.error}>{form.error}</p> : null}
+                </div>
               </li>
             );
           })}

@@ -1,15 +1,16 @@
 /*
  * ConsultSlots in an ogledni window (look="ogl", the teacher's Konzultacije window). No card and no box: each slot is
- * a row of the sample's window, measured from its `.entry` row (padding 13px 6px, one --line rule under it, title
- * 15.04px/540, small 12.88px) and its `.infoBox p` text (14.4px/1.5, --sub). The controls are ogl-dialog's own classes.
+ * the sample's `.entry` row (icon, gap 13px, padding 13px 6px, one --line rule under it, title 15.04px/540 in --text,
+ * small lines 400/1.35 in --sub), so it reads like the record rows under it. The controls are ogl-dialog's own classes.
  */
 .list { list-style: none; margin: 0 0 6px; padding: 0; }
-.slot { display: grid; gap: 4px; padding: 13px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; min-width: 0; }
-.slot > b { color: var(--text); font-size: 15.04px; font-weight: 540; line-height: 1.38; }
-.slot > small { color: var(--muted); font-size: 12.88px; line-height: 1.35; }
-.slot > p { margin: 0; color: var(--sub); font-size: 14.4px; line-height: 1.5; white-space: pre-wrap; }
-.slot > details > summary { cursor: pointer; color: var(--sub); font-size: 13.68px; }
-.slot > details > p { margin: 6px 0 0; color: var(--sub); font-size: 14.4px; line-height: 1.5; white-space: pre-wrap; }
+.slot { display: flex; gap: 13px; align-items: flex-start; padding: 13px 6px; border-bottom: 1px solid var(--line); color: var(--sub); font-weight: 500; line-height: 1.38; min-width: 0; }
+.slot > svg { flex: none; margin-top: 2px; }
+.body { flex: 1; display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.body > b { color: var(--text); font-size: 15.04px; font-weight: 540; }
+.body > small { font-weight: 400; line-height: 1.35; }
+.body > details > summary { cursor: pointer; font-size: 0.83em; font-weight: 400; }
+.body > details > p { margin: 6px 0 0; font-size: 0.83em; font-weight: 400; line-height: 1.35; white-space: pre-wrap; }
 /* The sample's `.flex` gap (9px), wrapping in a narrow window. */
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 9px; }
 .form { margin-top: 9px; }
