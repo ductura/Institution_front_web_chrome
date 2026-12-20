@@ -54,3 +54,8 @@
   .meta { gap: 0 16px; }
   .when { flex-basis: 100%; }
 }
+
+.activity { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.activity .navBtn { min-block-size: 44px; padding: 6px; white-space: normal; }
+.activity .navBtn span { display: inline-block; margin-inline-start: 6px; white-space: nowrap; font-weight: 600; }
+.activity .navBtn[aria-disabled=true] { opacity: .55; cursor: default; background: none; }
