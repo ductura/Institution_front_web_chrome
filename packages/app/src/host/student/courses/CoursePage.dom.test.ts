@@ -58,6 +58,16 @@ const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const violations = async (host: HTMLElement) => (await axe.run(host, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] }, rules: { "color-contrast": { enabled: false } } })).violations.map((v) => v.id);
 
 describe("Stranica kolegija", () => {
+  it("keeps a returned work actionable without falling back to its original due date or counting it as done", async () => {
+    const host = await page(ok({ course: bare, assignments: [task(T1, "Esej", "returned", "2020-03-02T10:00:00.000Z")], passingRules: null }));
+    expect(host.textContent).toContain("Predano 0 od 1");
+    expect(host.textContent).toContain("Vraćeno na doradu");
+    expect(host.textContent).not.toContain("Rok je prošao");
+    expect(host.textContent).not.toContain("2020");
+    expect(host.querySelector('a[aria-label="Nastavi doradu: Esej"]')?.getAttribute("href")).toBe(`/aplikacija/student/radni-prostor/${T1}`);
+    expect(host.querySelector('button[aria-label^="Zahtjev za produljenje"]')).toBeNull();
+  });
+
   it("offers keyboard destinations only for available course sections", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Esej", "in_progress")], passingRules: null }));
     const jumps = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a[href^="#kolegij-"]'));

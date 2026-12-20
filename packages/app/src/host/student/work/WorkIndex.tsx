@@ -4,11 +4,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button, Card, LinkArrow, PageFrame, PageState, TaskCard, TaskCardLink, TaskCardList, timeLeftOf } from "@ductura/ui";
 
+import { assignmentIdOf } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { appHref } from "../../../../../../src/components/index.ts";
 import { createApi, goToSignIn } from "../../../../../../src/client/api.ts";
 import { hostText } from "../../../text";
 import { nextPath } from "../../../bases";
 import { useHost } from "../../context";
+import { readSubmitted, type CoursesCall } from "../courses/read";
+import { readReturnsByAssignment, type RevisionCall } from "../submission/revision/contract";
+import { homeText } from "../home/messages.hr";
 import { courseSlot } from "../home/desk";
 import { protoDateTime } from "../home/format";
 import { leafOf, timeLabels } from "../home/taskCard";
@@ -34,7 +38,7 @@ const UNREACHED = { ok: false, status: 0 } as const;
 export function WorkIndex() {
   const { base } = useHost();
   const router = useRouter();
-  const zadatak = useSearchParams().get("zadatak");
+  const zadatak = assignmentIdOf(useSearchParams().get("zadatak") ?? "");
   const [read, setRead] = useState<IndexRead | null>(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -42,12 +46,19 @@ export function WorkIndex() {
     setRead(null);
     void (async () => {
       const client = createApi();
-      const [assignments, work] = await Promise.all([
+      const [assignments, work, returns] = await Promise.all([
         client("student.assignments.get", NONE).catch(() => UNREACHED),
         client("student.assignment-work.get", NONE).catch(() => UNREACHED),
+        zadatak ? null : readReturnsByAssignment(client as unknown as RevisionCall),
       ]);
       if (!live) return;
-      const next = indexRead(assignments as never, work as never, zadatak);
+      // Only a previously submitted return needs a timestamp check. One read for the whole list.
+      const candidates = work.ok && returns?.size ? work.body.assignments.filter(row =>
+        row.workState === "submitted" && returns.has(row.assignmentId.toLowerCase())) : [];
+      const submitted = candidates.length ? await readSubmitted(client as unknown as CoursesCall,
+        new Map(candidates.map(row => [row.assignmentId, row.workState]))) : undefined;
+      if (!live) return;
+      const next = indexRead(assignments as never, work as never, zadatak, returns, submitted);
       if (next.kind === "signedOut") return goToSignIn(appHref(base, "/student/nastavi-pisati"));
       if (next.kind === "go") return router.replace(nextPath(base, resumePath(next.assignmentId, placeOf(next.assignmentId))));
       setRead(next);
@@ -90,8 +101,8 @@ export function WorkIndex() {
         return (
         <TaskCard key={item.id} as="li" slot={courseSlot(item.course)} leaf={leafOf(item.dueAt)} title={item.title}
           metaId={`rad-${item.id}`} meta={<><span>{item.course}</span>{protoDateTime(item.dueAt) === "" ? null : <span>{`${t.due} ${protoDateTime(item.dueAt)}`}</span>}{delta === null ? null : <span>{`${t.sinceLast} ${deltaText(delta)}`}</span>}</>}
-          action={<TaskCardLink href={appHref(base, resumePath(item.id, place))} aria-label={t.openFor.replace("{title}", item.title)}
-            aria-describedby={`rad-${item.id}`}>{t.open}</TaskCardLink>}
+          action={<TaskCardLink href={appHref(base, resumePath(item.id, place))} aria-label={item.revision ? `${homeText.next.revise}: ${item.title}` : t.openFor.replace("{title}", item.title)}
+            aria-describedby={`rad-${item.id}`}>{item.revision ? homeText.next.revise : t.open}</TaskCardLink>}
           time={timeLeftOf(item.dueAt, now, timeLabels)} />
         );
       })}
