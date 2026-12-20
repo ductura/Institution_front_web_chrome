@@ -16,6 +16,7 @@ import { preSubmitMessages } from "../src/host/teacher/pre-submit/messages.hr";
 import { teacherCommentsMessages as comments } from "../src/host/teacher/comments/messages.hr";
 import { n09Messages as replay } from "../src/host/teacher/n09/messages.hr";
 import { n10Messages as summary } from "../src/host/teacher/n10/messages.hr";
+import { workDigestMessages as digest } from "../src/host/teacher/work-digest/messages.hr";
 import { n12Messages as consultationMessages } from "../src/host/teacher/n12/messages.hr";
 import { workFrameMessages as frame } from "../src/host/teacher/n06/messages.hr";
 
@@ -2011,4 +2012,29 @@ test("a submitted review keeps V7 locked and restores the private plan on a phon
   await expect(paper).toContainText(text);
   expect(await paper.evaluate(el => el instanceof HTMLElement && el.isContentEditable)).toBe(false);
   expect(writes).toEqual([]);
+});
+
+// NTE-RS-1: "Sažetak rada na jednoj stranici" heads the N-10 page once the summary is read: five rows, each with its
+// value and explanation, over the contract's own vectors (process summary, its details, the assignment's range).
+test("the summary page opens with the one-page work digest, every indicator explained", async ({ page }, info) => {
+  const pick = (route: string, name: string) => vectors.find((v) => v.route === route && v.name === name)!.response.body;
+  const assignment = { ...pick("institution.assignment.get", "current"), assignmentId: workBody.assignmentId, wordMin: 2, wordMax: 10 };
+  const { seen } = await fakeServer(page);
+  await page.route("**/api/v1/process-summary", (route) => route.fulfill({ json: pick("projection.process-summary.post", "summary") }));
+  await page.route("**/api/v1/process-summary/details", (route) => route.fulfill({ json: pick("projection.process-summary-details.post", "summary") }));
+  await page.route(`**/api/v1/institution/assignments/${workBody.assignmentId}`, (route) => route.fulfill({ json: assignment }));
+  await page.goto(`${work}/sazetak`);
+  await expect(page.getByRole("heading", { level: 2, name: digest.heading })).toBeVisible();
+  const rows = page.getByRole("list", { name: digest.listLabel }).getByRole("listitem");
+  await expect(rows).toHaveCount(5);
+  await expect(rows.nth(0)).toContainText("5 riječi");
+  await expect(rows.nth(0)).toContainText("Zadatak traži 2 do 10 riječi.");
+  await expect(rows.nth(0)).toContainText(digest.words.explain);
+  await expect(rows.nth(1)).toContainText("1 h 15 min");
+  await expect(rows.nth(2)).toContainText("0 citiranih izvora");
+  await expect(rows.nth(3)).toContainText(digest.lekta.explain);
+  await expect(rows.nth(4)).toContainText(digest.record.complete);
+  await expect(rows.nth(4)).toContainText(digest.record.explain);
+  expect(seen).toContain(`/api/v1/live/${documentId}`);
+  await axe(page, info, "nte-rs-1-sazetak-rada");
 });

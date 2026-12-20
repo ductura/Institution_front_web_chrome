@@ -60,6 +60,8 @@ import SummaryPage from "../n10/SummaryPage";
 import { n10Messages } from "../n10/messages.hr";
 import { n10Port } from "../n10/port";
 import type { N10Port } from "../n10/model";
+import WorkDigest from "../work-digest/WorkDigest";
+import { workDigestPort } from "../work-digest/port";
 import InterviewPage from "../interview/InterviewPage";
 import { interviewMessages } from "../interview/messages.hr";
 import { interviewPort } from "../interview/port";
@@ -189,8 +191,10 @@ function ProcessSummaryPage({ port, documentId, workHref, current }: {
   port: N10Port; documentId: string; workHref: string; current: () => boolean;
 }) {
   const summary = useProcessSummary(documentId, current, true);
+  const digestPort = useMemo(() => workDigestPort(current), [current]);
   const replayHref = `${workHref}${VIEWS.replay.suffix}`;
   return <SummaryPage replayHref={replayHref} port={port} documentId={documentId} workHref={workHref} signInHref={`${workHref}${VIEWS.summary.suffix}`}
+    digest={(read) => <WorkDigest port={digestPort} documentId={documentId} summary={read.summary} details={read.details} />}
     header={<ProcessTimeline documentId={documentId} summary={summary.outcome} replayHref={replayHref} />}
     after={<><ParagraphOrigin documentId={documentId} /><RecordLimits folded /></>} />;
 }
