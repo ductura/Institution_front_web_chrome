@@ -22,7 +22,7 @@ export function buildRevision(
 
 export type BannerState = keyof typeof text.states;
 export type Banner = {
-  readonly requestId: string; readonly state: BannerState; readonly head: string; readonly instruction: string;
+  readonly requestId: string; readonly state: BannerState; readonly title: string; readonly head: string; readonly instruction: string;
   /** Accept and reopen only exist once the student answered. */
   readonly canClose: boolean;
   /** "Povuci zahtjev" exists only while the student has not answered (PG-8). */
@@ -45,7 +45,7 @@ export function bannerOf(requests: readonly RevisionRequest[]): Banner | null {
   const label = declined ? text.declined : text.states[last.state];
   return {
     requestId: last.id, state: last.state, instruction: version.instruction,
-    head: text.stateHead(label, zagrebStamp(version.openedWindow)), canClose: last.state === "responded",
+    title: text.stateTitle(label), head: text.stateHead(label, zagrebStamp(version.openedWindow)), canClose: last.state === "responded",
     canWithdraw: last.state === "open" || last.state === "reopened",
   };
 }
