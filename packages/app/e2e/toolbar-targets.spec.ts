@@ -93,7 +93,8 @@ test("phone Više opens by keyboard, restores focus on Escape, closes outside an
   await expect(more).toHaveAttribute("aria-haspopup", "dialog");
   await more.press("Enter");
   await expect(menu).toBeVisible();
-  await expect(palette.list.getByRole("option", { name: /^Naredbe\b/u }).first()).toBeVisible();
+  await expect(palette.search).toBeVisible();
+  await expect(palette.list.getByRole("option", { name: "Naredbe", exact: true })).toHaveCount(0);
   await expect(palette.list.getByRole("option", { name: /^Traži\b/u }).first()).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
@@ -122,9 +123,10 @@ test("the wider toolbar keeps the user's tools at 768, 1100 and 1280 px", async 
     await more.click();
     const list = allTools(page).list;
     await expect(list.getByRole("option", { name: /^Kurziv\b/u }).first()).toBeVisible();
-    // ED-CIJELI: as the prototype's fit(), Izvezi and Naredbe fold into Svi alati before a writing tool: each is on the bar or in the palette.
-    for (const [tool, name] of [["export", /^Izvezi\b/u], ["commands", /^Naredbe\b/u]] as const) {
-      if (!(await page.locator(`button[data-tool=${tool}]`).isVisible())) await expect(list.getByRole("option", { name }).first()).toBeVisible();
+    // The palette itself replaces Naredbe. It must not offer a recursive command.
+    await expect(allTools(page).search).toBeVisible();
+    if (!(await page.locator("button[data-tool=export]").isVisible())) {
+      await expect(list.getByRole("option", { name: /^Izvezi\b/u }).first()).toBeVisible();
     }
     await page.keyboard.press("Escape");
     await expect(more).toBeFocused();
@@ -270,7 +272,7 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Shift+End");
   await core.getByRole("button", { name: "Više", exact: true }).click();
   const list = allTools(page).list;
-  await expect(list.getByRole("option", { name: /^Komentar\b/u }).first()).toBeEnabled();
+  await expect(list.getByRole("option", { name: /^(?:Komentar|Komentiraj)\b/u }).first()).toBeEnabled();
   await expect(list.getByRole("option", { name: /^Numerirani popis\b/u }).first()).toBeEnabled();
   await list.getByRole("option", { name: /^Marker\b/u }).first().click();
   await page.getByRole("dialog", { name: "Marker" }).getByRole("button", { name: /^Marker:/u }).first().click();
@@ -307,7 +309,8 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
   await page.keyboard.press("Escape");
   await expect(focus).toBeFocused();
 
-  await clickBarTool(page, "commands", /^Naredbe\b/u);
+  if (await page.locator("button[data-tool=commands]").isVisible()) await page.locator("button[data-tool=commands]").click();
+  else await core.getByRole("button", { name: "Više", exact: true }).click();
   const search = page.getByRole("combobox", { name: "Pretraži naredbe" });
   await expect(search).toHaveAttribute("placeholder", "Upiši naziv alata…");
   await search.fill("docx");

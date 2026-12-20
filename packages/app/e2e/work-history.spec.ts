@@ -170,6 +170,7 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await page.keyboard.press("Control+k");
     const palette = page.getByRole("dialog");
     await expect(palette).toBeVisible();
+    await expect(palette.getByRole("combobox")).toHaveValue("");
     await page.keyboard.type("Povijest rada");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("dialog").getByRole("heading", { name: "Poslane verzije" })).toBeVisible();

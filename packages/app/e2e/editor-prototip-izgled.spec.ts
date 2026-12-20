@@ -212,7 +212,14 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
         await chrome.getByRole("toolbar", { name: "Oblikovanje teksta" }).getByRole("button", { name: "Više", exact: true }).click();
         // Svi alati lists every folded tool as an option, in the group "Alatna traka" (or as the palette's own option).
         const items = await allTools(page).list.getByRole("option").allInnerTexts();
-        for (const name of hidden) expect(items.some((item) => item.trim().startsWith(name)), `${name} in Svi alati: ${items.join(" | ")}`).toBe(true);
+        for (const name of hidden) {
+          if (name === "Naredbe") {
+            await expect(allTools(page).search).toBeVisible();
+            continue;
+          }
+          const title = name === "Za provjeru" ? "Mjesto za dopunu" : name === "Komentar" ? "Komentiraj" : name;
+          expect(items.some((item) => item.trim().startsWith(name) || item.trim().startsWith(title)), `${name} in Svi alati`).toBe(true);
+        }
         await page.keyboard.press("Escape");
       }
     });
@@ -422,16 +429,16 @@ test.describe("ED-PROTOTIP-USKLADI izgled uređivača", () => {
     expect(bounds.every((box, index) => index === 0 || box.left >= bounds[index - 1]!.right)).toBe(true);
     await expect(bar.locator("[data-tool-sep]:visible").first()).toBeVisible();
 
-    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (beside Predaja) hides the panels.
+    // Za provjeru (from the bar or Više) leaves its mark, Komentar asks for a selection, Fokus (on the bar or in Vise) hides the panels.
     await editor.click();
     await page.keyboard.press("Control+End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("Rečenica za provjeru");
-    await clickBarTool(page, "hole", /^Za provjeru/u);
+    await clickBarTool(page, "hole", /^Mjesto za dopunu/u);
     await expect(editor).toContainText("?");
     await clickBarTool(page, "comment", /^Komentar/u);
     await expect(page.getByText("Označite dio teksta unutar jednog odlomka.")).toBeVisible();
-    await bar.locator('button[data-tool="focus"]').click();
+    await clickBarTool(page, "focus", /^Fokus\b/u);
     await expect(page.locator('[data-focus="true"]').first()).toBeAttached();
   });
   test("1440: the right panel's tabs are the prototype's, in its order, each opens its own content", async ({ page }) => {

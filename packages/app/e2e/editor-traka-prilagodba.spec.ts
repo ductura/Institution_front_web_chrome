@@ -72,7 +72,7 @@ test.describe("customising the toolbar", () => {
     const italic = row(page).getByRole("button", { name: "Kurziv", exact: true });
     await expect(italic).toBeVisible();
 
-    await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
+    await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
     const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
     const italicRow = dialog.getByRole("listitem").filter({ has: page.getByText("Kurziv", { exact: true }) });
     await expect(italicRow.getByRole("button", { name: "Na traci" })).toHaveAttribute("aria-pressed", "true");
@@ -93,7 +93,7 @@ test.describe("customising the toolbar", () => {
     await expect(italic).toHaveCount(0);
 
     // "Vrati zadano" puts the tool back on the bar.
-    await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
+    await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
     await dialog.getByRole("button", { name: "Vrati zadano" }).click();
     await dialog.getByRole("button", { name: "Gotovo" }).click();
     await expect(italic).toBeVisible();
@@ -104,7 +104,7 @@ test.describe("customising the toolbar", () => {
     const wrap = row(page).locator("[data-look]").first();
     await expect(wrap).toHaveAttribute("data-look", "both");
 
-    await openMenuItem(page, /^Prilagodi alatnu traku\b/u);
+    await openMenuItem(page, /^Prilagodi (?:alatnu traku|alate)\b/u);
     const dialog = page.getByRole("dialog", { name: "Prilagodi alatnu traku" });
     const look = dialog.getByRole("group", { name: "Izgled gumba" });
     await look.getByRole("button", { name: "Riječi", exact: true }).click();
@@ -154,7 +154,7 @@ for (const width of [400, 768]) {
       await moreButton(page).click();
       const menu = moreMenu(page);
       await expect(menu).toBeVisible();
-      await expect(moreOption(page, /^Prilagodi alatnu traku\b/u)).toBeVisible();
+      await expect(moreOption(page, /^Prilagodi (?:alatnu traku|alate)\b/u)).toBeVisible();
       await expect(moreOption(page, /^Postavke čitanja\b|^Prikaz i čitanje\b/u)).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(menu).toBeHidden();
