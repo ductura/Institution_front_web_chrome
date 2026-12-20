@@ -89,9 +89,10 @@ for (const width of [390, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await student(page);
       await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+      const given = main(page).locator("#sb-given");
+      await expect(given).toBeVisible();
       await setTheme(page, theme);
       await expectSingleStepRow(page);
-      const given = main(page).locator("#sb-given");
       await expect(given.getByRole("heading", { name: "Što je predano" })).toBeVisible();
       await expect(given.getByRole("listitem")).toHaveCount(4);
       await expect(given.getByRole("listitem").first()).toHaveText(/^Verzija teksta: V\d+$/);
