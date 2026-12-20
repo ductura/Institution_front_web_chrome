@@ -9,6 +9,7 @@ import { replayLink } from "../../teacher/n09/entry";
 import replay from "../../submitted/replay.module.css";
 import { SheetNote } from "@/components/editor/EditorPage";
 import { WorkspaceDocument } from "@/components/editor/experience/WorkspaceDocument";
+import { useSubmittedMentorPreview } from "@/components/editor/experience/mentor-view";
 import { messagesHr } from "@/lib/i18n/messages.hr";
 import { StudentWorkFrame } from "../work/StudentWorkFrame";
 import StudentFacts, { StudentTimeline, useStudentSummary } from "./StudentFacts";
@@ -25,6 +26,7 @@ export function SubmittedWorkWorkspace({ assignmentId, documentId, revision, ban
 }) {
   const [editor, setEditor] = useState<Editor | null>(null);
   const [words, setWords] = useState<number | null>(null);
+  useSubmittedMentorPreview(words === null ? undefined : documentId, revision);
   // ED-MENTOR-POGLED: how the work came about (timeline, facts) is shown only here, on the submitted work.
   const summary = useStudentSummary(documentId ?? null);
   const replayHref = appHref(frame.base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/reprodukcija`);

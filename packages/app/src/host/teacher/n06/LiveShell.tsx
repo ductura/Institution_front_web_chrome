@@ -1,7 +1,6 @@
 "use client";
 
-import { DucturaMark } from "@ductura/ui";
-
+import { WorkspaceHeader, WorkspaceModes } from "@/components/editor/WorkspaceTopBar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
@@ -37,9 +36,8 @@ import live from "./live.module.css";
 import { liveShellMessages as t, workFrameMessages as wf } from "./messages.hr";
 
 /**
- * ED-NASTAVNIK-ISTA-LJUSKA: while the student writes, the teacher works in the student's own frame, the same view the
- * student's "Mentor" switch shows. The paper is the read-only live text; the teacher's comments, Plan dorade and the
- * mentor's tools sit in the right panel; "Student" shows the frame as the student has it, without the teacher's tools.
+ * Drafts use the student's header and paper, with read-only controls and the teacher's own actions.
+ * The private tools dialog is independent of the submitted-work review.
  * Nothing here writes to the document or opens a writing session: the student editor stack is not mounted.
  */
 export default function LiveShell({ documentId, facts, context, outline, workHref, details, banners, aside, below, status, timeline,
@@ -77,8 +75,9 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const paper = useSheetTheme();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const id = studioReturn(window.location.search, workHref);
-    if (id !== null) { setReplayParagraph(id); setStudio("studio"); }
+    // Keep the replay location for the next explicit Studio visit, leaving the draft visible.
+    setReplayParagraph(studioReturn(window.location.search, workHref) ?? "");
+    setStudio(null);
   }, [workHref]);
   const closeStudio = () => { setReplayParagraph(""); setStudio(null); };
   const reveal = (tool: StudioTool) => {
@@ -95,36 +94,32 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const { open, plan, included, toggle, omitCreated } = usePlanChoices(placed);
   const title = context?.title ?? t.untitled;
   const kind = context ? WORK_TYPES[context.workType] : null;
+  const replay = (
+    <a className={live.replay} data-student-replay="work" aria-label={t.replay} title={t.replay}
+      href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" /><span>{t.replay}</span></a>
+  );
   const header = (
-    <header className={`${bar.bar} ${bar.one}`} aria-label={t.barLabel} data-one-bar="" data-teacher-live="">
-      <span className={bar.lead}>
-        <a className={`${bar.mark} ${bar.brand}`} href={appHref(base, "/nastavnik/moji-kolegiji")} aria-label={t.back}>
-          <DucturaMark className={bar.markIcon} /><span className={`${bar.wordmark} ${live.wordmark}`} aria-hidden="true">Ductura</span>
-        </a>
-        <span className={bar.named}>
-          <span className={bar.titleRow}><span className={bar.title} title={title}>{title}</span></span>
-          <span className={bar.meta}>{[facts.studentName ?? t.noName, kind ?? wf.workKind, context?.course].filter(Boolean).join(", ")}</span>
-        </span>
-      </span>
-      <div className={bar.center} />
-      <nav className={bar.tabs} aria-label={t.tabsLabel}>
-        <span className={`${bar.tab} ${bar.tabOn}`} aria-current="page"><Icon name="file" />{t.review}</span>
-        <a className={`${bar.tab} ${live.replay}`} href={pinReplay(workHref + "/reprodukcija", undefined)}><Icon name="play" />{t.replay}</a>
-      </nav>
-      <div className={bar.group}>
+    <WorkspaceHeader teacherLive title={title} barLabel={t.barLabel} tabsLabel={t.tabsLabel}
+      backHref={appHref(base, "/nastavnik/moji-kolegiji")} backLabel={t.back.replace(/^Ductura: /, "")}
+      subtitle={[facts.studentName ?? t.noName, kind ?? wf.workKind, context?.course].filter(Boolean).join(", ")}
+      tabs={<WorkspaceModes readOnly end={replay} />}
+      actions={
         <span className={bar.acts}>
-          {/* The student's save chip, here the live state of the draft (as the reading frame's stamp). */}
-          <span className={`${bar.savedChip} ${live.stamp}`}><Icon name="pulse" /><span>{wf.stampLive}</span></span>
+          <span className={`${bar.savedChip} ${live.stamp}`} title={wf.stampLive}><Icon name="pulse" /><span>{wf.stampLive}</span></span>
           <i className={bar.rule} aria-hidden="true" />
-          <button type="button" className={`${bar.btn} ${bar.opt}`} aria-haspopup="dialog" onClick={() => setStudio("studio")}><Icon name="studio" />{t.studio}</button>
+          <button type="button" className={`${bar.btn} ${bar.opt}`} aria-label={t.studio} title={t.studio}
+            aria-haspopup="dialog" onClick={() => setStudio("studio")}><Icon name="studio" /><span>{t.studio}</span></button>
           <button type="button" className={`${bar.btn} ${bar.opt} ${bar.roleBtn}`} aria-pressed={student} data-student-switch=""
-            title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)}><Icon name="eye" />{t.student}</button>
-          <button type="button" className={`${bar.btn} ${bar.pri}`} aria-haspopup="dialog" onClick={() => setPlanOpen(true)}>
-            <Icon name="plan" />{t.plan}{plan.length > 0 && <b> {plan.length}</b>}
+            aria-label={t.student} title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)}>
+            <Icon name="eye" /><span>{t.student}</span>
           </button>
+          <button type="button" className={`${bar.btn} ${bar.pri}`} aria-haspopup="dialog" onClick={() => setPlanOpen(true)}
+            aria-label={plan.length ? `${t.plan} ${plan.length}` : t.plan} title={t.plan}>
+            <Icon name="plan" /><span>{t.plan}{plan.length > 0 && <b> {plan.length}</b>}</span>
+          </button>
+          <span className={bar.endNarrow}>{replay}</span>
         </span>
-      </div>
-    </header>
+      } />
   );
   const [scale, setScale] = useState(100);
   const newComment = () => {

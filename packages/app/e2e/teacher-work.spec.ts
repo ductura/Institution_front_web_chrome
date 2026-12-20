@@ -51,7 +51,7 @@ manuscript.nodes[0].children = [{ type: "text", marks: [], text }];
 const snapshot = canonicalizeJcs(manuscript);
 const etag = `"${createHash("sha256").update(snapshot).digest("hex")}"`;
 
-async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: readonly unknown[] = []) {
+async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: readonly unknown[] = [], draft = false) {
   let access = initial;
   let studio = { revision: 0, state: "{}", scope: profileBody.journalScope };
   const seen: string[] = [];
@@ -75,7 +75,8 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
       case "/api/v1/profile/interface-locale": return route.fulfill({ json: { locale: null } });
       case "/api/v1/auth/login": return route.fulfill({ contentType: "text/html", body: "<p>Lažni AAI@EduHr</p>" });
       case `/api/v1/live/${documentId}`: return route.fulfill({
-        contentType: "application/json", body: snapshot, headers: { etag },
+        // This fixture opens the historical V1, with a newer signed receipt for V7.
+        contentType: "application/json", body: snapshot, headers: draft ? { etag } : { etag, "ductus-live-state": "submitted" },
       });
       // WEB-2151: the work page also reads the revision requests; none exist for this work.
       case "/api/v1/revision-requests/list": return route.fulfill({ json: { requests: [] } });
@@ -87,7 +88,7 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
         replayFormat: "ductus-evidence-replay-v1", segmentCount: 0, head: null,
         from: 0, next: null, startDocument: null, segments: [], resumeDocuments: {},
       } });
-      case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: workBody });
+      case `/api/v1/teacher/works/${documentId}`: return route.fulfill({ json: draft ? { ...workBody, state: "nije_predano" } : workBody });
       case receiptPath: return route.fulfill({ json: signed });
       case consultationPath: return route.fulfill({ json: { records: [] } });
       // WEB-2158 (#407): Karta podrijetla reads work.origin-composition.get ("nothing-recorded" vector).
@@ -104,7 +105,25 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
   return { seen, allow: () => { access = 200; } };
 }
 
-test("teacher opens the live text, replay, signed receipt and consultations under the same base", async ({ page }) => {
+const draftServer = (page: Page) => fakeServer(page, 200, [], true);
+
+test("draft replay remains available without entering the submitted reader", async ({ page }) => {
+  const { seen } = await draftServer(page);
+  await page.goto(work + "?studio=1");
+  const header = page.locator("header[data-teacher-live]");
+  await expect(header.getByRole("button", { name: "Pisanje", exact: true })).toBeDisabled();
+  await expect(header.getByRole("button", { name: "Čitanje", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[data-teacher-work-links] a[href$="/predaja"], [data-teacher-work-links] a[href$="/pregled"]')).toHaveCount(0);
+  await expect(header).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Studio" })).toHaveCount(0);
+  await expect(page.locator('aside[aria-label="Alati pregleda"]')).toHaveCount(0);
+  await header.getByRole("link", { name: frame.linkReplay, exact: true }).click();
+  await expect(page).toHaveURL(work + "/reprodukcija");
+  await expect(page.getByText(replay.empty)).toBeVisible();
+  expect(seen).toContain("/api/v1/evidence/replay");
+});
+
+test("teacher opens the submitted text, replay, signed receipt and consultations under the same base", async ({ page }) => {
   const { seen } = await fakeServer(page);
   await page.goto(work);
   await expect(page.getByText(text)).toBeVisible();
@@ -113,8 +132,10 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await expect(page.getByRole("link", { name: mentorWorkHr.receipt, exact: true })).toHaveAttribute("href", `${work}/predaja`);
   // Daniel 9. 12.: the replay is linked once, in the N-06 frame's navigation.
   await page.getByRole("navigation", { name: frame.linksLabel }).getByRole("link", { name: frame.linkReplay, exact: true }).click();
-  await expect(page).toHaveURL(`${work}/reprodukcija`);
-  await expect(page.getByText(replay.empty)).toBeVisible();
+  await expect(page).toHaveURL(`${work}/reprodukcija?predano=1`);
+  // V1 must never replay the history of the signed V7 or fall back to live changes.
+  await expect(page.getByText(replay.error)).toBeVisible();
+  expect(seen).not.toContain("/api/v1/evidence/replay");
   await page.getByRole("link", { name: consultationMessages.backToWork }).click();
   await page.getByRole("link", { name: t.receipt.title }).click();
   await expect(page).toHaveURL(`${work}/predaja`);
@@ -423,7 +444,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
   data.nodes[0].children[0].text = text + " " + second;
   const body = canonicalizeJcs(data);
   await page.route("**/api/v1/live/" + documentId, (route) => route.fulfill({
-    contentType: "application/json", body, headers: { etag: '"' + createHash("sha256").update(body).digest("hex") + '"' },
+    contentType: "application/json", body, headers: { "ductus-live-state": "submitted", etag: '"' + createHash("sha256").update(body).digest("hex") + '"' },
   }));
   await page.goto(work);
   await expect(page.getByText(comments.empty)).toBeVisible();
@@ -456,7 +477,7 @@ test("sentence focus returns to the verified paper and a defence question quotes
 });
 
 test("a teacher previews a defence question and receives a student's cited response in the open Studio", async ({ page }) => {
-  await fakeServer(page);
+  await draftServer(page);
   const repeated = text + " " + text;
   const data = JSON.parse(snapshot);
   data.nodes[0].children[0].text = repeated;
@@ -578,10 +599,8 @@ test("Studio hands the verified passage to a native comment draft and waits for 
 });
 
 async function newTeacherWork(page: Page) {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   let published = false;
-  await page.route("**/api/v1/teacher/works/" + documentId, route =>
-    route.fulfill({ json: { ...workBody, state: "nije_predano" } }));
   await page.route("**/api/v1/works/" + documentId + "/versions*", route =>
     route.fulfill({ json: { versions: [], nextBeforeRevision: null } }));
   await page.route("**/api/v1/live/" + documentId, route => published ? route.fallback() : route.fulfill({ status: 204 }));
@@ -962,7 +981,7 @@ test("version picker reads an earlier submission and compares it without changin
     ] } });
   });
   await page.goto(work);
-  await page.getByRole("button", { name: /^Verzija 7/ }).click();
+  await page.getByRole("button", { name: /^Verzija 1.*Potvrda V7/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("button", { name: /^V7\b/ })).toContainText("3 riječi u odlomcima");
   await expect(dialog.getByRole("button", { name: /^V1\b/ })).toContainText("2 riječi u odlomcima");
@@ -1194,7 +1213,7 @@ test("the teacher can read the original and reconnect only the matching local PD
 });
 
 test("the teacher menu replays the focused paragraph and returns to the unsaved reminder", async ({ page }) => {
-  await fakeServer(page);
+  await draftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1244,7 +1263,7 @@ test("the literature matrix imports only sources from the reviewed submission", 
 });
 
 test("Studio retries an offline first read and hydrates a clean frame on reopening", async ({ page }) => {
-  await fakeServer(page);
+  await draftServer(page);
   let offline = true;
   let writes = 0;
   await page.route("**/api/v1/teacher/works/*/studio", (route) => {
@@ -1297,7 +1316,7 @@ test("Studio retries an offline first read and hydrates a clean frame on reopeni
 });
 
 test("a private note survives phone rotation and reload on a proxy-compressed live work", async ({ page }) => {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   // Browsers expose the decoded JSON while a compression proxy can retain the weak tag.
   await page.route("**/api/v1/live/" + documentId, route => route.fulfill({
     contentType: "application/json", body: snapshot, headers: { etag: "W/" + etag },
@@ -1376,7 +1395,7 @@ test("the plan starts with the teacher's instructions and keeps a student's ques
 });
 
 test("the teacher can preview an unsent defence as a student without changing role", async ({ page }) => {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1394,7 +1413,7 @@ test("the teacher can preview an unsent defence as a student without changing ro
 });
 
 test("both sample defence tabs stay separate from the teacher's private question", async ({ page, context }) => {
-  const { seen } = await fakeServer(page);
+  const { seen } = await draftServer(page);
   await page.goto(work);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Studio", exact: true }).click();
@@ -1546,8 +1565,9 @@ test.describe("Touch navigation", () => {
     await expect(jump).toBeInViewport();
     await page.screenshot({path: "test-results/editor-roles/studio-390.jpg", quality: 90, animations: "disabled", caret: "hide"});
     await jump.tap();
-    await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected));
-    await expect(page.getByText(replay.empty)).toBeVisible();
+    await expect(page).toHaveURL(work + "/reprodukcija?iz=studio&odlomak=" + encodeURIComponent(selected) + "&predano=1");
+    await expect(page.getByText(replay.error)).toBeVisible();
+    expect(seen).not.toContain("/api/v1/evidence/replay");
     expect(seen).not.toContain("/api/v1/comments/create");
   });
 });

@@ -18,6 +18,7 @@ Oznake: **isto** = mora izgledati i ponašati se jednako u oba editora; **namjer
 
 | Dio | Putanja | Koristi nastavnik u | Vlasnik izgleda | Oznaka |
 |---|---|---|---|---|
+| Zajedničko zaglavlje i načini rada (WorkspaceHeader, WorkspaceModes) | `src/components/editor/WorkspaceTopBar.tsx` | `host/teacher/n06/LiveShell` | Lab-editor | isto, uz različite ovlasti |
 | Ljuska editora (okvir, ploče, traka, papir) | `packages/app/src/host/editor/shell/` (uklj. `prototype-look.css`, `sample-parts.tsx`), `host/editor/paged/`, `src/components/editor/layout-prefs/` (LeftPanel, PrikazMenu) | okvir rada | Lab-editor | isto |
 | Okvir dijaloga oglednog stila (OglEmpty, OglInfoBox, OglNote, OglScope) | `src/components/editor/ogl-dialog/` | `host/teacher/comments`, `n06`, `peer-review` | Lab-editor | isto |
 | Usporedba predaja i Pregled runde | `src/components/editor/diff/SubmissionComparisonDialogs.tsx` | `teacher/work/RoundButton`, `host/editor/right/MentorCompare` | Editor-nastavnik (ED-DIFF-DIJALOG), javlja Lab-editoru | isto (oba na 400 px kao donji list oglednog rada) |
@@ -51,3 +52,9 @@ Oznake: **isto** = mora izgledati i ponašati se jednako u oba editora; **namjer
 | Reprodukcija verzija | naša stranica sa stvarnim zapisom pisanja, ne interval nad kopijama | ED-OGL-18, otvoreno pitanje 3 |
 | Predaja | samo studentski editor; nastavnik ima poveznicu „Potvrda predaje” na zasebnu stranicu | ED-OGL-18 |
 | Plan dorade | isti okvir; nastavnik ima kartice komentara koje se mogu uređivati | ED-OGL-18 |
+
+## Nacrt i predana verzija (12A i 12B, 20. 12. 2026.)
+
+Dok se piše, Mentor otvara komentare. Nastavnik čita nacrt u istom okviru i može komentirati bez otvaranja studentske sesije pisanja. Privatni alati nastavnika ostaju dostupni na zahtjev. Povratak iz reprodukcije čuva položaj odlomka.
+
+Studentski pretpregled traži učitanu verziju iz potvrde predaje. Nastavnički pregled predaje traži status predaje, potpisanu potvrdu i prepoznatu predanu verziju. Starija predaja ima vlastitu oznaku verzije. Nakon povratka na doradu ranija potvrda ne pretvara novi nacrt u predaju.

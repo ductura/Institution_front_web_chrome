@@ -129,3 +129,27 @@ test("MK-16: a slot is confirmed by keyboard, and the page records the server's 
   await expect(main(page).getByText(/potvrđen/i).first()).toBeVisible();
   await axe(page, info, "termin-potvrden");
 });
+
+test("MK-16: a live draft keeps replay and a way out of student preview across phone rotation", async ({ page }) => {
+  await teacher(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const path = `/aplikacija/nastavnik/rad/${DOKUMENT_T1}`;
+  await page.goto(path);
+  const bar = page.locator("header[data-teacher-live][data-one-bar]");
+  const preview = bar.getByRole("button", { name: "Student", exact: true });
+  const replay = bar.getByRole("link", { name: "Reprodukcija" });
+  await preview.click();
+  await expect(preview).toHaveAttribute("aria-pressed", "true");
+  for (const width of [641, 640, 390, 380, 320, 844]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
+    for (const control of [preview, replay, bar.getByRole("button", { name: "Studio" }), bar.getByRole("button", { name: /^Plan dorade/ })]) {
+      await expect(control).toBeInViewport({ ratio: 0.99 });
+    }
+    await expect(replay).toHaveAttribute("href", new RegExp(`${DOKUMENT_T1}/reprodukcija`));
+  }
+  await page.setViewportSize({ width: 320, height: 568 });
+  await preview.click();
+  await expect(preview).toHaveAttribute("aria-pressed", "false");
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.locator('[contenteditable="true"]')).toHaveCount(0);
+});

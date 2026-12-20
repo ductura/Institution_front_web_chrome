@@ -16,7 +16,7 @@ import { saveStateBox, saveStateHr as t, saveStateRows } from "./save-state-view
 import type { SaveStateShown } from "./save-state-store";
 
 /** The top bar's "Mentor" switch (ED-MENTOR-POGLED): the mentor's view on this same page, offered while it can be used. */
-export const MENTOR_SWITCH = "button[data-mentor-switch]:not(:disabled)";
+export const MENTOR_SWITCH = "button[data-mentor-switch][aria-pressed]:not(:disabled)";
 
 function mentorSwitchShown(): boolean {
   return typeof document !== "undefined" && document.querySelector(MENTOR_SWITCH) !== null;

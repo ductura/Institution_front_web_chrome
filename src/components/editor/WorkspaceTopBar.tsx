@@ -12,7 +12,7 @@ import type { SheetTheme } from "../../lib/ui/sheet-theme";
 import { setSheetTheme, useSheetTheme } from "../shell/useSheetTheme";
 import { requestSubmitDialog } from "./commands/submit-dialog-event";
 import { activeWorkMode, WORK_EXPERIENCE_MODES } from "./experience/work-experience";
-import { mentorViewHr, setMentorView, toggleMentorView, useMentorView } from "./experience/mentor-view";
+import { mentorViewHr, setMentorView, toggleMentorView, useMentorPreviewAvailable, useMentorView } from "./experience/mentor-view";
 import { requestPanel } from "./layout-prefs/open-panel";
 import { useSaveChip, type SaveChip } from "./save-chip";
 import { SaveStateDialog } from "./save-state/SaveStateDialog";
@@ -124,6 +124,60 @@ const MODES = { label: "Način rada", write: WORK_EXPERIENCE_MODES[0].label, rea
 
 const OFFLINE_NOTE = "radni-prostor-bez-mreze";
 
+/** Render the same three modes for readers and writers. The reader cannot enter writing mode. */
+export function WorkspaceModes({ readOnly, inert = false, inertReason, before = null, end }: {
+  readOnly: boolean; inert?: boolean; inertReason?: string | undefined; before?: number | null; end: ReactNode;
+}) {
+  const reading = useContext(ReadingSlot);
+  const review = useContext(ReviewSlot);
+  const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
+  return (<>
+    <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+      disabled={inert || readOnly} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); (review?.resume ?? (() => reading?.change(false)))(); }} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
+    <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+      disabled={inert || (!reading && !readOnly)} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); if (readOnly) review?.resume(); else reading?.change(true); }} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
+    {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
+    <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
+      disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { setMentorView(false); reading?.change(false); requestPanel("review"); }}
+      aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
+      title={inert && inertReason ? inertReason : before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
+      <Icon name="check" />{MODES.check}
+    </button>
+    {/* Daniel 20. 12.: "Reprodukcija" (not in the sample) sits with the modes, beside Provjera; below 761 px it stays at the end. */}
+    {end === null ? null : <span className={styles.tabEnd}>{end}</span>}
+  </>);
+}
+
+/** Shared layout for both roles. Each host supplies only actions it can perform. */
+export function WorkspaceHeader({
+  title, subtitle, context, dueAt, now, backHref, backLabel, barLabel, tabs, tabsLabel, actions, teacherLive,
+}: {
+  title: string | null; subtitle?: string | null; context?: string | null; dueAt?: string | null; now?: number | undefined;
+  backHref: string; backLabel: string; barLabel: string; tabs: ReactNode; tabsLabel: string; actions: ReactNode; teacherLive?: boolean;
+}) {
+  const center = useContext(TopBarCenterSlot);
+  return (
+    <header className={`${styles.bar} ${styles.one}`} aria-label={barLabel} data-one-bar="" data-teacher-live={teacherLive ? "" : undefined}>
+      <span className={styles.lead}>
+        <a className={`${styles.mark} ${styles.brand}`} href={backHref} title={backLabel} aria-label={`Ductura: ${backLabel.replace("← ", "")}`}>
+          <DucturaMark className={styles.markIcon} />
+          <span className={styles.wordmark} aria-hidden="true">Ductura</span>
+        </a>
+        <span className={styles.named}>
+          <span className={styles.titleRow}>
+            {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}
+            <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
+          </span>
+          {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
+        </span>
+      </span>
+      <div className={styles.center}>{center}</div>
+      <nav className={styles.tabs} aria-label={tabsLabel}>{tabs}</nav>
+      <div className={styles.group}>{actions}</div>
+    </header>
+  );
+}
+
 /**
  * The top bar as it renders for one network state and sheet theme (VIZ-E1,
  * prototype `.top`, INVENTAR-editor §1.2): the mark "Ductura" (it leads to
@@ -157,43 +211,15 @@ export function WorkspaceTopBarView({
   const tools = useContext(TopBarToolsSlot);
   const end = useContext(TopBarEndSlot);
   const center = useContext(TopBarCenterSlot);
-  const reading = useContext(ReadingSlot);
-  const review = useContext(ReviewSlot);
+  const previewAvailable = useMentorPreviewAvailable();
   const mentorOn = useMentorView();
-  const mode = activeWorkMode(readOnly ? !review?.active : reading?.active === true, review?.active === true);
   if (center !== null) {
     return (
-      <header className={`${styles.bar} ${styles.one}`} aria-label={t.workspace.barLabel} data-one-bar="">
-        <span className={styles.lead}>
-          <a className={`${styles.mark} ${styles.brand}`} href={appHref(base, "/student/moji-zadaci")} title={t.workspace.backToAssignments} aria-label={`Ductura: ${t.workspace.backToAssignments.replace("← ", "")}`}>
-            <DucturaMark className={styles.markIcon} />
-            <span className={styles.wordmark} aria-hidden="true">Ductura</span>
-          </a>
-          <span className={styles.named}>
-            <span className={styles.titleRow}>
-              {/* No save dot beside the title (Daniel 12. 12.): the status line at the foot says how the work is saved. */}
-              <span className={styles.title} title={[title, context].filter(Boolean).join(", ") || undefined}>{title ?? t.workspace.title}</span>
-            </span>
-            {dueAt ? <DueLine iso={dueAt} now={now} /> : subtitle ? <span className={styles.meta} title={subtitle}><Deadline text={subtitle} /></span> : null}
-          </span>
-        </span>
-        <div className={styles.center}>{center}</div>
-        <nav className={styles.tabs} aria-label={MODES.label}>
-          <button type="button" className={mode === "write" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || readOnly} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); (review?.resume ?? (() => reading?.change(false)))(); }} aria-current={mode === "write" ? "page" : undefined}><Icon name="pen" />{MODES.write}</button>
-          <button type="button" className={mode === "read" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert || (!reading && !readOnly)} title={inert ? inertReason : undefined} onClick={() => { setMentorView(false); if (readOnly) review?.resume(); else reading?.change(true); }} aria-current={mode === "read" ? "page" : undefined}><Icon name="book" />{MODES.read}</button>
-          {/* Package: no visible badge; the count of what is left before the submission is in the tab's name and title. */}
-          <button type="button" className={mode === "check" ? `${styles.tab} ${styles.tabOn}` : styles.tab}
-            disabled={inert} aria-current={mode === "check" ? "page" : undefined} onClick={() => { setMentorView(false); reading?.change(false); requestPanel("review"); }}
-            aria-label={before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}
-            title={inert && inertReason ? inertReason : before !== null && before > 0 ? `${MODES.check}: ${beforeCountText(before)}` : undefined}>
-            <Icon name="check" />{MODES.check}
-          </button>
-          {/* Daniel 20. 12.: "Reprodukcija" (not in the sample) sits with the modes, beside Provjera; below 761 px it stays at the end. */}
-          {end === null ? null : <span className={styles.tabEnd}>{end}</span>}
-        </nav>
-        <div className={styles.group}>
+      <WorkspaceHeader title={title} subtitle={subtitle} context={context} dueAt={dueAt} now={now}
+        backHref={appHref(base, "/student/moji-zadaci")} backLabel={t.workspace.backToAssignments}
+        barLabel={t.workspace.barLabel} tabsLabel={MODES.label}
+        tabs={<WorkspaceModes readOnly={readOnly} inert={inert} inertReason={inertReason} before={before} end={end} />}
+        actions={<>
           {/* STUD-1 (phone, up to 640 px, the student package's `.top`): the save state is a cloud, the title is in the paper. */}
           {/* ED-OGL-6 §12: with a live status bar it is the sample's `saveState` button that opens "Spremanje". */}
           {saved === null ? null : onSaveState ? (
@@ -216,15 +242,15 @@ export function WorkspaceTopBarView({
               : <span className={styles.savedChip} role="img" data-save={saved.dot} title={saved.text} aria-label={saved.text}><Icon name="cloud" /><span aria-hidden="true">{saved.text.startsWith("Spremljeno") ? "Spremljeno" : saved.text}</span></span>}
             <i className={styles.rule} aria-hidden="true" />
             {/* Package: no Fokus in the top bar; the toolbar's own Fokus tool (and the palette) carries it. */}
-            {/* Package `.role` (ED-MENTOR-POGLED): the sample's role switch on this same page; a second click returns to writing. */}
-            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`} title={inert && inertReason ? inertReason : mentorOn ? mentorViewHr.on : mentorViewHr.off}
-              aria-pressed={mentorOn} data-mentor-switch="" disabled={inert || readOnly}
-              onClick={toggleMentorView}><Icon name="eye" />{MODES.mentor}</button>
+            <button type="button" className={`${styles.btn} ${styles.opt} ${styles.roleBtn}`}
+              title={inert && inertReason ? inertReason : !readOnly ? mentorViewHr.comments : mentorOn ? mentorViewHr.on : mentorViewHr.off}
+              aria-label={MODES.mentor} aria-pressed={readOnly && previewAvailable ? mentorOn : undefined} data-mentor-switch="" disabled={inert || (readOnly && !previewAvailable)}
+              onClick={readOnly ? toggleMentorView : () => requestPanel("comments")}><Icon name="eye" />{readOnly ? <span>{MODES.mentor}</span> : MODES.mentor}</button>
             <WorkSubmitEntryView assignmentId={assignmentId} base={base} readOnly={readOnly} inert={inert} inertReason={inertReason} online={online} before={before} name={MODES.submit} onTab />
             {end === null ? null : <span className={styles.endNarrow}>{end}</span>}
           </span>
-        </div>
-      </header>
+        </>}
+      />
     );
   }
   return (

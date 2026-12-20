@@ -15,25 +15,34 @@
 .live :global(article.sheet) :global([data-teacher-work-links]) {
   margin: 8px 0 0; padding-top: 10px; border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.12)); font-size: 13px;
 }
-/* The student's bar drops its save chip below 1050 px; the teacher keeps the draft's live state in view, text only on a phone. */
-@media (max-width: 1050px) {
-  .live .stamp.stamp.stamp { display: inline-flex; }
-}
+/* Keep the live state in the shared save slot. Unlike a student, the teacher
+   needs to be able to leave student preview even after rotating the phone. */
 @media (max-width: 640px) {
-  .live .stamp :global(svg) { display: none; }
-  .live .stamp { padding-inline: 2px; font-size: 12px; }
-  /* The teacher's bar carries the live stamp and Plan dorade too: the mark alone stands for Ductura, so all fits in 400 px. */
-  .live .wordmark.wordmark.wordmark { display: none; }
+  .live header[data-teacher-live] .stamp { display: inline-flex; padding-inline: 2px; font-size: 12px; }
+  .live .stamp > svg { display: none; }
+  .live header[data-teacher-live] button[data-student-switch] { display: inline-flex; }
+}
+@media (max-width: 380px) {
+  .live .stamp { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
 }
 
-.live a.replay {
-  align-self: center; height: 36px; gap: 7px; padding: 0 12px; border-radius: 9px;
-  color: var(--ink); background: color-mix(in srgb, currentColor 6%, transparent);
-  font: 520 .875rem/1.3 "Ductura UI", sans-serif; text-decoration: none;
+/* The desktop replay uses the shared tab style. On phones the same link
+   moves to the actions row. Accessible names stay on the controls. */
+@media (max-width: 760px) {
+  .live a.replay {
+    display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+    border-radius: 9px; color: var(--accent); background: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  .live a.replay svg { width: 18px; height: 18px; }
+  .live a.replay > span { display: none; }
 }
-.live a.replay svg { width: 18px; height: 18px; color: var(--accent); }
-.live a.replay:hover { background: color-mix(in srgb, currentColor 11%, transparent); }
-@media (any-pointer: coarse) { .live a.replay { height: 44px; } }
+@media (max-width: 920px) {
+  .live header[data-teacher-live] :is(button[aria-haspopup="dialog"], button[data-student-switch]) {
+    box-sizing: border-box; min-width: 44px; min-height: 44px; padding-inline: 0;
+  }
+  .live header[data-teacher-live] button[aria-haspopup="dialog"] > span { display: none; }
+  .live header[data-teacher-live] button[aria-haspopup="dialog"] > svg { display: block; margin: 0; }
+}
 
 /* Size by available space between the panel toggles, including custom panel widths. */
 .readingTools, .zoom { display: flex; align-items: center; }
@@ -54,10 +63,4 @@
 @container (max-width: 335px) {
   .readingTools .zoom { display: none; }
   .readingTools select { display: block; padding: 0; font-size: 16px; }
-}
-
-@media (max-width: 380px) {
-  .live header[data-teacher-live]:has(> div:empty) { column-gap: 2px; padding-inline-end: 4px; }
-  .live header[data-teacher-live] button[aria-haspopup="dialog"] { padding-inline: 6px; font-size: .82rem; }
-  .live header[data-teacher-live] button[aria-haspopup="dialog"] > svg { display: none; }
 }

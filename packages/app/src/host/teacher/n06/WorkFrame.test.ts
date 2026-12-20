@@ -43,7 +43,7 @@ async function show(dueAt: string | null, state: Facts["state"] = "nije_predano"
       h(HostContext.Provider, { value: { base: "" } as never },
         h(WorkFrame, { ...(edition === undefined ? {} : { readable: true, studioEdition: edition,
           shownSubmission: typeof edition === "number" ? { revision: edition, paragraphWords: 20 } : undefined }),
-          liveSubmitted: !!resumeReturnedWork, resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
+          liveSubmitted: !!resumeReturnedWork || typeof edition === "number", resumeReturnedWork, documentId: "d1", gaps: [], text: h("p", null, "tekst"), aside: h("p", null, "bočno"), below })),
     );
   });
   return el;
@@ -95,6 +95,17 @@ describe("WorkFrame after a revision change (F4-NAS-R16)", () => {
     await act(async () => { frame.onChanged!(); });
     expect(resume).toHaveBeenCalledExactlyOnceWith(2);
   });
+  it("drops the submitted overview while waiting for the returned draft", async () => {
+    HTMLDialogElement.prototype.close ??= function () { this.removeAttribute("open"); };
+    const resume = vi.fn();
+    const view = await show(null, "predano", null, resume, 3);
+    expect(view.querySelector('[aria-label="Pregled predanog rada"]')).not.toBeNull();
+    frame.facts = { ...facts, revisionDue: { round: 2, dueAt: null } };
+    await act(async () => { frame.onChanged!(); });
+    expect(resume).toHaveBeenCalledExactlyOnceWith(2);
+    expect(view.querySelector("[data-work-pending]")).not.toBeNull();
+    expect(view.querySelector('[data-teacher-live], aside[aria-label="Alati pregleda"], [aria-label="Pregled predanog rada"]')).toBeNull();
+  });
   it("re-reads the facts and shows the new deadline in the sequence without a reload", async () => {
     frame.reads = 0;
     const view = await show(null, "predano");
@@ -135,10 +146,21 @@ it.each([3, 2, "live"] as const)("shows submitted tools only on the receipt edit
   const view = await show(null, "predano", null, undefined, edition);
   const overview = view.querySelector('[aria-label="Pregled predanog rada"]');
   expect(!!overview).toBe(edition === 3);
+  const review = view.querySelector('aside[aria-label="Alati pregleda"]');
+  expect(!!review).toBe(edition !== "live");
+  if (edition === 2) expect(view.textContent).toContain("Potvrda V3");
   const replay = view.querySelector(`nav[aria-label="${text.linksLabel}"] a[href*="/reprodukcija"]`);
   expect(replay?.getAttribute("href")).toBe("/nastavnik/rad/d1/reprodukcija" +
     (edition === "live" ? "" : "?predano=" + edition));
   if (edition === 3) expect(overview?.querySelector('a[href$="/reprodukcija?iz=submitted"]')).not.toBeNull();
+});
+
+it.each(["ceka", "predano", "nakon_roka"] as const)("keeps %s without a receipt out of the submitted reader", async state => {
+  const view = await show(null, state);
+  expect(view.querySelector("[data-work-pending]")).not.toBeNull();
+  expect(view.querySelector('aside[aria-label="Alati pregleda"], [aria-label="Pregled predanog rada"]')).toBeNull();
+  expect(view.querySelector('[data-teacher-live]')).toBeNull();
+  expect(view.textContent).toContain("tekst");
 });
 
 it.each(["nije_predano", "predano"] as const)("keeps the shared Ductura mark in the %s header", async (state) => {

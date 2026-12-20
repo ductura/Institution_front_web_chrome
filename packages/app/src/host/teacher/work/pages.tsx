@@ -245,6 +245,7 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
   const revision = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
   const placed = stopped || comments.outcome?.kind !== "ok" ? [] : placeThreads(view.document, comments.outcome.threads);
   const gaps = !stopped && summary.outcome?.kind === "ok" ? summary.outcome.summary.gaps.items : [];
+  const showingSubmission = view.submitted && revision !== null && !view.awaitingPublication;
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // The status bar includes headings. Submission rows only count the body, as in the Studio reader.
   // Use only the verified bytes on the page. A receipt can predate the current draft.
@@ -315,15 +316,17 @@ function LiveWork({ documentId, workHref, session }: { documentId: string; workH
                   onRange={(range) => setDraft(anchorForSelection(document, range.nodeId, range.start, range.end))} />} />
             </>}
           {!stopped && <ul data-teacher-work-links="" className={linkStyles.links}>
-            <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
-            <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+            {showingSubmission && <>
+              <li><a href={`${workHref}${VIEWS.review.suffix}`}>{reviewMessages.entry}<LinkArrow /></a></li>
+              <li><a href={receiptHref}>{VIEWS.receipt.title}<LinkArrow /></a></li>
+            </>}
             {/* Daniel 9. 12.: the replay and the consultations are linked once, in the head. */}
             <N11Entry onVersions={setVersions} port={n11Port} documentId={documentId} href={`${workHref}${VIEWS.comparison.suffix}`} />
           </ul>}
         </>}
         aside={<>
           {!stopped && <>
-            <ReadOnlyMentor documentId={documentId} role="teacher" receiptHref={receiptHref} />
+            <ReadOnlyMentor documentId={documentId} role="teacher" {...(showingSubmission ? { receiptHref } : {})} />
             {/* ED-CIJELI D10/D89/D27 (mentor3.js): the teacher's Etape and Poruke, with the deadline edit while the work is open. */}
             <RoundButton documentId={documentId} replayHref={`${workHref}${VIEWS.replay.suffix}`}
               threads={comments.outcome?.kind === "ok" ? comments.outcome.threads : null}

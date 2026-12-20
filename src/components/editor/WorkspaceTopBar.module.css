@@ -284,11 +284,12 @@
   .one .rule { display: none; }
 }
 
-/* On the phone the mentor's view is in Prikaz (ED-MENTOR-POGLED). Keep the labelled
-   button at tablet widths, where the slot is collapsed. */
+/* Draft comments are in Prikaz on phones. A submitted snapshot has no writing
+   toolbar, so keep its preview button accessible beside replay. */
 @media (max-width: 640px) {
   .bar.one:has(> .center:empty) { column-gap: 2px; }
   .one .acts .roleBtn { display: none; }
+  .one .acts .roleBtn[data-mentor-switch][aria-pressed] { display: inline-flex; min-width: 44px; min-height: 44px; justify-content: center; }
   .one .acts .pri > svg { margin-right: 6px; }
   .one .group, .one .acts { gap: 5px; }
 }
