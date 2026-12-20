@@ -1,1 +1,1 @@
-export { searchMessages, SHORTCUTS, type Shortcut } from "./messages.hr";
+export { searchMessages, SHORTCUTS } from "./messages.hr";

@@ -306,7 +306,7 @@ export const searchMessages = {
   helpNote: "Prečaci ne rade dok pišete u polju za unos.",
 } as const;
 
-export type Shortcut = { label: string; keys: readonly string[] };
+type Shortcut = { label: string; keys: readonly string[] };
 
 /** The shortcuts in the order the help lists them; the same keys `keyAction` (model.ts) takes. */
 export const SHORTCUTS: readonly Shortcut[] = [
