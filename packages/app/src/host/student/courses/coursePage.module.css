@@ -120,3 +120,9 @@
   .studentWeeks :is(li, h3) { min-width: 0; }
 
 }
+
+/* Fit all seven days inside the deadline field, including narrow task rows. */
+.requestField [role="dialog"]:has([role="grid"]) { inline-size: min(100%, 20rem); box-sizing: border-box; }
+.requestField [role="grid"] { table-layout: fixed; width: 100%; }
+.requestField [role="grid"] :is(td, th) { padding-inline: 0; }
+.requestField [role="grid"] button[data-day] { width: 100%; min-width: 0; padding-inline: 0; }
