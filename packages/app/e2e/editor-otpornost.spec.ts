@@ -148,6 +148,32 @@ async function freshBrowser(context: BrowserContext, server: Server) {
 test.use({ viewport: { width: 1440, height: 900 } });
 test.setTimeout(120_000);
 
+// Read the isolated test context's local snapshot independently of the save indicator.
+async function localCopies(marker: string) {
+  let total = 0;
+  for (const { name } of await indexedDB.databases()) {
+    if (!name) continue;
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      request.onupgradeneeded = () => request.transaction?.abort();
+    });
+    try {
+      if (!db.objectStoreNames.contains("snapshots")) continue;
+      const rows = await new Promise<{ document: unknown }[]>((resolve, reject) => {
+        const request = db.transaction("snapshots", "readonly").objectStore("snapshots").getAll();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      for (const row of rows) total += JSON.stringify(row.document).split(marker).length - 1;
+    } finally {
+      db.close();
+    }
+  }
+  return total;
+}
+
 for (const width of [390, 1440]) {
   test(`lost receipt at ${width}px: retry the accepted transaction and reopen one copy`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
@@ -159,7 +185,10 @@ for (const width of [390, 1440]) {
     const editor = await open(page);
     await typeAtEnd(page, sentence);
     await expect.poll(() => loss.id, { timeout: 30_000 }).toBeTruthy();
-    await expect(chip(page)).toContainText("Izvan mreže", { timeout: 15_000 });
+    // An interrupted in-flight send can report ERROR after the offline event.
+    await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+    await expect(chip(page)).toContainText(/^(Greška|Izvan mreže)/, { timeout: 15_000 });
+    expect(await page.evaluate(localCopies, sentence)).toBe(1);
     await expect(chip(page)).not.toContainText("Spremljeno na poslužitelju");
     if (width === 390) {
       await page.setViewportSize({ width: 844, height: 390 });
