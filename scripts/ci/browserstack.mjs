@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { checkReplay, loadReplay } from './browserstack-replay.mjs';
+import { checkTeacher } from './browserstack-teacher.mjs';
 import { checkNotifications } from './browserstack-notifications.mjs';
 import { checkEditor } from './browserstack-editor.mjs';
 import { exercise } from './browserstack-scenario.mjs';
@@ -12,7 +13,10 @@ const phone = process.argv[2];
 const replayOnly = process.env.REPLAY_ONLY === 'true';
 const editorOnly = process.env.EDITOR_ONLY === 'true';
 const notificationsOnly = process.env.NOTIFICATIONS_ONLY === 'true';
-const offline = notificationsOnly || replayOnly || editorOnly;
+const teacherOnly = process.env.TEACHER_ONLY === 'true';
+if (teacherOnly && (phone !== 'iphone' || notificationsOnly || replayOnly || editorOnly || process.env.STAGING_URL))
+  throw new Error('Expected isolated teacher iPhone run');
+const offline = teacherOnly || notificationsOnly || replayOnly || editorOnly;
 if (notificationsOnly && (phone !== 'iphone' || replayOnly || editorOnly)) throw new Error('Expected dedicated iPhone run');
 if (editorOnly && replayOnly) throw new Error('Editor requires a dedicated run');
 if (replayOnly && phone !== 'iphone') throw new Error('Replay requires iphone');
@@ -332,8 +336,8 @@ try {
     ...(phone === 'iphone' ? { 'appium:nativeWebTap': true } : {}),
     'bstack:options': {
       deviceName, osVersion, realMobile: 'true', deviceOrientation: 'portrait',
-      projectName: 'Ductura', buildName: (notificationsOnly ? 'Notifications ' : editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
-      sessionName: notificationsOnly ? 'Student notifications iPhone' : editorOnly ? 'Student editor ' + deviceName : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
+      projectName: 'Ductura', buildName: (teacherOnly ? 'Teacher ' : notificationsOnly ? 'Notifications ' : editorOnly ? 'Editor ' : replayOnly ? 'Replay ' : 'Staging ') + GITHUB_RUN_ID + '-' + GITHUB_RUN_ATTEMPT,
+      sessionName: teacherOnly ? 'Teacher announcement iPhone' : notificationsOnly ? 'Student notifications iPhone' : editorOnly ? 'Student editor ' + deviceName : replayOnly ? 'Session replay iPhone' : 'Sample work ' + phone, video: true,
     },
   } } });
   if (!result.sessionId) throw new Error('Missing session');
@@ -348,7 +352,15 @@ try {
     await command('/url', { url: 'https://example.com/' });
     const mark = step => { stage = step; };
     await loadReplay(execute, step => mark(editorOnly ? step.replace('replay', 'editor') : step));
-    if (notificationsOnly) {
+    if (teacherOnly) {
+      await checkTeacher({ ...actions, execute, until,
+        enter: async (selector, text) => {
+          await actions.tap(selector);
+          await until(() => execute('return document.activeElement === document.querySelector(arguments[0])', selector));
+          await command(await element(selector) + '/value', { text, value: [...text] });
+        },
+      });
+    } else if (notificationsOnly) {
       await checkNotifications({ ...actions, execute, until });
     } else if (editorOnly) {
       if (phone === 'samsung') await execute(`
