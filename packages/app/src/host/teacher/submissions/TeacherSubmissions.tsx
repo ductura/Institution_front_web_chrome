@@ -28,6 +28,7 @@ import ObjavaBar from "./objava/ObjavaBar";
 import { objavaMessages } from "./objava/messages.hr";
 import { stateOf } from "./objava/model";
 import type { ObjavaPort } from "./objava/port";
+import { useRegion } from "../../settings/region/use-region";
 
 /**
  * The submissions of one assignment in its detail (WEB-1502; M7.2): student, revision, time and the
@@ -57,6 +58,7 @@ export default function TeacherSubmissions(props: TeacherSubmissionsProps) {
 function SubmissionsForAssignment(
   { port, assignmentId, names = {}, history, workHref, onSignedOut, skupno, objava }: TeacherSubmissionsProps,
 ) {
+  const region = useRegion("hr");
   const [list, setList] = useState<ListState>(null);
   const [attempt, setAttempt] = useState(0);
   const [openPanel, setPanel] = useState<VersionPanel>(null);
@@ -117,7 +119,7 @@ function SubmissionsForAssignment(
             <TaskCardList label={text.caption}>
               {visible.map((row) => (
                 <SubmissionCard key={`${row.studentId}:${row.revision}`} row={row} student={nameOf(row)} opening={opening}
-                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId)}
+                  state={objava === undefined ? undefined : stateOf(dates, subjects.find((s) => s.key === row.studentId)?.documentId ?? row.documentId, region)}
                   select={skupno === undefined ? undefined : <SelectOne subject={subjects.find((s) => s.key === row.studentId)!} selection={selection} onChange={(key) => choose(toggle(selection, key))} />}
                   workHref={row.documentId === null || workHref === undefined ? undefined : workHref(row.documentId)}
                   onOpen={() => void open(row)} onHistory={history === undefined ? undefined : () => setShown({ assignmentId, row })} />

@@ -7,6 +7,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { objectionHr as t } from "./messages.hr";
 import { ObjectionPanel } from "./ObjectionPanel";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const P1 = "00000000-0000-4000-8000-0000000000a1";
@@ -42,7 +50,7 @@ describe("ObjectionPanel", () => {
   it("while the period is open it shows the date, the state in words and a form; the objection is added only after the server answers", async () => {
     const call = client(ok({ window: OPEN, objections: [] }), ({ body }) => ok({ objection: row({ ...(body as object), criterionId: (body as { criterionId: string | null }).criterionId }) }, 201));
     const { host } = await mount(call);
-    expect(host.querySelector("[data-testid=objection-window]")?.textContent).toMatch(/Prigovor možete uložiti do 20\. prosinca 2026\. u 23:59\./);
+    expect(host.querySelector("[data-testid=objection-window]")?.textContent).toMatch(/Prigovor možete uložiti do 20\.12\.2026\. u 23:59\./);
     expect(host.querySelector("[data-testid=objection-none]")?.textContent).toBe(t.none);
     expect(send()?.disabled).toBe(true);
     await type(host.querySelector("textarea")!, "Ne slažem se s razinom.");
@@ -68,7 +76,7 @@ describe("ObjectionPanel", () => {
 
   it("after the period there is no form and no button, only the explanation; a 409 not_open turns an open card into it", async () => {
     const closed = await mount(client(ok({ window: { ...OPEN, open: false }, objections: [row()] })));
-    expect(closed.host.querySelector("[data-testid=objection-closed]")?.textContent).toMatch(/Rok za prigovor istekao je 20\. prosinca 2026\./);
+    expect(closed.host.querySelector("[data-testid=objection-closed]")?.textContent).toMatch(/Rok za prigovor istekao je 20\.12\.2026\./);
     expect(closed.host.querySelector("form")).toBeNull();
     expect(send()).toBeUndefined();
     expect(closed.host.querySelector("[data-testid=objection-item]")).not.toBeNull();
