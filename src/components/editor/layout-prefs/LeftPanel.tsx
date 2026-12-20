@@ -11,6 +11,7 @@ import { editorPanelLayoutsHr as t, messagesHr } from "@/lib/i18n/messages.hr";
 
 import { assistHr } from "../../../../packages/app/src/host/editor/assist/messages.hr";
 import { filterHeadings } from "../../../../packages/app/src/host/editor/assist/jump";
+import { bibliographyLinkLabel } from "../../../../packages/app/src/host/editor/toc/messages.hr";
 import { CopyTocButton } from "../../../../packages/app/src/host/editor/toc/CopyTocButton";
 import { outlineOnly, setOutlineOnly, watchOutlineOnly } from "../../../../packages/app/src/host/editor/shell/outline-only";
 import { requestChapterMenu, startWizardEvent } from "../../../../packages/app/src/host/editor/left/chapter-menu-event";
@@ -142,6 +143,8 @@ export type LeftSections = Partial<Record<"requirements" | "figures" | "stash" |
   /** ED-CIJELI (prototype rail.js `titleRow`, `.rtitle`): the work's name over the chapters when the text has no level 1
    *  heading of its own (the chapters are level 2 and the title is the assignment's, EDF-3); it goes to the top of the sheet. */
   workTitle?: string | null;
+  /** A verified read-only manuscript supplies its own headings without mounting a writing session. */
+  reader?: { headings: NumberedHeading[]; jump: (id: string | null) => void };
   /** Screen-only manuscript metadata, independent of the optional institution card. */
   workAuthor?: string | null;
   workKind?: string;
@@ -227,7 +230,9 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   onJump: () => void;
 }) {
   const editor = useWorkspaceEditor();
-  const data = useEditorRead(editor, outlineOf, NO_OUTLINE);
+  const written = useEditorRead(editor, outlineOf, NO_OUTLINE);
+  const reader = editor ? undefined : sections.reader;
+  const data: Outline = reader ? { headings: reader.headings, current: undefined } : written;
   const targets = useChapterTargets(editor !== null);
   // STUD-2: the find row and the (?) only where a host can open them (not in a read-only view).
   const canFind = useDialogOffered("palette");
@@ -253,7 +258,12 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   // ED-PROTO-JEDNAKO (L4): "Traži naslov" filters the rows of the list; "Samo naslovi" is the shell's one switch (outline-only.ts).
   const [query, setQuery] = useState("");
   const outlineOn = useSyncExternalStore(watchOutlineOnly, outlineOnly, () => false);
+  const jumpReader = (id: string | null) => {
+    onJump();
+    requestAnimationFrame(() => reader?.jump(id));
+  };
   const go = (heading: NumberedHeading) => {
+    if (reader) return jumpReader(heading.id);
     if (!editor || editor.isDestroyed) return;
     const pos = heading.id ? blockPosition(editor.state.doc, heading.id) : heading.pos;
     if (pos === null) return;
@@ -336,7 +346,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
   const topName = (titles[0]?.title ?? "").trim() || workTitle;
   const toTop = () => (titles[0] ? go(titles[0]) : goTop());
   const railHead = <>
-    <div className="outline__head"><h2>{editor
+    <div className="outline__head"><h2>{editor || reader
       ? <Button tone="quiet" className="outline__top" title={leftHr.tools.toTop(topName)} onClick={toTop}>{t.structureHeading}</Button>
       : t.structureHeading}</h2>
       {sections.railTools && <Button tone="quiet" className="outline__mini" data-head-icon="find" aria-pressed={showFind}
@@ -363,6 +373,7 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
     {showFind && sections.railTools?.({ query, onQuery: setQuery })}
   </>;
   const goTop = () => {
+    if (reader) return jumpReader(null);
     if (!editor || editor.isDestroyed) return;
     editor.chain().setTextSelection(1).run();
     const sheet = editor.view.dom.closest("article") ?? editor.view.dom;
@@ -436,14 +447,14 @@ export function LeftPanel({ layout, sections = {}, settings, onJump, onLayout, r
             ? <span className="rchip" aria-hidden="true" data-row-chip="">{barPercent(words ?? 0, target, longest)}%</span> : null}
           {heading.id && row.status && <span className="rst">{sections.chapterMarks?.(heading.id, words ?? 0, { status: true, flags: false })}</span>}
           {more(heading)}
-          {row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
+          {!reader && row.bar && heading.level === 2 && <RowBar heading={heading} words={wordsByPosition.get(heading.pos) ?? 0}
             goal={heading.id ? targets.get(heading.id) : undefined} longest={longest} />}
         </li>;
         })}
       </ol>}
     {data.headings.length > 0 && !data.headings.some(({ level }) => level === 2) && noHeads}
     {editor && hasLiterature && !searching && <Button tone="quiet" className="rtool" data-rail-row="literature" onClick={toLiterature}>
-      <span>{leftHr.tools.literature}</span>
+      <span>{bibliographyLinkLabel(data.headings)}</span>
     </Button>}
   </>;
   const outline = <nav aria-label={messagesHr.outline.label}>{railHead}{list}</nav>;

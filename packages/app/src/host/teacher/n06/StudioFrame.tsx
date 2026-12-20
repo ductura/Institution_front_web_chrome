@@ -1,5 +1,7 @@
 "use client";
 
+import { DucturaMark } from "@ductura/ui";
+
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
 import { ReviewTextProvider } from "../comments/CommentChange";
 import SubmittedOverview from "../../submitted/SubmittedOverview";
@@ -17,7 +19,7 @@ import type { Context } from "../work/review/model";
 import type { OutlineEntry } from "./outline-model";
 import { isSubmitted, type Facts } from "./model";
 import { workFrameMessages as t } from "./messages.hr";
-import { BrandMark, Icon } from "./StudioIcons";
+import { Icon } from "./StudioIcons";
 import StudioPaper from "./StudioPaper";
 import StudioRail from "./StudioRail";
 import StudioDialog from "./StudioDialog";
@@ -200,7 +202,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <div className={s.identity}>
           <button className={s.mobile} aria-label="Sadržaj i alati" onClick={() => { setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
           <button className={s.brand} aria-label="Ductura, glavna navigacija" aria-expanded={host} onClick={() => setHost(!host)}>
-            <BrandMark /><span>Ductura</span>
+            <DucturaMark /><span>Ductura</span>
           </button>
         </div>
         <nav className={s.tabs} aria-label={t.linksLabel}>

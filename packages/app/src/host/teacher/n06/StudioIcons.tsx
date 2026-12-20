@@ -1,4 +1,4 @@
-// The mentor review's own mark and line icons (Ductura Studio 60, Nastavnik).
+// The mentor review's line icons (Ductura Studio 60, Nastavnik).
 const paths = {
   studio: "M5 8a2 2 0 1 1-1 4 2 2 0 0 1 1-4Zm14 3a2 2 0 1 1-1 4 2 2 0 0 1 1-4ZM13 2a2 2 0 1 1-1 4 2 2 0 0 1 1-4ZM11 18a2 2 0 1 1-1 4 2 2 0 0 1 1-4ZM6 9l5-4m-4 6 10 1m0 2-5 5",
   pulse: "M2 12h5l3-9 4 18 3-9h5",
@@ -23,10 +23,6 @@ const paths = {
   check: "m4 12 5 5L20 6",
   close: "m6 6 12 12M6 18 18 6",
 } as const;
-
-export function BrandMark() {
-  return <svg width="36" height="33" aria-hidden="true" viewBox="0 0 52 46"><path fill="#f3d9a1" d="M1 4C13 6 24 11 32 19L38 15Q42 11 46 14L52 15L46 17Q44 21 38 24L28 30L8 45L17 29L4 33L22 22Z"/><path fill="#cdab69" d="M1 4L32 19L22 22Z M22 22L39 19L17 29L4 33Z"/><path fill="#ac8647" d="M17 29L27 27L8 45Z"/><path fill="#e1be7a" d="M21 13L15 0Q31 10 34 17L32 18Z"/></svg>;
-}
 
 export function Icon({ name, size = 18 }: { name: keyof typeof paths; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
