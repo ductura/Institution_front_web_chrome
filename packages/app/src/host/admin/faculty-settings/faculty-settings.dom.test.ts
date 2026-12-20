@@ -11,6 +11,14 @@ import { myRightsMessages } from "../../public/my-rights/messages.hr";
 import FacultySettingsRoute from "./routes";
 import { facultySettingsMessages as t } from "./messages.hr";
 
+// The date formatters read the person's region from the personal settings; no answer from the server here, so the
+// defaults hold and the stubbed fetch below only sees the calls of the page itself.
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal = function showModal() { this.setAttribute("open", ""); };
 HTMLDialogElement.prototype.close = function close() { this.removeAttribute("open"); };

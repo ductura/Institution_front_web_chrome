@@ -39,7 +39,7 @@ describe("publication model", () => {
     expect(previewRows(RUBRIC, input)).toEqual([{ title: "Argument", level: "Početna" }, { title: "Stil", level: "Izvrsna" }]);
   });
   it("dates read in Zagreb time and an unreadable instant is null", () => {
-    expect(publishedDate("2026-12-13T23:30:00.000Z")).toMatch(/14\.\s*12\.\s*2026/);
+    expect(publishedDate("2026-12-13T23:30:00.000Z")).toMatch(/14\.\s*prosinca\s*2026/);
     expect(publishedDate("nije datum")).toBeNull();
   });
   it("texts name no grade, sum or ranking", () => {

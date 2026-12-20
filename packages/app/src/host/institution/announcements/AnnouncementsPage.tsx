@@ -11,10 +11,10 @@ import {
   type Audience, type Draft, type SendOutcome, type SentRow,
 } from "./announcements";
 import { announcementMessages as t } from "./messages.hr";
+import { useRegion } from "../../settings/region/use-region";
 
 type AudienceKind = Audience["kind"];
 const KINDS: readonly AudienceKind[] = ["teachers", "students", "study_year", "course"];
-const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Zagreb" });
 
 export type Port = {
   send: (draft: Draft) => Promise<SendOutcome>;
@@ -174,8 +174,9 @@ function Compose({ port, onSent, onSignedOut }: { port: Port; onSent: (row: Sent
 }
 
 function SentList({ rows }: { rows: readonly SentRow[] }) {
+  const region = useRegion("hr");
   const columns: DataTableColumn<SentRow>[] = [
-    { id: "at", header: t.colSentAt, rowHeader: true, cell: (row) => stamp.format(new Date(row.createdAt)) },
+    { id: "at", header: t.colSentAt, rowHeader: true, cell: (row) => region.dateTime(row.createdAt) },
     { id: "audience", header: t.colAudience, cell: (row) => t.audienceSummary(row.audience.kind, row.audience.kind === "study_year" ? t.studyYearOption(row.audience.studyYear) : undefined) },
     { id: "title", header: t.colTitle, cell: (row) => row.title },
     { id: "recipients", header: t.colRecipients, numeric: true, cell: (row) => String(row.recipientCount) },
