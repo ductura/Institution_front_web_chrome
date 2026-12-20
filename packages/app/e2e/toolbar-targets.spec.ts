@@ -254,8 +254,9 @@ test("the wide toolbar uses the prototype groups, colours and real writing comma
       overlap: tools.some(({ box }, i) => i > 0 && tools[i - 1]!.box.right > box.left + 1),
     };
   });
-  // ED-OGL-12: the style control is the "block" button; ED-OGL-17: a v4 work offers subscript, superscript and clear formatting.
-  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "sub", "sup", "clean", "bulletList", "quote", "cite", "insert", "more", "focus"]);
+  // ED-OGL-12: the style control is the "block" button. ED-TRAKA-OGLEDNI: as in the sample's row, subscript, superscript
+  // and clear formatting (ED-OGL-17) are in Više, not on the bar.
+  expect(extent.ids).toEqual(["undo", "redo", "block", "bold", "italic", "bulletList", "quote", "cite", "insert", "more", "focus"]);
   expect(extent.heightDifference).toBeLessThanOrEqual(1);
   expect(extent.overlap).toBe(false);
   const mark = (await bar.getByRole("link", { name: /^Ductura/u }).first().boundingBox())!;

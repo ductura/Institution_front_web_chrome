@@ -236,7 +236,8 @@ function foldedRowTools(wrap: HTMLElement | null, keys: readonly string[]): HTML
 /** The package's row shows only Navod and Umetni of the row tools; Fokus closes it; everything else lives in Više. */
 export const ALWAYS_SHOWN_ROW: readonly string[] = ["row:cite", "row:insert", "row:focus"];
 export const ALWAYS_MORE_ROW = (key: string) => key.startsWith("row:") && !ALWAYS_SHOWN_ROW.includes(key);
-export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList"];
+// ED-TRAKA-OGLEDNI: Precrtano, Indeks, Eksponent and Ukloni oblikovanje are not in the sample's row (model.js prefs.toolbar); they live in Više.
+export const ALWAYS_MORE_ACTIONS: readonly string[] = ["marker", "numberedList", "strike", "sub", "sup", "clean"];
 
 /**
  * ED-30: the tools folded into Više so the bar keeps one row. Measured before paint: a width change or a new
