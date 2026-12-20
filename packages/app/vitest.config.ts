@@ -23,6 +23,11 @@ const forksOnly = [
   "src/host/editor/comments/suggestion-acceptance.test.ts",
   "src/host/editor/comments/suggestions.dom.test.ts",
   "src/host/editor/evidence-protocol.test.ts",
+  // The Studio reader uses WebCrypto and the document projection checks realm-local plain objects.
+  "src/host/editor/import/StudioImport.dom.test.ts",
+  "src/host/editor/import/studio-flow.test.ts",
+  "src/host/editor/import/studio-insert.test.ts",
+  "src/host/editor/import/studio-package.test.ts",
   "src/host/editor/paste-source/PasteSource.dom.test.ts",
   "src/host/editor/paste-source/paste-source.test.ts",
   "src/host/editor/readonly/ReadOnlySheetText.dom.test.ts",

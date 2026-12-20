@@ -18,6 +18,10 @@ import { IPYNB_MAX_BYTES } from "./ipynb/parse";
 import { importHostHr as t } from "./messages.hr";
 import { CloudVersions } from "./CloudVersions";
 import { insertImported } from "./insert-imported";
+import { StudioImport } from "./StudioImport";
+import { captureStudioTarget } from "./studio-insert";
+import { isStudioFile } from "./studio-selection";
+import { studioHr } from "./studio-messages.hr";
 
 /** The file as text; null when it cannot be read. (jsdom's File has no `text()`, so FileReader is the fallback.) */
 const readText = (file: Blob): Promise<string | null> =>
@@ -49,26 +53,35 @@ function DocxReviewSummary({ review }: { review: ImportPreview["docxReview"] }) 
 }
 
 type Api = NonNullable<Parameters<typeof previewImport>[2]>;
-type Props = { documentId: string; api?: Api };
+type Props = { documentId: string; assignmentId?: string; api?: Api };
 
-export function ImportHost({ documentId, api }: Props) {
+export function ImportHost({ documentId, assignmentId, api }: Props) {
   const editor = useLocalEditor();
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ImportState>(START);
   const [done, setDone] = useState("");
+  const [studio, setStudio] = useState<{ file?: File } | null>(null);
+  const [target, setTarget] = useState<ReturnType<typeof captureStudioTarget> | null>(null);
   const input = useRef<HTMLInputElement>(null);
   /** Id of the latest request; an answer to an older one is ignored. */
   const latest = useRef(0);
   const writable = documentId !== "" && !!editor && !editor.isDestroyed && editor.isEditable;
   // ED-60: opened from the view menu (dialog-request), as in the prototype; nothing is drawn under the shell.
-  useDialogRequest("import", () => { setDone(""); setOpen(true); }, writable);
+  useDialogRequest("import", () => {
+    if (open || !editor) return;
+    setTarget(captureStudioTarget(editor));
+    setDone("");
+    setOpen(true);
+  }, writable);
 
   if (!writable || !editor) return null;
 
-  const close = () => { latest.current += 1; setOpen(false); setState(START); };
+  const close = () => { latest.current += 1; setOpen(false); setState(START); setStudio(null); setTarget(null); };
+  const enterStudio = (file?: File) => { latest.current += 1; setStudio({ file }); };
   const run = async () => {
     const file = input.current?.files?.[0];
     if (!file) return setState({ step: "choose", error: t.noFile });
+    if (isStudioFile(file.name)) return enterStudio(file);
     if (typeof navigator !== "undefined" && navigator.onLine === false) return setState({ step: "choose", error: t.offline });
     const mine = ++latest.current;
     setState({ step: "reading" });
@@ -140,7 +153,13 @@ export function ImportHost({ documentId, api }: Props) {
   return (
     <>
       <span role="status" className="sr-only">{done}</span>
-      {open && (
+      {open && studio && target ? (
+        <StudioImport editor={editor} target={target} documentId={documentId} assignmentId={assignmentId}
+          api={api} initialFile={studio.file} onClose={close} onDone={(message) => {
+            setDone(message);
+            close();
+          }} />
+      ) : open && (
         <Dialog open sheet title={t.title} onClose={close} actions={actions}>
           <p>{t.note}</p>
           {state.step === "notebook" ? <>
@@ -170,8 +189,9 @@ export function ImportHost({ documentId, api }: Props) {
             <p role="status">{t.waiting}</p>
           </> : state.step === "reading" ? <p role="status">{t.reading}</p> : <>
             <label htmlFor="uvoz-datoteka">{t.file}</label>
-            <input ref={input} id="uvoz-datoteka" type="file" accept=".docx,.pdf,.ipynb" aria-describedby="uvoz-greska" />
+            <input ref={input} id="uvoz-datoteka" type="file" accept=".docx,.pdf,.ipynb,.ductura" aria-describedby="uvoz-greska" />
             <p>{ipynbHr.hint}</p>
+            <Button tone="quiet" onClick={() => enterStudio()}>{studioHr.title}</Button>
             <CloudVersions documentId={documentId} call={api} onPreview={(next) => setState({ step: "preview", preview: next })} />
           </>}
           <p id="uvoz-greska" role="alert">{error}</p>
