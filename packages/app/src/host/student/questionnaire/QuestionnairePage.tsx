@@ -43,7 +43,7 @@ export default function QuestionnairePage({ call = defaultCall }: { call?: () =>
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
 
-  // Target the list entry, never replace an open sheet or fetch a form from an unverified URL.
+  // Focus only rows from the signed-in student's current list. Leave any open answers intact.
   const [target, setTarget] = useState<string | null>(null);
   const loaded = list?.kind === "ok";
   useEffect(() => {
