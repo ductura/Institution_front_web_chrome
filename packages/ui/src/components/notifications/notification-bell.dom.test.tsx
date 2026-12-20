@@ -28,11 +28,11 @@ function unmount() {
   host = null;
 }
 
-function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean; archive?: NotificationArchive; archivable?: boolean } = {}) {
+function mount(extra: { owner?: string; settings?: ReactNode; two?: boolean; archive?: NotificationArchive; archivable?: boolean; canMute?: boolean } = {}) {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/student/radni-prostor/a", kind: "comment" as const, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
+  const first = { id: "a", text: "Novi komentar na radu", when: "3. 11. 2026.", read: false, href: "/student/radni-prostor/a", kind: "comment" as const, canMute: extra.canMute ?? true, ...(extra.archivable === undefined ? {} : { archivable: extra.archivable }) };
   const entries = extra.two === true ? [first, { ...first, id: "b", text: "Drugi komentar", href: "/student/radni-prostor/b" }] : [first];
   act(() => root!.render(
     <NotificationBell entries={entries} unread={entries.length} status="ready" labels={labels} onOpenEntry={() => {}} defaultOpen
@@ -138,6 +138,19 @@ describe("NotificationBell archive", () => {
       };
       return { calls, archive };
     };
+
+    it("keeps an icon-only kind visible and never unmutes unrelated entries when restored", () => {
+      const muted = new Set(["comment"] as const);
+      mount({ archive: store({ muted }).archive, canMute: false });
+      expect(views()).toEqual(["Sve", "Nepročitane (1)", "Pročitane", "Arhivirano (0)"]);
+      expect(document.querySelector('[aria-label="Mogućnosti: Novi komentar na radu"]')).toBeNull();
+      unmount();
+      const { calls, archive } = store({ muted, archived: new Set(["a"]) });
+      mount({ archive, canMute: false });
+      act(() => button(/^Arhivirano/).click());
+      act(() => button(labels.restore).click());
+      expect(calls).toEqual(["restore a"]);
+    });
 
     it("asks the host to archive, snooze and mute, and keeps the line until the host confirms", () => {
       const { calls, archive } = store();

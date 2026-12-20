@@ -69,7 +69,7 @@ export function NotificationSettingsForm({ notifications: port, teacher, student
           {queue && <Button type="button" onClick={() => retry(n => n + 1)}>{p.notifications.retry}</Button>}</>
         : (
           <form onSubmit={(event) => void save(event)}>
-            {NOTIFICATION_KINDS.map((kind) => (
+            {NOTIFICATION_KINDS.map((kind) => settings[kind] === undefined ? null : (
               <Checkbox
                 key={kind}
                 label={p.notifications.kinds[kind]}

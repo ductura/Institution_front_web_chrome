@@ -3,8 +3,9 @@ export async function checkNotifications({ execute, until, tap, rotate, snapshot
   const ready = (revision, checked) => until(() => execute(`
     const inputs = document.querySelectorAll('section input[type=checkbox]');
     return document.querySelector('section')?.dataset.revision === arguments[0]
-      && inputs.length === 3 && inputs[0].checked === arguments[1]
-      && inputs[1].checked && inputs[2].checked;
+      && inputs.length === 6 && inputs[0].checked === arguments[1]
+      && inputs[1].checked && inputs[2].checked
+      && !inputs[3].checked && inputs[4].checked && inputs[5].checked;
   `, revision, checked));
   const result = role => until(() => execute(`
     return Boolean(document.querySelector('form [role="' + arguments[0] + '"]')?.textContent);

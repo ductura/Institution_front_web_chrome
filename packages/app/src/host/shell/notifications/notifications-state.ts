@@ -113,6 +113,8 @@ export function entriesOf(state: NotificationsState, hrefOf: (item: InboxItem) =
     // Different questionnaires, placements or works can share a landing page.
     subject: JSON.stringify([n.kind, n.targetId, n.studentId]),
     kind: kindOf[n.kind],
+    // An icon does not make these items members of a different server mute group.
+    ...(n.kind === "retention_warning" || n.kind === "course_announcement" ? { canMute: false } : {}),
     archivable: n.archivable,
     at: n.createdAt,
     time: timeOf(n.createdAt),

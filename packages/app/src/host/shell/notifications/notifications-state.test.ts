@@ -148,7 +148,7 @@ describe("NF-N-OBJAVA-WEB: a course announcement in the student's bell", () => {
     const state = applyReads(INITIAL, page([old]), page([]), page([]), page([]), page([fresh]));
     expect(state.items.map((i) => i.id)).toEqual(["a1", "c1"]);
     const [first] = entriesOf(state, () => "/x");
-    expect(first).toMatchObject({ text: "Nova obavijest kolegija", kind: "course" });
+    expect(first).toMatchObject({ text: "Nova obavijest kolegija", kind: "course", canMute: false });
     expect(notificationKindText.course_announcement).toBe("Nova obavijest kolegija");
   });
   it("a failed announcement read keeps the lines already known, and does not make the bell unavailable", () => {
@@ -167,6 +167,7 @@ describe("NF-S-ARHIVA-WEB retention warning", () => {
     expect(textOf({ ...warning, deletesAt: undefined })).toBe(notificationKindText.retention_warning);
     expect(kindOf.retention_warning).toBe("deadline");
     const a = applyReads(INITIAL, page([]), page([]), page([]), page([]), page([]), page([warning]));
+    expect(entriesOf(a, () => "/x")[0]).toMatchObject({ kind: "deadline", canMute: false });
     expect(applyReads(a, page([]), page([]), page([]), page([]), page([]), { kind: "unavailable" }).items.map((x) => x.id)).toEqual(["9"]);
   });
 });

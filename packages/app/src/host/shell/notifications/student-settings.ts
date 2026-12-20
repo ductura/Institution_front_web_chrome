@@ -4,12 +4,18 @@ import {
 } from "../../../i18n/notification-settings";
 import { readMutedKinds, writeMutedKinds, type InboxTransport } from "./inbox";
 
-const names = { comment: "comment_posted", assignmentVersion: "assignment_version", submission: "submission_recorded" };
+const names = {
+  comment: "comment_posted", assignmentVersion: "assignment_version", submission: "submission_recorded",
+  deadline: "deadline_reminder", mentorship: "mentorship_opened", revisionDigest: "returned_for_revision",
+};
 function shown(kinds: readonly string[]): NotificationSettings {
   return {
     comment: !kinds.includes(names.comment),
     assignmentVersion: !kinds.includes(names.assignmentVersion),
     submission: !kinds.includes(names.submission),
+    deadline: !kinds.includes(names.deadline),
+    mentorship: !kinds.includes(names.mentorship),
+    revisionDigest: !kinds.includes(names.revisionDigest),
   };
 }
 
@@ -43,7 +49,7 @@ export function studentSettings(inbox: InboxTransport, queue: ReturnType<typeof 
     },
     async save(settings) {
       const desired = parseNotificationSettings(settings);
-      if (!desired || !initial) return { kind: "failed" };
+      if (!desired || desired.deadline === undefined || desired.mentorship === undefined || desired.revisionDigest === undefined || !initial) return { kind: "failed" };
       const changed = NOTIFICATION_KINDS.filter(key => desired[key] !== initial?.[key]);
       const kept = await queue.run(async () => {
         const latest = await readMutedKinds(inbox);

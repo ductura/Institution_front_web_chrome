@@ -38,6 +38,8 @@ export type NotificationEntry = {
   subject?: string;
   /** What it is about; a plain bell when the host does not say. */
   kind?: NotificationKind | undefined;
+  /** False when kind only supplies the icon and the server has no mute for this line. */
+  canMute?: boolean;
   /** When it came, as an ISO instant: the panel groups by it (Danas, Jučer, Ranije). */
   at?: string | undefined;
   /** The deadline a reminder is about, as an ISO instant, when the host knows it: the line counts the days to it. */
@@ -203,7 +205,7 @@ const timeOf = (at: number) => new Intl.DateTimeFormat("hr-HR", { hour: "2-digit
 type Hidden = { ids: ReadonlySet<string>; kinds: ReadonlySet<NotificationKind> };
 const NOTHING_HIDDEN: Hidden = { ids: new Set(), kinds: new Set() };
 
-const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.kind !== undefined && hidden.kinds.has(e.kind));
+const hiddenIn = (hidden: Hidden, e: NotificationEntry) => hidden.ids.has(e.id) || (e.canMute !== false && e.kind !== undefined && hidden.kinds.has(e.kind));
 
 /**
  * The bell of the glass rail (WEB-1702, VIZ-OBAVIJESTI): the last place above the avatar, with a blue
@@ -348,7 +350,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
   const restore = (bundle: Bundle<NotificationEntry>) => {
     const lines = new Set([bundle.head.id, ...bundle.rest.map((e) => e.id)]);
     if ([...lines].some((id) => snoozed.has(id))) changeSnoozed(new Map([...snoozed].filter(([id]) => !lines.has(id))));
-    changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => k !== bundle.head.kind)) });
+    changeHidden({ ids: new Set([...hidden.ids].filter((id) => !lines.has(id))), kinds: new Set([...hidden.kinds].filter((k) => bundle.head.canMute === false || k !== bundle.head.kind)) });
   };
   // A menu action takes its row (and the menu) out of the list: the focus goes to the nearest line still there,
   // the next ones first, else to the panel's heading, so it never falls to the page behind.
@@ -784,7 +786,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                           </span>
                           {meta(entry, group.group, bundle.read)}
                         </a>
-                        {!lineHidden && entry.kind !== undefined ? (
+                        {!lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
                           <span className={styles.actions}>
                             <button type="button" className={styles.more} aria-label={labels.more(entry.text)} aria-expanded={menuOpen}
                               onClick={() => setMenu(menuOpen ? null : entry.id)}>
@@ -792,7 +794,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
                             </button>
                           </span>
                         ) : null}
-                        {menuOpen && !lineHidden && entry.kind !== undefined ? (
+                        {menuOpen && !lineHidden && entry.canMute !== false && entry.kind !== undefined ? (
                           <div className={styles.menu}>
                             <button type="button" className={styles.menuItem} onClick={(event) => { focusNearLine(event.currentTarget); if (entry.kind !== undefined) muteKind(entry.kind); }}>
                               <RailIcon name="bellOff" className={styles.icon} />
