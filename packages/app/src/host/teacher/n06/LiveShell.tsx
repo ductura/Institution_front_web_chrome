@@ -25,6 +25,7 @@ import { LiveHistoryDialog } from "./VersionsDialog";
 import { SearchDialog } from "./StudioRail";
 import { elementsById } from "../comments/along-text";
 import { toggleFocusMode } from "@/components/editor/layout-prefs/focus-mode";
+import { useReviewTypography } from "./ReviewTypography";
 import { AppearanceDialog, PlanDialog } from "./ReviewDialogs";
 import { PlanContext, usePlanChoices } from "./PlanContext";
 import { Icon } from "./StudioIcons";
@@ -79,6 +80,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
   const [studio, setStudio] = useState<"studio" | "native" | "history" | "search" | "appearance" | null>(null);
   const [replayParagraph, setReplayParagraph] = useState("");
   const paper = useSheetTheme();
+  const typography = useReviewTypography();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const id = studioReturn(window.location.search, workHref);
@@ -192,7 +194,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           } }, faculty: null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
           rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
-          <div ref={manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
+          <div ref={manuscript} {...typography.manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
         </StudentWorkFrame>
         </div>
       </PlanContext.Provider>
@@ -211,7 +213,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           closeStudio();
           requestAnimationFrame(() => { if (manuscript.current) goToHeading(manuscript.current, id); });
         }} />}
-      {studio === "appearance" && <AppearanceDialog close={closeStudio} zoom={zoom}
+      {studio === "appearance" && <AppearanceDialog typography={typography.controls} close={closeStudio} zoom={zoom}
         reading={!!root.current?.querySelector("[data-focus-on]")} toggle={() => { closeStudio(); toggleFocusMode(); }} />}
       {studio === "native" && <StudioDialog voice available={{ timeline: timeline != null, sources: below != null, changes: !!changes }} workHref={workHref} submitted={false} title={context?.title} onClose={closeStudio} onTool={reveal} />}
     </ReviewTextProvider>

@@ -66,6 +66,7 @@ export const PERSONAL_NOTES: readonly string[] = [
 export const KEPT_AFTER_SIGN_OUT: readonly string[] = [
   "ductura.theme",
   "ductura.display.v1",
+  "ductura.teacher.typography.v1",
   "ductura.appearance.v1",
   "ductura.group.",
   "ductura.table.columns.v1.",
