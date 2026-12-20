@@ -119,13 +119,15 @@ export function State({ read, retry, here, base, signedOut = t.signedOut }: { re
  * reader hears the state and the deadline with the button (E-2h). NF-1 P-6/P-7: the submission time where the
  * server gave one, and the history of an extended deadline where the history read answered.
  */
-export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, revision, showWork, foot }: {
+export function TaskItem({ a, course, slot, kind, now, line, extension, submitted, revision, showWork, foot, returnRow }: {
   a: Assignment; course: ReactNode | null; slot?: number; kind: RowKind; now: Date; line?: ReactNode;
   extension?: ExtensionNote | null; submitted?: Submitted | null; revision?: Pick<ReturnedWork, "dueAt"> | undefined;
   /** STU-R14: E-3 only, the work kind and the mentor from the server's answer. */
   showWork?: boolean;
   /** DIZ-POPIS-RADOVI: what stays open under the card (the work's figures and stages on "Moji radovi"). */
   foot?: ReactNode;
+  /** Only the works list restores the row after navigating away. */
+  returnRow?: boolean;
 }) {
   const { base } = useHost();
   const due = revision ? revision.dueAt ?? "" : effectiveDue(a.dueAt, a.extendedDueAt);
@@ -141,7 +143,8 @@ export function TaskItem({ a, course, slot, kind, now, line, extension, submitte
   // the title, one line (the course, the state, the deadline and its tags, an extension's history), the pin beside
   // the link and the time left under it. The facts and the link's name and description are the same as before.
   return (
-    <TaskCard as="li" marks={{ "data-row-kind": kind, "data-id": a.id }} slot={slot}leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
+    <TaskCard as="li" marks={{ "data-row-kind": kind, "data-id": a.id, ...(returnRow ? { "data-return-row": a.id } : {}) }}
+      slot={slot} leaf={leafOf(due, late ? "late" : near === null ? undefined : "near")} title={a.title} metaId={whenId}
       meta={<>
         {course}
         {work === null ? null : <span data-work-meta>{work}</span>}

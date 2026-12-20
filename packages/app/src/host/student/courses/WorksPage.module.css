@@ -1,3 +1,6 @@
+.desk { display: contents; }
+.noMatch { display: grid; min-inline-size: 0; gap: 4px; overflow-wrap: anywhere; }
+.noMatch p { margin: 0; color: var(--ink-2); }
 .filters, .results, .recovery {
   display: flex;
   flex-wrap: wrap;
@@ -52,7 +55,12 @@
   .filters input, .filters select { font-size: max(16px, 1rem); }
   .filters button[type="submit"], .results button { min-block-size: 44px; }
   .results button { inline-size: 100%; }
-  .recovery { flex-direction: column; gap: 4px; }
+  .desk { display: grid; min-inline-size: 0; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .desk .groupTitle { margin-block: 8px; }
+  .desk > [role="group"] select { font-size: max(16px, 1rem); }
+  .desk [data-return-row] { column-gap: 10px; }
+  .recovery { align-items: flex-start; gap: 0 16px; }
+  .noMatch { margin-block-start: 4px; }
   .reset { justify-content: center; text-align: center; }
 }
 
@@ -80,5 +88,15 @@
 .archiveLink:hover { text-decoration: underline; text-underline-offset: .2em; }
 .archiveLink:focus-visible { outline: var(--focus-width) solid var(--focus-ring); outline-offset: 3px; }
 @media (max-width: 640px) {
-  .archiveLink { inline-size: 100%; justify-content: space-between; }
+  .archive { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .archiveHint { font-size: var(--fs-sm); text-align: end; }
+  .archiveLink { gap: 5px; }
+}
+@media (max-width: 360px) {
+  .archive { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .archiveHint { text-align: start; }
+  .archiveLink { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toggle svg { transition: rotate .24s ease; }
 }
