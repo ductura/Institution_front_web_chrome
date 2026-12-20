@@ -292,7 +292,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
           {!reading && <MarginMap scroll={scroll} manuscript={manuscript} placed={placed} onSelect={(n) => reveal("comments", n)} />}
         </div>
         {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={hide} />}
-        <div className={s.panel} ref={panel} inert={narrow && drawer !== "right"}>
+        <div className={s.panel} ref={panel} data-review-drawer={narrow && drawer === "right" ? "" : undefined} inert={narrow && drawer !== "right"}>
           <aside aria-label="Alati pregleda">
             {narrow && <button className={s.close} onClick={hide} aria-label="Zatvori ploču"><Icon name="close" /></button>}
             <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>
