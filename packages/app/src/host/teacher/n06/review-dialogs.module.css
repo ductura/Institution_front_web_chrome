@@ -4,9 +4,10 @@
   --selection: #3a352c; --gold: #e4c185; --btn: #e8c88e; --btn-text: #282218; --btn-hover: #f2d6a2;
   --field: #1f201f; --ring: #efc888;
   color-scheme: dark; font: 400 .9375rem/1.45 "Ductura UI",sans-serif; letter-spacing: normal;
-  width: min(522px, calc(100vw - 32px)); max-height: 90dvh; padding: 0; margin: auto;
+  width: min(528px, 94vw); max-height: min(90dvh, var(--vvh, 100dvh)); padding: 0; margin: auto;
+  inset: var(--vvTop, 0px) 0 var(--modalBottom, 0px);
   overscroll-behavior: contain; background: var(--panel); color: var(--text); box-sizing: border-box;
-  border: 1px solid var(--line2); border-radius: 20px; box-shadow: 0 20px 70px #0004;
+  border: 1px solid var(--line2); border-radius: 19px; box-shadow: 0 22px 70px #0005;
 }
 :global(html[data-theme="light"]) .dialog {
   --bg: #eeede8; --panel: #faf9f6; --raised: #fffefa; --hover: #ebe9e1; --card: #fffefa;
@@ -14,11 +15,11 @@
   --selection: #eee5d3; --gold: #805b20; --btn: #866523; --btn-text: #fff; --btn-hover: #765218;
   --field: #f4f3ef; --ring: #996222; color-scheme: light;
 }
-.dialog[data-wide] { width: min(658px, calc(100vw - 32px)); }
+.dialog[data-wide] { width: min(690px, 95vw); }
 .dialog[open] { display: flex; flex-direction: column; }
 .dialog::backdrop { background: #080a0b88; backdrop-filter: blur(4px); }
 .dialog > header, .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.dialog > header { padding: 12px 20px; flex: none; border-bottom: 1px solid var(--line); }
+.dialog > header { padding: 14px 18px 14px 24px; gap: 10px; flex: none; border-bottom: 1px solid var(--line); }
 .dialog h2 { font: 600 1.23rem/1.25 "Ductura UI",sans-serif; letter-spacing: -.025em; color: inherit; margin: 0; }
 .dialog > div { padding: 16px 20px 20px; overflow: auto; min-height: 0; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .dialog, .dialog * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
@@ -100,15 +101,19 @@
   .dialog .row { flex-wrap: wrap; gap: 4px 10px; }
   .dialog .row .zoom { margin-inline-start: auto; }
 }
-@media (max-width: 640px) {
-  .dialog, .dialog[data-wide] { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 19px 19px 0 0; max-height: 91dvh; }
-  .dialog > header { padding: 8px 16px; }
-  .dialog > div { padding: 16px 17px calc(21px + env(safe-area-inset-bottom)); }
-  .dialog h2 { font-size: 1.13rem; }
+@media (max-width: 760px) {
+  .dialog, .dialog[data-wide] { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 20px 20px 0 0; max-height: min(93dvh, var(--vvh, 100dvh)); }
+  .dialog > header { padding: 11px 15px 11px 18px; }
+  .dialog > div { padding: 15px 17px calc(20px + env(safe-area-inset-bottom)); }
+  .dialog h2 { font-size: 1.1rem; }
   .dialog footer { gap: 8px; }
   .dialog footer button { flex: 1 1 auto; font-size: .88rem; padding-inline: 8px; }
   .dialog p { font-size: .92rem; }
   .task textarea { font-size: 1rem; }
+}
+
+@media (max-height: 540px) and (max-width: 920px) {
+  .dialog > header { padding-block: 6px; }
 }
 
 .dialog .versionRow {

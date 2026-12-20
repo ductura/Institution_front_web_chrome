@@ -777,6 +777,45 @@ test("the teacher can review both alternatives as a single unsent draft", async 
   expect(seen).not.toContain("/api/v1/comments/create");
 });
 
+test("Studio search fits the sample sheet and the visible keyboard area across rotation", async ({ page }) => {
+  await fakeServer(page);
+  await page.setViewportSize({ width: 760, height: 900 });
+  await page.goto(work);
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const dialog = page.getByRole("dialog", { name: "Pronađi u radu" });
+  const input = dialog.getByRole("searchbox");
+  await input.fill("vrtovima");
+  await expect(dialog.locator("mark")).toHaveText("vrtovima");
+  for (const width of [760, 641, 640, 320, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(dialog).toHaveCSS("width", width + "px");
+    await expect.poll(() => dialog.evaluate(el => el.getBoundingClientRect().bottom)).toBe(900);
+  }
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, "height", { configurable: true, value: 260 });
+    Object.defineProperty(view, "offsetTop", { configurable: true, value: 40 });
+    view.dispatchEvent(new Event("resize"));
+  });
+  await expect.poll(() => dialog.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 40 && r.bottom === 300 && el.scrollWidth <= el.clientWidth;
+  })).toBe(true);
+  await expect(input).toHaveValue("vrtovima");
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Reflect.deleteProperty(view, "height");
+    Reflect.deleteProperty(view, "offsetTop");
+    view.dispatchEvent(new Event("scroll"));
+  });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(dialog).toHaveCSS("width", "528px");
+  await expect(dialog.getByRole("button", { name: "Zatvori" })).toBeInViewport();
+  await input.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
 test("the teacher can search the current text and change the sheet independently of the shell", async ({ page }) => {
   await fakeServer(page);
   await page.goto(work);
