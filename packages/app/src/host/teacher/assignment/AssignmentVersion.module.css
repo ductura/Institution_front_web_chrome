@@ -111,7 +111,7 @@
 .version > [id="medurokovi"]:not(:empty) + .unavailable { display: none; }
 
 .version[data-task-step] .identity :is(span,strong) { display: inline; font: inherit; color: var(--ink-2); }
-.identity span::after { content: " · "; }
+.identity span::after { content: " / "; }
 .editor > form > section > :is(h2,p:first-of-type) {
   position: absolute;
   inline-size: 1px;

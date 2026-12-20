@@ -268,7 +268,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
   const preview = (
     <aside className={layout.sample} aria-label="Kako student vidi zadatak" data-testid="assignment-sample">
       {phase === "form" && <h2 tabIndex={-1} ref={previewHeading}>Kako student vidi zadatak</h2>}
-      <p className={layout.course}>{course.name} · {documentKindHr.options[kindOf(draft.documentKind)]}</p>
+      <p className={layout.course}>{course.name} / {documentKindHr.options[kindOf(draft.documentKind)]}</p>
       {phase === "form" ? <h3>{draft.title.trim() || f.fields.title}</h3> : <h2 className={layout.reviewTitle}>{draft.title.trim()}</h2>}
       <p className={layout.instructions}>{draft.instructions.trim() || "Ovdje će se prikazati upute za rad."}</p>
       <p>{a.workTypes[draft.workType as "seminar_paper" | "essay"]}{range && `, ${range}`}</p>
@@ -343,7 +343,7 @@ export default function AssignmentForm({ course, onPhaseChange, onDirtyChange, p
     return (
       <>
         <div className={layout.reviewIntro}>
-          <p tabIndex={-1} ref={reviewIntro}>{course.name} · <span>{groupsText}</span></p>
+          <p tabIndex={-1} ref={reviewIntro}>{course.name} / <span>{groupsText}</span></p>
           <Button type="button" tone="secondary" onClick={() => setPhase("form")}>{f.backToForm}</Button>
         </div>
         {uncertain && host && (
