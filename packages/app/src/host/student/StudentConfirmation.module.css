@@ -34,6 +34,17 @@
   }
   .confirm > dialog > div:last-child { gap: 8px; }
   .confirm > dialog h2 { font-size: 1.25rem; }
+  .confirm[data-dismissible="true"] > dialog h2 { touch-action: pan-x pinch-zoom; }
+  .confirm[data-dismissible="true"] > dialog h2::before {
+    content: "";
+    display: block;
+    margin: -4px auto 10px;
+    inline-size: 36px;
+    block-size: 4px;
+    border-radius: 2px;
+    background: var(--ink-2);
+    opacity: .5;
+  }
 }
 @media (max-height: 480px) and (orientation: landscape) {
   .confirm > dialog[open] { gap: 10px; padding-block-start: 12px; }
