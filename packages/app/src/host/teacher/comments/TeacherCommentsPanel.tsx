@@ -77,7 +77,11 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   const replyInput = useRef<HTMLTextAreaElement>(null);
   const replyTrigger = useRef<HTMLButtonElement>(null);
   const writing = replying && active && !readOnly && thread.state !== "resolved";
-  const replies = thread.comments.slice(1);
+  // Keep the question and the most recent exchange together in a narrow rail.
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const earlier = Math.max(0, thread.comments.length - 3);
+  const start = historyOpen ? 1 : earlier + 1;
+  const unsentId = useId();
   const quote = thread.anchor?.quote ?? "";
   const quoteLength = active ? 160 : 65;
   const closeReply = () => {
@@ -91,6 +95,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
   }, [writing, visible]);
   const kind = threadKind(thread);
   const [draft, setDraft] = useState("");
+  const hasDraft = draft.trim() !== "";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Exclude<ReplyOutcome, "ok"> | null>(null);
 
@@ -161,7 +166,7 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
       )}
       foot={writing ? null : <>
         {!readOnly && thread.state !== "resolved" && (
-          <button type="button" ref={replyTrigger} aria-expanded={writing} onClick={() => setReplying(true)}>
+          <button type="button" ref={replyTrigger} aria-describedby={hasDraft ? unsentId : undefined} aria-expanded={writing} onClick={() => setReplying(true)}>
             <Icon name="reply" />{t.reply}
           </button>
         )}
@@ -214,18 +219,24 @@ function ThreadCard({ placed, replayHref, chapter, visible, active, onActivate, 
           )}
         </div>
       )}
-      {!active && replies.length > 0 && <button type="button" className={studio.replyCount} onClick={onActivate}>
-        <Icon name="reply" />{countHr(replies.length, "odgovor", "odgovora", "odgovora")}
+      {!active && thread.comments.length > 1 && <button type="button" className={studio.replyCount} onClick={onActivate}>
+        <Icon name="reply" />{countHr(thread.comments.length - 1, "odgovor", "odgovora", "odgovora")}
       </button>}
-      {active && replies.map((entry) => (
+      {active && earlier > 0 && (
+        <button type="button" className={studio.history} aria-expanded={historyOpen}
+          onClick={() => setHistoryOpen(open => !open)}>
+          {historyOpen ? t.hideEarlier : t.showEarlier} ({earlier})
+        </button>
+      )}
+      {active && thread.comments.slice(start).map((entry) => (
         <p key={entry.id} className={studio.reply} data-role={entry.role}>
-          <span className={styles.muted}>{entryWho(entry, region)}</span>{" "}
+          <span className={styles.muted}>{entryWho(entry, region)}</span>
           {entry.body}
         </p>
       ))}
       {!pending && <div className={studio.compare} hidden={writing}><CommentChange thread={thread} /></div>}
-      {!writing && !readOnly && thread.state !== "resolved" && draft.trim() !== "" &&
-        <p className={studio.unsent}>{t.unsent}</p>}
+      {!writing && !readOnly && thread.state !== "resolved" && hasDraft &&
+        <p id={unsentId} className={studio.unsent}>{t.unsent}</p>}
       {error ? <p role="alert" className={styles.error}>{c.replyErrors[error]}</p> : null}
     </SharedThreadCard>
   );

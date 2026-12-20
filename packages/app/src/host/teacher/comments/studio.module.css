@@ -285,3 +285,26 @@
   .panel .utilities button, .panel .compare > [data-comment-change] > button:first-child { min-height: 44px; }
   .panel [data-thread-number] > header { gap: 3px; }
 }
+
+/* The first comment and last exchange remain visible when history is folded. */
+.panel .history {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; min-height: 36px; margin-block: 9px 0; padding: 5px 3px;
+  font: 500 .85rem/1.35 Instrument, "Segoe UI", sans-serif; text-align: start;
+  background: transparent; border: 0; border-top: 1px solid var(--stripe);
+  border-radius: 0; color: var(--subtle); cursor: pointer; white-space: normal;
+}
+.panel .history::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.panel .history[aria-expanded=true]::after { transform: rotate(225deg); margin-block: 3px 0; }
+.panel .history:is(:hover, :focus-visible) { color: var(--active); }
+.panel .history + .reply { margin-top: 2px; }
+.panel .reply + .reply { margin-top: 6px; }
+.panel .list .replyForm .buttons { flex-wrap: wrap; }
+.panel .replyForm .buttons button { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 920px), (any-pointer: coarse) {
+  .panel .history { min-height: 44px; }
+  .panel .replyForm .buttons button { flex: 1 1 92px; padding-inline: 8px; }
+}

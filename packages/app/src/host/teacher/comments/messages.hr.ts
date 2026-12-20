@@ -35,6 +35,8 @@ export const teacherCommentsMessages = {
   cancel: "Odustani",
   hint: "Označite tekst u radu za komentar.",
   reply: "Odgovori",
+  showEarlier: "Prikaži ranije odgovore",
+  hideEarlier: "Sakrij ranije odgovore",
   replying: "Slanje…",
   replyLabel: "Vaš odgovor",
   sendReply: "Pošalji",
