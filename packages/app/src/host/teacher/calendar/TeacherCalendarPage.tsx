@@ -13,7 +13,7 @@ import { messagesHr as hr } from "../../../../../../locales/hr";
 import styles from "./Calendar.module.css";
 import { calendarText as t } from "./messages.hr";
 import {
-  addDays, applyFilters, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
+  addDays, applyFilters, busyWeeks, courseOptions, dayText, groupByDay, itemHref, kindOptions, metaText, NO_COURSE, NO_FILTERS, rangeOf, stepAnchor,
   timeText, weekdayText, weekStart, type CalendarItem, type Filters, type ViewMode,
 } from "./model";
 import { readCalendar, type CalendarCall, type CalendarRead } from "./port";
@@ -21,6 +21,18 @@ import { readCalendar, type CalendarCall, type CalendarRead } from "./port";
 /** Today in Europe/Zagreb as YYYY-MM-DD. */
 function zagrebToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zagreb", year: "numeric", month: "2-digit", day: "2-digit" }).format(Date.now());
+}
+
+/** A plain notice of the weeks in which deadlines of several courses meet; it follows the period, not the filters. */
+function BusyWeeks({ items }: { items: readonly CalendarItem[] }) {
+  const weeks = busyWeeks(items);
+  if (weeks.length === 0) return null;
+  return (
+    <section className={styles.busy} aria-labelledby="calendar-busy">
+      <h2 id="calendar-busy">{t.busy.heading}</h2>
+      <ul>{weeks.map(w => <li key={w.from}>{t.busy.week(dayText(w.from), dayText(w.to), w.courses.join(", "))}</li>)}</ul>
+    </section>
+  );
 }
 
 function Days({ items }: { items: readonly CalendarItem[] }) {
@@ -180,6 +192,7 @@ export default function TeacherCalendarPage({ client, today, leave, initialDay =
           <Select label={t.filters.kind} value={filters.kind} onChange={(e) => { selectDay(""); setFilters({ ...filters, kind: e.target.value }); }}
             placeholder={t.filters.allKinds} options={kindOptions()} />
         </div>
+        {read?.kind === "ready" && <BusyWeeks items={items} />}
         <div aria-live={mode === "week" && read?.kind === "ready" && shown.length > 0 ? undefined : "polite"}>{body}</div>
       </div>
     </TeacherFrame>
