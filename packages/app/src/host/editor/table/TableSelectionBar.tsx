@@ -83,11 +83,11 @@ export function TableSelectionBar({ editor, schemaVersion }: Props) {
   };
   return (
     <div data-table-bar="">
-      <ColumnPreview table={table} />
       <TableBar table={table} cell={cell} canMerge={canMergeRect(table, rect)} fills={TABLE_FILLS} onAction={act}
         onHeaderFill={(color) => apply(withHeaderFill(table, color))} onCellFill={(color) => apply(withCellFill(table, cell, color))} />
       <p role="status" data-table-bar-cell="">{t.barCell(cell.row + 1, cell.column + 1)}</p>
       <p data-table-keys="">{t.keysHint}</p>
+      <ColumnPreview table={table} />
       <p role="status" data-table-announce="">{announce}</p>
       {refused && <p role="alert">{t.barRefused}</p>}
     </div>

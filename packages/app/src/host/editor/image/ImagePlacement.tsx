@@ -47,7 +47,7 @@ function Placement({ editor, selection, close }: { editor: Editor; selection: No
   };
   const floating = wrap && align !== "center" && width <= 70 && !!excerpt;
   return <Dialog open sheet title={t.placement} onClose={close} error={stale ? t.changed : undefined} actions={<>
-    <Button tone="quiet" onClick={close}>{t.cancel}</Button>
+    <Button tone="quiet" onClick={close}>{t.cancelPlacement}</Button>
     <Button disabled={stale || (align === selection.node.attrs.align && width === selection.node.attrs.widthPercent)}
       onClick={apply}>{t.apply}</Button>
   </>}>

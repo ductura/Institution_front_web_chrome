@@ -270,7 +270,7 @@ describe("ImagePlacement", () => {
     expect(document.querySelector('dialog [data-wrap]')).toBeNull();
     await press(imageHostHr.left);
     expect(status()).toBe(imageHostHr.previewOnly);
-    await press(imageHostHr.cancel);
+    await press(imageHostHr.cancelPlacement);
     expect(editor!.state.doc).toBe(before);
   });
 
