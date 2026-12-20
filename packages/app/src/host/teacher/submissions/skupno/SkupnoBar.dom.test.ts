@@ -165,6 +165,50 @@ describe("bulk actions over a selection", () => {
     expect(document.querySelector("[data-testid=skupno-count]")?.textContent).toBe(t.selected(2));
   });
 
+  it("retries an unavailable snapshot only on request, leaving the selection and other actions intact", async () => {
+    const { port, send } = skupno(done);
+    const targets = vi.fn(port.targets!).mockResolvedValueOnce(null);
+    await mountSubmissions({ ...port, targets });
+    await click(box(t.selectAll));
+    expect(button(t.return)?.disabled).toBe(true);
+    expect(button(t.publish)?.disabled).toBe(false);
+    expect(targets).toHaveBeenCalledTimes(1);
+    await click(button(t.retryTargets));
+    expect(targets).toHaveBeenCalledTimes(2);
+    expect(button(t.retryTargets)).toBeUndefined();
+    expect(button(t.return)?.disabled).toBe(false);
+    expect(box(t.selectAll)?.checked).toBe(true);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps a conflicted draft only for its recipients and binds fresh identities on explicit reopen", async () => {
+    const { port, send } = skupno(() => ({ kind: "greska", code: "conflict" }));
+    const replacement = "00000000-0000-4000-8000-000000000033";
+    const targets = vi.fn(port.targets!);
+    await mountSubmissions({ ...port, targets });
+    await click(box(t.selectOne("Šime Novak")));
+    await click(button(t.return));
+    await fill(field(t.commentLabel), "Dopunite zaključak.");
+    await fill(field(t.revisionDueLabel), "22. 12. 2030. 12:00");
+    const dialog = () => document.querySelector("dialog")!;
+    await click(button(t.send.return, dialog()));
+    expect(targets).toHaveBeenCalledTimes(1);
+    expect(button(t.send.return, dialog())?.disabled).toBe(true);
+    targets.mockResolvedValueOnce(new Map([["doc-a", { documentId: "doc-a", revision: 1, submissionId: replacement }]]));
+    await click(button(t.cancel, dialog()));
+    expect(targets).toHaveBeenCalledTimes(2);
+    await click(button(t.return));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(dialog().querySelector("textarea")?.value).toBe("Dopunite zaključak.");
+    await click(button(t.send.return, dialog()));
+    expect(send.mock.calls[1]![0]).toMatchObject({ expectedSubmissionIds: [replacement], revisionDueAt: "2030-12-22T11:00:00.000Z" });
+    expect(send.mock.calls[1]![0].requestKey).not.toBe(send.mock.calls[0]![0].requestKey);
+    await click(button(t.cancel, dialog()));
+    await click(box(t.selectAll));
+    await click(button(t.return));
+    expect(dialog().querySelector("textarea")?.value).toBe("");
+  });
+
   it("blocks only returns when the snapshot has a newer revision", async () => {
     const { port, send } = skupno(done);
     port.targets = async () => new Map([["doc-a", { documentId: "doc-a", revision: 2, submissionId: RECEIPT_A }]]);

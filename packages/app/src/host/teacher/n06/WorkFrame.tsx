@@ -112,7 +112,8 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   };
   return (
     <RevisionSection liveFacts={facts} documentId={documentId} current={current}
-      visibleSubmissionId={!stale && liveSubmitted && submitted && slots.studioEdition === submitted.version
+      visibleSubmissionId={!stale && liveSubmitted && submitted && slots.readable && !slots.emptyDraft
+        && slots.studioEdition === submitted.version && slots.shownSubmission?.revision === submitted.version
         ? submitted.submissionId ?? null : null} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => {
         const details = (

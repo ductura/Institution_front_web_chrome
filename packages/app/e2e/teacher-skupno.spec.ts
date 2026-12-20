@@ -155,6 +155,9 @@ test.describe("mobile bulk return", () => {
   test("binds each displayed submission and keeps the draft after conflict", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await session(page);
+    let unavailable = true;
+    await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/submission-ids`, route => unavailable
+      ? route.fulfill({ status: 503, json: { code: "unavailable" } }) : route.fallback());
     const writes: unknown[] = [];
     await page.route(`**/api/v1/teacher/assignments/${ASSIGNMENT}/returns-for-revision`, route => {
       expect(route.request().method()).toBe("POST");
@@ -167,7 +170,13 @@ test.describe("mobile bulk return", () => {
     await expect(page.getByRole("checkbox", { name: "Odaberi: Ana Kovač" })).toBeVisible();
     const selectAll = page.getByRole("checkbox", { name: "Odaberi sve prikazane" });
     await selectAll.tap();
-    await page.getByTestId("skupno-bar").getByRole("button", { name: "Vrati na doradu" }).tap();
+    const open = page.getByTestId("skupno-bar").getByRole("button", { name: "Vrati na doradu" });
+    const retry = page.getByRole("button", { name: "Ponovno provjeri predaje" });
+    await expect(retry).toBeVisible();
+    await expect(open).toBeDisabled();
+    unavailable = false;
+    await retry.tap();
+    await open.tap();
     const dialog = page.getByRole("dialog", { name: "Vraćanje na doradu" });
     await expect(dialog.getByTestId("skupno-names").getByRole("listitem")).toHaveText(["Ana Kovač", "Šime Novak"]);
     const comment = "Dopunite obrazloženje odabira teme.";
@@ -193,6 +202,10 @@ test.describe("mobile bulk return", () => {
     }
     await dialog.getByRole("button", { name: "Odustani" }).tap();
     await expect(selectAll).toBeChecked();
+    await open.tap();
+    await expect(note).toHaveValue(comment);
+    await expect(date).toHaveValue(due);
+    await expect(send).toBeEnabled();
     // Both works have the same revision number, but distinct submissions in name order.
     expect(writes).toEqual([{ requestKey: expect.any(String), comment, revisionDueAt: "2030-12-20T22:59:00.000Z",
       documentIds: ["izmisljeni-rad-ana", "izmisljeni-rad-sime"], expectedSubmissionIds: [ANA_SUBMISSION, SIME_SUBMISSION] }]);

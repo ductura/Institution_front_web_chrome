@@ -50,9 +50,11 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
   const flying = useRef(false);
   const safe = useRef<HTMLButtonElement>(null);
 
-  // Fetch once per visible assignment and work set, never once per person or after pressing Send.
+  // Retry the read explicitly or after closing a conflicted return, never retarget an open dialog.
   const documents = JSON.stringify([...new Set(subjects.flatMap(s => s.documentId === null ? [] : [s.documentId]))].sort());
+  const [attempt, setAttempt] = useState(0);
   const [snapshot, setSnapshot] = useState<{ assignmentId: string; documents: string; targets: TargetMap | null } | null>(null);
+  const refresh = () => { setSnapshot(null); setAttempt(n => n + 1); };
   const [opened, setOpened] = useState<{ assignmentId: string; plan: Plan; ids: (string | null)[] } | null>(null);
   useEffect(() => {
     let active = true;
@@ -64,17 +66,18 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
       void port.targets(assignmentId, JSON.parse(documents), () => active).then(receive, () => receive(null));
     }
     return () => { active = false; };
-  }, [assignmentId, documents, port]);
+  }, [assignmentId, documents, port, attempt]);
   const current = snapshot?.assignmentId === assignmentId && snapshot?.documents === documents ? snapshot : null;
   const people = chosen(selection, subjects);
   const selected = planOf("return", people);
   const ids = targetsFor(selected, current?.targets ?? null);
   const checking = !!port.targets && !current && selected.sent.length > 0;
   const plan: Plan = op === "return" && opened ? opened.plan : op === null ? { sent: [], left: [] } : planOf(op, people);
-  const changed = op === "return" && view.phase !== "result" && (!opened || opened.assignmentId !== assignmentId ||
-    !ids || ids.length !== opened.ids.length || selected.sent.some(({ id, subject }, i) =>
-      id !== opened.plan.sent[i]?.id || subject.key !== opened.plan.sent[i]?.subject.key || ids[i] !== opened.ids[i]) ||
-    (view.phase === "failed" && view.conflict));
+  const sameRecipients = opened && opened.assignmentId === assignmentId && selected.sent.length === opened.plan.sent.length &&
+    selected.sent.every(({ id, subject }, i) => id === opened.plan.sent[i]?.id && subject.key === opened.plan.sent[i]?.subject.key);
+  const conflict = view.phase === "failed" && view.conflict;
+  const changed = op === "return" && view.phase !== "result" && (!opened || !sameRecipients || !ids ||
+    ids.some((id, i) => id !== opened.ids[i]) || conflict);
   const request = op === null || assignmentId === null || changed ? null :
     requestOf(op, assignmentId, key.current, plan, draft, opened?.ids);
   const ready = view.phase === "form" || view.phase === "failed";
@@ -85,11 +88,15 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
       setOpened({ assignmentId, plan: selected, ids });
     } else setOpened(null);
     key.current = newKey();
-    setDraft(EMPTY_DRAFT);
+    if (next !== "return" || !conflict || !sameRecipients) setDraft(EMPTY_DRAFT);
     setView({ phase: "form" });
     setOp(next);
   };
-  const close = () => { if (view.phase !== "sending") setOp(null); };
+  const close = () => {
+    if (view.phase === "sending") return;
+    if (op === "return" && conflict) refresh();
+    setOp(null);
+  };
 
   const send = async () => {
     if (op === null || request === null || flying.current) return;
@@ -155,6 +162,8 @@ export default function SkupnoBar({ subjects, selection, onSelection, assignment
         <Button key={value} tone="secondary" size="small" disabled={none || (value === "return" && !ids)} onClick={() => open(value)}>{text[value]}</Button>
       ))}
       {!none && !ids && op === null && <p role="status">{checking ? text.checking : text.unconfirmed}</p>}
+      {!none && !ids && op === null && port.targets && current?.targets === null &&
+        <Button tone="secondary" size="small" onClick={refresh}>{text.retryTargets}</Button>}
       <Button tone="quiet" size="small" disabled={selection.size === 0} onClick={() => onSelection(new Set())}>{text.clear}</Button>
       <Dialog open={op !== null} dismissible={view.phase !== "sending"} onClose={close} initialFocus={safe}
         title={op === null ? "" : text.dialogTitle(op)} error={changed ? text.conflict : view.phase === "failed" ? view.message : undefined}
