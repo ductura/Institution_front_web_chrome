@@ -29,13 +29,15 @@ export type PageRead<T> =
 export type SendOutcome<T> =
   | { readonly kind: "sent"; readonly value: T }
   | { readonly kind: "signedOut" }
-  /** 404: the conversation is not the caller's, or a recipient is unknown or of another institution. Nothing was written. */
+  /** 404: the conversation is not the caller's, or a recipient is unknown, of another institution or does not take messages from the caller. Nothing was written. */
   | { readonly kind: "notFound" }
   /** 400, 413, 415, 422: the text, the title or the members are outside the contract. Nothing was written. */
   | { readonly kind: "invalid" }
   /** 429: more than the server allows in a minute or a day. Nothing was written. */
   | { readonly kind: "tooMany" }
-  /** 503, a refused origin, a timeout, a broken connection: the message may or may not have been written. */
+  /** 403: the server's guard refused the request (origin, cross-site) before anything was written. */
+  | { readonly kind: "refused" }
+  /** 503, a timeout, a broken connection: the message may or may not have been written. */
   | { readonly kind: "unknown" };
 
 export type ReadMark = { readonly kind: "marked" } | { readonly kind: "signedOut" | "notFound" | "unavailable" };
@@ -70,6 +72,7 @@ function sentOf<T>(r: { readonly ok: true; readonly body: T } | { readonly ok: f
   if (isSignedOut(r)) return { kind: "signedOut" };
   if (isNotFound(r)) return { kind: "notFound" };
   if (r.status === 429) return { kind: "tooMany" };
+  if (r.status === 403) return { kind: "refused" };
   // A request the client refused before sending it (status 0) broke the contract: nothing left the browser.
   if (INVALID.has(r.status) || r.status === 0) return { kind: "invalid" };
   return { kind: "unknown" };

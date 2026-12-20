@@ -43,6 +43,7 @@ export const porukeMessages = {
     tooMany: "Poslali ste mnogo poruka u kratkom vremenu. Pričekajte malo pa pošaljite ponovno.",
     notFound: "Ovaj razgovor ne postoji ili više niste njegov član. Poruka nije poslana.",
     unknown: "Nije jasno je li poruka stigla. Osvježite razgovor prije nego što pošaljete ponovno.",
+    refused: "Poslužitelj je odbio zahtjev i poruka nije poslana. Osvježite stranicu pa pokušajte ponovno.",
     signedOut: "Prijava je istekla. Prijavite se ponovno.",
     count: (n: number) => `${n} / 4000`,
   },
@@ -76,7 +77,9 @@ export const porukeMessages = {
     titleTooLong: "Naslov je dulji od 120 znakova.",
     titleBadCharacter: "Naslov sadrži nevidljive ili upravljačke znakove.",
     titleEmpty: "Naslov ne može biti samo razmak. Ostavite polje prazno ili upišite naslov.",
-    notFound: "Neki od primatelja nije pronađen u vašoj ustanovi. Razgovor nije započet.",
+    // The server answers the same 404 for an unknown account, one of another institution and one whose message settings refuse the sender (POST-SRV-PORUKE-POSTAVKE): one text for all three.
+    notFound: "Razgovor nije započet. Nekome od odabranih primatelja ne možete pisati ili ga nema u vašoj ustanovi.",
+    refused: "Poslužitelj je odbio zahtjev i razgovor nije započet. Osvježite stranicu pa pokušajte ponovno.",
     rateLimited: "Započeli ste mnogo razgovora u kratkom vremenu. Pričekajte malo pa pokušajte ponovno.",
     unknown: "Nije jasno je li razgovor započet. Osvježite popis razgovora prije novog pokušaja.",
     invalid: "Poslužitelj nije prihvatio razgovor. Provjerite primatelje, naslov i poruku.",

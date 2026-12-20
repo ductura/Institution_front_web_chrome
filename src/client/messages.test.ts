@@ -85,6 +85,9 @@ describe("sendMessage", () => {
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "not-a-member")).call, C1, "x")).toEqual({ kind: "notFound" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "too-many-attempts")).call, C1, "x")).toEqual({ kind: "tooMany" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unavailable")).call, C1, "x")).toEqual({ kind: "unknown" });
+    // 403 is the server's guard (origin, cross-site): refused before anything was written, never "may have arrived".
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "cross-site")).call, C1, "x")).toEqual({ kind: "refused" });
+    expect(await sendMessage(answering(vector("messages.conversation-messages.post", "origin-missing")).call, C1, "x")).toEqual({ kind: "refused" });
     expect(await sendMessage(answering(vector("messages.conversation-messages.post", "unauthorized")).call, C1, "x")).toEqual({ kind: "signedOut" });
   });
   it("a blank, too long or hidden-character text never leaves the browser", async () => {

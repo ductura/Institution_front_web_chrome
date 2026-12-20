@@ -193,7 +193,9 @@ describe("MessagesView in the browser", () => {
     await type(field(t.start.message), "Dobar dan.");
     await click(button(t.start.submit));
     expect(api.calls.find((c) => c.id === "messages.conversations.post")?.input.body).toEqual({ participantIds: [BORNA], body: "Dobar dan." });
+    // The same 404 covers an unknown account, one of another institution and one whose settings refuse the sender.
     expect(host.querySelector('[role="alert"]')?.textContent).toBe(t.start.notFound);
+    expect(t.start.notFound).toContain("ne možete pisati");
   });
 
   it("a signed-out answer leaves for sign-in", async () => {

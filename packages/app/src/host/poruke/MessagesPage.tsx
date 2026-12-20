@@ -405,7 +405,7 @@ function NewConversation({ id, call, people, conversations, directory, selfId, o
     setBusy(false);
     if (outcome.kind === "sent") { onStarted(outcome.value.conversation, outcome.value.message); return; }
     if (outcome.kind === "signedOut") { onSignedOut(); return; }
-    setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : t.start.unknown);
+    setAlert(outcome.kind === "notFound" ? t.start.notFound : outcome.kind === "tooMany" ? t.start.rateLimited : outcome.kind === "invalid" ? t.start.invalid : outcome.kind === "refused" ? t.start.refused : t.start.unknown);
   };
 
   const onKey = (event: KeyboardEvent) => {
