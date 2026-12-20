@@ -10,7 +10,7 @@ import type { Call } from "./port";
 import {
   inputOf, markedIds, previewRows, publishedDate, studentText, STUDENT_TEXT_MAX, type PublicationInput,
 } from "./publication-model";
-import { publishAssessment, type PublishAnswer } from "./publication-port";
+import { publishAssessment, type Published, type PublishAnswer } from "./publication-port";
 import type { Mark } from "./rubric-marks-model";
 
 type Failure = Exclude<PublishAnswer, { kind: "published" }>["kind"];
@@ -20,8 +20,10 @@ type Failure = Exclude<PublishAnswer, { kind: "published" }>["kind"];
  * here the teacher ticks the levels the student sees, writes the text for the student and confirms what will be
  * shown. "Objavljeno [datum]" appears only from the server's answer (B-6); a correction is a new publication.
  */
-export function AssessmentPublication({ documentId, call, rubric, rubricVersion, marks, onSessionEnd }: {
+export function AssessmentPublication({ documentId, call, rubric, rubricVersion, marks, onSessionEnd, onPublished }: {
   documentId: string; call: Call; rubric: Rubric; rubricVersion: number; marks: readonly Mark[]; onSessionEnd?: () => void;
+  /** NF-N-PRIGOVOR-WEB: told the server-confirmed publication (its id, and what it replaces) so a correction can answer an objection. */
+  onPublished?: (publication: Published) => void;
 }) {
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
   const [text, setText] = useState("");
@@ -50,6 +52,7 @@ export function AssessmentPublication({ documentId, call, rubric, rubricVersion,
     setBusy(false);
     if (answer.kind === "published") {
       setPublished(answer.publishedAt);
+      onPublished?.(answer);
       setConfirming(null);
     } else {
       setConfirming(null);
