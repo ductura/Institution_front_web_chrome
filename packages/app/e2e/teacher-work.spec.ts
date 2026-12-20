@@ -132,8 +132,8 @@ test("teacher opens the live text, replay, signed receipt and consultations unde
   await consultLink.click();
   const consultWindow = page.getByRole("dialog", { name: consultationMessages.title });
   await expect(consultWindow.getByText(consultationMessages.empty)).toBeVisible();
-  await consultWindow.getByRole("button", { name: consultationMessages.new }).click();
-  await expect(page.getByRole("dialog", { name: consultationMessages.new })).toBeVisible();
+  await consultWindow.getByRole("button", { name: consultationMessages.addMinutes }).click();
+  await expect(page.getByRole("dialog", { name: consultationMessages.minutesTitle })).toBeVisible();
   await expect(page).toHaveURL(work);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
