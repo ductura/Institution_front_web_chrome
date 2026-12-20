@@ -13,6 +13,7 @@
 // nothing is sent (F-093).
 import { useEffect, useRef, useState } from "react";
 
+import { readLiveState, type LiveRead } from "../../../../../../src/client/live-reader";
 import { readTimeMachineVersions, type TimeMachineVersion, type VersionsResult } from "../../../../../../src/client/time-machine";
 
 /** The revision on screen from one page of versions; null when none can be named. */
@@ -21,6 +22,7 @@ export function shownRevision(versions: readonly TimeMachineVersion[], submitted
   return shown?.revision ?? null;
 }
 
+type SnapshotCheck = (id: string, hash: string) => Promise<LiveRead>;
 export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
 
 /**
@@ -30,25 +32,48 @@ export type VersionsRead = (documentId: string) => Promise<VersionsResult>;
  */
 export function useShownRevision(
   documentId: string, hash: string | null, submitted: boolean, current: () => boolean, enabled: boolean,
-  read: VersionsRead = readTimeMachineVersions,
+  read: VersionsRead = readTimeMachineVersions, check: SnapshotCheck = readLiveState,
 ): number | null {
   const [shown, setShown] = useState<{ key: string; revision: number | null } | null>(null);
   // The text hash is part of the key: a revision read for other text is never kept for this one.
   const key = `${submitted ? "submitted" : "live"}:${documentId}:${hash ?? ""}`;
   // Asked at the time of the request and of the answer, never a reason to read again.
-  const calls = useRef({ current, read });
-  calls.current = { current, read };
+  const calls = useRef({ current, read, check });
+  calls.current = { current, read, check };
   useEffect(() => {
-    const { current: alive, read: versions } = calls.current;
+    const { current: alive, read: versions, check: confirm } = calls.current;
     if (!enabled || hash === null || !alive()) return;
     let live = true;
-    void versions(documentId).then((result) => {
-      if (!live || !calls.current.current()) return;
-      // A failed read keeps the last revision of the same text (kind, work and hash); other text starts unknown.
-      setShown((last) => result.kind === "ready" ? { key, revision: shownRevision(result.versions, submitted) }
-        : last?.key === key ? last : { key, revision: null });
-    });
-    return () => { live = false; };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const active = () => live && calls.current.current();
+    async function resolve(snapshot: string, retry: boolean) {
+      if (!active()) return;
+      const result = await versions(documentId);
+      if (!active()) return;
+      if (result.kind !== "ready") {
+        setShown(last => last?.key === key ? last : null);
+        return;
+      }
+      const revision = shownRevision(result.versions, submitted);
+      // A newer publication can overtake the versions request before the next
+      // poll. Revalidate the displayed ETag after reading the list. A held
+      // submission is immutable and may still be on screen after a return.
+      if (!submitted && revision !== null) {
+        const state = await confirm(documentId, snapshot);
+        if (!active()) return;
+        const same = state.kind === "unchanged" || (state.kind === "state" && state.hash === snapshot);
+        if (!same || state.submitted) {
+          setShown(null);
+          if (retry && state.kind === "unavailable") {
+            timer = setTimeout(() => { void resolve(snapshot, false); }, 1500);
+          }
+          return;
+        }
+      }
+      setShown({ key, revision });
+    }
+    void resolve(hash, true);
+    return () => { live = false; clearTimeout(timer); };
   }, [documentId, hash, submitted, enabled, key]);
   return enabled && shown?.key === key ? shown.revision : null;
 }

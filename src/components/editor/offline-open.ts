@@ -150,6 +150,19 @@ export function frameOf(assignmentId: string, assignments: unknown, work: unknow
   return null;
 }
 
+/** Drop only this person's stale display metadata. Leave the journal and its open record intact. */
+export function forgetFrame(assignmentId: string, deps: OfflineOpenDeps): void {
+  const { store } = deps;
+  const person = deps.person();
+  if (!store || !person) return;
+  const key = FRAME_KEY_PREFIX + assignmentId;
+  try {
+    if (scopeOf(store.getItem(key)) === person) forget(store, key);
+  } catch {
+    // Storage can be unavailable in the browser.
+  }
+}
+
 /** After an online read of the host page: keeps this work's frame for the person this page confirmed. */
 export function rememberFrame(assignmentId: string, frame: RememberedFrame | null, deps: OfflineOpenDeps): void {
   const { store } = deps;

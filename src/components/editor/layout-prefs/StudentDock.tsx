@@ -45,7 +45,9 @@ export function StudentDock({ active, shown, onPick, inSheet = false, readOnly =
   const nav = useRef<HTMLElement>(null);
   const [typing, setTyping] = useState(false);
   useEffect(() => {
-    if (inSheet || active !== "write" || !editor || editor.isDestroyed || !navigator.maxTouchPoints) {
+    // WebKit can deliver touch events with zero reported touch points.
+    const touch = navigator.maxTouchPoints > 0 || window.matchMedia?.("(pointer: coarse)").matches;
+    if (inSheet || active !== "write" || !editor || editor.isDestroyed || !touch) {
       setTyping(false);
       return;
     }
