@@ -35,8 +35,10 @@ export async function clickBarTool(page: Page, tool: string, name: RegExp): Prom
   const button = page.locator(`[data-editor-chrome] button[data-tool="${tool}"]`).first();
   const palette = allTools(page);
   // Search with the plain label: the option name may carry a hint suffix, so the click matches by regex on the list.
-  const query = name.source.replace(/\\b|\^|\$|\(.*$/gu, "").replace(/\\/gu, "");
-  const item = palette.list.getByRole("option", { name }).first();
+  const query = name.source.replace(/\s*›.*$/u, "").replace(/\\b|\^|\$|\(.*$/gu, "").replace(/\\/gu, "");
+  // A menu tool is "Prikaz ›" on the bar; in the palette its "›" is the hint, so the option is named "Prikaz" alone.
+  const listed = name.source.includes("›") ? new RegExp(`${name.source.replace(/\s*›.*$/u, "")}$`, name.flags) : name;
+  const item = palette.list.getByRole("option", { name: listed }).first();
   // The bar can refit at any moment (typing, a block style change, the panel settling), so a tool moves between the
   // bar and the palette: seen hidden, then back on the bar once the palette is open (ZEL-WEB-1312-E2E-ED, main 8e80c655).
   // Each try looks again where the tool is now; the tool itself must still be clicked, from one place or the other.
