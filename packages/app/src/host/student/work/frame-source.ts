@@ -1,3 +1,4 @@
+import type { RememberedFrame } from "../../../../../../src/components/editor/offline-open";
 import type { ApiResult } from "../../../../../../src/client/api";
 import { withMentored } from "../../../../../../src/components/student/mentored-assignments";
 
@@ -23,4 +24,38 @@ export function frameSource(
     || (mentored.ok && mentored.body.assignments.some(requiresNotice));
   const submitted = work.ok && work.body.assignments.some((row) => row.assignmentId === assignmentId && row.workState === "submitted");
   return { assignments, offline, notice, submitted };
+}
+
+// Storage also supports older, partial frames for the offline work list.
+// Only promote a complete frame to the editor. Keep extra layout fields intact.
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type CachedAssignment = {
+  id: string; title: string; dueAt: string; noticeFirst: boolean; workType?: string; extendedDueAt?: string | null;
+};
+
+function assignment(value: unknown): value is CachedAssignment {
+  return record(value) && typeof value.id === "string" && typeof value.title === "string"
+    && typeof value.dueAt === "string" && typeof value.noticeFirst === "boolean"
+    && (value.workType === undefined || typeof value.workType === "string")
+    && (value.extendedDueAt == null || typeof value.extendedDueAt === "string");
+}
+
+function course(value: unknown): value is { name: string; assignments: CachedAssignment[] } {
+  return record(value) && typeof value.name === "string"
+    && Array.isArray(value.assignments) && value.assignments.every(assignment);
+}
+
+function workRow(value: unknown): value is { assignmentId: string; workState: string } {
+  return record(value) && typeof value.assignmentId === "string" && typeof value.workState === "string";
+}
+
+export function editorFrame(frame: RememberedFrame | null) {
+  if (frame === null) return null;
+  const { courses } = frame.assignments;
+  const { assignments } = frame.work;
+  if (!courses.every(course) || !assignments.every(workRow)) return null;
+  return { assignments: { courses }, work: { assignments } };
 }

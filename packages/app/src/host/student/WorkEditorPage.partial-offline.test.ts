@@ -77,6 +77,18 @@ it("keeps a fully offline draft available without allowing live publication", as
   expect(await open()).toBe("false");
 });
 
+it.each([{ noticeFirst: undefined }, { title: 7 }, { dueAt: null }, { workType: false }, { extendedDueAt: 12 }])(
+  "does not mount an incomplete offline editor frame %j or discard its open record", async (invalid) => {
+    const row = { ...rows(false)[0], ...invalid };
+    const courses = [{ name: "Kolegij", assignments: [row] }];
+    rememberFrame(id, { assignments: { courses }, work: work("in_progress") },
+      { store: localStorage, person: () => scope, jar: null });
+    expect(await open()).toBeNull();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(localStorage.getItem(OPEN_KEY_PREFIX + id)).not.toBeNull();
+  },
+);
+
 it("respects the fresh notice when the work read also succeeds", async () => {
   answers.set("student.assignments.get", ok(assignments(true)));
   answers.set("student.mentored-assignments.get", ok({ assignments: [] }));

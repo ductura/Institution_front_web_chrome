@@ -27,7 +27,7 @@ import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } fr
 import { workspaceFrame, type WorkspaceVariant } from "../../../../../src/components/editor/workspace-variant.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
 import { WorksDialog } from "./works-dialog/WorksDialog";
-import { frameSource } from "./work/frame-source";
+import { editorFrame, frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
 
 import { PracticeBadge, SaveState } from "@ductura/ui";
@@ -210,10 +210,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       const offline = browserOfflineDeps();
       const source = frameSource(assignmentId, courses, mentored, workAnswer);
       const assignmentsAnswer = source.assignments;
-      const kept = source.offline ? offlineFrame(assignmentId, offline) : null;
+      const kept = source.offline ? editorFrame(offlineFrame(assignmentId, offline)) : null;
       const assignments = kept === null ? assignmentsAnswer : { ok: true, status: 200, body: kept.assignments } as const;
       const work = kept === null ? workAnswer : { ok: true, status: 200, body: kept.work } as const;
-      const read = editorWorkRead(assignmentId, assignments as never, work as never, { refusals: true });
+      const read = editorWorkRead(assignmentId, assignments, work, { refusals: true });
       if (read.kind === "ready" && kept === null && assignmentsAnswer.ok && workAnswer.ok) {
         rememberFrame(assignmentId, frameOf(assignmentId, assignmentsAnswer.body, workAnswer.body), offline);
       } else if (source.notice || source.submitted || read.kind === "denied" || read.kind === "notFound") {
