@@ -67,6 +67,29 @@ function openCoverData() {
  */
 export const reflowsOnPhone = (viewportWidth: number) => viewportWidth > 0 && viewportWidth <= BREAKPOINTS.phone;
 
+/** Hiding the A4 cover on a phone does not remove it from the faculty's numbering. */
+export function sheetLabels(mode: PageView, format: PageFormat, pages: number, intro: number | undefined, contents: boolean) {
+  return pageNumbers(pages, intro, format, mode === "a4", contents);
+}
+
+/** Canvas decoding and table layout can finish without a document transaction.
+ * Observe only those top-level blocks: measuring the gaps themselves would trigger another draw. */
+export function watchMedia(dom: HTMLElement, changed: () => void) {
+  if (typeof ResizeObserver === "undefined") return () => {};
+  const resize = new ResizeObserver(changed);
+  const media = (node: Node): node is HTMLElement => node instanceof HTMLElement && node.matches('figure[data-image], [data-atom="table"]');
+  const added = (node: Node) => { if (media(node)) resize.observe(node); };
+  dom.childNodes.forEach(added);
+  const children = new MutationObserver((records) => {
+    for (const record of records) {
+      record.removedNodes.forEach((node) => { if (media(node)) resize.unobserve(node); });
+      record.addedNodes.forEach(added);
+    }
+  });
+  children.observe(dom, { childList: true });
+  return () => { children.disconnect(); resize.disconnect(); };
+}
+
 /** Before zoom changes the line wrapping, remember a visible caret or a point in the text
  * being read. Adjust only this scrollport after pagination. Do not move the selection. */
 export function zoomAnchor(view: Editor["view"], port: HTMLElement) {
@@ -185,7 +208,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
         (a4 ? sheet.querySelector(":scope > h1")?.getBoundingClientRect().top : undefined) ?? paper.top + margin * scale;
       const firstUsed = Math.max(0, (text.top - firstTop) / scale);
       const pages = pageBreaks(measureBlocks(view), height, { firstUsed, fromIntro: format.numberStart === "intro" });
-      draw({ ...pages, align, ...pageNumbers(pages.pages, pages.introPage, format, a4, !!contents) });
+      draw({ ...pages, align, ...sheetLabels(mode, format, pages.pages, pages.introPage, !!contents) });
     };
     const later = () => {
       if (!disposed && timer === undefined) timer = setTimeout(() => { timer = undefined; measure(); }, WAIT_MS);
@@ -199,6 +222,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
       if (sheet.clientWidth !== measuredWidth) later();
     });
     resize?.observe(sheet);
+    const stopMedia = watchMedia(dom, later);
     const reading = new MutationObserver(later);
     reading.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reading-font", "data-reading-line-height",
       "data-reading-paragraph-gap", "data-reading-width", "data-reading-letter-spacing"] });
@@ -212,6 +236,7 @@ export function PagedSheet({ editor, format, mode, toc, zoom, assignmentId }: {
       measureNow.current = undefined;
       cancelAnimationFrame(initial);
       resize?.disconnect();
+      stopMedia();
       reading.disconnect();
       dom.removeEventListener("compositionend", later);
       dom.removeEventListener("load", later, true);
