@@ -23,7 +23,7 @@ const DOC = {
   sources: [SRC, SRC2],
   nodes: [
     heading("1. Uvod"),
-    para(text("Ovo je izmišljena rečenica rada "), cite(SRC.id), text(" ovdje."), cite(SRC.id), cite(MISSING)),
+    para(text("Ovo je ogledna rečenica rada "), cite(SRC.id), text(" ovdje."), cite(SRC.id), cite(MISSING)),
     heading("Literatura"),
     para(text("Autor A. 2019. Ogledna knjiga. Grad: Nakladnik.")),
   ],
@@ -80,7 +80,7 @@ describe("work digest model (NTE-RS-1)", () => {
   });
 
   it("reads a v1 text (no sources) as no citation, not as unavailable", () => {
-    const v1 = { schemaVersion: 1, nodes: [para(text("Kratki izmišljeni tekst."))] } as unknown as LiveTextDocument;
+    const v1 = { schemaVersion: 1, nodes: [para(text("Kratki ogledni tekst."))] } as unknown as LiveTextDocument;
     expect(sourcesOf(v1)).toEqual({ citations: 0, cited: 0, listed: 0, open: 0 });
     expect(row(digestOf(input({ document: v1 })), "sources").value).toBe("0 citiranih izvora");
   });

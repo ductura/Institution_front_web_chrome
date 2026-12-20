@@ -14,7 +14,7 @@ import { workDigestMessages as t } from "./messages.hr";
 
 const DOC = {
   schemaVersion: 1,
-  nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-000000000001", children: [{ type: "text", text: "Jedna kratka izmišljena rečenica.", marks: [] }] }],
+  nodes: [{ type: "paragraph", id: "22222222-2222-4222-8222-000000000001", children: [{ type: "text", text: "Jedna kratka ogledna rečenica.", marks: [] }] }],
 } as unknown as LiveTextDocument;
 const SUMMARY = {
   summaryFormat: "ductus-process-summary-v1",
@@ -35,7 +35,7 @@ beforeEach(() => { host = document.createElement("div"); document.body.append(ho
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.restoreAllMocks(); });
 
 async function show(p: WorkDigestPort) {
-  await act(async () => { root.render(h(WorkDigest, { port: p, documentId: "rad-izmisljeni-a", summary: SUMMARY, details: { activeEditingMinutes: 45, keyEvents: [] } })); });
+  await act(async () => { root.render(h(WorkDigest, { port: p, documentId: "rad-ogledni-a", summary: SUMMARY, details: { activeEditingMinutes: 45, keyEvents: [] } })); });
 }
 const rows = () => [...host.querySelectorAll("li")].map((li) => li.textContent ?? "");
 
@@ -47,7 +47,7 @@ describe("WorkDigest (NTE-RS-1)", () => {
     expect(host.textContent).toContain(t.loading);
     expect(host.querySelector("[data-work-digest]")?.getAttribute("data-state")).toBe("loading");
     await act(async () => { answer({ kind: "ready", document: DOC }); });
-    expect(p.document).toHaveBeenCalledWith("rad-izmisljeni-a");
+    expect(p.document).toHaveBeenCalledWith("rad-ogledni-a");
     const list = rows();
     expect(list).toHaveLength(5);
     expect(list.map((r) => r.slice(0, 5))).toEqual(["Riječ", "Vrije", "Izvor", "Lekta", "Zapis"]);
