@@ -206,7 +206,7 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
         onWheel={() => setStudio("studio")} manuscript={manuscript} title={context?.title} sources={sources} versions={versions}
         selection={selection} outline={outline} paper={paper} onClose={closeStudio} onComment={openComment}
         onTools={() => { setReplayParagraph(""); setStudio("native"); }} />
-      {studio === "history" && <LiveHistoryDialog workHref={workHref} versions={versions} close={closeStudio}
+      {studio === "history" && <LiveHistoryDialog documentId={documentId} assignmentId={facts.assignmentId} workHref={workHref} versions={versions} close={closeStudio}
         sessions={() => reveal("timeline")} />}
       {studio === "search" && manuscript.current && <SearchDialog blocks={elementsById(manuscript.current)}
         outline={outline} close={closeStudio} jump={id => {

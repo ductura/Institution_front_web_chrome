@@ -339,7 +339,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
         <button className={s.mobileTools} aria-label="Alati pregleda" onClick={() => reveal("tools")}><Icon name="check" />Alati</button>
       </div>}
-      {dialog === "versions" && receipt && <VersionsDialog replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
+      {dialog === "versions" && receipt && <VersionsDialog assignmentId={facts.assignmentId} replayHref={workHref + "/reprodukcija"} key={"versions:" + workHref + ":" + receipt.version}
         edition={studioEdition} currentWords={shownSubmission?.revision === receipt.version ? shownSubmission.paragraphWords : undefined}
         receipt={receipt} versions={versions} close={close} facts={() => reveal("facts")} documentId={documentId} />}
       {dialog === "appearance" && <AppearanceDialog typography={typography.controls} close={close} zoom={zoom} reading={reading} toggle={toggleReading} />}
