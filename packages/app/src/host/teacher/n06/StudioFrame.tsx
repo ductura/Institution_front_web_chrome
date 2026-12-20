@@ -91,7 +91,20 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     setDialog("studio");
   }, [readable, studioEdition, workHref]);
   const close = () => { setReplayParagraph(""); setDialog(null); };
+  const rail = useRef<HTMLDivElement>(null);
+  const drawerTrigger = useRef<HTMLButtonElement | null>(null);
   const hide = () => setDrawer(null);
+  const dismissDrawer = () => {
+    hide();
+    const trigger = drawerTrigger.current;
+    drawerTrigger.current = null;
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected && !document.querySelector("dialog[open]")) trigger.focus({ preventScroll: true });
+    });
+  };
+  useEffect(() => {
+    if (drawer === "left") rail.current?.querySelector("button")?.focus({ preventScroll: true });
+  }, [drawer]);
 
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -100,7 +113,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         event.preventDefault();
         setDialog("search");
       } else if (event.key === "Escape") {
-        if (drawer) hide();
+        if (drawer) dismissDrawer();
         else { setPreview(false); setFocus(false); }
       } else {
         // NTE-UPU-2: Alt+K the criteria marks, Alt+G the working grade.
@@ -205,7 +218,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
     <div ref={root} className={s.frame} data-focus={reading} data-preview={preview} data-host={host} data-collapsed={collapsed} data-drawer={drawer}>
       <header className={s.header}>
         <div className={s.identity}>
-          <button className={s.mobile} aria-label="Sadržaj i alati" onClick={() => { setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
+          <button className={s.mobile} aria-label="Sadržaj i alati" aria-expanded={drawer === "left"} onClick={(event) => { drawerTrigger.current = event.currentTarget; setFocus(false); setPreview(false); setDrawer("left"); }}><Icon name="menu" /></button>
           <button className={s.brand} aria-label="Ductura, glavna navigacija" aria-expanded={host} onClick={() => setHost(!host)}>
             <DucturaMark /><span>Ductura</span>
           </button>
@@ -226,7 +239,7 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
         </div>
       </header>
       <div className={s.workspace}>
-        <div className={s.rail}>
+        <div ref={rail} className={s.rail}>
           <StudioRail receipt={receipt} versions={versions} studentName={facts.studentName} context={context} outline={outline} workHref={workHref}
             summary={summary} placed={placed} backHref={backHref} onTool={reveal} onClose={hide} search={dialog === "search"}
             closeSearch={close} manuscript={manuscript} />
@@ -291,17 +304,19 @@ export default function StudioFrame({ documentId, prepareRevision, facts, contex
           </div>
           {!reading && <MarginMap scroll={scroll} manuscript={manuscript} placed={placed} onSelect={(n) => reveal("comments", n)} />}
         </div>
-        {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={hide} />}
+        {drawer && narrow && <button className={s.shade} aria-label="Natrag na rad" onClick={dismissDrawer} />}
         <div className={s.panel} ref={panel} data-review-drawer={narrow && drawer === "right" ? "" : undefined} inert={narrow && drawer !== "right"}>
           <aside aria-label="Alati pregleda">
-            {narrow && <button className={s.close} onClick={hide} aria-label="Zatvori ploču"><Icon name="close" /></button>}
+            {narrow && <button className={s.close} onClick={dismissDrawer} aria-label="Zatvori ploču"><Icon name="close" /></button>}
             <div data-tool="comments" tabIndex={-1}><PlanContext.Provider value={{ included, toggle, omitCreated }}>{comments}</PlanContext.Provider></div>
             <div data-tool="mentor" tabIndex={-1} className={s.mentor}>{aside}</div>
           </aside>
           {below != null && <div data-tool="sources" tabIndex={-1} className={s.sources}>{below}</div>}
         </div>
       </div>
-      {!reading && <div className={s.dock}>
+      {!reading && <div className={s.dock} onClickCapture={(event) => {
+        if (event.target instanceof Element) drawerTrigger.current = event.target.closest("button");
+      }}>
         <button onClick={() => reveal("comments")}><Icon name="chats" />Komentari <b>{open.length}</b></button>
         <button aria-label="Prethodni komentar u radu" disabled={!placed.length} onClick={() => moveComment(-1)}><Icon name="up" /></button>
         <button aria-label="Sljedeći komentar u radu" disabled={!placed.length} onClick={() => moveComment(1)}><Icon name="down" /></button>

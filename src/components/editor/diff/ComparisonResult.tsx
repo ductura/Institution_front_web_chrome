@@ -40,7 +40,7 @@ export function ComparisonResult({ comparison, onlyChanges, fromLabel, toLabel }
       <OglNote role="status">{t.added(addedWords)}, {t.removed(removedWords).toLocaleLowerCase("hr")}</OglNote>
       {changed && fromLabel !== undefined && toLabel !== undefined && <>
         <p className={styles.sideOpen}>
-          <button ref={opener} type="button" className={oglStyles.soft} onClick={() => setSide(true)}><OglIcon name="Columns2" />{t.sideBySide}</button>
+          <button ref={opener} type="button" aria-haspopup="dialog" className={oglStyles.soft} onClick={() => setSide(true)}><OglIcon name="Columns2" />{t.sideBySide}</button>
         </p>
         {side && <SideBySide comparison={comparison} fromLabel={fromLabel} toLabel={toLabel} onClose={closeSide} />}
       </>}

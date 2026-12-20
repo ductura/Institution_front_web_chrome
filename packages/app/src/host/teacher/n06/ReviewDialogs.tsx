@@ -1,7 +1,7 @@
 "use client";
 
 import { Dialog, saveTheme, themeOf, type ShellTheme } from "@ductura/ui";
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { OglEmpty, OglEntry, OglIcon, OglInfoBox, OglNote, OglScope, oglStyles as ogl } from "@/components/editor/ogl-dialog/parts";
@@ -22,7 +22,7 @@ export function ReviewDialog({ title, children, close, search, wide }: {
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const label = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     if (search) dialog.querySelector("input")?.focus();

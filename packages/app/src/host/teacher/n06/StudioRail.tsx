@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useMemo, useState, type RefObject } from "react";
 import { BASE_PATH } from "../../../bases";
+import { OglIcon } from "@/components/editor/ogl-dialog/parts";
+import { Icon as SampleIcon } from "../../editor/shell/sample-icons";
+import { Icon as StudioIcon } from "./StudioIcons";
 import { ReviewDialog } from "./ReviewDialogs";
 import d from "./review-dialogs.module.css";
 
@@ -25,22 +28,20 @@ type RailProps = {
   onClose: () => void; search: boolean; closeSearch: () => void; manuscript: RefObject<HTMLDivElement | null>;
 };
 
-const paths = {
-  practice: "M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3z M12 6v15",
-  down: "m6 9 6 6 6-6", close: "M6 6l12 12M6 18 18 6", back: "M20 12H4l7-7M4 12l7 7",
-  search: "M18 10.5A7.5 7.5 0 1 1 3 10.5a7.5 7.5 0 0 1 15 0zM16 16l5 5",
-  mentor: "M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9M4 21a8 6 0 0 1 16 0",
-  map: "M4 5h16M4 10h10M4 15h13M4 20h8M20 9v11",
-  tools: "m3 21 11-11M5 19l1-8 7-7a5 5 0 0 1 7 7l-4 4h-5l2 2-2 2z",
-  records: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h6",
-  sources: "M20 17H6a2 2 0 0 0 0 4h14M4 19V5a2 2 0 0 1 2-2h14v14M9 3v14",
-  appearance: "M3 7h3m5 0h10M3 17h10m5 0h3 M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0",
-  time: "M12 7v5l3 2M4 6a9.5 9.5 0 1 1-1 10 M3 2v5h5",
-};
+// The rail glyphs not exposed by the shared icon components, from
+// public/ogledni-rad/vendor/icons.js (Lucide, vendor/lucide-LICENSE.txt).
+const railGlyphs = {
+  UserRound: <><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></>,
+  ChevronsUpDown: <><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></>,
+  BookCopy: <><path d="M5 7a2 2 0 0 0-2 2v11" /><path d="M5.803 18H5a2 2 0 0 0 0 4h9.5a.5.5 0 0 0 .5-.5V21" /><path d="M9 15V4a2 2 0 0 1 2-2h9.5a.5.5 0 0 1 .5.5v14a.5.5 0 0 1-.5.5H11a2 2 0 0 1 0-4h10" /></>,
+  NotebookPen: <><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" /><path d="M2 6h4" /><path d="M2 10h4" /><path d="M2 14h4" /><path d="M2 18h4" /><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /></>,
+  ArrowLeft: <><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></>,
+  GraduationCap: <><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" /><path d="M22 10v6" /><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" /></>,
+} as const;
 
-function Icon({ name }: { name: keyof typeof paths }) {
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
-    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+function RailIcon({ name, size = 18 }: { name: keyof typeof railGlyphs; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{railGlyphs[name]}</svg>;
 }
 
 // Use only the blocks currently on the verified sheet. Refresh after a new revision or the editor's initial mount.
@@ -76,7 +77,7 @@ function SearchDialog({ blocks, outline, jump, close, version }: {
     return [{ id, label: <>{chapter && <small>{chapter}</small>}
       <span>{at > 36 && "…"}{text.slice(Math.max(0, at - 36), at)}
       <mark>{text.slice(at, end)}</mark>{tail.length > 68 ? tail.slice(0, 68).trim() + "…" : tail}</span></> }];
-  }) : outline.map((e) => ({ id: e.id, label: <><Icon name="sources" />{e.text}</> }));
+  }) : outline.map((e) => ({ id: e.id, label: <><OglIcon name="FileText" size={15} />{e.text}</> }));
   const count = matches.length;
   const noun = new Intl.PluralRules("hr").select(count);
   const unit = noun === "one" ? "odlomku" : noun === "few" ? "odlomka" : "odlomaka";
@@ -141,7 +142,7 @@ function History({ summary, versions, receipt, open }: Pick<RailProps, "summary"
   const rows = useMemo(() => summary?.kind === "ok" ? sessionRows(summary.summary.sessions.items, []) : [], [summary]);
   const curve = useMemo(() => curveOf(rows, t.curveMonths), [rows]);
   return <button type="button" className={s.history} onClick={open}>
-    <span>Razvoj rada<Icon name="time" /></span>
+    <span>Razvoj rada<OglIcon name="History" /></span>
     {curve ? <>
       <svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
         <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="currentColor" stopOpacity=".32" />
@@ -211,38 +212,38 @@ export default function StudioRail({ studentName, context, outline, workHref, ba
   return <div className={s.rail}>
     <div>
       <button type="button" className={s.profile} onClick={() => onTool("facts")}>
-        <span className={s.avatar}>{initials || <Icon name="mentor" />}</span>
+        <span className={s.avatar}>{initials || <RailIcon name="UserRound" size={22} />}</span>
         <span className={s.who}><b>{studentName ?? t.noName}</b><small>{context ? WORK_TYPES[context.workType] : t.workKind}</small></span>
-        <Icon name="down" />
+        <RailIcon name="ChevronsUpDown" size={15} />
       </button>
       {outline.length > 0 && <nav aria-label={t.outline} className={s.outline}>
         <h2>Sadržaj rada</h2>
         {outline.map((e, i) => <button key={e.id} type="button" data-level={e.level} onClick={() => jump(e.id)}
           aria-current={e.id === active ? "location" : undefined}>
-          <span aria-hidden="true">{e.text.trim().toLocaleLowerCase("hr") === "literatura" ? <Icon name="sources" /> : `${i + 1}.`}</span>{e.text}
+          <span aria-hidden="true">{e.text.trim().toLocaleLowerCase("hr") === "literatura" ? <SampleIcon name="BookOpen" size={15} /> : `${i + 1}.`}</span>{e.text}
           {counts.has(e.id) && <small>{counts.get(e.id)}</small>}
         </button>)}
       </nav>}
       <div className={s.tools}>
-        <button type="button" onClick={() => onTool("search")} aria-keyshortcuts="Control+k Meta+k"><Icon name="search" />Pronađi u radu<kbd aria-hidden="true">Ctrl K</kbd></button>
-        <button type="button" onClick={() => onTool("mentor")}><Icon name="mentor" />Mentorstvo</button>
-        <a href={reviewPath(workHref, "podrijetlo")}><Icon name="map" />Karta rada</a>
-        <button type="button" onClick={() => onTool("tools")}><Icon name="tools" />Moji komentari</button>
-        <button type="button" onClick={() => onTool("criteria")} aria-keyshortcuts="Alt+k"><Icon name="tools" />Kriteriji ocjenjivanja<kbd aria-hidden="true">Alt K</kbd></button>
-        <button type="button" onClick={() => onTool("grade")} aria-keyshortcuts="Alt+g"><Icon name="tools" />Radna ocjena<kbd aria-hidden="true">Alt G</kbd></button>
-        <a href={workHref + "/konzultacije"}><Icon name="records" />Zapisnici</a>
-        <button type="button" onClick={() => onTool("appearance")}><Icon name="appearance" />Prikaz</button>
+        <button type="button" onClick={() => onTool("search")} aria-keyshortcuts="Control+k Meta+k"><StudioIcon name="find" />Pronađi u radu<kbd aria-hidden="true">Ctrl K</kbd></button>
+        <button type="button" onClick={() => onTool("mentor")}><RailIcon name="UserRound" />Mentorstvo</button>
+        <a href={reviewPath(workHref, "podrijetlo")}><SampleIcon name="ListTree" />Karta rada</a>
+        <button type="button" onClick={() => onTool("tools")}><RailIcon name="BookCopy" />Moji komentari</button>
+        <button type="button" onClick={() => onTool("criteria")} aria-keyshortcuts="Alt+k"><SampleIcon name="ClipboardPenLine" />Kriteriji ocjenjivanja<kbd aria-hidden="true">Alt K</kbd></button>
+        <button type="button" onClick={() => onTool("grade")} aria-keyshortcuts="Alt+g"><RailIcon name="GraduationCap" />Radna ocjena<kbd aria-hidden="true">Alt G</kbd></button>
+        <a href={workHref + "/konzultacije"}><RailIcon name="NotebookPen" />Zapisnici</a>
+        <button type="button" onClick={() => onTool("appearance")}><OglIcon name="SlidersHorizontal" />Prikaz</button>
         <a className={s.practice} href={BASE_PATH + "/studio60/index.html?studio=home"} target="_blank" rel="noopener noreferrer"
           title="Otvori vježbu u novoj kartici. Koristi samo ogledne podatke jer se promjene čuvaju u pregledniku.">
-          <Icon name="practice" />Vježba na oglednom radu<span aria-hidden="true">↗</span>
+          <SampleIcon name="BookText" />Vježba na oglednom radu<span aria-hidden="true"><OglIcon name="ArrowUpRight" size={15} /></span>
         </a>
       </div>
     </div>
     <div className={s.footer}>
       <History summary={summary} versions={versions} receipt={receipt} open={() => onTool("timeline")} />
       <div className={s.links}>
-        {backHref && <a href={backHref} aria-label={t.backToCourses}><Icon name="back" />Na kolegije</a>}
-        <button type="button" onClick={() => onTool("sources")}><Icon name="sources" />Izvori</button>
+        {backHref && <a href={backHref} aria-label={t.backToCourses}><RailIcon name="ArrowLeft" />Na kolegije</a>}
+        <button type="button" onClick={() => onTool("sources")}><SampleIcon name="BookOpen" />Izvori</button>
       </div>
     </div>
     {search && <SearchDialog version={receipt?.version} blocks={blocks} outline={outline} close={closeSearch} jump={jump} />}
