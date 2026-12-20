@@ -64,6 +64,12 @@ test("Stranica kolegija: the list opens the course page with its header, tasks, 
   await page.getByRole("link", { name: NAME }).click();
   await expect(page).toHaveURL(new RegExp(`/aplikacija/student/moji-kolegiji/${COURSE}$`));
   await expect(page.getByRole("heading", { level: 1, name: NAME })).toBeVisible();
+  const facts = page.locator("main summary").filter({ hasText: "Osnovni podaci" });
+  await expect(facts).toBeVisible();
+  await expect(page.getByText("Zimski semestar")).toBeVisible();
+  await expect(page.getByText("5,5", { exact: true })).toBeHidden();
+  await facts.focus();
+  await page.keyboard.press("Enter");
   for (const s of ["Zimski semestar", "5,5", "Obvezni", "Ogledna Nastavnica", "Predano 1 od 2", "50 % za prolaz", "Predan esej."]) {
     await expect(page.getByText(s, { exact: false }).first()).toBeVisible();
   }

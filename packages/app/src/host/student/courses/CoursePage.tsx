@@ -65,19 +65,27 @@ function Header({ c }: { c: CourseHeader }) {
   if (c.holder !== null) facts.push([t.holder, c.holder]);
   if (hours !== null) facts.push([t.hours, hours]);
   const source = sourceLine(c);
+  const term = (
+    <span className={own.eyebrow}>
+      <span>{yearLabel(c.academicYear)}</span>
+      {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
+    </span>
+  );
   return (
-    <section className={own.course} aria-label={t.facts}>
-      <p className={own.eyebrow}>
-        <span>{yearLabel(c.academicYear)}</span>
-        {c.semester === null ? null : <span>{t.semester[c.semester]}</span>}
-      </p>
-      {facts.length === 0 ? null : (
-        <dl className={page.facts}>
-          {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
+    <section className={page.info} aria-label={t.facts}>
+      {facts.length === 0 && source === null ? (
+        <>{term}<p className={own.note}>{t.factsEmpty}</p></>
+      ) : (
+        <details>
+          <summary>{term}<span>{t.facts}</span></summary>
+          {facts.length > 0 && (
+            <dl className={page.facts}>
+              {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            </dl>
+          )}
+          {source !== null && <p className={page.muted}>{source}</p>}
+        </details>
       )}
-      {source === null ? null : <p className={page.muted}>{source}</p>}
-      {facts.length === 0 && source === null ? <p className={own.note}>{t.factsEmpty}</p> : null}
     </section>
   );
 }
@@ -272,6 +280,7 @@ export function CoursePage({ courseId }: { courseId: string }) {
 function CourseDetail({ courseId }: { courseId: string }) {
   const { base } = useHost();
   const [hasPlan, setHasPlan] = useState(false);
+  const [hasMaterials, setHasMaterials] = useState(false);
   const [hasSyllabus, setHasSyllabus] = useState(false);
   const [read, retry] = useCoursePage(courseId);
   const here = `/student/moji-kolegiji/${encodeURIComponent(courseId)}`;
@@ -310,6 +319,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
             <nav className={page.jumps} aria-label={ready.course.name}>
               {ready.assignments.length > 0 && <a href="#kolegij-zadaci">{t.tasks}</a>}
               {hasPlan && <a href="#kolegij-tjedni-plan">{weeklyPlanText.title}</a>}
+              {hasMaterials && <a href="#kolegij-materijali">{weeklyPlanText.materials}</a>}
               {hasSyllabus && <a href="#kolegij-silabus">{syllabusText.title}</a>}
               <a href="#kolegij-polaganje">{t.passing}</a>
               {literature.length > 0 ? <a href="#kolegij-literatura">{t.literature}</a> : null}
@@ -318,7 +328,7 @@ function CourseDetail({ courseId }: { courseId: string }) {
           ) : null}
           <AnnouncementList role="student" courseId={courseId} />
           <Tasks assignments={ready.assignments} slot={slot} now={now} returns={returns} />
-          <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} taskLinks={taskLinks} />
+          <WeeklyPlan courseId={courseId} role="student" onPublished={setHasPlan} onMaterials={setHasMaterials} taskLinks={taskLinks} />
           <Syllabus courseId={courseId} onPublished={setHasSyllabus} />
           {ready.passingRules === null ? <PassingEmpty /> : <Passing rules={ready.passingRules} slot={slot} />}
           <Reading literature={literature} links={ready.course.links} />

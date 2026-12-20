@@ -106,6 +106,46 @@ describe("Stranica kolegija", () => {
     expect(host.querySelector('a[href*="/provjera"]')).toBeNull();
   });
 
+  it("keeps the semester visible while course facts fold in place", async () => {
+    const host = await page(ok({ course: full, assignments: [], passingRules: null }));
+    const facts = host.querySelector<HTMLDetailsElement>('section[aria-label="Osnovni podaci"] details')!;
+    const summary = facts.querySelector("summary")!;
+    expect(summary.textContent).toContain("Zimski semestar");
+    expect(summary.textContent).toContain("Osnovni podaci");
+    expect(facts.open).toBe(false);
+    await act(async () => summary.click());
+    expect(facts.open).toBe(true);
+    expect(facts.querySelector("dl")?.textContent).toContain(full.holder);
+    expect(facts.textContent).toContain("Osnovni podaci iz ISVU-a");
+    expect(await violations(host)).toEqual([]);
+    await act(async () => summary.click());
+    expect(facts.open).toBe(false);
+    expect(course).toHaveBeenCalledTimes(1);
+  });
+
+  it("jumps between weeks with usable materials without fetching another plan", async () => {
+    const week = { title: null, startsOn: null, note: null, assignments: [] };
+    const source = { kind: "literature", title: "Članak", fileName: null, mediaType: null,
+      byteSize: null, url: "https://primjer.invalid/rad", addedAt: "2026-12-01T10:00:00.000Z" };
+    weekly.mockResolvedValue(ok({courseId: ID, weeks: [
+      { ...week, weekNumber: 5, materials: [{ ...source, materialId: T3 }] },
+      { ...week, weekNumber: 1, materials: [] },
+      { ...week, weekNumber: 2, materials: [{ ...source, materialId: T2 }] },
+    ]}));
+    const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
+    const jump = host.querySelector<HTMLAnchorElement>('nav a[href="#kolegij-materijali"]')!;
+    expect(jump.textContent).toBe("Materijali");
+    const first = host.querySelector<HTMLElement>(jump.hash)!;
+    first.focus();
+    expect(document.activeElement).toBe(first);
+    expect(first.closest("[data-week]")?.getAttribute("data-week")).toBe("2");
+    const next = host.querySelector<HTMLAnchorElement>('a[href="#kolegij-materijali-5"]')!;
+    expect(next.textContent).toBe("5. tjedan");
+    expect(host.querySelector(next.hash)?.closest("[data-week]")?.querySelector('a[href="#kolegij-materijali"]')?.textContent).toBe("2. tjedan");
+    expect(weekly).toHaveBeenCalledTimes(1);
+    expect(await violations(host)).toEqual([]);
+  });
+
   it("offers keyboard destinations only for available course sections", async () => {
     const host = await page(ok({ course: full, assignments: [task(T1, "Esej", "in_progress")], passingRules: null }));
     const jumps = Array.from(host.querySelectorAll<HTMLAnchorElement>('nav a[href^="#kolegij-"]'));
@@ -122,6 +162,7 @@ describe("Stranica kolegija", () => {
     weekly.mockResolvedValue({ ok: true, status: 200, body: { courseId: ID, weeks: [{ weekNumber: 1, title: "Uvod", startsOn: null, note: null, materials: [], assignments: [] }] } });
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(weekly).toHaveBeenCalledWith({ params: { courseId: ID }, query: undefined, body: undefined });
+    expect(host.querySelector('a[href="#kolegij-materijali"]')).toBeNull();
     expect(host.querySelector('nav a[href="#kolegij-tjedni-plan"]')?.textContent).toBe("Tjedni plan nastave");
     const target = host.querySelector<HTMLElement>("#kolegij-tjedni-plan")!;
     target.focus();
@@ -209,6 +250,7 @@ describe("Stranica kolegija", () => {
   it("leaves out every null and says what is not there yet: no facts, no rules, no literature, no links", async () => {
     const host = await page(ok({ course: bare, assignments: [], passingRules: null }));
     expect(host.querySelector("dl")).toBeNull();
+    expect(host.querySelector('section[aria-label="Osnovni podaci"] summary')).toBeNull();
     const text = host.textContent ?? "";
     expect(text).not.toContain("Osnovni podaci iz ISVU-a");
     expect(text).not.toContain("semestar");
