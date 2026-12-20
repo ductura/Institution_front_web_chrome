@@ -80,11 +80,12 @@ async function firstVisit(context: BrowserContext, commits: Phase[]) {
   await page.goto(WORK);
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
   await shellReady(page);
+  // The editor has its own per-student tour, separate from the home guide.
+  // Start the controlled reload as a returning writer, including on the offline visit.
+  await page.evaluate(scope => localStorage.setItem("ductura:editor-onboarding:v1:" + scope, "1"), SCOPE);
   // Again under the worker, so the editor's files are kept too.
   await page.reload();
   await expect(editor(page)).toBeVisible({ timeout: 20_000 });
-  // The configured storage state already dismisses onboarding. Verify it directly
-  // instead of waiting five seconds for an absent button on each visit.
   await expect(page.getByRole("dialog")).toBeHidden();
   await editor(page).click();
   await page.keyboard.press("End");
