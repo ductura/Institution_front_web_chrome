@@ -35,7 +35,10 @@ describe("the names of the settings catalogue", () => {
 
   it("shows a key, a group or a value without a name in one readable way, never raw", () => {
     expect(settingName("nova.postavka")).toBe("Postavka bez naziva");
+    expect(settingName("constructor")).toBe("Postavka bez naziva");
+    expect(valueName("constructor", "constructor")).toBe("Vrijednost bez naziva");
     expect(groupName("nova")).toBe("Ostalo");
+    expect(groupName("constructor")).toBe("Ostalo");
     expect(groupName(null)).toBe("Ostalo");
     expect(valueName("citation.style", "novi")).toBe("Vrijednost bez naziva");
     expect(valueName("lekta.profile", "fpzg-novi_studij-diplomski")).toBe("Vrijednost bez naziva");
