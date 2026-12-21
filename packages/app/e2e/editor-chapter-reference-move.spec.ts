@@ -3,7 +3,7 @@ import { REVISION_ZERO_V4_SHA256 } from "../../editor-core/src/document/document
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { SCREENS } from "./a11y/screens";
 import { skipGuide } from "./fixtures/guide";
-import { expect, test } from "./fixtures/test";
+import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
 
 const work = SCREENS.find(({ name }) => name === "student: rad")!;
@@ -29,9 +29,7 @@ const jcs = canonicalizeJcs({
   sources: [],
 });
 
-test.use({ viewport: { width: 430, height: 900 } });
-
-test("chapter move updates the sheet TOC and live reference without changing the target", async ({ page }) => {
+async function moveAndCheck(page: Page, touch: boolean) {
   const fake = generatedServer("puno");
   await page.route("**/api/v1/**", (route) => {
     const request = route.request();
@@ -83,10 +81,26 @@ test("chapter move updates the sheet TOC and live reference without changing the
   await expect(marker).toHaveAttribute("data-target-id", chapterB.id);
   await expect(marker).toHaveText("poglavlje 1.2");
 
-  // This is the documented chapter-move shortcut, not a direct editor command.
-  // Viewport is phone-sized, with a simulated hardware keyboard.
-  await target.click();
-  await page.keyboard.press("Alt+Shift+ArrowUp");
+  if (touch) {
+    await page.locator('[data-editor-chrome] button[data-shell-icon="rail"]').tap();
+    const drawer = page.locator('dialog[data-drawer-side="left"]');
+    await expect(drawer).toBeVisible();
+    const chapter = drawer.getByRole("button", { name: /Radnje za poglavlje: .*Drugi sintetički ogled/u });
+    await chapter.tap();
+    const menu = drawer.locator("[data-chapter-sheet]");
+    await expect(menu).toBeVisible();
+    await expect(menu).toContainText(chapterB.title);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(drawer.locator('details[data-rail-section="chapter"] > summary')).toBeFocused();
+    await drawer.locator("[data-rail-back]").tap();
+    await chapter.tap();
+    await menu.getByRole("button", { name: "Premjesti poglavlje gore" }).tap();
+    await drawer.getByRole("button", { name: "Zatvori panel", exact: true }).tap();
+  } else {
+    await target.click();
+    await page.keyboard.press("Alt+Shift+ArrowUp");
+  }
   await expect(toc.getByRole("button", { name: aAfter })).toBeVisible();
   await expect(toc.getByRole("button", { name: bAfter })).toBeVisible();
   await expect(marker).toHaveText("poglavlje 1.1");
@@ -107,4 +121,10 @@ test("chapter move updates the sheet TOC and live reference without changing the
   await expect(toc.getByRole("button", { name: bBefore })).toBeVisible();
   await expect(marker).toHaveText("poglavlje 1.2");
   await expect(marker).toHaveAttribute("data-target-id", chapterB.id);
-});
+}
+for (const touch of [false, true]) {
+  test.describe(touch ? "touch chapter actions" : "hardware shortcut", () => {
+    test.use({ viewport: { width: 430, height: 900 }, hasTouch: touch, isMobile: touch });
+    test("chapter move updates the sheet TOC and live reference without changing the target", ({ page }) => moveAndCheck(page, touch));
+  });
+}

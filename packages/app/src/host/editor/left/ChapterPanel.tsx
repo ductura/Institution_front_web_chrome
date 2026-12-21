@@ -247,7 +247,9 @@ export function ChapterPanel({ workId }: { workId: string }) {
         {options}
         {wordsRow}
       </div>
-      <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}>
+      {/* The mobile drawer is already modal: keep its actions in its scroll flow rather than over its close control. */}
+      <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}
+        floating={!menuAnchor.current?.closest("dialog[data-drawer-side]")}>
         <div ref={menuBox} className={chm.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
           <p className={chm.title}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}
@@ -304,7 +306,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
 /** The rect the chapter sheet is placed from: its left edge 8 px right of the panel, its top on the row (the Popover puts it 6 px
  *  under `bottom`). Without a panel (null) the row itself. */
 export const besideRail = (row: { left: number; right: number; top: number; bottom: number }, railRight: number | null) =>
-  railRight === null ? row : { ...row, left: railRight + 8, right: railRight + 8, bottom: row.top - 6 };
+  railRight === null ? row : { left: railRight + 8, right: railRight + 8, top: row.top, bottom: row.top - 6 };
 
 /** The unsaved deadline typed for `key`; null when none was typed for it (a draft of another chapter does not count). */
 export const dueDraftFor = (draft: { key: string; day: string } | null, key: string): string | null => (draft?.key === key ? draft.day : null);
