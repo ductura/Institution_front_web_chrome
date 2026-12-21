@@ -238,18 +238,19 @@ export function ChapterPanel({ workId }: { workId: string }) {
       onMarkDone={() => { setStates({ ...states, [entry.key]: "done" }); setMessage(t.chapter.saved); }}
       onJump={(id) => { goToHeading(editor, id); }} />
   );
+  const inlineMenu = menu && Boolean(menuAnchor.current?.closest("dialog[data-drawer-side]"));
   return (
     <div ref={sheetBox} className={styles.sheet} role="group" aria-label={t.chapter.label}>
       {onlyBanner}
       {/* Prototype `.rsheet` (`chOpts`, `chInfo`): the status, the goal and deadline chips (the goal is the assignment's,
           the deadline is changed from its chip), the move buttons, then the words and the citations. */}
-      <div data-chapter-facts="" role="group" aria-label={t.chapter.info}>
+      <div data-chapter-facts="" role="group" aria-label={t.chapter.info} hidden={inlineMenu}>
         {options}
         {wordsRow}
       </div>
       {/* The mobile drawer is already modal: keep its actions in its scroll flow rather than over its close control. */}
       <Popover open={menu} anchor={menuAnchor} getAnchorRect={menuRect} label={moreLabel} onClose={closeMenu}
-        floating={!menuAnchor.current?.closest("dialog[data-drawer-side]")}>
+        floating={!inlineMenu}>
         <div ref={menuBox} className={chm.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
           <p className={chm.title}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
           {options}

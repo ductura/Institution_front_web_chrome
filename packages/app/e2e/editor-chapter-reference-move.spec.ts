@@ -90,6 +90,7 @@ async function moveAndCheck(page: Page, touch: boolean) {
     const menu = drawer.locator("[data-chapter-sheet]");
     await expect(menu).toBeVisible();
     await expect(menu).toContainText(chapterB.title);
+    await expect(drawer.getByRole("button", { name: "Premjesti poglavlje gore" })).toHaveCount(1);
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
     await expect(drawer.locator('details[data-rail-section="chapter"] > summary')).toBeFocused();
