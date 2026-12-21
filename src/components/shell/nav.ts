@@ -9,8 +9,9 @@ import { messagesHr, type Messages } from "../../../locales/hr.ts";
 export type ShellRole = "teacher" | "student" | "admin";
 
 /**
- * The bar a page is drawn with: a role's own, or the operator's. The operator (account kind
- * `network_engineer`) has no shell role, so its bar is chosen by the page (`barFor` in routes.ts).
+ * The bar a page is drawn with: a role's own, or the operator's. The operator (`operator: true` in
+ * profile.me.get), the network engineer and the application administrator have no shell role, so
+ * their bar is chosen by the page (`barFor` in routes.ts).
  */
 export type NavBar = ShellRole | "operator";
 
@@ -51,6 +52,8 @@ const operatorPlaces = (t: Messages): readonly NavItem[] => [
   { href: "/operater/alati", label: t.shell.nav.operatorTools },
   // MI-POSTAVKE: the network engineer's settings in one place.
   { href: "/operater/postavke", label: t.shell.nav.operatorSettings },
+  // ARH-B2: only the application administrator may open it; `placesFor` hides it from the others.
+  { href: "/operater/lektin-popravak", label: t.shell.nav.editorRepair },
   { href: "/operater/upute", label: t.shell.nav.operatorGuide },
 ];
 

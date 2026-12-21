@@ -121,7 +121,8 @@ test("no measures yet shows the empty state", async ({ page }) => {
 test("the server's refusal is shown as a refusal, without numbers", async ({ page }) => {
   await fakeServer(page, ["operator"], { status: 403, body: { error: "forbidden", code: "forbidden", messageKey: "errors.forbidden", status: 403 } });
   await page.goto(PAGE);
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup operatera i potvrda sigurnosnim ključem.");
+  await expect(page.locator("main").getByRole("link", { name: "Otvori sigurnosni ključ" })).toHaveAttribute("href", "/aplikacija/operater/sigurnosni-kljuc");
   await expect(page.getByRole("table")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pokušajte ponovno" })).toHaveCount(0);
 });
@@ -134,7 +135,7 @@ test("the operator opens the page in the shell, and a later refusal of the serve
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mjerila pilota");
   await expect(page.getByRole("table", { name: "Zbirna mjerila pilota" })).toBeVisible();
   await page.reload();
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup mrežnog inženjera.");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Za pregled mjerila potreban je pristup operatera i potvrda sigurnosnim ključem.");
   await expect(page.getByRole("table")).toHaveCount(0);
   expect(seen.metrics).toBe(2);
 });

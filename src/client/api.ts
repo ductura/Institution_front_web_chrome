@@ -322,14 +322,19 @@ function conversationResponse(schema: Schema, list: boolean): Schema {
 
 // The v4 server adds optional profile fields and replay maps. Remove this supplement when
 // the generated extract catches up. Keep the profile and its unit closed.
+// SRV #1865: the profile also carries `operator` and `appAdmin`, and an account that is only
+// one of those has no role, so `roles` may be empty there (and only there).
 function currentResponseSchema(id: string, schema: Schema): Schema {
   if (typeof schema !== "object" || schema.type !== "object" || typeof schema.properties !== "object" || !schema.properties) return schema;
   if (id === "evidence.replay.post") return { ...schema, properties: { ...replayMarkSchemas, ...schema.properties } };
   if (id !== "profile.me.get") return schema;
+  const { roles } = schema.properties as Record<string, Schema>;
   return {
     ...schema,
     properties: {
       mentorshipEligible: { type: "boolean" },
+      operator: { type: "boolean" },
+      appAdmin: { type: "boolean" },
       unit: { anyOf: [
         { type: "null" },
         {
@@ -341,6 +346,7 @@ function currentResponseSchema(id: string, schema: Schema): Schema {
         },
       ] },
       ...schema.properties,
+      ...(typeof roles === "object" ? { roles: { ...roles, minItems: 0 } } : {}),
     },
   };
 }

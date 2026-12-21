@@ -208,7 +208,9 @@ export function vizServer(contract: Contract, vectors: readonly Vector[], scenar
             // The contract's shape (profile.me.get): the teacher's work views read roles and sessionTag
             // through the generated client, which refuses a body without them.
             institution: { slug: "izm", displayName: n.institution },
-            ...(role === "operator" ? { roles: [], operator: true } : { roles: [role] }),
+            roles: role === "operator" ? [] : [role],
+            operator: role === "operator",
+            appAdmin: false,
             displayName: role === "student" ? n.student : role === "network_engineer" || role === "operator" ? "Operater A" : "Nastavnik A",
             journalScope: "4e84fd38a2f8f663661b8e1b2fc52bad9b9da56f8accead18bfd24ca20b96d12",
             sessionTag: "c87c2b8c6e066e9f0b3ddbb338a2188630c0364f769518a616173518dc6c603f",

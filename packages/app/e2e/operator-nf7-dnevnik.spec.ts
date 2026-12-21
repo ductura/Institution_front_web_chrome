@@ -135,6 +135,7 @@ for (const width of [390, 1280]) {
       { account: "app_admin", path: "/operater/postavke", heading: "Postavke", places: [
           ["Sigurnosni ključ", "/operater/sigurnosni-kljuc"],
           ["Postavke", "/operater/postavke"],
+          ["Lektin popravak", "/operater/lektin-popravak"],
       ] },
     ]) {
       test(`NF-O-STRANICE-PRAVA: the bar of ${account} lists its places and no link to a page the server refuses it (${width} px, ${colorScheme})`, async ({ page }) => {

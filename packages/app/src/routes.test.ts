@@ -505,14 +505,14 @@ describe("barFor (Figma 7. 12.)", () => {
     const listed = (kind: AccountKind) => placesFor("operator", undefined, [kind]).map((item) => item.href);
     expect(listed("operator")).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS]);
     expect(listed("network_engineer")).toEqual([SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
-    expect(listed("app_admin")).toEqual([SECURITY_KEY, OPERATOR_SETTINGS]);
+    expect(listed("app_admin")).toEqual([SECURITY_KEY, OPERATOR_SETTINGS, EDITOR_REPAIR]);
     for (const kind of ["operator", "network_engineer", "app_admin"] as const) {
       for (const href of listed(kind)) expect(resolve(href, null, [kind])).toMatchObject({ kind: "page", page: { path: href, current: href } });
     }
   });
 
-  it("lists exactly the operator's ten places (MI-ALATI-WEB added the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board), none of them an /ustanova page", () => {
-    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, OPERATOR_GUIDE]);
+  it("lists exactly the operator's eleven places (MI-ALATI-WEB added the tools, MI-POSTAVKE the settings, MI-UPUTE the guide, DIZ-INFRA the board), none of them an /ustanova page", () => {
+    expect(navFor("operator").map((item) => item.href)).toEqual([OPERATOR_HOME, SYSTEM_EVENTS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_HEALTH, INFRASTRUCTURE, LIVE_SESSIONS, OPERATOR_TOOLS, OPERATOR_SETTINGS, EDITOR_REPAIR, OPERATOR_GUIDE]);
     expect(barFor(ACTION_LOG, null, ["network_engineer"])).toBe(null);
   });
 
