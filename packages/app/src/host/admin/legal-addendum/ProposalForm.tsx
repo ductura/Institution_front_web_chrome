@@ -4,7 +4,7 @@ import { Button, Dialog, FieldGrid, Select, SummaryList, TextArea, TextField } f
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import styles from "./addendum.module.css";
-import { useSpacedDate } from "./dates";
+import { useAddendumDates } from "./dates";
 import { legalAddendumMessages as t } from "./messages.hr";
 import { characters, LANGUAGES, MAX_CHARACTERS, proposalOf, type Draft, type DraftProblems, type Proposal } from "./model";
 
@@ -26,7 +26,7 @@ type Props = {
 
 /** The form of a new proposal: checked first, sent only after the confirmation. */
 export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose, children }: Props) {
-  const date = useSpacedDate();
+  const { day } = useAddendumDates();
   const [problems, setProblems] = useState<DraftProblems>({});
   const [asked, setAsked] = useState<Proposal | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,7 +86,7 @@ export default function ProposalForm({ draft, onDraft, waiting, onSend, onClose,
           <div className={styles.summary}>
             <SummaryList rows={[
               { id: "language", label: t.fieldLanguage, value: t.language[asked.language] },
-              { id: "day", label: t.fieldDate, value: date(asked.effectiveAt) },
+              { id: "day", label: t.fieldDate, value: day(asked.effectiveAt) },
               { id: "length", label: t.sumLength, value: fill(t.sumLengthValue, size) },
             ]} />
           </div>

@@ -9,10 +9,11 @@ import { useStepUp } from "../../auth/StepUp";
 import { useHost } from "../../context";
 import type { Read } from "../../institution/reads";
 import styles from "./addendum.module.css";
+import LeaveGuard from "./LeaveGuard";
 import { legalAddendumMessages as t } from "./messages.hr";
-import { EMPTY_DRAFT, LANGUAGES, waits, type Draft, type Language, type Proposal } from "./model";
+import { EMPTY_DRAFT, LANGUAGES, newestFirst, waits, type Draft, type Language, type Proposal } from "./model";
 import ProposalForm, { fill } from "./ProposalForm";
-import { useSpacedDate } from "./dates";
+import { useAddendumDates } from "./dates";
 import { readAddendum, sendProposal, type Addendum, type AddendumVersion, type SendProblem } from "./read";
 
 export const LEGAL_ADDENDUM_PATH = "/ustanova/pravni-dodatak";
@@ -20,7 +21,7 @@ export const LEGAL_ADDENDUM_PATH = "/ustanova/pravni-dodatak";
 /** /ustanova/pravni-dodatak: what is in force per language, every version with its state, and a new proposal. */
 export default function LegalAddendumPage() {
   const { base } = useHost();
-  const date = useSpacedDate();
+  const { date, day } = useAddendumDates();
   const stepUp = useStepUp();
   const [read, setRead] = useState<Read<Addendum> | { kind: "loading" }>({ kind: "loading" });
   const [stale, setStale] = useState(false);
@@ -77,14 +78,15 @@ export default function LegalAddendumPage() {
   const { current, versions } = read.value;
   const dates = (row: AddendumVersion) => [
     fill(t.proposedAt, { date: date(row.proposedAt) }),
-    fill(t.effectiveAt, { date: date(row.effectiveAt) }),
+    fill(t.effectiveAt, { date: day(row.effectiveAt) }),
     row.decidedAt !== null && fill(t.decidedAt, { date: date(row.decidedAt) }),
-    row.inForceAt !== null && fill(t.inForceAt, { date: date(row.inForceAt) }),
+    row.inForceAt !== null && fill(t.inForceAt, { date: day(row.inForceAt) }),
   ].filter(Boolean).join(", ");
 
   return (
     <div className={styles.page}>
       {stepUp.dialog}
+      {draft.content.trim() !== "" && <LeaveGuard path={LEGAL_ADDENDUM_PATH} />}
       {writing ? (
         <ProposalForm draft={draft} onDraft={setDraft} waiting={waits(versions, draft.language)} onSend={send}
           onClose={() => { setWriting(false); setProblem(null); }}>
@@ -101,7 +103,7 @@ export default function LegalAddendumPage() {
             return (
               <CalmRow key={language} className={styles.row} marks={{ "data-open": String(open) }}
                 title={<span className={styles.name}>{t.language[language]}</span>}
-                meta={<span className={styles.meta}>{addendum === null ? t.currentNone : fill(t.currentSince, { version: String(addendum.version), date: date(addendum.inForceAt) })}</span>}
+                meta={<span className={styles.meta}>{addendum === null ? t.currentNone : fill(t.currentSince, { version: String(addendum.version), date: day(addendum.inForceAt) })}</span>}
                 actions={addendum === null ? undefined : (
                   <Button size="small" tone="quiet" className={styles.quiet} aria-expanded={open} aria-label={`${open ? t.hideText : t.showText}: ${t.language[language]}`}
                     onClick={() => setShown(open ? null : language)}>{open ? t.hideText : <>{t.showText} <span className={styles.arrow} aria-hidden="true">→</span></>}</Button>
@@ -116,7 +118,7 @@ export default function LegalAddendumPage() {
         {stale && <p className={styles.note} role="alert">{t.stale} <Button size="small" tone="quiet" className={styles.quiet} onClick={reload}>{t.retry}</Button></p>}
         {versions.length === 0 ? <p className={styles.note}>{t.empty}</p> : (
           <CalmRows dense label={t.versionsTitle}>
-            {versions.map((row) => (
+            {newestFirst(versions).map((row) => (
               <CalmRow key={row.id} className={styles.row} meta={<span className={styles.meta}>{dates(row)}</span>} trail={<span className={styles.state}>{t.state[row.status]}</span>}
                 title={<span className={styles.name}>{fill(t.version, { language: t.language[row.language], version: String(row.version) })}</span>} />
             ))}

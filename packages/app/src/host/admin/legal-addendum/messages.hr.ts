@@ -55,4 +55,8 @@ export const legalAddendumMessages = {
     unavailable: "Slanje nije potvrđeno. Prije ponovnog slanja provjerite na popisu je li prijedlog zabilježen. Upisani tekst ostao je u obrascu.",
   },
   profile: "Otvori profil",
+  leaveTitle: "Napustiti stranicu?",
+  leaveBody: "Prijedlog nije poslan. Ako odete, upisani tekst neće biti sačuvan.",
+  leave: "Odbaci tekst i otiđi",
+  stay: "Ostani na stranici",
 } as const;

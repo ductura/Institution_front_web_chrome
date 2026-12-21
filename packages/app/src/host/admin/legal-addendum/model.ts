@@ -1,6 +1,6 @@
 import { zagrebInstant } from "@/lib/i18n/zagreb";
 
-/** The contract's limit on the addendum text, in characters. */
+/** The contract's limit on the addendum text, counted as the server counts it: in UTF-16 units. */
 export const MAX_CHARACTERS = 100_000;
 
 export type Language = "hr" | "en";
@@ -12,7 +12,7 @@ export const EMPTY_DRAFT: Draft = { language: null, content: "", day: "" };
 export type Proposal = { language: Language; content: string; effectiveAt: string };
 export type DraftProblems = { language?: "required"; content?: "required" | "tooLong"; day?: "required" };
 
-export const characters = (text: string): number => [...text].length;
+export const characters = (text: string): number => text.length;
 
 /** The request a draft makes, or what is missing in it. The day begins at midnight in Zagreb. */
 export function proposalOf(draft: Draft): { proposal: Proposal } | { problems: DraftProblems } {
@@ -30,3 +30,7 @@ export function proposalOf(draft: Draft): { proposal: Proposal } | { problems: D
 /** Whether a proposal in this language still waits for the decision. The server decides; this only warns ahead. */
 export const waits = (versions: readonly { language: Language; status: string }[], language: Language | null): boolean =>
   versions.some((version) => version.language === language && version.status === "proposed");
+
+/** The list as it is read: by language, the newest version first. The server sends the oldest first. */
+export const newestFirst = <Row extends { language: Language; version: number }>(versions: readonly Row[]): Row[] =>
+  [...versions].sort((a, b) => LANGUAGES.indexOf(a.language) - LANGUAGES.indexOf(b.language) || b.version - a.version);
