@@ -143,14 +143,25 @@ test("the Word picker links to a first-level manuscript chapter at 430px", async
   heading.level = 1;
   heading.children = [{ type: "text", text: "Sintetičko glavno poglavlje", marks: [] }];
   const editor = await openWork(page, document);
+  await expect(editor.locator(`h1[data-node-id="${heading.id}"]`)).toHaveText("Sintetičko glavno poglavlje");
   await editor.locator("p").first().click();
   await page.keyboard.press("End");
-  await page.keyboard.press("Control+k");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.type("Unakrsna");
-  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Vidi ");
+  const insert = page.locator('button[data-tool="insert"]');
+  if (await insert.isVisible()) await insert.click();
+  else {
+    await page.getByRole("toolbar", { name: "Oblikovanje teksta" })
+      .getByRole("button", { name: "Više", exact: true }).click();
+    await page.getByRole("menu", { name: "Više", exact: true }).getByRole("menuitem", { name: /^Umetni\b/u }).click();
+  }
+  await page.getByRole("dialog", { name: "Umetni", exact: true })
+    .getByRole("button", { name: /^Unakrsna uputnica/u }).click();
   const picker = page.getByRole("dialog", { name: "Unakrsna referenca", exact: true });
-  await picker.getByRole("button", { name: /Sintetičko glavno poglavlje/u }).click();
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole("heading", { name: "Poglavlja", exact: true })).toBeVisible();
+  const chapter = picker.getByRole("button", { name: /Sintetičko glavno poglavlje/u });
+  await expect(chapter).toBeVisible();
+  await chapter.click();
   await expect(picker).toHaveCount(0);
   const marker = editor.locator("p").first().locator(`[data-cross-reference][data-target-id="${heading.id}"]`);
   await expect(marker).toHaveCount(1);
