@@ -190,7 +190,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
     content = (
       <>
         {heading("prijava-naslov")}
-        <div className={s.state} aria-labelledby="prijava-kartica">
+        <div className={s.state} role="region" aria-labelledby="prijava-kartica">
           <h2 id="prijava-kartica" className={s.stateTitle}>{extra.unconfirmedTitle}</h2>
           <p className={s.text}>{extra.unconfirmedBody}</p>
           <p className={s.text}>{extra.unconfirmedStudent}</p>
