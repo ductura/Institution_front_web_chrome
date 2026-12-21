@@ -10,6 +10,7 @@ export const saveStateHr = {
   open: "Stanje spremanja",
   rows: { history: "Povijest rada", export: "Izvoz rada", visibility: "Što vidi mentor?" },
   levels: {
+    writing: { title: "Spremanje u tijeku", body: "Pričekaj da preglednik potvrdi spremanje zadnjih izmjena prije zatvaranja kartice." },
     server: { title: "Na poslužitelju", body: "Poslužitelj je potvrdio primitak zadnjih izmjena. Kopija ostaje i u pregledniku na ovom uređaju." },
     device: { title: "Na ovom uređaju", body: "Zadnje izmjene spremljene su u pregledniku na ovom uređaju i šalju se na poslužitelj. Oznaka se mijenja kad poslužitelj potvrdi primitak." },
     offline: { title: "Bez mreže", body: "Izmjene se spremaju u pregledniku na ovom uređaju i šalju se na poslužitelj kad se veza vrati. Ne briši podatke preglednika dok se ne pošalju." },
@@ -19,10 +20,11 @@ export const saveStateHr = {
   blocked: { title: "Otvoreno u drugoj kartici", body: "Ova kartica rad samo čita. Piši u kartici u kojoj je rad otvoren." },
 } as const;
 
+export type SaveDialogLevel = SaveLevel | "writing";
 export type SaveStateBox = { readonly title: string; readonly body: string };
 
 /** The infoBox for the level the status bar shows; null when there is nothing to say (no document yet). */
-export function saveStateBox(level: SaveLevel | null, blocked: boolean): SaveStateBox | null {
+export function saveStateBox(level: SaveDialogLevel | null, blocked: boolean): SaveStateBox | null {
   if (blocked) return saveStateHr.blocked;
   if (level === null) return null;
   return saveStateHr.levels[level];

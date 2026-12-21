@@ -57,11 +57,14 @@ export default function StatusBarLive({
     ? { state: "ERROR", receiptSigned: false, blocked: false } as const
     : statusSaveOf({ phase, state: waitingForReply ? "LOCAL_DURABLE" : state, receiptVerifiedHere: evidence && receiptVerified });
   const level = saveLevelOf(save, online);
-  const said = useLevelAnnouncement(level);
+  // The announcement groups typing and local saves to stay quiet between keystrokes.
+  // Never publish a device confirmation until the newest edit has actually been written.
+  const writing = level === "device" && (save?.state === "EDITING" || save?.state === "SAVING_LOCAL");
+  const said = useLevelAnnouncement(writing ? null : level);
   return (
     <>
     {/* ED-OGL-6 §12: the level, mirrored for the top bar's "Spremanje" dialog (display only). */}
-    <SaveStateMirror level={level} blocked={save?.blocked === true} />
+    <SaveStateMirror level={writing ? "writing" : level} blocked={save?.blocked === true} />
     <StatusBar save={save} awaitingReply={waitingForReply} length={shown} online={online} said={said} trailing={trailing} zoom={zoom} profile={profile}
       afterSave={onRecorded && <button type="button" data-status-act="recorded" title={t.workspace.recordedOpen} aria-haspopup="dialog" onClick={onRecorded}>{t.workspace.recordedOpen}</button>}
       waiting={pending !== null && pending > 0 ? waitingText(pending) : null}>{children}</StatusBar>
@@ -74,7 +77,7 @@ function useLevelAnnouncement(level: SaveLevel | null): string | null {
   const lastRef = useRef<SaveLevel | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   useEffect(() => {
-    if (level === null) return;
+    if (level === null) { setSaid(null); return; }
     const text = levelAnnouncement(lastRef.current, level);
     lastRef.current = level;
     if (text !== null) setSaid(text);
