@@ -6,6 +6,7 @@
 // Not repeated here, because Pregled or Sitnice already show it: typo-lint (spaces and punctuation are Sitnice), a
 // heading ending in a full stop (Pregled `str`), and the numbering and mentions of tables and figures (Lekta core
 // `elements` and Pregled `ref`).
+import { byChangedParagraph } from "../lekta/changed-paragraphs";
 import { analyzeNumericConsistency, grammarLint, submissionLint } from "./lekta-advice.mjs";
 
 export type AdviceKind = "lang" | "numcons" | "cite";
@@ -32,8 +33,12 @@ function referencesHeading(blocks: readonly AdviceBlock[]): number {
   return -1;
 }
 
+// ED-POB-18: grammar reads each paragraph on its own, so only the changed ones are read again (the checks worker
+// lives as long as the tab). The other two compare paragraphs with each other and read the whole text.
+const changedGrammar = byChangedParagraph(grammarLint);
+
 function grammar(blocks: readonly AdviceBlock[], text: readonly number[]): AdviceHit[] {
-  return grammarLint(text.map((i) => blocks[i]!.text))
+  return changedGrammar(text.map((i) => blocks[i]!.text))
     .map((f) => ({ kind: "lang" as const, block: text[f.paragraphIndex]!, excerpt: f.excerpt, note: f.suggestion }));
 }
 
