@@ -3,6 +3,7 @@
 // the transfer (nothing moves before the confirmation), then decides one temporary substitution request. axe at both steps.
 // Invented data only; the administrator sees people, kinds of work and dates, never the content of a work.
 import AxeBuilder from "@axe-core/playwright";
+import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const ME = { role: "institution_admin", displayName: "Ana Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } };
@@ -37,6 +38,7 @@ async function fakeServer(page: Page, fake: Fake) {
     }
     return route.fulfill({ json: { ...OPEN, mentorships: fake.moved ? [] : OPEN.mentorships, committees: fake.moved ? [] : OPEN.committees } });
   });
+  await page.route("**/api/v1/institution/admin/appointments", (route) => route.fulfill({ json: { entries: [] } }));
   await page.route("**/api/v1/mentor-substitutions", (route) => route.fulfill({ json: { substitutions: fake.decided ? [] : [request] } }));
   await page.route("**/api/v1/institution/mentor-substitutions/*/decision", (route) => {
     fake.decisions.push(JSON.parse(route.request().postData() ?? "null"));
@@ -44,8 +46,11 @@ async function fakeServer(page: Page, fake: Fake) {
     return route.fulfill({ json: { substitutionId: SUB, status: "scheduled" } });
   });
 }
-const serious = async (page: Page) =>
-  (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+// Measured once the entrance has settled: colours caught halfway through a fade are not the screen's contrast.
+const serious = async (page: Page) => {
+  await settle(page);
+  return (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+};
 
 test("revoke, transfer to a new mentor after confirmation, then confirm a substitution request", async ({ page }) => {
   const fake: Fake = { transfers: [], decisions: [], moved: false, decided: false };

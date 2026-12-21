@@ -1,0 +1,85 @@
+/** ARH-D1: the text of the administrators and network engineers on /ustanova/korisnici. */
+export const appointmentMessages = {
+  title: "Administratori i mrežni inženjeri",
+  lead: "Osobe koje upravljaju ustanovom i njezinom mrežom. Administratora i mrežnog inženjera imenuje administrator ustanove.",
+  adminNote: "Imenovanje administratora ovdje se ne može opozvati. Za opoziv se obratite podršci.",
+  loading: "Čitam popis imenovanih osoba…",
+  unavailable: "Popis imenovanih osoba trenutačno nije dostupan. Pokušajte ponovno.",
+  retry: "Pokušaj ponovno",
+  empty: "Na ustanovi još nema imenovanih administratora ni mrežnih inženjera.",
+  unnamed: "Ime nije upisano",
+  role: { admin: "Administrator", network_engineer: "Mrežni inženjer" },
+  granted: "Imenovanje: {date}",
+  grantedBy: "Imenuje: {name}",
+  appointAdmin: "Imenuj administratora",
+  appointEngineer: "Imenuj mrežnog inženjera",
+  revoke: "Opozovi",
+  revokeFor: "Opozovi ulogu mrežnog inženjera: {name}",
+  cancel: "Odustani",
+  close: "Zatvori",
+  check: "Provjeri stanje",
+  person: "Osoba",
+  working: "Radnja je u tijeku…",
+  byCode: "Potvrdi kodom",
+  picker: {
+    group: "Prikaži",
+    groups: { teacher: "Nastavnici", all: "Sve aktivne osobe" },
+    search: "Pretraži po imenu",
+    placeholder: "Odaberite osobu",
+    required: "Odaberite osobu koju imenujete.",
+    none: "Nijedna učitana osoba ne odgovara pretrazi.",
+    loading: "Čitam popis osoba…",
+    unavailable: "Popis osoba trenutačno nije dostupan. Pokušajte ponovno.",
+    shown: "Učitano {loaded} od {total}. Pretraga vrijedi za učitane osobe.",
+    more: "Učitaj još",
+  },
+  dialog: {
+    appointAdmin: {
+      title: "Imenovati administratora ustanove?",
+      points: [
+        "Moći će upravljati korisnicima, kolegijima i postavkama ustanove, kao i vi.",
+        "Vi to imenovanje ne možete opozvati.",
+        "Imenovanje se upisuje u revizijski trag, s vama kao izvršiteljem.",
+      ],
+    },
+    appointEngineer: {
+      title: "Imenovati mrežnog inženjera?",
+      points: [
+        "Uloga vrijedi samo za vašu ustanovu.",
+        "Ulogu možete kasnije opozvati.",
+        "Imenovanje se upisuje u revizijski trag, s vama kao izvršiteljem.",
+      ],
+    },
+    revokeEngineer: {
+      title: "Opozvati ulogu mrežnog inženjera?",
+      points: [
+        "Osoba više neće moći raditi kao mrežni inženjer vaše ustanove.",
+        "Njezine druge uloge ostaju iste.",
+        "Opoziv se upisuje u revizijski trag, s vama kao izvršiteljem.",
+      ],
+    },
+  },
+  done: {
+    appointAdmin: "Imenovanje je provedeno. {name} sada ima ulogu administratora ustanove.",
+    appointEngineer: "Imenovanje je provedeno. {name} sada ima ulogu mrežnog inženjera.",
+    revokeEngineer: "Opoziv je proveden. {name} više nema ulogu mrežnog inženjera.",
+  },
+  unchanged: {
+    appointAdmin: "{name} već ima ulogu administratora ustanove. Ništa se nije promijenilo.",
+    appointEngineer: "{name} već ima ulogu mrežnog inženjera. Ništa se nije promijenilo.",
+    revokeEngineer: "{name} više nema ulogu mrežnog inženjera. Ništa se nije promijenilo.",
+  },
+  failed: {
+    signedOut: "Radnja nije provedena. Prijava je istekla.",
+    notFound: "Radnja nije provedena. Osoba ne pripada vašoj ustanovi ili ste odabrali sebe.",
+    invalid: "Radnja nije provedena. Osvježite stranicu i pokušajte ponovno.",
+    unknown: "Ishod nije poznat. Nije sigurno je li radnja provedena. Provjerite stanje prije nego što pokušate ponovno.",
+  },
+  // A 403, by what the second factor still asks of this session (gateOf).
+  refused: {
+    pass: "Pristup je odbijen. Ova radnja dopuštena je samo potvrđenom administratoru ustanove.",
+    code: "Za ovu radnju treba potvrda kodom iz aplikacije za dvostruku potvrdu.",
+    enrol: "Za ovu radnju treba dvostruka potvrda. Uključite je u postavkama računa pa pokušajte ponovno.",
+    locked: "Dvostruka potvrda privremeno je zaključana. Pokušajte ponovno za nekoliko minuta.",
+  },
+} as const;
