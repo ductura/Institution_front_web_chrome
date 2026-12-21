@@ -7,6 +7,7 @@ import { createApi } from "../../../../../../src/client/api";
 
 import { useHost } from "../../context";
 import rowStyles from "../../setting-rows/setting-rows.module.css";
+import { RowAction } from "../RowAction";
 import {
   STRICTNESS, THRESHOLD_KINDS, deleteThreshold, offeredKinds, parsePercent, putThreshold, readThresholds,
   type OriginThreshold, type ThresholdCall, type ThresholdKind, type ThresholdWrite,
@@ -55,13 +56,13 @@ function ThresholdRow({ origin, row, draft, problems, hintId, busy, onEdit, onRe
   });
   return (
     <CalmRow
-      className={rowStyles.setting}
+      className={`${rowStyles.setting} ${styles.threshold}`}
       marks={{ "data-origin": origin }}
       title={<span className={rowStyles.name}>{name}</span>}
       meta={row === undefined ? t.none : t.shown(row.thresholdPercent, row.strictness)}
       actions={
         <div className={styles.controls}>
-          {row !== undefined && <Button type="button" tone="quiet" size="small" busy={busy} aria-label={t.removeFor(name)} onClick={onRemove}>{t.remove}</Button>}
+          {row !== undefined && <RowAction disabled={busy} aria-label={t.removeFor(name)} onClick={onRemove}>{t.remove}</RowAction>}
           <span className={styles.pair}>
             <span className={`${rowStyles.control} ${styles.number}`}>
               <input {...field("percent", t.percent)} type="text" inputMode="numeric" autoComplete="off" value={draft.percent} readOnly={busy}
@@ -100,6 +101,7 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
   }, [errors]);
   const edit = (origin: ThresholdKind, field: keyof Draft, value: string) => {
     setNote("");
+    setFailed(undefined);
     setDrafts(current => ({ ...current, [origin]: { ...current[origin], [field]: value } }));
   };
   const [busy, setBusy] = useState(false);
@@ -134,11 +136,11 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
   };
   const changed = () => THRESHOLD_KINDS.filter(isChanged);
 
-  const finish = async (out: Failure | undefined, done: string) => {
+  const finish = async (out: Failure | undefined, done: string, written = 0) => {
     if (out === undefined) setNote(done);
     else setFailed(out);
-    // After a write the server's answer was saved, or is not known: either way the page reads it again.
-    if (out === undefined || out === "unconfirmed") await refresh();
+    // Something was saved, also before a refusal ended the run, or the outcome is not known: the page reads it again.
+    if (out === undefined || out === "unconfirmed" || written > 0) await refresh();
   };
   const saveAll = async () => {
     const todo = changed();
@@ -154,11 +156,13 @@ function ThresholdsForm({ rows, stale, call, refresh }: FormProps) {
     setBusy(true);
     // The API takes one kind at a time: the changed ones go in order, and the first refusal ends the run.
     let refusal: Failure | undefined;
+    let written = 0;
     for (const origin of todo) {
       const out = await putThreshold(call(), origin, drafts[origin].percent, drafts[origin].strictness);
       if (out.kind !== "saved") { refusal = out.kind; break; }
+      written += 1;
     }
-    await finish(refusal, t.saved(todo.length));
+    await finish(refusal, t.saved(todo.length), written);
     setBusy(false);
   };
   const remove = async (origin: ThresholdKind) => {

@@ -4,8 +4,9 @@
 .end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--dens-gap, 12px); min-block-size: 44px; margin-block-start: 8px; }
 .end p { margin: 0; }
 
-/* On a phone the controls still end at the same edge in every row, and the button fits beside the fields. */
+/* On a phone the two fields go under the name and end at the same edge in every row; the action stands before them. */
 @media (max-width: 640px) {
+  li.threshold.threshold.threshold.threshold { grid-template-columns: minmax(0, 1fr); grid-template-areas: "body" "actions" "details"; }
   .controls { inline-size: 100%; column-gap: var(--space-2, 8px); }
   .pair > .number { inline-size: 64px; }
   .pair > .kind { inline-size: 140px; }

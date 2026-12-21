@@ -278,6 +278,31 @@ describe("PIL-P1-PRAGOVI-ADMIN page in the browser", () => {
     expect(host!.querySelector("[role=alert]")?.textContent).toBe(t.writeErrors.denied);
   });
 
+  it("a refusal after a saved kind: the saved one is shown as stored, the refused one stays typed", async () => {
+    const srv = server();
+    let puts = 0;
+    srv.force((id) => id === "institution.origin-threshold-second.put" && ++puts === 2 ? { ok: false, status: 422, code: "invalid" } : undefined);
+    await show("admin", srv);
+    await fill("typed", "20", "soft");
+    await fill("pasted_known", "40", "hard");
+    await save();
+    expect(host!.querySelector("[role=alert]")?.textContent).toBe(t.writeErrors.invalid);
+    expect(row("typed").textContent).toContain(t.shown(20, "soft"));
+    expect(row("pasted_known").textContent).toContain(t.none);
+    expect(row("pasted_known").querySelector("input")!.value).toBe("40");
+  });
+
+  it("a changed field clears the answer to the earlier save", async () => {
+    const srv = server();
+    srv.force((id) => id === "institution.origin-threshold-second.put" ? { ok: false, status: 422, code: "invalid" } : undefined);
+    await show("admin", srv);
+    await fill("typed", "20", "soft");
+    await save();
+    expect(host!.querySelector("[role=alert]")).not.toBeNull();
+    await fill("typed", "30", "soft");
+    expect(host!.querySelector("[role=alert]")).toBeNull();
+  });
+
   it("removing one kind keeps what is typed, unsaved, in the other kinds", async () => {
     await show("admin");
     await fill("typed", "33", "hard");
