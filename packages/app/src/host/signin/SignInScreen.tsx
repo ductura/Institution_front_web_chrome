@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { ThemeSwitch } from "@ductura/ui";
 
-import { signInHref } from "../../../../../src/client/api";
+import { leaveFor, signInHref } from "../../../../../src/client/api";
 import { appHref } from "../../../../../src/components/shell/nav";
 import { messagesFor } from "../../../../../src/lib/i18n/locale";
 import { useLocale } from "../../i18n";
@@ -195,7 +195,7 @@ export default function SignInScreen({ view, href, onStart, base = "", onEnrolle
           <p className={s.text}>{extra.unconfirmedBody}</p>
           <p className={s.text}>{extra.unconfirmedStudent}</p>
           <div className={s.enrol}>
-            <EnrolForm signInHref={signInHref()} navigate={(to) => window.location.assign(to)} onEnrolled={onEnrolled} />
+            <EnrolForm signInHref={signInHref()} navigate={leaveFor} onEnrolled={onEnrolled} />
           </div>
           <p className={s.text}>{extra.unconfirmedStaff}</p>
           <div className={s.actions}>
