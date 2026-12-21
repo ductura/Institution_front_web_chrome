@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Card, LinkArrow, PageFrame, PageState, PanelTabs, type PanelTab } from "@ductura/ui";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import type { DeclarationPort } from "../../../../../../../src/client/declaration";
@@ -76,6 +76,20 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     return () => { live = false; };
   }, [reads, documentId, attempt]);
 
+  // A PDF may finish before React unmounts the old panel. Invalidate it as
+  // soon as we leave; only a fresh explicit request may save after resume.
+  const pdfEpoch = useRef(0);
+  const [pendingPdf, setPendingPdf] = useState<string | null>(null);
+  const beginPdf = () => {
+    const request = ++pdfEpoch.current;
+    setPendingPdf(documentId);
+    return () => {
+      if (request !== pdfEpoch.current || document.hidden) return false;
+      setPendingPdf(null);
+      return true;
+    };
+  };
+
   // The work can be returned from another tab. A cached page may receive both
   // visibilitychange and pageshow on resume; let pageshow own that refresh.
   useEffect(() => {
@@ -84,11 +98,16 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
     const visibility = () => {
       const resumed = hidden && !document.hidden;
       hidden = document.hidden;
+      if (hidden) pdfEpoch.current++;
       if (resumed && !cached) setAttempt(n => n + 1);
     };
-    const leaving = (event: PageTransitionEvent) => { cached = event.persisted; };
+    const leaving = (event: PageTransitionEvent) => {
+      pdfEpoch.current++;
+      cached = event.persisted;
+    };
     const restored = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
+      pdfEpoch.current++;
       cached = false;
       hidden = document.hidden;
       if (!hidden) setAttempt(n => n + 1);
@@ -203,7 +222,7 @@ export default function ReviewPage({ documentId, current = ALWAYS, reads: given,
             </Card>
           </div>
           <ExportPanel assignmentId={header.facts.assignmentId} documentId={documentId} student={header.facts.studentName}
-            grade={header.grade} deps={exportDeps} />
+            grade={header.grade} deps={exportDeps} beginPdf={beginPdf} interrupted={pendingPdf === documentId} />
           <PanelTabs revealActive label={t.tabsLabel} tabs={tabs} initial={tab} onChange={changeTab} />
         </PageFrame>
       </div>

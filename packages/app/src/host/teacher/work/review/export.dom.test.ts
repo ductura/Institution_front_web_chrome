@@ -19,6 +19,7 @@ import { forbiddenInReview, NEVER } from "./forbidden";
 import type { Outcome } from "./model";
 import type { HeaderRead, ReviewReads } from "./read";
 import ReviewPage from "./ReviewPage";
+import { reviewMessages } from "./messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -175,8 +176,8 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
     const provenance: ProvenanceCall = async () => ({ kind: "noMarks" });
     beforeEach(() => { window.history.replaceState(null, "", `/aplikacija/nastavnik/rad/${DOCUMENT}/pregled`); });
 
-    const page = (grade: "eligible" | "practice", d: ExportDeps) => mount(h(HostContext.Provider, { value: HOST },
-      h(ReviewPage, { documentId: DOCUMENT, reads: reads(grade), extras: QUIET, provenanceCall: provenance, matchCall: async () => ({ kind: "none" as const }), exportDeps: d })));
+    const page = (grade: "eligible" | "practice", d: ExportDeps, given = reads(grade)) => mount(h(HostContext.Provider, { value: HOST },
+      h(ReviewPage, { documentId: DOCUMENT, reads: given, extras: QUIET, provenanceCall: provenance, matchCall: async () => ({ kind: "none" as const }), exportDeps: d })));
 
     it("PG-11, PG-12: the export sits under the header, inside the review region with 44 px controls", async () => {
       const el = await page("eligible", deps({ ok: true, status: 200, body: PDF }).value);
@@ -184,6 +185,68 @@ describe("NF-5 PG-11, PG-12, PG-13", () => {
       expect(region).not.toBeNull();
       expect(region!.querySelector('[data-nf5="PG-11"]')).not.toBeNull();
       expect(el.querySelector('[data-review-head] ~ [data-nf5="PG-11"]')).not.toBeNull();
+    });
+
+    it("discards a delayed PDF when the restored page finds a returned work", async () => {
+      const confirmed = header("eligible");
+      if (confirmed.kind !== "ready") throw new Error("Missing test receipt");
+      const returned: HeaderRead = { kind: "ready", header: { ...confirmed.header, facts: {
+        ...confirmed.header.facts, state: "nije_predano", receipt: null, revisionDue: { round: 1, dueAt: null },
+      } } };
+      const read = vi.fn<ReviewReads["header"]>().mockResolvedValueOnce(confirmed).mockResolvedValue(returned);
+      const ready: Raw = { ok: true, status: 200, body: PDF };
+      let finish!: (raw: Raw) => void;
+      const pending = new Promise<Raw>(resolve => { finish = resolve; });
+      const d = deps(ready, { call: () => () => pending });
+      const el = await page("eligible", d.value, { ...reads("eligible"), header: read });
+      await press(el, x.pdf);
+      expect(el.textContent).toContain(x.pdfLoading);
+      await act(async () => { window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })); });
+      await settle();
+      expect(el.textContent).toContain(reviewMessages.awaitingReceipt);
+      expect(el.querySelector("[data-review-print]")).toBeNull();
+      await act(async () => { finish(ready); });
+      await settle();
+      expect(d.saved).toEqual([]);
+      expect(el.textContent).not.toContain(x.pdfDone);
+    });
+
+    it.each(["hidden", "pagehide"])("announces an interrupted PDF on resume after %s and lets the teacher retry once", async event => {
+      const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+      try {
+        const ready: Raw = { ok: true, status: 200, body: PDF };
+        let finish!: (raw: Raw) => void;
+        const pending = new Promise<Raw>(resolve => { finish = resolve; });
+        const call = vi.fn<PdfCall>().mockReturnValueOnce(pending).mockResolvedValue(ready);
+        const d = deps(ready, { call: () => call });
+        const el = await page("eligible", d.value);
+        await press(el, x.pdf);
+        await act(async () => {
+          if (event === "pagehide") window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+          else {
+            hidden.mockReturnValue(true);
+            document.dispatchEvent(new Event("visibilitychange"));
+          }
+          finish(ready);
+        });
+        await settle();
+        expect(d.saved).toEqual([]);
+        await act(async () => {
+          hidden.mockReturnValue(false);
+          if (event === "pagehide") window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+          else document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await settle();
+        expect(el.querySelector('[data-nf5="PG-11"] [role="status"]')?.textContent).toBe(x.interrupted);
+        expect(call).toHaveBeenCalledTimes(1);
+        await press(el, x.pdf);
+        expect(call).toHaveBeenCalledTimes(2);
+        expect(d.saved).toHaveLength(1);
+        expect(el.textContent).not.toContain(x.interrupted);
+        expect(el.textContent).toContain(x.pdfDone);
+      } finally {
+        hidden.mockRestore();
+      }
     });
 
     it("PG-11: just before a print the header gains the time of the print and „nije dokaz autorstva”", async () => {
