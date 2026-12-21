@@ -22,6 +22,9 @@ const ana = { personId: ANA, name: { givenName: "Ana", familyName: "Ogledna" } }
 const ivo = { personId: IVO, name: { givenName: "Ivo", familyName: "Primjer" } };
 const eva = { personId: EVA, name: { givenName: "Eva", familyName: "Zamišljena" } };
 type Person = typeof ana;
+const iva = { personId: "55555555-5555-4555-8555-555555555555", name: { givenName: "Iva", familyName: "Čitanka" } };
+const unnamed = { personId: "66666666-6666-4666-8666-666666666666", name: null };
+const access = (people: { personId: string }[], role: string) => people.map((p) => ({ ...p, role, grantedAt: "2026-10-01T08:00:00.000Z", grantedBy: null }));
 const confirmed = (people: Person[]) => ({ pending: [], confirmed: people.map((p) => ({ ...p, confirmedAt: "2026-10-01T08:00:00.000Z", forReview: false })) });
 const factor = (over: Record<string, unknown> = {}) => ({ required: true, totp: "active", webauthn: false, confirmed: false, recoveryCodesLeft: 5, locked: false, ...over });
 const refusal = (status: number) => Response.json({ error: { code: "refused" } }, { status });
@@ -31,10 +34,10 @@ let host: HTMLElement;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 afterEach(() => { act(() => root?.unmount()); document.body.innerHTML = ""; root = undefined; sessionStorage.clear(); vi.unstubAllGlobals(); });
 
-type World = { holder: Person | null; team: Person[]; teachers: Person[] | null; reads: number; writes: unknown[] };
+type World = { holder: Person | null; team: Person[]; teachers: { personId: string }[] | null; reads: number; lists: number; writes: unknown[] };
 /** Mounts the panel over a small server that remembers the holder; `extra` answers first. */
 async function mount(over: Partial<World> = {}, extra: (path: string, world: World) => Response | undefined = () => undefined) {
-  const world: World = { holder: ana, team: [ana, ivo, eva], teachers: [ana, ivo], reads: 0, writes: [], ...over };
+  const world: World = { holder: ana, team: [ana, ivo, eva], teachers: [ana, ivo], reads: 0, lists: 0, writes: [], ...over };
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const path = new URL(req.url, "http://localhost").pathname;
@@ -48,7 +51,11 @@ async function mount(over: Partial<World> = {}, extra: (path: string, world: Wor
       return Response.json({ courseId: COURSE, holderId: IVO, handedOver: true });
     }
     if (path.endsWith("/academic-years")) return Response.json({ years: ["2026/2027"] });
-    if (path.endsWith("/institution/teachers")) return world.teachers === null ? refusal(503) : Response.json(confirmed(world.teachers));
+    if (path.endsWith("/institution/teachers")) return Response.json(confirmed([ana, ivo]));
+    if (path.endsWith("/institution/access-list")) {
+      world.lists += 1;
+      return world.teachers === null ? refusal(503) : Response.json({ entries: [...access([eva], "admin"), ...access(world.teachers, "teacher")] });
+    }
     if (path.endsWith("/auth/second-factor")) return Response.json(factor({ confirmed: true }));
     if (path.endsWith("/admin/courses")) {
       world.reads += 1;
@@ -64,9 +71,11 @@ async function mount(over: Partial<World> = {}, extra: (path: string, world: Wor
   await settle();
   // The team, the groups and their tools open under the chevron of the course.
   await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Tim i grupe, Ogledni seminar"]')!.click(); });
-  // Daniel 21. 12.: the form opens on request; a course with nobody to choose has no button for it.
+  // Daniel 21. 12.: the form opens on request, and the recorded list of teachers is read only then.
   expect(tool().querySelector("select")).toBeNull();
-  await act(async () => { tool().querySelector<HTMLButtonElement>("button[aria-expanded=false]")?.click(); });
+  expect(world.lists).toBe(0);
+  await act(async () => { tool().querySelector<HTMLButtonElement>("button[aria-expanded=false]")!.click(); });
+  await settle();
   return world;
 }
 const tool = () => host.querySelector(`section[aria-label="${t.heading}: Ogledni seminar"]`)!;
@@ -88,9 +97,11 @@ const ask = async () => {
 const confirm = async () => { await ask(); await click(t.action, dialog()!); };
 
 describe("course handover", () => {
-  it("offers only confirmed teachers of the team, without the present holder", async () => {
-    await mount();
-    expect(options()).toEqual([IVO]);
+  it("offers every teacher of the institution but the present holder, in the team or not, by surname", async () => {
+    const world = await mount({ teachers: [unnamed, ana, ivo, iva] });
+    // Eva is in the team and an administrator, yet no teacher in force: the server would refuse.
+    expect(options()).toEqual([iva.personId, IVO, unnamed.personId]);
+    expect(world.lists).toBe(1);
     expect(button(t.action, tool()).disabled).toBe(true);
   });
 
@@ -102,6 +113,7 @@ describe("course handover", () => {
     expect(said).toContain("Ivo Primjer");
     expect(said).toContain("Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju");
     expect(said).toContain("Mentorstva dosadašnjeg nositelja ostaju nepromijenjena.");
+    for (const point of [t.points.works, t.points.worksEnd, t.points.notified]) expect(said).toContain(point);
     expect((await axe.run(host, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
     await click(t.cancel, dialog()!);
     expect(dialog()).toBeNull();
@@ -130,14 +142,32 @@ describe("course handover", () => {
     expect(dialog()!.textContent).toContain(t.points.noHolder);
     expect(dialog()!.textContent).not.toContain(t.points.ends);
     expect(dialog()!.textContent).not.toContain(t.points.mentorships);
+    expect(dialog()!.textContent).not.toContain(t.points.worksEnd);
+    expect(dialog()!.textContent).not.toContain(t.points.notified);
+    expect(dialog()!.textContent).toContain(t.points.notifiedNew);
   });
 
-  it("tells an unread teacher list from a team without another teacher", async () => {
-    await mount({ teachers: null });
+  it("reads the recorded list once per page, not at every opening", async () => {
+    const world = await mount();
+    const toggle = () => act(async () => { tool().querySelector<HTMLButtonElement>("button[aria-expanded]")!.click(); });
+    await toggle();
+    await toggle();
+    await settle();
+    expect(options()).toEqual([IVO]);
+    expect(world.lists).toBe(1);
+  });
+
+  it("tells an unread teacher list from an institution without another teacher, and reads it again when reopened", async () => {
+    const world = await mount({ teachers: null });
     expect(tool().textContent).toContain(t.teachersUnavailable);
+    world.teachers = [ana, ivo];
+    await act(async () => { tool().querySelector<HTMLButtonElement>("button[aria-expanded=true]")!.click(); });
+    await act(async () => { tool().querySelector<HTMLButtonElement>("button[aria-expanded=false]")!.click(); });
+    await settle();
+    expect(options()).toEqual([IVO]);
     act(() => root?.unmount());
     host.remove();
-    await mount({ team: [ana, eva] });
+    await mount({ teachers: [ana] });
     expect(tool().textContent).toContain(t.none);
   });
 

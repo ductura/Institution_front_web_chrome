@@ -1,5 +1,5 @@
-// ARH-D4: /ustanova/kolegiji over a fake institution server (page.route). The administrator hands a course over to a
-// teacher of its team after a confirmation that names what ends for the present holder. Invented people and courses only.
+// ARH-D4: /ustanova/kolegiji over a fake institution server (page.route). The administrator hands a course over to any
+// teacher of the institution after a confirmation that says who loses and who gains access. Invented people and courses only.
 import AxeBuilder from "@axe-core/playwright";
 import { setTheme, settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
@@ -9,13 +9,18 @@ const ANA = "a4d40000-0000-4000-8000-000000000002";
 const IVO = "a4d40000-0000-4000-8000-000000000003";
 const AT = "2026-10-01T08:00:00.000Z";
 const ana = { personId: ANA, name: { givenName: "Ana", familyName: "Ogledna" } };
+const iva = { personId: "a4d40000-0000-4000-8000-000000000004", name: { givenName: "Iva", familyName: "Zamišljena" } };
 const ivo = { personId: IVO, name: { givenName: "Ivo", familyName: "Primjer" } };
-type Fake = { holder: typeof ana; confirmed: boolean; status?: number; posts: unknown[] };
+type Fake = { holder: typeof ana; confirmed: boolean; status?: number; lists?: number; posts: unknown[] };
 
 async function open(page: Page, fake: Fake) {
   await page.route("**/api/v1/me", (route) => route.fulfill({ json: { role: "institution_admin", displayName: "Eva Zamišljena", institution: { slug: "izm", displayName: "Ogledni fakultet za testove" } } }));
   await page.route("**/api/v1/institution/admin/academic-years", (route) => route.fulfill({ json: { years: ["2026/2027"] } }));
   await page.route("**/api/v1/institution/teachers", (route) => route.fulfill({ json: { pending: [], confirmed: [ana, ivo].map((p) => ({ ...p, confirmedAt: AT, forReview: false })) } }));
+  await page.route("**/api/v1/institution/access-list", (route) => {
+    fake.lists = (fake.lists ?? 0) + 1;
+    return route.fulfill({ json: { entries: [ana, ivo, iva].map((p) => ({ ...p, role: "teacher", grantedAt: AT, grantedBy: null })) } });
+  });
   await page.route("**/api/v1/auth/second-factor", (route) => route.fulfill({ json: { required: false, totp: "active", webauthn: false, confirmed: fake.confirmed, recoveryCodesLeft: 5, locked: false } }));
   await page.route("**/api/v1/auth/totp/verify", (route) => { fake.confirmed = true; return route.fulfill({ status: 204 }); });
   await page.route("**/api/v1/institution/admin/courses?**", (route) => route.fulfill({ json: { academicYear: "2026/2027", courses: [
@@ -30,9 +35,13 @@ async function open(page: Page, fake: Fake) {
   });
   await page.goto("/aplikacija/ustanova/kolegiji");
   await page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true }).click();
-  // Daniel 21. 12.: the form opens on request.
+  // Daniel 21. 12.: the form opens on request, and the recorded list of teachers is read only then.
   await expect(page.getByLabel("Novi nositelj")).toHaveCount(0);
+  expect(fake.lists ?? 0).toBe(0);
   await page.getByRole("button", { name: "Odaberi nositelja, Ogledni seminar", exact: true }).click();
+  // Iva is outside the team of the course.
+  await expect(page.getByLabel("Novi nositelj").locator("option", { hasText: "Iva Zamišljena" })).toHaveCount(1);
+  expect(fake.lists).toBe(1);
 }
 const tool = (page: Page) => page.getByRole("region", { name: "Prijenos nositeljstva: Ogledni seminar" });
 async function ask(page: Page) {
@@ -58,6 +67,9 @@ for (const theme of ["light", "dark"] as const) {
     await expect(dialog.getByText("Ana Ogledna")).toBeVisible();
     await expect(dialog.getByText("Dosadašnjem nositelju u istom trenutku završava članstvo u kolegiju i u njegovim grupama.")).toBeVisible();
     await expect(dialog.getByText("Mentorstva dosadašnjeg nositelja ostaju nepromijenjena.")).toBeVisible();
+    await expect(dialog.getByText("Dosadašnji nositelj više ne vidi radove kolegija.")).toBeVisible();
+    await expect(dialog.getByText("Novi nositelj odmah vidi sve radove kolegija, i one već započete.")).toBeVisible();
+    await expect(dialog.getByText("Oba nastavnika dobit će obavijest o prijenosu.")).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Odustani" })).toBeFocused();
     expect(fake.posts).toEqual([]);
     expect(await serious(page)).toEqual([]);
@@ -88,7 +100,7 @@ test("a refusal for the second factor asks for the code and then repeats the con
 for (const [status, text] of [
   [403, "Pristup je odbijen. Nositeljstvo može prenijeti samo potvrđeni administrator ustanove."],
   [404, "Prijenos nije proveden. Kolegij ne postoji ili ne pripada vašoj ustanovi."],
-  [422, "Prijenos nije proveden. Novi nositelj mora biti potvrđeni nastavnik iz tima kolegija i ne možete odabrati sebe."],
+  [422, "Prijenos nije proveden. Novi nositelj mora biti nastavnik vaše ustanove i ne možete odabrati sebe."],
 ] as const) {
   test(`a ${status} is said and the holder stays`, async ({ page }) => {
     const fake: Fake = { holder: ana, confirmed: true, status, posts: [] };

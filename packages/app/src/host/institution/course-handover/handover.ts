@@ -1,5 +1,5 @@
 /**
- * ARH-D4: the administrator hands a course over to a teacher of its team, over the contract
+ * ARH-D4: the administrator hands a course over to any teacher of the institution, over the contract
  * (institution.admin-course-handover.post). One attempt per call and never a retry; an answer that does not prove the
  * change is "unknown", and the screen asks to check.
  */
@@ -7,7 +7,7 @@
 import { createApi, type ApiOptions } from "@/client/api";
 
 import { gateOf, secondFactorPort, type Gate } from "../../auth/second-factor";
-import type { InstitutionCourse, TeacherRoles } from "../reads";
+import { failed, type InstitutionCourse, type PersonName, type Read } from "../reads";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -17,10 +17,29 @@ export type HandoverOutcome =
   /** What the second factor still asks of this session after a 403; "pass" is a plain refusal. */
   | { readonly kind: "refused"; readonly gate: Gate };
 
-/** The team members the server can accept: confirmed teachers other than the present holder. */
-export function handoverCandidates(course: InstitutionCourse, teachers: TeacherRoles["confirmed"]): InstitutionCourse["team"] {
-  const confirmed = new Set(teachers.map((teacher) => teacher.personId));
-  return course.team.filter((member) => confirmed.has(member.personId) && member.personId !== course.holder?.personId);
+export type InstitutionTeacher = { readonly personId: string; readonly name: PersonName };
+
+const sortName = (name: PersonName) => (name === null ? "" : `${name.familyName} ${name.givenName}`);
+
+/** Every teacher of the institution by surname. The server records each read, so it is called only when the handover opens. */
+export async function readInstitutionTeachers(options: ApiOptions = {}): Promise<Read<readonly InstitutionTeacher[]>> {
+  try {
+    const result = await createApi(options)("institution.access-list.get", { params: undefined, query: {}, body: undefined });
+    if (!result.ok) return { kind: failed(result.status) };
+    const people = new Map<string, InstitutionTeacher>();
+    for (const { personId, name, role } of result.body.entries) if (role === "teacher") people.set(personId, { personId, name });
+    return {
+      kind: "ok",
+      value: [...people.values()].sort((a, b) => Number(a.name === null) - Number(b.name === null) || sortName(a.name).localeCompare(sortName(b.name), "hr")),
+    };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}
+
+/** Whom the course can go to: anyone but the present holder, whether or not they are in the team. */
+export function handoverCandidates(course: InstitutionCourse, teachers: readonly InstitutionTeacher[]): readonly InstitutionTeacher[] {
+  return teachers.filter((teacher) => teacher.personId !== course.holder?.personId);
 }
 
 export async function handOverCourse(courseId: string, holderId: string, options: ApiOptions = {}): Promise<HandoverOutcome> {

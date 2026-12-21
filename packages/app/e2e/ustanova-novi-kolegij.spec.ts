@@ -110,6 +110,9 @@ for (const width of [320, 390, 1280]) {
   });
 }
 
+// The action sits with the tools of the course, under its chevron.
+const openTools = (page: Page) => page.getByRole("button", { name: "Tim i grupe, Ogledni seminar", exact: true }).click();
+
 test("the administrator makes the course of 2027/2028 from the course of 2026/2027 with one confirmation", async ({ page }) => {
   const fake: Fake = { posts: [], made: false };
   await fakeServer(page, "institution_admin", fake);
@@ -117,6 +120,7 @@ test("the administrator makes the course of 2027/2028 from the course of 2026/20
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Kolegiji");
   expect(await serious(page)).toEqual([]);
 
+  await openTools(page);
   await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
   const dialog = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });
   await expect(dialog.getByLabel("Naziv kolegija")).toHaveValue("Ogledni seminar");
@@ -153,6 +157,7 @@ test("a 422 is said, and nothing is shown as created", async ({ page }) => {
   const fake: Fake = { posts: [], made: false, reply: { status: 422, body: { error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid_input", status: 422 } } };
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/kolegiji");
+  await openTools(page);
   await page.getByRole("button", { name: "Kolegij za sljedeću godinu" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Izradi kolegij" }).click();
   await expect(page.getByRole("dialog").getByText(/Poslužitelj nije prihvatio podatke/)).toBeVisible();
@@ -175,6 +180,7 @@ test("a teacher does not see the page", async ({ page }) => {
   const fake: Fake = { posts: [], made: false };
   await fakeServer(page, "teacher", fake);
   await page.goto("/aplikacija/ustanova/kolegiji");
+  await expect(page.getByRole("button", { name: /^Tim i grupe/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Kolegij za sljedeću godinu" })).toHaveCount(0);
   expect(fake.posts).toEqual([]);
 });
@@ -184,6 +190,7 @@ test("the course dialog fits a short phone viewport and restores keyboard focus"
   const fake: Fake = { posts: [], made: false };
   await fakeServer(page, "institution_admin", fake);
   await page.goto("/aplikacija/ustanova/kolegiji");
+  await openTools(page);
   const open = page.getByRole("button", { name: "Kolegij za sljedeću godinu" });
   await open.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Kolegij za sljedeću godinu" });

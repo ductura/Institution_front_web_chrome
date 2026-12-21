@@ -63,6 +63,7 @@ export const newCourseMessages = {
   teachersUnavailable: "Popis potvrđenih nastavnika trenutačno nije dostupan, pa se nositelj ne može odabrati. Osvježite prikaz.",
   noTeachers: "Ustanova nema potvrđenih nastavnika. Nastavnika potvrđujete u „Korisnici i uloge”.",
   nextYear: {
+    heading: "Sljedeća akademska godina",
     action: "Kolegij za sljedeću godinu",
     title: "Kolegij za sljedeću godinu",
     lead: "Naziv, nositelj i nazivi grupa preuzeti su iz kolegija „{name}”; godina je {year}. Studenti, zadaci i radovi se ne prenose. AI pravilo nije dio popisa kolegija, pa provjerite odabrano.",

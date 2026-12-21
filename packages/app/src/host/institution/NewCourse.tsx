@@ -12,6 +12,7 @@ import {
   type CreateOutcome, type FieldErrors, type NewCourseFields,
 } from "./new-course";
 import { PlainSection } from "./Plain";
+import { RowAction } from "./RowAction";
 import type { TeacherRoles } from "./reads";
 import { displayName, yearLabel } from "./views";
 
@@ -159,7 +160,7 @@ export function NextYearDialog({ courseName, fields, knownYears, teachers, unnam
       actions={(
         <>
           <Button busy={form.working} disabled={blocked} onClick={() => void form.send()}>{form.working ? t.busy : t.submit}</Button>
-          <Button ref={safe} tone="secondary" disabled={form.working} onClick={onClose}>{t.nextYear.cancel}</Button>
+          <RowAction ref={safe} disabled={form.working} onClick={onClose}>{t.nextYear.cancel}</RowAction>
         </>
       )}>
       <p>{t.nextYear.lead.replace("{name}", courseName).replace("{year}", yearLabel(fields.academicYear))}</p>

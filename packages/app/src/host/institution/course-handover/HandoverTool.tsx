@@ -5,26 +5,26 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStepUp } from "../../auth/StepUp";
 import styles from "../InstitutionPanels.module.css";
+import { RowAction } from "../RowAction";
 import { ToolRow } from "../ToolRow";
-import type { InstitutionCourse, TeacherRoles } from "../reads";
+import type { InstitutionCourse } from "../reads";
 import { displayName } from "../views";
-import { handoverCandidates, handOverCourse, type HandoverOutcome } from "./handover";
+import { handoverCandidates, handOverCourse, readInstitutionTeachers, type HandoverOutcome, type InstitutionTeacher } from "./handover";
 import { handoverMessages as t } from "./messages.hr";
 
 type Refused = Extract<HandoverOutcome, { kind: "refused" }>;
 type Props = {
   readonly course: InstitutionCourse;
-  /** null when the read of the teachers failed. */
-  readonly teachers: TeacherRoles["confirmed"] | null;
   readonly unnamed: string;
   /** The panel says the outcome and reads the courses again. */
   readonly onSettled: (change: { ok: boolean; text: string } | null) => void;
   readonly onEnded: () => void;
 };
 
-/** ARH-D4: hands the course over to a teacher of its team, after a confirmation that says whose membership ends. */
-export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: Props) {
+/** ARH-D4: hands the course over to any teacher of the institution, after a confirmation that says who loses and who gains access. */
+export function HandoverTool({ course, unnamed, onSettled, onEnded }: Props) {
   const stepUp = useStepUp();
+  const [teachers, setTeachers] = useState<readonly InstitutionTeacher[] | "loading" | "failed">("loading");
   const [chosen, setChosen] = useState("");
   const [phase, setPhase] = useState<"asking" | "working" | "unknown" | null>(null);
   const [refused, setRefused] = useState<Refused["gate"] | null>(null);
@@ -33,7 +33,19 @@ export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: 
   const feedback = useRef<HTMLDivElement>(null);
   useEffect(() => { if (refused !== null) feedback.current?.focus(); }, [refused]);
 
-  const candidates = teachers === null ? [] : handoverCandidates(course, teachers);
+  // Read when the handover opens, and again only after a failure: the server records every read of this list.
+  const reading = useRef(false);
+  const load = async () => {
+    if (reading.current || Array.isArray(teachers)) return;
+    reading.current = true;
+    setTeachers("loading");
+    const read = await readInstitutionTeachers();
+    reading.current = false;
+    if (read.kind === "signedOut") onEnded();
+    setTeachers(read.kind === "ok" ? read.value : "failed");
+  };
+
+  const candidates = typeof teachers === "string" ? [] : handoverCandidates(course, teachers);
   const person = candidates.find((member) => member.personId === chosen);
   const name = person === undefined ? "" : displayName(person.name, unnamed);
   const line = (text: string) => text.replace("{name}", () => name).replace("{course}", () => course.name);
@@ -58,22 +70,27 @@ export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: 
 
   const working = phase === "working";
   const unknown = phase === "unknown";
-  const points = [...(course.holder === null ? [t.points.noHolder] : [t.points.ends, t.points.mentorships]), t.points.students, t.points.trail];
+  const p = t.points;
+  const points = [
+    ...(course.holder === null ? [p.noHolder, p.works, p.notifiedNew] : [p.ends, p.worksEnd, p.mentorships, p.works, p.notified]),
+    p.students, p.trail,
+  ];
   return (
-    <ToolRow label={`${t.heading}: ${course.name}`} heading={t.heading} toggle={t.open} toggleFor={course.name}
-      note={teachers === null ? <p>{t.teachersUnavailable}</p> : candidates.length === 0 ? <p>{t.none}</p> : null}
-      form={candidates.length === 0 ? null : (
+    <ToolRow label={`${t.heading}: ${course.name}`} heading={t.heading} toggle={t.open} toggleFor={course.name} onOpen={() => void load()}
+      form={candidates.length === 0 ? (
+        <p role="status">{teachers === "loading" ? t.loading : teachers === "failed" ? t.teachersUnavailable : t.none}</p>
+      ) : (
         <>
           <Select label={t.label} hint={t.hint} value={chosen} placeholder={t.placeholder} disabled={working}
             options={candidates.map((member) => ({ value: member.personId, label: displayName(member.name, unnamed) }))}
             onChange={(event) => { setRefused(null); setChosen(event.target.value); }} />
-          <Button tone="secondary" disabled={working || person === undefined} onClick={() => { setRefused(null); setPhase("asking"); }}>{t.action}</Button>
+          <Button disabled={working || person === undefined} onClick={() => { setRefused(null); setPhase("asking"); }}>{t.action}</Button>
         </>
       )}>
       {refused === null ? null : (
         <div ref={feedback} tabIndex={-1} className={styles.roleResult}>
           <p role="alert">{t.refused[refused]}</p>
-          {refused === "code" ? <Button tone="secondary" onClick={() => void byCode()}>{t.byCode}</Button> : null}
+          {refused === "code" ? <RowAction opens onClick={() => void byCode()}>{t.byCode}</RowAction> : null}
         </div>
       )}
       {stepUp.dialog}
@@ -82,12 +99,12 @@ export function HandoverTool({ course, teachers, unnamed, onSettled, onEnded }: 
         actions={unknown ? (
           <>
             <Button onClick={() => { leave(); onSettled(null); }}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={leave}>{t.close}</Button>
+            <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
           </>
         ) : (
           <>
             <Button busy={working} onClick={() => void run()}>{t.action}</Button>
-            <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
+            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
           </>
         )}>
         <KeyValueList items={[

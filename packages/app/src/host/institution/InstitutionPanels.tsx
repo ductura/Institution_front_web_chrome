@@ -32,7 +32,8 @@ import { HandoverTool } from "./course-handover/HandoverTool";
 import styles from "./InstitutionPanels.module.css";
 import { NewCourseCard, NextYearDialog } from "./NewCourse";
 import { PlainFailed, PlainSection } from "./Plain";
-import { ToolRow } from "./ToolRow";
+import { RowAction } from "./RowAction";
+import { ActionRow, ToolRow } from "./ToolRow";
 import { TransferPanel } from "./mentor-transfer/TransferPanel";
 import { parsePendingTransfer } from "./mentor-transfer/transfer";
 import { nextYearFields, type NewCourseFields } from "./new-course";
@@ -316,14 +317,14 @@ export function UsersPanel() {
         actions={unknown ? (
           <>
             <Button onClick={check}>{t.check}</Button>
-            <Button ref={safe} tone="secondary" onClick={leave}>{t.close}</Button>
+            <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
           </>
         ) : (
           <>
             <Button busy={working} onClick={() => void send()}>
               {revoking ? t.revokeAction : t.confirmAction}
             </Button>
-            <Button ref={safe} tone="secondary" busy={working} onClick={leave}>{t.cancel}</Button>
+            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
           </>
         )}
       >
@@ -391,7 +392,7 @@ function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
                 <Select label={`${g.assignLabel}: ${group.name}`} value={chosen} placeholder={g.assignPlaceholder} disabled={working}
                   options={options.map((teacher) => ({ value: teacher.personId, label: displayName(teacher.name, unnamed) }))}
                   onChange={(event) => setPicked({ ...picked, [group.groupId]: event.target.value })} />
-                <Button tone="secondary" disabled={working || chosen === ""}
+                <Button disabled={working || chosen === ""}
                   onClick={() => void run(() => assignGroupTeacher(group.groupId, chosen), g.assigned, () => setPicked({ ...picked, [group.groupId]: "" }))}>{g.assign}</Button>
               </>
             )} />
@@ -402,7 +403,7 @@ function GroupTools({ course, teachers, unnamed, report }: GroupToolsProps) {
         form={<>
           <TextField label={g.nameLabel} hint={g.nameHint} maxLength={MAX_GROUP_NAME} value={name} disabled={working}
             onChange={(event) => setName(event.target.value)} />
-          <Button tone="secondary" disabled={working || groupName(name) === null}
+          <Button disabled={working || groupName(name) === null}
             onClick={() => void run(() => createCourseGroup(course.courseId, name), g.created, () => setName(""))}>{g.create}</Button>
         </>} />
     </>
@@ -415,12 +416,11 @@ type CourseRowProps = {
   course: InstitutionCourse;
   hidden: boolean;
   meta: ReactNode;
-  onNextYear: () => void;
   children: ReactNode;
 };
 
 /** One course: the name, one line of facts and one action; the team, the groups and their tools open under it. */
-function CourseRow({ course, hidden, meta, onNextYear, children }: CourseRowProps) {
+function CourseRow({ course, hidden, meta, children }: CourseRowProps) {
   const [open, setOpen] = useState(false);
   // Once opened, the details stay mounted, so an unfinished form survives closing and filtering.
   const [seen, setSeen] = useState(false);
@@ -428,11 +428,10 @@ function CourseRow({ course, hidden, meta, onNextYear, children }: CourseRowProp
   return (
     <CalmRow headingLevel={2} className={[styles.course, hidden && styles.gone, !open && styles.shut].filter(Boolean).join(" ")}
       title={<span id={`kolegij-${course.courseId}`} hidden={hidden}>{course.name}</span>} meta={meta}
-      actions={<>
+      actions={
         <button type="button" className={styles.toggle} aria-expanded={open} aria-controls={seen ? id : undefined} aria-label={`${h.courseMore}, ${course.name}`}
           onClick={() => { setSeen(true); setOpen((was) => !was); }}>{h.courseMore}</button>
-        <Button tone="secondary" size="small" onClick={onNextYear}>{nc.nextYear.action}</Button>
-      </>}
+      }
       details={seen ? <div id={id}>{children}</div> : undefined} />
   );
 }
@@ -554,15 +553,17 @@ export function CoursesPanel({ here }: { here?: string } = {}) {
               meta={<>
                 <span>{count(course.students, t.enrolled)}</span>
                 <span>{t.holder}: {course.holder === null ? t.noHolder : displayName(course.holder.name, unnamed)}</span>
-              </>}
-              onNextYear={() => {
-                const fields = nextYearFields(course, year);
-                if (fields !== null) setNext({ name: course.name, fields });
-              }}>
+              </>}>
               <p className={styles.line}>{t.team}: {course.team.length === 0 ? t.noTeam : names(course.team)}</p>
               <GroupTools course={course} teachers={teachers} unnamed={unnamed} report={report} />
               <StudentActions />
-              <HandoverTool course={course} teachers={teachers} unnamed={unnamed} onSettled={settled} onEnded={ended} />
+              <HandoverTool course={course} unnamed={unnamed} onSettled={settled} onEnded={ended} />
+              <ActionRow label={`${nc.nextYear.heading}: ${course.name}`} heading={nc.nextYear.heading} action={(
+                <RowAction opens aria-label={`${nc.nextYear.action}, ${course.name}`} onClick={() => {
+                  const fields = nextYearFields(course, year);
+                  if (fields !== null) setNext({ name: course.name, fields });
+                }}>{nc.nextYear.action}</RowAction>
+              )} />
             </CourseRow>
           ))}
         </CalmRows></div>

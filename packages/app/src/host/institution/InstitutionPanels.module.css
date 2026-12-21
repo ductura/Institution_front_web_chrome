@@ -22,7 +22,7 @@
   align-items: center;
   gap: 10px;
   min-block-size: 44px;
-  padding: 0 8px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--ink-2);
@@ -66,8 +66,8 @@
 @media (max-width: 640px) {
   .bar, .fields { grid-template-columns: minmax(0, 1fr); }
   .bar > button, .fields ~ button { inline-size: 100%; }
-  .toggle { padding-inline-start: 2px; }
-  .toggle + button { flex: 1 1 auto; }
+  /* The 44 px target keeps its size; its empty half does not widen the gap to the hairline. */
+  .toggle { margin-block: -6px -10px; }
 }
 
 .roleResult {

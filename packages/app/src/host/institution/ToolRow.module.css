@@ -9,7 +9,7 @@
   align-items: center;
   gap: 4px var(--dens-gap, 12px);
   min-block-size: var(--dens-row, 40px);
-  padding-block: 6px;
+  padding-block: 4px;
   border-block-start: 1px solid var(--calm-line, var(--rule-2));
   font-size: var(--dens-text, 14px);
 }
@@ -32,8 +32,8 @@
   padding-block: 4px 10px;
 }
 /* Level with the field: past its label, whatever hint stands under it. */
-.form > button { margin-block-start: 28px; }
+.form > button { margin-block-start: 23px; }
 @media (max-width: 640px) {
-  .tool, .form { grid-template-columns: minmax(0, 1fr); }
-  .tool > button, .form > button { inline-size: 100%; margin-block-start: 0; }
+  .form { grid-template-columns: minmax(0, 1fr); }
+  .form > button { inline-size: 100%; margin-block-start: 0; }
 }
