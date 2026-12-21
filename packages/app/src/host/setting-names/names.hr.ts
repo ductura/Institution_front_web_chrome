@@ -81,7 +81,7 @@ export const KEY_NAMES: Readonly<Record<string, string>> = {
   "sound.event.error": "Zvuk: greška",
   "sound.event.deadline_reminder": "Zvuk: podsjetnik na rok",
   "sound.event.operator_alarm": "Zvuk: upozorenje operateru",
-  "messages.allow_from": "Tko smije slati poruke",
+  "messages.allow_from": "Tko može započeti razgovor s vama",
   "messages.read_receipts": "Potvrda da je poruka pročitana",
   "messages.notify": "Obavijest o porukama",
   "messages.enter_sends": "Enter šalje poruku",
@@ -91,22 +91,28 @@ export const KEY_NAMES: Readonly<Record<string, string>> = {
   "teacher.review_start": teaching.reviewStart,
   "teacher.submission_notify": teaching.submissionNotify,
   "network.session_idle_minutes": "Istek neaktivne sesije (minute)",
-  "network.rate_limit_login_per_ip": "Prijave u minuti po IP adresi",
-  "network.rate_limit_enroll_per_ip": "Upisi u minuti po IP adresi",
-  "network.rate_limit_enroll_per_account": "Upisi u minuti po računu",
-  "network.rate_limit_save_per_ip": "Spremanja u minuti po IP adresi",
-  "network.rate_limit_save_per_account": "Spremanja u minuti po računu",
-  "network.rate_limit_default_per_ip": "Ostali zahtjevi u minuti po IP adresi",
-  "network.rate_limit_default_per_account": "Ostali zahtjevi u minuti po računu",
+  "network.rate_limit_login_per_ip": "Najviše zahtjeva za prijavu u minuti po IP adresi",
+  "network.rate_limit_enroll_per_ip": "Najviše zahtjeva za upis u minuti po IP adresi",
+  "network.rate_limit_enroll_per_account": "Najviše zahtjeva za upis u minuti po računu",
+  "network.rate_limit_save_per_ip": "Najviše zahtjeva za spremanje u minuti po IP adresi",
+  "network.rate_limit_save_per_account": "Najviše zahtjeva za spremanje u minuti po računu",
+  "network.rate_limit_default_per_ip": "Najviše ostalih zahtjeva u minuti po IP adresi",
+  "network.rate_limit_default_per_account": "Najviše ostalih zahtjeva u minuti po računu",
   "backup.enabled": "Sigurnosna kopija",
   "backup.interval_hours": "Razmak između sigurnosnih kopija (sati)",
   "backup.copies": "Broj sačuvanih sigurnosnih kopija",
   "thresholds.session_gap_minutes": "Prekid između dviju sesija pisanja (minute)",
-  "thresholds.paste_event_chars": "Zalijepljeni tekst koji se bilježi (znakovi)",
+  "thresholds.paste_event_chars": "Lijepljenje koje se prikazuje kao zaseban događaj (više od, znakova)",
   "thresholds.teacher_refresh_minutes": "Osvježavanje prikaza nastavniku (minute)",
   "thresholds.short_assignment_hours": "Kratki zadatak (sati)",
   "citation.style": "Stil citiranja",
   "lekta.profile": "Profil pravila rada",
+};
+
+/** The names that address the reader ("vama"), as they read where an institution sets the value for its users. */
+export const INSTITUTION_KEY_NAMES: Readonly<Record<string, string>> = {
+  "messages.allow_from": "Tko može započeti razgovor s korisnikom",
+  "privacy.show_presence": "Drugi vide kad je korisnik prisutan",
 };
 
 const NOTIFY = { svaka: "Za svaku poruku", sazetak: "Sažetak poruka", bez: "Bez obavijesti" };
