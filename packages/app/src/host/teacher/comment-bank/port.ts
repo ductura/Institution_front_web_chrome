@@ -10,7 +10,7 @@ import { readShareCourses } from "./courses";
 import { commentBankMessages as text } from "./messages.hr";
 import { isBankCategory } from "./model";
 import type {
-  BankCategory, BankEntry, BankInput, BankKind, BankRead, BankRemove, BankSave, BankUpdate, CommentBankPort, DraftAnchor, DraftCommentsPort, DraftSave, DraftsRead,
+  BankEntry, BankInput, BankRead, BankRemove, BankSave, BankUpdate, CommentBankPort, DraftAnchor, DraftCommentsPort, DraftSave, DraftsRead,
   PublishResult, WorkComment,
 } from "./model";
 
@@ -70,12 +70,6 @@ export function draftCommentsPortFor(call: () => Call = () => createApi()): Draf
   };
 }
 
-/** An entry as the server answers it; sharing and ownership (ARH-E7) are read only when the answer carries them. */
-type AnsweredEntry = {
-  readonly id: string; readonly kind: BankKind; readonly text: string; readonly label?: string | null; readonly category?: BankCategory | null;
-  readonly sharedCourseId?: string | null; readonly mine?: boolean;
-};
-
 /** Sharing is sent and shown only when it was named; absent leaves it on the server as it is. */
 const sharingOf = ({ sharedCourseId }: { readonly sharedCourseId?: string | null }) =>
   (sharedCourseId === undefined ? {} : { sharedCourseId });
@@ -90,8 +84,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         const answer = await call()("teacher.comment-bank.get", { params: undefined, query: undefined, body: undefined });
         if (!answer.ok) return { kind: "unavailable" };
         if (answer.body.entries.some(({ category }) => category != null && !isBankCategory(category))) return { kind: "unavailable" };
-        const answered: readonly AnsweredEntry[] = answer.body.entries;
-        const entries: BankEntry[] = answered.map((entry) => ({
+        const entries: BankEntry[] = answer.body.entries.map((entry) => ({
           id: entry.id, kind: entry.kind, title: text.kinds[entry.kind], label: entry.label ?? null, category: entry.category ?? null, body: entry.text,
           ...sharingOf(entry), ...(entry.mine === undefined ? {} : { mine: entry.mine }),
         }));
@@ -146,3 +139,5 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
 
 export const draftCommentsPort: DraftCommentsPort = draftCommentsPortFor();
 export const commentBankPort: CommentBankPort = commentBankPortFor();
+/** The bank with the entries colleagues shared too: only for a screen that marks whose entry it is (ARH-E7). */
+export const sharedCommentBankPort: CommentBankPort = commentBankPortFor(() => createApi({ sharedBankEntries: true }));

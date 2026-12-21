@@ -280,7 +280,7 @@ export type ApiResult<Id extends ApiOperationId> =
   | SessionExpired
   | (Id extends BankWriteId ? { ok: false; status: 422; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason: typeof COURSE_NOT_TAUGHT } : never);
 
-/** The reads of the teacher's comment bank that also list the entries colleagues shared with a course (ARH-E7). */
+/** The reads of the teacher's comment bank that can also list the entries colleagues shared with a course (ARH-E7; ApiOptions.sharedBankEntries). */
 const BANK_READS: ReadonlySet<string> = new Set(["teacher.comment-bank.get", "teacher.comment-bank-usage.get"] satisfies ApiOperationId[]);
 /** The writes of the bank that can name a course; the server gives its reason only when it refuses that course. */
 type BankWriteId = "teacher.comment-bank.post" | "teacher.comment-bank-entry.put";
@@ -440,6 +440,13 @@ export type ApiOptions = {
    * carries the work's state. Without it nothing changes.
    */
   readonly protocol?: ProtocolVersion;
+  /**
+   * Whether the reads of the teacher's comment bank (BANK_READS) also ask for the
+   * entries colleagues shared with a course; ignored for any other route. Only a
+   * caller that shows whose entry it is asks: without it the answer keeps its old
+   * shape, with the teacher's own entries alone.
+   */
+  readonly sharedBankEntries?: boolean;
 };
 
 /** The body an error of a protocol route kept (ApiOptions.protocol); undefined for anything else. */
@@ -551,7 +558,7 @@ export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const outer: typeof fetch = options.fetchImpl ?? browserTransport;
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
-    if (BANK_READS.has(id)) return call(id, input, askingForShared(outer));
+    if (BANK_READS.has(id)) return call(id, input, options.sharedBankEntries === true ? askingForShared(outer) : outer);
     if (!BANK_WRITES.has(id)) return call(id, input, outer);
     let refused = false;
     const result = await call(id, input, async (url, init) => {

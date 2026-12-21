@@ -5,6 +5,7 @@ import { CategoryField, CategoryFilter, categorySuffix } from "../comment-bank/C
 import { ShareAction, shareInput, shareLine, SharePanel, useSharing } from "../comment-bank/Share";
 import type { BankCategory, BankCategoryFilter } from "../comment-bank/model";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Button, CalmFilters, CalmRow, CalmRows, ContextMenu, Dialog, SearchField, Select, TextArea, TextField, type MenuEntry, type MenuPoint,
 } from "@ductura/ui";
@@ -233,11 +234,12 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
         }}
       />
     </div>
-    {/* Outside the rows: their opening animation would otherwise become the fixed menu's frame. */}
-    <div className={styles.menu}>
-      <ContextMenu anchor={menu?.at ?? null} entries={ROW_MENU} label={text.moreFor(menu?.entry.body ?? "")} followAnchor
-        onSelect={onMenu} onClose={() => setMenu(null)} />
-    </div>
+    {/* In the body: a transformed ancestor (a row's opening animation) would otherwise become the fixed menu's frame. */}
+    {menu !== null && createPortal(
+      <div className={styles.menu}>
+        <ContextMenu anchor={menu.at} entries={ROW_MENU} label={text.moreFor(menu.entry.body)} followAnchor
+          onSelect={onMenu} onClose={() => setMenu(null)} />
+      </div>, document.body)}
     <Dialog open={confirming !== null} title={text.confirmTitle} dismissible={!busy} onClose={() => setConfirming(null)}
       actions={<>
         <Button busy={busy} onClick={() => { if (confirming !== null) void remove(confirming); }}>{text.confirmRemove}</Button>

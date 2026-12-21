@@ -36,10 +36,10 @@ describe("BankPage", () => {
   };
   const button = (host: ParentNode, name: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === name);
 
-  /** Edit and remove live behind the row's "Više" button. */
+  /** Edit and remove live behind the row's "Više" button; the menu opens in the body, outside the page's own tree. */
   const choose = async (host: ParentNode, scope: ParentNode, name: string) => {
     await click(button(scope, t.more));
-    await click([...host.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === name));
+    await click([...document.querySelectorAll('[role="menuitem"]')].find((i) => i.textContent === name));
   };
 
   it("lists the bank with the exact count n od 200", async () => {
@@ -57,10 +57,10 @@ describe("BankPage", () => {
     expect(more.getAttribute("aria-expanded")).toBe("false");
     await act(async () => { more.focus(); more.click(); });
     expect(more.getAttribute("aria-expanded")).toBe("true");
-    const menu = host.querySelector('[role="menu"]')!;
+    const menu = document.querySelector('[role="menu"]')!;
     expect([...menu.querySelectorAll('[role="menuitem"],[role="separator"]')].map((i) => i.getAttribute("role") === "separator" ? "-" : i.textContent)).toEqual([t.edit, "-", t.remove]);
     await act(async () => { (document.activeElement ?? menu).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(host.querySelector('[role="menu"]')).toBeNull();
+    expect(document.querySelector('[role="menu"]')).toBeNull();
     expect(document.activeElement).toBe(more);
     await choose(host, row, t.edit);
     expect(document.activeElement).toBe(host.querySelector("textarea"));

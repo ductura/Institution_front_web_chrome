@@ -1,5 +1,6 @@
 // FUN-BANKA-WEB-STRANICA: the teacher's own comment bank on /nastavnik/banka-komentara, without opening a work.
 // Add, edit, remove after a confirmation, "n od 200", a failed read said as unavailable; axe at 1250 and 400 px.
+// Sharing with a course: own and colleagues' entries, the end of sharing and the server's refusal of a course.
 // The institution server is faked per test (page.route, stateful); invented text only.
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator } from "@playwright/test";
@@ -9,25 +10,40 @@ import { expect, test, type Page } from "./fixtures/test";
 
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 const id = (n: number) => `7d3b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c${String(n).padStart(2, "0")}`;
-type Entry = { category?: "language" | "structure" | "content" | "citation" | null; id: string; kind: "must" | "sugg" | "q" | "praise"; text: string; label: string | null; createdAt: string };
+type Entry = { category?: "language" | "structure" | "content" | "citation" | null; id: string; kind: "must" | "sugg" | "q" | "praise"; text: string; label: string | null; createdAt: string; sharedCourseId?: string | null; mine?: boolean };
 
+type Sent = { text: string; kind: Entry["kind"]; label?: string | null; category?: Entry["category"]; sharedCourseId?: string | null };
+const COURSE = { taught: id(81), alsoTaught: id(82), notTaught: id(83) };
+const course = (courseId: string, name: string) => ({ id: courseId, name, academicYear: "2026/2027", aiPolicy: "partially_allowed", assignments: [] });
+
+/**
+ * As server contract 1.414.0 answers: sharing fields and colleagues' entries only on a read that asks for them, a
+ * write that leaves the course out keeps it, and a course outside `accepts` is refused with its reason.
+ */
 async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
   { id: id(1), kind: "must", text: "Navedite izvor ove tvrdnje.", label: "Izvor", createdAt: "2026-11-01T10:00:00.000Z" },
   { id: id(2), kind: "praise", text: "Jasno izložena teza.", label: null, createdAt: "2026-11-02T10:00:00.000Z" },
-] as Entry[] } = {}) {
+] as Entry[], courses = [] as ReturnType<typeof course>[], accepts = undefined as string[] | undefined } = {}) {
   const held = [...entries];
+  const refused = (body: Sent) => typeof body.sharedCourseId === "string" && !(accepts ?? courses.map((c) => c.id)).includes(body.sharedCourseId);
+  const notTaught = json({ error: "invalid_input", reason: "course_not_taught" }, 422);
   await page.route("**/api/v1/me", (route) => route.fulfill(json({
     role: "teacher", displayName: "Iva Ogledna", institution: { slug: "izm", displayName: "Ogledni fakultet" },
   })));
-  await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses: [] })));
+  await page.route("**/api/v1/teacher/courses", (route) => route.fulfill(json({ courses })));
   await page.route("**/api/v1/teacher/comment-bank", async (route) => {
     if (route.request().method() === "POST") {
-      const body = route.request().postDataJSON() as { text: string; kind: Entry["kind"]; label?: string | null; category?: Entry["category"] };
-      const entry: Entry = { id: id(10 + held.length), kind: body.kind, text: body.text, category: body.category ?? null, label: body.label ?? null, createdAt: "2026-11-03T10:00:00.000Z" };
+      const body = route.request().postDataJSON() as Sent;
+      if (refused(body)) return route.fulfill(notTaught);
+      const entry: Entry = { id: id(10 + held.length), kind: body.kind, text: body.text, category: body.category ?? null, label: body.label ?? null, createdAt: "2026-11-03T10:00:00.000Z", sharedCourseId: body.sharedCourseId ?? null };
       held.push(entry);
       return route.fulfill(json({ id: entry.id, createdAt: entry.createdAt }, 201));
     }
-    return read === "fail" ? route.fulfill(json({ code: "unavailable" }, 500)) : route.fulfill(json({ entries: held }));
+    if (read === "fail") return route.fulfill(json({ code: "unavailable" }, 500));
+    if (route.request().headers()["prefer"] === "include-shared-entries") {
+      return route.fulfill(json({ entries: held.map((e) => ({ ...e, sharedCourseId: e.sharedCourseId ?? null, mine: e.mine ?? true })) }));
+    }
+    return route.fulfill(json({ entries: held.filter((e) => e.mine !== false).map(({ sharedCourseId: _course, mine: _mine, ...old }) => old) }));
   });
   await page.route("**/api/v1/teacher/comment-bank/*", async (route) => {
     const entryId = route.request().url().split("/").pop();
@@ -35,8 +51,9 @@ async function teacher(page: Page, { read = "ok" as "ok" | "fail", entries = [
     if (at < 0) return route.fulfill(json({ code: "not_found" }, 404));
     if (route.request().method() === "DELETE") held.splice(at, 1);
     else {
-      const body = route.request().postDataJSON() as { text: string; kind: Entry["kind"]; label?: string | null; category?: Entry["category"] };
-      held[at] = { ...held[at]!, text: body.text, kind: body.kind, category: body.category ?? null, label: body.label ?? null };
+      const body = route.request().postDataJSON() as Sent;
+      if (refused(body)) return route.fulfill(notTaught);
+      held[at] = { ...held[at]!, text: body.text, kind: body.kind, category: body.category ?? null, label: body.label ?? null, ...(body.sharedCourseId === undefined ? {} : { sharedCourseId: body.sharedCourseId }) };
     }
     return route.fulfill({ status: 204 });
   });
@@ -142,6 +159,96 @@ test("a failed read says unavailable with a retry button, never an empty bank", 
   await expect(page.getByRole("button", { name: "Pokušaj ponovno" })).toBeVisible();
   await expect(page.getByTestId("banka-prazno")).toHaveCount(0);
 });
+
+const SHARING = {
+  entries: [
+    { id: id(1), kind: "must", text: "Navedite izvor ove tvrdnje.", label: "Izvor", createdAt: "2026-11-01T10:00:00.000Z", sharedCourseId: COURSE.taught },
+    { id: id(2), kind: "praise", text: "Jasno izložena teza.", label: null, createdAt: "2026-11-02T10:00:00.000Z" },
+    { id: id(3), kind: "sugg", text: "Ogledni prijedlog drugog nastavnika.", label: "Uvod", createdAt: "2026-11-02T11:00:00.000Z", sharedCourseId: COURSE.alsoTaught, mine: false },
+  ] as Entry[],
+  courses: [course(COURSE.taught, "Ogledna metodologija"), course(COURSE.alsoTaught, "Ogledni seminar")],
+};
+
+test("the teacher shares an own entry, stops sharing, and only reads a colleague's", async ({ page }) => {
+  const held = await teacher(page, SHARING);
+  const shared = (n: number) => held.find((e) => e.id === id(n))?.sharedCourseId ?? null;
+  await page.goto("/aplikacija/nastavnik/banka-komentara");
+  const row = (text: string) => page.getByTestId("banka-unos").filter({ hasText: text });
+
+  // A colleague's entry names the course it comes from, has nothing to press and is not in the teacher's own count.
+  const theirs = row("Ogledni prijedlog drugog nastavnika.");
+  await expect(theirs).toContainText("Ogledni seminar");
+  await expect(theirs.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("banka-broj")).toContainText("2 od 200");
+
+  // Nothing is shared until the teacher chooses a course and confirms.
+  const own = row("Jasno izložena teza.");
+  await expect(own).not.toContainText("odijeljeno");
+  await own.getByRole("button", { name: "Podijeli s kolegijem" }).click();
+  await expect(own.getByLabel("Kolegij", { exact: true })).toHaveValue("");
+  expect(shared(2)).toBeNull();
+  await own.getByLabel("Kolegij", { exact: true }).selectOption(COURSE.alsoTaught);
+  await own.getByRole("button", { name: "Podijeli", exact: true }).click();
+  await expect(own).toContainText("odijeljeno s kolegijem Ogledni seminar");
+  expect(shared(2)).toBe(COURSE.alsoTaught);
+
+  // Editing the text leaves the sharing as it was.
+  await choose(page, own, "Uredi");
+  await page.getByLabel("Tekst unosa").fill("Teza je jasno izložena.");
+  await page.getByRole("button", { name: "Zabilježi unos" }).click();
+  await expect(row("Teza je jasno izložena.")).toContainText("odijeljeno s kolegijem Ogledni seminar");
+  expect(shared(2)).toBe(COURSE.alsoTaught);
+
+  await row("Navedite izvor").getByRole("button", { name: "Prestani dijeliti" }).click();
+  await expect(row("Navedite izvor")).not.toContainText("odijeljeno");
+  expect(shared(1)).toBeNull();
+  await page.reload();
+  await expect(row("Navedite izvor").getByRole("button", { name: "Podijeli s kolegijem" })).toBeVisible();
+  await expect(row("Teza je jasno izložena.")).toContainText("odijeljeno s kolegijem Ogledni seminar");
+});
+
+test("a course the server refuses is said at the choice of course and nothing is shared", async ({ page }) => {
+  // The teacher was taken off the course after this page read the courses.
+  const held = await teacher(page, { ...SHARING, courses: [...SHARING.courses, course(COURSE.notTaught, "Ogledni izborni")], accepts: [COURSE.taught, COURSE.alsoTaught] });
+  await page.goto("/aplikacija/nastavnik/banka-komentara");
+  const own = page.getByTestId("banka-unos").filter({ hasText: "Jasno izložena teza." });
+  await own.getByRole("button", { name: "Podijeli s kolegijem" }).click();
+  const choice = own.getByLabel("Kolegij", { exact: true });
+  await choice.selectOption(COURSE.notTaught);
+  await own.getByRole("button", { name: "Podijeli", exact: true }).click();
+  await expect(own).toContainText("Unos možete podijeliti samo s kolegijem koji predajete.");
+  await expect(choice).toBeFocused();
+  await expect(choice).toHaveAccessibleDescription(/samo s kolegijem koji predajete/);
+  await expect(own).not.toContainText("odijeljeno");
+  expect(held.find((e) => e.id === id(2))?.sharedCourseId ?? null).toBeNull();
+  expect(await axe(page)).toEqual([]);
+
+  await choice.selectOption(COURSE.taught);
+  await own.getByRole("button", { name: "Podijeli", exact: true }).click();
+  await expect(own).toContainText("odijeljeno s kolegijem Ogledna metodologija");
+});
+
+for (const width of [1440, 400]) {
+  // The rows animate with a transform, which would become the containing block of a fixed menu drawn inside one.
+  test(`the row menu opens inside the window next to its button, with motion on, ${width} px`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width, height: 900 });
+    await teacher(page, SHARING);
+    await page.goto("/aplikacija/nastavnik/banka-komentara");
+    for (const text of ["Navedite izvor", "Jasno izložena teza."]) {
+      const more = page.getByTestId("banka-unos").filter({ hasText: text }).getByRole("button", { name: /^Više/ });
+      await more.click();
+      const menu = page.getByRole("menu");
+      await expect(menu).toBeInViewport({ ratio: 1 });
+      const [at, box] = [(await more.boundingBox())!, (await menu.boundingBox())!];
+      const gap = (from: number, size: number, other: number, otherSize: number) => Math.max(0, other - (from + size), from - (other + otherSize));
+      expect(gap(at.x, at.width, box.x, box.width)).toBeLessThanOrEqual(16);
+      expect(gap(at.y, at.height, box.y, box.height)).toBeLessThanOrEqual(16);
+      await page.keyboard.press("Escape");
+      await expect(more).toBeFocused();
+    }
+  });
+}
 
 for (const width of [1250, 400]) {
   test(`axe: comment bank page, ${width} px`, async ({ page }) => {
