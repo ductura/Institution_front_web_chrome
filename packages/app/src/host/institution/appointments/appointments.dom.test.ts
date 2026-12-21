@@ -88,7 +88,7 @@ describe("administrators and network engineers", () => {
     "%s sends nothing before a person is chosen and confirmed", async (action, route) => {
       const writes = await mount();
       await click(t[action]);
-      for (const point of t.dialog[action].points) expect(dialog().textContent).toContain(point);
+      expect(dialog().textContent).toContain(t.dialog[action].note);
       expect(await violations()).toEqual([]);
       await click(t[action], dialog());
       expect(dialog().textContent).toContain(t.picker.required);

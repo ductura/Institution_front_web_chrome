@@ -54,7 +54,7 @@ test("appoint a network engineer after confirmation, then revoke", async ({ page
 
   const dialog = page.getByRole("dialog");
   await page.getByRole("button", { name: "Imenuj mrežnog inženjera" }).click();
-  await expect(dialog.getByText("Uloga vrijedi samo za vašu ustanovu.")).toBeVisible();
+  await expect(dialog.getByText("Uloga vrijedi samo za vašu ustanovu i možete je kasnije opozvati. Imenovanje se bilježi u revizijskom tragu na vaše ime.")).toBeVisible();
   await dialog.getByRole("button", { name: "Imenuj mrežnog inženjera" }).click();
   await expect(dialog.getByText("Odaberite osobu koju imenujete.")).toBeVisible();
   expect(await serious(page)).toEqual([]);

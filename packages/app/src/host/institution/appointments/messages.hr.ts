@@ -36,27 +36,15 @@ export const appointmentMessages = {
   dialog: {
     appointAdmin: {
       title: "Imenovati administratora ustanove?",
-      points: [
-        "Moći će upravljati korisnicima, kolegijima i postavkama ustanove, kao i vi.",
-        "Vi to imenovanje ne možete opozvati.",
-        "Imenovanje se upisuje u revizijski trag, s vama kao izvršiteljem.",
-      ],
+      note: "Moći će upravljati korisnicima, kolegijima i postavkama ustanove, kao i vi. To imenovanje ne možete opozvati, a bilježi se u revizijskom tragu na vaše ime.",
     },
     appointEngineer: {
       title: "Imenovati mrežnog inženjera?",
-      points: [
-        "Uloga vrijedi samo za vašu ustanovu.",
-        "Ulogu možete kasnije opozvati.",
-        "Imenovanje se upisuje u revizijski trag, s vama kao izvršiteljem.",
-      ],
+      note: "Uloga vrijedi samo za vašu ustanovu i možete je kasnije opozvati. Imenovanje se bilježi u revizijskom tragu na vaše ime.",
     },
     revokeEngineer: {
       title: "Opozvati ulogu mrežnog inženjera?",
-      points: [
-        "Osoba više neće moći raditi kao mrežni inženjer vaše ustanove.",
-        "Njezine druge uloge ostaju iste.",
-        "Opoziv se upisuje u revizijski trag, s vama kao izvršiteljem.",
-      ],
+      note: "Osoba više neće moći raditi kao mrežni inženjer vaše ustanove, a njezine druge uloge ostaju iste. Opoziv se bilježi u revizijskom tragu na vaše ime.",
     },
   },
   done: {

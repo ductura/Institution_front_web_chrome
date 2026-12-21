@@ -121,17 +121,17 @@ export function AppointmentsPanel() {
         error={unknown ? t.failed.unknown : undefined}
         actions={unknown ? (
           <>
-            <Button onClick={() => { leave(); reread(); }}>{t.check}</Button>
             <RowAction ref={safe} onClick={leave}>{t.close}</RowAction>
+            <Button onClick={() => { leave(); reread(); }}>{t.check}</Button>
           </>
         ) : (
           <>
+            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
             <Button busy={working} onClick={() => {
               if (step === null) return;
               if (step.person === null) setStep({ ...step, phase: "missing" });
               else void run(step.change, step.person);
             }}>{step === null || step.change === "revokeEngineer" ? t.revoke : t[step.change]}</Button>
-            <RowAction ref={safe} disabled={working} onClick={leave}>{t.cancel}</RowAction>
           </>
         )}>
         {step !== null && step.change !== "revokeEngineer" && (step.phase === "asking" || step.phase === "missing") ? (
@@ -139,8 +139,10 @@ export function AppointmentsPanel() {
             excluded={(user) => holders.has(user.personId) || user.roles.includes(office)}
             onPick={(person) => setStep((now) => (now === null ? null : { ...now, person, phase: "asking" }))} />
         ) : step?.person ? <p>{t.person}: <strong>{step.person.name}</strong></p> : null}
-        <div role="status">{working ? <p>{t.working}</p> : null}</div>
-        {unknown ? null : <ul>{copy.points.map((point) => <li key={point}>{point}</li>)}</ul>}
+        <div>
+          <div role="status">{working ? <p>{t.working}</p> : null}</div>
+          {unknown ? null : <p>{copy.note}</p>}
+        </div>
       </Dialog>
     </PlainSection>
   );

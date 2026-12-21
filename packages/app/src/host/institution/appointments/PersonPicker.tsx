@@ -57,16 +57,18 @@ export function PersonPicker({ excluded, error, value, onPick }: {
       <Select label={t.group} value={group} onChange={(event) => open(event.target.value === "all" ? "all" : "teacher")}
         options={[{ value: "teacher", label: t.groups.teacher }, { value: "all", label: t.groups.all }]} />
       <TextField label={t.search} value={query} onChange={(event) => { setQuery(event.target.value); onPick(null); }} />
-      <Select label={appointmentMessages.person} placeholder={t.placeholder} value={value} busy={state === "loading"} error={error}
-        options={shown.map((user) => ({ value: user.personId, label: name(user) }))}
-        onChange={(event) => {
-          const user = shown.find((one) => one.personId === event.target.value);
-          onPick(user === undefined ? null : { id: user.personId, name: name(user) });
-        }} />
-      <div role="status">
-        {state === "loading" ? <p>{t.loading}</p> : null}
-        {state === "ready" && shown.length === 0 ? <p>{t.none}</p> : null}
-        {more ? <p>{fill(t.shown, people.users.length, people.total)}</p> : null}
+      <div>
+        <Select label={appointmentMessages.person} placeholder={t.placeholder} value={value} busy={state === "loading"} error={error}
+          options={shown.map((user) => ({ value: user.personId, label: name(user) }))}
+          onChange={(event) => {
+            const user = shown.find((one) => one.personId === event.target.value);
+            onPick(user === undefined ? null : { id: user.personId, name: name(user) });
+          }} />
+        <div role="status">
+          {state === "loading" ? <p>{t.loading}</p> : null}
+          {state === "ready" && shown.length === 0 ? <p>{t.none}</p> : null}
+          {more ? <p>{fill(t.shown, people.users.length, people.total)}</p> : null}
+        </div>
       </div>
       {state === "failed" ? <p role="alert">{t.unavailable}</p> : null}
       {more || state === "failed" ? (
