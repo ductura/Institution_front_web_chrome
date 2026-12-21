@@ -1,10 +1,12 @@
 "use client";
 
-import { BarChart, Button, Card, StatTile, TextField, PageFrame } from "@ductura/ui";
+import { BarChart, Button, Card, LinkArrow, StatTile, TextField, PageFrame } from "@ductura/ui";
 import pageStyles from "../operator-page.module.css";
 import { useEffect, useState } from "react";
 
+import { appHref } from "@/components/index";
 import { useHost } from "../../context";
+import { SECURITY_KEY } from "../paths";
 import styles from "./events.module.css";
 import { eventsMessages as t } from "./messages.hr";
 import { readEvents, type EventsPage as Page, type EventsState, type SystemEvent } from "./read";
@@ -55,7 +57,7 @@ function EventsView({ page, prefix, onPrefix, onOlder, moreFailed }: {
 
 /** F4-PM2-R16: the system's events for the operator. States: loading, empty, error with a retry, no authority (401/403). */
 export default function EventsPage() {
-  const { role } = useHost();
+  const { base, role } = useHost();
   const [view, setView] = useState<EventsState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [prefix, setPrefix] = useState("");
@@ -78,7 +80,12 @@ export default function EventsPage() {
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="events">
       <PageFrame title={t.title} lede={t.lead}>
         {view.kind === "loading" && <Card title={t.eventsTitle} level={2} busy />}
-        {view.kind === "denied" && <Card title={t.eventsTitle} level={2} error={t.denied} />}
+        {view.kind === "denied" && (
+          <>
+            <Card title={t.eventsTitle} level={2} error={t.denied} />
+            <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
+          </>
+        )}
         {view.kind === "unavailable" && (
           <>
             <Card title={t.eventsTitle} level={2} error={t.unavailable} />

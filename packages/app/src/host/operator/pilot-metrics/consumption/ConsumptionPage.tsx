@@ -1,11 +1,12 @@
 "use client";
 
-import { Button, Card, DataTable, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
+import { Button, Card, DataTable, LinkArrow, PageFrame, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useRef, useState, type FormEvent } from "react";
 
 import { appHref } from "@/components/index";
 import { useHost } from "../../../context";
 import pageStyles from "../../operator-page.module.css";
+import { SECURITY_KEY } from "../../paths";
 import { consumptionMessages as t } from "./messages.hr";
 import { BACK_TO_MEASURES } from "./path";
 import { readUsage, type UsageData, type UsageRead } from "./read";
@@ -100,7 +101,12 @@ export function ConsumptionPage() {
           </form>
         </Card>
         {view === null && <Card title={t.emptyTitle} level={2} center empty={t.emptyBody} />}
-        {view !== null && allRefused && <Card title={t.table} level={2} error={t.deniedAll} />}
+        {view !== null && allRefused && (
+          <>
+            <Card title={t.table} level={2} error={t.deniedAll} />
+            <p><a href={appHref(base, SECURITY_KEY)}>{t.keyLink}<LinkArrow /></a></p>
+          </>
+        )}
         {view !== null && allDown && (
           <>
             <Card title={t.table} level={2} error={t.unavailableAll} />
