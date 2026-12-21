@@ -8,12 +8,16 @@ import { profileName } from "./profiles.hr";
  */
 export const UNNAMED = { key: "Postavka bez naziva", value: "Vrijednost bez naziva", group: "Ostalo" } as const;
 
+/** Only the names written here count: "constructor" and the like are no names. */
+const named = (names: Readonly<Record<string, string>> | undefined, key: string): string | null =>
+  names !== undefined && Object.hasOwn(names, key) ? names[key] ?? null : null;
+
 export function settingName(key: string): string {
-  return KEY_NAMES[key] ?? UNNAMED.key;
+  return named(KEY_NAMES, key) ?? UNNAMED.key;
 }
 
 export function groupName(group: string | null | undefined): string {
-  return GROUP_NAMES[group ?? ""] ?? UNNAMED.group;
+  return named(GROUP_NAMES, group ?? "") ?? UNNAMED.group;
 }
 
 function enumName(key: string, value: string): string | null {
@@ -22,7 +26,7 @@ function enumName(key: string, value: string): string | null {
     const zone = TIME_ZONES.find((z) => z === value);
     return zone === undefined ? null : zoneLabel(zone, "hr");
   }
-  return VALUE_NAMES[key]?.[value] ?? null;
+  return named(Object.hasOwn(VALUE_NAMES, key) ? VALUE_NAMES[key] : undefined, value);
 }
 
 /** What a person reads for a value: a number stays a number, an on/off value and an enum get a name. */
