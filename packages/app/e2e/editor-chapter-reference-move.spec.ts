@@ -19,12 +19,12 @@ const chapterB = { id: id(5), title: "Drugi sintetički ogled" };
 const jcs = canonicalizeJcs({
   schemaVersion: 4,
   nodes: [
-    heading(1, 1, "Izmišljena analiza"),
+    heading(1, 1, "Uvodna analiza"),
     paragraph(2, "Ovdje stoji poveznica: "),
     heading(3, 2, chapterA.title),
-    paragraph(4, "A: Izmišljeni rezultat."),
+    paragraph(4, "A: Pokusni rezultat."),
     heading(5, 2, chapterB.title),
-    paragraph(6, "B: Izmišljeni rezultat."),
+    paragraph(6, "B: Pokusni rezultat."),
   ],
   sources: [],
 });
