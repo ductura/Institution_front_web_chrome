@@ -1,0 +1,49 @@
+name: Editor large-work comparison
+on:
+  pull_request:
+    paths:
+      - .github/workflows/editor-large-work-comparison.yml
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DUCTURA_LARGE_WORK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with: { version: 10.33.0 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: 24 }
+      - run: pnpm install --frozen-lockfile
+      - name: Compare one implementation file on the same runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$GITHUB_WORKSPACE/editor-large-work-measurements"
+          mkdir -p "$report"
+          file=packages/editor-core/src/document/document/consumers-v4.ts
+          baseline=5d03c861859e78a2755061ec6278b2b3c722ab49
+          candidate=845e0d3a0d928cad631b5188fb18a5c88700981e
+          printf 'checkout=%s\nbaseline=%s\ncandidate=%s\n' "$(git rev-parse HEAD)" "$baseline" "$candidate" > "$report/inputs.txt"
+          git diff --exit-code "$candidate" HEAD -- "$file" packages/editor-core/src/editor/large-work-roundtrip.test.ts
+          git show "$baseline:$file" > "$report/baseline-source.tmp"
+          cp "$file" "$report/candidate-source.tmp"
+          trap 'cp "$report/candidate-source.tmp" "$file"; rm -f "$report/"*-source.tmp' EXIT
+          cp "$report/baseline-source.tmp" "$file"
+          pnpm --dir packages/editor-core exec vitest run src/editor/large-work-roundtrip.test.ts --maxWorkers=1 --reporter=verbose --silent=false | tee "$report/baseline.log"
+          cp "$report/candidate-source.tmp" "$file"
+          pnpm --dir packages/editor-core exec vitest run src/editor/large-work-roundtrip.test.ts --maxWorkers=1 --reporter=verbose --silent=false | tee "$report/candidate.log"
+          git diff --exit-code -- "$file"
+      - name: Upload synthetic benchmark output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: editor-large-work-measurements
+          path: editor-large-work-measurements/
+          if-no-files-found: warn
