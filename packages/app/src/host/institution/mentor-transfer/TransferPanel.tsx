@@ -3,8 +3,10 @@
 import { Button, Card, Dialog, Notice, Select } from "@ductura/ui";
 import { useRef, useState } from "react";
 
+import { appHref } from "@/components/index";
 import { zagrebParts } from "@/components/summary/zagreb-time";
 
+import { BASE } from "../../../bases";
 import { displayName } from "../views";
 import { mentorTransferMessages } from "./messages.hr";
 import { openCount, readTransferPreview, transferMentorships, type PendingTransfer, type TransferOutcome } from "./transfer";
@@ -31,7 +33,7 @@ const lineOf = (outcome: TransferOutcome): { line: string; ok: boolean } => {
 
 /**
  * What is left to transfer after a role was revoked: open mentorships and committee seats go to one chosen teacher
- * (mentorship.transfer.post); the courses are listed, because the contract has no operation that changes a course holder.
+ * (mentorship.transfer.post); the courses are listed with a link to /ustanova/kolegiji, where each one is handed over (ARH-D4).
  * Nothing is shown as moved before the server says so; afterwards the remainder is read again.
  */
 export function TransferPanel({ fromId, fromName, initial, candidates }: {
@@ -95,7 +97,7 @@ export function TransferPanel({ fromId, fromName, initial, candidates }: {
           <ul>{pending.courses.map((c) => (
             <li key={c.courseId}>{fill(t.courseLine, { name: c.name, year: c.academicYear.replace("/", ". / "), role: c.holder ? t.holderRole : t.teamRole })}</li>
           ))}</ul>
-          <Notice>{t.coursesUnavailable}</Notice>
+          <p>{t.coursesElsewhere} <a href={appHref(BASE, "/ustanova/kolegiji")}>{t.coursesLink}</a></p>
         </section>
       )}
       {openCount(pending) === 0 && <p>{t.outcome.done}</p>}
