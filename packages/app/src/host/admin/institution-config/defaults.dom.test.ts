@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CATALOGUE, SAVED, json } from "../../operator/settings/fixtures";
+import { settingName } from "../../setting-names";
 import DefaultsPage from "./DefaultsPage";
 import { defaultsMessages as t } from "./messages.defaults.hr";
 
@@ -60,7 +61,7 @@ const choose = (key: string, value: string) => act(async () => {
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
 });
-const sound = t.labels["sound.enabled"]!;
+const sound = settingName("sound.enabled");
 
 describe("Zadane postavke fakulteta (ARH-E5)", () => {
   it("čita razinu fakulteta, pokazuje vrijednost i odakle je", async () => {
@@ -71,12 +72,21 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(field("citation.style").textContent).toContain(t.faculty.own);
     expect(field("lekta.profile").textContent).toContain(t.faculty.inherited);
     expect(text()).not.toContain("notifications.email");
+    // Names, never the catalogue's identifiers.
+    const shown = [...host!.querySelectorAll<HTMLElement>("[data-setting]")];
+    expect(shown.length).toBeGreaterThan(2);
+    for (const row of shown) expect(row.textContent).not.toMatch(/[a-z]+[._][a-z]+|fpzg-/);
   });
 
   it("sprema stil citiranja na razini fakulteta i ne pokazuje uspjeh prije odgovora", async () => {
     const { puts } = stub(() => json(level()));
     await mount();
-    expect(button(t.faculty.save, field("citation.style"))!.getAttribute("disabled") ?? button(t.faculty.save, field("citation.style"))!.getAttribute("aria-disabled")).not.toBeNull();
+    // Nothing to save yet, so there is no button; it comes with the change and goes when the change is undone.
+    expect(button(t.faculty.save)).toBeUndefined();
+    await choose("citation.style", "ieee");
+    expect(button(t.faculty.save, field("citation.style"))!.getAttribute("aria-disabled")).toBeNull();
+    await choose("citation.style", "fpzg");
+    expect(button(t.faculty.save)).toBeUndefined();
     await choose("citation.style", "ieee");
     expect(text()).not.toContain(t.saved);
     await click(t.faculty.save, field("citation.style"));
@@ -106,6 +116,7 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(puts).toEqual([]);
     expect(text()).toContain("brišu se");
     await click(t.users.confirmLock);
+    expect(field("sound.enabled").querySelector("[role=status]")!.textContent).toBe(t.saved);
     const builtIn = (CATALOGUE() as { keys: { key: string; default: unknown }[] }).keys.find((k) => k.key === "sound.enabled")!.default;
     expect(puts).toEqual([{ level: "institution", course: null, key: "sound.enabled", value: builtIn, locked: true, min: null, max: null }]);
   });

@@ -1,4 +1,4 @@
-/** ARH-E5 (D-298): the institution level of the settings. Values of enums are the catalogue's own identifiers. */
+/** ARH-E5 (D-298): the institution level of the settings. Names of the settings and of their values are in setting-names. */
 export const defaultsMessages = {
   title: "Zadane postavke fakulteta",
   lead: "Postavke se nasljeđuju redom: aplikacija, fakultet, kolegij, korisnik. Ovdje uređujete razinu fakulteta.",
@@ -8,7 +8,7 @@ export const defaultsMessages = {
   retry: "Pokušajte ponovno",
   faculty: {
     title: "Pravila koja postavlja fakultet",
-    lead: "Vrijede za sve kolegije. Prema njima rade provjera rada i popis literature.",
+    lead: "Vrijede za sve kolegije. Stil citiranja ne mijenja predložak rada ni pravila oblikovanja.",
     empty: "Poslužitelj za ovu razinu ne nudi postavke.",
     own: "Postavio fakultet.",
     inherited: "Fakultet nije postavio svoju vrijednost, pa vrijedi zadana.",
@@ -21,12 +21,8 @@ export const defaultsMessages = {
     title: "Postavke korisnika",
     lead: "Korisnici ove postavke biraju sami. Fakultet može jednu zaključati na zadanu vrijednost, i tada je nitko ne mijenja.",
     empty: "Poslužitelj ne nudi postavke koje fakultet može zaključati.",
-    colSetting: "Postavka",
-    colDefault: "Zadana vrijednost",
-    colState: "Stanje",
-    colAction: "Radnja",
-    open: "Bira korisnik",
-    locked: "Zaključano",
+    open: (value: string) => `Bira korisnik. Zadano: ${value}.`,
+    locked: (value: string) => `Zaključano za sve: ${value}.`,
     lock: "Zaključaj",
     unlock: "Otključaj",
     lockOf: (label: string) => `Zaključaj: ${label}`,
@@ -49,29 +45,4 @@ export const defaultsMessages = {
     // A lost answer may have been applied, so the text does not claim that nothing changed.
     unavailable: "Spremanje nije potvrđeno. Osvježite stranicu i provjerite vrijednost.",
   },
-  on: "uključeno",
-  off: "isključeno",
-  labels: {
-    "citation.style": "Stil citiranja",
-    "lekta.profile": "Profil pravila rada",
-    "notifications.push.rokovi": "Obavijesti na uređaju: rokovi",
-    "notifications.push.komentari": "Obavijesti na uređaju: komentari",
-    "notifications.push.predaje": "Obavijesti na uređaju: predaje",
-    "notifications.push.poruke": "Obavijesti na uređaju: poruke",
-    "notifications.push.mentorstvo": "Obavijesti na uređaju: mentorstvo",
-    "notifications.push.ustanova": "Obavijesti na uređaju: fakultet",
-    "notifications.push.sustav": "Obavijesti na uređaju: sustav",
-    "display.theme": "Izgled sučelja",
-    "locale.time_zone": "Vremenska zona",
-    "sound.enabled": "Zvuk",
-    "messages.allow_from": "Tko korisniku smije slati poruke",
-  } as Readonly<Record<string, string>>,
-  hints: {
-    "lekta.profile": "Popis je iz kataloga poslužitelja; nazivi su oznake profila.",
-  } as Readonly<Record<string, string>>,
-  values: {
-    "citation.style": { fpzg: "FPZG", apa: "APA", chicago: "Chicago", ieee: "IEEE", vancouver: "Vancouver", fusnote: "Fusnote" },
-    "display.theme": { system: "prema uređaju", light: "svijetlo", dark: "tamno" },
-    "messages.allow_from": { institution: "svi na fakultetu", courses_and_mentors: "kolegiji i mentori", staff: "samo osoblje" },
-  } as Readonly<Record<string, Readonly<Record<string, string>>>>,
 } as const;

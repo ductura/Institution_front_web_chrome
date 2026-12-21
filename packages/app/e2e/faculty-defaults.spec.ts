@@ -2,6 +2,7 @@
 import AxeBuilder from "@axe-core/playwright";
 
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
+import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 const PATH = "/aplikacija/ustanova/postavke-fakulteta/zadane-vrijednosti";
@@ -27,6 +28,8 @@ async function fake(page: Page, role = "institution_admin") {
   return puts;
 }
 const axe = async (page: Page) => {
+  // The rows fade in; the contrast is measured once they stand.
+  await settle(page);
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")).toEqual([]);
 };
@@ -40,6 +43,8 @@ for (const width of [390, 1280]) for (const colorScheme of ["light", "dark"] as 
     const style = page.locator('[data-setting="citation.style"]');
     await expect(style.getByRole("combobox")).toHaveValue("fpzg");
     await axe(page);
+    // Nothing to save until the value changes.
+    await expect(page.getByRole("button", { name: "Spremi", exact: true })).toHaveCount(0);
     await style.getByRole("combobox").selectOption("apa");
     await style.getByRole("button", { name: "Spremi" }).click();
     await expect(style.getByRole("status")).toHaveText("Spremljeno na poslužitelju.");
