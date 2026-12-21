@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { SummaryOutcome } from "@/client/process-summary";
 import { PlanWork } from "./ReviewDialogs";
 import StudioFrame, { type StudioSlots } from "./StudioFrame";
-import { workView } from "./work-view";
+import { openingView } from "../../editor/opening/opening-view";
 import LiveShell from "./LiveShell";
 import { trackCommentViewport } from "../../editor/shell/comment-viewport";
 import { LockIcon } from "../../public/landing/icons";
@@ -107,7 +107,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   const title = taskHeading(facts.studentName, context);
   const items = sequence(facts, region);
   const submitted = isSubmitted(facts) && facts.receipt !== null ? facts.receipt : null;
-  const view = workView(facts.state, submitted?.version, liveSubmitted, slots);
+  const { view, visibleSubmissionId } = openingView({ role: "teacher", started, facts, liveSubmitted, stale, reader: slots });
   const stamp = view === "draft" ? text.stampLive : view === "submission" && submitted && submitted.version === slots.shownSubmission?.revision
     ? text.stampSubmitted(submitted.version) : null;
   const sessions = summary?.kind === "ok" ? summary.summary.sessions.count : null;
@@ -119,9 +119,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
   };
   return (
     <RevisionSection liveFacts={facts} documentId={documentId} current={current}
-      visibleSubmissionId={!stale && liveSubmitted && submitted && slots.readable && !slots.emptyDraft
-        && slots.studioEdition === submitted.version && slots.shownSubmission?.revision === submitted.version
-        ? submitted.submissionId ?? null : null} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
+      visibleSubmissionId={visibleSubmissionId} onChanged={onChanged} compareHref={isSubmitted(facts) && workPath !== "" ? appHref(base, `${workPath}/usporedba`) : undefined}>
       {(rev) => {
         const details = (
           <section className={`panel ${styles.head}`}>
@@ -134,7 +132,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
             {items.length === 0 ? <p className="meta">{text.seqEmpty}</p>
               : <ol className="facts" aria-label={text.seqLabel}>{items.map((i) => <li key={i}>{i}</li>)}</ol>}
             <nav className={styles.links} aria-label={text.linksLabel}>
-              {links(facts, workPath).filter((l) => !started || view === "pending" || !["replay", "compare", "consultations"].includes(l.key)).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
+              {links(facts, workPath).filter((l) => view === "start" || view === "pending" || !["replay", "compare", "consultations"].includes(l.key)).map((l) => <a key={l.key} href={l.path.startsWith("#") ? l.path : appHref(base, l.path)}>{l.label}</a>)}
             </nav>
             <div className={styles.acts}>
               {rev.action}
@@ -151,7 +149,7 @@ export default function WorkFrame({ documentId, planRevision, current = ALWAYS, 
             <div className="banner" role="status"><p>{text.notSubmittedBanner}</p><a href={appHref(base, extensionPath(facts.assignmentId))}>{text.extensionLink}<LinkArrow /></a></div>
           )}
         </>;
-        if (!started) return (
+        if (view === "start") return (
           <WorkPage back={backHref} backLabel={text.backToCourses} crumb={title} wide>
             {details}{banners}<p className="note">{text.notStarted}</p>{rev.dialog}
           </WorkPage>
