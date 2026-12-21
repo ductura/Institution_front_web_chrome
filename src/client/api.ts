@@ -25,6 +25,7 @@ import { forgetPersonOnDevice } from "./device-forget";
 import { notePagePerson } from "./page-person";
 import { forgetTabData } from "./tab-data";
 import { markSignOutIncomplete } from "./signout-incomplete";
+import { announceSecondFactor, asksSecondFactor } from "./second-factor-signal";
 
 // A binary answer (a file download) names only its description and headers; with no content schema the body
 // is read as no JSON at all, exactly as before (WEB-2004A).
@@ -258,12 +259,27 @@ function codeFromBody(body: unknown): string | undefined {
   return [own("code"), own("error"), own("status")].find((value): value is string => typeof value === "string");
 }
 
-function sentCode(bytes: ArrayBuffer): string | undefined {
+function jsonOf(bytes: ArrayBuffer): unknown {
   try {
-    return codeFromBody(JSON.parse(new TextDecoder().decode(bytes)));
+    return JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     return undefined;
   }
+}
+
+function sentCode(bytes: ArrayBuffer): string | undefined {
+  return codeFromBody(jsonOf(bytes));
+}
+
+/**
+ * ARH-W1: why the server refused with 403, next to the general "forbidden" (second_factor_required,
+ * second_factor_enrolment_required, mentorship_not_eligible). The contract vectors send it; the package
+ * does not declare it yet, so it is read as any string and the key is left out when the body has none.
+ */
+function sentReason(status: number, body: unknown): { reason?: string } {
+  if (status !== 403 || typeof body !== "object" || body === null || !Object.hasOwn(body, "reason")) return {};
+  const { reason } = body as { reason: unknown };
+  return typeof reason === "string" ? { reason } : {};
 }
 
 type ApiOperations = Omit<Operations, keyof MigrationOperations | keyof RevisionPlanOperations> & MigrationOperations & RevisionPlanOperations;
@@ -275,7 +291,7 @@ type WireInput = Record<Part, unknown>;
 export type Rejected = { ok: false; status: 0; code: "client_rejected" };
 export type ApiResult<Id extends ApiOperationId> =
   | (ApiOperations[Id]["success"] & { ok: true })
-  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected" }
+  | { ok: false; status: number; code: ApiOperations[Id]["errorCode"] | SharedErrorCode | "unexpected"; reason?: string }
   | Rejected
   | SessionExpired;
 
@@ -494,7 +510,7 @@ async function callMigrationRoute<Id extends ApiOperationId>(
     }
   }
   if (status >= 400) {
-    const error = { ok: false, status, code: migrationError(route, status, body) };
+    const error = { ok: false, status, code: migrationError(route, status, body), ...sentReason(status, body) };
     const kept = protocol !== undefined && typeof body === "object" && body !== null && !Array.isArray(body);
     return (kept ? { ...error, body } : error) as ApiResult<Id>;
   }
@@ -535,6 +551,11 @@ export function createApi(options: ApiOptions = {}) {
   const baseUrl = options.baseUrl ?? globalThis.location.origin;
   const transport: typeof fetch = options.fetchImpl ?? browserTransport;
   return async function api<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
+    const result = await send(id, input);
+    if (!result.ok && "reason" in result && asksSecondFactor(result.reason)) announceSecondFactor();
+    return result;
+  };
+  async function send<Id extends ApiOperationId>(id: Id, input: Input<Id>): Promise<ApiResult<Id>> {
     const names = NAMES.get(id);
     let wire: WireInput;
     try {
@@ -573,6 +594,7 @@ export function createApi(options: ApiOptions = {}) {
     const protocol = options.protocol !== undefined && PROTOCOL_ROUTES.has(id) ? options.protocol : undefined;
     let errorBytes: ArrayBuffer | null = null;
     let sentError: string | undefined;
+    let reason: { reason?: string } = {};
     let answered = 0;
     const measured: typeof fetch = async (url, init) => {
       const headers = protocol === undefined ? init?.headers : { ...(init?.headers as Record<string, string>), "ductus-protocol": protocol };
@@ -583,7 +605,10 @@ export function createApi(options: ApiOptions = {}) {
       if (protocol !== undefined && res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) errorBytes = bytes;
       // The same content type test as the generated client: only a body it reads as JSON.
       if (res.status === SESSION_EXPIRED_ENTRY.status && res.headers.get("content-type")?.startsWith("application/json")) code = sentCode(bytes);
-      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) sentError = sentCode(bytes);
+      if (res.status >= 400 && res.headers.get("content-type")?.startsWith("application/json")) {
+        sentError = sentCode(bytes);
+        reason = sentReason(res.status, jsonOf(bytes));
+      }
       return res;
     };
     let result: Awaited<ReturnType<ReturnType<typeof createClient>>>;
@@ -603,7 +628,7 @@ export function createApi(options: ApiOptions = {}) {
       // package knows without that answer) is read as sent, not as a contract break (orchestrator 27. 11., 403 is the general forbidden).
       const extractDeclares = result.code === "unexpected" && sentError !== undefined
         && (MIGRATION_ROUTES.get(id)?.errors[String(result.status)] ?? []).includes(sentError);
-      const read = extractDeclares ? { ...result, code: sentError } : result;
+      const read = { ...result, ...(extractDeclares ? { code: sentError } : {}), ...reason };
       return (kept === undefined ? read : { ...read, body: kept }) as ApiResult<Id>;
     }
     const { status, body: read } = result as unknown as { status: number; body: unknown };
@@ -611,7 +636,7 @@ export function createApi(options: ApiOptions = {}) {
     const body = read instanceof Blob ? undefined : read;
     if (!responseMatches(id, status, body, bodyBytes)) return { ok: false, status, code: "unexpected" };
     return (body === read ? result : { ...result, body }) as unknown as ApiResult<Id>;
-  };
+  }
 }
 
 // ---------------------------------------------------------------------------

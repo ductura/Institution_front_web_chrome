@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // IDE-2FA-WEB-LOGIKA in the browser: the code at sign-in, the gate's states and the extra confirmation, over a fake port; axe on each.
 import axe from "axe-core";
-import { act, createElement, useState, type ReactNode } from "react";
+import { act, createElement, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createApi } from "../../../../../src/client/api.ts";
 import { CodeEntry } from "./CodeEntry";
 import { secondFactorMessages as t } from "./messages.hr";
 import { SecondFactorScreen, useSecondFactorGate } from "./SecondFactorGate";
@@ -172,6 +173,68 @@ describe("the gate at sign-in", () => {
     await mount(createElement(Gated, { port: fakePort([{ kind: "ready", state: { ...STATE, totp: "none" } }]).port }));
     expect(text()).toContain(t.gate.enrolLead);
     expect(button("Uključi dvostruku potvrdu")).toBeTruthy();
+  });
+});
+
+describe("a request the server refuses for the missing second factor (ARH-W1)", () => {
+  const OPEN = { kind: "ready", state: { ...STATE, required: false, totp: "none" } } as const satisfies StateRead;
+  const refuse = (reason?: string) => createApi({
+    baseUrl: "https://ductura.example.invalid",
+    fetchImpl: async () => new Response(JSON.stringify({ code: "forbidden", ...(reason === undefined ? {} : { reason }) }), { status: 403, headers: { "content-type": "application/json" } }),
+  });
+  /** A page that sends its request as soon as it is shown, as most pages do. */
+  function Page({ api, shown }: { api: ReturnType<typeof createApi>; shown: () => void }) {
+    useEffect(() => { shown(); void api("profile.me.get", { params: undefined, query: undefined, body: undefined }); }, [api, shown]);
+    return createElement("main", null, createElement("h1", null, "Stranica ustanove"));
+  }
+  function Shell({ port, page }: { port: SecondFactorPort; page: ReactNode }) {
+    const { gate, recheck } = useSecondFactorGate(true, port);
+    if (gate === null) return createElement("p", { role: "status" }, "učitavam");
+    return gate === "pass" ? page : createElement(SecondFactorScreen, { gate, recheck, port });
+  }
+  async function open(reads: StateRead[], reason?: string) {
+    const fake = fakePort(reads);
+    let shown = 0;
+    const count = () => { shown += 1; };
+    await mount(createElement(Shell, { port: fake.port, page: createElement(Page, { api: refuse(reason), shown: count }) }));
+    for (let turn = 0; turn < 5; turn += 1) await flush();
+    return { ...fake, shown: () => shown };
+  }
+  const title = () => document.querySelector("h1")!.textContent;
+
+  it("reads the state again and asks for the code, with the focus on the new screen", async () => {
+    const page = await open([{ kind: "unavailable" }, { kind: "ready", state: STATE }], "second_factor_required");
+    expect(title()).toBe(t.gate.title);
+    expect(document.querySelector("input")).not.toBeNull();
+    expect(host!.querySelector("main")!.contains(document.activeElement)).toBe(true);
+    expect(page.reads()).toBe(2);
+    expect(await violations()).toEqual([]);
+  });
+  it("asks to switch it on when the server requires that first", async () => {
+    await open([OPEN], "second_factor_enrolment_required");
+    expect(text()).toContain(t.gate.enrolLead);
+  });
+  it("says that the state cannot be read, and never shows and refuses the page in turns", async () => {
+    const page = await open([{ kind: "unavailable" }], "second_factor_required");
+    expect(text()).toContain(t.gate.unavailable);
+    expect([page.shown(), page.reads()]).toEqual([1, 2]);
+    expect(await violations()).toEqual([]);
+    await click(button(t.gate.checkAgain));
+    expect(text()).toContain(t.gate.unavailable);
+    expect([page.shown(), page.reads()]).toEqual([1, 3]);
+  });
+  it("leaves the page as it is, never taken away, when the state says confirmed after all", async () => {
+    const page = await open([{ kind: "ready", state: { ...STATE, confirmed: true } }], "second_factor_required");
+    expect(title()).toBe("Stranica ustanove");
+    expect([page.shown(), page.reads()]).toEqual([1, 2]);
+  });
+  it("does not react to a 403 for another reason or without one", async () => {
+    for (const reason of ["mentorship_not_eligible", undefined]) {
+      const page = await open([OPEN], reason);
+      expect(title()).toBe("Stranica ustanove");
+      expect(page.reads()).toBe(1);
+      act(() => root?.unmount()); host?.remove();
+    }
   });
 });
 

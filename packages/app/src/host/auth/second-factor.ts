@@ -63,21 +63,26 @@ export function secretGroups(secret: string): string {
   return secret.match(/.{1,4}/g)?.join(" ") ?? "";
 }
 
-/** What the shell does before a signed-in page: show it, ask for the code, ask to switch it on, or say it is locked. */
-export type Gate = "pass" | "code" | "enrol" | "locked";
+/** What the shell does before a signed-in page: show it, ask for the code, ask to switch it on, say it is locked, or that its state cannot be read. */
+export type Gate = "pass" | "code" | "enrol" | "locked" | "unavailable";
 
 /**
  * A confirmed session, or one that needs no second factor and has none, sees its page. A person with an
  * active TOTP is asked for its code also where the server does not require it: they switched it on.
  * A read that failed lets the page through: the server still refuses what needs the factor.
+ *
+ * `demanded` (ARH-W1): the server has already refused a request of this session for the missing factor. It
+ * decides, not the state: a read that fails then says so instead of showing the page again, and an account
+ * without TOTP is asked to switch it on also where the state does not call it required.
  */
-export function gateOf(read: StateRead): Gate {
+export function gateOf(read: StateRead, demanded = false): Gate {
+  if (read.kind === "unavailable" && demanded) return "unavailable";
   if (read.kind !== "ready") return "pass";
   const { state } = read;
   if (state.confirmed) return "pass";
-  if (state.locked && (state.required || state.totp === "active")) return "locked";
+  if (state.locked && (demanded || state.required || state.totp === "active")) return "locked";
   if (state.totp === "active") return "code";
-  return state.required ? "enrol" : "pass";
+  return demanded || state.required ? "enrol" : "pass";
 }
 
 type Call = ReturnType<typeof createApi>;
