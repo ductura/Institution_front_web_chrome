@@ -1,9 +1,16 @@
+const activeReturns = new WeakMap<HTMLElement, () => void>();
+
+export function stopReturningToNote(root: HTMLElement): void {
+  activeReturns.get(root)?.();
+}
+
 /** Restrict navigation to the editor that produced this list. A delayed render
  * must never send the reader to a different citation with the same number. */
 export function returnToNote(root: HTMLElement, number: number, total: number): boolean {
   const marks = root.querySelectorAll<HTMLElement>("span[data-citation], span[data-footnote]");
   const mark = marks[number - 1];
   if (!mark?.isConnected || marks.length !== total) return false;
+  stopReturningToNote(root);
   if (!mark.hasAttribute("tabindex")) {
     mark.tabIndex = -1;
     mark.addEventListener("blur", () => {
@@ -29,10 +36,12 @@ export function returnToNote(root: HTMLElement, number: number, total: number): 
     function stop() {
       controller.abort();
       observer.disconnect();
+      if (activeReturns.get(root) === stop) activeReturns.delete(root);
     }
     const options = { signal: controller.signal, passive: true, capture: true };
     mark.addEventListener("blur", stop, options);
     for (const event of ["pointerdown", "wheel", "keydown"]) doc.addEventListener(event, stop, options);
+    activeReturns.set(root, stop);
     observer.observe(doc.documentElement);
   }
   return true;
