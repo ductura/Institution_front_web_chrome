@@ -22,12 +22,12 @@
 .control[data-wide] { inline-size: 220px; }
 .control[data-wide="names"] { inline-size: 420px; }
 .setting.setting > :has(> .control[data-wide="names"]) { gap: var(--dens-gap, 12px); }
-.control:has(input[type="checkbox"]) { inline-size: 44px; justify-content: center; }
+.control:has(input[type="checkbox"]) { inline-size: 44px; }
 .control input[type="checkbox"] { inline-size: 20px; block-size: 20px; margin: 0; }
 .control :is(input:not([type="checkbox"]), select) { inline-size: 100%; font-size: var(--dens-text, 14px); }
 .control input:not([type="checkbox"]) { text-align: end; font-variant-numeric: tabular-nums; }
 /* A value that is only read looks like text, not like a field to fill in. */
-.control[data-fixed] input:not([type="checkbox"]) { border-color: transparent; background: none; box-shadow: none; }
+.control[data-fixed] input:not([type="checkbox"]) { padding-inline-end: 0; border-color: transparent; border-inline-end-width: 0; background: none; box-shadow: none; }
 
 .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--dens-gap, 12px); }
 .setting.setting > :last-child:has(> .line) { padding-block: 0 5px; }
@@ -37,4 +37,6 @@
   /* A list of names keeps its place on the right in every row; the action goes under it. */
   .setting.setting > :has(> .control[data-wide="names"]) { flex-direction: column-reverse; align-items: flex-end; gap: 0; }
   .control[data-wide][data-wide] { inline-size: 160px; }
+  /* A long name breaks into lines instead of being cut off. */
+  .control[data-wide="names"] select { block-size: auto; min-block-size: 44px; white-space: normal; }
 }
