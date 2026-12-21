@@ -24,6 +24,8 @@
 
 /* The text starts on the hairline's own edge. */
 li.row { padding-inline: 0; }
+/* A row holding an open form is a place to write, not a target: only its hairline stays. */
+li.row.open, li.row.open:is(:hover, :focus-within) { background: none; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: 0 24px; }
 
 @media (max-width: 900px) {
@@ -36,6 +38,9 @@ li.row { padding-inline: 0; }
   .page > div > [data-align]:not(header) > .add { inline-size: 100%; }
   .back { display: none; }
   .actions { flex: 1 1 100%; justify-content: space-between; }
+  /* The form's quiet way out stands under its gold button. */
+  .page li.row :global(.acts), .page .form > :global(.acts) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .page :global(.acts) > button { inline-size: 100%; justify-content: center; }
 }
 @media (max-width: 640px), (pointer: coarse) {
   .menu [role="menuitem"] { min-block-size: 44px; }

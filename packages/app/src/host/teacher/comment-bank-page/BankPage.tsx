@@ -92,6 +92,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   const [choosing, setChoosing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<BankEntry | null>(null);
   const [busy, setBusy] = useState(false);
+  /** What the last write did; it goes as soon as the next form or action starts. */
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
   const working = useRef(false);
   const [menu, setMenu] = useState<{ entry: BankEntry; at: MenuPoint } | null>(null);
@@ -112,6 +113,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   const run = async (work: () => Promise<void>) => {
     if (working.current) return;
     working.current = true;
+    setNote(null);
     setBusy(true);
     try { await work(); } finally { working.current = false; setBusy(false); }
   };
@@ -158,6 +160,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   );
   const onMenu = (id: string) => {
     if (menu === null) return;
+    setNote(null);
     if (id === "remove") return setConfirming(menu.entry);
     setChoosing(null);
     setEditing(menu.entry.id);
@@ -169,7 +172,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
       <TeacherPage align="start" title={text.title} lead="" notice={intro} loading={text.loading} read={teacherRead} retry={() => setAttempt((n) => n + 1)}
         unavailable={text.unavailable} retryLabel={text.retry}
         actions={(all) => (editing === "new" || !bankHasRoom(all) ? null
-          : <Button className={styles.add} busy={busy} onClick={() => setEditing("new")}>{text.add}</Button>)}
+          : <Button className={styles.add} busy={busy} onClick={() => { setNote(null); setEditing("new"); }}>{text.add}</Button>)}
         ready={(all) => {
           // Only the kinds the bank really holds are offered, and only when there are two of them to tell apart.
           const kindCounts = BANK_KINDS.map((value) => ({ value, count: all.filter((e) => e.kind === value).length })).filter((k) => k.count > 0);
@@ -196,28 +199,29 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
               {all.length === 0 ? <p className="note" data-testid="banka-prazno">{text.empty}</p>
                 : shown.length === 0 ? <p className="note" data-testid="banka-nema">{text.noMatch}</p> : (
                   <CalmRows label={text.title}>
-                    {shown.map((entry) => editing === entry.id ? (
-                      <CalmRow key={entry.id} className={styles.row} marks={{ "data-testid": "banka-unos" }} title={text.kindLine(entry.title, entry.label)}
-                        details={<EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />} />
-                    ) : (
-                      <CalmRow key={entry.id} className={styles.row} marks={{ "data-testid": "banka-unos" }}
-                        title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label) + categorySuffix(entry) + shareSuffix(shareLine(entry, sharing))}
-                        actions={!isMine(entry) ? undefined : (
-                          <div className={styles.actions}>
-                            <ShareAction entry={entry} sharing={sharing} open={choosing === entry.id} busy={busy}
-                              onToggle={() => setChoosing((c) => (c === entry.id ? null : entry.id))} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
-                            <RowAction opens disabled={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
-                              aria-label={text.moreFor(entry.body)} onClick={({ currentTarget }) => {
-                                currentTarget.focus();
-                                const { left, bottom } = currentTarget.getBoundingClientRect();
-                                setMenu({ entry, at: { x: left, y: bottom } });
-                              }}>{text.more}</RowAction>
-                          </div>
-                        )}
-                        details={sharing === null || choosing !== entry.id ? undefined : (
-                          <SharePanel sharing={sharing} busy={busy} onShare={(course) => void change(entry.id, shareInput(entry, course))} onCancel={() => setChoosing(null)} />
-                        )} />
-                    ))}
+                    {shown.map((entry) => {
+                      const edited = editing === entry.id;
+                      const chosen = sharing !== null && choosing === entry.id;
+                      return (
+                        <CalmRow key={entry.id} className={edited || chosen ? `${styles.row} ${styles.open}` : styles.row} marks={{ "data-testid": "banka-unos" }}
+                          title={<span data-testid="banka-tekst">{entry.body}</span>} meta={text.kindLine(entry.title, entry.label) + categorySuffix(entry) + shareSuffix(shareLine(entry, sharing))}
+                          actions={edited || !isMine(entry) ? undefined : (
+                            <div className={styles.actions}>
+                              <ShareAction entry={entry} sharing={sharing} open={chosen} busy={busy}
+                                onToggle={() => { setNote(null); setChoosing((c) => (c === entry.id ? null : entry.id)); }} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
+                              <RowAction disabled={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
+                                aria-label={text.moreFor(entry.body)} onClick={({ currentTarget }) => {
+                                  currentTarget.focus();
+                                  const { left, bottom } = currentTarget.getBoundingClientRect();
+                                  setMenu({ entry, at: { x: left, y: bottom } });
+                                }}>{text.more}</RowAction>
+                            </div>
+                          )}
+                          details={edited ? <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
+                            : chosen ? <SharePanel sharing={sharing} busy={busy} onShare={(course) => void change(entry.id, shareInput(entry, course))} onCancel={() => setChoosing(null)} />
+                            : undefined} />
+                      );
+                    })}
                   </CalmRows>
                 )}
             </section>

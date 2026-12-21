@@ -117,6 +117,32 @@ describe("BankPage", () => {
     expect(rows(host)).not.toContain("Promijenjeni tekst.");
     expect(host.querySelector('[role="alert"]')).not.toBeNull();
   });
+  it("keeps the entry's text as the row's title while it is edited", async () => {
+    const host = await mount(fakeCommentBankPort());
+    const row = host.querySelector<HTMLElement>('[data-testid="banka-unos"]')!;
+    await choose(host, row, t.edit);
+    expect(row.querySelector("textarea")).not.toBeNull();
+    expect(row.querySelector('[data-testid="banka-tekst"]')?.textContent).toBe(FAKE_BANK[0]!.body);
+    expect(button(row, t.more)).toBeUndefined();
+  });
+  it("drops the last message when a form or another action opens", async () => {
+    const host = await mount(fakeCommentBankPort());
+    const at = (n: number) => host.querySelectorAll<HTMLElement>('[data-testid="banka-unos"]')[n]!;
+    const message = () => host.querySelector('[data-testid="banka-poruka"]');
+    for (const open of [() => choose(host, at(1), t.edit), () => choose(host, at(1), t.remove), () => click(button(host, t.add))]) {
+      await choose(host, at(0), t.edit);
+      await click(button(at(0), t.saveEntry));
+      expect(message()).not.toBeNull();
+      await open();
+      expect(message()).toBeNull();
+      const cancel = button(host.querySelector("dialog[open]") ?? host, t.cancel);
+      await click(cancel);
+    }
+  });
+  it("shows the arrow on no quiet action that only opens a menu", async () => {
+    const host = await mount(fakeCommentBankPort());
+    expect(button(host, t.more)!.querySelector("svg")).toBeNull();
+  });
   it("removes only after the confirmation, and the cancel removes nothing", async () => {
     const host = await mount(fakeCommentBankPort());
     await choose(host, host.querySelectorAll('[data-testid="banka-unos"]')[0] as HTMLElement, t.remove);
