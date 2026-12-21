@@ -1,0 +1,185 @@
+// The node environment has CompressionStream, which jsdom lacks; jsdom is used only to read the XML back.
+// @ts-expect-error the package ships no types for jsdom
+import { JSDOM } from "jsdom";
+import { describe, expect, it } from "vitest";
+
+import type { CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
+import { validateDocumentV5 } from "../../../../../editor-core/src/document/document/validate-v4.ts";
+import { orderedListNumbers, label } from "../../../../../editor-core/src/lists/numbering.ts";
+import { sha256Hex } from "../attachments/model";
+import { citationStyleOf, DEFAULT_STYLE_ID } from "../citation-styles/catalog";
+import { texCitationsOf } from "../stem/latex-export-menu";
+import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
+import { readZip } from "./local-lekta.mjs";
+import { listPlaces } from "./local-model";
+
+const { DOMParser } = new JSDOM().window;
+
+// Every name, title and source here is made up.
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const SOURCE = { id: id(900), type: "book", authors: [{ kind: "person", family: "Probić", given: "Ana" }], year: 2020, title: "Izmišljena knjiga", place: "Zagreb", publisher: "Naklada Proba" };
+const PNG = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+const text = (t: string, marks: unknown[] = []) => ({ type: "text", text: t, marks });
+const item = (n: number, type: string, level?: number) => ({ type, id: id(n), children: [text(`stavka ${n}`)], ...(level ? { level } : {}) });
+
+const docOf = (nodes: unknown[]): CanonicalDocumentV5 =>
+  ({ schemaVersion: 5, nodes: nodes as DocumentNodeV4[], sources: [SOURCE] }) as unknown as CanonicalDocumentV5;
+
+const requestOf = async (nodes: unknown[], extra: Partial<LocalExportInput> = {}): Promise<LocalExportInput> => ({
+  doc: docOf(nodes),
+  title: "Probni rad: č ć đ š ž",
+  citations: texCitationsOf(citationStyleOf(DEFAULT_STYLE_ID)!, docOf(nodes).sources),
+  read: async () => ({ kind: "ready", bytes: PNG, mediaType: "image/png", sha256: (await sha256Hex(PNG))!, pixelWidth: 200, pixelHeight: 100 }),
+  ...extra,
+});
+
+async function parts(blob: Blob): Promise<Map<string, string>> {
+  const entries = await readZip(new Uint8Array(await blob.arrayBuffer()));
+  return new Map(entries.map((e) => [e.name, new TextDecoder().decode(e.data)]));
+}
+
+async function docxOf(nodes: unknown[], extra: Partial<LocalExportInput> = {}) {
+  const out = await exportLocalDocx(await requestOf(nodes, extra));
+  if (!out.ok) throw new Error(out.reason);
+  const files = await parts(out.blob);
+  for (const [name, xml] of files) {
+    if (!name.endsWith(".xml") && !name.endsWith(".rels")) continue;
+    expect(new DOMParser().parseFromString(xml, "application/xml").getElementsByTagName("parsererror").length, name).toBe(0);
+  }
+  return { out, files, body: files.get("word/document.xml")! };
+}
+
+const picture = async (n: number) => ({ type: "image", id: id(n), widthPercent: 50, align: "center", landscape: false, attachmentId: id(500), attachmentSha256: (await sha256Hex(PNG))!, title: "Shema" });
+
+const work = async () => [
+  { type: "heading", id: id(1), level: 1, children: [text("Uvod")] },
+  { type: "paragraph", id: id(2), children: [
+    text("Masno ", ["bold"]), text("<x & \"y\"> { } \\ ~"), { type: "citation", sourceId: SOURCE.id, locator: "12" },
+    { type: "footnote", text: "Bilješka & dodatak" }, { type: "crossReference", targetId: id(3) },
+    text("veza", [{ href: "https://primjer.test/a?b=1&c=2", type: "link" }]),
+  ] },
+  { type: "table", id: id(3), rows: [["A", "B"], ["spojeno", ""]], header: true, stripes: false, landscape: true, merges: [{ row: 1, column: 0, rowSpan: 1, columnSpan: 2 }], title: "Podaci", source: "izmišljeno" },
+  { type: "codeBlock", id: id(4), children: [text("x = 1\n\ty = 2")], language: "python" },
+  { type: "formula", id: id(5), tex: "a^2 < b" },
+  await picture(6),
+];
+
+describe("LM-E1-WEB local .docx", () => {
+  it("writes the work with its footnote, citation, bibliography, table, link and picture", async () => {
+    const nodes = await work();
+    expect(validateDocumentV5(docOf(nodes))).toMatchObject({ ok: true });
+    const { out, files, body } = await docxOf(nodes);
+    expect(out.fileName).toBe("Probni rad_ č ć đ š ž.docx");
+    expect(body).toContain("&lt;x &amp; &quot;y&quot;&gt; { } \\ ~");
+    expect(body).toContain('<w:pStyle w:val="Heading1"/>');
+    expect(body).toContain("Probić");
+    expect(body).toContain("Literatura");
+    expect(body).toContain("Izmišljena knjiga");
+    expect(body).toContain("Tablica 1");
+    expect(body).toContain('<w:gridSpan w:val="2"/>');
+    expect(body).toContain('w:orient="landscape"');
+    expect(body).toContain(" SEQ Slika ");
+    expect(body).toContain("<w:br/>");
+    expect(files.get("word/footnotes.xml")).toContain("Bilješka &amp; dodatak");
+    expect(files.get("word/_rels/document.xml.rels")).toContain('Target="https://primjer.test/a?b=1&amp;c=2" TargetMode="External"');
+    expect(files.has("word/media/slika-1.png")).toBe(true);
+    expect(out.notes).toEqual(["formula-as-tex"]);
+  });
+
+  it("gives the same bytes for the same work", async () => {
+    const once = (await docxOf(await work())).out.blob;
+    const twice = (await docxOf(await work())).out.blob;
+    expect(new Uint8Array(await once.arrayBuffer())).toEqual(new Uint8Array(await twice.arrayBuffer()));
+  });
+
+  it("numbers lists as the editor does, restarting where the editor restarts", async () => {
+    const nodes = [
+      item(1, "orderedItem"), item(2, "orderedItem", 1), item(3, "orderedItem"), item(4, "bulletItem"), item(5, "orderedItem"),
+      { type: "paragraph", id: id(6), children: [] }, item(7, "orderedItem"),
+      item(8, "orderedItem", 1), item(9, "bulletItem", 1), item(10, "orderedItem", 1), item(11, "orderedItem"),
+    ];
+    const places = listPlaces(docOf(nodes));
+    expect(places.map((p) => (p?.ordered ? label(p.number, p.level) : null))).toEqual(orderedListNumbers(nodes as { type: string }[], { levels: true }));
+
+    // What Word would draw from the file: the num's start override, counted on, deeper levels restarting.
+    const { files, body } = await docxOf(nodes);
+    const numbering = new DOMParser().parseFromString(files.get("word/numbering.xml")!, "application/xml");
+    const starts = new Map([...numbering.getElementsByTagName("w:num")].map((n) =>
+      [n.getAttribute("w:numId")!, [...n.getElementsByTagName("w:startOverride")].map((s) => Number(s.getAttribute("w:val")))]));
+    const counters = new Map<string, (number | undefined)[]>();
+    const drawn = [...body.matchAll(/<w:ilvl w:val="(\d)"\/><w:numId w:val="(\d+)"\/>/g)].map(([, lvl, num]) => {
+      if (num === "1") return null;
+      const level = Number(lvl);
+      const used = counters.get(num!) ?? [];
+      counters.set(num!, used);
+      used[level] = used[level] === undefined ? starts.get(num!)![level]! : used[level]! + 1;
+      used.length = level + 1;
+      return label(used[level]!, level);
+    });
+    expect(drawn).toEqual(places.filter(Boolean).map((p) => (p!.ordered ? label(p!.number, p!.level) : null)));
+  });
+
+  it("takes the title page from Lekta's faculty template and says which fields are missing", async () => {
+    const { out, body, files } = await docxOf([{ type: "paragraph", id: id(1), children: [] }], {
+      titlePage: { unitId: "fpzg", level: "graduate", fields: { author: "Izmišljena Studentica", place: "Zagreb", year: "2026" } },
+    });
+    expect(out.titlePage?.provenance).not.toBe("generic");
+    expect(out.titlePage?.missing.length).toBeGreaterThan(0);
+    expect(body).toContain("Izmišljena Studentica");
+    expect(body).toContain("<w:titlePg/>");
+    expect(body).toContain('<w:br w:type="page"/>');
+    expect(files.get("word/footer1.xml")).toContain(" PAGE ");
+  });
+
+  it("cuts a cropped picture the same way in the file and on the printed page", async () => {
+    const nodes = [{ ...(await picture(1)), crop: { left: 10, right: 40, top: 20, bottom: 0 } }];
+    const { body } = await docxOf(nodes);
+    expect(body).toContain('<a:srcRect l="10000" t="20000" r="40000" b="0"/>');
+    const out = await exportLocalPrint(await requestOf(nodes));
+    if (!out.ok) throw new Error(out.reason);
+    // Half the width and four fifths of the height of a 200 x 100 picture stay.
+    expect(out.html).toContain("aspect-ratio:100/80");
+    expect(out.html).toContain("width:200%;margin-left:-20%;margin-top:-20%");
+    expect(out.html).not.toContain("object-view-box");
+  });
+
+  it("refuses instead of leaving something out", async () => {
+    const nodes = [await picture(1)];
+    for (const [read, reason] of [
+      [async () => ({ kind: "notFound" as const }), "image"],
+      [async () => ({ kind: "signedOut" as const }), "signed-out"],
+      [async () => { throw new Error("offline"); }, "image"],
+      [async () => ({ kind: "ready" as const, bytes: new Uint8Array([1]), mediaType: "image/png" as const, sha256: (await sha256Hex(PNG))!, pixelWidth: 1, pixelHeight: 1 }), "image"],
+    ] as const) {
+      expect(await exportLocalDocx(await requestOf(nodes, { read }))).toEqual({ ok: false, reason });
+      expect(await exportLocalPrint(await requestOf(nodes, { read }))).toEqual({ ok: false, reason });
+    }
+    expect(await exportLocalDocx(await requestOf([{ type: "video", id: id(1) }]))).toEqual({ ok: false, reason: "unsupported" });
+    expect(await exportLocalPrint(await requestOf([{ type: "video", id: id(1) }]))).toEqual({ ok: false, reason: "unsupported" });
+  });
+
+  it("marks a broken reference and citation in the file and reports them", async () => {
+    const { out, body } = await docxOf([{ type: "paragraph", id: id(1), children: [{ type: "crossReference", targetId: id(99) }, { type: "citation", sourceId: id(98) }] }]);
+    expect(body).toContain("[referenca?]");
+    expect(body).toContain("[?]");
+    expect(out.notes).toEqual(["broken-citation", "broken-reference"]);
+  });
+});
+
+describe("LM-E1-WEB print page", () => {
+  it("holds the whole work, escaped, with no script and nothing loaded from outside", async () => {
+    const out = await exportLocalPrint(await requestOf([...(await work()), item(20, "orderedItem"), item(21, "bulletItem", 1), item(22, "orderedItem")], {
+      titlePage: { unitId: null, level: "seminar", fields: { author: "Izmišljena Studentica" } },
+    }));
+    if (!out.ok) throw new Error(out.reason);
+    expect(out.titlePage?.provenance).toBe("generic");
+    expect(out.html).toContain("&lt;x &amp; &quot;y&quot;&gt;");
+    expect(out.html).toContain("Izmišljena Studentica");
+    expect(out.html).toContain("Izmišljena knjiga");
+    expect(out.html).toContain("data:image/png;base64,");
+    expect(out.html).toContain('<div class="wide"><p class="caption">Tablica 1. Podaci</p>');
+    expect(out.html).toContain('<ol><li value="1">stavka 20<ul><li>stavka 21</li></ul></li><li value="2">stavka 22</li></ol>');
+    expect(out.html).toContain("default-src 'none'");
+    expect(out.html).not.toMatch(/<script|<link/);
+  });
+});
