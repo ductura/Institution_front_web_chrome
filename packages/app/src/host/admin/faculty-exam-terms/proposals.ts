@@ -38,7 +38,7 @@ export type ProposalList = { kind: "ready"; proposals: Proposal[] } | { kind: "d
 
 export async function readProposals(call: TermsCall): Promise<ProposalList> {
   try {
-    const r = await call("institution.faculty-exam-term-proposals.get", {});
+    const r = await call("institution.faculty-exam-term-proposals.get", { params: undefined, query: {}, body: undefined });
     if (!r.ok) return { kind: r.status === 401 ? "signedOut" : r.status === 403 ? "denied" : "unavailable" };
     const rows = (r.body as { proposals?: unknown } | null)?.proposals;
     if (r.status !== 200 || !Array.isArray(rows)) return { kind: "unavailable" };
@@ -51,7 +51,7 @@ export async function readProposals(call: TermsCall): Promise<ProposalList> {
 
 export type Decision = { kind: "done" } | { kind: "gone" | "conflict" | "denied" | "signedOut" | "unavailable" };
 
-const decisionOf = (r: Awaited<ReturnType<TermsCall>>, okStatus: number, valid: (body: unknown) => boolean): Decision => {
+const decisionOf = (r: { ok: boolean; status: number; body?: unknown }, okStatus: number, valid: (body: unknown) => boolean): Decision => {
   if (r.ok) return r.status === okStatus && valid(r.body) ? { kind: "done" } : { kind: "unavailable" };
   return r.status === 404 ? { kind: "gone" } : r.status === 409 ? { kind: "conflict" } : r.status === 403 ? { kind: "denied" } : r.status === 401 ? { kind: "signedOut" } : { kind: "unavailable" };
 };
@@ -59,7 +59,7 @@ const decisionOf = (r: Awaited<ReturnType<TermsCall>>, okStatus: number, valid: 
 /** 200 { termId } is a confirmation; an answer without a term id is not one. */
 export async function confirmProposal(call: TermsCall, proposalId: string): Promise<Decision> {
   try {
-    return decisionOf(await call("institution.faculty-exam-term-proposals.confirm.post", { params: { proposalId } }), 200, (b) => typeof (b as { termId?: unknown } | null)?.termId === "string" && UUID.test((b as { termId: string }).termId));
+    return decisionOf(await call("institution.faculty-exam-term-proposals.confirm.post", { params: { proposalId }, query: undefined, body: undefined }), 200, (b) => typeof (b as { termId?: unknown } | null)?.termId === "string" && UUID.test((b as { termId: string }).termId));
   } catch {
     return { kind: "unavailable" };
   }
@@ -68,7 +68,7 @@ export async function confirmProposal(call: TermsCall, proposalId: string): Prom
 /** 204 is a rejection; 404 (not this institution's, or already decided) is "gone", never a rejection. */
 export async function rejectProposal(call: TermsCall, proposalId: string): Promise<Decision> {
   try {
-    return decisionOf(await call("institution.faculty-exam-term-proposals.reject.post", { params: { proposalId } }), 204, () => true);
+    return decisionOf(await call("institution.faculty-exam-term-proposals.reject.post", { params: { proposalId }, query: undefined, body: undefined }), 204, () => true);
   } catch {
     return { kind: "unavailable" };
   }
