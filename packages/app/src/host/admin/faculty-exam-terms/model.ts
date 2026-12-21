@@ -69,12 +69,16 @@ export async function saveTerm(call: TermsCall, body: TermBody): Promise<Saved> 
   }
 }
 
-export async function withdrawTerm(call: TermsCall, termId: string): Promise<boolean> {
+export type Withdrawn = { kind: "withdrawn" } | { kind: "refused"; status: number } | { kind: "unavailable" };
+
+/** Only 204 is a withdrawal; 401, 403 and 404 are answers the page names; after anything else nobody knows. */
+export async function withdrawTerm(call: TermsCall, termId: string): Promise<Withdrawn> {
   try {
     const r = await call("institution.faculty-exam-terms.delete", { params: { termId }, query: undefined, body: undefined });
-    return r.ok && r.status === 204;
+    if (r.ok && r.status === 204) return { kind: "withdrawn" };
+    return !r.ok && (r.status === 404 || r.status === 403 || r.status === 401) ? { kind: "refused", status: r.status } : { kind: "unavailable" };
   } catch {
-    return false;
+    return { kind: "unavailable" };
   }
 }
 
@@ -97,5 +101,10 @@ export const MESSAGES_HR = {
   } as Record<Problem, string>,
   saved: "Ispitni rok je upisan.", conflict: "Isti rok već postoji s drugim krajem, vrstom ili izvorom. Povucite ga pa upišite ispravljeni.",
   rejected: "Poslužitelj je odbio unos. Provjerite datume i izvor.", forbidden: "Ispitne rokove upisuje samo administrator ustanove.",
-  signedOut: "Prijava je istekla. Prijavite se ponovno.", unavailable: "Unos nije uspio. Pokušajte ponovno.", withdrawFailed: "Povlačenje nije uspjelo.",
+  signedOut: "Prijava je istekla. Prijavite se ponovno.", unavailable: "Nije potvrđeno je li rok upisan. Pokušajte ponovno: isti rok neće se upisati dvaput.",
+  listUnavailable: "Upisani rokovi trenutačno se ne mogu učitati.", rereadFailed: "Popis nije osvježen pa možda nije točan.", retry: "Pokušaj ponovno",
+  withdrawTitle: "Povući ispitni rok?", withdrawBody: (name: string) => `Rok „${name}” više neće vrijediti za cijeli fakultet.`,
+  withdrawCancel: "Zadrži rok", withdrawConfirm: "Povuci za fakultet",
+  withdrawn: (name: string) => `Rok „${name}” je povučen.`, withdrawGone: "Rok više ne postoji ili je već povučen.",
+  withdrawFailed: "Nije potvrđeno je li rok povučen. Pokušajte ponovno.",
 };

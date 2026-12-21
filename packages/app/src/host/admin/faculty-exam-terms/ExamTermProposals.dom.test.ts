@@ -95,6 +95,10 @@ describe("Prijedlozi ispitnih rokova: odluke", () => {
     const f = fake({ [GET]: [ok(200, { proposals: [proposal()] }), ok(200, { proposals: [] })], [CONFIRM]: [ok(200, { termId: "00000000-0000-4000-8000-0000000000aa" })] });
     await mount(f.call);
     await click(button(t.confirmAria("Zimski redovni rok")));
+    expect(f.calls.some((c) => c.op === CONFIRM)).toBe(false);
+    expect(host!.querySelector("dialog")?.textContent).toContain(t.confirmBody("Zimski redovni rok", "25. 1.–5. 2. 2027."));
+    await click(button(t.confirmConfirm));
+    expect(f.calls.filter((c) => c.op === CONFIRM)).toHaveLength(1);
     expect(f.calls.find((c) => c.op === CONFIRM)?.input).toEqual({ params: { proposalId: "00000000-0000-4000-8000-000000000001" } });
     expect(text()).toContain(t.confirmed("Zimski redovni rok"));
     expect(text()).toContain(t.empty);
@@ -117,11 +121,27 @@ describe("Prijedlozi ispitnih rokova: odluke", () => {
     const f = fake({ [GET]: [ok(200, { proposals: [proposal()] })], [CONFIRM]: [no(409), no(503)] });
     await mount(f.call);
     await click(button(t.confirmAria("Zimski redovni rok")));
+    await click(button(t.confirmConfirm));
     expect(text()).toContain(t.conflict);
     expect(text()).not.toContain(t.confirmed("Zimski redovni rok"));
     expect(text()).toContain("Zimski redovni rok");
-    await click(button(t.confirmAria("Zimski redovni rok")));
+    await click(button(t.confirmConfirm));
     expect(text()).toContain(t.failed);
+    expect(t.failed).toContain("Nije potvrđeno");
+    expect(host!.querySelector("dialog")?.hasAttribute("open")).toBe(true);
+  });
+  it("potvrđeno, a popis se ne može ponovno učitati: ishod ostaje i ima fokus, popis je označen kao možda netočan", async () => {
+    const f = fake({ [GET]: [ok(200, { proposals: [proposal()] }), no(503), ok(200, { proposals: [] })], [CONFIRM]: [ok(200, { termId: "00000000-0000-4000-8000-0000000000aa" })] });
+    await mount(f.call);
+    await click(button(t.confirmAria("Zimski redovni rok")));
+    await click(button(t.confirmConfirm));
+    expect(document.activeElement?.textContent).toBe(t.confirmed("Zimski redovni rok"));
+    expect(text()).toContain(t.rereadFailed);
+    expect(text()).not.toContain(t.unavailable);
+    await click(button(t.retry));
+    expect(text()).toContain(t.confirmed("Zimski redovni rok"));
+    expect(text()).toContain(t.empty);
+    expect(text()).not.toContain(t.rereadFailed);
   });
   it("404 (tuđe ili već riješeno): kaže da prijedlog više ne postoji i osvježava popis, ne javlja odbijanje", async () => {
     const f = fake({ [GET]: [ok(200, { proposals: [proposal()] }), ok(200, { proposals: [] })], [REJECT]: [no(404)] });

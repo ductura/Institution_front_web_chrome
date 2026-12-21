@@ -49,8 +49,10 @@ describe("WEB-ROK-V2: the calls", () => {
     expect(await readAdminTerms(answer(200, true, { terms: [] }))).toEqual({ kind: "ready", terms: [] });
   });
   it("a withdrawal counts only on 204", async () => {
-    expect(await withdrawTerm(answer(204), "00000000-0000-4000-8000-000000000001")).toBe(true);
-    expect(await withdrawTerm(answer(404), "00000000-0000-4000-8000-000000000001")).toBe(false);
+    expect(await withdrawTerm(answer(204), "00000000-0000-4000-8000-000000000001")).toEqual({ kind: "withdrawn" });
+    expect(await withdrawTerm(answer(200), "00000000-0000-4000-8000-000000000001")).toEqual({ kind: "unavailable" });
+    expect(await withdrawTerm(answer(404), "00000000-0000-4000-8000-000000000001")).toEqual({ kind: "refused", status: 404 });
+    expect(await withdrawTerm(answer(503), "00000000-0000-4000-8000-000000000001")).toEqual({ kind: "unavailable" });
   });
   it("the form renders its fields with the end and the kind", () => {
     const html = renderToStaticMarkup(createElement(FacultyExamTermForm, { call: () => answer(200, true, { terms: [] }) }));

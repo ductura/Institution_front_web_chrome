@@ -18,7 +18,11 @@ export const proposalMessages = {
   rejectTitle: "Odbiti prijedlog?",
   rejectBody: (name: string) => `Prijedlog „${name}” neće se upisati kao ispitni rok. Poslužitelj ne bilježi razlog odbijanja, pa se ovdje ne upisuje.`,
   rejectCancel: "Zadrži prijedlog", rejectConfirm: "Odbij i ne upisuj", saving: "Spremanje…",
-  gone: "Prijedlog više ne postoji ili je već riješen. Popis je osvježen.",
+  confirmTitle: "Potvrditi ispitni rok?",
+  confirmBody: (name: string, period: string) => `Rok „${name}” (${period}) upisuje se za cijeli fakultet.`,
+  confirmCancel: "Odustani", confirmConfirm: "Potvrdi za fakultet",
+  rereadFailed: "Popis nije osvježen pa možda nije točan.",
+  gone: "Prijedlog više ne postoji ili je već riješen.",
   conflict: "Prijedlog se ne može potvrditi jer se sukobljava s upisanim rokom. Povucite upisani rok ili odbijte prijedlog.",
-  failed: "Odluka nije zapisana. Pokušajte ponovno.",
+  failed: "Nije potvrđeno je li odluka zapisana. Pokušajte ponovno: ista se odluka neće zapisati dvaput.",
 } as const;
