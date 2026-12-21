@@ -1,6 +1,3 @@
-// The node environment has CompressionStream, which jsdom lacks; jsdom is used only to read the XML back.
-// @ts-expect-error the package ships no types for jsdom
-import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { CanonicalDocumentV5, DocumentNodeV4 } from "../../../../../editor-core/src/document/document/index.ts";
@@ -12,8 +9,6 @@ import { texCitationsOf } from "../stem/latex-export-menu";
 import { exportLocalDocx, exportLocalPrint, type LocalExportInput } from "./local-export";
 import { readZip } from "./local-lekta.mjs";
 import { listPlaces } from "./local-model";
-
-const { DOMParser } = new JSDOM().window;
 
 // Node has no FileReader; this one reads as the browser's does.
 beforeAll(() => {
@@ -50,6 +45,18 @@ const requestOf = async (nodes: unknown[], extra: Partial<LocalExportInput> = {}
   ...extra,
 });
 
+/** Every tag closed in order, attributes quoted, and no bare `<` or `&` anywhere. */
+function wellFormed(xml: string): boolean {
+  const open: string[] = [];
+  const rest = xml.replace(/^<\?xml[^>]*\?>/, "").replace(/<(\/?)([\w:.-]+)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>/g, (_, closing, name, attributes, selfClosing) => {
+    if (/&(?!(?:amp|lt|gt|quot);)/.test(attributes)) return "<";
+    if (closing) return open.pop() === name ? "" : "<";
+    if (!selfClosing) open.push(name);
+    return "";
+  });
+  return open.length === 0 && !rest.includes("<") && !/&(?!(?:amp|lt|gt|quot);)/.test(rest);
+}
+
 async function parts(blob: Blob): Promise<Map<string, string>> {
   const entries = await readZip(new Uint8Array(await blob.arrayBuffer()));
   return new Map(entries.map((e) => [e.name, new TextDecoder().decode(e.data)]));
@@ -61,7 +68,7 @@ async function docxOf(nodes: unknown[], extra: Partial<LocalExportInput> = {}) {
   const files = await parts(out.blob);
   for (const [name, xml] of files) {
     if (!name.endsWith(".xml") && !name.endsWith(".rels")) continue;
-    expect(new DOMParser().parseFromString(xml, "application/xml").getElementsByTagName("parsererror").length, name).toBe(0);
+    expect(wellFormed(xml), name).toBe(true);
   }
   return { out, files, body: files.get("word/document.xml")! };
 }
@@ -82,6 +89,11 @@ const work = async () => [
 ];
 
 describe("LM-E1-WEB local .docx", () => {
+  it("has a check that notices broken XML", () => {
+    expect(wellFormed('<a x="1"><b/>t &amp; u</a>')).toBe(true);
+    for (const broken of ["<a><b></a></b>", "<a>x < y</a>", "<a>x & y</a>", '<a x=1></a>', "<a>"]) expect(wellFormed(broken), broken).toBe(false);
+  });
+
   it("writes the work with its footnote, citation, bibliography, table, link and picture", async () => {
     const nodes = await work();
     expect(validateDocumentV5(docOf(nodes))).toMatchObject({ ok: true });
@@ -120,9 +132,8 @@ describe("LM-E1-WEB local .docx", () => {
 
     // What Word would draw from the file: the num's start override, counted on, deeper levels restarting.
     const { files, body } = await docxOf(nodes);
-    const numbering = new DOMParser().parseFromString(files.get("word/numbering.xml")!, "application/xml");
-    const starts = new Map([...numbering.getElementsByTagName("w:num")].map((n) =>
-      [n.getAttribute("w:numId")!, [...n.getElementsByTagName("w:startOverride")].map((s) => Number(s.getAttribute("w:val")))]));
+    const starts = new Map([...files.get("word/numbering.xml")!.matchAll(/<w:num w:numId="(\d+)">(.*?)<\/w:num>/g)].map(([, num, inside]) =>
+      [num!, [...inside!.matchAll(/<w:startOverride w:val="(\d+)"\/>/g)].map((s) => Number(s[1]))]));
     const counters = new Map<string, (number | undefined)[]>();
     const drawn = [...body.matchAll(/<w:ilvl w:val="(\d)"\/><w:numId w:val="(\d+)"\/>/g)].map(([, lvl, num]) => {
       if (num === "1") return null;
