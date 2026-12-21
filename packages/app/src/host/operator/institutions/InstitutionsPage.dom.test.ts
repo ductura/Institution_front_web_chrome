@@ -202,6 +202,35 @@ describe("Ustanove: čarobnjak", () => {
     expect(host!.textContent).toContain(t.progress.allDone);
   });
 
+  it.each([["nepotvrđen", 503, t.progress.unconfirmed], ["odbijen", 403, t.progress.failed]] as const)("ustanova je unesena, upis administratora %s, a popis se ne pročita: ishod i unos ostaju, a nastavak šalje iste reference", async (_name, status, state) => {
+    let listed = 200;
+    let appoint: number = status;
+    const calls = stub({
+      "GET /institutions": () => (listed === 200 ? list([])(undefined) : Response.json({ error: "unavailable" }, { status: listed })),
+      "POST /institutions": () => { listed = 503; return Response.json({ slug: "nova-ustanova", created: true, createdAt: "2026-12-03T08:00:00.000Z" }); },
+      "POST /institutions/nova-ustanova/administrators": () => (appoint === 200 ? Response.json({ slug: "nova-ustanova", userId: "00000000-0000-4000-8000-000000000001", appointed: true, appointedAt: "2026-12-03T08:00:01.000Z" }) : Response.json({ error: "x" }, { status: appoint })),
+      "PUT /institutions/nova-ustanova/branding": () => Response.json({ shortLabel: "NOV", universityNameHr: null, universityNameEn: null, logo: null, sourceUrl: null, permissionNote: null, updatedAt: "2026-12-03T08:00:02.000Z" }),
+    });
+    await mount();
+    await fillAll();
+    await click(button(t.wizard.submit));
+    const progress = () => host!.querySelector("[data-e2='institution-progress']");
+    expect(host!.textContent).toContain(t.unavailable);
+    expect(progress()?.textContent).toContain(`${t.progress.created}: ${t.progress.done}`);
+    expect(progress()!.textContent).toContain(`${t.progress.adminAppointed}: ${state}`);
+    expect(document.activeElement).toBe(progress()!.querySelector("[role='alert']"));
+    await audit();
+    await click(button(t.retry));
+    expect(progress()?.textContent).toContain(`${t.progress.created}: ${t.progress.done}`);
+    appoint = 200;
+    await click(button(t.progress.retry));
+    expect(calls.filter((c) => c.key === "POST /institutions")).toHaveLength(1);
+    const refs = calls.filter((c) => c.key.endsWith("/administrators")).map((c) => (c.body as { requestRef: string }).requestRef);
+    expect(refs).toHaveLength(2);
+    expect(refs[1]).toBe(refs[0]);
+    expect(host!.textContent).toContain(t.progress.allDone);
+  });
+
   it("oznaka već postoji s drugim podacima: 409 se kaže, ništa dalje se ne šalje", async () => {
     const calls = stub({ "GET /institutions": list([]), "POST /institutions": () => Response.json({ error: "conflict" }, { status: 409 }) });
     await mount();

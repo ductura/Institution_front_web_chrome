@@ -17,12 +17,13 @@ import { EMPTY_DRAFT, invalidFields, newRef, onboardingOf, sortEvents, sortInsti
 const stamp = new Intl.DateTimeFormat("hr-HR", { dateStyle: "medium", timeStyle: "medium", timeZone: "Europe/Zagreb" });
 const when = (iso: string) => stamp.format(new Date(iso));
 
-type StepState = "pending" | "done" | "failed" | "skipped";
+/** "failed": the server refused the step. "unconfirmed": no answer to rely on, so the step may have been written. */
+type StepState = "pending" | "done" | "failed" | "unconfirmed" | "skipped";
 type Progress = { created: StepState; admin: StepState; branding: StepState; failure: Exclude<WriteResult["kind"], "done"> | null; existing: boolean };
 const FRESH: Progress = { created: "pending", admin: "pending", branding: "pending", failure: null, existing: false };
 type Chosen = Extract<LogoCheck, { ok: true }>;
 
-const stateText = (s: StepState) => (s === "done" ? t.progress.done : s === "failed" ? t.progress.failed : s === "skipped" ? t.progress.skipped : t.progress.pending);
+const stateText = (s: StepState) => t.progress[s];
 
 function InstitutionItem({ item }: { item: Institution }) {
   const o = onboardingOf(item);
@@ -71,6 +72,9 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
   const [progress, setProgress] = useState<Progress | null>(null);
   const [busy, setBusy] = useState(false);
   const refs = useRef({ created: newRef("created"), admin: newRef("admin"), branding: newRef("branding") });
+  const outcome = useRef<HTMLParagraphElement>(null);
+  // Each run sets a new progress object, so a repeated refusal is announced again.
+  useEffect(() => { if (progress !== null) outcome.current?.focus(); }, [progress]);
   const fileId = useId();
   const set = (field: DraftField) => (event: { target: { value: string } }) => setDraft((d) => ({ ...d, [field]: event.target.value }));
   const err = (field: DraftField) => (touched.includes(field) && invalidFields(draft, stepOf[field]).includes(field) ? { error: ERROR_FOR[field] } : {});
@@ -96,7 +100,7 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
   async function submit() {
     setBusy(true);
     const p: Progress = { ...(progress ?? FRESH), failure: null };
-    const stop = (key: "created" | "admin" | "branding", result: Exclude<WriteResult, { kind: "done" }>) => { p[key] = "failed"; p.failure = result.kind; };
+    const stop = (key: "created" | "admin" | "branding", result: Exclude<WriteResult, { kind: "done" }>) => { p[key] = result.kind === "failed" ? "unconfirmed" : "failed"; p.failure = result.kind; };
     if (p.created !== "done") {
       const r = await createInstitution({ slug: draft.slug, displayName: draft.displayName, aaiHomeOrg: draft.aaiHomeOrg, studentSeats: Number(draft.studentSeats), teacherSeats: Number(draft.teacherSeats), networkEngineerSeats: Number(draft.networkEngineerSeats), institutionAdminSeats: Number(draft.institutionAdminSeats), requestRef: refs.current.created });
       if (r.kind === "done") { p.created = "done"; p.existing = r.created === false; } else stop("created", r);
@@ -135,10 +139,10 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
         )}
         {step === 1 && (
           <div className={styles.seats}>
-            <TextField label={t.wizard.seats.student} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.studentSeats} onChange={set("studentSeats")} {...err("studentSeats")} />
-            <TextField label={t.wizard.seats.teacher} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.teacherSeats} onChange={set("teacherSeats")} {...err("teacherSeats")} />
-            <TextField label={t.wizard.seats.networkEngineer} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.networkEngineerSeats} onChange={set("networkEngineerSeats")} {...err("networkEngineerSeats")} />
-            <TextField label={t.wizard.seats.institutionAdmin} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.institutionAdminSeats} onChange={set("institutionAdminSeats")} {...err("institutionAdminSeats")} />
+            <TextField label={t.wizard.seats.student} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.studentSeats} onChange={set("studentSeats")} disabled={locked} {...err("studentSeats")} />
+            <TextField label={t.wizard.seats.teacher} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.teacherSeats} onChange={set("teacherSeats")} disabled={locked} {...err("teacherSeats")} />
+            <TextField label={t.wizard.seats.networkEngineer} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.networkEngineerSeats} onChange={set("networkEngineerSeats")} disabled={locked} {...err("networkEngineerSeats")} />
+            <TextField label={t.wizard.seats.institutionAdmin} hint={t.wizard.seats.hint} inputMode="numeric" value={draft.institutionAdminSeats} onChange={set("institutionAdminSeats")} disabled={locked} {...err("institutionAdminSeats")} />
           </div>
         )}
         {step === 2 && <TextField label={t.wizard.admin.id} hint={t.wizard.admin.hint} value={draft.adminId} onChange={set("adminId")} autoComplete="off" disabled={locked} {...err("adminId")} />}
@@ -172,8 +176,8 @@ function Wizard({ onClose, onDone }: { onClose: () => void; onDone: () => void }
               <li>{t.progress.brandingSet}: {stateText(progress.branding)}</li>
             </ul>
             {progress.existing && <p role="status" className={styles.line}>{t.progress.existing}</p>}
-            {finished && <p role="status" className={styles.line}>{t.progress.allDone}</p>}
-            {failure !== null && <p role="alert" className={styles.line}>{t.status[failure]} {t.progress.partial}</p>}
+            {finished && <p ref={outcome} tabIndex={-1} role="status" className={styles.line}>{t.progress.allDone}</p>}
+            {failure !== null && <p ref={outcome} tabIndex={-1} role="alert" className={styles.line}>{t.status[failure]} {t.progress.partial}</p>}
           </div>
         )}
         <div className={styles.actions}>
@@ -203,6 +207,9 @@ export default function InstitutionsPage() {
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="institutions-page">
       <PageFrame title={t.title} lede={t.lead}>
         <p className={styles.line}><a href={appHref(base, BACK_TO_MEASURES)}>{t.back}</a></p>
+        {view.kind === "ready" && !wizard && <div className={styles.actions}><Button onClick={() => setWizard(true)}>{t.newInstitution}</Button></div>}
+        {/* Outside the states of the list: its requestRefs and outcome must survive a reread that fails. */}
+        {wizard && <Wizard onClose={() => setWizard(false)} onDone={() => setAttempt((n) => n + 1)} />}
         {view.kind === "loading" && <Card title={t.list.title} level={2} busy />}
         {view.kind === "denied" && <Card title={t.list.title} level={2} error={t.denied} />}
         {view.kind === "unavailable" && (
@@ -211,13 +218,7 @@ export default function InstitutionsPage() {
             <Button onClick={retry}>{t.retry}</Button>
           </>
         )}
-        {view.kind === "ready" && (
-          <>
-            {!wizard && <div className={styles.actions}><Button onClick={() => setWizard(true)}>{t.newInstitution}</Button></div>}
-            {wizard && <Wizard onClose={() => setWizard(false)} onDone={() => setAttempt((n) => n + 1)} />}
-            <Board data={view.data} />
-          </>
-        )}
+        {view.kind === "ready" && <Board data={view.data} />}
       </PageFrame>
     </section>
   );
