@@ -2,6 +2,7 @@
 import { act, createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { DEFAULT_SHORTCUT_SETTINGS, shellShortcut } from "../../shell/shortcuts/shell-shortcuts";
 import { MentorButton, useMentorTools } from "./MentorTools";
 
 vi.mock("@ductura/ui", () => ({ Dialog: () => null }));
@@ -23,14 +24,25 @@ function Harness() {
 }
 
 let root: ReturnType<typeof createRoot>;
+let shellHelp: ReturnType<typeof vi.fn>;
+const shellKey = (event: KeyboardEvent) => {
+  // Exercise the real shell routing for the disputed key, independently of its unrelated chords.
+  if (event.key === "?" && shellShortcut(event, DEFAULT_SHORTCUT_SETTINGS) === "shortcutList") {
+    event.preventDefault();
+    shellHelp();
+  }
+};
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  shellHelp = vi.fn();
+  document.addEventListener("keydown", shellKey);
   root = createRoot(document.body.appendChild(document.createElement("div")));
   act(() => root.render(h(Harness)));
 });
 
 afterEach(() => {
+  document.removeEventListener("keydown", shellKey);
   act(() => root.unmount());
   document.body.replaceChildren();
   vi.unstubAllGlobals();
@@ -49,18 +61,20 @@ function press(el: HTMLElement, key: string, modifiers: KeyboardEventInit = {}) 
   return event.defaultPrevented;
 }
 
-it("does not intercept a bare question mark away from the focused mentor button", () => {
+it("leaves a bare question mark on unrelated controls to the shell", () => {
   const { unrelated } = controls();
   unrelated.focus();
-  expect(press(unrelated, "?", { shiftKey: true })).toBe(false);
+  expect(press(unrelated, "?", { shiftKey: true })).toBe(true);
+  expect(shellHelp).toHaveBeenCalledOnce();
   expect(page()).toBe("closed");
 });
 
-it("preserves the question mark on the focused mentor button", () => {
+it("handles the question mark on the focused mentor button before shell help", () => {
   const { mentor } = controls();
   mentor.focus();
   expect(document.activeElement).toBe(mentor);
   expect(press(mentor, "?", { shiftKey: true })).toBe(true);
+  expect(shellHelp).not.toHaveBeenCalled();
   expect(page()).toBe("shortcuts");
 });
 

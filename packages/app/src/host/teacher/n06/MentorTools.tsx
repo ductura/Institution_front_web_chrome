@@ -48,18 +48,26 @@ export function useMentorTools(active: boolean, documentId: string) {
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || e.repeat || e.isComposing || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.target instanceof Element && e.target.closest("input,textarea,select,[contenteditable=true],[role=textbox]")) return;
-      const modifierShortcut = e.key === "/" && (e.ctrlKey || e.metaKey);
-      // A single-character shortcut is active only on its focused control.
-      const focusedQuestionMark = e.key === "?" && !e.ctrlKey && !e.metaKey &&
-        e.target instanceof Element && e.target === document.activeElement &&
-        e.target.matches("button[data-mentor-tools-trigger]");
-      if (modifierShortcut || focusedQuestionMark) {
+      if (e.key === "/" && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         set({ id: documentId, page: "shortcuts" });
       }
     }
+    function focusedQuestionMark(e: KeyboardEvent) {
+      if (e.key !== "?" || e.defaultPrevented || e.repeat || e.isComposing ||
+          e.ctrlKey || e.metaKey || e.altKey || !(e.target instanceof Element) ||
+          e.target !== document.activeElement || !e.target.matches("button[data-mentor-tools-trigger]") ||
+          document.querySelector("dialog[open]")) return;
+      // Give the focused control priority over the shared shell's bubbling shortcut.
+      e.preventDefault();
+      set({ id: documentId, page: "shortcuts" });
+    }
+    document.addEventListener("keydown", focusedQuestionMark, true);
     document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", focusedQuestionMark, true);
+      document.removeEventListener("keydown", key);
+    };
   }, [active, documentId]);
   return { page: active && state?.id === documentId ? state.page : null, show };
 }
