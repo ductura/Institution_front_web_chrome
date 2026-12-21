@@ -66,7 +66,7 @@ describe("faculty styles", () => {
     expect(formatted.kind === "cited" && formatted.missing).toContain("godina");
   });
 
-  const style = (token: string): FacultyCitationStyle => ({ token, label: token, source: "izmišljeni izvor", format: () => ({ citation: token, inText: "", missing: [] }) });
+  const style = (token: string): FacultyCitationStyle => ({ token, label: token, source: "ogledni izvor", format: () => ({ citation: token, inText: "", missing: [] }) });
   const two = async () => [style("apa7"), style("vancouver")];
 
   it("asks when several styles fit, and never swaps the named style for another", async () => {
