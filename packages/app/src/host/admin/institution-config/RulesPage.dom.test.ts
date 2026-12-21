@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+// ARH-W2: publishing a faculty rule. The outcome and the entry outlive a 409, a refusal and a failed reread.
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import RulesPage from "./RulesPage";
+
+vi.mock("../../settings/personal/store", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../settings/personal/store")>();
+  const store = original.createPersonalStore({ read: async () => ({ kind: "unavailable" }), save: async () => ({ kind: "failed" }) }, null, null);
+  return { ...original, personalStore: () => store };
+});
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | null = null;
+let host: HTMLElement | null = null;
+const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
+const version = (versionNo: number, evidenceProfile = "basic") => ({
+  versionNo, aiPolicy: "prohibited", aiPurposes: [], evidenceProfile, importAllowed: false, origin: "operator", publishedAt: "2026-10-01T10:00:00.000Z",
+});
+const rules = (...versions: unknown[]) => Response.json({ rules: [{ workType: "seminar_paper", versions }] });
+const refusal = (status: number, code: string) => Response.json({ error: code, code, messageKey: `errors.${code}`, status }, { status });
+
+function stub(get: (nth: number) => Response, post: () => Response) {
+  const based: number[] = [];
+  let gets = 0;
+  vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init);
+    if (request.method === "GET") return get(++gets);
+    based.push((JSON.parse(await request.text()) as { basedOnVersionNo: number }).basedOnVersionNo);
+    return post();
+  });
+  return based;
+}
+async function mount() {
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(RulesPage)); });
+  await settle();
+}
+afterEach(() => { act(() => root?.unmount()); host?.remove(); root = null; host = null; vi.unstubAllGlobals(); });
+const text = () => host!.textContent ?? "";
+const button = (label: string) => [...host!.querySelectorAll("button")].find((b) => b.textContent === label);
+const click = async (label: string) => { await act(async () => { button(label)!.click(); }); await settle(); };
+const importBox = () => {
+  const label = [...host!.querySelectorAll("label")].find((l) => l.textContent?.includes("uvoz") === true || l.textContent?.includes("Uvoz") === true)!;
+  return (label.querySelector("input") ?? document.getElementById(label.htmlFor)) as HTMLInputElement;
+};
+const publish = async () => { await click("Pregledaj razliku"); await click("Objavi novu verziju"); };
+const enter = async () => { await act(async () => { importBox().click(); }); };
+
+describe("Pravila fakulteta: ishod objave", () => {
+  it("409 čuva unos, traži novi pregled razlike i objavljuje na temelju nove verzije", async () => {
+    const based = stub((n) => (n === 1 ? rules(version(1)) : rules(version(1), version(2, "extended"))), () => refusal(409, "conflict"));
+    await mount();
+    await enter();
+    await publish();
+    expect(importBox().checked).toBe(true);
+    expect(document.activeElement?.textContent).toContain("objavljena novija verzija");
+    expect(button("Objavi novu verziju")).toBeUndefined();
+    await publish();
+    expect(based).toEqual([1, 2]);
+  });
+
+  it("objava ostaje rečena i kad ponovno čitanje padne", async () => {
+    stub((n) => (n === 2 ? new Response("{}", { status: 503 }) : rules(version(1))), () => Response.json({ versionNo: 2, publishedAt: "2026-11-21T09:00:00.000Z" }, { status: 201 }));
+    await mount();
+    await enter();
+    await publish();
+    expect(document.activeElement?.textContent).toContain("Objavljena je verzija 2");
+    expect(text()).toContain("nisu ponovno učitana");
+    await click("Pokušaj ponovno");
+    expect(text()).toContain("Objavljena je verzija 2");
+    expect(importBox().checked).toBe(false);
+  });
+
+  it.each([
+    ["503", () => refusal(503, "unavailable")],
+    ["nečitljiv odgovor", () => Response.json({ surprise: true }, { status: 201 })],
+  ])("%s ne tvrdi da ništa nije promijenjeno i čuva unos", async (_, answer) => {
+    stub(() => rules(version(1)), answer);
+    await mount();
+    await enter();
+    await publish();
+    expect(text()).not.toContain("Ništa nije promijenjeno");
+    expect(document.activeElement?.textContent).toContain("možda ipak objavljena");
+    expect(importBox().checked).toBe(true);
+  });
+
+  it("403 pri objavi čuva unos", async () => {
+    stub(() => rules(version(1)), () => refusal(403, "forbidden"));
+    await mount();
+    await enter();
+    await publish();
+    expect(document.activeElement?.textContent).toContain("nije dopustio objavu");
+    expect(importBox().checked).toBe(true);
+  });
+});

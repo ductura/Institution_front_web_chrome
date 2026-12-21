@@ -91,7 +91,8 @@ const FIELD_OF_CODE: Readonly<Record<string, RuleField>> = {
 /**
  * Publishes a new version based on the one the administrator saw. A 422 names
  * its field by its code, so the refusal is shown beside that field; a code
- * that names none is shown for the form.
+ * that names none is shown for the form. An answer that cannot be read (status 0,
+ * `unexpected`) leaves the outcome unknown, like a 503.
  */
 export async function publishRule(
   workType: WorkType, basedOn: number | null, draft: RuleDraft, say: { invalid: string; fields: Readonly<Record<string, string>> },
@@ -106,7 +107,7 @@ export async function publishRule(
       },
     });
     if (answer.ok) return { kind: "published", versionNo: answer.body.versionNo };
-    if (answer.status === 422 || answer.status === 0) {
+    if (answer.status === 422 || (answer.status === 0 && answer.code === "client_rejected")) {
       const field = FIELD_OF_CODE[answer.code] ?? "form";
       return { kind: "invalid", errors: { [field]: say.fields[field] ?? say.invalid } };
     }
