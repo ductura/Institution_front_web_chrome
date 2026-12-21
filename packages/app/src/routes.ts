@@ -52,7 +52,7 @@ import { consumptionMessages } from "./host/operator/pilot-metrics/consumption/m
 import { CONSUMPTION } from "./host/operator/pilot-metrics/consumption/path";
 import { pilotMetricsMessages } from "./host/operator/pilot-metrics/messages.hr";
 import { infrastructureMessages } from "./host/operator/infrastructure/messages.hr";
-import { ALARMS, APP_SWITCH, CONSOLE_LOG, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+import { ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, LIVE_SESSIONS, movedFromOperator, OPERATOR_GUIDE, OPERATOR_SETTINGS, OPERATOR_TOOLS, OPERATOR_LOG, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 import { topologyPageMessages } from "./host/operator/topology/pageMessages.hr";
 import { toolsMessages } from "./host/operator/tools/messages.hr";
 import { operatorSettingsMessages } from "./host/operator/settings/messages.hr";
@@ -69,7 +69,6 @@ import { alarmsMessages } from "./host/operator/alarms/messages.hr";
 import { institutionsMessages } from "./host/operator/institutions/messages.hr";
 import { INSTITUTIONS } from "./host/operator/institutions/path";
 import { eventsMessages } from "./host/operator/events/messages.hr";
-import { consoleLogMessages } from "./host/operator/console-log/messages.hr";
 import { operatorLogMessages } from "./host/operator/operator-log/messages.hr";
 import { securityKeyMessages } from "./host/operator/webauthn/messages.hr";
 import { hostText } from "./text";
@@ -161,7 +160,7 @@ export type Page = {
 
 /** NF-7 OA-1: the operator's own page, the pilot's aggregate measures; the operator's home. */
 export const OPERATOR_HOME = "/operater/mjerila-pilota";
-export { ACTION_LOG, ALARMS, APP_SWITCH, CONSOLE_LOG, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
+export { ACTION_LOG, ALARMS, APP_SWITCH, EDITOR_REPAIR, INFRASTRUCTURE, INFRASTRUCTURE_PERMISSION, INSTITUTION_BRANDING, LIVE_SESSIONS, MOVED_FROM_OPERATOR, OPERATOR_GUIDE, OPERATOR_LOG, OPERATOR_SETTINGS, OPERATOR_TOOLS, PROBLEM_REPORTS, SECURITY_KEY, SYSTEM_EVENTS, SYSTEM_HEALTH, SYSTEM_TOPOLOGY } from "./host/operator/paths";
 /**
  * OP-MREZNI-POCETNA: where the network engineer lands after sign-in. The pilot's measures (OPERATOR_HOME) refuse that
  * account (403 on all three reads), so its start is the system health, which reads two public probes. Routing only:
@@ -363,8 +362,6 @@ export const PAGES: readonly Page[] = [
   { path: INFRASTRUCTURE, label: infrastructureMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: INFRASTRUCTURE },
   { path: SYSTEM_EVENTS, label: eventsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SYSTEM_EVENTS },
   { path: OPERATOR_LOG, label: operatorLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: OPERATOR_LOG },
-  // KONZ-PRIKAZ-WEB: the console's log of actions; the server decides who may read it.
-  { path: CONSOLE_LOG, label: consoleLogMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: CONSOLE_LOG },
   // NF-O-ALARMI-WEB: the alarms and incidents, reached from the state of the system.
   { path: ALARMS, label: alarmsMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: ALARMS },
   { path: SECURITY_KEY, label: securityKeyMessages.title, kind: "pending", roles: [], accounts: OPERATOR_ACCOUNTS, current: SECURITY_KEY },
