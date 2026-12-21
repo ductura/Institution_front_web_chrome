@@ -165,6 +165,7 @@ export const pageLabelsHr = {
   teacherImport: "Uvoz nastavnika",
   thesisReport: "Izvješće za dekanat",
   examTerms: "Ispitni rokovi",
+  deletionRequests: "Zahtjevi za brisanje",
   systemTopology: "Topologija sustava",
   workAccess: "Trag pristupa",
   lektaTools: "Lektini alati",

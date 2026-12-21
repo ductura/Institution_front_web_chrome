@@ -173,6 +173,7 @@ export const pageLabelsEn = {
   teacherImport: "Teacher list upload",
   thesisReport: "Report for the dean's office",
   examTerms: "Exam periods",
+  deletionRequests: "Deletion requests",
   systemTopology: "System topology",
   workAccess: "Access trail",
   lektaTools: "Lekta tools",

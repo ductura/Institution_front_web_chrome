@@ -22,6 +22,7 @@ import { workAccessMessages } from "./work-access/messages.hr";
 import { thesisOverviewMessages } from "../admin/thesis-overview/messages.hr";
 import { mentorWorkloadMessages } from "../admin/mentor-workload/messages.hr";
 import { thesisReportMessages } from "../admin/thesis-overview/report/messages.hr";
+import { deletionRequestsMessages } from "../admin/deletion-requests/messages.hr";
 import { MESSAGES_HR as examTermsMessages } from "../admin/faculty-exam-terms/model";
 import { courseOpeningsMessages } from "../admin/course-openings/messages.hr";
 import { newYearMessages } from "../admin/new-year/messages.hr";
@@ -113,6 +114,7 @@ export function SettingsLinks({ base }: { base: string }) {
     { path: "/ustanova/uvoz-nastavnika", label: teacherImportMessages.title },
     { path: "/ustanova/izvjesce-za-dekanat", label: thesisReportMessages.title },
     { path: "/ustanova/ispitni-rokovi", label: examTermsMessages.title },
+    { path: "/ustanova/zahtjevi-za-brisanje", label: deletionRequestsMessages.title },
   ];
   return (
     <Card level={2} title={messagesHr.institutionOverview.settings}>
