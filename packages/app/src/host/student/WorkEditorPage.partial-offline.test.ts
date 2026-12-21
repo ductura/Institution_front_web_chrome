@@ -77,6 +77,18 @@ it("keeps a fully offline draft available without allowing live publication", as
   expect(await open()).toBe("false");
 });
 
+it.each([{ noticeFirst: undefined }, { title: 7 }, { dueAt: null }, { workType: false }, { extendedDueAt: 12 }])(
+  "does not mount an incomplete offline editor frame %j or discard its open record", async (invalid) => {
+    const row = { ...rows(false)[0], ...invalid };
+    const courses = [{ name: "Kolegij", assignments: [row] }];
+    rememberFrame(id, { assignments: { courses }, work: work("in_progress") },
+      { store: localStorage, person: () => scope, jar: null });
+    expect(await open()).toBeNull();
+    expect(host.querySelector('[role="alert"]')).not.toBeNull();
+    expect(localStorage.getItem(OPEN_KEY_PREFIX + id)).not.toBeNull();
+  },
+);
+
 it("respects the fresh notice when the work read also succeeds", async () => {
   answers.set("student.assignments.get", ok(assignments(true)));
   answers.set("student.mentored-assignments.get", ok({ assignments: [] }));
@@ -126,6 +138,26 @@ it.each(["student.assignments.get", "student.mentored-assignments.get", "student
     expect(signIn).toHaveBeenCalledOnce();
   },
 );
+
+it("forgets the stale frame after a mentor refusal even when courses fail and work is offline", async () => {
+  answers.set("student.assignments.get", { ok: false, status: 503, code: "unavailable" });
+  answers.set("student.mentored-assignments.get", { ok: false, status: 403, code: "forbidden" });
+  expect(await open()).toBeNull();
+  expect(localStorage.getItem(FRAME_KEY_PREFIX + id)).toBeNull();
+  expect(localStorage.getItem(OPEN_KEY_PREFIX + id)).not.toBeNull();
+  answers.clear();
+  act(() => root.unmount());
+  root = createRoot(host);
+  expect(await open()).toBeNull();
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+});
+
+it("keeps the course sign-in redirect when mentorship also reports a refusal", async () => {
+  answers.set("student.assignments.get", { ok: false, status: 401, code: "session_expired" });
+  answers.set("student.mentored-assignments.get", { ok: false, status: 403, code: "forbidden" });
+  expect(await open()).toBeNull();
+  expect(signIn).toHaveBeenCalledOnce();
+});
 
 it("does not mistake a temporary server failure for a total outage or discard the draft", async () => {
   answers.set("student.assignment-work.get", { ok: false, status: 503, code: "unavailable" });
