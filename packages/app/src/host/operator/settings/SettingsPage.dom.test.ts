@@ -101,7 +101,7 @@ describe("Postavke mrežnog inženjera", () => {
     const key = "network.session_idle_minutes";
     await type(input(key), "500");
     await act(async () => { button(key, t.save).click(); });
-    expect(text()).toContain("Vrijednost mora biti od 15 do 120.");
+    expect(text()).toContain("Vrijednost mora biti od 30 do 90.");
     await type(input(key), "pet");
     await act(async () => { button(key, t.save).click(); });
     expect(text()).toContain(t.notInteger);
@@ -123,7 +123,7 @@ describe("Postavke mrežnog inženjera", () => {
     await mount();
     const key = "network.session_idle_minutes";
     expect(host!.querySelectorAll("button")).toHaveLength([...host!.querySelectorAll("button")].filter((b) => b.textContent?.includes(t.reset)).length);
-    expect(field(key).textContent).toMatch(/Izvor: [^.]+\. Dopušteno od 15 do 120\./);
+    expect(field(key).textContent).toMatch(/Izvor: [^.]+\. Dopušteno od 30 do 90\./);
     await type(input(key), "45");
     expect(button(key, t.save)).toBeDefined();
     await type(input(key), "60");
@@ -267,5 +267,102 @@ describe("ARH-S5: who writes the network values", () => {
     // The institution's other keys have no place on this page.
     expect(field("citation.style")).toBeNull();
     await audit();
+  });
+});
+
+describe("ARH-S5: what stays on the page around a save", () => {
+  const key = "network.session_idle_minutes";
+  const save = async () => { await act(async () => { button(key, t.save).click(); }); await settle(); };
+  const lost = () => { throw new TypeError("offline"); };
+
+  it("clears the old message and the old error as soon as the value changes", async () => {
+    stub();
+    await mount();
+    await type(input(key), "45");
+    await save();
+    expect(text()).toContain(t.saved);
+    await type(input(key), "50");
+    expect(text()).not.toContain(t.saved);
+    await type(input(key), "pet");
+    await save();
+    expect(text()).toContain(t.notInteger);
+    expect(input(key).getAttribute("aria-invalid")).toBe("true");
+    await type(input(key), "55");
+    expect(text()).not.toContain(t.notInteger);
+    expect(input(key).getAttribute("aria-invalid")).not.toBe("true");
+  });
+
+  it("does not claim either way when the answer to a save is lost", async () => {
+    stub({}, lost, () => answerOf("settings.values.put", "unavailable"));
+    await mount();
+    await type(input(key), "45");
+    for (let round = 0; round < 2; round++) {
+      await save();
+      expect(text()).toContain(t.saveUnconfirmed);
+      for (const claim of [t.saved, t.saveUnavailable]) expect(text()).not.toContain(claim);
+      expect(input(key).value).toBe("45");
+    }
+    await audit();
+  });
+
+  it("offers Vrati naslijeđeno at the institution's level", async () => {
+    const own = { ...INSTITUTION(), values: [{ key, value: 45, bound: null, updatedAt: "2026-10-05T08:00:00.000Z" }] };
+    stub({ appAdmin: NOT_APP_ADMIN, catalogue: () => json(catalogueWithInstitution()), institution: () => json(own) });
+    await mount("admin");
+    expect(button(key, t.resetInherited)).toBeDefined();
+    expect(button(key, t.reset)).toBeUndefined();
+  });
+
+  it("puts the focus on the field after a save", async () => {
+    stub();
+    await mount();
+    await type(input(key), "45");
+    button(key, t.save).focus();
+    await save();
+    expect(document.activeElement).toBe(input(key));
+  });
+
+  it("reads the level again after a refusal and keeps the entry and the reason", async () => {
+    let bound = { min: 30, max: 90 };
+    const network = () => { const body = NETWORK() as { values: { bound: unknown }[] }; body.values[0]!.bound = bound; return json(body); };
+    stub({ network_security: network }, () => { bound = { min: 30, max: 50 }; return answerOf("settings.values.put", "bound-crossed"); });
+    await mount();
+    await type(input(key), "80");
+    await save();
+    expect(text()).toContain(t.saveBound);
+    expect(input(key).value).toBe("80");
+    expect(field(key).textContent).toContain("Dopušteno od 30 do 50.");
+  });
+
+  it("keeps the confirmation, the saved value and the other field's entry when reading again fails", async () => {
+    let down = false;
+    const or503 = (body: () => unknown) => () => (down ? answerOf("settings.values.get", "unavailable") : json(body()));
+    stub({ catalogue: () => json(catalogueWithInstitution()), institution: or503(INSTITUTION), network_security: or503(NETWORK) }, () => { down = true; return json(SAVED()); });
+    await mount("admin");
+    const [institution, network] = [...host!.querySelectorAll(`[data-setting="${key}"]`)].map((row) => row.querySelector("input")!);
+    await type(network!, "70");
+    await type(institution!, "45");
+    await save();
+    expect(text()).toContain(t.saved);
+    expect([institution!.isConnected, network!.isConnected]).toEqual([true, true]);
+    expect([institution!.value, network!.value]).toEqual(["45", "70"]);
+  });
+
+  it("shows the server's value in a field that turned read-only", async () => {
+    let admin = true;
+    stub({ appAdmin: () => (admin ? json(APP_ADMIN()) : NOT_APP_ADMIN()) }, () => { admin = false; return answerOf("settings.values.put", "not-callers-level"); });
+    await mount();
+    await type(input(key), "45");
+    await save();
+    expect(input(key).readOnly).toBe(true);
+    expect(input(key).value).toBe("60");
+  });
+
+  it("shows none of the keys nothing reads yet", async () => {
+    stub();
+    await mount();
+    const shown = [...host!.querySelectorAll("[data-setting]")].map((row) => row.getAttribute("data-setting")!);
+    expect(shown).toContain(key);
+    expect(shown.filter((name) => /^(notifications\.(email|push)|privacy|network\.rate_limit_)/.test(name))).toEqual([]);
   });
 });

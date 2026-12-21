@@ -2,6 +2,7 @@
 // The settings in one place: the own ones, the security key, the network and security level (ARH-S5: only the
 // application administrator writes it), the network keys of the institution's level and the IP rules (manage_ip_rules, no route yet: shown as not available).
 import AxeBuilder from "@axe-core/playwright";
+import { settle } from "./a11y/check";
 import { expect, test, type Page } from "./fixtures/test";
 
 import vectors from "../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
@@ -41,9 +42,12 @@ async function settingsServer(page: Page, network: { status: number; json: unkno
   });
   return puts;
 }
-const serious = async (page: Page) =>
-  (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
+/** The rows fade in: axe measures the contrast at rest, not in the middle of the entry. */
+async function serious(page: Page) {
+  await settle(page);
+  return (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations
     .filter((v) => v.impact === "serious" || v.impact === "critical");
+}
 
 test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
   test("shows the levels, the key and the IP rules, and saves a network value only after the server's answer", async ({ page }) => {
@@ -57,7 +61,7 @@ test.describe("MI-POSTAVKE: Postavke mrežnog inženjera", () => {
     await expect(idle).toHaveValue("60");
     await idle.fill("500");
     await page.locator('[data-setting="network.session_idle_minutes"]').getByRole("button", { name: "Spremi" }).click();
-    await expect(page.getByText("Vrijednost mora biti od 15 do 120.")).toBeVisible();
+    await expect(page.getByText("Vrijednost mora biti od 30 do 90.")).toBeVisible();
     expect(puts).toEqual([]);
     await idle.fill("45");
     await page.locator('[data-setting="network.session_idle_minutes"]').getByRole("button", { name: "Spremi" }).click();

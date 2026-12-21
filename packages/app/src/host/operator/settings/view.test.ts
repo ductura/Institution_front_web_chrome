@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { settingName, UNNAMED } from "../../setting-names";
 import { CATALOGUE, NETWORK, OWN } from "./fixtures";
-import type { Catalogue, LevelValues } from "./read";
-import { grouped, parseInteger, rowsOf, shownRows } from "./view";
+import type { Catalogue, LevelRead, LevelValues, SettingsData, SettingsState } from "./read";
+import { grouped, parseInteger, readAgain, rowsOf, shownRows, withSaved } from "./view";
 
 const catalogue = CATALOGUE() as Catalogue;
 
@@ -20,7 +20,7 @@ describe("MI-POSTAVKE: rows of a level", () => {
 
   it("shows the level's own value with its bound, else the inherited value and its source", () => {
     const [idle] = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
-    expect(idle).toMatchObject({ key: "network.session_idle_minutes", value: 60, source: "own", bound: { min: 30, max: 90 }, min: 15, max: 120, locked: false });
+    expect(idle).toMatchObject({ key: "network.session_idle_minutes", value: 60, source: "own", bound: { min: 30, max: 90 }, min: 30, max: 90, locked: false });
     const motion = rowsOf(catalogue, "personal", OWN() as LevelValues).find((row) => row.key === "display.reduced_motion");
     expect(motion).toMatchObject({ value: false, source: "default", bound: null });
   });
@@ -41,13 +41,18 @@ describe("MI-POSTAVKE: rows of a level", () => {
     expect(rows.find((row) => row.key === "network.rate_limit_login_per_ip")).toMatchObject({ locked: true });
   });
 
-  it("holds back the e-mail notifications (P-17) and keeps the rest", () => {
+  it("holds back the e-mail notifications (P-17) and the keys nothing reads yet, and keeps the rest", () => {
+    const held = /^(notifications\.(email|push)(\.|$)|privacy\.)/;
     const all = rowsOf(catalogue, "personal", OWN() as LevelValues);
     const shown = shownRows(all).map((row) => row.key);
-    expect(all.some((row) => row.key.startsWith("notifications.email."))).toBe(true);
-    expect(shown.some((key) => key === "notifications.email" || key.startsWith("notifications.email."))).toBe(false);
+    for (const prefix of ["notifications.email.", "notifications.push.", "privacy."]) expect(all.some((row) => row.key.startsWith(prefix)), prefix).toBe(true);
+    expect(shown.filter((key) => held.test(key))).toEqual([]);
     expect(shown).toContain("display.reduced_motion");
-    expect(shown).toHaveLength(all.filter((row) => row.key !== "notifications.email" && !row.key.startsWith("notifications.email.")).length);
+    expect(shown).toHaveLength(all.filter((row) => !held.test(row.key)).length);
+    // The server takes the request limits from its environment, so the idle limit is the one network key shown.
+    const network = rowsOf(catalogue, "network_security", NETWORK() as LevelValues);
+    expect(network.length).toBeGreaterThan(1);
+    expect(shownRows(network).map((row) => row.key)).toEqual(["network.session_idle_minutes"]);
   });
 
   it("names every network key of the catalogue in Croatian, never as the raw key", () => {
@@ -75,5 +80,28 @@ describe("MI-POSTAVKE: a typed whole number", () => {
   it("refuses anything else before the server is asked", () => {
     for (const text of ["", "abc", "6.5", "1e2", "0x10", "60min", "9999999999"]) expect(parseInteger(row, text), text).toEqual({ ok: false, reason: "not_integer" });
     for (const text of ["14", "121", "-1"]) expect(parseInteger(row, text), text).toEqual({ ok: false, reason: "out_of_range" });
+  });
+});
+
+describe("MI-POSTAVKE: the page after a save", () => {
+  const KEY = "network.session_idle_minutes";
+  const network = (): LevelRead => ({ kind: "ready", data: NETWORK() as LevelValues });
+  const idle = (level: LevelRead) => (level.kind === "ready" ? rowsOf(catalogue, "network_security", level.data).find((row) => row.key === KEY) : undefined);
+  const data = (over: Partial<SettingsData> = {}): SettingsData => ({ catalogue, own: { kind: "ready", data: OWN() as LevelValues }, institution: null, network: network(), networkWrite: "yes", ...over });
+  const ready = (over: Partial<SettingsData> = {}) => ({ kind: "ready", data: data(over) }) satisfies SettingsState;
+
+  it("shows the saved value as the level's own, and nothing of its own once the row is removed", () => {
+    expect(idle(withSaved(network(), KEY, 45, { min: 30, max: 90 }))).toMatchObject({ value: 45, source: "own", bound: { min: 30, max: 90 } });
+    expect(idle(withSaved(network(), KEY, null, null))?.source).not.toBe("own");
+    expect(withSaved({ kind: "denied" }, KEY, 45, null)).toEqual({ kind: "denied" });
+  });
+
+  it("keeps what was shown when it cannot be read again, and lets a refusal replace it", () => {
+    const before = ready({ network: withSaved(network(), KEY, 45, null) });
+    expect(readAgain(before, { kind: "unavailable" })).toBe(before);
+    const partly = readAgain(before, ready({ network: { kind: "unavailable" }, networkWrite: "unknown" }));
+    expect(partly).toMatchObject({ kind: "ready", data: { network: before.data.network, networkWrite: "yes" } });
+    expect(readAgain(before, ready({ network: { kind: "denied" }, networkWrite: "no" }))).toMatchObject({ data: { network: { kind: "denied" }, networkWrite: "no" } });
+    expect(readAgain({ kind: "loading" }, { kind: "unavailable" })).toEqual({ kind: "unavailable" });
   });
 });

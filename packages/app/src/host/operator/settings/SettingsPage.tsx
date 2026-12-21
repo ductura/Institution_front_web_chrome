@@ -11,8 +11,8 @@ import { groupName, valueName } from "../../setting-names";
 import { SettingRow, type RowNote } from "../../setting-rows/SettingRow";
 import rowStyles from "../../setting-rows/setting-rows.module.css";
 import { operatorSettingsMessages as t } from "./messages.hr";
-import { INSTITUTION_LEVEL, NETWORK_LEVEL, OWN_LEVEL, readSettings, saveSetting, type LevelRead, type NetworkWrite, type SaveResult, type SettingsState, type SettingValue, type ShownLevel } from "./read";
-import { grouped, networkRows, parseInteger, rowsOf, shownRows, type SettingRow as Row } from "./view";
+import { INSTITUTION_LEVEL, NETWORK_LEVEL, OWN_LEVEL, readSettings, saveSetting, type LevelRead, type NetworkWrite, type SaveResult, type SettingBound, type SettingsData, type SettingsState, type SettingValue, type ShownLevel } from "./read";
+import { grouped, networkRows, parseInteger, readAgain, rowsOf, shownRows, withSaved, type SettingRow as Row } from "./view";
 
 const fill = (text: string, row: Pick<Row, "min" | "max">) =>
   text.replace("{min}", String(row.min ?? "")).replace("{max}", String(row.max ?? ""));
@@ -23,17 +23,23 @@ const shown = (value: SettingValue): string => (value === null ? "" : String(val
 
 function noteOf(result: SaveResult): RowNote {
   if (result.kind === "saved") return { tone: "ok", text: result.changed ? t.saved : t.unchanged };
-  return { tone: "bad", text: { denied: t.saveDenied, bound: t.saveBound, invalid: t.saveInvalid, unavailable: t.saveUnavailable }[result.kind] };
+  return { tone: "bad", text: { denied: t.saveDenied, bound: t.saveBound, invalid: t.saveInvalid, unconfirmed: t.saveUnconfirmed, unavailable: t.saveUnavailable }[result.kind] };
 }
 
+type LevelChange = {
+  onSaved: (key: string, value: SettingValue, bound: SettingBound) => void;
+  /** The server refused the value: over a limit the page did not know, or the right is gone. The level is read again. */
+  onRefused: () => void;
+};
+
 /** One key: what holds now and its source; a change is shown as saved only after the server's answer. */
-function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; row: Row; readOnly: boolean; onSaved: () => void }) {
+function SettingField({ level, row, readOnly, onSaved, onRefused }: { level: ShownLevel; row: Row; readOnly: boolean } & LevelChange) {
   const fixed = readOnly || row.locked;
-  const [text, setText] = useState(shown(row.value));
+  // Only what was typed and not saved yet; without it, or once the field is only read, the server's value shows.
+  const [draft, setDraft] = useState<string | null>(null);
+  const text = fixed ? shown(row.value) : draft ?? shown(row.value);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<RowNote | null>(null);
-  // After a save the page reads the level again; the field then shows what the server now holds.
-  useEffect(() => { setText(shown(row.value)); }, [row.value]);
 
   async function save(value: SettingValue) {
     setBusy(true);
@@ -41,10 +47,10 @@ function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; ro
     const result = await saveSetting(level, row.key, value, row.bound);
     setBusy(false);
     setNote(noteOf(result));
+    if (result.kind === "bound" || result.kind === "denied") onRefused();
     if (result.kind !== "saved") return;
-    // Back to the inherited value: an unsaved entry goes with the row it was typed over.
-    if (value === null) setText(shown(row.value));
-    onSaved();
+    setDraft(null);
+    onSaved(row.key, value, row.bound);
   }
 
   function submitInteger() {
@@ -64,14 +70,14 @@ function SettingField({ level, row, readOnly, onSaved }: { level: ShownLevel; ro
 
   return (
     <SettingRow settingKey={row.key} meta={hint} wide={row.kind === "enum"} fixed={fixed} busy={busy} busyText={t.saving} note={note}
-      reset={!fixed && row.source === "own" ? { label: t.reset, onPress: () => void save(null) } : undefined}
+      reset={!fixed && row.source === "own" ? { label: level === INSTITUTION_LEVEL ? t.resetInherited : t.reset, onPress: () => void save(null) } : undefined}
       save={changed ? { label: t.save, onPress: submitInteger } : undefined}
       control={(props) => {
         if (row.kind === "boolean") {
           return <input {...props} type="checkbox" checked={row.value === true} disabled={busy || fixed} onChange={(event) => void save(event.currentTarget.checked)} />;
         }
         if (row.kind === "integer") {
-          return <input {...props} type="text" inputMode="numeric" autoComplete="off" value={text} readOnly={fixed || busy} onChange={(event) => setText(event.currentTarget.value)} />;
+          return <input {...props} type="text" inputMode="numeric" autoComplete="off" value={text} readOnly={fixed || busy} onChange={(event) => { setDraft(event.currentTarget.value); setNote(null); }} />;
         }
         return (
           <select {...props} value={String(row.value)} disabled={busy || fixed} onChange={(event) => void save(event.currentTarget.value)}>
@@ -86,10 +92,10 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   return <CalmGroup heading={title} headingLevel={2} foldable={false}>{children}</CalmGroup>;
 }
 
-function LevelSection({ title, lead, empty = t.levelEmpty, level, read, readOnly = false, byGroup = false, catalogue, onSaved }: {
+function LevelSection({ title, lead, empty = t.levelEmpty, level, read, readOnly = false, byGroup = false, catalogue, onSaved, onRefused }: {
   title: string; lead: string; empty?: string; level: ShownLevel; read: LevelRead; readOnly?: boolean; byGroup?: boolean;
-  catalogue: Parameters<typeof rowsOf>[0]; onSaved: () => void;
-}) {
+  catalogue: Parameters<typeof rowsOf>[0];
+} & LevelChange) {
   if (read.kind !== "ready") {
     return <Section title={title}><p className="note" role="alert">{read.kind === "denied" ? t.levelDenied : t.levelUnavailable}</p></Section>;
   }
@@ -99,7 +105,7 @@ function LevelSection({ title, lead, empty = t.levelEmpty, level, read, readOnly
   if (rows.length === 0) return <Section title={title}><p className="note">{empty}</p></Section>;
   const list = (members: readonly Row[], label: string) => (
     <CalmRows dense label={label}>
-      {members.map((row) => <SettingField key={row.key} level={level} row={row} readOnly={readOnly} onSaved={onSaved} />)}
+      {members.map((row) => <SettingField key={row.key} level={level} row={row} readOnly={readOnly} onSaved={onSaved} onRefused={onRefused} />)}
     </CalmRows>
   );
   return (
@@ -130,10 +136,22 @@ export default function SettingsPage() {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    void readSettings(undefined, forInstitution).then((result) => { if (active) setView(result); });
+    void readSettings(undefined, forInstitution).then((result) => { if (active) setView((before) => readAgain(before, result)); });
     return () => { active = false; };
   }, [attempt, forInstitution]);
   const reload = () => setAttempt((n) => n + 1);
+  const change = (part: "own" | "institution" | "network"): LevelChange => ({
+    onSaved: (key, value, bound) => {
+      setView((now) => {
+        const level = now.kind === "ready" ? now.data[part] : null;
+        if (now.kind !== "ready" || level === null) return now;
+        const data: SettingsData = { ...now.data, [part]: withSaved(level, key, value, bound) };
+        return { kind: "ready", data };
+      });
+      reload();
+    },
+    onRefused: reload,
+  });
 
   return (
     <section className={`page ${pageStyles.frame}`} data-role={role ?? undefined} data-e2="operator-settings">
@@ -148,11 +166,11 @@ export default function SettingsPage() {
           )}
           {view.kind === "ready" && (
             <>
-              <LevelSection byGroup title={t.ownTitle} lead={t.ownLead} level={OWN_LEVEL} read={view.data.own} catalogue={view.data.catalogue} onSaved={reload} />
+              <LevelSection byGroup title={t.ownTitle} lead={t.ownLead} level={OWN_LEVEL} read={view.data.own} catalogue={view.data.catalogue} {...change("own")} />
               {view.data.institution !== null && (
-                <LevelSection title={t.institutionTitle} lead={t.institutionLead} empty={t.institutionEmpty} level={INSTITUTION_LEVEL} read={view.data.institution} catalogue={view.data.catalogue} onSaved={reload} />
+                <LevelSection title={t.institutionTitle} lead={t.institutionLead} empty={t.institutionEmpty} level={INSTITUTION_LEVEL} read={view.data.institution} catalogue={view.data.catalogue} {...change("institution")} />
               )}
-              <LevelSection title={t.networkTitle} lead={NETWORK_LEAD[view.data.networkWrite]} level={NETWORK_LEVEL} read={view.data.network} readOnly={view.data.networkWrite !== "yes"} catalogue={view.data.catalogue} onSaved={reload} />
+              <LevelSection title={t.networkTitle} lead={NETWORK_LEAD[view.data.networkWrite]} level={NETWORK_LEVEL} read={view.data.network} readOnly={view.data.networkWrite !== "yes"} catalogue={view.data.catalogue} {...change("network")} />
             </>
           )}
           <Section title={t.keyTitle}>
