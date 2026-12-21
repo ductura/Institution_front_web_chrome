@@ -13,7 +13,7 @@ export const handoverMessages = {
   previous: "Dosadašnji nositelj",
   nobody: "Nije upisan",
   loses: "Odmah gubi pristup kolegiju, grupama i radovima. Mentorstva ostaju.",
-  gains: "Odmah vidi sve radove kolegija, i one već započete.",
+  gains: "Odmah vidi radove kolegija, i one već započete.",
   notified: "Oba nastavnika i studenti dobit će obavijest.",
   notifiedNew: "Novi nositelj i studenti dobit će obavijest.",
   trail: "Prijenos se bilježi u revizijskom tragu na vaše ime.",

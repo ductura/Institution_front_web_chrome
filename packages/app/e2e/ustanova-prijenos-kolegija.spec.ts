@@ -71,7 +71,7 @@ for (const theme of ["light", "dark"] as const) {
     const effects = dialog.getByRole("listitem");
     await expect(effects).toHaveText([
       "Ana Ogledna Odmah gubi pristup kolegiju, grupama i radovima. Mentorstva ostaju.",
-      "Ivo Primjer Odmah vidi sve radove kolegija, i one već započete.",
+      "Ivo Primjer Odmah vidi radove kolegija, i one već započete.",
     ]);
     await expect(dialog.getByText("Oba nastavnika i studenti dobit će obavijest. Prijenos se bilježi u revizijskom tragu na vaše ime.")).toBeVisible();
     // On a phone the main action stands above the way back; on a desktop the two share a line, the way back first.

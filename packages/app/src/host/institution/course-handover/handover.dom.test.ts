@@ -112,7 +112,7 @@ describe("course handover", () => {
     expect(said).toContain("Ana Ogledna");
     expect(said).toContain("Ivo Primjer");
     expect(said).toContain("Ana Ogledna Odmah gubi pristup kolegiju, grupama i radovima. Mentorstva ostaju.");
-    expect(said).toContain("Ivo Primjer Odmah vidi sve radove kolegija, i one već započete.");
+    expect(said).toContain("Ivo Primjer Odmah vidi radove kolegija, i one već započete.");
     for (const line of ["Ogledni seminar", t.notified, t.trail]) expect(said).toContain(line);
     // The way back comes first in the order of reading and has the focus.
     expect([...dialog()!.querySelectorAll("button")].map((b) => b.textContent).filter((label) => label === t.cancel || label === t.action)).toEqual([t.cancel, t.action]);
