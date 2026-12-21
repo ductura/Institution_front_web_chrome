@@ -134,11 +134,13 @@ describe.each(KINDS)("withdrawDeadlineRequest, %s (student.extension-request.del
 
 describe("pendingRequest and latestRequest", () => {
   const older = { ...REQ, id: T, state: "declined", createdAt: "2026-12-01T09:00:00.000Z" } as const;
-  it("finds the waiting one and the newest of a kind", () => {
+  it("finds the waiting one and the newest of either kind", () => {
     expect(pendingRequest([older, REQ])).toBe(REQ);
     expect(pendingRequest([older])).toBeNull();
     expect(pendingRequest([REQ], "late_exception")).toBeNull();
-    expect(latestRequest([older, REQ], "extension")).toBe(REQ);
-    expect(latestRequest([older, REQ], "late_exception")).toBeNull();
+    expect(latestRequest([older, REQ])).toBe(REQ);
+    const late = { ...REQ, kind: "late_exception", state: "declined", createdAt: "2027-01-05T09:00:00.000Z" } as const;
+    expect(latestRequest([late, older, REQ])).toBe(late);
+    expect(latestRequest([])).toBeNull();
   });
 });

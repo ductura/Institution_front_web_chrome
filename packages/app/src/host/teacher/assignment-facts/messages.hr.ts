@@ -52,9 +52,9 @@ export const assignmentFactsMessages = {
   // NF-S-PRODULJ-NAST-WEB: the number of open requests of this task only; never per student, never in order of any figure.
   requests: {
     open: (n: number): string => `Otvorenih zahtjeva: ${n}`,
-    unavailable: "Zahtjevi za produljenje trenutačno nisu dostupni.",
+    unavailable: "Zahtjevi studenata trenutačno nisu dostupni.",
     link: "Pregledaj zahtjeve",
-    linkOf: (title: string): string => `Pregledaj zahtjeve za produljenje: ${title}`,
+    linkOf: (title: string): string => `Pregledaj zahtjeve studenata: ${title}`,
   },
   // NZ-5 (variant B): an exception for one student is a record of its own, marked „iznimka” in the list.
   late: {

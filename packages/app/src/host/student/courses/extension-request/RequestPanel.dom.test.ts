@@ -116,10 +116,32 @@ describe("the request panel, every state", () => {
     expect(p.withdraw).toHaveBeenCalledWith(A, R);
   });
 
-  it("a decided request of the other kind is not this panel's state", async () => {
-    await mount(port({ read: async () => ({ kind: "ready", requests: [{ ...REQ, state: "declined" }] }) }), "late_exception");
-    expect(text()).not.toContain(t.declined);
+  it("an answer to a request of the other kind stays after the deadline, under its own name, beside the new kind's opener", async () => {
+    await mount(port({ read: async () => ({ kind: "ready", requests: [{ ...REQ, state: "declined", response: "Rok ostaje." }] }) }), "late_exception");
+    expect(host.querySelector("section")!.getAttribute("aria-label")).toBe(t.titleExtension);
+    expect(text()).toContain(t.titleExtension);
+    expect(text()).toContain(t.declined);
+    expect(text()).toContain("Rok ostaje.");
     expect(button(t.openLate)).toBeDefined();
+    await click(t.openLate);
+    expect(host.querySelector("form")!.getAttribute("aria-label")).toBe(t.titleLate);
+  });
+
+  it("an approved extension whose deadline has passed is not said as one in force", async () => {
+    const past = { ...REQ, state: "approved", proposedAt: "2026-12-09T22:59:00.000Z", response: "U redu." } as const;
+    await mount(port({ read: async () => ({ kind: "ready", requests: [past] }) }), "late_exception");
+    expect(text()).toContain(t.approvedPassed.replace("{when}", "9. prosinca 2026. u 23:59"));
+    expect(text()).not.toContain(t.approvedUntil.split("{")[0]);
+    expect(host.querySelector('[data-state="approved"]')!.hasAttribute("data-passed")).toBe(true);
+    expect(button(t.openLate)).toBeDefined();
+  });
+
+  it("of several answered requests the newest is shown, whichever kind it is", async () => {
+    const late = { ...REQ, id: A, kind: "late_exception", state: "declined", response: "Novije.", createdAt: "2026-12-20T09:00:00.000Z" } as const;
+    await mount(port({ read: async () => ({ kind: "ready", requests: [{ ...REQ, state: "approved", response: "Starije." }, late] }) }), "late_exception");
+    expect(text()).toContain("Novije.");
+    expect(text()).not.toContain("Starije.");
+    expect(text()).toContain(t.titleLate);
   });
 
   it("its actions are quiet text, with the arrow only by the one that opens the form", async () => {
@@ -275,6 +297,107 @@ describe("the form", () => {
   });
 });
 
+describe("a request recorded although its answer was lost", () => {
+  const send = async () => { await fill("2026-12-30T12:00", "Bolest."); await click(t.send); };
+  const keysOf = (file: { mock: { calls: Parameters<RequestPort["file"]>[] } }) => file.mock.calls.map(([, draft]) => draft.requestKey);
+
+  it("once the check shows it waiting, the doubt and the form are gone; after a withdrawal the same data get a new key", async () => {
+    let requests: StudentDeadlineRequest[] = [];
+    const file = vi.fn(async (..._sent: Parameters<RequestPort["file"]>) => { requests = [REQ]; return { kind: "nepoznato" } as const; });
+    const withdraw = vi.fn(async () => { requests = [{ ...REQ, state: "withdrawn" }]; return { kind: "povuceno", request: requests[0]! } as const; });
+    await mount(port({ read: async () => ({ kind: "ready", requests }), file, withdraw }));
+    await click(t.openExtension);
+    await send();
+    expect(text()).toContain(t.unknown);
+    await click(t.check);
+    expect(text()).toContain(t.pending);
+    expect(text()).not.toContain(t.unknown);
+    expect(host.querySelector("form")).toBeNull();
+    await click(t.withdraw);
+    expect(text()).toContain(t.withdrawn);
+    await click(t.openExtension);
+    await send();
+    const keys = keysOf(file);
+    expect(keys).toHaveLength(2);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("answered before the check: the answer is shown and the same data get a new key", async () => {
+    let requests: StudentDeadlineRequest[] = [];
+    const file = vi.fn(async (..._sent: Parameters<RequestPort["file"]>) => { requests = [{ ...REQ, state: "declined", response: "Rok ostaje." }]; return { kind: "nepoznato" } as const; });
+    await mount(port({ read: async () => ({ kind: "ready", requests }), file }));
+    await click(t.openExtension);
+    await send();
+    await click(t.check);
+    expect(text()).toContain("Rok ostaje.");
+    expect(text()).not.toContain(t.unknown);
+    await click(t.openExtension);
+    await send();
+    const keys = keysOf(file);
+    expect(keys[1]).not.toBe(keys[0]);
+  });
+
+  it("not recorded: the check keeps the form, what was typed and the key, whatever older request is listed", async () => {
+    const file = vi.fn(async (..._sent: Parameters<RequestPort["file"]>) => ({ kind: "nepoznato" }) as const);
+    await mount(port({ read: async () => ({ kind: "ready", requests: [{ ...REQ, state: "declined" }] }), file }));
+    await click(t.openExtension);
+    await send();
+    await click(t.check);
+    expect(host.querySelector("textarea")!.value).toBe("Bolest.");
+    await click(t.send);
+    const keys = keysOf(file);
+    expect(keys[1]).toBe(keys[0]);
+  });
+});
+
+describe("the focus never falls to the page", () => {
+  const panel = () => host.querySelector("section");
+  const press = async (name: string) => { button(name)!.focus(); await click(name); };
+
+  it("opening goes to the date field; sending and withdrawing stay in the panel, also while it reads", async () => {
+    let requests: StudentDeadlineRequest[] = [];
+    let hold: (() => void) | null = null;
+    let slow = false;
+    const read = () => new Promise<Awaited<ReturnType<RequestPort["read"]>>>((r) => { const go = () => r({ kind: "ready", requests }); if (slow) hold = go; else go(); });
+    await mount(port({
+      read,
+      file: async () => { requests = [REQ]; return { kind: "poslano", request: REQ }; },
+      withdraw: async () => { requests = [{ ...REQ, state: "withdrawn" }]; return { kind: "povuceno", request: requests[0]! }; },
+    }));
+    expect(document.activeElement).toBe(document.body); // a load of the page takes no focus
+    await press(t.openExtension);
+    expect(document.activeElement).toBe(host.querySelector('input[id$="-rok"]'));
+    await fill("2026-12-30T12:00", "Bolest.");
+    slow = true;
+    await press(t.send);
+    expect(text()).toContain(t.loading);
+    expect(document.activeElement).toBe(panel());
+    await act(async () => hold!());
+    expect(text()).toContain(t.pending);
+    expect(document.activeElement).toBe(panel());
+    slow = false;
+    await press(t.withdraw);
+    expect(text()).toContain(t.withdrawn);
+    expect(document.activeElement).toBe(panel());
+  });
+
+  it("checking the state stays in the panel; a focus the student moved elsewhere is not taken back", async () => {
+    let requests: StudentDeadlineRequest[] = [];
+    await mount(port({ read: async () => ({ kind: "ready", requests }), file: async () => { requests = [REQ]; return { kind: "nepoznato" }; },
+      withdraw: async () => ({ kind: "povuceno", request: { ...REQ, state: "withdrawn" } }) }));
+    await press(t.openExtension);
+    await fill("2026-12-30T12:00", "Bolest.");
+    await press(t.send);
+    await press(t.check);
+    expect(document.activeElement).toBe(panel());
+    const outside = document.createElement("button");
+    document.body.append(outside);
+    outside.focus();
+    await click(t.withdraw);
+    expect(document.activeElement).toBe(outside);
+  });
+});
+
 describe("withdrawing", () => {
   const waiting = { read: async () => ({ kind: "ready", requests: [REQ] }) as const };
   it("says 'withdrawn' only after the server's answer, then offers the button again", async () => {
@@ -292,6 +415,16 @@ describe("withdrawing", () => {
     expect(text()).not.toContain(t.withdrawn);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(t.withdrawUnknown);
     expect(button(t.withdraw)).toBeDefined();
+    await click(t.check);
+    expect(text()).not.toContain(t.withdrawUnknown);
+    expect(text()).toContain(t.pending);
+  });
+  it("answered meanwhile and the deadline passed too: the state it promises is shown", async () => {
+    const read = vi.fn().mockResolvedValueOnce({ kind: "ready", requests: [REQ] }).mockResolvedValue({ kind: "ready", requests: [{ ...REQ, state: "declined", response: "Rok ostaje." }] });
+    await mount(port({ read, withdraw: async () => ({ kind: "greska", code: "already_decided" }) }), "late_exception");
+    await click(t.withdraw);
+    expect(text()).toContain(t.withdrawDecidedRest);
+    expect(text()).toContain("Rok ostaje.");
   });
   it("a request the teacher answered meanwhile reads the state again", async () => {
     const read = vi.fn().mockResolvedValueOnce({ kind: "ready", requests: [REQ] }).mockResolvedValue({ kind: "ready", requests: [{ ...REQ, state: "approved" }] });

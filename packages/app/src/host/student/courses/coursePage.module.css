@@ -137,7 +137,7 @@
 /* A quiet text action (no frame, no ground); the arrow, gold as on the desk, only where it opens something. */
 .requestAction { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; font: 550 var(--fs-ui)/1.4 var(--ff-ui); color: var(--ink); cursor: pointer; }
 .requestAction:hover { text-decoration: underline; text-underline-offset: 3px; }
-.requestAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+.requestPanel:focus-visible, .requestAction:focus-visible { outline: var(--focus-width) solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .requestAction[aria-busy] { color: var(--ink-2); cursor: progress; }
 .requestAction[data-opens]::after { content: ""; inline-size: 7px; block-size: 7px; margin-inline-start: 2px; border: solid var(--request-gold); border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .requestForm { display: grid; gap: 10px; }

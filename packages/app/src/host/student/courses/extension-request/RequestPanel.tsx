@@ -3,7 +3,8 @@
 // NF-S-PRODULJ-WEB: the student's request for a longer deadline ("Zatraži produljenje" by a task's deadline, in
 // the course and on the desk) or for a late submission ("Zatraži kasnu predaju", on the step that closed). ARH-E1:
 // both kinds are read, filed (with a reason from the closed list, N-13) and withdrawn through the extension contract.
-// The server allows one waiting request per task, of either kind, so the panel shows whichever waits. The state
+// The server allows one waiting request per task, of either kind, so the panel shows whichever waits, and otherwise
+// the newest one, under the name of its own kind: an answer does not disappear when the deadline passes. The state
 // comes through the port; a success is said only after the server's answer (B-6), and a request that waits can be
 // withdrawn. No mark of suspicion or penalty (PRODUCT section 5).
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps } from "react";
@@ -17,7 +18,7 @@ import {
 import type { Read } from "../../../../../../../src/client/submission";
 import { requestText as t } from "./messages.hr";
 import styles from "../coursePage.module.css";
-import { approvedLine, draftFrom, pendingLine, problemText, type Problem } from "./model";
+import { approvalPassed, approvedLine, draftFrom, pendingLine, problemText, type Problem } from "./model";
 
 export type RequestsRead = Read<{ kind: "ready"; requests: readonly StudentDeadlineRequest[] }>;
 
@@ -63,27 +64,53 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState<"send" | "withdraw" | null>(null);
   const [note, setNote] = useState<Note | null>(null);
-  /** After "Odustani" the focus returns to the opener, which is drawn again only then. */
-  const [refocus, setRefocus] = useState(false);
+  /** Where the focus goes once it is drawn: the date field of an opened form, the opener after "Odustani". */
+  const [refocus, setRefocus] = useState<"field" | "opener" | null>(null);
   const fieldId = useId();
   const live = useRef(true);
+  const panel = useRef<HTMLElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  /** The key of the data last sent: the same data sent again (after an unknown answer) is the same request. */
-  const sent = useRef<{ readonly data: string; readonly key: string } | null>(null);
+  /**
+   * The key of the data last sent: the same data sent again (after an unknown answer) is the same request, until the
+   * server's list shows it. `known` are the requests listed before the sending, so a new one is what was sent.
+   */
+  const sent = useRef<{ readonly data: string; readonly key: string; readonly known: ReadonlySet<string> } | null>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
   const load = useCallback(async () => {
     setRead(null);
     const answer = await port.read(assignmentId);
-    if (live.current) setRead(answer);
+    if (!live.current) return;
+    setRead(answer);
+    if (answer.kind !== "ready") return;
+    setNote((n) => (n?.bold === t.withdrawUnknown ? null : n));
+    const known = sent.current?.known;
+    if (known === undefined || !answer.requests.some((r) => !known.has(r.id))) return;
+    // What was sent is recorded: its key has done its work, and the form and the doubt about it are over.
+    sent.current = null;
+    setNote((n) => (n?.bold === t.unknown ? null : n));
+    setForm(false); setDue(""); setReason(""); setReasonId("");
   }, [assignmentId, port]);
   useEffect(() => { void load(); }, [load]);
 
   const openLabel = kind === "late_exception" ? t.openLate : t.openExtension;
   const requests = read?.kind === "ready" ? read.requests : [];
   const waiting = pendingRequest(requests);
-  const title = (waiting?.kind ?? kind) === "late_exception" ? t.titleLate : t.titleExtension;
-  const last = waiting === null ? latestRequest(requests, kind) : null;
+  const newest = waiting === null ? latestRequest(requests) : null;
+  const last = newest?.state === "withdrawn" ? null : newest;
+  const titleOf = (of: StudentRequestKind) => (of === "late_exception" ? t.titleLate : t.titleExtension);
+  const title = titleOf((waiting ?? last)?.kind ?? kind);
+  const passed = last !== null && approvalPassed(last, now ?? Date.now());
+
+  /** The pressed button is about to go: the focus stays in the panel, on the panel itself, never on the body. */
+  function holdFocus() {
+    if (panel.current?.contains(document.activeElement)) panel.current.focus();
+  }
+  function reload() {
+    holdFocus();
+    void load();
+  }
 
   async function send() {
     if (busy !== null) return;
@@ -92,7 +119,9 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
     setProblem(null);
     setBusy("send");
     const data = JSON.stringify([assignmentId, made.draft]);
-    if (sent.current?.data !== data) sent.current = { data, key: crypto.randomUUID() };
+    if (sent.current?.data !== data) {
+      sent.current = { data, key: crypto.randomUUID(), known: sent.current?.known ?? new Set(requests.map((r) => r.id)) };
+    }
     const outcome = await port.file(assignmentId, { ...made.draft, requestKey: sent.current.key });
     if (!live.current) return;
     setBusy(null);
@@ -101,11 +130,11 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
       setNote({ tone: "status", bold: t.sent, rest: t.sentRest });
       setForm(false); setDue(""); setReason(""); setReasonId("");
       onChanged?.();
-      void load();
+      reload();
     } else if (outcome.kind === "session-expired") {
       setNote({ tone: "alert", bold: t.signedOut, rest: null });
     } else if (outcome.kind === "greska") {
-      if (outcome.code === "already_open") { setNote({ tone: "status", bold: t.alreadyOpen, rest: t.alreadyOpenRest }); setForm(false); void load(); }
+      if (outcome.code === "already_open") { setNote({ tone: "status", bold: t.alreadyOpen, rest: t.alreadyOpenRest }); setForm(false); reload(); }
       else if (outcome.code === "not_open") setNote({ tone: "alert", bold: t.notOpen, rest: null });
       else if (outcome.code === "not_found") setNote({ tone: "alert", bold: t.notFound, rest: null });
       else setNote({ tone: "alert", bold: t.refused, rest: t.refusedRest });
@@ -120,20 +149,23 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
     const outcome = await port.withdraw(assignmentId, request.id);
     if (!live.current) return;
     setBusy(null);
-    if (outcome.kind === "povuceno") { setNote({ tone: "status", bold: t.withdrawn, rest: null }); onChanged?.(); void load(); }
+    if (outcome.kind === "povuceno") { sent.current = null; setNote({ tone: "status", bold: t.withdrawn, rest: null }); onChanged?.(); reload(); }
     else if (outcome.kind === "session-expired") setNote({ tone: "alert", bold: t.signedOut, rest: null });
     else if (outcome.kind === "greska") {
-      if (outcome.code === "already_decided") { setNote({ tone: "status", bold: t.withdrawDecided, rest: t.withdrawDecidedRest }); void load(); }
+      if (outcome.code === "already_decided") { sent.current = null; setNote({ tone: "status", bold: t.withdrawDecided, rest: t.withdrawDecidedRest }); reload(); }
       else setNote({ tone: "alert", bold: t.notFound, rest: null });
     } else setNote({ tone: "alert", bold: t.withdrawUnknown, rest: t.withdrawUnknownRest });
   }
 
   const here = () => (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
   const showOpener = read?.kind === "ready" && waiting === null && !form;
-  useEffect(() => { if (refocus && showOpener) { opener.current?.focus(); setRefocus(false); } }, [refocus, showOpener]);
+  useEffect(() => {
+    const target = refocus === "field" ? field.current : refocus === "opener" ? opener.current : null;
+    if (target !== null) { target.focus(); setRefocus(null); }
+  }, [refocus, showOpener]);
 
   return (
-    <section className={styles.requestPanel} aria-label={title} data-testid="produljenje-panel" data-kind={kind}>
+    <section ref={panel} tabIndex={-1} className={styles.requestPanel} aria-label={title} data-testid="produljenje-panel" data-kind={kind}>
       {read?.kind === "ready" && <p className={styles.requestHead} aria-hidden="true">{title}</p>}
       {read === null && <p className="note" role="status">{t.loading}</p>}
       {read !== null && read.kind === "session-expired" && (
@@ -145,7 +177,7 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
       {read !== null && (read.kind === "greska" || read.kind === "nepoznato") && (
         <>
           <p className="note" role="alert">{read.kind === "greska" ? t.notFound : t.unavailable}</p>
-          <Action onClick={() => void load()}>{t.retry}</Action>
+          <Action onClick={reload}>{t.retry}</Action>
         </>
       )}
       {waiting !== null && (
@@ -155,21 +187,21 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
         </div>
       )}
       {last !== null && last.state === "approved" && (
-        <p className="note" data-testid="produljenje-stanje" data-state="approved"><b>{t.approved}</b> {approvedLine(last)}{last.response === null ? null : <> {t.teacherAnswer}: {last.response}</>}</p>
+        <p className="note" data-testid="produljenje-stanje" data-state="approved" data-kind={last.kind} data-passed={passed || undefined}><b>{t.approved}</b> {approvedLine(last, passed)}{last.response === null ? null : <> {t.teacherAnswer}: {last.response}</>}</p>
       )}
       {last !== null && last.state === "declined" && (
-        <p className="note" data-testid="produljenje-stanje" data-state="declined"><b>{t.declined}</b>{last.response === null ? null : <> {t.teacherAnswer}: {last.response}</>} {t.again}</p>
+        <p className="note" data-testid="produljenje-stanje" data-state="declined" data-kind={last.kind}><b>{t.declined}</b>{last.response === null ? null : <> {t.teacherAnswer}: {last.response}</>} {t.again}</p>
       )}
       {note !== null && (
         <p className="note" role={note.tone === "alert" ? "alert" : "status"} data-testid="produljenje-poruka"><b>{note.bold}</b>{note.rest === null ? null : <> {note.rest}</>}</p>
       )}
-      {note?.bold === t.unknown && <Action onClick={() => void load()}>{t.check}</Action>}
-      {showOpener && <Action ref={opener} opens onClick={() => { setForm(true); setNote(null); }}>{openLabel}</Action>}
+      {(note?.bold === t.unknown || note?.bold === t.withdrawUnknown) && <Action onClick={reload}>{t.check}</Action>}
+      {showOpener && <Action ref={opener} opens onClick={() => { setForm(true); setNote(null); setRefocus("field"); }}>{openLabel}</Action>}
       {form && read?.kind === "ready" && (
-        <form className={styles.requestForm} noValidate aria-label={title} onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <form className={styles.requestForm} noValidate aria-label={titleOf(kind)} onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <div className={styles.requestField}>
             <label className={styles.requestLabel} htmlFor={`${fieldId}-rok`}>{kind === "late_exception" ? t.dueFieldLate : t.dueField}</label>
-            <DateTimeInput type="datetime-local" id={`${fieldId}-rok`} value={due} onChange={(e) => setDue(e.target.value)}
+            <DateTimeInput ref={field} type="datetime-local" id={`${fieldId}-rok`} value={due} onChange={(e) => setDue(e.target.value)}
               aria-describedby={`${fieldId}-rok-hint`} aria-invalid={problem === "needDue" || problem === "dueNotLater" || problem === "dueNotFuture" || undefined} />
             <p className={styles.requestMeta} id={`${fieldId}-rok-hint`}>{t.dueHint}</p>
           </div>
@@ -182,7 +214,7 @@ export default function RequestPanel({ assignmentId, kind, dueAt, now, port = se
           {problem !== null && <p className="note" role="alert">{problemText(problem)}</p>}
           <div className={styles.requestActs}>
             <Button type="submit" busy={busy === "send"}>{busy === "send" ? t.sending : t.send}</Button>
-            <Action onClick={() => { setForm(false); setProblem(null); setRefocus(true); }}>{t.cancel}</Action>
+            <Action onClick={() => { setForm(false); setProblem(null); setRefocus("opener"); }}>{t.cancel}</Action>
           </div>
         </form>
       )}

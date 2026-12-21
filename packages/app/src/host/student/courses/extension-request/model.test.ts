@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { approvedLine, draftFrom, instantOf, pendingLine } from "./model";
+import { approvalPassed, approvedLine, draftFrom, instantOf, pendingLine } from "./model";
 
 const NOW = Date.parse("2026-12-10T10:00:00.000Z");
 const DUE = "2026-12-15T22:59:00.000Z";
@@ -45,6 +45,16 @@ describe("draftFrom", () => {
 describe("the lines", () => {
   it("say the proposed deadline in Zagreb time", () => {
     expect(pendingLine({ kind: "extension", proposedAt: "2026-12-27T22:59:00.000Z" })).toContain("27. prosinca 2026.");
-    expect(approvedLine({ kind: "late_exception", proposedAt: "2026-12-27T22:59:00.000Z" })).toContain("27. prosinca 2026.");
+    expect(approvedLine({ kind: "late_exception", proposedAt: "2026-12-27T22:59:00.000Z" }, false)).toContain("27. prosinca 2026.");
+  });
+  it("say a granted deadline that has passed in the past tense, for both kinds", () => {
+    const at = "2026-12-27T22:59:00.000Z";
+    for (const kind of ["extension", "late_exception"] as const) {
+      expect(approvedLine({ kind, proposedAt: at }, true)).toContain("27. prosinca 2026.");
+      expect(approvedLine({ kind, proposedAt: at }, true)).not.toBe(approvedLine({ kind, proposedAt: at }, false));
+    }
+    expect(approvalPassed({ state: "approved", proposedAt: at }, Date.parse(at) + 1)).toBe(true);
+    expect(approvalPassed({ state: "approved", proposedAt: at }, Date.parse(at) - 1)).toBe(false);
+    expect(approvalPassed({ state: "declined", proposedAt: at }, Date.parse(at) + 1)).toBe(false);
   });
 });

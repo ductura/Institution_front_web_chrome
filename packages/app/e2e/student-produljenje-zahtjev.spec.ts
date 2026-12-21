@@ -21,11 +21,11 @@ const PAST_DUE = "2020-12-15T22:59:00.000Z";
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 type State = {
-  role: "student" | "teacher"; requests: Record<string, unknown>[]; dueAt: string; filed: unknown[]; withdrawn: string[]; refuseFiling: boolean;
+  role: "student" | "teacher"; requests: Record<string, unknown>[]; dueAt: string; filed: unknown[]; withdrawn: string[]; refuseFiling: boolean; loseAnswer: boolean;
   decided: unknown[]; oldCalls: string[];
 };
 async function server(page: Page): Promise<State> {
-  const state: State = { role: "student", requests: [], dueAt: DUE, filed: [], withdrawn: [], refuseFiling: false, decided: [], oldCalls: [] };
+  const state: State = { role: "student", requests: [], dueAt: DUE, filed: [], withdrawn: [], refuseFiling: false, loseAnswer: false, decided: [], oldCalls: [] };
   const course = () => ({
     course: { courseId: COURSE, name: NAME, academicYear: "2026/2027", ects: null, semester: null, status: null, holder: null, hours: [],
       links: { syllabus: null, merlin: null, studomat: null, examTerms: null }, source: null, retrievedAt: null },
@@ -53,6 +53,7 @@ async function server(page: Page): Promise<State> {
     if (state.refuseFiling) return route.fulfill(json({ error: "invalid_input", code: "invalid_input", messageKey: "errors.invalid", status: 422, requestId: REQ }, 422));
     const made = { id: REQ, kind: body.kind, reasonId: body.reasonId, note: body.note, proposedAt: body.proposedAt, state: "pending", response: null, createdAt: "2026-12-10T09:00:00.000Z", decidedAt: null };
     state.requests = [made];
+    if (state.loseAnswer) return route.fulfill(json({ error: "unavailable", code: "unavailable", messageKey: "errors.unavailable", status: 503, requestId: REQ }, 503));
     return route.fulfill(json({ request: made }, 201));
   });
   await page.route(`**/api/v1/student/assignments/${A1}/extension-requests/${REQ}`, (route) => {
@@ -185,6 +186,51 @@ for (const theme of ["light", "dark"]) {
     expect(state.oldCalls).toEqual([]);
   });
 }
+
+for (const theme of ["light", "dark"]) {
+  test(`after the deadline the teacher's answer to the extension stays, under its own name, ${theme}`, async ({ page }) => {
+    const state = await server(page);
+    state.dueAt = PAST_DUE;
+    state.requests = [{ id: REQ, kind: "extension", reasonId: "technical", note: "Ogledni razlog.", proposedAt: "2020-12-20T22:59:00.000Z", state: "declined",
+      response: "Ogledni odgovor: rok ostaje isti.", createdAt: "2020-12-10T09:00:00.000Z", decidedAt: "2020-12-11T09:00:00.000Z" }];
+    const panel = await openCourse(page, "Zahtjev za kasnu predaju");
+    await page.locator("html").evaluate((html, value) => html.setAttribute("data-theme", value), theme);
+    await expect(page.getByRole("region", { name: "Zahtjev za produljenje roka" })).toBeVisible();
+    await expect(panel.getByTestId("produljenje-stanje")).toContainText("Ogledni odgovor: rok ostaje isti.");
+    await expect(panel.getByRole("button", { name: "Zatraži kasnu predaju" })).toBeVisible();
+    await axe(page, '[data-testid="produljenje-panel"]');
+  });
+}
+
+test("by keyboard, a request whose answer was lost: the check ends the doubt and the focus stays in the panel", async ({ page }) => {
+  const state = await server(page);
+  state.loseAnswer = true;
+  const panel = await openCourse(page);
+  await panel.getByRole("button", { name: "Zatraži produljenje" }).press("Enter");
+  await expect(panel.getByLabel("Predloženi rok")).toBeFocused();
+  await panel.getByLabel("Predloženi rok").fill("20. 12. 2099. 23:59");
+  await panel.getByLabel("Vrsta razloga").selectOption("technical");
+  await panel.getByLabel("Razlog", { exact: true }).fill("Ogledni razlog.");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).press("Enter");
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Nije poznato je li zahtjev zabilježen.");
+  await panel.getByRole("button", { name: "Provjeri stanje" }).press("Enter");
+  await expect(panel.getByTestId("produljenje-stanje")).toContainText("Zahtjev čeka odgovor nastavnika.");
+  await expect(panel.getByTestId("produljenje-poruka")).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Pošalji zahtjev" })).toHaveCount(0);
+  await expect(panel).toBeFocused();
+  await panel.getByRole("button", { name: "Povuci zahtjev" }).press("Enter");
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je povučen.");
+  await expect(panel).toBeFocused();
+  // The same data again are a new request, with a key of their own.
+  state.loseAnswer = false;
+  await fillForm(panel, "20. 12. 2099. 23:59", "Ogledni razlog.");
+  await panel.getByRole("button", { name: "Pošalji zahtjev" }).click();
+  await expect(panel.getByTestId("produljenje-poruka")).toContainText("Zahtjev je poslan.");
+  const keys = state.filed.map((f) => (f as { requestKey: string }).requestKey);
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(state.oldCalls).toEqual([]);
+});
 
 test("a refused request is not 'sent' and the form stays; a date before the deadline never leaves the page", async ({ page }) => {
   const state = await server(page);

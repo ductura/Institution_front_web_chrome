@@ -158,7 +158,7 @@ test("the task card of 'Moji kolegiji' says the open count of the task, and no f
   await page.getByRole("button", { name: "Pojedinosti zadatka: Ogledni seminar zahtjeva" }).click();
   const count = page.getByTestId("open-requests");
   await expect(count).toContainText("Otvorenih zahtjeva: 2");
-  await count.getByRole("link", { name: /Pregledaj zahtjeve za produljenje/ }).click();
+  await count.getByRole("link", { name: /Pregledaj zahtjeve studenata/ }).click();
   await expect(page).toHaveURL(new RegExp(`/nastavnik/zadatak/${A1}/produljenje$`));
 });
 

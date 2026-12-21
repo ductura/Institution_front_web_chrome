@@ -46,7 +46,13 @@ export function pendingLine(request: Pick<StudentDeadlineRequest, "kind" | "prop
   return (request.kind === "late_exception" ? t.pendingLate : t.pendingProposed).replace("{when}", when);
 }
 
-/** The sentence about an approval: the new deadline, as the teacher granted it. */
-export function approvedLine(request: Pick<StudentDeadlineRequest, "kind" | "proposedAt">): string {
-  return (request.kind === "late_exception" ? t.approvedLateUntil : t.approvedUntil).replace("{when}", protoDateTime(request.proposedAt));
+/** An approval whose granted deadline has passed: it is history, not a deadline in force. */
+export function approvalPassed(request: Pick<StudentDeadlineRequest, "state" | "proposedAt">, now: number): boolean {
+  return request.state === "approved" && Date.parse(request.proposedAt) < now;
+}
+
+/** The sentence about an approval: the new deadline, as the teacher granted it, in the past tense once it has passed. */
+export function approvedLine(request: Pick<StudentDeadlineRequest, "kind" | "proposedAt">, passed: boolean): string {
+  const late = request.kind === "late_exception";
+  return (passed ? (late ? t.approvedLatePassed : t.approvedPassed) : late ? t.approvedLateUntil : t.approvedUntil).replace("{when}", protoDateTime(request.proposedAt));
 }

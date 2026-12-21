@@ -87,10 +87,9 @@ export function pendingRequest(requests: readonly StudentDeadlineRequest[], kind
   return requests.find((r) => r.state === "pending" && (kind === undefined || r.kind === kind)) ?? null;
 }
 
-/** The newest answered or withdrawn request of the kind, by when it was filed; null when there is none. */
-export function latestRequest(requests: readonly StudentDeadlineRequest[], kind: StudentRequestKind): StudentDeadlineRequest | null {
-  const of = requests.filter((r) => r.kind === kind);
-  return of.reduce<StudentDeadlineRequest | null>((best, r) => (best === null || Date.parse(r.createdAt) > Date.parse(best.createdAt) ? r : best), null);
+/** The newest request of either kind, by when it was filed; null when there is none. */
+export function latestRequest(requests: readonly StudentDeadlineRequest[]): StudentDeadlineRequest | null {
+  return requests.reduce<StudentDeadlineRequest | null>((best, r) => (best === null || Date.parse(r.createdAt) > Date.parse(best.createdAt) ? r : best), null);
 }
 
 type ContractItem = Omit<StudentDeadlineRequest, "reason"> & { readonly note: string };
