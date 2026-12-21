@@ -28,6 +28,7 @@ import { joinRows, type N17Port, type N17Read, type RowJoin } from "./n17/model"
 import N13Extensions from "./n13/Extensions";
 import type { N13Port, N13Read } from "./n13/model";
 import { readExtensionSubmissions, type SubmissionsCall } from "./n13/submissions";
+import { withWorkCodes } from "./anonymous-grading/names";
 
 export type OverviewCall = ReturnType<typeof createApi>;
 /** `?kolegij=` and `?zadatak=` of the page: the overview of one course or one assignment (NZ-2). */
@@ -91,6 +92,8 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
             readAssignmentOverview(call as unknown as TeacherCall, a.id), works, submissionsOf(call, a.id), readDeadlineExtensions(call, a.id), role, followUp(call, a.id),
           ]);
           // F4-PM2-R08 (D-50): the accommodation mark of each student's work, after the rows say who is there.
+          // ANON-OCJENJIVANJE-LOGIKA: graded anonymously, a row shows the work's code where the name is left out.
+          const rows = overview.kind === "ready" ? await withWorkCodes(call, a.id, overview.rows) : null;
           const ids = overview.kind === "ready" ? overview.rows.map((r) => r.studentId) : [];
           let pending: ReturnType<typeof readStudentAccommodations> | undefined;
           const loadMarks = () => pending ??= readStudentAccommodations(call, a.id, ids);
@@ -106,7 +109,7 @@ export function overviewPort(scope: OverviewScope = { course: null, task: null }
           };
           return {
             assignmentId: a.id, title: a.title, courseName: course.name, courseId: course.id, dueAt: a.dueAt, role: cardRole,
-            rows: overview.kind === "ready" ? joinRows(overview.rows, join, now) : null,
+            rows: rows === null ? null : joinRows(rows, join, now),
             ...(deferred ? { loadMarks } : ids.length > 0 && accommodations === null ? { accommodationsUnavailable: true } : {}),
           };
         });
