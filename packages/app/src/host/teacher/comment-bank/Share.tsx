@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Select } from "@ductura/ui";
 
 import { RowAction } from "../../institution/RowAction";
@@ -39,17 +39,22 @@ export function ShareAction({ entry, sharing, open, busy, onToggle, onShare }: {
     onClick={() => (shared ? onShare(null) : onToggle())}>{shared ? text.shareStop : text.share}</RowAction>;
 }
 
-/** The course choice under the row's text; nothing is shared until the teacher picks a course and confirms. */
-export function SharePanel({ sharing, busy, onShare, onCancel }: {
-  sharing: NonNullable<Sharing>; busy: boolean; onShare: (courseId: string) => void; onCancel: () => void;
+/** The course choice under the row's text; nothing is shared until the teacher picks a course and confirms.
+ * `refused` is the course the server did not take; the error stands at the choice until another one is picked. */
+export function SharePanel({ sharing, busy, refused, onShare, onCancel }: {
+  sharing: NonNullable<Sharing>; busy: boolean; refused: string | null; onShare: (courseId: string) => void; onCancel: () => void;
 }) {
   const [course, setCourse] = useState("");
+  const error = course !== "" && course === refused ? text.shareNotTaught : undefined;
+  const panel = useRef<HTMLDivElement>(null);
+  // The confirm button was disabled while the request ran, so the reader is brought to the choice and its error.
+  useEffect(() => { if (error !== undefined && !busy) panel.current?.querySelector("select")?.focus(); }, [error, busy]);
   const { courses } = sharing;
   const options = courses?.kind === "ready" ? courses.courses.map(({ id, label }) => ({ value: id, label })) : [];
   return (
-    <div className={bank.panel} role="group" aria-label={text.share}>
+    <div ref={panel} className={bank.panel} role="group" aria-label={text.share}>
       <div className={bank.choice}>
-        <Select className={bank.pick} label={text.shareCourse} name="share" value={course} placeholder={text.sharePick} options={options} busy={busy || courses === null}
+        <Select className={bank.pick} label={text.shareCourse} name="share" value={course} placeholder={text.sharePick} options={options} busy={busy || courses === null} error={error}
           hint={courses?.kind === "unavailable" ? text.shareCoursesUnavailable : text.shareHint}
           onChange={({ currentTarget }) => setCourse(currentTarget.value)} />
         <div className="acts">

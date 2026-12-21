@@ -172,6 +172,23 @@ describe("sharing on the bank page", () => {
     expect(document.body.textContent).toContain(page.confirmShared);
   });
 
+  it("says at the choice that the course is not taught, keeps the entry, and clears it for another course", async () => {
+    const { port } = bank([OWN]);
+    await showPage({ ...port, update: async () => ({ kind: "courseNotTaught" }) });
+    await click(pageRow(OWN.body), t.share);
+    await choose("k2");
+    await click(pageRow(OWN.body), t.shareConfirm);
+    const note = () => document.getElementById(share()!.getAttribute("aria-describedby")!.split(" ")[0]!)?.textContent;
+    expect(note()).toBe(t.shareNotTaught);
+    expect(share()!.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(share());
+    expect(document.body.querySelector('[data-testid="banka-poruka"]')).toBeNull();
+    expect(document.body.textContent).not.toContain(t.bankFull);
+    await choose("k1");
+    expect(note()).toBe(t.shareHint);
+    expect(share()!.hasAttribute("aria-invalid")).toBe(false);
+  });
+
   it("says when the courses cannot be read, shares nothing then, and still lets sharing stop", async () => {
     const { port, sent } = bank([OWN, SHARED], { kind: "unavailable" });
     await showPage(port);

@@ -69,6 +69,8 @@ export type BankSave =
   | { readonly kind: "saved"; readonly entry: BankEntry }
   /** 422 on an input that passed the local checks: the teacher's bank is full (200 entries). */
   | { readonly kind: "full" }
+  /** 422 with the reason "course_not_taught": the entry can be shared only with a course the teacher teaches. */
+  | { readonly kind: "courseNotTaught" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "rejected" }
   | { readonly kind: "unknown" };
@@ -77,6 +79,7 @@ export type BankSave =
 export type BankUpdate =
   | { readonly kind: "updated"; readonly entry: BankEntry }
   | { readonly kind: "gone" }
+  | { readonly kind: "courseNotTaught" }
   | { readonly kind: "signedOut" }
   | { readonly kind: "rejected" }
   | { readonly kind: "unknown" };
@@ -282,6 +285,7 @@ export function saveEntryMessage(result: BankSave): string {
   switch (result.kind) {
     case "saved": return text.entrySaved;
     case "full": return text.bankFull;
+    case "courseNotTaught": return text.shareNotTaught;
     case "signedOut": return text.signedOut;
     case "rejected": return text.failed;
     case "unknown": return text.unknown;
@@ -292,6 +296,7 @@ export function updateMessage(result: BankUpdate): string {
   switch (result.kind) {
     case "updated": return text.entryUpdated;
     case "gone": return text.entryGone;
+    case "courseNotTaught": return text.shareNotTaught;
     case "signedOut": return text.signedOut;
     case "rejected": return text.failed;
     case "unknown": return text.unknown;

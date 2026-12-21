@@ -8,7 +8,7 @@ const C1 = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a60";
 const T1 = "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a61";
 const ANCHOR = { nodeId: "3c9f0a1e-7b2d-4e5f-8a6b-1c2d3e4f5a62", quote: "ogledni navod", prefix: "", suffix: "", startHint: 0, endHint: 16 };
 
-type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number };
+type Answer = { ok: true; status: number; body: unknown } | { ok: false; status: number; reason?: string };
 const stub = (routes: Record<string, (input: { body?: unknown }) => Answer>, log: string[] = []) =>
   (async (id: string, input: { body?: unknown }) => {
     log.push(id);
@@ -171,6 +171,14 @@ describe("comment bank port (WEB-1704)", () => {
     expect(await saveBankEntry(answer(401), input)).toEqual({ kind: "signedOut" });
     expect(await saveBankEntry(answer(403), input)).toEqual({ kind: "rejected" });
     expect(await saveBankEntry(answer(503), input)).toEqual({ kind: "unknown" });
+  });
+
+  it("reads the reason course_not_taught as a refused course, never as a full bank", async () => {
+    const refusal = () => ({ ok: false, status: 422, reason: "course_not_taught" }) as const;
+    const port = commentBankPortFor(() => stub({ "teacher.comment-bank.post": refusal, "teacher.comment-bank-entry.put": refusal }));
+    const input = { text: "Tekst", kind: "sugg", label: null, category: null, sharedCourseId: T1 } as const;
+    expect(await saveBankEntry(port, input)).toEqual({ kind: "courseNotTaught" });
+    expect(await updateBankEntry(port, C1, input)).toEqual({ kind: "courseNotTaught" });
   });
 
   it("saves a new entry as the server named it, and is unknown when the answer names none", async () => {

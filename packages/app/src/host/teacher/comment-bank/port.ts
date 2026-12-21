@@ -115,7 +115,8 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         const answer = await call()("teacher.comment-bank.post", { params: undefined, query: undefined, body: { text: input.text, kind: input.kind, label: input.label, category: input.category, ...sharingOf(input) } });
         if (!answer.ok) {
           if (answer.status === 401) return { kind: "signedOut" };
-          // The input was checked before sending, so a 422 means the bank is full.
+          if ("reason" in answer) return { kind: "courseNotTaught" };
+          // The input was checked before sending, so any other 422 means the bank is full.
           if (answer.status === 422) return { kind: "full" };
           return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
         }
@@ -133,6 +134,7 @@ export function commentBankPortFor(call: () => Call = () => createApi()): Commen
         if (answer.status === 401) return { kind: "signedOut" };
         // Another teacher's entry and a missing one answer alike (404): it is not there for this teacher.
         if (answer.status === 404) return { kind: "gone" };
+        if ("reason" in answer) return { kind: "courseNotTaught" };
         return answer.status >= 400 && answer.status < 500 ? { kind: "rejected" } : { kind: "unknown" };
       } catch {
         return { kind: "unknown" };

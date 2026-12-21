@@ -37,6 +37,7 @@ export const commentBankMessages = {
   sharePick: "Odaberite kolegij",
   shareConfirm: "Podijeli",
   shareHint: "Unos će vidjeti i ostali nastavnici tog kolegija. Studenti ga nikad ne vide.",
+  shareNotTaught: "Unos možete podijeliti samo s kolegijem koji predajete.",
   shareCoursesUnavailable: "Popis vaših kolegija trenutačno nije dostupan. Pokušajte ponovno kasnije.",
   sharedWith: (course: string | null) => (course === null ? "Podijeljeno s kolegijem" : `Podijeljeno s kolegijem ${course}`),
   fromColleague: (course: string | null) => (course === null ? "Unos drugog nastavnika" : `Unos drugog nastavnika, kolegij ${course}`),

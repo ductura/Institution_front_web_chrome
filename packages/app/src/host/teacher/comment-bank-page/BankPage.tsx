@@ -94,6 +94,8 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   const [busy, setBusy] = useState(false);
   /** What the last write did; it goes as soon as the next form or action starts. */
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
+  /** The course the server refused in the open choice; said there, not in the note. */
+  const [refused, setRefused] = useState<string | null>(null);
   const working = useRef(false);
   const [menu, setMenu] = useState<{ entry: BankEntry; at: MenuPoint } | null>(null);
 
@@ -114,6 +116,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
     if (working.current) return;
     working.current = true;
     setNote(null);
+    setRefused(null);
     setBusy(true);
     try { await work(); } finally { working.current = false; setBusy(false); }
   };
@@ -128,6 +131,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
   const close = (id: string) => { setEditing((c) => (c === id ? null : c)); setChoosing((c) => (c === id ? null : c)); };
   const change = (id: string, input: BankInput) => run(async () => {
     const result = await updateBankEntry(port, id, input);
+    if (result.kind === "courseNotTaught" && input.sharedCourseId) return setRefused(input.sharedCourseId);
     said(updateMessage(result), result.kind === "updated");
     if (result.kind === "updated") { setEntries((c) => withEntry(c, result.entry)); close(id); }
     if (result.kind === "gone") { setEntries((c) => withoutEntry(c, id)); close(id); }
@@ -208,7 +212,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                           actions={edited || !isMine(entry) ? undefined : (
                             <div className={styles.actions}>
                               <ShareAction entry={entry} sharing={sharing} open={chosen} busy={busy}
-                                onToggle={() => { setNote(null); setChoosing((c) => (c === entry.id ? null : entry.id)); }} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
+                                onToggle={() => { setNote(null); setRefused(null); setChoosing((c) => (c === entry.id ? null : entry.id)); }} onShare={(course) => void change(entry.id, shareInput(entry, course))} />
                               <RowAction disabled={busy} aria-haspopup="menu" aria-expanded={menu?.entry.id === entry.id}
                                 aria-label={text.moreFor(entry.body)} onClick={({ currentTarget }) => {
                                   currentTarget.focus();
@@ -218,7 +222,7 @@ export default function BankPage({ port = unavailablePort, leave }: { port?: Com
                             </div>
                           )}
                           details={edited ? <EntryForm initial={entry} busy={busy} onSubmit={(input) => void change(entry.id, input)} onCancel={() => setEditing(null)} />
-                            : chosen ? <SharePanel sharing={sharing} busy={busy} onShare={(course) => void change(entry.id, shareInput(entry, course))} onCancel={() => setChoosing(null)} />
+                            : chosen ? <SharePanel sharing={sharing} busy={busy} refused={refused} onShare={(course) => void change(entry.id, shareInput(entry, course))} onCancel={() => setChoosing(null)} />
                             : undefined} />
                       );
                     })}
