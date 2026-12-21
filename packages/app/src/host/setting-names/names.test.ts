@@ -33,6 +33,20 @@ describe("the names of the settings catalogue", () => {
     }
   });
 
+  it("never addresses the reader where an institution sets the value for its users", () => {
+    expect(settingName("messages.allow_from")).toBe("Tko može započeti razgovor s vama");
+    expect(settingName("messages.allow_from", "institution")).toBe("Tko može započeti razgovor s korisnikom");
+    const names = catalogue.map((d) => settingName(d.key, "institution"));
+    expect(names.filter((n) => /\b(vam|vama|vas|vaš\S*|ste)\b/i.test(n))).toEqual([]);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+    expect(settingName("nova.postavka", "institution")).toBe("Postavka bez naziva");
+  });
+
+  it("calls a limit a limit, and a paste an event of its own only where it is shown", () => {
+    for (const d of catalogue.filter((k) => k.key.startsWith("network.rate_limit_"))) expect(settingName(d.key)).toMatch(/^Najviše /);
+    expect(settingName("thresholds.paste_event_chars")).toBe("Lijepljenje koje se prikazuje kao zaseban događaj (više od, znakova)");
+  });
+
   it("shows a key, a group or a value without a name in one readable way, never raw", () => {
     expect(settingName("nova.postavka")).toBe("Postavka bez naziva");
     expect(settingName("constructor")).toBe("Postavka bez naziva");
