@@ -1,6 +1,6 @@
 "use client";
 
-import { WorkspaceHeader, WorkspaceModes } from "@/components/editor/WorkspaceTopBar";
+import { WorkspaceHeader, WorkspaceModes, WorkspaceRoleButton } from "@/components/editor/WorkspaceTopBar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import type { LiveTextDocument } from "@/components/teacher/comment-place";
@@ -40,6 +40,9 @@ import type { N11Version } from "../n11/model";
 import { ShellView } from "../../editor/shell/ShellView";
 import live from "./live.module.css";
 import { liveShellMessages as t, workFrameMessages as wf } from "./messages.hr";
+
+const READER_GROUPS: readonly PanelGroup[] = ["comments", "sources", "review", "work"];
+const WITHOUT_SOURCES = READER_GROUPS.filter(group => group !== "sources");
 
 /**
  * Drafts use the student's header and paper, with read-only controls and the teacher's own actions.
@@ -129,10 +132,8 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
           <i className={bar.rule} aria-hidden="true" />
           <button type="button" className={`${bar.btn} ${bar.opt}`} aria-label={t.studio} title={t.studio}
             aria-haspopup="dialog" onClick={() => setStudio("studio")}><Icon name="studio" /><span>{t.studio}</span></button>
-          <button type="button" className={`${bar.btn} ${bar.opt} ${bar.roleBtn}`} aria-pressed={student} data-student-switch=""
-            aria-label={t.student} title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)}>
-            <Icon name="eye" /><span>{t.student}</span>
-          </button>
+          <WorkspaceRoleButton target="student" label={t.student} pressed={student}
+            title={student ? t.studentOn : t.studentOff} onClick={() => setStudent(!student)} />
           <button type="button" className={`${bar.btn} ${bar.pri}`} aria-haspopup="dialog" onClick={() => setPlanOpen(true)}
             aria-label={plan.length ? `${t.plan} ${plan.length}` : t.plan} title={t.plan}>
             <Icon name="plan" /><span>{t.plan}{plan.length > 0 && <b> {plan.length}</b>}</span>
@@ -191,10 +192,10 @@ export default function LiveShell({ documentId, facts, context, outline, workHre
             if (manuscript.current) goToHeading(manuscript.current, id);
           } }, faculty: institution ? {
             title: institution, kind: kind ?? undefined, program: context?.course ?? undefined,
-            href: appHref(base, "/nastavnik/moji-kolegiji"),
+            href: appHref(base, "/nastavnik/moji-kolegiji"), destination: "courses",
           } : null, history: timeline }}
           rightSections={student ? { commentsAvailable: false } : teacher}
-          rightGroups={student ? ["comments", "sources", "review", "work"] : ["comments", "sources", "review", "work"].filter((group) => group !== "sources" || below != null) as PanelGroup[]}>
+          rightGroups={student || below != null ? READER_GROUPS : WITHOUT_SOURCES}>
           <div ref={manuscript} {...typography.manuscript} style={{ zoom: student ? 1 : scale / 100 }}>{children}</div>
         </StudentWorkFrame>
         </div>
