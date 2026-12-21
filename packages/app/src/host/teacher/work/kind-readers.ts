@@ -2,7 +2,7 @@ import { slidesFromLatest } from "../slides/read";
 import { readLatestKind, type LatestKind } from "./latest-kind";
 import { sheetFromLatest } from "./sheet/read";
 
-/** Created for one opening. A retry must fetch again, even after an error. */
+/** Created for one opening. A retry starts a new read, even after an error. */
 export function kindReaders() {
   const pending = new Map<string, Promise<LatestKind>>();
   function latest(id: string) {
