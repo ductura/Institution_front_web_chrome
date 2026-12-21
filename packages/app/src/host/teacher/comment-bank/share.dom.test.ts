@@ -79,6 +79,7 @@ describe("sharing on the bank page", () => {
     const { port, sent, asked } = bank();
     await showPage(port);
     expect(document.body.textContent).toContain(page.lead);
+    expect(buttons(document.body, t.share)).toHaveLength(0);
     await click(document.body, page.add);
     expect(share()).toBeNull();
     await write("Novi unos.");
@@ -88,40 +89,64 @@ describe("sharing on the bank page", () => {
     expect(asked.courses).toBe(0);
   });
 
-  it("is off for a new entry, offers only the teacher's courses and says who will see it", async () => {
+  it("is off for a new entry, which is saved without naming sharing", async () => {
     const { port, sent } = bank([OWN]);
     await showPage(port);
     expect(document.body.textContent).toContain(page.leadSharing);
     await click(document.body, page.add);
-    expect(share()!.value).toBe("");
-    expect([...share()!.options].map((o) => o.textContent)).toEqual([t.shareNone, ...(COURSES.kind === "ready" ? COURSES.courses.map((c) => c.label) : [])]);
-    expect(document.getElementById(share()!.getAttribute("aria-describedby")!.split(" ")[0]!)?.textContent).toBe(t.shareHint);
+    expect(share()).toBeNull();
     await write("Nepodijeljeni unos.");
     await click(document.body, page.saveEntry);
     expect(sent[0]).not.toHaveProperty("sharedCourseId");
-    await click(document.body, page.add);
-    await write("Podijeljeni unos.");
-    await choose("k2");
-    await click(document.body, page.saveEntry);
-    expect(sent[1]).toMatchObject({ sharedCourseId: "k2" });
-    expect(pageRow("Podijeljeni unos.").textContent).toContain(inLine(t.sharedWith("Drugi kolegij (2026./2027.)")));
+    expect(buttons(pageRow("Nepodijeljeni unos."), t.share)).toHaveLength(1);
   });
 
-  it("stops sharing with null, and an edit that leaves it alone names nothing and keeps the mark", async () => {
+  it("shares from the row: offers only the teacher's courses, says who will see it, sends only after a choice", async () => {
+    const { port, sent } = bank([OWN]);
+    await showPage(port);
+    const open = () => buttons(pageRow(OWN.body), t.share)[0]!;
+    expect(open().getAttribute("aria-expanded")).toBe("false");
+    expect(share()).toBeNull();
+    await act(async () => { open().click(); });
+    expect(open().getAttribute("aria-expanded")).toBe("true");
+    expect(pageRow(OWN.body).contains(share())).toBe(true);
+    expect(share()!.value).toBe("");
+    expect([...share()!.options].map((o) => o.textContent)).toEqual([t.sharePick, ...(COURSES.kind === "ready" ? COURSES.courses.map((c) => c.label) : [])]);
+    expect(document.getElementById(share()!.getAttribute("aria-describedby")!.split(" ")[0]!)?.textContent).toBe(t.shareHint);
+    expect(buttons(pageRow(OWN.body), t.shareConfirm)[0]!.disabled).toBe(true);
+    await click(pageRow(OWN.body), t.cancel);
+    expect(share()).toBeNull();
+    expect(sent).toEqual([]);
+    await click(pageRow(OWN.body), t.share);
+    await choose("k2");
+    await click(pageRow(OWN.body), t.shareConfirm);
+    expect(sent).toEqual([{ text: OWN.body, kind: "must", label: null, category: null, sharedCourseId: "k2" }]);
+    expect(share()).toBeNull();
+    expect(pageRow(OWN.body).textContent).toContain(inLine(t.sharedWith("Drugi kolegij (2026./2027.)")));
+  });
+
+  it("stops sharing with null in one click, and an edit names nothing and keeps the mark", async () => {
     const { port, sent } = bank([SHARED]);
     await showPage(port);
     const mark = inLine(t.sharedWith("Ogledni kolegij (2026./2027.)"));
     await click(pageRow(SHARED.body), page.edit);
-    expect(share()!.value).toBe("k1");
     await write("Izmijenjeni unos.");
     await click(document.body, page.saveEntry);
     expect(sent[0]).not.toHaveProperty("sharedCourseId");
     expect(pageRow("Izmijenjeni unos.").textContent).toContain(mark);
-    await click(pageRow("Izmijenjeni unos."), page.edit);
-    await choose("");
-    await click(document.body, page.saveEntry);
-    expect(sent[1]).toMatchObject({ sharedCourseId: null });
+    await click(pageRow("Izmijenjeni unos."), t.shareStop);
+    expect(sent[1]).toMatchObject({ text: "Izmijenjeni unos.", sharedCourseId: null });
     expect(pageRow("Izmijenjeni unos.").textContent).not.toContain(inLine(t.sharedWith(null)));
+    expect(buttons(pageRow("Izmijenjeni unos."), t.share)).toHaveLength(1);
+  });
+
+  it("keeps a text being written while sharing stops in another row", async () => {
+    await showPage(bank([OWN, SHARED]).port);
+    await click(document.body, page.add);
+    await write("Još nespremljeni tekst.");
+    await click(pageRow(SHARED.body), t.shareStop);
+    expect(buttons(pageRow(SHARED.body), t.share)).toHaveLength(1);
+    expect(document.body.querySelector("textarea")?.value).toBe("Još nespremljeni tekst.");
   });
 
   it("marks another teacher's entry, offers no change to it and does not count it", async () => {
@@ -142,15 +167,15 @@ describe("sharing on the bank page", () => {
     expect(document.body.textContent).toContain(page.confirmShared);
   });
 
-  it("keeps the current course and still lets sharing stop when the courses cannot be read", async () => {
-    const { port, sent } = bank([SHARED], { kind: "unavailable" });
+  it("says when the courses cannot be read, shares nothing then, and still lets sharing stop", async () => {
+    const { port, sent } = bank([OWN, SHARED], { kind: "unavailable" });
     await showPage(port);
-    await click(pageRow(SHARED.body), page.edit);
-    expect(share()!.value).toBe("k1");
-    expect([...share()!.options].map((o) => o.textContent)).toEqual([t.shareNone, t.shareOtherCourse]);
-    expect(document.body.textContent).toContain(t.shareCoursesUnavailable);
-    await choose("");
-    await click(document.body, page.saveEntry);
+    await click(pageRow(OWN.body), t.share);
+    expect([...share()!.options].map((o) => o.textContent)).toEqual([t.sharePick]);
+    expect(pageRow(OWN.body).textContent).toContain(t.shareCoursesUnavailable);
+    expect(buttons(pageRow(OWN.body), t.shareConfirm)[0]!.disabled).toBe(true);
+    await click(pageRow(SHARED.body), t.shareStop);
+    expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ sharedCourseId: null });
   });
 });
@@ -161,7 +186,7 @@ describe("sharing on the work's card and in the picker", () => {
     await showCard(bank([OWN, OTHERS]).port, (text) => { inserted.push(text); });
     const others = row("li", OTHERS.body);
     expect(others.textContent).toContain(t.fromColleague("Drugi kolegij (2026./2027.)"));
-    expect([...buttons(others, t.edit), ...buttons(others, t.remove)]).toHaveLength(0);
+    expect([...buttons(others, t.share), ...buttons(others, t.shareStop), ...buttons(others, t.edit), ...buttons(others, t.remove)]).toHaveLength(0);
     expect(buttons(row("li", OWN.body), t.edit)).toHaveLength(1);
     await act(async () => { buttons(others, t.insert)[0]!.click(); });
     expect(inserted).toEqual([OTHERS.body]);
@@ -170,13 +195,11 @@ describe("sharing on the work's card and in the picker", () => {
   it("shares and stops sharing from the card", async () => {
     const { port, sent } = bank([OWN]);
     await showCard(port);
-    await click(row("li", OWN.body), t.edit);
+    await click(row("li", OWN.body), t.share);
     await choose("k1");
-    await click(row("li", OWN.body), t.saveEntry);
+    await click(row("li", OWN.body), t.shareConfirm);
     expect(row("li", OWN.body).textContent).toContain(t.sharedWith("Ogledni kolegij (2026./2027.)"));
-    await click(row("li", OWN.body), t.edit);
-    await choose("");
-    await click(row("li", OWN.body), t.saveEntry);
+    await click(row("li", OWN.body), t.shareStop);
     expect(sent.map((input) => input.sharedCourseId)).toEqual(["k1", null]);
   });
 

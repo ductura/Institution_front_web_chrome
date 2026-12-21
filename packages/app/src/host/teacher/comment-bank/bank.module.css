@@ -11,6 +11,8 @@ li.row {
 .acts { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* An entry being edited takes the whole row. */
 li.row > [role="group"] { flex: 1 1 100%; display: grid; gap: 12px; }
+/* The course choice opens in the row's own flow: only the gap, no frame or fill. */
+.panel { display: grid; gap: 12px; }
 @media (max-width: 640px) {
   .acts { flex: 1 1 100%; }
   .acts > * { flex: 1 1 auto; }
