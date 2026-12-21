@@ -1,4 +1,4 @@
-import type { SessionRole } from "../../../../../../src/client/api.ts";
+import type { AccountKind, SessionRole } from "../../../../../../src/client/api.ts";
 import type { ShellRole } from "../../../../../../src/components/shell/nav.ts";
 import { resolve, shellRole } from "../../../routes";
 
@@ -26,7 +26,7 @@ export function spaceForRoute(
   route: string,
   spaces: readonly ShellRole[],
   preferred: ShellRole | null,
-  accounts: readonly SessionRole[] = [],
+  accounts: readonly AccountKind[] = [],
   institutionSlug: string | null = null,
 ): ShellRole | null {
   if (preferred === null || resolve(route, preferred, accounts, institutionSlug).kind !== "redirect") return preferred;

@@ -39,7 +39,7 @@ describe("LM-POPRAVI-ADMIN-WEB-LOGIKA", () => {
   it("is the application administrator's page only, not the faculty's", () => {
     const page = PAGES.find((p) => p.path === EDITOR_REPAIR)!;
     expect(page.roles).toEqual([]);
-    expect(page.accounts).toEqual(["network_engineer"]);
+    expect(page.accounts).toEqual(["app_admin"]);
   });
   it("shows every faculty off by default and switches one on only after the server's confirmation", async () => {
     const after: RepairRead = { kind: "ready", faculties: [{ ...A, enabled: true, changedAt: "2026-12-19T10:00:00.000Z" }, B] };

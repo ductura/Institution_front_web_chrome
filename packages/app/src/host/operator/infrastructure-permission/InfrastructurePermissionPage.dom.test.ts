@@ -74,12 +74,12 @@ const audit = async () => {
 
 describe("Dopuštenje „infrastruktura” (OPER-INFRA-DODJELA)", () => {
   it("opens for the platform's operator alone, not the faculty's administrator, a teacher, a student or no account", () => {
-    expect(resolve(INFRASTRUCTURE_PERMISSION, null, ["network_engineer"])).toMatchObject({ kind: "page", page: { path: INFRASTRUCTURE_PERMISSION, current: INFRASTRUCTURE } });
-    expect(resolve(INFRASTRUCTURE_PERMISSION, "teacher", ["teacher", "network_engineer"])).toMatchObject({ kind: "page", page: { path: INFRASTRUCTURE_PERMISSION } });
-    for (const [role, accounts] of [["admin", ["institution_admin"]], ["teacher", ["teacher"]], ["student", ["student"]], [null, []]] as const) {
+    expect(resolve(INFRASTRUCTURE_PERMISSION, null, ["operator"])).toMatchObject({ kind: "page", page: { path: INFRASTRUCTURE_PERMISSION, current: INFRASTRUCTURE } });
+    expect(resolve(INFRASTRUCTURE_PERMISSION, "teacher", ["teacher", "operator"])).toMatchObject({ kind: "page", page: { path: INFRASTRUCTURE_PERMISSION } });
+    for (const [role, accounts] of [["admin", ["institution_admin"]], ["teacher", ["teacher"]], ["student", ["student"]], [null, ["network_engineer"]], [null, ["app_admin"]], [null, []]] as const) {
       expect(resolve(INFRASTRUCTURE_PERMISSION, role, accounts)).toEqual({ kind: "redirect", to: NO_ACCESS });
     }
-    expect(barFor(INFRASTRUCTURE_PERMISSION, null, ["network_engineer"])).toBe("operator");
+    expect(barFor(INFRASTRUCTURE_PERMISSION, null, ["operator"])).toBe("operator");
   });
 
   it("lists the grants with whether each acts, the log, and a revoke for each grant", async () => {

@@ -81,7 +81,7 @@ function institution() {
       // The current institution also includes these optional profile fields.
       // The teacher access check reads this response through the strict API client.
       if (path === "/api/v1/me") {
-        return route.fulfill({ json: { ...JSON.parse(result.body!), unit: null, mentorshipEligible: false } });
+        return route.fulfill({ json: { ...JSON.parse(result.body!), unit: null, mentorshipEligible: false, operator: false, appAdmin: false } });
       }
       // The generated open and live vectors normally have different sample texts.
       if (path === "/api/v1/evidence/open") {
