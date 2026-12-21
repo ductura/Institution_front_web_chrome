@@ -123,7 +123,7 @@ function Loaded({ call }: { call: () => UsageCall }) {
   return <Numbers metrics={state.metrics} />;
 }
 
-const serverCall = () => createApi() as unknown as UsageCall;
+const serverCall = (): UsageCall => createApi();
 
 /**
  * /ustanova/koristenje-sustava (PIL-KORISTENJE-WEB): the institution administrator's aggregate view of use, from
